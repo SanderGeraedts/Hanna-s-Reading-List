@@ -123,6 +123,14 @@ pushed once when done; a group may still become more than one task file):
    - Checkout on the bookmark: when a book she's reading has 170 pages or fewer left, its paperclip bookmark shows the darts checkout for that number (e.g. 170 "T20 T20 Bull", 32 "D16"); no checkout shown for numbers that have none (e.g. 169, 168, 166, 165, 163, 162, 159). Goes with PR (1).
    - Order of Merit: a year-long ranking where she climbs past made-up (creature) players by winning legs, matches and tournaments; resets each year; shows her best-ever position. Goes with PR (3).
    - Darts facts: darts trivia (records, famous finishes, rules; no real players' names) mixed into the existing daily facts on the dashboard (src/lib/facts.ts / generalFacts.ts; a fact never comes round twice). Goes with PR (1).
+   - 3-dart average: her pages per reading day shown like a TV "three-dart average", plus best leg average and season average, on the Darts page. PR (1).
+   - Doubles practice: when a book she's reading is close to the end (her "double", e.g. ≤ 170 pages left, matching the bookmark checkout), a "practice doubles" goal: finish it within 3 days for a small bonus (coins); missing just means trying again, no penalty. PR (2).
+   - Year in darts: an extra darts page in the year wrap-up story (src/lib/wrapup.ts / yearStory.ts): legs won, 180s, best checkout, trophies, Order of Merit position. PR (3).
+   - Trophies in the book nooks: part of the darts look (below; it replaces a separate off-by-default switch), showing her darts trophies and medals in the places of the shelf's book nooks, one per nook on a little stand with its name, keeping the group's sign above; nook spots beyond the number of trophies show a small dartboard. PR (2) (with the trophy cabinet).
+   - Flight bookmarks: on books she's reading, the paperclip bookmark becomes a little dart flight in her own flight design, poking up out of the pages at her current page.
+   - Dartboard medals: the medal at the bottom of a finished book's spine becomes a tiny dartboard: outer ring = read once, inner ring = twice, bullseye = three times or more.
+   - Arrange by darts: a new "Arrange by" option grouping the shelf by how each book did in her darts games (e.g. checkout books that won a leg, 180-day books, tournament books, bull/series finishers, not in a game yet); the architect decides the exact groups.
+   - The "darts look" (flight bookmarks + dartboard medals + trophies in the book nooks): turns on AUTOMATICALLY while a darts tournament from the built-in calendar is running; outside tournaments ONE switch turns the whole darts look on or off. (This replaces the separate off-by-default switch for trophies in the nooks.) PR (2), with the tournament auto-on wired up in PR (3).
    - Not doing: sound, real players' names, bust rule, dates fetched from a website, playing against Sander or friends.
 
 Not doing (she decided): a "previously on…" recap of a series, a warning when starting a
