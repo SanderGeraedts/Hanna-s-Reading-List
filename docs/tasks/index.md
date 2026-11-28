@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-None.
+- [T-0139 Add Treat yourself: a wishlist book every N finished books, and her own real-life treats](T-0139-treats.md): Every N first-time finishes (no re-reads, no sleep reads) unlock a wishlist book to buy; her own treats in her words, attached to a series, a streak, a book, a challenge or the year goal; saved in one extras entry of her challenges (D-0107), without touching the server.
 
 ## Doing
 

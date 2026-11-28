@@ -95,6 +95,7 @@ global one replaced ends its line with `Replaced by G-NNNN.`
 - [D-0099 A challenge can run until she reaches the goal instead of for one year; the Pile challenge does by default](D-0099-challenges-until-the-goal.md): For <year> or Until I reach the goal; counts from the day it was made across New Year; shows in every year it runs.
 - [D-0100 A Series page with every series as covers; Read the series opens the next unread book](D-0100-a-series-page.md): Series tab after Dashboard (More on a phone), covers in order, read in colour, sortable; the Stats Series block moves there; tapping a series in Read the series opens its next unread book.
 - [D-0101 The 20:00 reminder names her strongest reason to read, worked out from her books, and opens that book](D-0101-the-reminder-talks-about-her-books.md): On days without reading the reminder's words come from her books (a book nearly done, a streak of 3+ days in danger, the next book of a series she is in, else the friendly text), never naming a sleep read; tapping opens that book through /?book=<id>.
+- [D-0107 Treats, and later small settings, ride in one 'extras' entry of her own challenges](D-0107-treats-and-small-settings-ride-in-one-extras-entry-of-her-challenges.md): Treat every N books and her own treats live in one kind 'extras' entry kept by cleanChallenges and skipped by challenge views; no change to shelf.ts or deploy/nas/; later settings (darts, dog, a daily practice tick as one character per day) are more optional keys within a 5 kB budget.
 
 ## Open questions
 
