@@ -173,6 +173,79 @@ A later *Looks* group goes after this one, as its own group.
   (architect, 28 November 2026, Hanna's choice). The other places don't work on an upright phone: beside
   the case is off screen, and the floor in front is under the bottom bar and the 📖 button.
 
+## Review after the build (UX designer, 28 November 2026)
+
+Looked at the deploy preview of PR #297 (commit `3106c2e`) in headless Chrome. The demo shelf
+was seeded in the browser only (never her real shelf, G-0019): 60 books, a series *Moonfall* 1–5
+(1 read, 2 on Reading at 85 %, 3 and 5 to read, 4 paused at 20 % and never read), a series
+*Ashwood* with nothing on Reading, four standalones on Reading (10 %, 30 % with a very long title,
+50 %, 95 %) and a sleep read on Reading at 99 %. Sizes: 390 × 844, 360 × 800, 844 × 390 (phone
+sideways) and 1280 × 800, with the clock set to 13:00 and to 21:00. The Netlify "Collaborate"
+bar at the bottom belongs to the preview, not the app.
+
+**Matches the design**
+
+- **🎨 panel:** the groups go *Your room*, **Shelf nudges**, *Decorations, from the top shelf
+  down*, in that order. The three switches read exactly **Glow on books I'm reading**,
+  **See-through series gaps** and **Now-reading stack**, and all are on at first. The group is
+  `role="group"` named "Shelf nudges". Tab moves from one switch to the next and Space flips it.
+  A change shows on the shelf behind the panel at once. With *Glow* off, the setting is still off
+  after a reload (`readingGlow:false` in the room kept on the device). At 360 × 800 the panel
+  still scrolls past *Decorations* to *Reset*/*Done*.
+- **Now-reading stack (against the proposal Hanna approved, `spot-proposal-390.jpg`):** it lies
+  flat on the crown, left of the middle, spines towards her. The order is right: *The Winter
+  Garden* (95 %) on top, then *Moonfall 2* (85 %), *Salt Letters* (50 %) and the long title
+  (30 %). There are 4 books, so the 10 % book is left out, and so is the sleep read at 99 %. At
+  390 × 844 it shows on first load without scrolling, just under the language bar, and the
+  header doesn't cover it. The long title shows what fits, as on the shelf. Tapping *The Winter
+  Garden* in the stack opened that book's panel. On a computer it sits on the crown in the same
+  place and is smaller but clear. With nothing on Reading there is no stack, and the top shelf
+  stands at exactly the same height as with the stack switched off (the two screenshots
+  match). Off: it goes, and the view is as now. It looks like the proposal: four books instead
+  of the sketch's three, laid a little unevenly as if by hand, which is what the design asked
+  for.
+- **Series gaps:** *Moonfall 3, 4 and 5* are clearly see-through on the phone, by day and in
+  the evening. *Moonfall 1* (read), *Moonfall 2* (on Reading), *Ashwood* (nothing on Reading)
+  and every standalone stay solid. With *See-through series gaps* off they turn solid at once.
+  When you search for "Moonfall", all five turn solid and glow like matches, and the books that
+  don't match are dimmed.
+- **Glow:** only books on Reading glow, and the sleep read doesn't (its colour is the same with
+  the switch on and off). Measured on the spine, glow on against off. By day (13:00) the near-end
+  books are about 10 % brighter (*Winter Garden* 98,111,86 → 111,125,93), while a read book
+  doesn't change at all (120,55,40 both ways). In the evening (21:00) the near-end books are
+  30–40 % brighter and warmer (*Winter Garden* 67,62,38 → 89,87,50), so the glow is easy to see
+  on the darker evening shelf. A search match is much brighter than the reading glow, as
+  designed. A book on Reading that doesn't match the search is dimmed without its glow.
+
+**Differences**
+
+1. **Glow by day is faint.** It is built at the strength the design asked for (at most half of a
+   search match's glow). In the evening it shows clearly, but by day, at 95 %, you see it
+   mostly when you compare it with the switch off. *Doesn't block:* it matches the design, and
+   whether it "feels right" is Hanna's phone check (Done when 4). If she finds it too faint by
+   day, the fix is one number (`READING_GLOW_TO` in `src/lib/shelfNudges.ts`, for example
+   0.5 → 0.7, still under a match), in a new small task.
+2. **Phone sideways (844 × 390) can't be judged in emulation.** The header fills the screen and
+   the shelf sits below it, with the nudges **on or off alike**. That was so before this task,
+   so it isn't caused by this task and *doesn't block*. Hanna's own phone check covers the stack
+   sideways.
+
+**The developer's question: should a paused book be a gap?** Yes, it should stay solid. The app
+already treats a paused book as one she is in the middle of: it carries the paperclip on its
+page, just like a book on Reading (`hasClip`). A see-through gap says "still to come in this
+series", so a paused *Moonfall 4* gives two opposite signals at once: the paperclip says "I'm
+in it", the see-through body says "not started" (seen on the preview). My recommendation: a
+book with status *paused* is never a gap, whatever its read count, and every other book follows
+D-0106 §5 as written. D-0106 §5 says otherwise, so this goes to the **architect** to record (a
+rule change in a decision, not a build fix). If the architect agrees, it is a one-line change
+in `shelfNudges` plus one test ("a never-read paused book in a series being read is not a
+gap"), and fits in this PR before the tester. If the architect keeps §5 as it is, the build
+already matches and nothing changes.
+
+**Verdict:** matches the design. Nothing must be fixed before the tester. Open for the
+architect: the paused-book rule above. Open for Hanna: the phone check (Done when 4), including
+how strong the glow feels by day.
+
 # Test
 
 Written by the tester.
@@ -183,3 +256,4 @@ Written by the tester.
 - 2026-11-28 ux-designer: designed (panel words, glow, gaps, now-reading stack on top of the bookcase with picture); the stack needs the architect to allow a little room above the case (D-0106 §6) and Hanna's yes.
 - 2026-11-28 architect: Hanna said YES (28 Nov 2026) to the Now-reading stack: up to 4 books on Reading on top of the bookcase, nearest the end on top, its own switch. D-0106 §6 updated (still unmerged) to let the camera leave room above the crown only while the stack shows, at most the stack's height, nothing else about the camera changing; Hanna's choice. All three nudges are built in one pull request; size stays full.
 - 2026-11-28 developer: built all three nudges and their switches in one PR. `src/lib/shelfNudges.ts` works out the glow (0.15 to 0.5 of `MATCH_GLOW` by progress, Reading only), the series gaps and the stack (at most 4, nearest the end first) in one pure function, with sleep reads left out, plus `stackCameraOffset` (the one place for D-0106 §6's offset). `Room` has `readingGlow`, `seriesGaps` and `readingSpot`, read with `!== false`. The 🎨 panel has a *Shelf nudges* group (`role="group"`) between *Your room* and *Decorations*. `BookMesh` mixes a honey share into the book's own emissive (a search wins) and makes only gap books' materials transparent (opacity 0.5, solid when they match or are taken out). `ReadingStack` lies on the crown, left of the middle, and reuses the shelf's merged book piece and that book's own materials (no new textures, no light, still). Tapping a book there opens its panel. The camera's top moves up by the stack's height only while the stack shows. Check: `pnpm test` gives 2911 passed, 22 skipped (new: `shelfNudges.test.ts` 15, `room.test.ts` +3, `RoomPanel.test.tsx` +3). `tsc --noEmit` is clean and `pnpm run build` passes. `pnpm run measure:shelf --views=phone --books=150,400 --detailed=on --nudges=on,off` (new `--nudges` option) at 390 × 844: **before (main)**: 150 books 95 draws/frame, picture 13.61 MB, geometry 0.98 MB; 400 books 95, 13.89 MB, 1.045 MB. **Nudges off**: 150 books 95, 13.61 MB, 0.98 MB; 400 books 95, 13.89 MB, 1.045 MB (the same as before). **Nudges on**: 150 books 84, 10.49 MB, 0.753 MB; 400 books 84, 10.84 MB, 0.819 MB. Behind the Dashboard: 0 draws in every run, no light added, no context lost. With the stack on, the shelf starts a stack's height lower, so fewer books are in the first view: draws and bytes go down, not up (−11 draws, −23 % picture bytes). The stack itself costs 8 draws (4 books × 2). For the architect: D-0106 §5 makes a never-read *paused* book in a series being read a gap; that is built as written.
+- 2026-11-28 ux-designer: reviewed: matches the design (panel words and order, Tab/Space, kept after reload; stack on the crown as approved, nearest the end on top, 4 at most, no sleep reads, tap opens the book, no stack and unchanged view with nothing on Reading; gaps see-through and solid under a matching search; glow only on Reading, strong in the evening, faint by day as designed). Nothing blocks the tester. For the architect: recommend that a *paused* book is never a gap (it already carries the paperclip), which changes D-0106 §5.
