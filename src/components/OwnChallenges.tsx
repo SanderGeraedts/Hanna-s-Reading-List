@@ -22,6 +22,8 @@ import {
   challengeStart,
 } from '#/lib/ownChallenges'
 import type { GoalUnit, OwnChallenge, RuleKind } from '#/lib/ownChallenges'
+import { extrasOf, withExtras, withoutExtras } from '#/lib/extras'
+import type { Extras } from '#/lib/extras'
 import { loadChallenges, saveChallenges } from '#/server/shelf'
 
 const localKey = (accountId: string | null) => `hannas-reading-list:own-challenges:${accountId ?? 'local'}`
@@ -94,7 +96,18 @@ export function useOwnChallenges(accountId: string | null) {
     }
   }, [accountId, key])
 
-  const save = (next: OwnChallenge[]) => {
+  /** the whole saved list as it is now: this browser's copy (another view may have saved since), else this view's */
+  const latest = (): OwnChallenge[] => {
+    try {
+      const raw = localStorage.getItem(key)
+      if (raw !== null) return cleanChallenges(JSON.parse(raw))
+    } catch {
+      /* storage blocked: this view's copy */
+    }
+    return list
+  }
+
+  const store = (next: OwnChallenge[]) => {
     const clean = cleanChallenges(next)
     setList(clean)
     writeLocal(key, clean)
@@ -108,7 +121,14 @@ export function useOwnChallenges(accountId: string | null) {
         .catch(() => setNotSent(true))
     }
   }
-  return [list, save, notSent] as const
+  /** her challenges saved; the extras entry (D-0107) stays, first in the list */
+  const save = (next: OwnChallenge[]) => store(withExtras(next, extrasOf(latest()), new Date().getFullYear()))
+  /** the treats and small settings saved, with her challenges as they are */
+  const saveExtras = (next: Extras) => store(withExtras(latest(), next, new Date().getFullYear()))
+  // every challenge view gets the list without the extras entry (T-0139)
+  const challenges = useMemo(() => withoutExtras(list), [list])
+  const extras = useMemo(() => extrasOf(list), [list])
+  return [challenges, save, notSent, extras, saveExtras] as const
 }
 
 /** Making (or changing) a challenge: a name, how many books, pages or hours, and what counts. */

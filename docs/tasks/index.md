@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-- [T-0139 Add Treat yourself: a wishlist book every N finished books, and her own real-life treats](T-0139-treats.md): Every N first-time finishes (no re-reads, no sleep reads) unlock a wishlist book to buy; her own treats in her words, attached to a series, a streak, a book, a challenge or the year goal; saved in one extras entry of her challenges (D-0107), without touching the server.
+None.
 
 ## Doing
 
@@ -62,6 +62,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 - [T-0131 Let a challenge run until the goal is reached instead of for one year](T-0131-challenges-until-the-goal.md) (small): For <year> or Until I reach the goal in the new-challenge form; the Pile challenge runs until the goal; the 📖 button steps aside while a form is open.
 - [T-0132 Show every series as covers on a Series page, and open the next unread book from Read the series](T-0132-series-page.md): A Series tab with covers in order (read in colour, unread greyed), sortable; Read the series opens a series' next unread book.
 - [T-0133 Make the 20:00 reminder talk about her books, and open the book it names](T-0133-personal-reminder.md): The reading reminder picks the strongest personal message (a book nearly done, a streak in danger, the next book of a series, else the friendly text) and tapping it opens that book's panel with the page slider.
+- [T-0139 Add Treat yourself: a wishlist book every N finished books, and her own real-life treats](T-0139-treats.md): Every N first-time finishes (no re-reads, no sleep reads) unlock a wishlist book to buy; her own treats in her words, attached to a series, a streak, a book, a challenge or the year goal; saved in one extras entry of her challenges (D-0107), without touching the server.
 
 ## Done
 

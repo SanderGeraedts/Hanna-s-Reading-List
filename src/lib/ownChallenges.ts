@@ -8,6 +8,8 @@ import { seriesGroups } from './series'
 import { sleepReadIds } from './sleepSeries'
 import { allFinishes } from './stats'
 import { hasTrope, shelfTropes } from './tropes'
+import { EXTRAS_ID, cleanExtras, extrasEmpty, extrasEntry } from './extras'
+import type { Treat } from './extras'
 
 /**
  * Her own challenges: a name, a goal and a rule, for one year, e.g. "5 fantasy
@@ -59,7 +61,7 @@ export interface OwnChallenge {
    * Monthly challenge. The rule is a hint (books that fit come first when picking), the target
    * is always 12, and a month counts once its book is finished that year.
    */
-  kind?: 'monthly'
+  kind?: 'monthly' | 'extras'
   /** the books picked, by month: "01" … "12" → book id */
   months?: Record<string, string>
   /**
@@ -68,6 +70,13 @@ export interface OwnChallenge {
    * the year it started. Not for a book a month.
    */
   untilDone?: true
+  /**
+   * Only on the one extras entry (T-0139, D-0107), never on a challenge: a wishlist book every N
+   * first reads, the moment that was turned on, and her own treats. See `extras.ts`.
+   */
+  treatEvery?: number
+  treatsFrom?: number
+  treats?: Treat[]
 }
 
 export const RULE_LABELS: Record<RuleKind, string> = {
@@ -137,6 +146,19 @@ export function cleanChallenges(raw: unknown): OwnChallenge[] {
   const out: OwnChallenge[] = []
   for (const c of raw) {
     if (!c || typeof c !== 'object') continue
+    // the extras entry (D-0107): one, kept wherever it sits, with only the keys it knows
+    if ((c as Record<string, unknown>).kind === 'extras') {
+      const r = c as Record<string, unknown>
+      if (r.id !== EXTRAS_ID || seen.has(EXTRAS_ID)) continue
+      const y = r.year
+      const year = Number.isInteger(y) && (y as number) >= 1900 && (y as number) <= 3000 ? (y as number) : new Date().getFullYear()
+      const x = cleanExtras(r, year)
+      if (extrasEmpty(x)) continue
+      seen.add(EXTRAS_ID)
+      out.push(extrasEntry(x, year))
+      if (out.length >= MAX_CHALLENGES) break
+      continue
+    }
     const { id, name, target, year, rule, value, unit, and, andValue, kind, months } = c as Record<string, unknown>
     const monthly = kind === 'monthly'
     const untilDone = !monthly && (c as Record<string, unknown>).untilDone === true

@@ -50,6 +50,21 @@ interface Props {
    * Try again where trying again can help. No pop-up (D-0013).
    */
   trouble?: { kind: TroubleKind; onRetry?: () => void; busy?: boolean }
+  /**
+   * Treat yourself (T-0139): a wishlist book or one of her treats just earned, each once, until
+   * Nice (remembered on this device). Nice only hides the line; the treat stays earned.
+   */
+  treats?: TreatLine[]
+}
+
+export interface TreatLine {
+  key: string
+  text: string
+  /** the button before Nice: Open the wishlist, or I had it */
+  action?: { label: string; ariaLabel?: string; onClick: () => void }
+  /** names what Nice is for, as there can be more than one */
+  niceLabel: string
+  onNice: () => void
 }
 
 /**
@@ -74,6 +89,7 @@ export function WaitingCard({
   garden,
   wishDone,
   trouble,
+  treats = [],
 }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
   // "safe on this device" is only said when this browser really is keeping a copy
@@ -93,6 +109,7 @@ export function WaitingCard({
         !creatureDuplicate &&
         !creatureLevelUp &&
         !trouble &&
+        treats.length === 0 &&
         !wishDone && <p className="muted small-text">Nothing waiting.</p>}
       {troubleText && (
         <ul className="waiting-list">
@@ -129,6 +146,40 @@ export function WaitingCard({
             </button>
           </div>
         </div>
+      )}
+      {treats.length > 0 && (
+        <ul className="waiting-list">
+          {treats.map((t) => (
+            <li key={t.key}>
+              <span className="badge-icon" aria-hidden>
+                🎁
+              </span>
+              <div className="waiting-info">
+                <p className="waiting-title">
+                  <strong>{t.text}</strong>
+                </p>
+                <div className="chips">
+                  {t.action && (
+                    <button type="button" className="btn small primary" aria-label={t.action.ariaLabel} onClick={t.action.onClick}>
+                      {t.action.label}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn small"
+                    aria-label={t.niceLabel}
+                    onClick={() => {
+                      heading.current?.focus()
+                      t.onNice()
+                    }}
+                  >
+                    Nice
+                  </button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
       {creatureEgg && (
         <ul className="waiting-list">

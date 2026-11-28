@@ -59,6 +59,8 @@ import type { ArrowKey, BlockId, SectionId } from '#/lib/dashboardLayout'
 import { ReadingTodayCard } from './ReadingTodayCard'
 import { ThisMonthChallenges } from './ChallengeCard'
 import { useOwnChallenges } from './OwnChallenges'
+import { useTreatsWaiting } from './useTreatsWaiting'
+import { useAllGoals } from './useYearGoal'
 import { isMonthly } from '#/lib/ownChallenges'
 import { YourWorldCard, hasWorldNews, useWorldNews } from './YourWorldCard'
 import { BookshopHost } from './bookshop/BookshopCard'
@@ -126,6 +128,8 @@ interface DashboardProps extends Props {
   wishDone?: { text: string; title: string; onRemove: () => void; onKeep: () => void }
   /** something has gone wrong and is still wrong (D-0088): one line in Waiting for you */
   trouble?: { kind: TroubleKind; onRetry?: () => void; busy?: boolean }
+  /** switches the shelf to the Wishlist bookcase, for a wishlist book earned (T-0139) */
+  onOpenWishlist?: () => void
 }
 
 export interface PeriodPick {
@@ -180,6 +184,7 @@ export function Dashboard({
   factMark = 0,
   wishDone,
   trouble,
+  onOpenWishlist,
 }: DashboardProps) {
   const open = (section: ChallengeSection) => (onOpenChallenges ? () => onOpenChallenges(section) : undefined)
   // the year wrap-up story she opened with ▶ Play (T-0081); null: no story open
@@ -306,6 +311,18 @@ export function Dashboard({
   const gardenSeen = useSeen(garden.garden, false)
   const gardenLine = waitingLine(gardenSeen.plants, gardenSeen.unlocked, gardenSeen.scenery)
   const gardenWaiting = gardenLine && onOpenGarden ? { line: gardenLine, onVisit: onOpenGarden } : undefined
+  // her challenges without the extras entry; the extras feed Treat yourself's lines (T-0139)
+  const [ownChallenges, , , treatExtras, saveTreatExtras] = useOwnChallenges(accountId)
+  const allGoals = useAllGoals(accountId)
+  const treatLines = useTreatsWaiting({
+    accountId,
+    books,
+    challenges: ownChallenges,
+    extras: treatExtras,
+    onExtras: saveTreatExtras,
+    goals: allGoals,
+    onOpenWishlist,
+  })
   const nothingWaiting =
     toRate.length === 0 &&
     questions.length === 0 &&
@@ -317,9 +334,8 @@ export function Dashboard({
     !creatureDuplicate &&
     !creatureLevelUp &&
     !gardenWaiting &&
-    !trouble
-
-  const [ownChallenges] = useOwnChallenges(accountId)
+    !trouble &&
+    treatLines.length === 0
   const world = useWorldNews(creatures.c, garden.garden, books, creatures.api.choices.log, accountId)
 
   // nothing noted anywhere yet: the Tropes & characters block keeps out of the way
@@ -343,6 +359,7 @@ export function Dashboard({
         garden={gardenWaiting}
         wishDone={wishDone}
         trouble={trouble}
+        treats={treatLines}
       />
     ),
     creatures: (

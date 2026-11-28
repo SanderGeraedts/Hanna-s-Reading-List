@@ -36,6 +36,8 @@ import { QuickUpdate } from '#/components/QuickUpdate'
 import { SparkleLayer, sparkle } from '#/components/Sparkles'
 import { ConfettiLayer } from '#/components/Confetti'
 import { useChallengeExtras } from '#/components/useChallengeExtras'
+import { useOwnChallenges } from '#/components/OwnChallenges'
+import { wishlistTreats } from '#/lib/treats'
 import { WishCard } from '#/components/WishCard'
 import { RoomPanel, useRoom } from '#/components/RoomPanel'
 const ChallengesPage = lazy(() => import('#/components/ChallengesPage').then((m) => ({ default: m.ChallengesPage })))
@@ -194,6 +196,9 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const wishes = useMemo(() => wishBooks(allBooks), [allBooks])
   /** her own challenges, bingo swaps and goals, for the challenges-N medals (D-0064 §6) */
   const badgeExtras = useChallengeExtras(account?.id ?? null)
+  // Treat yourself (T-0139): the wishlist books her reading has earned and she hasn't bought yet
+  const [, , , treatExtras] = useOwnChallenges(account?.id ?? null)
+  const treatBooks = useMemo(() => wishlistTreats(books, treatExtras).waiting, [books, treatExtras])
   /** the wish she just bought, while the follow-up asks how she has it (T-0072) */
   const [bought, setBought] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -425,6 +430,12 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   )
   /** the choose step is open: drop &step=choose, so a reload or Back doesn't open it again */
   const choseOpened = useCallback(() => navigate({ search: { view: 'creatures' }, replace: true }), [navigate])
+  /** "Open the wishlist ›" (T-0139): the shelf, on the Wishlist bookcase */
+  const openWishlist = useCallback(() => {
+    select(null)
+    setShelfView({ ...START_VIEW, bookcase: 'wish' })
+    navigate({ search: {} })
+  }, [navigate, select])
   const openChallenges = useCallback(
     (focus: ChallengeSection) => {
       select(null)
@@ -569,8 +580,12 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             {shelfView.bookcase === 'wish'
               ? wishes.length
                 ? // "3 books · €41.48", and the month's well-done when there is one (D-0086)
-                  [wishCountText(wishes), boughtText(boughtThisMonth(allBooks))].filter(Boolean).join(' · ')
-                : boughtText(boughtThisMonth(allBooks)) || 'Nothing on your wishlist yet'
+                  [wishCountText(wishes), boughtText(boughtThisMonth(allBooks)), treatBooks > 0 && `🎁 ${treatBooks} to buy`]
+                    .filter(Boolean)
+                    .join(' · ')
+                : [boughtText(boughtThisMonth(allBooks)) || 'Nothing on your wishlist yet', treatBooks > 0 && `🎁 ${treatBooks} to buy`]
+                    .filter(Boolean)
+                    .join(' · ')
               : books.length === 0
               ? 'An empty shelf, waiting for stories'
               : summary.length
@@ -713,6 +728,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             onOpenMap={openMap}
             factMark={factMark}
             wishDone={wishDone}
+            onOpenWishlist={openWishlist}
             trouble={
               troubleFromSync(sync)
                 ? { kind: troubleFromSync(sync)!, onRetry: refreshAll, busy: syncing }
@@ -776,6 +792,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             onShowBook={showBook}
             onUpdate={updateBook}
             focus={search.focus}
+            wishCount={wishes.length}
+            onOpenWishlist={openWishlist}
           />
           </PageWhileLoading>
         )}
@@ -868,6 +886,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           }}
           {...(selected.wish && {
             // "I bought it ›" on a wish: onto the shelf today, and the follow-up asks the rest (D-0074 §5)
+            treatBooks,
             onBought: () => {
               updateBook(selected.id, boughtPatch())
               setBought(selected.id)

@@ -96,6 +96,8 @@ interface Props {
   onRemove: () => void
   /** "I bought it ›" on a wish: it joins the shelf today (D-0074 §5); absent for a book on the shelf */
   onBought?: () => void
+  /** wishlist books her reading has earned and she hasn't bought yet (T-0139), for the wish row */
+  treatBooks?: number
   onClose: () => void
   /** on phones: called with the share of the screen height the sheet covers */
   onSheet?: (share: number) => void
@@ -240,6 +242,7 @@ export function BookPanel({
   onMerge,
   onRemove,
   onBought,
+  treatBooks = 0,
   onClose,
   onSheet,
   headerPx = 0,
@@ -833,7 +836,7 @@ export function BookPanel({
       {tab === 'details' && (
       <div className="tab-panel panel-tab" role="tabpanel" id="book-tab-details" aria-labelledby="book-tab-details-tab" tabIndex={0}>
       {/* a book on her wishlist: what the Wishlist block used to offer (D-0074 §5) */}
-      {book.wish && onBought && <WishRow book={book} onBought={onBought} onRemove={onRemove} />}
+      {book.wish && onBought && <WishRow book={book} onBought={onBought} onRemove={onRemove} treatBooks={treatBooks} />}
       <div className="field" role="group" aria-labelledby="formats-label">
         <span id="formats-label">How I have it</span>
         <div className="chips format-chips">
