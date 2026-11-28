@@ -375,6 +375,21 @@ code) and the screen reader itself (only the live region's text was read).
 **Verdict:** back to the developer for 1 and 2. Then a short re-check of those two at 844 × 390
 and 390 × 844.
 
+**Re-check after the fixes (a25c01f, preview rebuilt), 2026-11-28**
+
+1. **Fixed.** At 844 × 390 with the panel open, the series card sits at the top (y ≈ 78), fully
+   inside the window and left of the panel. It is 90px tall, under a third of the height, with the
+   covers beside the words. The one-book card (the long Hobbit title) is the same: at the top,
+   inside the window, the title cut with "…". In a narrow window with the panel open (760 × 600)
+   both cards start 16px from the left edge and end before the panel. At 390 × 844 the card is
+   still full width at the top and leaves the bottom sheet uncovered.
+2. **Fixed.** At 390 × 844 the dashboard row reads `Next: Words of Radia… · on your wishlist`:
+   only the title is cut, and the wishlist words stay.
+3. **Polish done.** On a phone each earned part stays whole on its own line (`📚 20 copies in your
+   shop ·` / `🛟 Rescued! +40 coins ·` / `🥚 Next egg: 2 h 51 min more reading`).
+
+**Verdict:** matches the design. Passed to the tester.
+
 # Test
 
 Written by the tester.
@@ -388,3 +403,4 @@ Written by the tester.
 - 2026-11-28 developer, for the architect (not fixed here, outside this task): `BookPanel.tsx` takes the wanted tab in the `useState` initialiser and then its mount effect (`useEffect(() => setTab(takeWantedTab() ?? 'reading'), [book.id])`) takes it again, finds it empty and resets to Reading, so Missing details opening a book on Details (T-0129) looks broken, as the T-0133 developer suspected. Not touched by this task (Start reading opens on Reading, the default).
 - 2026-11-28 ux-designer: reviewed: fix needed. On the preview at 1440 × 900, 390 × 844, 844 × 390 and with reduced motion, everything matches except two things: (1) phone sideways or a narrow window with the panel open, where the party card ends up below the screen and past its left edge; (2) `· on your wishlist` cut off on a phone. Polish (wrapping inside an earned part) is optional. Back to the developer.
 - 2026-11-28 developer: fixed what the UX review sent back. (1) The party card is placed with `left`/`right` 1rem and auto margins (no centring transform), `top` at most 20% of the window height, `max-height` a third of it; with the panel open on a computer it keeps `right: calc(340px + 2.5rem)`, so it can no longer go past the left edge between 721 and 860 px; in a short window (≤ 560 px high) the series fan sits beside the words and the covers shrink to fit. (2) The next-book offer cuts only the title: `· on your wishlist` and `comes out …` are their own element and always show, in Waiting for you and in the panel's Next field. (3) Each part of the earned line stays whole on one line. Measured in Chromium with the stylesheet: at 844 × 390 the card is 16–464 px across, 63–185 px down (a third is 130); at 760 × 600 16–380 px; at 390 × 844 154–331 px down; the wishlist words end inside the panel at every size. Tests: `FinishParty.test.tsx` 16/16, three runs in a row (new: the offer's parts, whole earned parts, the card's placement rules); `pnpm test` → `Test Files 235 passed | 2 skipped (237)`, `Tests 2942 passed | 22 skipped (2964)`; `pnpm run build` built; `tsc --noEmit` clean. Lesson added to `docs/lessons.md`.
+- 2026-11-28 ux-designer: reviewed: matches. Re-checked a25c01f on the preview: the party card stays at the top inside the window at 844 × 390 and 760 × 600 with the panel open; `· on your wishlist` stays visible at 390 × 844; earned parts stay whole. To the tester.
