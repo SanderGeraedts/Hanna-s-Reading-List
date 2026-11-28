@@ -71,6 +71,18 @@ export const NOTES_PER_DAY = 3
 /** Days counted for the book of the week. */
 export const WEEK_DAYS = 7
 
+// ---- the rescued-book bonus (T-0134, D-0102 §5) ------------------------------------------
+
+/**
+ * Extra coins for finishing a book she had left lying: one she started before her newest book
+ * (not a sleep read) that then went RESCUE_GAP_DAYS days in a row without reading. Ten copies'
+ * worth at BASE_PRICE. Worked out from her books like every other coin; nothing is saved.
+ */
+export const RESCUE_COINS = 40
+
+/** Days in a row without reading that make a finished book a rescued one. */
+export const RESCUE_GAP_DAYS = 7
+
 /**
  * A customer who finds the shelves bare leaves again; the sale is not saved up
  * for tomorrow. This is what makes a bare shop trickle rather than owe her a

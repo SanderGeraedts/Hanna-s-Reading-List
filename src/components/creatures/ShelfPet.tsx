@@ -29,6 +29,8 @@ export interface ShelfPetShows {
   cheer: boolean
   /** called when the cheer has played (so the page sets its storage flag) */
   onCheered?: () => void
+  /** goes up by one for every finishing party (T-0134): each one is a cheer of its own */
+  party?: number
   /** streak day count, or 0 for no sign */
   streak: number
   /** mid-day point at a reading book on another shelf, 0 for no point */
@@ -52,6 +54,8 @@ export function ShelfPet({ shows, phone }: { shows: ShelfPetShows; phone: boolea
   const blink = useRef({ next: 2 + Math.random() * 3 })
   const cheerStart = useRef<number | null>(null)
   const cheered = useRef(false)
+  const partySeen = useRef(shows.party ?? 0)
+  const partyCheer = useRef(false)
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
@@ -76,8 +80,15 @@ export function ShelfPet({ shows, phone }: { shows: ShelfPetShows; phone: boolea
     if (armR) armR.rotation.x = 0
     if (holder.current) holder.current.position.y = 0
 
+    // a finishing party: one more cheer, even on a day it has cheered already (T-0134)
+    if ((shows.party ?? 0) !== partySeen.current) {
+      partySeen.current = shows.party ?? 0
+      partyCheer.current = true
+      cheered.current = false
+      cheerStart.current = null
+    }
     // cheer: hop + arms up for 0.5 s
-    if (shows.cheer && !cheered.current) {
+    if ((shows.cheer || partyCheer.current) && !cheered.current) {
       if (cheerStart.current === null) cheerStart.current = t
       const k = t - cheerStart.current
       if (k < 0.5) {
@@ -86,6 +97,7 @@ export function ShelfPet({ shows, phone }: { shows: ShelfPetShows; phone: boolea
         if (armR) armR.rotation.x = -1.0
       } else {
         cheered.current = true
+        partyCheer.current = false
         shows.onCheered?.()
       }
     } else if (shows.pointAt && !shows.night) {

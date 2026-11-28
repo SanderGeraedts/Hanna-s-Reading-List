@@ -9033,3 +9033,196 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
 .series-tools .input::placeholder {
   color: var(--pill-muted);
 }
+
+/* ---- the finishing party (T-0134, D-0102) ------------------------------------------------ */
+.finish-party {
+  position: fixed;
+  z-index: 59;
+  top: calc(var(--header-h, 4rem) + 0.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: min(24rem, calc(100vw - 2rem));
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--surface-solid);
+  border: 1px solid var(--accent-line);
+  color: var(--text);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  animation: party-in 0.3s ease-out both;
+}
+.finish-party.leaving {
+  animation: party-out 0.3s ease-in both;
+}
+.finish-party .dash-cover.small {
+  flex: none;
+}
+.party-text {
+  display: grid;
+  min-width: 0;
+}
+.party-heading {
+  margin: 0;
+  color: var(--accent);
+  font-weight: 700;
+}
+.party-title {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.party-line {
+  margin: 0.15rem 0 0;
+}
+@keyframes party-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -1rem);
+  }
+}
+@keyframes party-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -1rem);
+  }
+}
+/* the bigger party: the series' covers fanned like a hand of cards */
+.finish-party.series {
+  flex-direction: column;
+  width: min(30rem, calc(100vw - 2rem));
+  text-align: center;
+}
+.party-fan {
+  position: relative;
+  height: 76px;
+  width: 100%;
+}
+.party-fan-cover {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform-origin: 50% 120%;
+  transform: translateX(calc(-50% + (var(--i) - (var(--n) - 1) / 2) * 26px))
+    rotate(calc((var(--i) - (var(--n) - 1) / 2) * 7deg));
+  animation: party-fan 0.6s ease-out both;
+}
+.party-fan-cover .dash-cover.small {
+  height: 70px;
+  width: auto;
+  aspect-ratio: 2 / 3;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+@keyframes party-fan {
+  from {
+    transform: translateX(-50%) rotate(0deg);
+  }
+}
+/* on a computer with the book panel open: over the part of the window left of the panel */
+@media (min-width: 721px) {
+  .finish-party.beside-panel {
+    left: calc((100vw - 340px - 2.5rem) / 2);
+  }
+}
+/* on a phone: full width at the top, under a third of the screen */
+@media (max-width: 720px) {
+  .finish-party,
+  .finish-party.series {
+    left: 1rem;
+    right: 1rem;
+    width: auto;
+    transform: none;
+    max-height: 33vh;
+    overflow: hidden;
+  }
+  @keyframes party-in {
+    from {
+      opacity: 0;
+      transform: translateY(-1rem);
+    }
+  }
+  @keyframes party-out {
+    to {
+      opacity: 0;
+      transform: translateY(-1rem);
+    }
+  }
+  .party-fan {
+    height: 60px;
+  }
+  .party-fan-cover .dash-cover.small {
+    height: 56px;
+  }
+}
+/* reduced motion: no sliding or fanning, a calm still glow instead of confetti */
+.finish-party.still,
+.finish-party.still .party-fan-cover {
+  animation: none;
+}
+.finish-party.still {
+  box-shadow: 0 0 0 2px var(--accent-line), 0 0 22px var(--accent-line);
+}
+.finish-party.still.series {
+  box-shadow: 0 0 0 3px var(--accent), 0 0 32px var(--accent-line);
+}
+@media (prefers-reduced-motion: reduce) {
+  .finish-party,
+  .finish-party.leaving,
+  .party-fan-cover {
+    animation: none;
+  }
+}
+/* after the party: the rating row or field glows once (outlined and still with reduced motion) */
+.rating-glow {
+  border-radius: var(--radius-small);
+  animation: rating-glow 1.5s ease-out;
+}
+@keyframes rating-glow {
+  from {
+    box-shadow: 0 0 0 3px var(--accent-line), 0 0 18px var(--accent-line);
+  }
+  to {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+.rating-glow-still {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--radius-small);
+}
+/* the next book of the series (T-0134 §5) */
+.next-offer {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  min-width: 0;
+}
+.next-offer-text {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* the bookshop's Rescued list */
+.shop-rescued {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.shop-rescued li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.shop-rescued-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}

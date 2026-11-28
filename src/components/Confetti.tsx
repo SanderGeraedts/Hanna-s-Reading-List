@@ -14,10 +14,13 @@ import { useEffect, useState } from 'react'
 
 const EVENT = 'hannas-reading-list:confetti'
 
-/** One burst of confetti. */
-export function confetti() {
+/**
+ * One burst of confetti. `gold`: the bigger party for the last book of a series (T-0134,
+ * D-0102 §4): golds only, a little more of it, a little longer.
+ */
+export function confetti(opts: { gold?: boolean } = {}) {
   if (typeof window === 'undefined') return
-  window.dispatchEvent(new CustomEvent(EVENT))
+  window.dispatchEvent(new CustomEvent(EVENT, { detail: { gold: !!opts.gold } }))
 }
 
 interface Bit {
@@ -36,36 +39,45 @@ interface Bit {
 interface Burst {
   id: number
   bits: Bit[]
+  /** how long each bit falls */
+  ms: number
 }
 
 const BITS = 34
 export const CONFETTI_MS = 1600
 const COLOURS = ['var(--accent)', 'var(--text)', 'var(--medal-bronze)', 'var(--medal-silver)']
+/** the gold burst (T-0134): golds only, more of it, longer */
+export const GOLD_BITS = 52
+export const GOLD_CONFETTI_MS = 2400
+export const GOLD_COLOURS = ['var(--accent)', 'var(--medal-gold)', '#f3d98b', '#b9852c']
 
-function makeBurst(id: number): Burst {
-  const bits = Array.from({ length: BITS }, (_, i) => ({
-    left: Math.round(((i + 0.5) / BITS) * 100 + (Math.random() * 6 - 3)),
+function makeBurst(id: number, gold = false): Burst {
+  const colours = gold ? GOLD_COLOURS : COLOURS
+  const count = gold ? GOLD_BITS : BITS
+  const bits = Array.from({ length: count }, (_, i) => ({
+    left: Math.round(((i + 0.5) / count) * 100 + (Math.random() * 6 - 3)),
     fall: 60 + Math.random() * 15,
     drift: Math.random() * 60 - 30,
     width: 5 + Math.random() * 6,
     height: 8 + Math.random() * 6,
     spin: Math.round(Math.random() * 720 - 360),
     delay: Math.round(Math.random() * 260),
-    colour: COLOURS[i % COLOURS.length],
+    colour: colours[i % colours.length],
   }))
-  return { id, bits }
+  return { id, bits, ms: gold ? GOLD_CONFETTI_MS : CONFETTI_MS }
 }
 
 export function ConfettiLayer() {
   const [bursts, setBursts] = useState<Burst[]>([])
   useEffect(() => {
     let next = 0
-    const on = () => {
+    const on = (e: Event) => {
       // no party for anyone who asked for less movement (D-0064 §4)
       if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
       const id = next++
-      setBursts((list) => [...list, makeBurst(id)])
-      window.setTimeout(() => setBursts((list) => list.filter((b) => b.id !== id)), CONFETTI_MS + 400)
+      const burst = makeBurst(id, !!(e as CustomEvent<{ gold?: boolean } | null>).detail?.gold)
+      setBursts((list) => [...list, burst])
+      window.setTimeout(() => setBursts((list) => list.filter((b) => b.id !== id)), burst.ms + 400)
     }
     window.addEventListener(EVENT, on)
     return () => window.removeEventListener(EVENT, on)
@@ -74,7 +86,7 @@ export function ConfettiLayer() {
   return (
     <div className="confetti-layer" aria-hidden>
       {bursts.map((b) => (
-        <div key={b.id} className="confetti-burst">
+        <div key={b.id} className={b.ms === CONFETTI_MS ? 'confetti-burst' : 'confetti-burst gold'}>
           {b.bits.map((bit, i) => (
             <span
               key={i}
@@ -89,6 +101,7 @@ export function ConfettiLayer() {
                   '--w': `${bit.width}px`,
                   '--h': `${bit.height}px`,
                   animationDelay: `${bit.delay}ms`,
+                  animationDuration: `${b.ms}ms`,
                 } as React.CSSProperties
               }
             />

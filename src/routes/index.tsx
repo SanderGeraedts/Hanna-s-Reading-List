@@ -35,6 +35,7 @@ import { BadgeToasts } from '#/components/NewBlocks'
 import { QuickUpdate } from '#/components/QuickUpdate'
 import { SparkleLayer, sparkle } from '#/components/Sparkles'
 import { ConfettiLayer } from '#/components/Confetti'
+import { FinishParty, usePanelFinish } from '#/components/FinishParty'
 import { useChallengeExtras } from '#/components/useChallengeExtras'
 import { WishCard } from '#/components/WishCard'
 import { RoomPanel, useRoom } from '#/components/RoomPanel'
@@ -286,6 +287,17 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
 
   // the whole library, so a wish opened from the Wishlist bookcase gets its panel too (D-0074)
   const selected = allBooks.find((b) => b.id === selectedId) ?? null
+  // marking it Read in the panel (T-0134): the next book of the series under Spice, and leaving
+  // the panel counts the finish as asked
+  const panelFinish = usePanelFinish(selected, books, wishes, updateBook)
+  /** Add to wishlist on a next-book offer: the search it opens with, and what to do once a wish is added */
+  const [wishQuery, setWishQuery] = useState<string | undefined>()
+  const wishAdded = useRef<(() => void) | null>(null)
+  const addWishFor = useCallback((query: string, done: () => void) => {
+    wishAdded.current = done
+    setWishQuery(query)
+    setAdding('wish')
+  }, [])
   const seriesMap = useMemo(() => detectSeries(books), [books])
   const selectedSeries = selected ? seriesMap.get(selected.id) : undefined
   // the whole series as a sleep read; new books by a series author are asked about once
@@ -713,6 +725,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             onOpenMap={openMap}
             factMark={factMark}
             wishDone={wishDone}
+            wishes={wishes}
+            onAddWish={addWishFor}
             trouble={
               troubleFromSync(sync)
                 ? { kind: troubleFromSync(sync)!, onRetry: refreshAll, busy: syncing }
@@ -784,6 +798,17 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       <BadgeToasts books={books} accountId={account?.id ?? null} ready={loaded} extras={badgeExtras} />
       <SparkleLayer />
       <ConfettiLayer />
+      {/* the finishing party before the rating question (T-0134, D-0102) */}
+      {loaded && (
+        <FinishParty
+          books={books}
+          log={creatures.choices.log}
+          challenges={creatures.challenges}
+          onDashboard={onDashboard}
+          selectedId={selectedId}
+          besidePanel={!!selected}
+        />
+      )}
       {wishing && (
         <WishCard
           books={books}
@@ -829,13 +854,32 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           key={selected.id}
           book={selected}
           focusStart={fromLink === selected.id}
+          {...(panelFinish.next && {
+            next: {
+              offer: panelFinish.next,
+              onStart: () => {
+                const offer = panelFinish.next
+                if (offer?.kind !== 'start') return
+                updateBook(offer.book.id, statusPatch(offer.book, 'reading'))
+                // the panel switches to that book, on its Reading tab
+                select(offer.book.id)
+              },
+              onAddWish: () => {
+                const offer = panelFinish.next
+                if (offer?.kind === 'wish') addWishFor(offer.query, () => {})
+              },
+            },
+          })}
           onFace={showFace}
           // finishing a book counts as a read, finishing it again as one more (#53)
           onStatus={(status) => {
             // no pop-up: a finished book waits under "Waiting for you" on the dashboard
             updateBook(selected.id, statusPatch(selected, status))
-            // a little magic when she finishes it
-            if (status === 'read' && selected.status !== 'read') sparkle()
+            // a little magic when she finishes it, and the party and the next book (T-0134)
+            if (status === 'read' && selected.status !== 'read') {
+              sparkle()
+              panelFinish.markedRead(selected.id)
+            }
           }}
           // what she read today goes in the reading log (#76)
           onProgress={(progress) => updateBook(selected.id, (b) => progressPatch(b, progress))}
@@ -903,9 +947,22 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       {adding && (
         <AddBookDialog
           existing={allBooks}
-          onAdd={addBook}
+          onAdd={(b) => {
+            const added = addBook(b)
+            // a wish added from a next-book offer: the offer goes (T-0134)
+            if (b.wish && wishAdded.current) {
+              wishAdded.current()
+              wishAdded.current = null
+            }
+            return added
+          }}
           onUpdate={updateBook}
-          onClose={() => setAdding(null)}
+          initialQuery={adding === 'wish' ? wishQuery : undefined}
+          onClose={() => {
+            setAdding(null)
+            setWishQuery(undefined)
+            wishAdded.current = null
+          }}
           storytelLogin={storytel.login}
           onStorytelLogin={storytel.setLogin}
           initialTab={adding}

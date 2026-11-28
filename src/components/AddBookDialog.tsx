@@ -38,6 +38,8 @@ interface Props {
   storytelLogin: StorytelLogin
   onStorytelLogin: (login: StorytelLogin) => void
   initialTab?: Tab
+  /** the search filled in when it opens: the next book of a series, from its offer (T-0134) */
+  initialQuery?: string
 }
 
 export function AddBookDialog({
@@ -48,6 +50,7 @@ export function AddBookDialog({
   storytelLogin,
   onStorytelLogin,
   initialTab = 'search',
+  initialQuery,
 }: Props) {
   const [tab, setTab] = useState<Tab>(initialTab)
   /** an ISBN Open Library didn't know, carried over to the manual tab */
@@ -179,6 +182,7 @@ export function AddBookDialog({
             existing={existing}
             onAdd={addFrom('wish')}
             onAddScanned={onAdd}
+            initialQuery={initialQuery}
             paused={!!followUp}
             onClose={() => dialog.current?.close()}
             onManual={(isbn) => {
@@ -226,12 +230,14 @@ function SearchTab({
   existing,
   onAdd,
   mode = 'shelf',
+  initialQuery = '',
 }: {
   existing: Book[]
   onAdd: (b: NewBook) => void
   mode?: 'shelf' | 'wish'
+  initialQuery?: string
 }) {
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuery)
   const [results, setResults] = useState<SearchResult[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -347,7 +353,9 @@ function WishTab({
   onManual,
   onClose,
   paused,
+  initialQuery,
 }: {
+  initialQuery?: string
   existing: Book[]
   onAdd: (b: NewBook) => void
   /** a scanned wish: added whole, without the follow-up that asks how she has it */
@@ -405,7 +413,7 @@ function WishTab({
       <button type="button" className="btn wish-scan" onClick={() => setScanning(true)}>
         <span aria-hidden>📷</span> Scan a book in a shop
       </button>
-      <SearchTab existing={existing} onAdd={onAdd} mode="wish" />
+      <SearchTab existing={existing} onAdd={onAdd} mode="wish" initialQuery={initialQuery} />
       <details className="tab-panel wish-by-hand">
         <summary>By hand</summary>
         <form onSubmit={submit}>

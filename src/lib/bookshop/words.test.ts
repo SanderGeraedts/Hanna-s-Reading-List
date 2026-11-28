@@ -18,6 +18,7 @@ const shop = (over: Partial<Bookshop> = {}): Bookshop => ({
   shelf: [],
   stock: 0,
   earned: 0,
+  rescues: [],
   spent: 0,
   coins: 0,
   sold: 0,

@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-- [T-0134 Make finishing a book a moment: a party, then the rating, then the next book of the series, with extra coins for a rescued book](T-0134-finishing-a-book.md): A finish she can rate gets a short party that asks nothing (bigger for the last book of a series), then the rating question, then Next: Book N from the read-next rules; finishing a book she had left lying 7+ days while a newer one was started earns 40 extra bookshop coins.
+None.
 
 ## Doing
 
@@ -62,6 +62,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 - [T-0131 Let a challenge run until the goal is reached instead of for one year](T-0131-challenges-until-the-goal.md) (small): For <year> or Until I reach the goal in the new-challenge form; the Pile challenge runs until the goal; the 📖 button steps aside while a form is open.
 - [T-0132 Show every series as covers on a Series page, and open the next unread book from Read the series](T-0132-series-page.md): A Series tab with covers in order (read in colour, unread greyed), sortable; Read the series opens a series' next unread book.
 - [T-0133 Make the 20:00 reminder talk about her books, and open the book it names](T-0133-personal-reminder.md): The reading reminder picks the strongest personal message (a book nearly done, a streak in danger, the next book of a series, else the friendly text) and tapping it opens that book's panel with the page slider.
+- [T-0134 Make finishing a book a moment: a party, then the rating, then the next book of the series, with extra coins for a rescued book](T-0134-finishing-a-book.md): A finish she can rate gets a short party that asks nothing (bigger for the last book of a series), then the rating question, then Next: Book N from the read-next rules; finishing a book she had left lying 7+ days while a newer one was started earns 40 extra bookshop coins.
 
 ## Done
 
