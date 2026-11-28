@@ -250,7 +250,75 @@ how strong the glow feels by day.
 
 # Test
 
-Written by the tester.
+Written by the tester (2026-11-28, commit `ef58c1a`). **Verdict: sent back** — the Now-reading
+stack's top book is covered by the header on a phone (Done when 3, UX bullet 3).
+
+**CI (read, not repeated):** run 46185614357, attempt 1 (no retry), `checks / checks` pass:
+`Test Files 232 passed | 2 skipped (234)`, `Tests 2912 passed | 22 skipped (2934)`. `e2e` and
+`shards` are skipped by the reusable workflow's settings (no e2e shards in this project).
+Deploy preview: pass.
+
+**Locally, clean install** (`CI=true pnpm install --frozen-lockfile`, worktree on `ef58c1a`):
+
+- `pnpm exec harness check`: `✓ tasks: 99 tasks, index in step` / `✓ decisions: 94 records,
+  index complete, 4 overrules valid` / `✓ engineers: 2 listed` / `✓ generated files: current`.
+- `pnpm test` (Done when 1): green on a quiet run, `Test Files 232 passed | 2 skipped (234)`,
+  `Tests 2912 passed | 22 skipped (2934)`. Two earlier runs on this machine had failures
+  in code this PR doesn't touch, while other sessions held about 48 node processes (one run
+  took 310 s against CI's 105 s): the wall-clock check `shelfLayout.test.ts > is quick enough
+  to run on every change` (< 250 ms) and some timeouts. That timing test passed 5 out of 5 runs
+  on its own. It is not caused by this PR.
+- New and affected tests, 5 times shuffled, 4 workers (`shelfNudges`, `room`, `RoomPanel`,
+  `RoomExtras`, `shelfLayout`): `Tests 67 passed (67)` every time. Every Done when 1 item has its
+  own test (glow 0.9 > 0.1 < `MATCH_GLOW`; sleep read; series 2-on-Reading gaps 3 and 4;
+  standalone; no Reading in the series; paused not a gap; stack ≤ 4, nearest end first, no sleep;
+  camera offset 0 when off/empty, > 0 and ≤ the stack's height when it shows; `cleanRoom` old room all on, saved
+  `false` stays off).
+- `pnpm run measure:shelf --views=phone --books=150,400 --detailed=on --nudges=on,off` (Done
+  when 2; `pnpm run build` + `pnpm run preview --port 3140`, no `POCKETBASE_URL`, `.netlify`
+  not linked, demo books): 150 books on 84 draws, 10.49 MB picture, 0.753 MB geometry / off 95,
+  13.61 MB, 0.98 MB; 400 books on 84, 10.84 MB, 0.819 MB / off 95, 13.89 MB, 1.045 MB;
+  0 draws behind the Dashboard and 0 contexts lost in all four. Within D-0106 §7 (on costs
+  less than off because the shelf starts lower). `ReadingStack` adds no light and no texture.
+  These are the same numbers as the developer's.
+
+**On the deploy preview** (headless Chrome, 390 × 844 at 1.5×, 360 × 800, 1280 × 800, clock
+21:00, demo shelf seeded in the browser only, never her real shelf): Moonfall 1–5 (1 read,
+2 Reading 85 %, 3/5 to read, 4 paused never read), Ashwood 1–2, standalones on Reading at 10 /
+30 (very long title) / 50 / 95 %, a sleep read on Reading at 99 %, 40 fillers.
+
+- 🎨 panel: groups in order `Your room`, `Shelf nudges`, `Decorations, from the top shelf down`.
+  Labels `Glow on books I'm reading`, `See-through series gaps`, `Now-reading stack`, all
+  `[true, true, true]`, `role="group"` "Shelf nudges". Tab moved from the first switch to
+  *See-through series gaps*, and Space flipped it (`seriesGaps:false` kept in the room). Pass.
+- All three off → kept `[false, false, false]` → after a reload still `[false, false, false]`.
+  Pass. An old room `{wood, wallpaper, detailedBooks}` → `[true, true, true]`. A broken room
+  string → `[true, true, true]`, no crash. Pass.
+- Stack: 4 books, nearest the end on top (*Winter Garden* 95 %, *Moonfall 2*, *Salt Letters*,
+  long title), no 10 % book and no sleep read. Tapping *Salt Letters* in the stack opened its
+  panel. Pass. With nothing on Reading, with only a sleep read on Reading, or with the switch off:
+  no stack, and the crown stands at the same place in all three. Pass.
+- Search "Moonfall" with the nudges on: all five turn solid and glow, the Reading books that don't
+  match are dimmed without glow. Pass.
+- **FAIL — the stack is covered by the header on a phone.** At 390 × 844 the top book of the
+  stack (the one nearest the end, *The Winter Garden*) sits behind the header's Language bar
+  on first load, and the view can't scroll higher. It depends on how thick the books are.
+  With 120-page books the stack just fits. With 300-page books the top book is hidden, only
+  "The W…" shows through the bar. With 600-page books about half of it is covered. On a
+  computer (1280 × 800) the whole stack is clear with 600-page books. Most real books have
+  300 pages or more, so on her phone the most important book of the stack would usually be
+  hidden. To see it: open the preview at 390 × 844 with books of 300+ pages and 4 on Reading.
+  The header's bottom edge is at 228 CSS px, and the stack starts above it. The camera's offset
+  (`stackCameraOffset`, the stack's height) is not enough to clear it. The fix is the
+  developer's; if it needs more than D-0106 §6 allows ("at most the stack's height"), it goes to
+  the architect.
+
+Not checked here: phone sideways (as in the UX review, the emulator can't judge it) and how it
+feels (Hanna, Done when 4).
+
+**Conflicts:** #294 merged into main while this was being tested. This PR now conflicts with
+main in `docs/decisions/index.md` and `docs/tasks/index.md`, both generated files. The tester
+didn't resolve them.
 
 # Log
 
@@ -261,3 +329,4 @@ Written by the tester.
 - 2026-11-28 ux-designer: reviewed: matches the design (panel words and order, Tab/Space, kept after reload; stack on the crown as approved, nearest the end on top, 4 at most, no sleep reads, tap opens the book, no stack and unchanged view with nothing on Reading; gaps see-through and solid under a matching search; glow only on Reading, strong in the evening, faint by day as designed). Nothing blocks the tester. For the architect: recommend that a *paused* book is never a gap (it already carries the paperclip), which changes D-0106 §5.
 - 2026-11-28 architect: agreed with the UX review: a paused book (it carries the paperclip) is never a see-through series gap, whatever its read count. D-0106 §5 updated in place (still unmerged); Done when 1 gains the test. Back to the developer for the one-line rule change and its test in this same pull request.
 - 2026-11-28 developer: send-back fixed: a paused book is never a series gap (D-0106 §5, architect). This is one rule in `shelfNudges`, with a new test, "a never-read paused book in a series being read is not a gap", which fails without the change (1 failed, 15 passed) and passes with it (16 passed). `pnpm test` gives 2912 passed, 22 skipped. `tsc --noEmit` is clean, `pnpm run build` passes and `harness check` passes.
+- 2026-11-28 tester: sent back: at 390 × 844 the Now-reading stack's top book (the one nearest the end) is covered by the header's Language bar when the books have 300 pages or more. The camera offset of one stack height doesn't clear it (Done when 3, UX). Everything else passed, including measure:shelf within D-0106 §7 and CI green with no retry. The PR also now conflicts with main in the two generated index files after #294; left unresolved. Not marked ready: Netlify is out of build minutes (Hanna).
