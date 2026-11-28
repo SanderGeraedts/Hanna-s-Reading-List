@@ -34,6 +34,11 @@ Where the Treat yourself part sits and how earned treats are shown is the UX des
 3. A test shows no challenge view (Challenges page, dashboard challenge rows, challenge rings) shows the extras entry as a challenge.
 4. `pnpm test`, `pnpm run build` and `pnpm exec harness check` pass.
 5. Hanna confirms on the live site (or the deploy preview, on demo data) that she can set N, add a treat in her own words, and sees it as earned when it happens.
+6. On the preview (demo data), the Challenges page has a "Treat yourself" block with the words of the *Design*: N can be turned on, changed and turned off; a treat can be added, changed and removed for each of the five kinds; an earned treat shows "🎉 Earned" and "I had it", and pressing it shows "✓ Had it" with Undo.
+7. A wishlist book that is waiting shows on the Challenges page, as "🎁 1 to buy" on the Wishlist bookcase line, and on an open wish. Buying a wish lowers it by one, and it never shows below 0.
+8. An earned treat and a waiting wishlist book each show once in *Waiting for you*. "Nice" hides the line on this device, and the treat stays *Earned* on the Challenges page.
+9. With the extras entry saved, none of these shows anything called "Extras", or an extra challenge, ring or chip: the Challenges page (cards, rings, Arrange and its Hidden chips), the dashboard's challenge blocks, the challenges badges, the Read the series card and the treat form's challenge list.
+10. Everything in the block works with the keyboard alone, and the buttons have the names given in the *Design*.
 
 # Notes
 
@@ -46,8 +51,129 @@ Where the Treat yourself part sits and how earned treats are shown is the UX des
 
 # Design
 
+Short lines (T-0122); nothing opens by itself to ask her anything (D-0013). The words below are the exact text, in English like the rest of the app.
+
+## Where it lives
+
+A **🎁 Treat yourself** block on the **Challenges** page. It is one more block in the page's grid (block id `treats`, Hidden chip "+ Treat yourself"), at the bottom of the left column by default. A layout she saved earlier gets it added where `cleanTwoColumns` puts new blocks. It shows for this year and next year, and not when she looks back at earlier years (those are shown as they were and can't be changed). It is **not a challenge**: it has no ring, it doesn't count toward "No challenges in 2026 yet", and finishing something in it fires no page confetti.
+
+Earned things also show up once in **Waiting for you** on the dashboard (see below), so she notices them without going to the Challenges page.
+
+## The block
+
+```
+🎁 Treat yourself
+📚 A wishlist book every 5 books                 [Change]
+   2 of 5 · 3 to go
+   [■■■■□□□□□□]
+   First reads only. Sleep reads don't count.
+
+Spa day                                          [I had it]
+   Finish a series · 🎉 Earned
+Cake
+   Read 30 days in a row · 12 of 30
+New nail polish
+   Finish Babel · ✓ Had it
+
+[＋ Add a treat]
+```
+
+### A wishlist book every N books
+
+- **Off (the start):** `📚 Wishlist book: off` with `[Turn on]`.
+- **Turn on / Change** opens the setting right there in the block, not as a pop-up: `Every [5] books` (a number field, 2–100, starting at 5), with `[Cancel] [Save]`. When the setting is on, a `[Turn off]` button sits next to them. Save stays greyed out while the number is outside 2–100. Turning it on counts from that moment; changing N keeps counting from the same moment (D-0107 §3).
+- **Turn off:** when a book is waiting to be bought, the form first says `Turning off drops 1 waiting book.` (muted, above the buttons). That line is the only warning: no extra "are you sure?" box.
+- **On, counting:** `📚 A wishlist book every 5 books` + `[Change]`; under it `2 of 5 · 3 to go` and a progress bar, then `First reads only. Sleep reads don't count.`
+- **On, a book waiting:** the count line becomes `🎉 1 wishlist book to buy` (`2 wishlist books to buy`), with `[Open the wishlist ›]`, which switches the shelf to the Wishlist bookcase. The bar shows progress toward the next one. With an empty wishlist the button is left out and the line adds `· Nothing on your wishlist yet`.
+- **Buying uses one:** "I bought it ›" on a wish uses one waiting book. A wish she buys while **no** book is waiting doesn't eat into the next one (see *For Hanna*); the count never shows less than 0.
+
+### Her own treats
+
+Each treat is a row: her words on the first line, then muted: *what earns it · how far*. Long text (up to 60 characters) wraps and is never cut off. The button goes under the text on a phone.
+
+What earns it, shown as:
+
+| Kind | Line |
+|---|---|
+| any series | `Finish a series` |
+| one series | `Finish Throne of Glass` |
+| streak | `Read 30 days in a row` · `12 of 30` |
+| a book | `Finish Babel` |
+| a challenge | `Finish Fantasy year` · `3 of 10`; once the challenge is deleted: `Fantasy year · ended` |
+| the year goal | `Reach your 2026 goal` · `31 of 40`; with no goal set for that year: `Reach your 2026 goal · no goal set yet` |
+
+States of a row:
+
+- **Not yet:** the line above, nothing to press.
+- **Earned:** `· 🎉 Earned` (`· 🎉 Earned ×2` when it is waiting more than once), the row has a soft highlight, and the `[I had it]` button is there. Pressing it ticks one off (`had + 1`) and plays the existing small sparkle.
+- **Had it:** `· ✓ Had it`, plus `[Undo]` until she leaves the page (in case she pressed it by mistake). Treats that can be earned again (any series, one series, a streak, a book) go back to *not yet* once they are all had, with `· had 2×` after the line.
+- **Change / Remove:** each row has `[Change]`, which opens the same form filled in, and `×` (Remove). Remove asks `Remove the treat "Spa day"?` in the same small confirm box challenges already use. She opens that box herself by pressing ×, so D-0013 allows it.
+
+### Adding a treat
+
+`[＋ Add a treat]` opens a form in the block, like *New challenge*:
+
+```
+New treat
+Treat        [ e.g. Spa day            ]
+When I       [ Finish a series      ▾ ]
+Which        [ Any series           ▾ ]
+Sleep reads don't count.
+                          [Cancel] [Save]
+```
+
+- **Treat:** text, at most 60 characters, gets focus when the form opens.
+- **When I** (options): `Finish a series`, `Read days in a row`, `Finish a book`, `Finish a challenge`, `Reach my year goal`.
+- The second field depends on the choice:
+  - series: **Which**, with `Any series` first (the default), then her series (the same list the series challenge offers);
+  - days in a row: **Days**, a number field, 2–365, starting at 7;
+  - a book: **Which**, `Pick one…`, then her shelf books (no wishes), the ones she is reading first and the rest A–Z;
+  - a challenge: **Which**, `Pick one…`, then her own challenges for this year and next. The hidden extras entry is never in this list. With no challenges of her own: `No challenges of your own yet.`, and Save stays greyed out;
+  - the year goal: **Year**, this year or next (this year is the default). With no goal set for it: `No goal set for 2026 yet.` (it can still be saved).
+- **Save** stays greyed out until the treat has words and the second field is filled in. A treat counts only what happens after it was made.
+- **At 20 treats** the add button is greyed out and the block says `20 treats is the most.`
+
+### Empty, loading, offline
+
+- **Nothing set yet:** `📚 Wishlist book: off [Turn on]` and `[＋ Add a treat]`, with one muted line: `Little rewards for your reading.`
+- **Loading:** like the challenges, the copy on this device shows straight away. There is no spinner.
+- **Not saved to the server:** the same line challenges already show (`challenge-not-sent`, D-0088), under the block. The treats are saved together with the challenges.
+- **Signed out:** works on this device, like challenges.
+
+## Waiting for you (dashboard)
+
+One line at a time, oldest first, each with a "seen" button that is remembered on this device, like new badges:
+
+- `🎁 You earned a wishlist book!` `[Open the wishlist ›]` `[Nice]`
+- `🎁 Treat earned: Spa day` `[I had it]` `[Nice]`
+
+`Nice` only hides the line from Waiting for you; the treat stays *Earned* on the Challenges page until she presses *I had it*. The line comes back when something new is earned (the next wishlist book, or the same treat earned again).
+
+## The wishlist
+
+- **Wishlist bookcase line**, when a book is waiting: `3 books · €41.48 · 🎁 1 to buy` (added after the line that is there now, and after "You bought…" when that shows).
+- **An open wish** (the Wishlist row in Details), when a book is waiting: a muted `🎁 1 treat book to buy` above `I bought it ›`. The waiting book isn't tied to any one wish, so this line shows on every wish.
+
+## The extras entry is never a challenge
+
+The saved `extras` entry (D-0107) never shows as a challenge, anywhere: no card or ring on the Challenges page, no Hidden chip or Arrange label for it, no confetti, no "also in" note, no row in the dashboard's challenge blocks, it isn't counted for the challenges badges or by the creatures, it isn't in the Read the series card, and it isn't in the challenge list of the treat form. The name "Extras" is never shown.
+
+## Keyboard and screen reader
+
+- The block is a `section` labelled "Treat yourself" with an `h2`. The progress bar is labelled `Next wishlist book`, with its value and maximum set.
+- Every button says what it acts on: `I had it: Spa day`, `Change Spa day`, `Remove Spa day`, `Undo: Spa day`.
+- Pressing *I had it*, *Undo*, *Save* or *Turn off* is announced in a polite status region (`Spa day: had it.`, `Treat added.`, `Wishlist book: off.`).
+- When a form opens, focus goes to its first field. On Save or Cancel it goes back to the button that opened it. After Remove it goes to the next row's first button, or to `＋ Add a treat`. Everything works with Tab, Enter and Space; nothing needs dragging.
+
+## For Hanna (to confirm on the preview)
+
+1. Buying a wish while no wishlist book is waiting doesn't use up the next one. (The other way round would mean buying early makes the next one take longer.)
+2. Turning the wishlist book off and on again starts the count over.
+3. An earned treat shows up once in *Waiting for you* on the dashboard, as well as in the block.
+
 # Test
 
 # Log
 
 - 2026-11-28 architect: wrote the task and D-0107 (treats and later small settings ride in one extras entry of her challenges; N with the challenges, not the goals). Checked: no change to `src/server/shelf.ts`, `shelfMerge.ts` or `deploy/nas/` is needed. Size: full (a new part she sees and new saved data); to the UX designer.
+- 2026-11-28 ux-designer: designed (Treat yourself block on the Challenges page, lines in Waiting for you and on the wishlist, Done when 6–10; three points for Hanna to confirm on the preview). To the developer.
