@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-None.
+- [T-0142 Draw every pet in the den as itself while she dresses another pet](T-0142-den-shows-every-pet-as-itself.md) (small): In the Shop's Outfits view, dressing a pet that isn't the current one drew that pet twice (on the cushion and walking) and left the current pet out; each pet now appears once, with its own species, age and outfit.
 
 ## Doing
 
