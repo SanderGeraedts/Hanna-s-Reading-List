@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-None.
+- [T-0138 Add shelf nudges: a glow on books being read, see-through series gaps and a currently-reading spot, each with its own switch](T-0138-shelf-nudges.md): Three switches under Shelf nudges in the 🎨 room panel, per device: a warm glow on books on Reading that grows towards the end, the unread books of a series she is reading see-through, and a currently-reading spot in the book room that Hanna approves before it is built; sleep reads never count.
 
 ## Doing
 
