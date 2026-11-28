@@ -6,7 +6,8 @@ import { ShelfPanButtons } from '#/components/ShelfPanButtons'
 import type { PanDirection, PanEdges } from '#/lib/shelfPan'
 import { SHELF_CONTROLS_ATTR } from '#/lib/shelfPan'
 import { AddBookDialog } from '#/components/AddBookDialog'
-import { BookPanel } from '#/components/BookPanel'
+import { BookPanel, openNextBookOn } from '#/components/BookPanel'
+import { useBookFromLink } from '#/components/useBookFromLink'
 import { CoverPicker } from '#/components/CoverPicker'
 import { askedPatch } from '#/lib/ratingAsk'
 import type { SeriesChoice } from '#/lib/sleepSeries'
@@ -85,6 +86,7 @@ export const Route = createFileRoute('/')({
     month?: string
     step?: 'choose' | 'hatch' | 'duplicate'
     shop?: ShopCategory
+    book?: string
   } => {
     const view =
       search.view === 'dashboard' ||
@@ -104,8 +106,11 @@ export const Route = createFileRoute('/')({
     const step = search.step === 'choose' || search.step === 'hatch' || search.step === 'duplicate' ? search.step : undefined
     // &shop=outfits opens the Creatures tab's Shop view at that category (T-0031); none: the Den view
     const shop = isCategory(search.shop) ? search.shop : undefined
+    // ?book=<id> opens that book on the shelf (the reminder's link, T-0133); taken off once used
+    const book = typeof search.book === 'string' && search.book ? search.book : undefined
     return {
       ...(view && { view }),
+      ...(!view && book && { book }),
       ...(view === 'challenges' && focus && { focus }),
       ...(view === 'calendar' && month && { month }),
       ...(view === 'creatures' && step && { step }),
@@ -435,6 +440,33 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     },
     [navigate, offShelf, select],
   )
+
+  /**
+   * The reminder's link (T-0133): `/?book=<id>` opens that book on its Reading tab with
+   * focus on the Progress slider, then `book` leaves the address (replace, no history step).
+   */
+  const [fromLink, setFromLink] = useState<string | null>(null)
+  const openFromLink = useCallback(
+    (id: string) => {
+      openNextBookOn('reading')
+      setFromLink(id)
+      select(id)
+    },
+    [select],
+  )
+  const clearLink = useCallback(() => navigate({ search: {}, replace: true }), [navigate])
+  useBookFromLink({
+    wanted: search.book,
+    books: allBooks,
+    ready: loaded,
+    settled: loaded && sync !== 'loading',
+    open: openFromLink,
+    clear: clearLink,
+  })
+  // focusing the slider is for the panel the link opened, not the next book she taps
+  useEffect(() => {
+    if (fromLink && selectedId !== fromLink) setFromLink(null)
+  }, [fromLink, selectedId])
 
   const showFace = useCallback((face: Face) => {
     const t = inspect.current
@@ -796,6 +828,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         <BookPanel
           key={selected.id}
           book={selected}
+          focusStart={fromLink === selected.id}
           onFace={showFace}
           // finishing a book counts as a read, finishing it again as one more (#53)
           onStatus={(status) => {

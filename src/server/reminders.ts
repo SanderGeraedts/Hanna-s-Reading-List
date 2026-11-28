@@ -1,6 +1,6 @@
 import webpush from 'web-push'
 import type { Book } from '#/lib/library'
-import { REMINDER_MESSAGE, amsterdamDay, readOn } from '#/lib/reminder'
+import { amsterdamDay, readOn, reminderMessage } from '#/lib/reminder'
 import { pb, pocketbaseUrl } from './pocketbase'
 
 /**
@@ -8,7 +8,8 @@ import { pb, pocketbaseUrl } from './pocketbase'
  * function (netlify/functions/reading-reminder.mts) calls
  * /api/reading-reminder, which runs this: every device that asked for a
  * reminder gets a Web Push notification if its owner hasn't logged any
- * reading today. The subscriptions are read through a NIGHTLY_SECRET route on
+ * reading today, in words worked out from their books (D-0101). The
+ * subscriptions are read through a NIGHTLY_SECRET route on
  * the account server (deploy/nas/pb_hooks/reminders.pb.js); ones the browser
  * gave up are removed.
  *
@@ -59,7 +60,7 @@ export async function runReadingReminders(secret: string, now = new Date()): Pro
     try {
       await webpush.sendNotification(
         { endpoint: item.endpoint, keys: { p256dh: item.keys.p256dh, auth: item.keys.auth } },
-        JSON.stringify(REMINDER_MESSAGE),
+        JSON.stringify(reminderMessage(item.books, today)),
         { TTL: 60 * 60 * 3 }, // not worth showing after 23:00
       )
       result.sent++
