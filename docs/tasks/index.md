@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-None.
+- [T-0133 Make the 20:00 reminder talk about her books, and open the book it names](T-0133-personal-reminder.md): The reading reminder picks the strongest personal message (a book nearly done, a streak in danger, the next book of a series, else the friendly text) and tapping it opens that book's panel with the page slider.
 
 ## Doing
 
