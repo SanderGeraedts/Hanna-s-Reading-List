@@ -1,7 +1,7 @@
 ---
 id: D-0103
 title: "Each year garden gets a stepping-stone path: one stone per reading day in the colour of the book read, gold for a finish, a lantern for a finished series, a bench for every 7 days in a row"
-description: "A path worked out from her books and never saved: a stone for every day she read something that isn't a sleep read, coloured by the book she read most that day, gold on a finish day (tap shows the book), a lantern on the day a series was finished, a bench after every 7th day in a row; a missed day is grass and nothing wilts; one path per reading year, drawn in the flat phone garden and the 3D computer garden, with room for later marks on a stone."
+description: "A path worked out from her books and never saved: a stone for every day she read (a sleep read counts for the stone, a wish does not), coloured by the book she read most that day, gold on a finish day (tap shows the book), a lantern on the day a series was finished, a bench after every 7th day in a row; a missed day is grass and nothing wilts; one path per reading year, drawn in the flat phone garden and the 3D computer garden, with room for later marks on a stone."
 status: Accepted
 date: 2026-11-28
 decided_by: requester
@@ -16,7 +16,10 @@ tags: [garden, reading-days, series, streak]
 
 On 28 November 2026 Hanna agreed in a feature chat ("reasons to read every day and finish books
 and series") on a stepping-stone path in the reading garden (`docs/backlog.md`, item 1, group b).
-She said twice that sleep reads never count for any of these ideas. The garden is worked out from
+She said twice that sleep reads never count for any of these ideas; asked again the same day, she
+answered that a day with only a sleep read is a reading day for the path (a stone, and part of a run
+for a bench), so the path matches her dashboard streak, while a sleep read still never earns a
+reward (no gold stone, no lantern). The garden is worked out from
 her books (D-0050), drawn flat on the phone and in 3D on the computer from the same derived garden
 (D-0051), read rather than arranged (D-0071), and saves only a few marks in the choice log
 (D-0052, D-0083). The details below are the team's choices, all reversible; the brief is Hanna's.
@@ -24,12 +27,15 @@ her books (D-0050), drawn flat on the phone and in 3D on the computer from the s
 # Decision
 
 1. **A stone day** is a day in a reading year on which her reading log shows reading (`> 0`) in a
-   book that is not a sleep read (`sleepReadIds`) and not a wish (`shelfBooks`), or on which such a
-   book was finished. A day with only a sleep read is grass, as is a day with no reading. The
-   dashboard's streak still counts sleep reads (D-0101 §3); the path does not.
+   book that is not a wish (`shelfBooks`), or on which such a book was finished. **A sleep read
+   counts** (Hanna, 28 November 2026): a day with only a sleep read gets a stone and counts in a run
+   for a bench, like the dashboard's streak (D-0101 §3). A day with no reading, or only a wish, is
+   grass.
 2. **The stone's colour** is the stored spine colour (`book.color`, D-0027) of the book she read
    most that day (the largest reading-log amount; on a tie the one finished that day, then by
-   title). A day where only a finish is known (no log entry) takes the finished book's colour.
+   title). A book that isn't a sleep read wins the colour over a sleep read on the same day, so the
+   nightly sleep read doesn't colour every stone; a day with only a sleep read takes its colour.
+   A day where only a finish is known (no log entry) takes the finished book's colour.
 3. **A gold stone** replaces the coloured one on a day a non-sleep book was finished (a re-read's
    finish too; a did-not-finish is not a finish). Tapping or pressing it shows the book (its cover
    and title, the way a plant shows its cover, D-0071); several finishes that day show them all.
@@ -71,7 +77,8 @@ most gives one clear colour per stone; splitting a stone would be unreadable at 
 
 # Guidance for agents
 
-- Never count a sleep read or a wish for a stone, a gold stone, a lantern or a bench.
+- A sleep read counts for a stone and for a bench's run, never for a gold stone or a lantern.
+- Never count a wish for anything on the path.
 - Never save the path or any part of it, and never give it a choice-log key.
 - Never draw a missed day as wilted, broken, grey or counted; it is grass.
 - A new mark on a stone needs a drawing in both views and a line in the tests (D-0051).

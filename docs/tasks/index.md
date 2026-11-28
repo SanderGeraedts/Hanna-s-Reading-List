@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-- [T-0135 Lay a stepping-stone path through each year's garden: a stone per reading day, gold for a finish, lanterns for series, benches for streaks](T-0135-garden-path.md): Every day she read something that isn't a sleep read becomes a stone in the colour of that book, winding through that year's garden on the phone and the computer; gold on a finish day (tap shows the book), a lantern on a series-finished day, a bench for every 7 days in a row; missed days are grass and nothing is saved.
+- [T-0135 Lay a stepping-stone path through each year's garden: a stone per reading day, gold for a finish, lanterns for series, benches for streaks](T-0135-garden-path.md): Every day she read (a sleep read counts, a wish doesn't) becomes a stone in the colour of that book, winding through that year's garden on the phone and the computer; gold on a finish day (tap shows the book), a lantern on a series-finished day, a bench for every 7 days in a row; missed days are grass and nothing is saved.
 
 ## Doing
 
