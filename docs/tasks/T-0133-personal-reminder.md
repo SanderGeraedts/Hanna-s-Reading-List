@@ -229,7 +229,47 @@ it went before the tap (or leaves the app), and a reload shows the shelf with no
 
 ## Review after the build
 
-(Written by the UX designer after the build.)
+Reviewed 2026-11-28 on the deploy preview of PR #293 (commit 909a278), with a local shelf in the
+browser (no account server on the preview): *The Hobbit* reading at 80% of 190 pages, *The Eye of
+the World* want (Wheel of Time, book 1), *Dune* read. Checked in a headless browser at 1366 × 800,
+390 × 844 (phone, touch) and 844 × 390 (phone sideways), with screenshots of each state.
+
+**The words** (read in `src/lib/reminder.ts`, not seen on a phone: the preview sends no push).
+All four messages match *Design* word for word: `📖 Almost done` with pages / `1 page` / time
+(`formatDuration`) / percentage, the listen-only book without minutes falling to the percentage;
+`🔥 N days in a row` with and without a book; `📚 <series>` with `Book N` or the title; the friendly
+text unchanged. Rounding up with the float guard (80% of 190 → 38), titles cut at 40 and series
+names at 30 with `…`, the streak's book chosen by latest day, then progress, then title. Matches.
+
+**Done when 9, on the preview.**
+
+| Check | Computer 1366 × 800 | Phone 390 × 844 |
+| --- | --- | --- |
+| `/?book=<reading book>`: panel "Details for The Hobbit", Reading tab | yes | yes |
+| Progress slider visible without scrolling | yes (side panel) | yes (bottom sheet, default height) |
+| Focus on the slider; ArrowRight moves it | yes, 80 → 81 | yes, 80 → 81 |
+| Address afterwards | `/` | `/` |
+| History: one entry, Back leaves the app | yes (Back → the page before) | yes |
+| Reload | shelf, no panel | shelf, no panel |
+| `/?book=<want book>` | Reading tab, focus on Status "Want to read" | the same, focus ring visible |
+| `/?book=<unknown id>` | shelf, no panel, no message, address `/` | the same |
+| Page errors or console errors | none | none |
+
+Nothing extra appears on screen (no banner, no toast), as designed.
+
+**Differences.**
+
+1. *Phone sideways (844 × 390), not required by Done when 9:* the panel scrolls just far enough
+   that the slider sits on its bottom edge, so the percentage and page fields under it are out of
+   view and the book's title is partly cut at the top. The slider is visible and focused, which is
+   what the design asks ("just far enough"). **Not a blocker.** A possible later polish: scroll the
+   slider to the middle of the panel instead of its edge, so its number fields show too.
+2. Not checkable on a preview: the tap on a real notification (service worker navigating an open
+   window), the app-on-another-page and book-only-after-sync states. The service worker change and
+   the waiting-for-sync logic are covered by tests; the phone check after the merge (Done when 6)
+   stays with Hanna.
+
+**Verdict:** matches the design; passes to the tester.
 
 # Test
 
@@ -264,6 +304,8 @@ it went before the tap (or leaves the app), and a reload shows the shelf with no
   `BookPanel`, `takeWantedTab()` is taken in the `useState` initializer and again by the
   `[book.id]` effect on mount, which looks like it resets a wanted tab (T-0129's Missing
   details) to Reading; not changed here.
-- Remaining: the UX designer's review and Done when 9 on the deploy preview; the tester; Hanna
+- 2026-11-28 ux-designer: reviewed: matches (Done when 9 checked on the deploy preview at
+  1366 × 800 and 390 × 844, all rows yes; one non-blocking note for phone sideways).
+- Remaining: the tester; Hanna
   confirms on her phone after the merge that an evening reminder names one of her books and
   tapping it opens that book with the slider (Done when 6).
