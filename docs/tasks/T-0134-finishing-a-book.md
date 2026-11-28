@@ -71,6 +71,21 @@ Sleep reads never count: no party, no bonus, never the "newest book", never offe
    rescue bonus for a rescued book (the designer's review confirms the wording and look).
 6. Hanna confirms on her phone, after the merge, that finishing a book feels like a party and
    the next book is offered (a human check: it goes on a `Remaining:` line).
+7. The designer's checks, on the deploy preview at 390 × 844 and in a computer-sized window:
+   - the party card shows `Finished!` (or `Series finished!` with the series' name and fanned
+     covers), the book or series name on one line, and an earned line naming only parts with
+     something to say (`📚 N copies in your shop`, `🛟 Rescued! +40 coins`, the egg part);
+   - it ends by itself (about 4 s, 6 s for a series), ends at once on a tap or Escape, never takes
+     focus, never covers the book panel or the phone's bottom sheet, and is read once by a screen
+     reader (`role="status"`);
+   - after it, the rating row or the panel's Rating field glows once (outlined and still with
+     reduced motion), and after *Done* / *Skip* the row shows exactly one of the next-book offers
+     of the Design's §5 table, with its words and buttons;
+   - **Add to wishlist** opens the usual dialog with the search filled in and adds nothing by
+     itself;
+   - the bookshop shows a rescue in its day line (`🛟 <title> +40`) and in the *Rescued* list, and
+     its note says `Finish a book you left for a week: +40 coins.`;
+   - a sleep-read finish shows no party and no offer (unless D-0102 has been changed by then).
 
 # Notes
 
@@ -107,7 +122,203 @@ Sleep reads never count: no party, no bonus, never the "newest book", never offe
 
 # Design
 
-To be written by the UX designer before it is built.
+Designed 2026-11-28 for D-0102, with the few words of T-0122 and no explanations (D-0014).
+Screens looked at so the new parts fit: the Waiting for you card (the "You finished it!" row with
+stars, peppers, *Done* / *Skip*), the book panel (side panel on a computer, bottom sheet on a
+phone, its Rating and Spice fields once a book is *Read*), Quick update's **Finished! 🎉**, the
+"Badge unlocked" toast (bottom right, closes by itself), the challenge confetti (D-0064), the shelf
+pet's hop, the Series page's covers, and the bookshop page (till, Best sellers, While you were
+away, the note at the bottom).
+
+## 1. When the party plays
+
+| How the finish happened | Where the party plays | Where the rating then waits |
+| --- | --- | --- |
+| She sets Status to *Read* in the book panel | Over the shelf; the panel stays open | The panel's Rating field |
+| She taps **Finished! 🎉** in Quick update (or drags progress to 100%) | Over the page she is on, once Quick update has closed | Waiting for you |
+| The nightly Storytel sync finished it | On the dashboard, the next time she opens the app | Waiting for you |
+
+- **One book at a time.** With several finishes waiting, the earliest plays first. The next plays
+  when she has answered the first book's row (*Done*, *Skip*, or its next-book offer closed). What
+  she doesn't get to waits for her next visit.
+- **Never twice.** A party that has played is remembered on this device (like the pet's
+  once-a-day cheer), so a reload doesn't replay it. A finish already asked about (`ratingAsked`)
+  never gets one. Nothing new is saved on her shelf.
+- **Sleep reads:** see §7.
+
+## 2. The finishing party (one book)
+
+A card at the top of the screen, confetti over the whole page, and the shelf pet's hop when the
+shelf is on screen (on the dashboard the pet isn't visible, so no hop there; its usual once-a-day
+cheer is unchanged).
+
+```
+ [cover]  Finished!
+          The Hobbit
+ 📚 34 copies in your shop · 🛟 Rescued! +40 coins · 🥚 Next egg: 2 more books
+```
+
+- **Heading:** `Finished!`; for a re-read `Read again!` (matching the rating row).
+- **Title:** as on her shelf, one line, cut with "…" when it doesn't fit (the full title is in the
+  screen-reader text).
+- **The earned line:** the parts with something to say, joined by ` · `, wrapping to a second line
+  on a phone. A part with nothing to say is left out; with no parts, no line.
+
+  | Part | Words | When |
+  | --- | --- | --- |
+  | Shop copies | `📚 34 copies in your shop` (1: `📚 1 copy in your shop`) | the copies this finish put on sale that day (banked minutes plus the 20 for finishing); left out before `SHOP_START` |
+  | Rescue | `🛟 Rescued! +40 coins` | only when the rescue rule holds (D-0102 §5) |
+  | Egg | `🥚 Next egg: 2 more books` (the existing `nextEggLine`, any kind) | when there is a next egg |
+  | Egg earned now | `🥚 New egg!` | instead of the line above, when this finish earned an egg (it then waits in Waiting for you as now) |
+
+  Later tasks add parts here (a gold stone, an order filled, a series egg), each one more
+  `emoji + 2–4 words` in the same line.
+- **Look:** the "Badge unlocked" toast's card (solid surface, gold edge, card radius, shadow),
+  wider: up to 24rem on a computer. Small cover size. Heading in the accent gold, title in normal
+  text, earned line in small text. Readable in every look (D-0087).
+- **Where:** centred at the top, just below the top bar. On a computer with the book panel open,
+  centred over the part of the window left of the panel, so it never covers the panel. On a phone
+  (390 wide): full width minus 1rem each side, at the top, so the bottom sheet and the page bar
+  stay uncovered.
+- **Movement:** slides down and fades in (0.3 s), stays, slides up and fades out (0.3 s). Confetti
+  as the challenge burst (D-0064), its usual colours.
+- **How long:** 4 seconds in all; it waits while the pointer is over it.
+- **Ending it early:** a tap or click anywhere on the card, or **Escape**, ends it at once and goes
+  straight to the rating (§4). It is not in the Tab order and takes no focus: focus stays where she
+  was.
+
+## 3. The bigger party: the last book of a series
+
+For the finish that makes every book of the series that is out read (2+ books, not a sleep
+series):
+
+```
+     [cover][cover][cover][cover][cover]   (fanned like a hand of cards)
+              Series finished!
+                Wheel of Time
+ 📚 34 copies in your shop · 🥚 Next egg: 2 more books
+```
+
+- **Heading:** `Series finished!`, under it the series' name as on the Series page (cut with "…"
+  past 30 characters). The last book's title is not on the card (it is in the screen-reader text
+  and on the rating row).
+- **Covers:** the series' books on her shelf in series order, fanned: each tilted a few degrees
+  more, overlapping, the book just finished on top at the right. At most 7; with more, the first 6
+  and the last. A book without a cover shows the app's plain cover.
+- **Gold confetti:** the same burst, golds only, a little more of it, a little longer.
+- **Movement:** the covers start stacked and fan out over 0.6 s as the card comes in.
+- **How long:** 6 seconds; the same ways to end it early.
+- **Size:** up to 30rem wide on a computer; full width on a phone, covers at most 56px tall there,
+  so the card stays under about a third of the screen.
+
+## 4. Then the rating
+
+The rating question itself doesn't change; the party leads into it.
+
+- **Waiting for you:** the "You finished it!" row is already there under the card (no jump in the
+  layout). When the party ends, the row gets a soft gold glow that fades over 1.5 s, scrolled into
+  view if it is out of sight. Focus doesn't move.
+- **Book panel:** Rating and Spice appear as today when the status becomes *Read*. When the party
+  ends, the Rating field gets the same glow, scrolled into view inside the panel (on a phone inside
+  the sheet, without changing the sheet's height).
+- **Counting it as asked:** *Done*, *Skip*, a rating or spice in the panel (as today), and also
+  closing the panel or switching to another book after marking it *Read*, count the finish as asked
+  (`askedPatch`), so it doesn't come back in Waiting for you (D-0102 §1).
+
+## 5. Then the next book of the series
+
+Only for a series book with a later book, by the read-next rules (the lowest-numbered book of the
+series she hasn't read; never book 3 before book 2).
+
+**Where:** on the dashboard, the book's row in Waiting for you turns into the offer when she taps
+*Done* or *Skip* (same place, same cover). In the panel, a small block under Spice, shown as soon as
+the book is *Read* (she doesn't have to rate first). Neither is saved: the offer lasts while that
+row or panel is on screen. The Series page and *Read the series* still have the next book.
+
+| Next book | Words | Buttons | What the button does |
+| --- | --- | --- | --- |
+| On her shelf, out, not started | `Next: The Shadow Rising` | **Start reading** · *Not now* | Sets that book to *Reading*, as the status choice does. Dashboard: the row goes, the book shows with what she is reading. Panel: the panel switches to that book, on its Reading tab. |
+| Not on her shelf | `Next: Book 4` | **Add to wishlist** · *Not now* | Opens the Add to wishlist dialog she knows, its search filled in with the series' name, the number and the first author (`Wheel of Time 4 Robert Jordan`). Nothing is added until she picks a result; then the offer goes. Closing the dialog leaves the offer. |
+| Only on her wishlist | `Next: The Shadow Rising · on your wishlist` (no title known: `Next: Book 4 · on your wishlist`) | *OK* | The offer goes. |
+| On her shelf, not out yet, date known | `Book 4 comes out 3 March 2027` | *OK* | The offer goes. |
+| Already reading or paused | nothing | | |
+| Last book, standalone, sleep series, not out and no date | nothing | | |
+
+- Titles as on her shelf, one line, cut with "…"; the full title is in the button's label
+  (`Start reading The Shadow Rising`).
+- *Not now* and *OK* only close the offer; nothing is remembered.
+- Look: the existing Waiting row (cover button left, text, `btn small` chips, the first button
+  primary). In the panel, a field like Rating, labelled `Next`, with the same chips.
+
+## 6. The rescued-book bonus in the bookshop
+
+Only coins, only in the shop: nothing on the shelf, no hint when she starts a book.
+
+- **The till** counts the 40 coins in her total like every coin.
+- **While you were away:** the day's coins include them, with the reason after:
+  `13 Dec  8 copies, 72 coins · 🛟 The Hobbit +40`.
+- **A small list under Best sellers,** only once there is a rescue, newest first, the 5 newest,
+  titles on one line cut with "…":
+
+  ```
+  Rescued
+  🛟 The Hobbit   +40 coins   13 Dec
+  ```
+
+- **The note at the bottom** gains one sentence: `Finish a book you left for a week: +40 coins.`
+- If an edit to her books means a rescue no longer holds, its line and coins disappear quietly
+  (D-0102, Consequences); no message.
+
+## 7. Sleep reads (open question with Hanna)
+
+D-0102 says a sleep read gets no party. Designed so either answer works without a redesign:
+
+- **As decided (no party):** a sleep-read finish goes straight to its rating row, as today. No card,
+  confetti, glow or next-book offer; never the bigger party; never a rescue.
+- **If Hanna says yes to a party:** the small party (§2), `Finished!` with the copies and egg parts
+  only; still never the bigger party, a rescue, a next-book offer or the "newest book". The
+  architect records the change to D-0102 first; the developer keeps "which finishes get a party" in
+  one function, so the answer is a one-line change.
+
+## 8. Reduced motion (`prefers-reduced-motion: reduce`)
+
+- No confetti, sliding, pet hop or fanning.
+- The card simply appears and later disappears, with a calm, still gold glow around its edge (a
+  soft shadow in the accent colour); for the bigger party a stronger glow and the covers already
+  fanned, still.
+- The same words, timing and ways to end it. The rating row or field is outlined in gold, without
+  fading, until she touches it or the page changes.
+
+## 9. Keyboard and screen reader
+
+- The card is a polite live region (`role="status"`), read once, without moving focus:
+  - one book: `Finished: The Hobbit. 34 copies in your shop. Rescued, 40 coins. Next egg: 2 more books.`
+  - series: `Series finished: Wheel of Time. Finished: The Shadow Rising. 34 copies in your shop.`
+  - emoji and covers are hidden from it (`aria-hidden`).
+- **Escape** ends the party wherever focus is, unless a dialog she opened is on top (then Escape is
+  the dialog's).
+- There is nothing to do in the card, so keyboard users lose nothing by it not being focusable.
+- The offer's buttons are ordinary buttons in the row's Tab order. When the row turns into the
+  offer, focus (on *Done* or *Skip*) moves to the offer's first button so it isn't lost. When the
+  offer goes, focus moves to the next row's first button, or to the Waiting for you heading when
+  nothing is left (as when a row goes today).
+
+## 10. States
+
+| Situation | What she sees |
+| --- | --- |
+| Long title or series name | Cut with "…" on one line; the full text in the screen-reader line. |
+| No cover | The app's plain cover, in the card and in the fan. |
+| Phone sideways, small window | The card at the top, at most a third of the height; the fan's covers shrink to fit. |
+| Offline | All of it works from the books on the device; **Add to wishlist**'s search says it can't search offline, as it does today. |
+| Signed out (demo shelf) | The same, on the demo books. |
+| A dialog she opened is on top | The party waits until it closes. |
+| Two finishes in a row in the panel | The second party plays after the first ends; never two cards at once. |
+| A finish before the shop opened | No copies part, no rescue. |
+
+## Review after the build
+
+(Written by the UX designer after the build.)
 
 # Test
 
@@ -116,3 +327,4 @@ Written by the tester.
 # Log
 
 - 2026-11-28 architect: task written from backlog group (a) (next in the series, rescued-book shop bonus, finishing party); D-0102 recorded (party asks nothing and comes before the rating in Waiting for you, the rescue rule with 40 coins inside the bookshop's derivation, next-book offer from the read-next rules, sleep reads never count); nothing touches the hold paths; size full, to the UX designer.
+- 2026-11-28 ux-designer: designed (party card and timing, bigger series party with fanned covers and gold confetti, reduced motion, phone and computer placement, rating glow in Waiting for you and the panel, next-book offers, rescue in the bookshop's day line, Rescued list and note; a sleep-read party designed both ways for Hanna's answer); to the developer.
