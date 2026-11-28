@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-- [T-0142 Draw every pet in the den as itself while she dresses another pet](T-0142-den-shows-every-pet-as-itself.md) (small): In the Shop's Outfits view, dressing a pet that isn't the current one drew that pet twice (on the cushion and walking) and left the current pet out; each pet now appears once, with its own species, age and outfit.
+None.
 
 ## Doing
 
@@ -62,6 +62,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 - [T-0131 Let a challenge run until the goal is reached instead of for one year](T-0131-challenges-until-the-goal.md) (small): For <year> or Until I reach the goal in the new-challenge form; the Pile challenge runs until the goal; the 📖 button steps aside while a form is open.
 - [T-0132 Show every series as covers on a Series page, and open the next unread book from Read the series](T-0132-series-page.md): A Series tab with covers in order (read in colour, unread greyed), sortable; Read the series opens a series' next unread book.
 - [T-0133 Make the 20:00 reminder talk about her books, and open the book it names](T-0133-personal-reminder.md): The reading reminder picks the strongest personal message (a book nearly done, a streak in danger, the next book of a series, else the friendly text) and tapping it opens that book's panel with the page slider.
+- [T-0142 Draw every pet in the den as itself while she dresses another pet](T-0142-den-shows-every-pet-as-itself.md) (small): In the Shop's Outfits view, dressing a pet that isn't the current one drew that pet twice (on the cushion and walking) and left the current pet out; each pet now appears once, with its own species, age and outfit.
 
 ## Done
 

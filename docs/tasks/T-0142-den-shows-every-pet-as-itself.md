@@ -2,13 +2,13 @@
 id: T-0142
 title: "Draw every pet in the den as itself while she dresses another pet"
 description: "In the Shop's Outfits view, dressing a pet that isn't the current one drew that pet twice (on the cushion and walking) and left the current pet out; each pet now appears once, with its own species, age and outfit."
-status: Open
+status: Doing
 size: small
 depends_on: []
 decisions: [D-0040, D-0043]
 raised_on: 2026-11-28
 done_on: ""
-result: []
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/298"]
 ---
 
 # Goal
@@ -95,3 +95,4 @@ itself. UX review after the build.
 # Log
 
 - 2026-11-28 architect: task written from Hanna's bug report; cause found (in the Shop's Outfits view the den is told the current pet's id while the cushion shows the dressed pet, so the dressed pet is drawn twice and the current pet not at all); no new decision; size small.
+- 2026-11-28 developer: built. `CreaturesPage.tsx` now tells the den that the cushion pet is the pet it shows (`currentPetId={denPet?.id ?? null}`): the dressed pet in Outfits, the current pet everywhere else, so the walking list (`pets` without `currentPetId`) is every other pet as itself, and the cushion's tap and cookie act on the dressed pet. New test `src/components/CreaturesDenPets.test.tsx` (the den replaced by a stand-in that keeps its props, WebGL said to be there): Biscuit the cat (current, big bow) and the hour egg's pet (another species, star cape) picked in the Dress row. Before the fix, `pnpm exec vitest run src/components/CreaturesDenPets.test.tsx`: `FAIL … shows the dressed pet on the cushion and every other pet walking, each once as itself — AssertionError: expected 'welcome' to be 'm:hours-10'`; `FAIL … a tap on the cushion names the dressed pet, and a cookie dropped on it feeds her — AssertionError: expected 'Biscuit purrs.' to match /^Coco /`; `Tests 2 failed (2)`. After: `Tests 2 passed (2)`. `pnpm exec tsc --noEmit` exit 0; `pnpm run build` built; `pnpm test` exit 0 (`Test Files 232 passed | 2 skipped (234)`, `Tests 2892 passed | 22 skipped (2914)`; an earlier run with the build alongside timed out three unrelated tests under load, which pass on their own and in this clean run); `pnpm exec harness check`: ✓ tasks: 99 tasks, index in step; ✓ decisions: 93 records, index complete, 4 overrules valid; ✓ engineers: 2 listed; ✓ generated files: current.
