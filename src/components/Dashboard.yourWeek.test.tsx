@@ -143,3 +143,23 @@ describe('welcome back', () => {
     expect(screen.queryByRole('region', { name: 'Welcome back 👋' })).toBeNull()
   })
 })
+
+describe('the UX review after the build (T-0137)', () => {
+  it('the welcome card is as wide as the dashboard\'s columns, and Open drops under the text on a very narrow screen', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync('src/styles.css', 'utf8').replace(/\r\n/g, '\n')
+    const card = css.match(/\.welcome-card \{[^}]*\}/)![0]
+    expect(card).toContain('max-width: 68rem')
+    expect(card).toContain('margin: 0 auto 1rem')
+    const narrow = css.slice(css.indexOf('@media (max-width: 359px) {\n  .welcome-book'))
+    // the text takes the rest of the row, so the button has to wrap
+    expect(narrow.match(/\.welcome-book-text \{[^}]*\}/)![0]).toContain('flex: 1 1 calc(100% - 2.2rem - 0.7rem)')
+  })
+
+  it('the week dots say the days read, never "N of M days", before the goal line', async () => {
+    const { dotsLabel } = await import('./ReadingTodayCard')
+    expect(dotsLabel(0)).toBe('No reading yet this week')
+    expect(dotsLabel(1)).toBe('Read on 1 day so far this week')
+    expect(dotsLabel(3)).not.toMatch(/ of /)
+  })
+})

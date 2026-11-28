@@ -59,7 +59,7 @@ describe('the today dashboard', () => {
     const card = screen.getByRole('region', { name: 'Reading today' })
     expect(within(card).getByText('🔥 2 days in a row, read today to make it 3')).toBeTruthy()
     expect(within(card).getByText('📍 Set in England')).toBeTruthy()
-    expect(within(card).getByRole('button', { name: /This week: read on 2 of 5 days/ })).toBeTruthy()
+    expect(within(card).getByRole('button', { name: 'Read on 2 days so far this week. Open the calendar' })).toBeTruthy()
     fireEvent.click(within(card).getByRole('button', { name: 'Babel: 10 pages on' }))
     expect(onUpdate).toHaveBeenCalledTimes(1)
     const [id, patch] = onUpdate.mock.calls[0]

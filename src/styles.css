@@ -8781,7 +8781,9 @@ button.today-item:hover {
 
 /* the full welcome back, at the very top (T-0137) */
 .welcome-card {
-  margin-bottom: 1rem;
+  /* as wide as the dashboard's columns, not the whole window */
+  max-width: 68rem;
+  margin: 0 auto 1rem;
 }
 .welcome-card h2 {
   margin: 0 0 0.2rem;
@@ -8806,12 +8808,16 @@ button.today-item:hover {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* very narrow: the text takes the rest of the row, so Open has to wrap under it, left-aligned with the text */
 @media (max-width: 359px) {
   .welcome-book {
     flex-wrap: wrap;
   }
+  .welcome-book-text {
+    flex: 1 1 calc(100% - 2.2rem - 0.7rem);
+  }
   .welcome-open {
-    margin-left: calc(2.4rem + 0.7rem);
+    margin-left: calc(2.2rem + 0.7rem);
   }
 }
 .reading-today-list {

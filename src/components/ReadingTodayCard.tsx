@@ -48,7 +48,7 @@ export function ReadingTodayCard({
         <h2 id="reading-today-title">Reading today</h2>
         <OpenLink onOpen={onOpenCalendar} label="Calendar" />
       </div>
-      <button type="button" className="week-dots" onClick={onOpenCalendar} aria-label={`This week: read on ${dots.filter((d) => d.read).length} of ${dots.filter((d) => !d.future).length} days. Open the calendar`}>
+      <button type="button" className="week-dots" onClick={onOpenCalendar} aria-label={`${dotsLabel(dots.filter((d) => d.read).length)}. Open the calendar`}>
         {dots.map((d) => (
           <span key={d.day} className={['week-dot', d.read && 'read', d.today && 'today', d.future && 'future'].filter(Boolean).join(' ')} aria-hidden>
             <span className="week-dot-mark" />
@@ -128,3 +128,10 @@ function ReadingRow({ book, onShowBook, onUpdate, onOpenMap }: { book: Book; onS
     </li>
   )
 }
+
+/**
+ * What the week dots say to a screen reader: the days she read, without "of N days", so it never
+ * sounds like a score just before this week's goal line (T-0137).
+ */
+export const dotsLabel = (read: number) =>
+  read === 0 ? 'No reading yet this week' : `Read on ${read} ${read === 1 ? 'day' : 'days'} so far this week`
