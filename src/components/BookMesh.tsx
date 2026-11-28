@@ -14,6 +14,7 @@ import { inspectDistance } from './inspectPlacement'
 import type { InspectFrame } from './inspectPlacement'
 import { coverSize, facesToPaint } from '#/lib/bookFaces'
 import type { BookPose } from '#/lib/pose'
+import { MATCH_GLOW } from '#/lib/shelfNudges'
 
 export interface InspectTarget {
   rotY: number
@@ -44,6 +45,12 @@ export interface BookMeshProps {
   hovered: boolean
   /** a search is on: this book matches it (glows, stands out a little) or not (dims) */
   match?: 'glow' | 'dim' | null
+  /** shelf nudges (D-0106): the warm glow of a book being read (0: none); a search wins over it */
+  nudgeGlow?: number
+  /** shelf nudges (D-0106): an unread book of a series she is reading, drawn see-through */
+  gap?: boolean
+  /** the Now-reading stack draws this book again with the same materials (shelfMaterials) */
+  shared?: Map<string, THREE.Material[]>
   dragPoint: RefObject<THREE.Vector3>
   inspect: RefObject<InspectTarget>
   /** where the camera sits (not the animated camera, the resting one) */
@@ -66,8 +73,13 @@ const TAU = Math.PI * 2
 const damp = THREE.MathUtils.damp
 const smooth = THREE.MathUtils.smoothstep
 
-/** While searching (#184): the glow a match gets on top of the shelf's lighting. */
-export const MATCH_GLOW = 0.6
+/** While searching (#184): the glow a match gets on top of the shelf's lighting (kept with the nudges). */
+export { MATCH_GLOW }
+/** The reading glow's warm, honey colour (D-0106 §4), mixed into the books' own emissive. */
+const HONEY = new THREE.Color('#ffc46b')
+const WHITE = new THREE.Color('#ffffff')
+/** How see-through a series gap is (D-0106 §5): about half. */
+export const GAP_OPACITY = 0.5
 /** While searching: how much a book that doesn't match dims (0.82 leaves it at 18%). */
 export const MATCH_DIM = 0.82
 /** While searching: how far a match comes forward off the shelf (a hover is 0.035). */
@@ -162,6 +174,9 @@ export function BookMesh(props: BookMeshProps) {
     ridges,
     ridgeSlot = 0,
     flyingHome,
+    nudgeGlow = 0,
+    gap = false,
+    shared,
   } = props
   const group = useRef<THREE.Group>(null)
 
@@ -240,6 +255,14 @@ export function BookMesh(props: BookMeshProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spineTex, backTex, fallbackTex, plain, cover, edges])
   useEffect(() => () => materials.all.forEach((m) => m.dispose()), [materials])
+  // the Now-reading stack draws this book with these very materials: same spine, same glow, no new textures
+  useEffect(() => {
+    if (!shared) return
+    shared.set(book.id, materials.shelf)
+    return () => {
+      if (shared.get(book.id) === materials.shelf) shared.delete(book.id)
+    }
+  }, [shared, book.id, materials])
 
   // every book is a hardcover: two boards and a spine round a page block that
   // is a little smaller, so the covers stick out past the pages (a few mm),
@@ -291,6 +314,8 @@ export function BookMesh(props: BookMeshProps) {
     rotY: SPINE_OUT,
     glow: 0,
     dim: 0,
+    warm: 0,
+    see: 0,
     rotX: 0,
     wasSelected: false,
   })
@@ -314,6 +339,9 @@ export function BookMesh(props: BookMeshProps) {
     a.hover = damp(a.hover, hovered && !dragging && !selected ? 1 : 0, 12, dt)
     a.glow = damp(a.glow, match === 'glow' && !selected ? 1 : 0, 8, dt)
     a.dim = damp(a.dim, match === 'dim' && !selected ? 1 : 0, 8, dt)
+    // shelf nudges (D-0106): a search wins over the reading glow, and a matching or taken-out gap is solid
+    a.warm = damp(a.warm, match || selected ? 0 : nudgeGlow, 8, dt)
+    a.see = damp(a.see, gap && match !== 'glow' && !selected ? 1 : 0, 8, dt)
     a.progress = damp(a.progress, selected ? 1 : 0, selected ? 3.2 : 4.5, dt)
 
     if (selected) {
@@ -362,12 +390,32 @@ export function BookMesh(props: BookMeshProps) {
 
     // fade from lit to evenly lit as the book flies out (and back as it returns);
     // a search match glows, the other books dim
-    const { emissive: glowing, shade } = bookLight(fly, a.glow, a.dim)
+    const { emissive: lit, shade } = bookLight(fly, a.glow, a.dim)
+    // the reading glow (D-0106 §4): the same emissive, a warm honey share of it, gone as the book flies out
+    const warm = a.warm * (1 - fly)
+    const glowing = lit + warm
+    const warmShare = glowing > 1e-4 ? warm / glowing : 0
+    // a series gap (D-0106 §5): see-through, only this book's own materials
+    const opacity = 1 - (1 - GAP_OPACITY) * a.see
+    const see = opacity < 0.999
     const first = materials.all[0]
-    if (Math.abs(first.emissiveIntensity - glowing) > 0.001 || Math.abs(first.color.r - shade) > 0.001) {
+    if (
+      Math.abs(first.emissiveIntensity - glowing) > 0.001 ||
+      Math.abs(first.color.r - shade) > 0.001 ||
+      Math.abs((first.userData.warmShare ?? 0) - warmShare) > 0.002 ||
+      Math.abs(first.opacity - opacity) > 0.001 ||
+      first.transparent !== see
+    ) {
       for (const m of materials.all) {
         m.emissiveIntensity = glowing
         m.color.setScalar(shade)
+        m.emissive.copy(WHITE).lerp(HONEY, warmShare)
+        m.userData.warmShare = warmShare
+        m.opacity = opacity
+        if (m.transparent !== see) {
+          m.transparent = see
+          m.needsUpdate = true
+        }
       }
     }
 
@@ -558,7 +606,7 @@ function keepSides(box: THREE.BufferGeometry, sides: number[]) {
  * freed when the last of them lets go of it.
  */
 const shelfHardcovers = new Map<string, { geometry: THREE.BufferGeometry; users: number }>()
-function takeShelfHardcover(dims: BookDims) {
+export function takeShelfHardcover(dims: BookDims) {
   const key = [dims.w, dims.h, dims.t].map((v) => Math.round(v * 1e4)).join(':')
   let entry = shelfHardcovers.get(key)
   if (!entry) {

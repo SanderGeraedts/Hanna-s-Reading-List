@@ -1,0 +1,89 @@
+import type { Book } from './library'
+import { timesRead } from './library'
+import { seriesGroups } from './series'
+import { sleepSeriesKeys } from './sleepSeries'
+import type { BookDims } from './shelfLayout'
+
+/**
+ * Shelf nudges (D-0106): a warm glow on the books she is reading, the unread books of a
+ * series she is reading see-through, and the Now-reading stack on top of the bookcase.
+ * Worked out here in one place; the scene only reads the answer.
+ *
+ * Sleep reads never count (D-0106 §3): they don't glow, aren't in the stack, and a series
+ * whose only book on Reading is a sleep read shows no gaps.
+ */
+
+/** While searching (#184): the glow a match gets on top of the shelf's lighting. */
+export const MATCH_GLOW = 0.6
+
+/** The reading glow, as a share of a search match's: faint at the start, clearly warm near the end. */
+export const READING_GLOW_FROM = 0.15
+export const READING_GLOW_TO = 0.5
+
+/** The most books the Now-reading stack holds. */
+export const STACK_MAX = 4
+
+export interface NudgeSwitches {
+  readingGlow: boolean
+  seriesGaps: boolean
+  readingSpot: boolean
+}
+
+export interface ShelfNudges {
+  /** book id → the glow it gets (emissive, in the same units as MATCH_GLOW) */
+  glow: Map<string, number>
+  /** the books drawn see-through */
+  gaps: Set<string>
+  /** the Now-reading stack, nearest the end first (the top of the stack) */
+  stack: string[]
+}
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+
+/** The glow of a book on Reading at this progress (0..1; none counts as 0). */
+export const readingGlow = (progress: number | undefined) =>
+  MATCH_GLOW * (READING_GLOW_FROM + (READING_GLOW_TO - READING_GLOW_FROM) * clamp01(Number.isFinite(progress) ? progress! : 0))
+
+/** Which books glow (and how much), which are series gaps and which lie in the stack. */
+export function shelfNudges(books: Book[], on: NudgeSwitches): ShelfNudges {
+  const out: ShelfNudges = { glow: new Map(), gaps: new Set(), stack: [] }
+  if (!on.readingGlow && !on.seriesGaps && !on.readingSpot) return out
+  const groups = seriesGroups(books)
+  const sleepKeys = sleepSeriesKeys(books, groups)
+  const sleep = (b: Book) => !!b.sleepRead || sleepKeys.has(groups.get(b.id)?.key ?? '')
+  const reading = books.filter((b) => b.status === 'reading' && !sleep(b))
+
+  if (on.readingGlow) for (const b of reading) out.glow.set(b.id, readingGlow(b.progress))
+
+  if (on.seriesGaps) {
+    // a series she is reading: a real series group with a book on Reading that isn't a sleep read
+    const readingSeries = new Set(reading.map((b) => groups.get(b.id)?.key).filter((k): k is string => !!k))
+    for (const b of books) {
+      const key = groups.get(b.id)?.key
+      if (!key || !readingSeries.has(key)) continue
+      if (b.status !== 'reading' && timesRead(b) === 0 && !sleep(b)) out.gaps.add(b.id)
+    }
+  }
+
+  if (on.readingSpot) {
+    const progress = (b: Book) => (Number.isFinite(b.progress) ? b.progress! : 0)
+    out.stack = [...reading]
+      .sort((a, b) => progress(b) - progress(a) || (a.addedAt < b.addedAt ? -1 : a.addedAt > b.addedAt ? 1 : a.id.localeCompare(b.id)))
+      .slice(0, STACK_MAX)
+      .map((b) => b.id)
+  }
+  return out
+}
+
+/** How high the stack stands: its books lie flat, so each adds its thickness. */
+export const stackHeight = (dims: readonly BookDims[]) => dims.reduce((h, d) => h + d.t, 0)
+
+/**
+ * The one exception to "the spot never moves the camera" (D-0106 §6): while the stack shows,
+ * the camera leaves room above the crown so the header doesn't cover it. A vertical shift of
+ * exactly the stack's height, and 0 whenever the stack doesn't show. Used for nothing else.
+ */
+export function stackCameraOffset(on: boolean, dims: readonly BookDims[]): number {
+  if (!on || dims.length === 0) return 0
+  return stackHeight(dims.slice(0, STACK_MAX))
+}

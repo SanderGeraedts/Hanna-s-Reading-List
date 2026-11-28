@@ -4,6 +4,7 @@ import {
   DEFAULT_ROOM,
   NIGHT_MODES,
   ROOM_EXTRAS,
+  SHELF_NUDGES,
   WALLPAPERS,
   WOODS,
   cleanRoom,
@@ -149,6 +150,17 @@ export function RoomPanel({ room, onRoom, onClose }: { room: Room; onRoom: (room
       <div className="room-row" role="group" aria-label="Your room">
         <span className="muted small-text">Your room</span>
         {ROOM_EXTRAS.map(({ key, label }) => (
+          <label key={key} className="room-toggle">
+            <input type="checkbox" checked={room[key]} onChange={() => onRoom({ ...room, [key]: !room[key] })} />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+
+      {/* the shelf nudges (D-0106): their own group; a later Looks group goes after it, as its own */}
+      <div className="room-row" role="group" aria-label="Shelf nudges">
+        <span className="muted small-text">Shelf nudges</span>
+        {SHELF_NUDGES.map(({ key, label }) => (
           <label key={key} className="room-toggle">
             <input type="checkbox" checked={room[key]} onChange={() => onRoom({ ...room, [key]: !room[key] })} />
             <span>{label}</span>

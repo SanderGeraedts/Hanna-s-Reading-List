@@ -47,6 +47,8 @@ import { FLOOR_TILE_METRES, WALLPAPER_REPEAT_M, floorTexture, wallTexture, woodT
 import { DEFAULT_ROOM, shownDecor } from '#/lib/room'
 import { isNight, plantStage, roomLight, seasonOf } from '#/lib/roomExtras'
 import { RoomExtras } from './RoomExtras'
+import { ReadingStack } from './ReadingStack'
+import { shelfNudges, stackCameraOffset } from '#/lib/shelfNudges'
 import type { Room as RoomChoice, Wallpaper, Wood } from '#/lib/room'
 
 export interface BookshelfSceneProps {
@@ -322,6 +324,16 @@ function Scene({
   const night = room.dayNight && isNight(clock)
   const anyExtra = room.readingCorner || room.plant || room.seasonal
   const stage = useMemo(() => plantStage(ordered, clock), [ordered, clock])
+  // the shelf nudges (D-0106): worked out in one pure function, the scene only reads its answer
+  const nudges = useMemo(
+    () => shelfNudges(books, { readingGlow: room.readingGlow, seriesGaps: room.seriesGaps, readingSpot: room.readingSpot }),
+    [books, room.readingGlow, room.seriesGaps, room.readingSpot],
+  )
+  // the stack's books, and the room the camera leaves above the crown while it shows (D-0106 §6)
+  const stackDims = useMemo(() => nudges.stack.map((id) => layout.dims.get(id)).filter((d): d is BookDims => !!d), [nudges.stack, layout.dims])
+  const stackOffset = stackCameraOffset(room.readingSpot, stackDims)
+  // the Now-reading stack draws each of its books with the shelf book's own materials
+  const sharedMaterials = useMemo(() => new Map<string, THREE.Material[]>(), [])
   const season = useMemo(() => seasonOf(clock), [clock])
   // every book on the shelf has a place for its ridges in one instanced mesh
   const ridges = useRef<THREE.InstancedMesh>(null)
@@ -349,6 +361,7 @@ function Scene({
     open: (selectedId && layout.dims.get(selectedId)) || null,
     inspectFrame,
     flyingHome,
+    stackOffset,
   })
   // the zoom as the input handlers see it, without re-adding them on every change
   const zoomRef = useRef(zoom)
@@ -699,6 +712,20 @@ function Scene({
         <FairyLights width={caseLayout.innerWidth} top={caseLayout.caseHeight} />
       </StillDecorations.Provider>
 
+      {nudges.stack.length > 0 && (
+        <ReadingStack
+          ids={nudges.stack}
+          dims={layout.dims}
+          caseHeight={caseLayout.caseHeight}
+          innerWidth={caseLayout.innerWidth}
+          detailed={detailed}
+          shared={sharedMaterials}
+          hovered={hovered}
+          onHover={setHovered}
+          onOpen={selectedId || drag ? null : onSelect}
+        />
+      )}
+
       {detailed && <ShelfRidges books={ridgeSlots.size} meshRef={ridges} />}
       {ordered.map((book) => {
         const slot = layout.slots.get(book.id)
@@ -720,6 +747,9 @@ function Scene({
             dragging={drag?.id === book.id}
             hovered={hovered === book.id}
             match={highlight ? (highlight.has(book.id) ? 'glow' : 'dim') : null}
+            nudgeGlow={nudges.glow.get(book.id) ?? 0}
+            gap={nudges.gaps.has(book.id)}
+            shared={sharedMaterials}
             dragPoint={dragPoint}
             inspect={inspect}
             cameraBase={cameraBase}
@@ -777,6 +807,8 @@ function useCameraRig(
     inspectFrame: InspectFrame
     /** books put back and still flying home */
     flyingHome: Set<string>
+    /** the Now-reading stack's room above the crown (D-0106 §6): 0 whenever the stack doesn't show */
+    stackOffset: number
   },
 ) {
   const camera = useThree((s) => s.camera)
@@ -793,6 +825,8 @@ function useCameraRig(
   const held = useRef(false)
   /** whether the last frame was portrait: when it changes while a book is out, snap back to the top row (T-0044, F8) */
   const lastPortrait = useRef(opts.portrait)
+  /** the stack's offset in the last render, so the view stays at the top when it changes */
+  const lastStackOffset = useRef(opts.stackOffset)
   const pointerInput = usePointerInput()
 
   const aspect = size.width / Math.max(1, size.height)
@@ -817,17 +851,25 @@ function useCameraRig(
       document.documentElement.style.setProperty('--wall-stripe-px', `${Math.round(stripePx)}px`)
     }
   }, [stripePx])
+  // the Now-reading stack (D-0106 §6): while it shows, the top of the view moves up by its height,
+  // so the header doesn't cover it and the shelf starts that much lower; a vertical shift only
+  const stackOffset = opts.stackOffset
+  const wasAtTop = s.y !== null && s.y >= s.max - 1e-6
+  const offsetChanged = lastStackOffset.current !== stackOffset
+  lastStackOffset.current = stackOffset
   if (fitsH) {
     // everything fits: the case sits with the header's own margin above it, so the bar above
     // the shelf (T-0051) never covers the top shelf. With a short header this is the 14% the
     // room has always had, and the case lands where it always did.
-    s.min = s.max = caseHeight - viewH * (0.5 - topShareFor(headerShare))
+    s.min = s.max = caseHeight - viewH * (0.5 - topShareFor(headerShare)) + stackOffset
   } else {
     s.min = viewH * 0.42 // bottom: a strip of floor below the case
     // top: clear of the header's real height on every screen (#181). A computer zoomed in scrolls
     // too, and the bar above the shelf (T-0051) makes the header tall enough there as well.
-    s.max = caseHeight - viewH * 0.5 + topGap(viewH, s.worldPerPx, opts.topInset)
+    s.max = caseHeight - viewH * 0.5 + topGap(viewH, s.worldPerPx, opts.topInset) + stackOffset
   }
+  // scrolled to the top when the stack came or went: stay at the (new) top
+  if (offsetChanged && wasAtTop) s.y = s.max
   // when the phone turns with a book out, snap the shelf behind back to the top row she opened
   // the book at (T-0044, F8): the landscape in between could have left `s.y` at the middle
   s.y = scrollYOnTurn({ currentY: s.y, wasPortrait: lastPortrait.current, portrait: opts.portrait, open: !!opts.open, top: s.max })

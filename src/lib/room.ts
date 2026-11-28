@@ -55,6 +55,10 @@ export interface Room {
   dayNight: boolean
   plant: boolean
   seasonal: boolean
+  /** the shelf nudges (D-0106), each on this device, all on by default */
+  readingGlow: boolean
+  seriesGaps: boolean
+  readingSpot: boolean
   /**
    * Night mode for the pages (D-0085): `auto` follows **the phone's own dark setting**,
    * so the app matches everything else on it, and the other two hold it. Kept on this
@@ -93,6 +97,18 @@ export const ROOM_EXTRAS: Array<{ key: RoomExtra; label: string }> = [
 
 export type RoomExtra = 'readingCorner' | 'dayNight' | 'plant' | 'seasonal'
 
+/**
+ * The shelf nudges, in the order they stand under *Shelf nudges* in the 🎨 panel (D-0106 §2).
+ * Their own group: a later *Looks* group goes beside it, not into it.
+ */
+export const SHELF_NUDGES: Array<{ key: ShelfNudge; label: string }> = [
+  { key: 'readingGlow', label: "Glow on books I'm reading" },
+  { key: 'seriesGaps', label: 'See-through series gaps' },
+  { key: 'readingSpot', label: 'Now-reading stack' },
+]
+
+export type ShelfNudge = 'readingGlow' | 'seriesGaps' | 'readingSpot'
+
 export const DEFAULT_ROOM: Room = {
   wood: 'walnut',
   wallpaper: 'lavender',
@@ -103,6 +119,9 @@ export const DEFAULT_ROOM: Room = {
   dayNight: true,
   plant: true,
   seasonal: true,
+  readingGlow: true,
+  seriesGaps: true,
+  readingSpot: true,
   // follows the phone by default: she reads in bed, and the pages were bright whatever the hour
   night: 'auto',
 }
@@ -144,6 +163,10 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
     dayNight: r.dayNight !== false,
     plant: r.plant !== false,
     seasonal: r.seasonal !== false,
+    // the shelf nudges by the same rule (D-0106 §1): a room saved before them has all three on
+    readingGlow: r.readingGlow !== false,
+    seriesGaps: r.seriesGaps !== false,
+    readingSpot: r.readingSpot !== false,
     // a room saved before night mode existed follows the clock, like a new one (D-0085)
     night: r.night === 'on' || r.night === 'off' ? r.night : 'auto',
   }

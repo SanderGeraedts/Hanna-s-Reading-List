@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-- [T-0138 Add shelf nudges: a glow on books being read, see-through series gaps and a currently-reading spot, each with its own switch](T-0138-shelf-nudges.md): Three switches under Shelf nudges in the 🎨 room panel, per device: a warm glow on books on Reading that grows towards the end, the unread books of a series she is reading see-through, and a currently-reading spot in the book room that Hanna approves before it is built; sleep reads never count.
+None.
 
 ## Doing
 
@@ -62,6 +62,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 - [T-0131 Let a challenge run until the goal is reached instead of for one year](T-0131-challenges-until-the-goal.md) (small): For <year> or Until I reach the goal in the new-challenge form; the Pile challenge runs until the goal; the 📖 button steps aside while a form is open.
 - [T-0132 Show every series as covers on a Series page, and open the next unread book from Read the series](T-0132-series-page.md): A Series tab with covers in order (read in colour, unread greyed), sortable; Read the series opens a series' next unread book.
 - [T-0133 Make the 20:00 reminder talk about her books, and open the book it names](T-0133-personal-reminder.md): The reading reminder picks the strongest personal message (a book nearly done, a streak in danger, the next book of a series, else the friendly text) and tapping it opens that book's panel with the page slider.
+- [T-0138 Add shelf nudges: a glow on books being read, see-through series gaps and a currently-reading spot, each with its own switch](T-0138-shelf-nudges.md): Three switches under Shelf nudges in the 🎨 room panel, per device: a warm glow on books on Reading that grows towards the end, the unread books of a series she is reading see-through, and a currently-reading spot in the book room that Hanna approves before it is built; sleep reads never count.
 
 ## Done
 

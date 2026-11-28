@@ -10,6 +10,7 @@
 //          --poses=none,flat,faceout   every 10th book gets that pose (T-0052, D-0044)
 //          --extras=on,off             the cosy room extras (T-0053, D-0045)
 //          --clock=13                  pins the browser's clock to that hour, for day vs night
+//          --nudges=on,off             the shelf nudges: glow, series gaps, Now-reading stack (T-0138, D-0106)
 //
 // For every run it seeds the browser's localStorage with demo books (never a real
 // shelf), opens the shelf, waits for it to settle, and counts for --seconds:
@@ -33,6 +34,7 @@ const VIEWS = (args.views ?? 'phone,desktop').split(',')
 const DETAILED = (args.detailed ?? 'on,off').split(',')
 const POSES = (args.poses ?? 'none').split(',')
 const EXTRAS = (args.extras ?? 'on').split(',')
+const NUDGES = (args.nudges ?? 'on').split(',')
 const CLOCK = args.clock === undefined ? null : Number(args.clock)
 const SECONDS = Number(args.seconds ?? 3)
 const LABEL = args.label ?? 'branch'
@@ -148,15 +150,17 @@ function pinClock(hour) {
   }
 }
 
-async function run(browser, { view, books, detailed, pose, extras }) {
+async function run(browser, { view, books, detailed, pose, extras, nudges }) {
   const context = await browser.newContext(VIEWPORTS[view])
   const off = { readingCorner: false, dayNight: false, plant: false, seasonal: false }
-  const room =
+  const nudgesOff = { readingGlow: false, seriesGaps: false, readingSpot: false }
+  const base =
     detailed === 'off' || extras === 'off'
       ? { detailedBooks: detailed !== 'off' ? true : false, ...(extras === 'off' ? off : {}) }
       : detailed === 'on'
         ? { detailedBooks: true }
         : null
+  const room = nudges === 'off' ? { ...(base ?? {}), ...nudgesOff } : base
   if (CLOCK !== null) await context.addInitScript(pinClock, CLOCK)
   await context.addInitScript(
     ({ list, room }) => {
@@ -186,6 +190,7 @@ async function run(browser, { view, books, detailed, pose, extras }) {
     detailed,
     pose,
     extras,
+    nudges,
     ...(CLOCK !== null && { clock: CLOCK }),
     drawsPerFrame: Math.round(shelf.perFrame * 10) / 10,
     drawsPer3s: Math.round((shelf.draws * 3) / SECONDS),
@@ -216,11 +221,12 @@ async function main() {
       for (const books of BOOKS)
         for (const detailed of DETAILED)
           for (const pose of POSES)
-            for (const extras of EXTRAS) {
-              const r = await run(browser, { view, books, detailed, pose, extras })
-              results.push(r)
-              console.log(JSON.stringify(r))
-            }
+            for (const extras of EXTRAS)
+              for (const nudges of NUDGES) {
+                const r = await run(browser, { view, books, detailed, pose, extras, nudges })
+                results.push(r)
+                console.log(JSON.stringify(r))
+              }
   } finally {
     await browser.close()
   }

@@ -88,3 +88,30 @@ describe('night mode', () => {
     expect(Object.keys(room)).toContain('night')
   })
 })
+
+describe('shelf nudges (T-0138, D-0106 §1)', () => {
+  const keys = ['readingGlow', 'seriesGaps', 'readingSpot'] as const
+
+  it('are all on in a new room, and in a room saved before they existed', () => {
+    for (const k of keys) {
+      expect(DEFAULT_ROOM[k]).toBe(true)
+      expect(cleanRoom({ wood: 'cherry', decor: [] })[k]).toBe(true)
+      expect(cleanRoom(null)[k]).toBe(true)
+    }
+  })
+
+  it('reads each one: only a saved false turns it off, and the others stay as they were', () => {
+    for (const k of keys) {
+      for (const v of [undefined, null, 'no', 0, 'false']) expect(cleanRoom({ [k]: v })[k]).toBe(true)
+      const off = cleanRoom(JSON.parse(JSON.stringify({ ...DEFAULT_ROOM, [k]: false })))
+      expect(off[k]).toBe(false)
+      for (const other of keys.filter((o) => o !== k)) expect(off[other]).toBe(true)
+    }
+  })
+
+  it('stand in their own Shelf nudges list, in the designed words', async () => {
+    const { SHELF_NUDGES, ROOM_EXTRAS } = await import('./room')
+    expect(SHELF_NUDGES.map((n) => n.label)).toEqual(["Glow on books I'm reading", 'See-through series gaps', 'Now-reading stack'])
+    expect(ROOM_EXTRAS.map((e) => e.key)).not.toContain('readingGlow')
+  })
+})
