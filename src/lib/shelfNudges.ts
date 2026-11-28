@@ -61,7 +61,8 @@ export function shelfNudges(books: Book[], on: NudgeSwitches): ShelfNudges {
     for (const b of books) {
       const key = groups.get(b.id)?.key
       if (!key || !readingSeries.has(key)) continue
-      if (b.status !== 'reading' && timesRead(b) === 0 && !sleep(b)) out.gaps.add(b.id)
+      // a paused book is one she is in the middle of (it carries the paperclip): never a gap (D-0106 §5)
+      if (b.status !== 'reading' && b.status !== 'paused' && timesRead(b) === 0 && !sleep(b)) out.gaps.add(b.id)
     }
   }
 

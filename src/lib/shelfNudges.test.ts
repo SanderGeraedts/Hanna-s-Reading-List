@@ -76,6 +76,12 @@ describe('series gaps (D-0106 §5)', () => {
     expect([...n.gaps].sort()).toEqual(['3', '4'])
   })
 
+  it('a never-read paused book in a series being read is not a gap', () => {
+    const n = shelfNudges([...series, inSeries('5', 5, { status: 'paused', progress: 0.2 })], ALL)
+    expect(n.gaps.has('5')).toBe(false)
+    expect([...n.gaps].sort()).toEqual(['3', '4'])
+  })
+
   it('a standalone is never a gap', () => {
     const n = shelfNudges([...series, book('alone', { authors: ['Someone Else'], title: 'On its own' })], ALL)
     expect(n.gaps.has('alone')).toBe(false)
