@@ -318,7 +318,62 @@ D-0102 says a sleep read gets no party. Designed so either answer works without 
 
 ## Review after the build
 
-(Written by the UX designer after the build.)
+Reviewed 2026-11-28 on the deploy preview of #294, in a signed-out browser with a test shelf of
+14 books made in the browser only: a middle series book, the last book of a series, a series
+whose next book isn't on the shelf, one whose next book is only a wish, one whose next book
+comes out later, a Storytel-style finish from yesterday, a book left lying since 12 Nov (the
+rescue) and a sleep read. Checked at 1440 × 900, at 390 × 844, at 844 × 390 (phone sideways),
+and with `prefers-reduced-motion: reduce`. A recording of the page's changes gave the timings.
+
+**What matches the design**
+
+| Design | Seen |
+| --- | --- |
+| §1 where it plays | Marking *Read* in the panel: party over the shelf, panel stays open. **Finished! 🎉** in Quick update: the sheet closes, then the party plays. The Storytel-style finish played on the dashboard only, not on the shelf. A reload didn't replay it. A finish already answered got none. The next one waits until the first is answered: after closing the panel, the waiting Storytel finish played on the dashboard. |
+| §2 card | `Finished!`, the title on one line cut with "…" (the long Hobbit title), the earned line `📚 29 copies in your shop · 🥚 Next egg: …`, the rescue part `🛟 Rescued! +40 coins` only for the rescued book, `🥚 New egg!` when the finish earned one. The look of the badge card, gold heading. On a computer with the panel open it stays left of the panel; on a phone it is full width at the top and never covers the bottom sheet. |
+| §2 ending | Ends by itself (about 4–5 s in the test browser, which runs slowly); stays while the pointer is over it, then ends after the pointer leaves; a tap ends it at once (phone); **Escape** ends it and leaves the panel open. No focus taken; the card is `aria-hidden` and the `role="status"` line says, for example, `Finished: The Great Hunt. 29 copies in your shop. Next egg: 2 h 51 min more reading.` |
+| §3 series party | `Series finished!`, `Mistborn`, the three covers fanned with the last one on top, gold confetti (52 bits instead of 34), about 6 s. The screen-reader line starts `Series finished: Mistborn. Finished: The Hero of Ages.` |
+| §4 rating | After the card, the panel's Rating field glows once (`rating-glow`), and so does the Waiting for you row on the dashboard; focus doesn't move. Closing the panel after marking *Read* counts the finish as asked: the book was not in Waiting for you afterwards. |
+| §5 offers | Panel `Next` field: `Next: The Dragon Reborn` with **Start reading** · *Not now* (Start reading switches the panel to that book, on Reading, status Reading); `Next: Book 2` with **Add to wishlist**, which opens the Wishlist tab with `Throne of Glass 2 Sarah J. Maas` filled in and adds nothing by itself; `Book 2 comes out 3 March 2027` with *OK*. Dashboard: *Done* turns the row into `Next: Words of Radiance · on your wishlist` with *OK*, focus moves to *OK*; after *OK* focus moves to the Waiting for you heading. No offer for the last book, the standalone or the sleep read. |
+| §6 bookshop | Till includes the 40; day line `Sat 28 Nov 5 copies, 60 coins · 🛟 The Hobbit, … +40`; the *Rescued* list under Best sellers, the title cut on one line, `+40 coins`, `Sat 28 Nov`; the note says `Finish a book you left for a week: +40 coins.` |
+| §7 sleep read | No card, no confetti, no glow, no offer. |
+| §8 reduced motion | No confetti or sliding; a still gold edge on the card (stronger for the series, covers already fanned); afterwards the Rating field has a still gold outline. |
+
+**The developer's own choices**
+
+- *Storytel-night finishes party only on the dashboard:* as the design asks. A finish dated
+  today plays on any page, so a sync that ran after midnight plays on whatever page she opens.
+  That's fine: it is still one party, once. Nothing to change.
+- *Leaving the panel counts as rated or skipped:* this is §4 of the design; it works.
+- *Party remembered per device:* this is §1 of the design. A finish she answers on one device
+  doesn't play on the other, because the answer is saved with the book. Only a finish she hasn't
+  answered yet can play once on each device. Fine.
+
+**Differences**
+
+1. **Must fix: phone sideways or a narrow window with the panel open (§10).** At 844 × 390 with
+   the panel open, the series card sits at y ≈ 305 (under the tall shelf toolbar and filters), so
+   only the tops of the covers show at the bottom of the screen, and it starts 8px past the left
+   edge (the beside-panel position works out negative between about 721 and 860 px wide). The
+   words aren't visible at all. The design asks for the card at the top, at most a third of the
+   height, with the fan's covers shrinking to fit. Keep the card inside the window, near the top,
+   at most a third of the height, also when the window is short or narrow.
+2. **Must fix: `· on your wishlist` is cut off on a phone (§5).** At 390 wide the dashboard row
+   reads `Next: Words of Radiance · on your wis…`. The part that matters is lost; the design
+   cuts the *title* with "…", not the words after it. Cut only the title and keep
+   `· on your wishlist` visible (or let the line wrap); the same goes for the panel's Next field.
+3. *Can stay (polish):* on a phone the earned line wraps in the middle of a part (`Rescued! +40` /
+   `coins`, `Next egg: 2 h 51` / `min more reading`). Keeping each part on one line would read
+   better, but it isn't required.
+4. *Not a difference:* a series whose next book is on the shelf but not out yet gets
+   `Series finished!` and then `Book 2 comes out 3 March 2027`. That's D-0102's rule ("every
+   book that is out"); worth asking Hanna about if it feels odd to her.
+
+Not checked by eye: the shelf pet's extra hop (the pet is often off screen; the call is in the
+code) and the screen reader itself (only the live region's text was read).
+
+**Verdict:** back to the developer for 1 and 2. Then a short re-check of those two at 844 × 390
+and 390 × 844.
 
 # Test
 
@@ -331,3 +386,4 @@ Written by the tester.
 - 2026-11-28 Hanna (via the coordinator): confirmed that finishing a sleep read gets **no party**, as D-0102 says (Design §7, first option); nothing to change in D-0102.
 - 2026-11-28 developer: built on the branch rebased on main after #293. Pure rules in `src/lib/` with tests next to them: `bookshop/rescue.ts` (the rescue rule; `RESCUE_COINS` 40 and `RESCUE_GAP_DAYS` 7 in `bookshop/numbers.ts`; `deriveBookshop` adds the bonus to `earned`, per finish in `rescues` and per day in `recent[].rescues`), `nextInSeries.ts` (start / Book N to wish for / on your wishlist / comes out on a known day / nothing, by the read-next rules), `finishParty.ts` (`getsParty` is the one sleep-read switch, `partyFinishes` = `pendingRatings` without sleep reads, the earned line built from parts so later groups can add theirs, the series finale and its fan of at most 7 covers). UI: `FinishParty.tsx` (card with `role="status"` line, 4 s / 6 s, pauses under the pointer, ends on a tap or Escape without closing the panel, waits while a dialog or Quick update is open, remembered per finish on this device, rating glow after; a Storytel finish plays on the dashboard, a finish dated today on any page, the panel book first), gold confetti in `Confetti.tsx`, an extra pet hop per party (`useShelfPet`/`ShelfPet` `party` counter), the Next field in `BookPanel.tsx`, the offer rows in `WaitingCard.tsx` (state in `Dashboard.tsx`, never saved), Add to wishlist opening the wish search filled in (`AddBookDialog` `initialQuery`), and in the bookshop the day line, the Rescued list and the note. Leaving the panel after marking a book Read counts the finish as asked (`usePanelFinish`). Nothing new on `Book`; nothing in `deploy/nas/`, `shelfMerge.ts`, `server/shelf.ts`, `.github/` or Netlify. Check: `pnpm exec vitest run src/lib` → `Test Files 150 passed (150)`, `Tests 1976 passed (1976)`; the new and touched tests (`rescue.test.ts`, `nextInSeries.test.ts`, `finishParty.test.ts`, `FinishParty.test.tsx`, `BookshopCard.test.tsx`) → `Tests 64 passed (64)`, `FinishParty.test.tsx` 3 runs in a row 13/13; `pnpm test` → `Test Files 235 passed | 2 skipped (237)`, `Tests 2939 passed | 22 skipped (2961)`; `pnpm run build` → built; `tsc --noEmit` clean.
 - 2026-11-28 developer, for the architect (not fixed here, outside this task): `BookPanel.tsx` takes the wanted tab in the `useState` initialiser and then its mount effect (`useEffect(() => setTab(takeWantedTab() ?? 'reading'), [book.id])`) takes it again, finds it empty and resets to Reading, so Missing details opening a book on Details (T-0129) looks broken, as the T-0133 developer suspected. Not touched by this task (Start reading opens on Reading, the default).
+- 2026-11-28 ux-designer: reviewed: fix needed. On the preview at 1440 × 900, 390 × 844, 844 × 390 and with reduced motion, everything matches except two things: (1) phone sideways or a narrow window with the panel open, where the party card ends up below the screen and past its left edge; (2) `· on your wishlist` cut off on a phone. Polish (wrapping inside an earned part) is optional. Back to the developer.
