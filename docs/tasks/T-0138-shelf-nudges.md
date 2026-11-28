@@ -61,6 +61,14 @@ data first and the spot in a second pull request under this same task.
      Reading (no sleep reads), and tapping a book there opens that book's panel; switching it off
      removes it;
    - a search still makes its matches glow and the rest dim, with the nudges on.
+   - (UX) the switches read **Glow on books I'm reading**, **See-through series gaps** and
+     **Now-reading stack** under **Shelf nudges**, between *Your room* and *Decorations*, and each
+     is reached with Tab and flipped with Space;
+   - (UX) with a search on, a book being read that doesn't match is dimmed without glow, and a
+     matching gap book is solid;
+   - (UX) the stack lies on top of the bookcase and shows on first load at 390 × 844 without
+     scrolling, uncovered by the header; at most 4 books, nearest the end on top; with nothing
+     on Reading there is no stack and the top shelf sits where it does today.
 4. **Hanna confirms** on her phone that the spot is where she wanted it and the glow and gaps
    feel right (recorded in *Log*; until then the task stays Doing with a `Remaining:` line).
 
@@ -98,7 +106,69 @@ data first and the spot in a second pull request under this same task.
 
 # Design
 
-Written by the UX designer before it is built.
+Written by the UX designer before it is built. Picture of the spot:
+`T-0138-screens/spot-proposal-390.jpg` (a sketch on demo books, phone 390 × 844).
+
+## 🎨 panel: *Shelf nudges*
+
+A new group, straight after *Your room* (the cosy extras) and before *Decorations*. Same look as
+the other groups: a small muted heading, then three switches (the existing `room-toggle`
+checkbox rows). All on at first; *Reset* turns them on again.
+
+| Heading / switch | Words shown |
+| --- | --- |
+| heading | **Shelf nudges** |
+| `readingGlow` | **Glow on books I'm reading** |
+| `seriesGaps` | **See-through series gaps** |
+| `readingSpot` | **Now-reading stack** |
+
+No help text under them (T-0122). Not "Reading corner": that name is taken by the chair.
+A later *Looks* group goes after this one, as its own group.
+
+- Keyboard: Tab reaches each switch, Space flips it; the group is a `role="group"` with
+  `aria-label="Shelf nudges"`, each switch read with its own label.
+- A change shows on the shelf behind the panel at once, and is kept on this device.
+- 360 × 800: the panel still scrolls to *Decorations* and to *Reset*/*Done*.
+
+## Glow
+
+- Books on *Reading* (not sleep reads) get a warm, honey-coloured glow on the whole book, from
+  its own emissive: faint at the start, clearly warm near the end. Glow strength
+  0.15 → 0.5 of a search match's (`MATCH_GLOW`) as `progress` goes 0 → 1; no progress counts as 0.
+- Same on hardcovers and simple blocks, by day and at night. A book taken out looks as now.
+- Search on: the search wins. Matches glow as now; a non-matching book being read is dimmed
+  like the rest, without its glow.
+- Off: gone at once.
+
+## Series gaps
+
+- In a series she is reading, the never-read books that aren't on *Reading* are see-through:
+  about half (opacity ~0.5), their own colours, no dimming. Everything else stays solid.
+- Still tappable; tapping one opens it as now, and a gap taken out is solid.
+- Search on: a matching gap turns solid and glows like any match.
+- Off: solid at once.
+
+## Now-reading stack (waits on Hanna's yes)
+
+- **Where:** lying on top of the bookcase, on the crown, left of the middle. It is the first
+  thing seen when the shelf opens, on an upright phone and on a computer.
+- **Looks:** her books on *Reading* (not sleep reads) lying flat in a small stack, spines towards
+  her, drawn as the shelf draws them (same book pieces, no covers loaded, no new textures, no
+  light). Nearest the end on top. At most 4; with more, the 4 nearest the end. They glow like
+  the shelf's when *Glow* is on. Still, no animation. The same books stay on the shelf as well.
+- **Tap / click** a book in the stack: opens that book's panel, as from the shelf. A hover on a
+  computer lifts it a little, as on the shelf. Not draggable.
+- **Nothing on Reading** (or only sleep reads): no stack, and the view is exactly as now.
+- **Long titles:** the spine shows what fits, as on the shelf.
+- **Keyboard / screen reader:** no new focus stop; the same books are already reachable through
+  the 📖 list and the panel.
+- **Off:** the stack goes, and the view is as now.
+- **Needs room above the case.** Today the header covers the space above the crown on a phone
+  and on a computer, so the camera must leave one stack's height (about 4 books lying flat) above
+  the crown while the stack shows: the shelf starts that much lower. D-0106 §6 says the spot
+  "never changes the camera", so this is **for the architect** to allow (a small, recorded
+  exception) before the stack is built. The other places don't work on an upright phone: beside
+  the case is off screen, and the floor in front is under the bottom bar and the 📖 button.
 
 # Test
 
@@ -107,3 +177,4 @@ Written by the tester.
 # Log
 
 - 2026-11-28 architect: task written from backlog item 7; D-0106 recorded (switches as Room fields per device under a *Shelf nudges* heading, sleep reads never count, shared D-0045 phone budget, room looks join later); nothing needs Sander; the spot waits on Hanna's yes to the UX design, glow and gaps don't; size full.
+- 2026-11-28 ux-designer: designed (panel words, glow, gaps, now-reading stack on top of the bookcase with picture); the stack needs the architect to allow a little room above the case (D-0106 §6) and Hanna's yes.
