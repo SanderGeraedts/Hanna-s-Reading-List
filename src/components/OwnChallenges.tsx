@@ -11,6 +11,7 @@ import {
   canCombine,
   challengeBooks,
   challengeDone,
+  MAX_CHALLENGES,
   cleanChallenges,
   doneParts,
   maxTarget,
@@ -22,7 +23,7 @@ import {
   challengeStart,
 } from '#/lib/ownChallenges'
 import type { GoalUnit, OwnChallenge, RuleKind } from '#/lib/ownChallenges'
-import { extrasOf, withExtras, withoutExtras } from '#/lib/extras'
+import { cleanExtras, extrasEmpty, extrasFrom, extrasOnDeviceOnly, listToSave, withoutExtras } from '#/lib/extras'
 import type { Extras } from '#/lib/extras'
 import { loadChallenges, saveChallenges } from '#/server/shelf'
 
@@ -66,11 +67,14 @@ const markSynced = (key: string) => {
 export function useOwnChallenges(accountId: string | null) {
   const key = localKey(accountId)
   const [list, setList] = useState<OwnChallenge[]>(() => readLocal(key))
+  /** her treats as kept on this device, for when 50 challenges leave no room for them (T-0139) */
+  const [device, setDevice] = useState<Extras>(() => readDevice(key))
   /** her challenge is kept here but hasn't reached the server at Sander's home (D-0088) */
   const [notSent, setNotSent] = useState(false)
 
   useEffect(() => {
     setList(readLocal(key))
+    setDevice(readDevice(key))
     if (!accountId) return
     let live = true
     loadChallenges()
@@ -121,14 +125,45 @@ export function useOwnChallenges(accountId: string | null) {
         .catch(() => setNotSent(true))
     }
   }
-  /** her challenges saved; the extras entry (D-0107) stays, first in the list */
-  const save = (next: OwnChallenge[]) => store(withExtras(next, extrasOf(latest()), new Date().getFullYear()))
-  /** the treats and small settings saved, with her challenges as they are */
-  const saveExtras = (next: Extras) => store(withExtras(latest(), next, new Date().getFullYear()))
+  const year = () => new Date().getFullYear()
+  /**
+   * Her challenges saved; the extras entry (D-0107) stays, first in the list, while it fits.
+   * Her challenges are never cut off for it: with 50 of her own it stays on this device.
+   */
+  const save = (next: OwnChallenge[]) => {
+    const x = extrasFrom(latest(), readDevice(key), MAX_CHALLENGES)
+    if (!extrasEmpty(x)) keepDevice(x)
+    store(listToSave(next, x, year(), MAX_CHALLENGES))
+  }
+  /** the treats and small settings: kept on this device, and saved with her challenges when they fit */
+  const saveExtras = (next: Extras) => {
+    keepDevice(next)
+    const base = latest()
+    if (withoutExtras(base).length < MAX_CHALLENGES) store(listToSave(base, next, year(), MAX_CHALLENGES))
+  }
+  const keepDevice = (x: Extras) => {
+    setDevice(x)
+    try {
+      localStorage.setItem(`${key}:extras`, JSON.stringify(x))
+    } catch {
+      /* storage blocked: it still holds for this visit */
+    }
+  }
   // every challenge view gets the list without the extras entry (T-0139)
   const challenges = useMemo(() => withoutExtras(list), [list])
-  const extras = useMemo(() => extrasOf(list), [list])
-  return [challenges, save, notSent, extras, saveExtras] as const
+  const extras = useMemo(() => extrasFrom(list, device, MAX_CHALLENGES), [list, device])
+  const deviceOnly = extrasOnDeviceOnly(list, device, MAX_CHALLENGES)
+  return [challenges, save, notSent, extras, saveExtras, deviceOnly] as const
+}
+
+/** The treats kept on this device (T-0139), cleaned like the saved ones. */
+function readDevice(key: string): Extras {
+  try {
+    const raw = JSON.parse(localStorage.getItem(`${key}:extras`) ?? 'null')
+    return raw && typeof raw === 'object' ? cleanExtras(raw as Record<string, unknown>, new Date().getFullYear()) : {}
+  } catch {
+    return {}
+  }
 }
 
 /** Making (or changing) a challenge: a name, how many books, pages or hours, and what counts. */
@@ -139,6 +174,7 @@ export function NewChallengeForm({
   preset,
   onSave,
   onCancel,
+  full,
 }: {
   books: Book[]
   year: number
@@ -146,6 +182,8 @@ export function NewChallengeForm({
   start?: OwnChallenge
   /** a new challenge filled in already (the Pile challenge button), still saved as a new one */
   preset?: Omit<OwnChallenge, 'id' | 'year'>
+  /** why no new challenge fits (T-0139): Save stays greyed out and the form says so */
+  full?: string
   onSave: (c: OwnChallenge) => void
   onCancel: () => void
 }) {
@@ -190,7 +228,7 @@ export function NewChallengeForm({
       aria-label={start ? 'Change challenge' : 'New challenge'}
       onSubmit={(e) => {
         e.preventDefault()
-        if (!ok) return
+        if (!ok || full) return
         onSave({
           id: start?.id ?? newChallengeId(),
           name: name.trim(),
@@ -357,11 +395,12 @@ export function NewChallengeForm({
           </fieldset>
         ))}
       <p className="muted small-text">Sleep reads don't count.</p>
+      {full && <p className="muted small-text">{full}</p>}
       <div className="dashboard-bar-actions">
         <button type="button" className="btn small" onClick={onCancel}>
           Cancel
         </button>
-        <button className="btn small primary" disabled={!ok}>
+        <button className="btn small primary" disabled={!ok || !!full}>
           Save
         </button>
       </div>

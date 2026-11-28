@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_CHALLENGES, cleanChallenges } from './ownChallenges'
 import type { OwnChallenge } from './ownChallenges'
-import { EXTRAS_BUDGET, MAX_TREATS, byteSize, extrasOf, withExtras, withoutExtras } from './extras'
+import {
+  EXTRAS_BUDGET,
+  MAX_TREATS,
+  byteSize,
+  challengesFullLine,
+  extrasFrom,
+  extrasOf,
+  extrasOnDeviceOnly,
+  listToSave,
+  withExtras,
+  withoutExtras,
+} from './extras'
 import type { Treat } from './extras'
 
 /** The extras entry in her challenges (T-0139, D-0107): kept, cleaned, never in the way. */
@@ -157,5 +168,35 @@ describe('the extras entry in her challenges', () => {
     expect(x.treats!.at(-1)!.id).toBe(treatId(MAX_TREATS - 1))
     expect(Array.from(x.treats![0].text)).toHaveLength(60)
     expect(byteSize(cleanChallenges([{ id: 'extras', kind: 'extras', year: 2026, treats }]))).toBeLessThan(EXTRAS_BUDGET)
+  })
+})
+
+describe('her challenges are never cut off by the extras entry', () => {
+  const own = (n: number): OwnChallenge[] => Array.from({ length: n }, (_, i) => ({ id: 'c' + i, name: 'C ' + i, target: 3, year: 2026, rule: 'any' }))
+  const x = { treatEvery: 4, treatsFrom: MADE }
+
+  it('with 49 of her own the extras go first and all 50 are saved', () => {
+    const saved = cleanChallenges(listToSave(own(49), x, 2026, MAX_CHALLENGES))
+    expect(saved).toHaveLength(MAX_CHALLENGES)
+    expect(saved[0].kind).toBe('extras')
+  })
+
+  it('with 50 of her own the extras are left out, and every challenge is saved', () => {
+    const saved = cleanChallenges(listToSave(own(50), x, 2026, MAX_CHALLENGES))
+    expect(saved).toHaveLength(MAX_CHALLENGES)
+    expect(saved.some((c) => c.kind === 'extras')).toBe(false)
+    expect(saved.map((c) => c.id)).toEqual(own(50).map((c) => c.id))
+    // the treats then come from this device's copy, and the block says so
+    expect(extrasFrom(saved, x, MAX_CHALLENGES)).toEqual(x)
+    expect(extrasOnDeviceOnly(saved, x, MAX_CHALLENGES)).toBe(true)
+    // with room, a device copy never brings back treats the saved list doesn't have
+    expect(extrasFrom(own(10), x, MAX_CHALLENGES)).toEqual({})
+  })
+
+  it('says when no new challenge fits: 49 with treats, 50 without', () => {
+    expect(challengesFullLine(48, x, MAX_CHALLENGES)).toBeUndefined()
+    expect(challengesFullLine(49, x, MAX_CHALLENGES)).toBe('49 challenges is the most: your treats use one place.')
+    expect(challengesFullLine(49, {}, MAX_CHALLENGES)).toBeUndefined()
+    expect(challengesFullLine(50, {}, MAX_CHALLENGES)).toBe('50 challenges is the most.')
   })
 })

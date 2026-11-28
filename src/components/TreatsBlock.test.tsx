@@ -313,6 +313,39 @@ describe('the extras entry is never a challenge', () => {
   })
 })
 
+describe('her challenges are never cut off by the treats', () => {
+  const own = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 'c' + i, name: 'Challenge ' + i, target: 3, year: 2026, rule: 'any' }))
+
+  it('with treats saved, a 50th challenge cannot be added and the form says why', () => {
+    localStorage.setItem(KEY, JSON.stringify([extrasEntry({ treatEvery: 2, treatsFrom: at('2026-11-01') }), ...own(49)]))
+    render(<ChallengesPage books={shelf} accountId={null} onShowBook={() => {}} onUpdate={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: /New challenge/ }))
+    const form = screen.getByRole('form', { name: 'New challenge' })
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'One more' } })
+    expect(within(form).getByText('49 challenges is the most: your treats use one place.')).toBeTruthy()
+    expect((within(form).getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.submit(form)
+    const saved = JSON.parse(localStorage.getItem(KEY)!) as OwnChallenge[]
+    expect(saved).toHaveLength(50)
+    expect(saved[0].kind).toBe('extras')
+  })
+
+  it('with 50 challenges of her own, a treat stays on this device and no challenge is dropped', () => {
+    localStorage.setItem(KEY, JSON.stringify(own(50)))
+    render(<ChallengesPage books={shelf} accountId={null} onShowBook={() => {}} onUpdate={() => {}} />)
+    fireEvent.click(within(block()).getByRole('button', { name: '＋ Add a treat' }))
+    const form = screen.getByRole('form', { name: 'New treat' })
+    fireEvent.change(within(form).getByLabelText('Treat'), { target: { value: 'Spa day' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    // the treat works here, and the block says why it is only here
+    expect(within(block()).getByText('Spa day')).toBeTruthy()
+    expect(within(block()).getByText('Saved on this device only: 50 challenges leave no room.')).toBeTruthy()
+    const saved = JSON.parse(localStorage.getItem(KEY)!) as OwnChallenge[]
+    expect(saved.map((c) => c.id)).toEqual(own(50).map((c) => c.id))
+    expect(saved.some((c) => c.kind === 'extras')).toBe(false)
+  })
+})
+
 describe('an open wish', () => {
   it('says how many treat books are waiting, above I bought it', () => {
     const wish = book('w', { wish: true, status: 'want', finished: undefined })

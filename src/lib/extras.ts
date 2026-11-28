@@ -174,3 +174,33 @@ export function treatStart(t: Pick<Treat, 'id'>): number {
   if (Number.isFinite(at) && at > Date.UTC(2020, 0, 1) && at <= Date.now() + 86_400_000) return at
   return Infinity
 }
+
+/**
+ * What to save (T-0139): her challenges always whole, the extras entry first only while it fits
+ * under the server's cap (`MAX_CHALLENGES`, passed in to keep this file free of imports). With
+ * `cap` challenges of her own the extras are left out of the saved list, never a challenge.
+ */
+export function listToSave(challenges: readonly OwnChallenge[], x: Extras, year: number, cap: number): OwnChallenge[] {
+  const rest = withoutExtras(challenges)
+  return !extrasEmpty(x) && rest.length < cap ? [extrasEntry(x, year), ...rest] : rest
+}
+
+/**
+ * Her extras: the saved entry, or, when her challenges fill the list and there is no room for it,
+ * the copy kept on this device (so treats keep working there).
+ */
+export function extrasFrom(list: readonly OwnChallenge[], device: Extras, cap: number): Extras {
+  if (list.some(isExtras)) return extrasOf(list)
+  return withoutExtras(list).length >= cap ? device : {}
+}
+
+/** The treats are kept on this device only: her challenges leave no room in the saved list. */
+export const extrasOnDeviceOnly = (list: readonly OwnChallenge[], device: Extras, cap: number) =>
+  !list.some(isExtras) && withoutExtras(list).length >= cap && !extrasEmpty(device)
+
+/** Why a new challenge can't be added, or undefined while there is room (T-0139). */
+export function challengesFullLine(own: number, x: Extras, cap: number): string | undefined {
+  if (own >= cap) return `${cap} challenges is the most.`
+  if (own >= cap - 1 && !extrasEmpty(x)) return `${cap - 1} challenges is the most: your treats use one place.`
+  return undefined
+}

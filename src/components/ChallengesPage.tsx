@@ -20,7 +20,8 @@ import { useNarrow } from './common'
 import { cleanTwoColumns, showIn } from '#/lib/twoColumns'
 import type { TwoColumns } from '#/lib/twoColumns'
 import { NewChallengeForm, OwnChallengeCard, useOwnChallenges } from './OwnChallenges'
-import { PILE_CHALLENGE, isMonthly, showsIn } from '#/lib/ownChallenges'
+import { MAX_CHALLENGES, PILE_CHALLENGE, isMonthly, showsIn } from '#/lib/ownChallenges'
+import { challengesFullLine } from '#/lib/extras'
 import { challengeFor, ownMonthPicks } from '#/lib/monthChallenge'
 import { troubleLine } from '#/lib/trouble'
 import { useCreatureChoices } from './useCreatureChoices'
@@ -113,7 +114,9 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
   // the order of the challenges, which she arranges like the dashboard (per device)
   const [savedLayout, setLayout] = useChallengeLayout(accountId)
   // her challenges without the extras entry; the extras are Treat yourself's (T-0139, D-0107)
-  const [own, setOwn, ownNotSent, extras, setExtras] = useOwnChallenges(accountId)
+  const [own, setOwn, ownNotSent, extras, setExtras, extrasDeviceOnly] = useOwnChallenges(accountId)
+  // never more than the server keeps: with treats, one place is theirs (T-0139)
+  const fullLine = challengesFullLine(own.length, extras, MAX_CHALLENGES)
   const allGoals = useAllGoals(accountId)
   // her choices, for the bingo swaps (D-0067): the same log as the creatures and the garden
   const choices = useCreatureChoices(accountId)
@@ -298,7 +301,9 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
           books={books}
           year={year}
           preset={adding === 'pile' ? PILE_CHALLENGE : undefined}
+          full={fullLine}
           onSave={(c) => {
+            if (fullLine) return
             setOwn([...own, c])
             setAdding(false)
           }}
@@ -329,6 +334,7 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
               thisYear={thisYear}
               wishCount={wishCount}
               onOpenWishlist={onOpenWishlist}
+              deviceOnly={extrasDeviceOnly}
             />
           ) : id.startsWith('own:') ? (
             (() => {
@@ -396,7 +402,8 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
               year={year}
               own={own}
               editable={year >= thisYear}
-              onAdd={(c) => setOwn([...own, c])}
+              full={fullLine}
+              onAdd={(c) => !fullLine && setOwn([...own, c])}
               onRemove={(cid) => setOwn(own.filter((x) => x.id !== cid))}
               onShowBook={onShowBook}
             />

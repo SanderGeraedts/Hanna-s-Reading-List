@@ -35,6 +35,8 @@ interface Props {
   wishCount: number
   /** switches the shelf to the Wishlist bookcase */
   onOpenWishlist?: () => void
+  /** 50 challenges of her own leave no room in the saved list: the treats are kept on this device only */
+  deviceOnly?: boolean
 }
 
 const KIND_LABELS: Record<TreatOn, string> = {
@@ -64,7 +66,7 @@ export function treatLine(s: TreatState, what: string, justHad: boolean): string
   return parts.join(' · ')
 }
 
-export function TreatsBlock({ books, challenges, extras, onExtras, goals, thisYear, wishCount, onOpenWishlist }: Props) {
+export function TreatsBlock({ books, challenges, extras, onExtras, goals, thisYear, wishCount, onOpenWishlist, deviceOnly }: Props) {
   const treats = useMemo(() => extras.treats ?? [], [extras.treats])
   const ctx = useMemo(() => ({ challenges, goals }), [challenges, goals])
   const wish = useMemo(() => wishlistTreats(books, extras), [books, extras])
@@ -308,6 +310,7 @@ export function TreatsBlock({ books, challenges, extras, onExtras, goals, thisYe
         </button>
       )}
       {treats.length >= MAX_TREATS && <p className="muted small-text">20 treats is the most.</p>}
+      {deviceOnly && <p className="muted small-text">Saved on this device only: 50 challenges leave no room.</p>}
       <p className="visually-hidden" role="status" aria-live="polite">
         {said}
       </p>
