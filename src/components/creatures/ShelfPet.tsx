@@ -7,6 +7,9 @@ import type { OutfitSlot } from '#/lib/creatures/shop'
 import { creatureFor, rigOf } from './pose'
 import { dressCreature } from './shopModels'
 import { sparkleTexture } from './eggModel'
+import { wavePose } from '#/lib/creatures/shelfPet'
+
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 /**
  * The favourite creature on the top shelf (T-0033 §8c–§8d). Keeps a short
@@ -33,6 +36,10 @@ export interface ShelfPetShows {
   streak: number
   /** mid-day point at a reading book on another shelf, 0 for no point */
   pointAt: boolean
+  /** wave once, after days without reading (T-0137); never at night */
+  wave?: boolean
+  /** called when the wave has played (so the page sets its storage flag) */
+  onWaved?: () => void
 }
 
 const SIZE: Record<Stage, number> = { baby: 0.12, young: 0.17, grown: 0.22 }
@@ -52,6 +59,9 @@ export function ShelfPet({ shows, phone }: { shows: ShelfPetShows; phone: boolea
   const blink = useRef({ next: 2 + Math.random() * 3 })
   const cheerStart = useRef<number | null>(null)
   const cheered = useRef(false)
+  const waveStart = useRef<number | null>(null)
+  const waved = useRef(false)
+  const armRZ = useRef<number | null>(null)
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
@@ -74,6 +84,8 @@ export function ShelfPet({ shows, phone }: { shows: ShelfPetShows; phone: boolea
     const armR = rig.root.getObjectByName('part:armR')
     if (armL) armL.rotation.x = 0
     if (armR) armR.rotation.x = 0
+    if (armR && armRZ.current === null) armRZ.current = armR.rotation.z
+    if (armR) armR.rotation.z = armRZ.current ?? 0
     if (holder.current) holder.current.position.y = 0
 
     // cheer: hop + arms up for 0.5 s
@@ -87,6 +99,20 @@ export function ShelfPet({ shows, phone }: { shows: ShelfPetShows; phone: boolea
       } else {
         cheered.current = true
         shows.onCheered?.()
+      }
+    } else if (shows.wave && !waved.current && !shows.night) {
+      // the welcome wave (T-0137): the right paw up, swinging side to side, the head tipped a little
+      if (waveStart.current === null) waveStart.current = t
+      const w = wavePose(t - waveStart.current, reducedMotion())
+      if (w.done) {
+        waved.current = true
+        shows.onWaved?.()
+      } else {
+        if (armR) {
+          armR.rotation.x = w.armX
+          armR.rotation.z = (armRZ.current ?? 0) + w.armZ
+        }
+        if (rig.head) rig.head.rotation.z += w.headZ
       }
     } else if (shows.pointAt && !shows.night) {
       // point at the reading book: right paw raised (not in its sleep)

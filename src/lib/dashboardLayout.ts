@@ -42,6 +42,8 @@ export const BLOCKS = {
   readingtoday: 'Reading today',
   yourworld: 'Today in your world',
   pick: 'Pick of the day',
+  // Sundays only (T-0137, D-0105)
+  yourweek: 'Your week',
 } as const
 
 export type BlockId = keyof typeof BLOCKS
@@ -105,9 +107,10 @@ const isOff = (id: BlockId) => OFF_DASHBOARD.includes(id)
 export const DEFAULT_LAYOUT: DashboardLayout = {
   sections: {
     // on a phone the two columns take turns: Reading today, Waiting, this month's challenge,
-    // your world, the pick, the fact, On this day, Lent out, Added today (T-0124)
+    // your world, the pick, the fact, On this day, Lent out, Added today (T-0124); on a Sunday
+    // Your week straight after Reading today, so on a phone it comes under Waiting for you (T-0137)
     today: [
-      ['readingtoday', 'challenge', 'pick', 'onthisday', 'recent'],
+      ['readingtoday', 'yourweek', 'challenge', 'pick', 'onthisday', 'recent'],
       ['waiting', 'yourworld', 'fact', 'lent'],
     ],
     challenges: [[], []],

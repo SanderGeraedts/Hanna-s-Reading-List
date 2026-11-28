@@ -78,6 +78,12 @@ import { BookshopCard } from './bookshop/BookshopCard'
 import type { TroubleKind } from '#/lib/trouble'
 import { useSeen } from './garden/useSeen'
 import { waitingLine } from '#/lib/garden/seen'
+import { YourWeekCard } from './YourWeekCard'
+import { WelcomeCard } from './WelcomeCard'
+import { useBookshop } from './bookshop/useBookshop'
+import { tradeSince } from '#/lib/bookshop/shop'
+import { WELCOME_LINE, welcomeBook, welcomeKind } from '#/lib/welcomeBack'
+import { denLine, goalLine, hasWeek, hatchedThisWeek, isYourWeekDay, lastGoalMet, mondayOf, shopLine, weekGoal, yourWeek } from '#/lib/yourWeek'
 
 const BADGES_SEEN = 'hannas-reading-list:badges-seen'
 /** the month whose wrap-up was opened or put away under Waiting for you (yyyy-mm) */
@@ -126,6 +132,8 @@ interface DashboardProps extends Props {
   wishDone?: { text: string; title: string; onRemove: () => void; onKeep: () => void }
   /** something has gone wrong and is still wrong (D-0088): one line in Waiting for you */
   trouble?: { kind: TroubleKind; onRetry?: () => void; busy?: boolean }
+  /** false while the shelf is still loading: no welcome yet, so nothing flashes up and away (T-0137) */
+  loaded?: boolean
 }
 
 export interface PeriodPick {
@@ -180,6 +188,7 @@ export function Dashboard({
   factMark = 0,
   wishDone,
   trouble,
+  loaded = true,
 }: DashboardProps) {
   const open = (section: ChallengeSection) => (onOpenChallenges ? () => onOpenChallenges(section) : undefined)
   // the year wrap-up story she opened with ▶ Play (T-0081); null: no story open
@@ -325,6 +334,18 @@ export function Dashboard({
   // nothing noted anywhere yet: the Tropes & characters block keeps out of the way
   const noTropes = tropesBlock(books).empty
 
+  // welcome back after days without reading (T-0137, D-0105 §6–10); nothing while loading
+  const welcome = loaded ? welcomeKind(books, today) : 'none'
+  const welcomeWay = useMemo(() => (welcome === 'full' ? welcomeBook(books, today) : null), [welcome, books, today])
+  const shelfPet = !!creatures.c.shelfPetId && creatures.c.pets.some((p) => p.id === creatures.c.shelfPetId)
+  // Your week on a Sunday (D-0105 §1–5), and this week's goal in Reading today the other days
+  const sunday = isYourWeekDay(today)
+  const week = useMemo(() => (sunday ? yourWeek(books, today) : null), [sunday, books, today])
+  const { shop } = useBookshop(books, creatures.api.choices.log, accountId)
+  const weekShown = !!week && hasWeek(week)
+  const weekTrade = weekShown && shop.open ? tradeSince(shop, mondayOf(today)) : null
+  const thisGoal = useMemo(() => (welcome === 'none' ? goalLine(books, today) : null), [welcome, books, today])
+
   const blocks: Record<BlockId, React.ReactNode> = {
     waiting: (
       <WaitingCard
@@ -362,6 +383,18 @@ export function Dashboard({
         onUpdate={onUpdate}
         onOpenCalendar={onOpenCalendar && (() => onOpenCalendar(localDay().slice(0, 7)))}
         onOpenMap={onOpenMap ?? onOpenStats}
+        welcomeLine={welcome === 'short' && !shelfPet ? WELCOME_LINE : null}
+        goalLine={thisGoal}
+      />
+    ),
+    yourweek: (
+      <YourWeekCard
+        week={weekShown ? week : null}
+        goalMet={weekShown && lastGoalMet(books, today)}
+        goal={weekShown ? weekGoal(books, today) : null}
+        den={weekShown && (creatures.c.pet || creatures.c.pets.length > 0) ? denLine(hatchedThisWeek(creatures.c.pets, today), creatures.c.week.total) : null}
+        shop={weekTrade ? shopLine(weekTrade.copies, weekTrade.coins) : null}
+        onShowBook={onShowBook}
       />
     ),
     yourworld: (
@@ -417,6 +450,7 @@ export function Dashboard({
   /** a block with nothing to say today (T-0124): it hides, and "Hidden today" names it */
   const quiet = (id: BlockId) =>
     (id === 'waiting' && nothingWaiting) ||
+    (id === 'yourweek' && !weekShown) ||
     (id === 'yourworld' && !hasWorldNews(world)) ||
     (id === 'pick' && !showPick(books)) ||
     (id === 'onthisday' && onThisDay(books).length === 0) ||
@@ -425,8 +459,11 @@ export function Dashboard({
     (id === 'tropes' && noTropes)
   /** shown: always while arranging, else unless quiet (or she opened it from Hidden today) */
   const showing = (id: BlockId) => arranging || !quiet(id) || openedAnyway.includes(id)
-  /** the quiet ones she can open anyway, in the dashboard's order (Waiting for you never: nothing waits) */
-  const quietToday = SECTION_IDS.flatMap((s) => layout.sections[s].flat()).filter((id) => id !== 'waiting' && !showing(id))
+  /**
+   * the quiet ones she can open anyway, in the dashboard's order (Waiting for you never: nothing
+   * waits; Your week never: it would sit there six days a week, T-0137)
+   */
+  const quietToday = SECTION_IDS.flatMap((s) => layout.sections[s].flat()).filter((id) => id !== 'waiting' && id !== 'yourweek' && !showing(id))
   const columnsOf = (section: SectionId): BlockId[][] =>
     narrow ? [singleColumn(layout.sections[section])] : layout.sections[section]
   const scroller = () => root.current
@@ -636,6 +673,8 @@ export function Dashboard({
       )}
       {/* the shop over the dashboard, for More › Bookshop and the bookshop line (T-0124) */}
       <BookshopHost books={books} log={creatures.api.choices.log} record={creatures.api.choices.record} accountId={accountId} />
+      {/* the full welcome back, above everything: not a block, so not in arrange mode (T-0137) */}
+      {welcome === 'full' && !arranging && <WelcomeCard way={welcomeWay} onShowBook={onShowBook} />}
       <div className={`dashboard-bar${arranging ? ' arranging' : ''}`} ref={arrangeBar}>
         {arranging ? (
           <>

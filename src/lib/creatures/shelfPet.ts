@@ -61,3 +61,30 @@ export function shouldCheer(books: Book[], today: string, alreadyShown: boolean)
   if (alreadyShown) return false
   return finishedToday(books, today)
 }
+
+// ---- the wave (T-0137, D-0105 §7) ---------------------------------------------------------
+
+const WAVE_KEY_PREFIX = 'hrl:shelf-wave:'
+/** The day's flag for the welcome wave, set once it has played (like `cheerKey`). */
+export const waveKey = (day: string) => `${WAVE_KEY_PREFIX}${day}`
+
+/** How long the wave lasts: three swings in about 1.5 s, or the paw held up for 1 s with reduce motion. */
+export const WAVE_SECONDS = 1.5
+export const STILL_WAVE_SECONDS = 1
+
+/**
+ * The wave at `k` seconds in: the right paw up (`armX`), swinging side to side three times
+ * (`armZ`), the head tipped a little (`headZ`), all added to the pose it was built with. With
+ * reduce motion the paw comes up and stays up, without swinging. `done` once it has played.
+ */
+export function wavePose(k: number, still = false): { armX: number; armZ: number; headZ: number; done: boolean } {
+  const length = still ? STILL_WAVE_SECONDS : WAVE_SECONDS
+  if (k >= length) return { armX: 0, armZ: 0, headZ: 0, done: true }
+  const swing = still ? 0 : 0.35 * Math.sin((k / WAVE_SECONDS) * 3 * Math.PI * 2)
+  return { armX: -1.3, armZ: swing, headZ: 0.12, done: false }
+}
+
+/** Whether the pet should wave now: a welcome day (1 or more days without reading), awake, not yet waved today. */
+export function shouldWave(welcome: boolean, night: boolean, alreadyWaved: boolean): boolean {
+  return welcome && !night && !alreadyWaved
+}

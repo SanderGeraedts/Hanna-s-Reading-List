@@ -8740,6 +8740,80 @@ button.today-item:hover {
 .reading-streak {
   margin: 0 0 0.5rem;
 }
+/* the short welcome and this week's goal around the streak line (T-0137) */
+.reading-welcome {
+  margin: 0 0 0.2rem;
+}
+.reading-streak.with-goal {
+  margin-bottom: 0.15rem;
+}
+.reading-goal {
+  margin: 0 0 0.5rem;
+}
+
+/* Your week, on Sundays (T-0137) */
+.your-week .dash-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.your-week p {
+  margin: 0 0 0.4rem;
+}
+.your-week-days {
+  pointer-events: none;
+}
+.your-week .your-week-label {
+  margin-bottom: 0.25rem;
+}
+.your-week-covers {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.your-week .your-week-goal {
+  margin: 0.2rem 0 0;
+}
+
+/* the full welcome back, at the very top (T-0137) */
+.welcome-card {
+  margin-bottom: 1rem;
+}
+.welcome-card h2 {
+  margin: 0 0 0.2rem;
+}
+.welcome-text {
+  margin: 0 0 0.6rem;
+}
+.welcome-book {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.welcome-book-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+.welcome-book-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (max-width: 359px) {
+  .welcome-book {
+    flex-wrap: wrap;
+  }
+  .welcome-open {
+    margin-left: calc(2.4rem + 0.7rem);
+  }
+}
 .reading-today-list {
   list-style: none;
   margin: 0 0 0.4rem;

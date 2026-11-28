@@ -713,6 +713,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             onOpenMap={openMap}
             factMark={factMark}
             wishDone={wishDone}
+            loaded={loaded}
             trouble={
               troubleFromSync(sync)
                 ? { kind: troubleFromSync(sync)!, onRetry: refreshAll, busy: syncing }

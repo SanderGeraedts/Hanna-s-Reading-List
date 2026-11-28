@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { deriveCreatures } from '#/lib/creatures/creature'
-import { cheerKey, finishedToday } from '#/lib/creatures/shelfPet'
+import { cheerKey, finishedToday, shouldWave, waveKey } from '#/lib/creatures/shelfPet'
+import { welcomeKind } from '#/lib/welcomeBack'
 import type { CreaturesApi } from './CreaturesContext'
 import type { ShelfPetShows } from './ShelfPet'
 import { SLEEPY_FROM, SLEEPY_UNTIL } from '#/lib/creatures/numbers'
@@ -46,6 +47,14 @@ export function useShelfPet(books: Book[], api: CreaturesApi): ShelfPetShows | n
     /* no storage */
   }
   const cheer = !alreadyCheered && finishedToday(books, today)
+  // the welcome wave (T-0137, D-0105 §7): once on a day after days without reading, awake
+  let alreadyWaved = false
+  try {
+    alreadyWaved = typeof localStorage !== 'undefined' && localStorage.getItem(waveKey(today)) === '1'
+  } catch {
+    /* no storage */
+  }
+  const wave = shouldWave(welcomeKind(books, today) !== 'none', night, alreadyWaved)
   const streak = currentStreak(c.days, today)
   const reading = books.filter((b) => b.status === 'reading')
   return {
@@ -57,6 +66,14 @@ export function useShelfPet(books: Book[], api: CreaturesApi): ShelfPetShows | n
     cheer,
     streak,
     pointAt: reading.length > 0,
+    wave,
+    onWaved: () => {
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(waveKey(today), '1')
+      } catch {
+        /* no storage */
+      }
+    },
     onCheered: () => {
       try {
         if (typeof localStorage !== 'undefined') localStorage.setItem(cheerKey(today), '1')

@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-- [T-0137 Look back on her week on Sunday, and welcome her back after days without reading](T-0137-your-week-and-welcome-back.md): A Your week card on the Today dashboard on Sundays (reading days, pages, books finished, creatures, shop, one quiet goal for next week, Share my week picture) and a welcome back after missed days (the shelf pet waves after 1–2, a warm card with the easiest way back after 3+).
+None.
 
 ## Doing
 
@@ -62,6 +62,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 - [T-0131 Let a challenge run until the goal is reached instead of for one year](T-0131-challenges-until-the-goal.md) (small): For <year> or Until I reach the goal in the new-challenge form; the Pile challenge runs until the goal; the 📖 button steps aside while a form is open.
 - [T-0132 Show every series as covers on a Series page, and open the next unread book from Read the series](T-0132-series-page.md): A Series tab with covers in order (read in colour, unread greyed), sortable; Read the series opens a series' next unread book.
 - [T-0133 Make the 20:00 reminder talk about her books, and open the book it names](T-0133-personal-reminder.md): The reading reminder picks the strongest personal message (a book nearly done, a streak in danger, the next book of a series, else the friendly text) and tapping it opens that book's panel with the page slider.
+- [T-0137 Look back on her week on Sunday, and welcome her back after days without reading](T-0137-your-week-and-welcome-back.md): A Your week card on the Today dashboard on Sundays (reading days, pages, books finished, creatures, shop, one quiet goal for next week, Share my week picture) and a welcome back after missed days (the shelf pet waves after 1–2, a warm card with the easiest way back after 3+).
 
 ## Done
 

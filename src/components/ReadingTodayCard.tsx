@@ -22,12 +22,18 @@ export function ReadingTodayCard({
   onUpdate,
   onOpenCalendar,
   onOpenMap,
+  welcomeLine,
+  goalLine,
 }: {
   books: Book[]
   onShowBook: (id: string) => void
   onUpdate: Update
   onOpenCalendar?: () => void
   onOpenMap?: () => void
+  /** the short welcome when there is no shelf pet to wave (T-0137): "👋 Nice to see you" */
+  welcomeLine?: string | null
+  /** this week's goal, Monday to Saturday (T-0137): "This week: read on 4 days" */
+  goalLine?: string | null
 }) {
   const today = localDay()
   const dots = useMemo(() => weekDots(books, today), [books, today])
@@ -50,7 +56,9 @@ export function ReadingTodayCard({
           </span>
         ))}
       </button>
-      <p className="small-text reading-streak">{streakLine(streak)}</p>
+      {welcomeLine && <p className="small-text reading-welcome">{welcomeLine}</p>}
+      <p className={`small-text reading-streak${goalLine ? ' with-goal' : ''}`}>{streakLine(streak)}</p>
+      {goalLine && <p className="muted small-text reading-goal">{goalLine}</p>}
 
       {reading.length === 0 ? (
         <p className="muted small-text">Nothing on the go right now.</p>
