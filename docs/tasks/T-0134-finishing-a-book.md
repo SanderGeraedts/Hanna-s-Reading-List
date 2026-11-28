@@ -392,7 +392,83 @@ and 390 × 844.
 
 # Test
 
-Written by the tester.
+Tested 2026-11-28 by the tester, on a25c01f (plus two local docs-only commits: the UX re-check
+and a backlog note).
+
+**CI (read, not repeated):** run 46183274000 on a25c01f, attempt 1, `checks / checks` success
+(`Test Files 235 passed | 2 skipped (237)`, `Tests 2942 passed | 22 skipped (2964)`); the
+vitest config has no `retry`, so nothing passed on a retry. `checks / shards` and
+`checks / e2e` are skipped because this repository sets no e2e shards (the same on #293); the
+Netlify deploy preview is green. `main` has not moved since the branch was rebased.
+
+**Done when, run by me** (clean `pnpm install --frozen-lockfile` after removing `node_modules`):
+
+1. `pnpm exec vitest run src/lib` → `Test Files 150 passed (150)`, `Tests 1976 passed (1976)`.
+   Every named case is there by name: rescue (13 Dec rescued, 6 empty days not, no newer book
+   not, newer a sleep read not, finished a sleep read not, before `SHOP_START` not, no `started`
+   uses the first `readingLog` day), shop (`earned` exactly 40 higher, per book and per day;
+   `RESCUE_COINS`/`RESCUE_GAP_DAYS` in `bookshop/numbers.ts`), next in the series (book 3 to
+   start, "Book 3" to wish for, on the wishlist, book 2 never book 3, last/standalone/sleep/not
+   out → none), party (exactly `pendingRatings` incl. marking Read, `ratingAsked` none, sleep
+   read none, only parts with something to say, last book big and middle not).
+2. `FinishParty.test.tsx` → 16 passed, including "plays the party (confetti and the earned line),
+   then shows the rating, then the next-book offer", "tapping the party jumps to the rating",
+   "with prefers-reduced-motion: reduce no confetti is drawn, and the glow and the line show",
+   "plays its party on load on the dashboard, once"; `BookshopCard.test.tsx` rescue tests pass.
+3. `git diff --stat origin/main -- deploy/nas src/lib/shelfMerge.ts src/server/shelf.ts .github netlify netlify.toml`
+   → empty; `git diff origin/main -- src/lib/library.ts` → empty (no new field on `Book`).
+4. `pnpm test` → `Test Files 235 passed | 2 skipped (237)`, `Tests 2942 passed | 22 skipped (2964)`;
+   `pnpm run build` → `✓ built in 7.25s`; `pnpm exec harness check` → `✓ tasks`, `✓ decisions:
+   94 records, index complete, 4 overrules valid`, `✓ engineers`, `✓ generated files: current`.
+5. and 7. On the deploy preview (see below) and in the designer's review and re-check above.
+6. Hanna's phone check: after the merge (Remaining).
+
+**Flakiness:** the new and affected tests (FinishParty, bookshop, BookPanel, Dashboard, Confetti,
+Waiting rows, creatures, AddBook, `src/lib/bookshop`, finishParty, nextInSeries, ratingAsk,
+creatures lib: 48 files) five times, shuffled, with 2, 3, 1, 8 and 8 workers → `694 passed (694)`
+every run.
+
+**Trying to break it, rules** (a throwaway test file, run and deleted, 18/18 passed):
+- rescue: newer book started *before* the old one → not rescued; newer book started on the finish
+  day → not; newer book only a wish → not; a re-read counts from its latest start (an old first
+  read doesn't make a gap) → not; the same finish day twice in `finished` → one rescue, 40 once;
+  an empty shelf and a book with nothing filled in → no rescue, no error; `deriveBookshop([])`
+  doesn't throw.
+- never book 3 before book 2: book 2 reading → nothing; book 2 paused → nothing; book 2 only a
+  wish → "on your wishlist" for book 2; book 2 not out (year only) → never book 3; book 2 missing
+  → "Book 2"; book 2 read out of order → book 3; a sleep series → nothing.
+- party: a sleep-read finish is never in the queue; a sleep series is never the big party; no
+  parts → no line; a 500-character title reads once for a screen reader with no emoji.
+
+**Trying to break it, on the preview** (Chromium, signed out, a test shelf in the browser only:
+a 3-book series with book 2 being read since 2 Nov, a Storytel-style finish dated yesterday, a
+sleep read finished today):
+- Opening the app on the shelf: no party (yesterday's finish waits for the dashboard, the sleep
+  read gets none). Dashboard: `Finished! | Storytel Night Finish | 📚 90 copies in your shop ·
+  🥚 Next egg: 3 h 00 min more reading`, the status line read once, gone by itself; the sleep read
+  has its rating row and no card. Reload → no replay.
+- Panel, 1440 × 900: marking book 2 *Read* → `Finished!` with `🛟 Rescued! +40 coins` (it lay
+  unread 2–28 Nov while a newer book was started: the rule holds), card left of the panel;
+  Escape ended it at once and the panel stayed open; Rating glowed; `Next: Saga Three` with
+  **Start reading** (label `Start reading Saga Three`), which switched the panel to book 3,
+  status Reading. Marking book 3 *Read* → `Series finished! | Saga`, 3 fanned covers, `🥚 New egg!`,
+  no offer after it, ended by itself; *Reading* then *Read* again the same day → no second party.
+- 844 × 390 (phone sideways), panel open: series card at x 16–464, y 78–168 (90 px, a third is
+  130), the panel starts at x 484: inside the window, nothing covered. A tap ended the card at
+  once, panel open, Rating glowed.
+- 390 × 844: series card y 169–328, the bottom sheet starts at y 464: not covered.
+- Reduced motion: the card has `still`, no slide; series covers already fanned (3); Rating gets
+  the still gold outline (`rating-glow-still`).
+- No page errors in any run.
+
+**Not checked by me:** the shelf pet's hop by eye and a real screen reader (the designer noted
+the same); the bookshop's rescue lines were checked by the designer on the preview and by
+`BookshopCard.test.tsx`.
+
+**Worth asking Hanna (not a fault, D-0102's rule):** a series whose only other book is not out yet
+gets `Series finished!` after its first book (the designer's point 4).
+
+**Verdict: passed.** Hanna's own check on her phone remains.
 
 # Log
 
@@ -404,3 +480,4 @@ Written by the tester.
 - 2026-11-28 ux-designer: reviewed: fix needed. On the preview at 1440 × 900, 390 × 844, 844 × 390 and with reduced motion, everything matches except two things: (1) phone sideways or a narrow window with the panel open, where the party card ends up below the screen and past its left edge; (2) `· on your wishlist` cut off on a phone. Polish (wrapping inside an earned part) is optional. Back to the developer.
 - 2026-11-28 developer: fixed what the UX review sent back. (1) The party card is placed with `left`/`right` 1rem and auto margins (no centring transform), `top` at most 20% of the window height, `max-height` a third of it; with the panel open on a computer it keeps `right: calc(340px + 2.5rem)`, so it can no longer go past the left edge between 721 and 860 px; in a short window (≤ 560 px high) the series fan sits beside the words and the covers shrink to fit. (2) The next-book offer cuts only the title: `· on your wishlist` and `comes out …` are their own element and always show, in Waiting for you and in the panel's Next field. (3) Each part of the earned line stays whole on one line. Measured in Chromium with the stylesheet: at 844 × 390 the card is 16–464 px across, 63–185 px down (a third is 130); at 760 × 600 16–380 px; at 390 × 844 154–331 px down; the wishlist words end inside the panel at every size. Tests: `FinishParty.test.tsx` 16/16, three runs in a row (new: the offer's parts, whole earned parts, the card's placement rules); `pnpm test` → `Test Files 235 passed | 2 skipped (237)`, `Tests 2942 passed | 22 skipped (2964)`; `pnpm run build` built; `tsc --noEmit` clean. Lesson added to `docs/lessons.md`.
 - 2026-11-28 ux-designer: reviewed: matches. Re-checked a25c01f on the preview: the party card stays at the top inside the window at 844 × 390 and 760 × 600 with the panel open; `· on your wishlist` stays visible at 390 × 844; earned parts stay whole. To the tester.
+- 2026-11-28 tester: passed (CI on a25c01f green on attempt 1; `vitest run src/lib` 1976/1976, `pnpm test`, build and `harness check` pass; affected tests 5× shuffled 694/694; rescue, never-book-3-before-2, sleep-read, reload, reduced motion, phone and phone sideways tried on the preview). Remaining: Hanna confirms on her phone, after the merge, that finishing a book feels like a party and the next book is offered.
