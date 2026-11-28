@@ -146,8 +146,11 @@ export function TreatsBlock({ books, challenges, extras, onExtras, goals, thisYe
           </div>
           {wish.waiting > 0 ? (
             <p className="treat-waiting">
-              <span aria-hidden>🎉</span> {books1(wish.waiting)} to buy
-              {wishCount === 0 && <span className="muted"> · Nothing on your wishlist yet</span>}
+              {/* the 🎉 and its words stay together; the button comes after them */}
+              <span>
+                <span aria-hidden>🎉</span> {books1(wish.waiting)} to buy
+                {wishCount === 0 && <span className="muted"> · Nothing on your wishlist yet</span>}
+              </span>
               {wishCount > 0 && onOpenWishlist && (
                 <>
                   {' '}

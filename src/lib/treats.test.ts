@@ -3,7 +3,7 @@ import type { Book } from './library'
 import type { OwnChallenge } from './ownChallenges'
 import type { Treat } from './extras'
 import { treatStart } from './extras'
-import { treatEarned, treatState, treatWhat, wishlistTreats } from './treats'
+import { earnedNow, treatEarned, treatEarning, treatState, treatWhat, wishlistTreats } from './treats'
 
 /** Treat yourself (T-0139, D-0107): what her books earn. */
 
@@ -38,7 +38,7 @@ describe('a wishlist book every N books', () => {
 
   it('three first reads after turning it on unlock one', () => {
     const books = [book('a'), book('b', { finished: ['2026-11-12'] }), book('c', { finished: ['2026-11-15'] })]
-    expect(wishlistTreats(books, x3)).toEqual({ on: true, every: 3, progress: 0, waiting: 1, unlocked: 1 })
+    expect(wishlistTreats(books, x3)).toEqual({ on: true, every: 3, progress: 0, waiting: 1, unlocked: 1, lastUnlock: '2026-11-15' })
     expect(wishlistTreats(books.slice(0, 2), x3)).toMatchObject({ progress: 2, waiting: 0 })
   })
 
@@ -169,5 +169,28 @@ describe('her own treats', () => {
     const books = [tog(1), tog(2), acotar(1), acotar(2)]
     expect(treatState(treat('series', undefined, '2026-11-01', 1), books, ctx())).toMatchObject({ earned: 2, had: 1, waiting: 1 })
     expect(treatState(treat('series', undefined, '2026-11-01', 5), books, ctx())).toMatchObject({ waiting: 0 })
+  })
+})
+
+describe('what waits in Waiting for you', () => {
+  it('oldest earned first: a treat earned before the wishlist book comes before it', () => {
+    const books = [
+      book('a', { finished: ['2026-11-03'] }),
+      book('b', { finished: ['2026-11-12'] }),
+      book('c', { finished: ['2026-11-15'] }),
+    ]
+    const early: Treat = { id: made('2026-11-01'), text: 'Cake', on: 'book', value: 'a' }
+    const lines = earnedNow(books, { ...x3, treats: [early] }, ctx())
+    expect(lines.map((l) => l.treat?.text ?? 'wishlist')).toEqual(['Cake', 'wishlist'])
+    expect(lines.map((l) => l.day)).toEqual(['2026-11-03', '2026-11-15'])
+  })
+
+  it('knows the day a streak and a series were last earned', () => {
+    const log = Object.fromEntries(['2026-11-02', '2026-11-03', '2026-11-04'].map((d) => [d, 0.01]))
+    const r = book('r', { status: 'reading', finished: undefined, readingLog: log })
+    expect(treatEarning(treat('streak', 3), [r], ctx())).toEqual({ n: 1, last: '2026-11-04' })
+    const s1 = book('s1', { title: 'One (Saga, #1)', finished: ['2026-11-05'] })
+    const s2 = book('s2', { title: 'Two (Saga, #2)', finished: ['2026-11-09'] })
+    expect(treatEarning(treat('series'), [s1, s2], ctx())).toEqual({ n: 1, last: '2026-11-09' })
   })
 })

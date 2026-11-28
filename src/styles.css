@@ -4332,6 +4332,10 @@ button.alphabet-letter:focus-visible {
   .treat-row {
     flex-direction: column;
   }
+  /* in a column the 12rem basis would become a height: the text is only as tall as its text */
+  .treat-info {
+    flex: none;
+  }
 }
 
 /* ---- her own challenges ---------------------------------------------- */

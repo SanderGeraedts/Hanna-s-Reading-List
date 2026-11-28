@@ -40,6 +40,8 @@ export interface WishlistTreats {
   waiting: number
   /** unlocked in all, since it was turned on */
   unlocked: number
+  /** the day the latest one was unlocked, or '' */
+  lastUnlock: string
 }
 
 /**
@@ -49,7 +51,7 @@ export interface WishlistTreats {
  */
 export function wishlistTreats(books: readonly Book[], x: Extras): WishlistTreats {
   const every = x.treatEvery ?? 0
-  if (!every || x.treatsFrom === undefined) return { on: false, every: 0, progress: 0, waiting: 0, unlocked: 0 }
+  if (!every || x.treatsFrom === undefined) return { on: false, every: 0, progress: 0, waiting: 0, unlocked: 0, lastUnlock: '' }
   const from = dayOf(x.treatsFrom)
   const shelf = shelfOnly(books)
   const sleep = sleepReadIds(shelf)
@@ -69,7 +71,7 @@ export function wishlistTreats(books: readonly Book[], x: Extras): WishlistTreat
   )
   let waiting = 0
   for (const e of events) waiting = e.up ? waiting + 1 : Math.max(0, waiting - 1)
-  return { on: true, every, progress: firsts.length % every, waiting, unlocked: unlocks.length }
+  return { on: true, every, progress: firsts.length % every, waiting, unlocked: unlocks.length, lastUnlock: unlocks.at(-1) ?? '' }
 }
 
 // ---- her own treats ---------------------------------------------------------------------
@@ -83,11 +85,17 @@ export interface TreatContext {
   today?: string
 }
 
+/** How many times something was earned, and the day it last was ('' for never). */
+export interface Earning {
+  n: number
+  last: string
+}
+
 /** Whole days since 1970 for a yyyy-mm-dd day. */
 const dayNumber = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86_400_000
 
 /** Times a series was finished since `from`: the k-th time is when every book has its k-th read. */
-function seriesFinishes(books: readonly Book[], from: string, key?: string): number {
+function seriesFinishes(books: readonly Book[], from: string, key?: string): Earning {
   const shelf = shelfOnly(books)
   const groups = seriesGroups(shelf)
   const sleep = sleepReadIds(shelf)
@@ -98,16 +106,20 @@ function seriesFinishes(books: readonly Book[], from: string, key?: string): num
     bySeries.set(g.key, [...(bySeries.get(g.key) ?? []), b])
   }
   let n = 0
+  let last = ''
   for (const list of bySeries.values()) {
     if (list.length < 2 || list.some((b) => sleep.has(b.id))) continue
     const reads = list.map(readDays)
     const passes = Math.min(...reads.map((r) => r.length))
     for (let k = 0; k < passes; k++) {
       const done = reads.map((r) => r[k]).sort().at(-1) ?? ''
-      if (done !== '' && done >= from) n++
+      if (done !== '' && done >= from) {
+        n++
+        if (done > last) last = done
+      }
     }
   }
-  return n
+  return { n, last }
 }
 
 /** Reading days (a book that isn't a sleep read moved) since `from`, as day numbers. */
@@ -122,25 +134,26 @@ function readingDays(books: readonly Book[], from: string): Set<number> {
 }
 
 /** Streaks of `length` days in a row since `from`: a run of 2×length counts twice; and the run going now. */
-function streaks(books: readonly Book[], from: string, length: number, today: string): { earned: number; now: number } {
+function streaks(books: readonly Book[], from: string, length: number, today: string): { earned: number; now: number; last: string } {
   const days = readingDays(books, from)
   let earned = 0
+  let lastN: number | null = null
   let run = 0
   let prev: number | null = null
   for (const n of [...days].sort((a, b) => a - b)) {
-    if (prev !== null && n === prev + 1) run++
-    else {
-      earned += Math.floor(run / length)
-      run = 1
+    run = prev !== null && n === prev + 1 ? run + 1 : 1
+    // every `length` days of one run is one streak, earned on the day it is reached
+    if (run % length === 0) {
+      earned++
+      lastN = n
     }
     prev = n
   }
-  earned += Math.floor(run / length)
   // the run going now: up to today, or up to yesterday while today has none yet
   const t = dayNumber(today)
   let now = 0
   for (let n = days.has(t) ? t : t - 1; days.has(n); n--) now++
-  return { earned, now }
+  return { earned, now, last: lastN === null ? '' : new Date(lastN * 86_400_000).toISOString().slice(0, 10) }
 }
 
 /** A goal's books: different books (no sleep reads) with a finish that year, and the day the goal-th came. */
@@ -158,41 +171,49 @@ function goalCount(books: readonly Book[], year: number, goal: number): { done: 
 const ownChallenge = (ctx: TreatContext, id: unknown) => ctx.challenges.find((c) => !isExtras(c) && c.id === id)
 
 /** How far a challenge is and whether it was finished since `from` (the last book that counts came after it). */
-function challengeState(c: OwnChallenge, books: readonly Book[], from: string): { done: number; of: number; finished: boolean } {
+function challengeState(c: OwnChallenge, books: readonly Book[], from: string): { done: number; of: number; finished: boolean; last: string } {
   const counted = challengeBooks(c, [...books])
   const done = challengeDone(c, counted)
   const of = c.kind === 'monthly' ? 12 : c.target
   const last = counted.flatMap((b) => b.finished ?? []).sort().at(-1) ?? ''
-  return { done, of, finished: done >= of && last >= from }
+  return { done, of, finished: done >= of && last >= from, last }
 }
 
 /** Whether a treat can be earned again (a series, a streak, a book) or only once (a challenge, a goal). */
 export const repeats = (t: Pick<Treat, 'on'>) => t.on === 'series' || t.on === 'streak' || t.on === 'book'
 
 /** How many times a treat has been earned since it was made. Sleep reads never count. */
-export function treatEarned(t: Treat, books: readonly Book[], ctx: TreatContext): number {
+export const treatEarned = (t: Treat, books: readonly Book[], ctx: TreatContext): number => treatEarning(t, books, ctx).n
+
+/** How many times a treat has been earned, and the day it last was ('' for never). */
+export function treatEarning(t: Treat, books: readonly Book[], ctx: TreatContext): Earning {
+  const none = { n: 0, last: '' }
   const start = treatStart(t)
-  if (!Number.isFinite(start)) return 0
+  if (!Number.isFinite(start)) return none
   const from = dayOf(start)
   switch (t.on) {
     case 'series':
       return seriesFinishes(books, from, typeof t.value === 'string' ? t.value : undefined)
     case 'streak':
-      return typeof t.value === 'number' ? streaks(books, from, t.value, ctx.today ?? localDay()).earned : 0
+      if (typeof t.value !== 'number') return none
+      const s = streaks(books, from, t.value, ctx.today ?? localDay())
+      return { n: s.earned, last: s.last }
     case 'book': {
       const b = shelfOnly(books).find((x) => x.id === t.value)
-      if (!b || sleepReadIds(shelfOnly(books)).has(b.id)) return 0
-      return readDays(b).filter((d) => d !== '' && d >= from).length
+      if (!b || sleepReadIds(shelfOnly(books)).has(b.id)) return none
+      const days = readDays(b).filter((d) => d !== '' && d >= from)
+      return { n: days.length, last: days.at(-1) ?? '' }
     }
     case 'challenge': {
       const c = ownChallenge(ctx, t.value)
-      return c && challengeState(c, books, from).finished ? 1 : 0
+      const s = c && challengeState(c, books, from)
+      return s && s.finished ? { n: 1, last: s.last } : none
     }
     case 'goal': {
       const goal = typeof t.value === 'number' ? ctx.goals[t.value] : undefined
-      if (!goal) return 0
+      if (!goal) return none
       const g = goalCount(books, t.value as number, goal)
-      return g.done >= goal && g.reached >= from ? 1 : 0
+      return g.done >= goal && g.reached >= from ? { n: 1, last: g.reached } : none
     }
   }
 }
@@ -261,13 +282,14 @@ export function treatWhat(t: Treat, books: readonly Book[], challenges: readonly
  * not had yet. The key changes when something new is earned (the next wishlist book, the same
  * treat again), so a line she put away with Nice comes back only then.
  */
-export function earnedNow(books: readonly Book[], x: Extras, ctx: TreatContext): Array<{ key: string; treat?: Treat }> {
-  const out: Array<{ key: string; treat?: Treat }> = []
+export function earnedNow(books: readonly Book[], x: Extras, ctx: TreatContext): Array<{ key: string; treat?: Treat; day: string }> {
+  const out: Array<{ key: string; treat?: Treat; day: string }> = []
   const wish = wishlistTreats(books, x)
-  if (wish.waiting > 0) out.push({ key: `wish:${x.treatsFrom}:${wish.unlocked}` })
+  if (wish.waiting > 0) out.push({ key: `wish:${x.treatsFrom}:${wish.unlocked}`, day: wish.lastUnlock })
   for (const t of x.treats ?? []) {
-    const s = treatState(t, books, ctx)
-    if (s.waiting > 0) out.push({ key: `${t.id}:${s.earned}`, treat: t })
+    const e = treatEarning(t, books, ctx)
+    if (e.n - (t.had ?? 0) > 0) out.push({ key: `${t.id}:${e.n}`, treat: t, day: e.last })
   }
-  return out
+  // oldest earned first (the Design); on the same day, in the block's order
+  return out.sort((p, q) => p.day.localeCompare(q.day))
 }
