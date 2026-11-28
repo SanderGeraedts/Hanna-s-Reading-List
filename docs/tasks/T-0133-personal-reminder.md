@@ -58,6 +58,20 @@ Three parts, all app code:
 6. Hanna confirms on her phone, after the merge, that an evening reminder names one of her
    books and tapping it opens that book with the slider (a human check: it goes on a
    `Remaining:` line).
+7. `src/lib/reminder.test.ts` checks the exact words of *Design*: title `📖 Almost done` with
+   `38 pages left in <title>. Finish it tonight?`, `1 page left in …`, the time form
+   (`1 h 20 min left in …`) and the percentage form (`8% left in …`); title `🔥 <N> days in a row`
+   with `Read a little of <title> to make it <N+1>.` and, with no book to name,
+   `Read a little today to make it <N+1>.` and url `/`; title `📚 <series>` with
+   `3 of 5 read. Book 4 is waiting.` and, without a number, `3 of 5 read. <title> is waiting.`;
+   a book title over 40 characters (and a series name over 30) cut at a space with `…`.
+8. A test shows the streak's book when two *reading* books were read: the one read on the later
+   day, and on the same day the one with more progress; a paused or sleep-read book is never it.
+9. On the deploy preview, opening `/?book=<id>` of a *reading* book: in a computer-sized window
+   and at 390 × 844 the panel is on the Reading tab with the Progress slider visible without
+   scrolling and focused (arrow keys move it); the address then shows no `book`; Back doesn't
+   reopen the panel and a reload shows the shelf with no panel. A *want* book opens with focus
+   on Status. An unknown id shows the shelf with no message.
 
 # Notes
 
@@ -91,9 +105,131 @@ Three parts, all app code:
 
 # Design
 
-For the UX designer, before the build: the exact title and body of each of the four messages
-(short enough for a phone's lock screen, in the app's voice), the streak's book choice when she
-reads several, and what she sees when the panel opens from a notification (phone and computer).
+Designed 2026-11-28 for D-0101, in the voice of T-0122 ("fewer words") and D-0014 (no
+explanations). Looked at: the current reminder (`REMINDER_MESSAGE`), the dashboard's streak line
+(`streakLine`, "read today to make it N"), the Today strip, and the book panel on computer (side
+panel) and phone (bottom sheet, its height remembered, T-0037).
+
+## The notification
+
+A phone's lock screen shows about 30 characters of title and one or two lines of body, and cuts
+the rest. So the title is short, the number comes first in the body, and the book's title sits
+where a cut costs least. Every title starts with an emoji, as the live one does.
+
+**Long names.** A book title longer than 40 characters is cut at the last space before 40 and
+ends in "…"; a series name longer than 30 the same way. The title used is the one on her shelf
+(`book.title`, so a title she shortened stays short). No quotes or italics around titles:
+notifications show plain text.
+
+### 1. A book nearly done
+
+| | Words |
+| --- | --- |
+| Title | `📖 Almost done` |
+| Body, pages | `38 pages left in The Hobbit. Finish it tonight?` (1 page: `1 page left in …`) |
+| Body, listened, with a length | `1 h 20 min left in The Hobbit. Finish it tonight?` |
+| Body, neither | `8% left in The Hobbit. Finish it tonight?` |
+| Opens | `/?book=<id>` |
+
+- **Pages left** = pages × (1 − progress), rounded up, at least 1 (80% of 190 → 38).
+- **Time left** = minutes × (1 − progress), rounded up to a whole minute, written as the app
+  writes durations everywhere (`formatDuration`: `45 min`, `2 h`, `1 h 20 min`).
+- **Percentage left** = (1 − progress) × 100, rounded up, at least 1, no decimals.
+- Which one: a book she only listens to (`listenOnly`) with `minutes` → time; otherwise a book
+  with `pages` → pages; otherwise the percentage. A listen-only book without minutes uses the
+  percentage, not its pages.
+- "Only" from the first draft is dropped: the number says it.
+
+### 2. A streak in danger
+
+| | Words |
+| --- | --- |
+| Title | `🔥 5 days in a row` |
+| Body, with a book | `Read a little of The Hobbit to make it 6.` |
+| Body, no book to name | `Read a little today to make it 6.` |
+| Opens | `/?book=<id>`, or `/` with no book |
+
+The number is always 3 or more, so "days" is always plural. The words echo the dashboard's line
+("🔥 5 days in a row, read today to make it 6"), so the two read as the same streak.
+
+**Which book, when she reads several.** Among books with status *reading* (not paused, not a
+sleep read): the one with the latest day in its reading log before today. On a tie (two books
+read that day), the one with the most progress, then the title in alphabetical order, so the
+choice never wobbles between two sends. When no *reading* book has anything in its log, the
+*reading* book with the most progress. When she has no *reading* book that isn't a sleep read,
+the body without a book, and the shelf.
+
+**The open question (sleep reads in the number).** The message shows one number, N, from one
+place. If Hanna keeps D-0101 as it is, N is the dashboard's `readingStreak` count up to
+yesterday. If she decides days with only a sleep read don't count, N is the same count with those
+days left out, and the 3-day threshold applies to that N. The words, the book choice and the link
+don't change either way; the developer keeps the count in one small function so the answer is a
+one-line change. (If the answer is "don't count", the dashboard's number would differ from the
+message unless it changes too; that is the architect's to record.)
+
+### 3. The next book of a series
+
+| | Words |
+| --- | --- |
+| Title | `📚 Wheel of Time` (the series' name as on the Series page) |
+| Body, the book's number known | `3 of 5 read. Book 4 is waiting.` |
+| Body, no number | `3 of 5 read. The Eye of the World is waiting.` |
+| Opens | `/?book=<id of that book>` |
+
+"3 of 5" are the counts on the Series page (`allSeries`): books read, books of the series on her
+shelf. "Book 4" is the book's number in the series (as the Series page shows it); a book without
+one is named by its title instead.
+
+### 4. Otherwise
+
+Exactly the live text, unchanged: title `📖 A little reading?`, body
+`Nothing logged for today yet. Even a few pages count.`, opens `/`.
+
+## Tapping it: the book opens
+
+The same as tapping the book on the shelf, with three differences: the panel opens on its
+**Reading** tab, the **Progress slider** is in view, and keyboard focus is on it. Nothing new is
+added to the screen: no banner, no "from your reminder" line, no toast.
+
+**Computer.** The shelf, the book pulled out as when clicked, and the panel on the right as now.
+Reading tab selected; Status and Progress (slider plus the percentage / page / listening time
+fields) visible without scrolling. Focus on the slider, so the arrow keys move it straight away.
+
+**Phone (upright).** The shelf with the bottom sheet at the height she last left it (this does not
+change or save the sheet's height). Reading tab selected. If the Progress slider is below the
+sheet's visible part, the sheet's content scrolls just far enough to show it; the title stays at
+the top as it always does. Focus on the slider (a range control brings up no keyboard).
+
+**Phone (sideways)** and small windows: the same, at the sheet height the app already uses there.
+
+**A series' next book** (status *want*) has no slider: the Reading tab shows Status (Want to read)
+at the top, and focus goes to the Status choice, so changing it to Reading is one step away. On a
+phone this only places focus; it doesn't open the list by itself.
+
+**Screen reader.** Focus lands inside the panel "Details for <title>", on "Progress, slider, 80%"
+(or the Status choice, "Want to read"), so the book and the next step are read out without
+hunting. The tabs work as they do now.
+
+**The address.** `?book=<id>` is taken off with a replace, not a new history step: Back goes where
+it went before the tap (or leaves the app), and a reload shows the shelf with no panel open.
+
+**States.**
+
+| Situation | What she sees |
+| --- | --- |
+| App closed | The app starts, the shelf shows from the phone's copy, then the panel opens as above. |
+| App open on another page (Stats, Series, a challenge…) | That window goes to the shelf and opens the panel. |
+| Another book's panel open | It switches to the named book, as tapping another spine does (what she typed is saved first). |
+| A filter or search hides the book's spine | The panel still opens; the filter stays as it was. |
+| The book only arrives with the sync | The shelf shows first; the panel opens as soon as the book is there. |
+| The book never arrives (removed, other account, not synced) | The shelf, no panel, no message, no error. It stops waiting once the first sync has finished. |
+| Offline | The phone's copy of the shelf is used; if the book is in it, it opens as usual. |
+| Signed out | The shelf as a signed-out visitor sees it; the id isn't found, so no panel. |
+| The friendly text (`/`) | The shelf, as tapping the reminder does now. |
+
+## Review after the build
+
+(Written by the UX designer after the build.)
 
 # Test
 
@@ -103,3 +239,6 @@ reads several, and what she sees when the panel opens from a notification (phone
   75% threshold, streak 3+ from the dashboard's count, sleep reads never named, `/?book=<id>`
   opens the book on its Reading tab, the service worker goes to the address); nothing needs
   Sander; size full.
+- 2026-11-28 ux-designer: designed (the four messages' exact words, the streak's book choice,
+  the panel on arrival from the link on computer and phone; works either way on the open
+  sleep-read question); Done when 7-9 added.
