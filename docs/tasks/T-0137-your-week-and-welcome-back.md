@@ -8,7 +8,7 @@ depends_on: []
 decisions: [D-0105, D-0092, D-0093, D-0013, D-0014, D-0033, D-0084, D-0091, D-0101, D-0002, G-0019, G-0031]
 raised_on: 2026-11-28
 done_on: ""
-result: []
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/295"]
 ---
 
 # Goal
