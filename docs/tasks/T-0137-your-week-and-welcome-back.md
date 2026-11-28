@@ -295,6 +295,75 @@ again` if it fails, as now).
 | Long text | titles wrap to two lines, goal title cut at 40 characters |
 | Phone | one column, Your week under Waiting for you, the welcome card on top |
 
+## Review after the build (2026-11-28)
+
+Looked at the deploy preview of PR #295 in Chromium at 1280 px (computer), 390 px (phone),
+844 × 390 (phone sideways) and 340 px (very narrow), on test shelves in the browser, with the
+browser clock set to Sunday 29 November, Monday 30 November, Tuesday 1, Wednesday 2, Saturday 5
+and Sunday 6 December 2026 (and 23:15 for night). The shelf pet was hatched on the preview and put
+on the shelf for the wave.
+
+**Verdict: one difference to fix (1 below); the rest matches.**
+
+### What matches
+
+- **Your week, Sunday (Done when 6, 8):** on the computer in the left column straight under Reading
+  today, beside Waiting for you; on the phone and sideways straight under Waiting for you. Lines in
+  the designed order: `✓ Last week's goal done`, seven marks `M T W T F S S` like Reading today's
+  dots (book colours; Saturday's sleep-read-only day in the plain accent colour; today outlined),
+  `5 reading days · 253 pages · 1 h listened` (the sums check out by hand), `Finished` with two
+  covers and no text, `📚 3 sold · 🪙 12 coins`, **Next week:** `finish The Hobbit`. The marks are
+  one image, "Read on 5 days this week"; Share is labelled "Share a picture of your week" and comes
+  before the covers; a cover ("Open Circe") opens that book the way the dashboard does. No pop-up,
+  no close button, nothing takes the focus.
+- **Monday (8):** no Your week on the page, and *Hidden today* lists only the other quiet blocks. In
+  arrange mode it shows only its title, with the usual move, star and hide buttons.
+- **Empty and sleep-only weeks (9):** a Sunday with nothing read this week shows no Your week (the
+  welcome card does the talking); a Tuesday after that week, having read on Monday, shows no welcome
+  and no goal line. A week with only sleep reads shows Your week with two plain marks,
+  `2 reading days`, no pages, no covers, and **Next week:** `read on 3 days`.
+- **Goal line (10):** Wednesday `This week: finish The Hobbit` in small muted text under the streak
+  line; Saturday, after the finish, `✓ This week: finish The Hobbit`; Monday the same line; on
+  Sunday the line is not in Reading today; on welcome days it isn't shown. The next Sunday's Your
+  week opens with `✓ Last week's goal done`.
+- **Full welcome (8):** after 3+ days `Welcome back 👋`, `Nice to see you.`, the reading book with
+  the least left (`The Hobbit`, `47 pages left`; never the paused or sleep-read book) and **Open**;
+  with no reading book the shortest want-to-read book that is not a wish (`150 pages`); a long
+  title stops at two lines with `…`. Above Favourites and Today on every size, gone in arrange
+  mode, only the cover and Open as buttons (the cover is out of the tab order, so Open is the one
+  tab stop, first after the header). Open goes to that book. Reading today keeps `Read a little
+  today to start a streak.` No word about streaks, days or anything lost.
+- **Short welcome (11):** without a shelf pet `👋 Nice to see you` sits above the streak line in
+  normal small text; once a pet is on the shelf the line is gone. Drawing the shelf that day sets
+  the wave flag after the wave has played; reloading doesn't play it again; at 23:15 no flag is set
+  (it waits for the morning).
+- **Share picture (12):** `My week in books`, `23–29 November · 5 reading days · 253 pages · 1 h
+  listened`, seven squares (book colours, Saturday in the accent colour, Tuesday and Thursday dim)
+  and the two finished covers; no goal, den, shop or sleep read. The button shows `Saved ✓` after
+  the download.
+- No sideways scrolling at any size.
+
+### Differences
+
+1. **Must fix: the welcome card is wider than the dashboard on a computer.** At 1280 px it runs
+   from 24 px to 1256 px, the whole window, while the dashboard (Arrange bar, both columns) is
+   68rem wide in the middle (96–1184 px). The design says "across both columns": it should line up
+   with the two columns' outer edges, like `.dashboard-bar` and `.dashboard-grid` (`max-width:
+   68rem; margin: 0 auto`, keeping its gap below). Phone and sideways line up already.
+2. *Doesn't block:* under 360 px (checked at 340 px) **Open** stays to the right instead of dropping
+   under the text, so the title gets only two short lines (`Small Book / With A…`). The `flex-wrap`
+   in the narrow rule never takes effect because the text block shrinks first. Worth fixing when
+   item 1 is fixed; most phones are 360 px or wider.
+3. *Doesn't block, and older than this task:* a screen reader reads Reading today's week dots as
+   "This week: read on 0 of 4 days. Open the calendar", right before the new `This week: read on
+   4 days`. Together they sound like the "2 of 4" counter the design left out. A later task could
+   reword the dots' label (for example "Read on 0 days so far this week. Open the calendar").
+4. *Not seen, goes to Hanna's check:* this computer draws the 3D shelf in software at a few frames
+   a second, so the paw's three swings can't be seen here. What could be checked matches: the wave
+   finishes (the flag is set only after it), it doesn't play again on reload, it waits at night,
+   and with a pet the words stay off the shelf. Hanna sees the wave itself on her phone with
+   Done when 7.
+
 # Test
 
 # Log
@@ -304,3 +373,4 @@ again` if it fails, as now).
 - 2026-11-28 ux-designer: designed (Your week block on Sundays, welcome card on top, the pet's wave, the share picture, the goal as one line in Reading today pending Hanna's yes); to the developer.
 - 2026-11-28 developer: Hanna decided (28 Nov 2026): **yes** to the quiet goal line in Reading today Monday to Saturday (`This week: read on 4 days`, `✓` once met, hidden on a welcome day and on Sunday); the "Share" and "Open" wordings stand.
 - 2026-11-28 developer: built. `src/lib/yourWeek.ts` (the week Monday–today, sleep-read days counted but no pages, colour or finishes; `weekGoal` from the week alone, with `bookAsOf` so last week's goal is worked out again during the week; `goalLine`, `lastGoalMet`, `denLine`, `shopLine` with a slot for T-0136's orders, `weekShareSpec`) and `src/lib/welcomeBack.ts` (`missedDays`, `welcomeKind`, `welcomeBook`, the three texts); `YourWeekCard` as the new `yourweek` block (left column after Reading today, hidden and never in *Hidden today* Monday–Saturday, title only while arranging; the day marks are where T-0135's stones go); `WelcomeCard` above everything, not a block, not while the shelf loads; Reading today's welcome line (no shelf pet) and goal line; the shelf pet's once-a-day wave (`waveKey`, `wavePose`, held still with reduce motion, waits at night); a row of day squares in `shareImage.ts`. Nothing saved but the wave flag; no new `Book` field. Check: `pnpm exec vitest run src/lib/yourWeek.test.ts src/lib/welcomeBack.test.ts src/components/Dashboard.yourWeek.test.tsx src/lib/creatures/shelfPet.test.ts src/lib/shareImage.test.ts` → `Test Files 5 passed (5)`, `Tests 48 passed (48)`. `pnpm test` → `Test Files 234 passed | 2 skipped`, `Tests 2929 passed | 22 skipped`; `pnpm run build` → built; `git diff --stat origin/main` lists nothing under `deploy/nas/`, `shelfMerge.ts`, `server/shelf.ts`, `.github/`, `netlify/`, `netlify.toml`, and `library.ts` is unchanged. To the UX designer for the review after the build.
+- 2026-11-28 ux-designer: reviewed: changes needed. The welcome card must line up with the dashboard's width on a computer (Design, review item 1). Items 2–3 don't block; the wave's motion goes to Hanna's check (item 4). Back to the developer.
