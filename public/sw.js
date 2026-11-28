@@ -109,9 +109,17 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const url = (event.notification.data && event.notification.data.url) || '/'
+  // an open window goes to the notification's address too (T-0133: `/?book=<id>` opens
+  // the book it names); with none open, a new one opens there
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
-      for (const w of windows) if ('focus' in w) return w.focus()
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
+      for (const w of windows) {
+        if (!('focus' in w)) continue
+        const focused = await w.focus()
+        const target = focused || w
+        if ('navigate' in target) return target.navigate(url).catch(() => self.clients.openWindow(url))
+        return target
+      }
       return self.clients.openWindow(url)
     }),
   )

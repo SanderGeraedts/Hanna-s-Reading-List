@@ -101,6 +101,11 @@ interface Props {
   onSheet?: (share: number) => void
   /** the header's height in px (0 until measured): the sheet stops below the room the open book needs */
   headerPx?: number
+  /**
+   * opened from the reminder's link (T-0133): focus goes to the Progress slider (or, without
+   * one, to Status) and it is scrolled into view, so the next step is right there
+   */
+  focusStart?: boolean
 }
 
 const SHEET_QUERY = `(max-width: ${SHEET_MAX_WIDTH}px)`
@@ -238,8 +243,23 @@ export function BookPanel({
   onClose,
   onSheet,
   headerPx = 0,
+  focusStart = false,
 }: Props) {
   const sheet = useSheet(onSheet, headerPx)
+  const statusRef = useRef<HTMLSelectElement>(null)
+  const sliderRef = useRef<HTMLInputElement>(null)
+  // once, when the panel opens: a frame later, so the sheet has its height and the scroll is right
+  useEffect(() => {
+    if (!focusStart) return
+    const id = requestAnimationFrame(() => {
+      const el = sliderRef.current ?? statusRef.current
+      if (!el) return
+      el.scrollIntoView?.({ block: 'nearest' })
+      el.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const progress = book.progress ?? 0
   const pct = Math.round(progress * 100)
   const reads = timesRead(book)
@@ -546,6 +566,7 @@ export function BookPanel({
       <label className="field">
         <span>Status</span>
         <select
+          ref={statusRef}
           className="input"
           value={book.status}
           onChange={(e) => onStatus(e.target.value as ReadingStatus)}
@@ -567,6 +588,7 @@ export function BookPanel({
         <div className="field" role="group" aria-labelledby="progress-label">
           <span id="progress-label">Progress</span>
           <input
+            ref={sliderRef}
             className="range"
             type="range"
             min={0}

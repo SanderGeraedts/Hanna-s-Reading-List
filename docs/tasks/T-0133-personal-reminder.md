@@ -2,13 +2,13 @@
 id: T-0133
 title: "Make the 20:00 reminder talk about her books, and open the book it names"
 description: "The reading reminder picks the strongest personal message (a book nearly done, a streak in danger, the next book of a series, else the friendly text) and tapping it opens that book's panel with the page slider."
-status: Open
+status: Doing
 size: full
 depends_on: []
 decisions: [D-0101, D-0075, D-0025, D-0100, D-0089, D-0002, G-0019, G-0031]
 raised_on: 2026-11-28
 done_on: ""
-result: []
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/293"]
 ---
 
 # Goal
@@ -242,3 +242,28 @@ it went before the tap (or leaves the app), and a reload shows the shelf with no
 - 2026-11-28 ux-designer: designed (the four messages' exact words, the streak's book choice,
   the panel on arrival from the link on computer and phone; works either way on the open
   sleep-read question); Done when 7-9 added.
+- 2026-11-28 Hanna (via the coordinator): approved the wording as designed; days with only a
+  sleep read **do** count toward the streak number, the same as the dashboard (as D-0101 §3
+  already says). The open question in *Design* is closed: N is the dashboard's count.
+- 2026-11-28 developer: built `reminderMessage(books, today)` in `src/lib/reminder.ts` (nearly
+  done → streak 3+ → series' next book → the friendly text; sleep reads and wishes never named;
+  the streak in one function, `streakBefore`, from `readingStreak` up to yesterday;
+  `streakBook`; `shorten` for long names); `src/server/reminders.ts` sends it.
+  `/?book=<id>` in `validateSearch` and `useBookFromLink` (`src/components/useBookFromLink.ts`)
+  open the book on its Reading tab, waiting for the sync and dropping an unknown id quietly,
+  then take `book` off the address with a replace; `BookPanel` takes `focusStart` and focuses
+  the Progress slider (Status for a book without one), scrolled into view. `public/sw.js`
+  `notificationclick` focuses an open window and navigates it to the address (a new window
+  when none is open or it can't be navigated). Check: `pnpm exec vitest run
+  src/lib/reminder.test.ts src/components/useBookFromLink.test.tsx src/lib/offline.test.ts
+  src/server/reminders.test.ts` → "Test Files 4 passed (4), Tests 51 passed (51)";
+  `pnpm test` → "Test Files 231 passed | 2 skipped (233), Tests 2890 passed | 22 skipped";
+  `pnpm run build` → "built"; `tsc --noEmit` clean; `git diff --stat origin/main --
+  deploy/nas src/lib/shelfMerge.ts src/server/shelf.ts .github netlify netlify.toml` → empty.
+  This branch also carries the backlog addition from PR #292 (closed). For the architect: in
+  `BookPanel`, `takeWantedTab()` is taken in the `useState` initializer and again by the
+  `[book.id]` effect on mount, which looks like it resets a wanted tab (T-0129's Missing
+  details) to Reading; not changed here.
+- Remaining: the UX designer's review and Done when 9 on the deploy preview; the tester; Hanna
+  confirms on her phone after the merge that an evening reminder names one of her books and
+  tapping it opens that book with the slider (Done when 6).
