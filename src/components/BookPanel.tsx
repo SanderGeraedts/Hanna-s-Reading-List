@@ -40,6 +40,8 @@ import { stoppedAtText } from '#/lib/didNotFinish'
 import { SHEET_MAX, SHEET_MAX_WIDTH, SHEET_MIN_PX, clampSheetPx, headerShareOf, openingSheetPx, sheetCap } from './inspectPlacement'
 import { Suggestions } from './Suggestions'
 import { CharactersField, TropesField } from './TropesField'
+import { NextOfferView } from './NextOffer'
+import type { NextOffer } from '#/lib/nextInSeries'
 
 export type Face = 'front' | 'spine' | 'back'
 
@@ -101,6 +103,11 @@ interface Props {
   onSheet?: (share: number) => void
   /** the header's height in px (0 until measured): the sheet stops below the room the open book needs */
   headerPx?: number
+  /**
+   * the next book of the series, after she marked this one Read in the panel (T-0134): Start
+   * reading switches to it, Add to wishlist opens the search for it
+   */
+  next?: { offer: NextOffer; onStart: () => void; onAddWish: () => void }
   /**
    * opened from the reminder's link (T-0133): focus goes to the Progress slider (or, without
    * one, to Status) and it is scrolled into view, so the next step is right there
@@ -244,7 +251,10 @@ export function BookPanel({
   onSheet,
   headerPx = 0,
   focusStart = false,
+  next,
 }: Props) {
+  /** Not now / OK on the next-book offer: only closes it, nothing is remembered */
+  const [nextClosed, setNextClosed] = useState(false)
   const sheet = useSheet(onSheet, headerPx)
   const statusRef = useRef<HTMLSelectElement>(null)
   const sliderRef = useRef<HTMLInputElement>(null)
@@ -636,7 +646,7 @@ export function BookPanel({
       )}
 
       {(book.status === 'read' || reads > 0) && (
-        <div className="field">
+        <div className="field" data-rating-for={book.id}>
           <span>Rating</span>
           <div className="rating-field">
             <StarRating value={book.rating} onChange={(rating) => onUpdate({ rating })} size="large" />
@@ -660,6 +670,14 @@ export function BookPanel({
             </button>
             <span className="muted small-text">{spiceText(book.spice)}</span>
           </div>
+        </div>
+      )}
+
+      {/* the next book of the series, once she has marked this one Read here (T-0134 Design §5) */}
+      {next && book.status === 'read' && !nextClosed && (
+        <div className="field next-field" role="group" aria-labelledby="next-label">
+          <span id="next-label">Next</span>
+          <NextOfferView offer={next.offer} onStart={next.onStart} onAddWish={next.onAddWish} onClose={() => setNextClosed(true)} />
         </div>
       )}
 

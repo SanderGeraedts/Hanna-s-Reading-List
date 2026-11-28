@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Cover, PILE, WEEKDAYS, dayPile, mark, monthName, useNarrow } from './common'
 import type { Book, NewBook } from '#/lib/library'
-import { localDay } from '#/lib/library'
+import { localDay, statusPatch } from '#/lib/library'
+import { nextInSeries } from '#/lib/nextInSeries'
+import { askedPatch } from '#/lib/ratingAsk'
 import {
   BookLine,
   CurrentlyReadingCard,
@@ -20,6 +22,7 @@ import { pickReadNext, readNextChoices } from '#/lib/readNext'
 import { pendingRatings } from '#/lib/ratingAsk'
 import { seriesQuestions } from '#/lib/sleepSeries'
 import { WaitingCard } from './WaitingCard'
+import type { OfferRow } from './WaitingCard'
 import { BooksWorldMapCard } from './PictureBlocks'
 import { WrapUpCard } from './WrapUpCard'
 import { wrapKey, wrapUpDue } from '#/lib/wrapup'
@@ -126,6 +129,10 @@ interface DashboardProps extends Props {
   wishDone?: { text: string; title: string; onRemove: () => void; onKeep: () => void }
   /** something has gone wrong and is still wrong (D-0088): one line in Waiting for you */
   trouble?: { kind: TroubleKind; onRetry?: () => void; busy?: boolean }
+  /** her wishlist: the next book of a series may be on it (T-0134) */
+  wishes?: Book[]
+  /** Add to wishlist on a next-book offer: the search opens filled in; `done` once a wish is added */
+  onAddWish?: (query: string, done: () => void) => void
 }
 
 export interface PeriodPick {
@@ -180,6 +187,8 @@ export function Dashboard({
   factMark = 0,
   wishDone,
   trouble,
+  wishes = [],
+  onAddWish,
 }: DashboardProps) {
   const open = (section: ChallengeSection) => (onOpenChallenges ? () => onOpenChallenges(section) : undefined)
   // the year wrap-up story she opened with ▶ Play (T-0081); null: no story open
@@ -197,6 +206,14 @@ export function Dashboard({
 
   // finished books to rate and new books that might be in a series, instead of pop-ups
   const toRate = useMemo(() => pendingRatings(books), [books])
+  // after Done or Skip, a series book's row turns into its next book (T-0134); never saved
+  const [offers, setOffers] = useState<OfferRow[]>([])
+  const dropOffer = (row: OfferRow) => setOffers((list) => list.filter((r) => r.book.id !== row.book.id))
+  const answered = (b: Book) => {
+    const offer = nextInSeries(b, books, wishes)
+    if (offer) setOffers((list) => [...list.filter((r) => r.book.id !== b.id), { book: b, offer }])
+    onUpdate(b.id, askedPatch(b))
+  }
   const questions = useMemo(() => seriesQuestions(books), [books])
   // a new badge waits until "Nice!" (remembered on this device), or for a week
   const [seenBadges, setSeenBadges] = useState<string[]>(() => {
@@ -308,6 +325,7 @@ export function Dashboard({
   const gardenWaiting = gardenLine && onOpenGarden ? { line: gardenLine, onVisit: onOpenGarden } : undefined
   const nothingWaiting =
     toRate.length === 0 &&
+    offers.length === 0 &&
     questions.length === 0 &&
     freshBadges.length === 0 &&
     !wrapUp &&
@@ -329,6 +347,14 @@ export function Dashboard({
     waiting: (
       <WaitingCard
         toRate={toRate}
+        onAnswered={answered}
+        offers={offers}
+        onOfferStart={(row) => {
+          if (row.offer.kind === 'start') onUpdate(row.offer.book.id, statusPatch(row.offer.book, 'reading'))
+          dropOffer(row)
+        }}
+        onOfferWish={(row) => row.offer.kind === 'wish' && onAddWish?.(row.offer.query, () => dropOffer(row))}
+        onOfferClose={dropOffer}
         questions={questions}
         onUpdate={onUpdate}
         onShowBook={onShowBook}

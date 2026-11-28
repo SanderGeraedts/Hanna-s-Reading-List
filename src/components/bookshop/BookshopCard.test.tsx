@@ -164,3 +164,27 @@ describe('the second edition of the shop (T-0123, D-0091)', () => {
     expect(screen.queryByRole('button', { name: 'Back to the shop' })).toBeNull()
   })
 })
+
+describe('the rescued-book bonus in the shop (T-0134)', () => {
+  it('without a rescue: no Rescued list, and the note says how to get one', () => {
+    show()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Bookshop' }))
+    expect(screen.queryByRole('heading', { name: 'Rescued' })).toBeNull()
+    expect(screen.getByText(/Finish a book you left for a week: \+40 coins\./)).toBeTruthy()
+  })
+
+  it('shows a rescue in its day line and in the Rescued list', () => {
+    vi.setSystemTime(new Date(2026, 11, 12, 12, 0, 0))
+    // started 26 Nov, read that day, left lying while a newer book was started, finished 10 Dec
+    const left = book({ id: 'hobbit', title: 'The Hobbit', started: ['2026-11-26'], finished: ['2026-12-10'], readingLog: { '2026-11-26': 0.2, '2026-12-10': 0.8 } })
+    const newer = book({ id: 'new', title: 'Newer', status: 'reading', started: ['2026-11-28'] })
+    render(<BookshopCard books={[...BOOKS, left, newer]} log={[]} record={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open Bookshop' }))
+    expect(screen.getByRole('heading', { name: 'Rescued' })).toBeTruthy()
+    const item = document.querySelector('.shop-rescued li')!
+    expect(item.textContent).toMatch(/🛟 The Hobbit \+40 coins/)
+    const day = [...document.querySelectorAll('.shop-days li')].find((li) => li.textContent?.includes('🛟'))!
+    expect(day.textContent).toContain('🛟 The Hobbit +40')
+    vi.setSystemTime(new Date(2026, 11, 1, 12, 0, 0))
+  })
+})

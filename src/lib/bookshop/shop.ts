@@ -6,6 +6,8 @@ import { MAX_PICKS, MAX_TRADING_DAYS, PICK_BONUS, RECENT_DAYS, SHOP_START, WEEK_
 import { currentPicks, pickedOn, picksFrom } from './picks'
 import type { Pick } from './picks'
 import type { UpgradeId } from './numbers'
+import { rescues as rescuedFinishes } from './rescue'
+import type { Rescue } from './rescue'
 import { stocking } from './stock'
 import type { Title } from './stock'
 import { boughtUpgrades, tradingWith } from './upgrades'
@@ -54,7 +56,10 @@ export interface DayTrade {
   day: string
   /** copies sold that day */
   copies: number
+  /** coins taken that day, a rescue bonus included */
   coins: number
+  /** books finished that day that she had left lying, each with its bonus (T-0134) */
+  rescues: Rescue[]
   /** which titles they were, most sold first */
   titles: Line[]
 }
@@ -74,8 +79,10 @@ export interface Bookshop {
   shelf: Line[]
   /** copies on the shelves in all */
   stock: number
-  /** coins taken since opening day */
+  /** coins taken since opening day, the rescue bonuses included */
   earned: number
+  /** every rescued finish since opening day, oldest first, each with its bonus (T-0134, D-0102 §5) */
+  rescues: Rescue[]
   /** coins spent on the shop itself */
   spent: number
   /** coins in the till now (earned minus spent) */
@@ -129,6 +136,7 @@ const empty = (start: string, today: string, bought: Bought[], spent: number): B
   shelf: [],
   stock: 0,
   earned: 0,
+  rescues: [],
   spent,
   coins: 0 - spent,
   sold: 0,
@@ -212,6 +220,10 @@ export function deriveBookshop(
     else byDay.set(p.day, [p])
   }
   const titleOf = new Map<string, Title>(plan.titles.map((t) => [t.id, t]))
+  // a book she had left lying and finished brings a bonus on its finish day (T-0134, D-0102 §5)
+  const rescued = rescuedFinishes(books, start).filter((r) => r.day <= today)
+  const rescuedOn = new Map<string, Rescue[]>()
+  for (const r of rescued) rescuedOn.set(r.day, [...(rescuedOn.get(r.day) ?? []), r])
 
   // when each thing she bought starts drawing customers: the day she bought it
   const starts = bought
@@ -249,6 +261,12 @@ export function deriveBookshop(
     const want = Math.floor(carry + 1e-9)
     carry -= want
     const took = Math.min(want, total)
+    const dayRescues = rescuedOn.get(day) ?? []
+    const bonusCoins = dayRescues.reduce((n, r) => n + r.coins, 0)
+    earned += bonusCoins
+    if (took === 0 && dayRescues.length > 0 && day >= firstRecent) {
+      recent.push({ day, copies: 0, coins: bonusCoins, titles: [], rescues: dayRescues })
+    }
     if (took > 0) {
       const entries = [...stock]
         .filter(([, copies]) => copies > 0)
@@ -278,7 +296,7 @@ export function deriveBookshop(
         const titles = [...part]
           .map(([id, copies]) => ({ id, book: titleOf.get(id)!.book, copies }))
           .sort((a, b) => b.copies - a.copies || cmpTitle(titleOf, a.id, b.id))
-        recent.push({ day, copies: took, coins, titles })
+        recent.push({ day, copies: took, coins: coins + bonusCoins, titles, rescues: dayRescues })
       }
     }
   }
@@ -311,6 +329,7 @@ export function deriveBookshop(
     shelf,
     stock: total,
     earned,
+    rescues: rescued,
     spent,
     coins: earned - spent,
     sold,

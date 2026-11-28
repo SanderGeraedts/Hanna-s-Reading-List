@@ -9033,3 +9033,218 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
 .series-tools .input::placeholder {
   color: var(--pill-muted);
 }
+
+/* ---- the finishing party (T-0134, D-0102) ------------------------------------------------ */
+/* placed with left/right and auto margins, never a transform, so it always stays inside the
+   window: near the top, and at most a third of its height (Design §10, review) */
+.finish-party {
+  position: fixed;
+  z-index: 59;
+  top: min(calc(var(--header-h, 4rem) + 0.5rem), 20vh);
+  left: 1rem;
+  right: 1rem;
+  margin-inline: auto;
+  max-width: 24rem;
+  max-height: 33vh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--surface-solid);
+  border: 1px solid var(--accent-line);
+  color: var(--text);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  animation: party-in 0.3s ease-out both;
+}
+.finish-party.leaving {
+  animation: party-out 0.3s ease-in both;
+}
+.finish-party .dash-cover.small {
+  flex: none;
+}
+.party-text {
+  display: grid;
+  min-width: 0;
+}
+.party-heading {
+  margin: 0;
+  color: var(--accent);
+  font-weight: 700;
+}
+.party-title {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.party-line {
+  margin: 0.15rem 0 0;
+}
+/* each part of the earned line stays whole; the line wraps between parts */
+.party-part {
+  white-space: nowrap;
+}
+@keyframes party-in {
+  from {
+    opacity: 0;
+    transform: translateY(-1rem);
+  }
+}
+@keyframes party-out {
+  to {
+    opacity: 0;
+    transform: translateY(-1rem);
+  }
+}
+/* the bigger party: the series' covers fanned like a hand of cards */
+.finish-party.series {
+  flex-direction: column;
+  max-width: 30rem;
+  text-align: center;
+}
+.party-fan {
+  position: relative;
+  flex: none;
+  height: 76px;
+  width: 100%;
+}
+.party-fan-cover {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform-origin: 50% 120%;
+  transform: translateX(calc(-50% + (var(--i) - (var(--n) - 1) / 2) * 26px))
+    rotate(calc((var(--i) - (var(--n) - 1) / 2) * 7deg));
+  animation: party-fan 0.6s ease-out both;
+}
+.party-fan-cover .dash-cover.small {
+  height: 70px;
+  width: auto;
+  aspect-ratio: 2 / 3;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+@keyframes party-fan {
+  from {
+    transform: translateX(-50%) rotate(0deg);
+  }
+}
+/* with the book panel open beside it: over the part of the window left of the panel */
+@media (min-width: 721px) {
+  .finish-party.beside-panel {
+    right: calc(340px + 2.5rem);
+  }
+}
+/* on a phone: covers a little smaller */
+@media (max-width: 720px) {
+  .party-fan {
+    height: 60px;
+  }
+  .party-fan-cover .dash-cover.small {
+    height: 56px;
+  }
+}
+/* a short window (a phone sideways): the fan sits beside the words and the covers shrink to fit */
+@media (max-height: 560px) {
+  .finish-party.series {
+    flex-direction: row;
+    text-align: left;
+  }
+  .finish-party.series .party-fan {
+    width: 40%;
+    height: min(64px, 17vh);
+  }
+  .party-fan-cover {
+    transform: translateX(calc(-50% + (var(--i) - (var(--n) - 1) / 2) * 14px))
+      rotate(calc((var(--i) - (var(--n) - 1) / 2) * 7deg));
+  }
+  .party-fan-cover .dash-cover.small {
+    height: min(56px, 15vh);
+  }
+}
+/* reduced motion: no sliding or fanning, a calm still glow instead of confetti */
+.finish-party.still,
+.finish-party.still .party-fan-cover {
+  animation: none;
+}
+.finish-party.still {
+  box-shadow: 0 0 0 2px var(--accent-line), 0 0 22px var(--accent-line);
+}
+.finish-party.still.series {
+  box-shadow: 0 0 0 3px var(--accent), 0 0 32px var(--accent-line);
+}
+@media (prefers-reduced-motion: reduce) {
+  .finish-party,
+  .finish-party.leaving,
+  .party-fan-cover {
+    animation: none;
+  }
+}
+/* after the party: the rating row or field glows once (outlined and still with reduced motion) */
+.rating-glow {
+  border-radius: var(--radius-small);
+  animation: rating-glow 1.5s ease-out;
+}
+@keyframes rating-glow {
+  from {
+    box-shadow: 0 0 0 3px var(--accent-line), 0 0 18px var(--accent-line);
+  }
+  to {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+.rating-glow-still {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--radius-small);
+}
+/* the next book of the series (T-0134 §5) */
+.next-offer {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  min-width: 0;
+}
+/* only the title is cut with "…"; "· on your wishlist" and "comes out …" always show */
+.next-offer-text {
+  margin: 0;
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+.next-offer-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.next-offer-after {
+  flex: none;
+  white-space: pre;
+}
+/* the bookshop's Rescued list */
+.shop-rescued {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.shop-rescued li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.shop-rescued-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+/* the panel's Next field: its one column may shrink, so the offer's title can be cut */
+.next-field {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}

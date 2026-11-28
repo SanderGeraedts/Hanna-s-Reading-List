@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { timesRead } from '#/lib/library'
 import { askedPatch } from '#/lib/ratingAsk'
@@ -12,11 +12,30 @@ import { eggReason, eggsWaitingLine, speciesWord } from '#/lib/creatures/words'
 import { deviceKeepsBooks, troubleLine } from '#/lib/trouble'
 import type { TroubleKind } from '#/lib/trouble'
 import { StarRating } from './StarRating'
+import { NextOfferView } from './NextOffer'
+import type { NextOffer } from '#/lib/nextInSeries'
 import { Cover } from './common'
+
+/** A finished book's row turned into the next book of its series (T-0134 Design §5); never saved. */
+export interface OfferRow {
+  /** the book she just finished */
+  book: Book
+  offer: NextOffer
+}
 
 interface Props {
   /** finished books whose finish hasn't been rated or skipped yet */
   toRate: Book[]
+  /**
+   * Done or Skip on a finished book's row (T-0134): counts the finish as asked, and may turn
+   * the row into the next book of the series. Without it, Done and Skip only count it as asked.
+   */
+  onAnswered?: (book: Book) => void
+  /** rows turned into the next book of the series, until Start reading, Not now, OK or a wish added */
+  offers?: OfferRow[]
+  onOfferStart?: (row: OfferRow) => void
+  onOfferWish?: (row: OfferRow) => void
+  onOfferClose?: (row: OfferRow) => void
   /** new books by a series author, not answered yet */
   questions: SeriesQuestion[]
   onUpdate: (id: string, patch: Partial<Book>) => void
@@ -60,6 +79,11 @@ interface Props {
  */
 export function WaitingCard({
   toRate,
+  onAnswered,
+  offers = [],
+  onOfferStart,
+  onOfferWish,
+  onOfferClose,
   questions,
   onUpdate,
   onShowBook,
@@ -76,6 +100,22 @@ export function WaitingCard({
   trouble,
 }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
+  const rateList = useRef<HTMLUListElement>(null)
+  /** the row she answered: its offer takes the focus Done or Skip had */
+  const [answered, setAnswered] = useState<string | null>(null)
+  const answer = (b: Book) => {
+    setAnswered(b.id)
+    if (onAnswered) onAnswered(b)
+    else onUpdate(b.id, askedPatch(b))
+  }
+  /** an offer gone: focus to the next row's first button, or the heading when nothing is left */
+  const closeOffer = (row: OfferRow, act?: (row: OfferRow) => void) => {
+    ;(act ?? onOfferClose)?.(row)
+    window.setTimeout(() => {
+      const next = rateList.current?.querySelector<HTMLElement>('li button')
+      ;(next ?? heading.current)?.focus()
+    }, 0)
+  }
   // "safe on this device" is only said when this browser really is keeping a copy
   const troubleText = trouble && troubleLine(trouble.kind, { deviceKeeps: deviceKeepsBooks() })
   return (
@@ -84,6 +124,7 @@ export function WaitingCard({
         Waiting for you
       </h2>
       {toRate.length === 0 &&
+        offers.length === 0 &&
         questions.length === 0 &&
         newBadges.length === 0 &&
         !wrapUp &&
@@ -330,12 +371,28 @@ export function WaitingCard({
         </ul>
       )}
 
-      {toRate.length > 0 && (
-        <ul className="waiting-list">
+      {(toRate.length > 0 || offers.length > 0) && (
+        <ul className="waiting-list" ref={rateList}>
+          {offers.map((row) => (
+            <li key={`next-${row.book.id}`} className="waiting-next">
+              <button className="cover-btn" aria-label={`Open ${row.book.title}`} onClick={() => onShowBook(row.book.id)}>
+                <Cover book={row.book} small />
+              </button>
+              <div className="waiting-info">
+                <NextOfferView
+                  offer={row.offer}
+                  autoFocus={answered === row.book.id}
+                  onStart={() => closeOffer(row, onOfferStart)}
+                  onAddWish={() => onOfferWish?.(row)}
+                  onClose={() => closeOffer(row)}
+                />
+              </div>
+            </li>
+          ))}
           {toRate.map((b) => {
             const again = timesRead(b) > 1
             return (
-              <li key={b.id}>
+              <li key={b.id} data-rating-for={b.id}>
                 <button className="cover-btn" aria-label={`Open ${b.title}`} onClick={() => onShowBook(b.id)}>
                   <Cover book={b} small />
                 </button>
@@ -370,10 +427,10 @@ export function WaitingCard({
                     <span className="muted small-text">{spiceText(b.spice)}</span>
                   </div>
                   <div className="chips">
-                    <button type="button" className="btn small" onClick={() => onUpdate(b.id, askedPatch(b))}>
+                    <button type="button" className="btn small" onClick={() => answer(b)}>
                       {again && (b.rating || b.spice !== undefined) ? 'Still the same' : 'Done'}
                     </button>
-                    <button type="button" className="btn small" onClick={() => onUpdate(b.id, askedPatch(b))}>
+                    <button type="button" className="btn small" onClick={() => answer(b)}>
                       Skip
                     </button>
                   </div>

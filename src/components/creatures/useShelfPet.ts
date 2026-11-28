@@ -7,6 +7,13 @@ import type { ShelfPetShows } from './ShelfPet'
 import { SLEEPY_FROM, SLEEPY_UNTIL } from '#/lib/creatures/numbers'
 import { addDays } from '#/lib/creatures/days'
 
+const PARTY_CHEER = 'hannas-reading-list:pet-party'
+
+/** The finishing party (T-0134): the shelf pet hops, if she has one on the shelf. */
+export function cheerShelfPet() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PARTY_CHEER))
+}
+
 /** Days read in a row up to and including today, or 0. */
 function currentStreak(days: ReadonlyMap<string, unknown>, today: string): number {
   let n = 0
@@ -29,6 +36,13 @@ export function useShelfPet(books: Book[], api: CreaturesApi): ShelfPetShows | n
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60_000)
     return () => clearInterval(t)
+  }, [])
+  // every finishing party is one more cheer
+  const [party, setParty] = useState(0)
+  useEffect(() => {
+    const on = () => setParty((n) => n + 1)
+    window.addEventListener(PARTY_CHEER, on)
+    return () => window.removeEventListener(PARTY_CHEER, on)
   }, [])
   const c = deriveCreatures(books, api.choices.log, now, { forceShiny: api.forceShiny, challenges: api.challenges })
   const id = c.shelfPetId
@@ -55,6 +69,7 @@ export function useShelfPet(books: Book[], api: CreaturesApi): ShelfPetShows | n
     name: pet.name,
     night,
     cheer,
+    party,
     streak,
     pointAt: reading.length > 0,
     onCheered: () => {

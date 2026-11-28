@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MAX_PICKS, UPGRADES } from '#/lib/bookshop/numbers'
+import { MAX_PICKS, RESCUE_COINS, UPGRADES } from '#/lib/bookshop/numbers'
 import type { UpgradeId } from '#/lib/bookshop/numbers'
 import type { Away, Bookshop, Line } from '#/lib/bookshop/shop'
 import { buyUpgrade } from '#/lib/bookshop/upgrades'
@@ -183,6 +183,24 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
           </p>
         </section>
 
+        {/* books she had left lying for a week and finished (T-0134, D-0102 §5): the 5 newest */}
+        {shop.rescues.length > 0 && (
+          <section aria-labelledby="shop-rescued-title">
+            <h3 id="shop-rescued-title">Rescued</h3>
+            <ul className="shop-rescued">
+              {[...shop.rescues]
+                .reverse()
+                .slice(0, 5)
+                .map((r) => (
+                  <li key={`${r.id}:${r.day}`}>
+                    <span aria-hidden>🛟</span> <span className="shop-rescued-title">{r.book.title}</span>{' '}
+                    <span className="small-text">+{coinsWord(r.coins)}</span> <span className="small-text muted">{dayLabel(r.day)}</span>
+                  </li>
+                ))}
+            </ul>
+          </section>
+        )}
+
         <section aria-labelledby="shop-board-title">
           <h3 id="shop-board-title">Notes from customers</h3>
           {board.length === 0 ? (
@@ -218,6 +236,12 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
                   <span className="shop-day">{dayLabel(d.day)}</span>{' '}
                   <span className="small-text">
                     {copiesWord(d.copies)}, {coinsWord(d.coins)}
+                    {d.rescues.map((r) => (
+                      <span key={r.id}>
+                        {' · '}
+                        <span aria-hidden>🛟</span> {r.book.title} +{r.coins}
+                      </span>
+                    ))}
                   </span>
                 </li>
               ))}
@@ -274,7 +298,7 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
           </ul>
         </section>
 
-        <p className="small-text muted shop-note">Every six minutes of reading prints a copy; finishing a book puts it on sale. Nothing here runs out.</p>
+        <p className="small-text muted shop-note">Every six minutes of reading prints a copy; finishing a book puts it on sale. Finish a book you left for a week: +{RESCUE_COINS} coins. Nothing here runs out.</p>
 
         <p className="visually-hidden" role="status" aria-live="polite">
           {said}

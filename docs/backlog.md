@@ -34,36 +34,108 @@ How to use it:
 
 Everything Hanna agreed on 22 November 2026 has been taken off it and built. On
 28 November 2026 she agreed the ideas below in a feature chat ("reasons to read every day
-and finish books and series"); she has **not yet said to start building them**. Suggested
-order: one task per item, in this order. The first, a reminder that talks about her books,
-became **T-0133** on 28 November 2026. None needs Sander as far as the team can tell:
-everything is worked out from her books, like the shop and the eggs. If one turns out to
-need a change in `deploy/nas/` or to how the shelf is saved, tell Hanna before building it.
+and finish books and series"), and later that day a second round of them. The first, a
+reminder that talks about her books, became **T-0133**. The next three — next in the series,
+the rescued-book shop bonus and the finishing party — became **T-0134** on 28 November 2026,
+built together because they all happen at the moment a book is finished (D-0102). None of the
+rest needs Sander as far as the team can tell: everything is worked out from her books, like
+the shop and the eggs (for the treats, see the note under item 5). If one turns out to need a
+change in `deploy/nas/` or to how the shelf is saved, tell Hanna before building it.
 
 **Sleep reads never count** for any of these (Hanna, 28 November 2026, said twice): not
-for the rescued-book bonus, not as the "newest book", and not for series eggs.
+for the rescued-book bonus, not as the "newest book", not for series eggs, not for the
+finishing party, the week's look-back or the treats.
 
-1. **Next in the series.** Marking a series book *Read* offers "Next: *Book N*" with
-   *Start reading*, or *Add to wishlist* when the next book isn't on the shelf. Nothing for
-   the last book or a standalone. Uses the read-next rules (never book 3 before book 2).
-2. **Rescued-book shop bonus.** Finishing a book she started before her newest one, which
-   then went at least 7 days without reading, gives extra coins in the bookshop. Only coins:
-   nothing on the shelf. Sleep reads excluded (see above). No warning when starting a book.
-3. **Stepping-stone path in the garden.** One stone per reading day, in the colour of the
+**Suggested grouping, to save build minutes** (one task and one pull request per group,
+pushed once when done; a group may still become more than one task file):
+
+- **(a) Finishing a book** — next in the series, rescued-book bonus, finishing party: **T-0134**.
+- **(b) The garden path** — item 1.
+- **(c) Bookshop orders and series eggs** — items 2 and 3, and the series egg hatching in the
+  finishing party once eggs exist.
+- **(d) Your week and welcome back** — items 4 and 6: both are what the dashboard says about
+  her recent days.
+- **(e) Shelf nudges** — item 7.
+- **(f) Real-life treats** — item 5.
+
+1. **Stepping-stone path in the garden.** One stone per reading day, in the colour of the
    book read, winding through that year's garden; one path per year, old years keep theirs.
    A missed day is grass, nothing wilts. Gold stone on a day a book was finished (tap shows
    the book), a lantern on the day a series was finished, a bench for every 7 days in a row.
-   On the flat phone garden and the 3D computer garden.
-4. **Customer orders in the bookshop.** One order at a time, for a book she's reading or
+   On the flat phone garden and the 3D computer garden. The finishing party (T-0134) then
+   names the gold stone in its line of what a finish earned.
+2. **Customer orders in the bookshop.** One order at a time, for a book she's reading or
    the next in a series, only one she can realistically finish within a week at her pace
    (`finishEstimate`). Her shelf pet brings the order note and cheers when it's filled.
    Soft deadline: a bigger tip within a week; after that the customer still waits and tips
-   normally. A new customer comes the day after an order is filled.
-5. **Series eggs.** Starting book 1 of a series (2+ books) **from now on** gives a special
+   normally. A new customer comes the day after an order is filled. The finishing party
+   names an order filled.
+3. **Series eggs.** Starting book 1 of a series (2+ books) **from now on** gives a special
    egg (series she's already in don't get one). It wobbles more with each book finished and
    hatches when every book of the series that is out has been read; the creature matches
    the series' genre. Every series finished after that gives all her series creatures a
-   small growth step.
+   small growth step. The egg hatches inside the bigger party for the last book of a series
+   (T-0134), and its wobble is named in the party's line.
+4. **Your week.** On Sunday the dashboard shows a look-back on her week: the week's stones
+   (once the garden path exists), pages, books finished, and what the creatures and the shop
+   did. It ends with **one** small, quiet goal for next week, based on that week (no penalty
+   if she misses it, and no separate page). A **Share my week** button makes a picture, like
+   the year wrap-up's share image (`src/lib/shareImage.ts`).
+5. **Real-life treats.** A "Treat yourself" part:
+   - Every **N** finished books (Hanna sets N; sleep reads and re-reads don't count) unlocks a
+     book from her wishlist to buy.
+   - Her own treats, in her own words ("spa day"), attached to finishing a series (any, or a
+     specific one), a streak length, a specific book, a challenge or the year goal.
+   - Saved **as part of her own challenges** (`src/lib/ownChallenges.ts`).
+
+   *Does this need Sander? The team checked on 28 November 2026: no, as long as it is built
+   like D-0066, D-0094 and D-0099.* Her own challenges are saved by the server through
+   `cleanChallenges` in `src/lib/ownChallenges.ts`, which keeps only the fields it knows. A
+   treat therefore needs new optional fields read there, the way "a book a month" and "until
+   I reach the goal" were added without Sander. `src/server/shelf.ts`, `shelfMerge.ts` and the
+   server at Sander's home don't change, and challenges are saved separately from the shelf, so
+   her books are not at risk. Watch-outs for the task: every new field optional and left out
+   by default (an old challenge stays byte-for-byte the same), a test that a challenge saved
+   before treats survives `cleanChallenges` unchanged, and treats count towards
+   `MAX_CHALLENGES` if each is its own entry. If the design ever needs `src/server/shelf.ts`
+   or a new place on the server to keep treats, it becomes a `needs-sander` draft and Hanna is
+   told before building.
+6. **Welcome back.** After one missed day her shelf pet waves with a short "nice to see you".
+   After 3 or more days: a full, warm welcome, with no guilt and no broken-streak talk, that
+   suggests the easiest way back (the book nearest its end, or a short one).
+7. **Shelf nudges**, each with its own on/off switch:
+   - a glow on books being read, stronger nearer the end;
+   - series gaps: the unread books of a series she is reading are slightly see-through;
+   - a "currently reading" spot in the room; where it goes is proposed by the UX designer, and
+     Hanna sees it before it is built.
+8. **Darts** 🎯 (Hanna is a big darts fan). To be built after the items above, in the three PRs below. Hanna may add more darts ideas later; fold them in when she does. Nothing needs Sander as far as the team can tell; nickname, flights and opponent name would be saved with her own challenges (like the treats), checked first. Sleep reads never count. Suggested three PRs: (1) 501 + the show + Darts page; (2) dartboard + wall board + trophy cabinet + flights shop + around the clock + Shanghai; (3) tournaments + darts nights + creature players.
+   - 501 challenge: pages read (Storytel pages by the app's estimate) count down from 501; at or below 0 the leg is won on the day she finishes a book (no bust). 3 legs = set, 3 sets = match (~4,500 pages), then a trophy and a new match. Opponent "The Bookworm" (renamable; a worm creature) reads at her usual pace.
+   - Dartboard challenge: 20 numbers = reading goals with single/double/treble as easy/harder/hardest versions (e.g. 1/2/3 books from her pile), bull 25/50 = big goals (e.g. finishing a series); darts scoring, aim for highest score; one board per year; ready-made goals, swappable like bingo.
+   - Book room: wall dartboard mirrors the dartboard challenge (tap opens it); trophy cabinet next to it, a shape per tournament, tap for details. Also a Darts page: scoreboard, bracket/table, trophies, stats.
+   - The show: caller TEXT ONLY, never sound ("Game shot, and the leg, to <nickname>!"); her own nickname; a walk-on screen once per new leg (tap skips); her own flights.
+   - Big moments: 180 = triple her usual daily pages in a day (with "Ton!" 100 / "Ton-forty!" 140 relative steps); nine-darter = leg won within 9 days reading every day; 170 big fish = checkout with a 170+ page book; bullseye finish = winning a leg the day she finishes a series; whitewash = set won 3–0.
+   - Tournaments on the real darts calendar, dates built into the app (updated yearly, may be days off): Worlds (mid-Dec–early Jan), Premier League (Thursdays Feb–May, one match a week + league table), UK Open, World Matchplay, Grand Prix, Grand Slam etc. as knock-out brackets of made-up (creature) players reading a bit faster each round. Pages count for every game at once.
+   - **Change (Hanna, 28 Nov 2026): no built-in darts dates for darts nights.** Every Monday the app asks her "Darts this week?" (a card in Waiting for you, not a pop-up, D-0013) with the seven days to tick; the ticked days are this week's darts nights and show a ✓ (on the dashboard and the calendar). She can change the ticks during the week. These ticks replace the built-in calendar for darts nights. Saved with her other small settings (D-0107 extras; one character per day like the practice ticks). Open question for Hanna: do the tournaments (and the countdown, and the darts look turning on automatically) also follow her ticks instead of built-in dates?
+   - Darts nights (the days she ticked): pages count double in 501/tournament games; darts-night room look (oche mat, lit scoreboard); "between legs" mini goal of 10 pages, a small badge per night.
+   - Flights & barrels: common ones bought with bookshop coins (darts corner in the shop); special ones only from big moments (180 flight, nine-darter gold barrel, tournament winner flights).
+   - Creatures: the crowd (180 signs, cheering, one in a shirt with her nickname during tournaments) and the opponents.
+   - Around the clock: each finished book moves one number 1→20→bull; 400+ pages = double (2 numbers); bull = a series book.
+   - Shanghai (daily): single = a third of her usual day, double = usual day, treble = twice her usual day; reaching treble = Shanghai. Day number is for show.
+   - Checkout on the bookmark: when a book she's reading has 170 pages or fewer left, its paperclip bookmark shows the darts checkout for that number (e.g. 170 "T20 T20 Bull", 32 "D16"); no checkout shown for numbers that have none (e.g. 169, 168, 166, 165, 163, 162, 159). Goes with PR (1).
+   - Order of Merit: a year-long ranking where she climbs past made-up (creature) players by winning legs, matches and tournaments; resets each year; shows her best-ever position. Goes with PR (3).
+   - Darts facts: darts trivia (records, famous finishes, rules; no real players' names) mixed into the existing daily facts on the dashboard (src/lib/facts.ts / generalFacts.ts; a fact never comes round twice). Goes with PR (1).
+   - 3-dart average: her pages per reading day shown like a TV "three-dart average", plus best leg average and season average, on the Darts page. PR (1).
+   - Doubles practice: when a book she's reading is close to the end (her "double", e.g. ≤ 170 pages left, matching the bookmark checkout), a "practice doubles" goal: finish it within 3 days for a small bonus (coins); missing just means trying again, no penalty. PR (2).
+   - Year in darts: an extra darts page in the year wrap-up story (src/lib/wrapup.ts / yearStory.ts): legs won, 180s, best checkout, trophies, Order of Merit position. PR (3).
+   - Trophies in the book nooks: part of the darts look (below; it replaces a separate off-by-default switch), showing her darts trophies and medals in the places of the shelf's book nooks, one per nook on a little stand with its name, keeping the group's sign above; nook spots beyond the number of trophies show a small dartboard. PR (2) (with the trophy cabinet).
+   - Flight bookmarks: on books she's reading, the paperclip bookmark becomes a little dart flight in her own flight design, poking up out of the pages at her current page.
+   - Dartboard medals: the medal at the bottom of a finished book's spine becomes a tiny dartboard: outer ring = read once, inner ring = twice, bullseye = three times or more.
+   - Arrange by darts: a new "Arrange by" option grouping the shelf by how each book did in her darts games (e.g. checkout books that won a leg, 180-day books, tournament books, bull/series finishers, not in a game yet); the architect decides the exact groups.
+   - The "darts look" (flight bookmarks + dartboard medals + trophies in the book nooks): turns on AUTOMATICALLY while a darts tournament from the built-in calendar is running; outside tournaments ONE switch turns the whole darts look on or off. (This replaces the separate off-by-default switch for trophies in the nooks.) PR (2), with the tournament auto-on wired up in PR (3).
+   - Darts block on the Today dashboard: a small TV-style scoreboard with her 501 score left, The Bookworm's score and today's Shanghai number. PR (1) (Shanghai number from PR (2)).
+   - Tournament countdown: "Worlds start in 12 days" on the dashboard, and the darts events marked on the calendar page, so she can have books ready. PR (3).
+   - Lucky dart of the day: each day one dart is thrown at her want-to-read pile; where it lands is a suggestion of what to read next (read-next rules: never book 3 before book 2, never a sleep read). PR (1).
+   - Not doing: sound, real players' names, bust rule, dates fetched from a website, playing against Sander or friends.
 
 Not doing (she decided): a "previously on…" recap of a series, a warning when starting a
 new book, extra reminder times, a series display table in the shop, a "finish this series"
