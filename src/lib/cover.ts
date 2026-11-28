@@ -26,7 +26,8 @@ export function remoteCoverUrl(url: string) {
   return `/api/remote-cover?url=${encodeURIComponent(url)}`
 }
 
-const PALETTE = ['#7a2e2e', '#2e4a7a', '#2f5d46', '#6b4c8a', '#8a5a2b', '#3d3d3d', '#a0522d', '#1f5f6b']
+/** The spine colours a book without a cover gets. */
+export const PALETTE = ['#7a2e2e', '#2e4a7a', '#2f5d46', '#6b4c8a', '#8a5a2b', '#3d3d3d', '#a0522d', '#1f5f6b']
 
 /** Stable fallback colour for books without a cover. */
 export function colorFromString(s: string) {

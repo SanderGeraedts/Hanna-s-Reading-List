@@ -283,14 +283,48 @@ export const GOLD = '#dcb767'
 /** Gold leaf on a light spine: darker, so the bands stand out. */
 export const DEEP_GOLD = '#7a5a1c'
 
+/** The palest gold leaf, for a dark spine on which the gold would not read in the evening. */
+export const PALE_GOLD = '#fff1c2'
+
+/**
+ * The least light a spine gets in the evening, as a share of its daytime light
+ * (T-0140; `spineLightFactor` in roomExtras is tested to stay above it).
+ */
+export const EVENING_LIGHT = 0.7
+
+/** The contrast of two colours when both get only `light` of their daytime light. */
+export function contrastInLight(a: string, b: string, light: number) {
+  const la = relativeLuminance(a) * light
+  const lb = relativeLuminance(b) * light
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+}
+
+function mix(a: string, b: string, t: number) {
+  const [pa, pb] = [parseHex(a), parseHex(b)]
+  return `#${pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('')}`
+}
+
+/**
+ * Gold bands on a dark spine: the usual gold where it reads 4.5:1 in the
+ * evening light, otherwise a little paler, only as much as it needs (T-0140).
+ */
+function goldFor(bg: string) {
+  for (let step = 0; step < 10; step++) {
+    const gold = step === 0 ? GOLD : mix(GOLD, PALE_GOLD, step / 10)
+    if (contrastInLight(gold, bg, EVENING_LIGHT) >= 4.5) return gold
+  }
+  return PALE_GOLD
+}
+
 /**
  * The colours on a spine: the lettering (title, author, language tag) is the
  * plain ink that reads on the spine, off-white on dark and near-black on light;
- * the bands are gold, a deep gold on a light spine (#180).
+ * the bands are gold, a deep gold on a light spine (#180), and a paler gold on a
+ * dark spine where the usual gold would not read in the evening (T-0140).
  */
 export function spineColours(bg: string) {
   const ink = inkFor(bg)
-  return { ink, bands: ink === '#1d1a16' ? DEEP_GOLD : GOLD }
+  return { ink, bands: ink === DARK_INK ? DEEP_GOLD : goldFor(bg) }
 }
 
 /**

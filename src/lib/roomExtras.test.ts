@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { NIGHT_FROM, NIGHT_UNTIL, finishesInYear, isNight, lampLightOn, plantStage, roomLight, seasonOf } from './roomExtras'
+import {
+  NIGHT_FROM,
+  NIGHT_UNTIL,
+  finishesInYear,
+  isNight,
+  lampLightOn,
+  plantStage,
+  roomLight,
+  roomLightColours,
+  seasonOf,
+  spineLightFactor,
+} from './roomExtras'
+import { PALETTE } from './cover'
+import { EVENING_LIGHT, contrastInLight, spineColours } from '#/components/textures'
 
 /** The cosy room extras' own sums (T-0053, D-0045): the clock, the plant and the season. */
 
@@ -91,13 +104,46 @@ describe('the season’s decorations (D-0045 §5)', () => {
 })
 
 describe('the evening light (D-0045 §3, §6)', () => {
-  it('keeps the room bright by day and brings only the fill right down at night', () => {
+  it('keeps the room bright by day and dims it only a little in the evening (T-0140)', () => {
     expect(roomLight(false)).toEqual({ dim: 1, key: 1 })
     const night = roomLight(true)
-    expect(night.dim).toBeLessThan(0.5)
-    // the key light keeps most of its strength, so the spines still read
-    expect(night.key).toBeGreaterThan(0.5)
+    // dimmer than the day, but the fill stays well up: it is all a lower shelf gets on a phone
+    expect(night.dim).toBeLessThan(1)
+    expect(night.dim).toBeGreaterThan(0.6)
     expect(night.key).toBeLessThan(1)
+    expect(night.key).toBeGreaterThan(0.6)
+  })
+
+  it('leaves a spine on a phone at least 70 % of its daytime light, in the key light and in the shadow of the shelf above (T-0140)', () => {
+    expect(spineLightFactor(false, true)).toBe(1)
+    expect(spineLightFactor(true, true)).toBeGreaterThanOrEqual(0.7)
+    expect(spineLightFactor(true, true, true)).toBeGreaterThanOrEqual(0.7)
+    // and off a phone, where the viewer light adds to it
+    expect(spineLightFactor(true, false)).toBeGreaterThanOrEqual(0.7)
+    expect(spineLightFactor(true, false, true)).toBeGreaterThanOrEqual(0.7)
+    // the spine texture's gold is chosen for this much light
+    expect(Math.min(spineLightFactor(true, true), spineLightFactor(true, true, true))).toBeGreaterThanOrEqual(EVENING_LIGHT)
+  })
+
+  it('keeps the evening an evening: at most 85 % of the day in the key light, in warmer colours (T-0140)', () => {
+    expect(spineLightFactor(true, true)).toBeLessThanOrEqual(0.85)
+    expect(spineLightFactor(true, false)).toBeLessThanOrEqual(0.85)
+    const day = roomLightColours(false)
+    const night = roomLightColours(true)
+    // warmer: less blue for its red
+    const warmth = (hex: string) => parseInt(hex.slice(5, 7), 16) / parseInt(hex.slice(1, 3), 16)
+    for (const light of ['sky', 'ground', 'ambient', 'key', 'viewer'] as const) expect(warmth(night[light])).toBeLessThan(warmth(day[light]))
+  })
+
+  it('keeps every title and gold band 4.5:1 against the darkest spines in the evening light (T-0140)', () => {
+    const f = Math.min(spineLightFactor(true, true), spineLightFactor(true, true, true))
+    // the spine palette, and the deep red, brown, dark green and navy of her evening screenshot
+    const spines = [...PALETTE, '#7a2e2e', '#8a5a2b', '#2f5d46', '#1d2a44']
+    for (const bg of spines) {
+      const { ink, bands } = spineColours(bg)
+      expect(contrastInLight(ink, bg, f), `ink on ${bg}`).toBeGreaterThanOrEqual(4.5)
+      expect(contrastInLight(bands, bg, f), `bands on ${bg}`).toBeGreaterThanOrEqual(4.5)
+    }
   })
 
   it('lights the lamp only in the evening, only with the corner on, and never on a phone', () => {

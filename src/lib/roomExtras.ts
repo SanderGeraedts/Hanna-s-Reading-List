@@ -19,11 +19,77 @@ export function isNight(now: Date = new Date()): boolean {
 }
 
 /**
- * How much of the room's daytime light is left in the evening: the fill comes
- * right down, the key light keeps most of its strength so the spines still
- * read (D-0045 §3).
+ * How much of the room's daytime light is left in the evening (D-0045 §3, T-0140).
+ * The fill (hemisphere and ambient) is what reaches the lower shelves, and on a
+ * phone it is the only light besides the key light, so it stays well up: the
+ * spines and their titles must read in the evening too. The evening shows in the
+ * warmer colours of every light, the glowing lamp shade and the fairy lights,
+ * more than in the darkness.
  */
-export const roomLight = (night: boolean) => ({ dim: night ? 0.34 : 1, key: night ? 0.62 : 1 })
+export const roomLight = (night: boolean) => ({ dim: night ? 0.82 : 1, key: night ? 0.92 : 1 })
+
+/**
+ * The room's lights, the numbers `Lights` in BookshelfScene uses, here so a test
+ * can add up what a spine gets and the scene cannot drift from it (T-0140).
+ * Intensities are by day; `roomLight` scales them in the evening.
+ */
+export const ROOM_LIGHTS = {
+  hemisphere: { intensity: 1.3, sky: { day: '#ffe8cc', night: '#ffdcb4' }, ground: { day: '#4a2f1e', night: '#8c6234' } },
+  ambient: { intensity: 0.28, color: { day: '#ffdcb4', night: '#ffc98f' } },
+  key: { intensity: 2.4, color: { day: '#ffdcae', night: '#ffc287' } },
+  /** the soft light near the viewer, never on a phone (D-0045 §3) */
+  viewer: { intensity: 1.6, color: { day: '#fff4e6', night: '#ffe8cc' } },
+} as const
+
+/** Where the key light stands, for a bookcase of that height; it shines at the middle of the floor. */
+export const keyLightPosition = (caseHeight: number): [number, number, number] => [0.9, caseHeight + 0.9, 4.2]
+
+/** The colours of the room's lights by day or in the evening. */
+export function roomLightColours(night: boolean) {
+  const t = night ? 'night' : 'day'
+  return {
+    sky: ROOM_LIGHTS.hemisphere.sky[t],
+    ground: ROOM_LIGHTS.hemisphere.ground[t],
+    ambient: ROOM_LIGHTS.ambient.color[t],
+    key: ROOM_LIGHTS.key.color[t],
+    viewer: ROOM_LIGHTS.viewer.color[t],
+  }
+}
+
+/** How bright a light's colour is, the way the renderer sees it (sRGB to linear, then luminance). */
+export function lightLuminance(hex: string): number {
+  const n = parseInt(hex.slice(1), 16)
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    const c = v / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/**
+ * The light on a spine facing the camera (normal straight at the viewer): half
+ * the hemisphere's sky and half its ground, the ambient, and the key light at its
+ * angle unless the shelf board above shadows the spine. Off a phone the viewer
+ * light adds to it (the lamp is left out: it lights its own corner). The size of
+ * the result means nothing on its own; compare evening with day.
+ */
+export function spineLight(o: { night: boolean; lite: boolean; shadowed?: boolean; caseHeight?: number }): number {
+  const { dim, key } = roomLight(o.night)
+  const c = roomLightColours(o.night)
+  const L = ROOM_LIGHTS
+  const [x, y, z] = keyLightPosition(o.caseHeight ?? 2)
+  const facing = z / Math.hypot(x, y, z)
+  let light = L.hemisphere.intensity * dim * 0.5 * (lightLuminance(c.sky) + lightLuminance(c.ground))
+  light += L.ambient.intensity * dim * lightLuminance(c.ambient)
+  if (!o.shadowed) light += L.key.intensity * key * facing * lightLuminance(c.key)
+  if (!o.lite) light += L.viewer.intensity * dim * lightLuminance(c.viewer)
+  return light
+}
+
+/** How much of its daytime light a spine keeps in the evening (T-0140): 1 by day. */
+export function spineLightFactor(night: boolean, lite: boolean, shadowed = false): number {
+  return spineLight({ night, lite, shadowed }) / spineLight({ night: false, lite, shadowed })
+}
 
 /**
  * Whether the floor lamp lights its corner. Only in the evening, only with the

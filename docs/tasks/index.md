@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-- [T-0140 Make the spines readable in the evening room, and keep it cosy](T-0140-readable-evening-shelf.md) (small): In the room's evening look (Day & night, 19:00–07:00) the dark spines, their titles and the books on the lower shelves are lifted by the evening light itself, so every title reads on her phone while the room stays clearly dimmer and warmer than by day; checked by a test on the evening light and by measured screenshots at phone size.
+None.
 
 ## Doing
 
@@ -62,6 +62,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 - [T-0131 Let a challenge run until the goal is reached instead of for one year](T-0131-challenges-until-the-goal.md) (small): For <year> or Until I reach the goal in the new-challenge form; the Pile challenge runs until the goal; the 📖 button steps aside while a form is open.
 - [T-0132 Show every series as covers on a Series page, and open the next unread book from Read the series](T-0132-series-page.md): A Series tab with covers in order (read in colour, unread greyed), sortable; Read the series opens a series' next unread book.
 - [T-0133 Make the 20:00 reminder talk about her books, and open the book it names](T-0133-personal-reminder.md): The reading reminder picks the strongest personal message (a book nearly done, a streak in danger, the next book of a series, else the friendly text) and tapping it opens that book's panel with the page slider.
+- [T-0140 Make the spines readable in the evening room, and keep it cosy](T-0140-readable-evening-shelf.md) (small): In the room's evening look (Day & night, 19:00–07:00) the dark spines, their titles and the books on the lower shelves are lifted by the evening light itself, so every title reads on her phone while the room stays clearly dimmer and warmer than by day; checked by a test on the evening light and by measured screenshots at phone size.
 
 ## Done
 

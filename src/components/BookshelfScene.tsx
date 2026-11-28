@@ -45,7 +45,7 @@ import { sleepReadIds } from '#/lib/sleepSeries'
 import type { InspectTarget } from './BookMesh'
 import { FLOOR_TILE_METRES, WALLPAPER_REPEAT_M, floorTexture, wallTexture, woodTexture } from './textures'
 import { DEFAULT_ROOM, shownDecor } from '#/lib/room'
-import { isNight, plantStage, roomLight, seasonOf } from '#/lib/roomExtras'
+import { ROOM_LIGHTS, isNight, keyLightPosition, plantStage, roomLight, roomLightColours, seasonOf } from '#/lib/roomExtras'
 import { RoomExtras } from './RoomExtras'
 import type { Room as RoomChoice, Wallpaper, Wood } from '#/lib/room'
 
@@ -918,12 +918,14 @@ function Lights({
   caseWidth: number
   cameraBase: THREE.Vector3
   lite: boolean
-  /** Day & night (D-0045 §3): in the evening the room comes down to a warm dim, and the
-      fairy lights and the lamp shade stand out. The spines must still read, so the key
-      light keeps most of its strength and only the fill comes right down. */
+  /** Day & night (D-0045 §3): in the evening the room turns warmer and a little dimmer,
+      and the fairy lights and the lamp shade stand out. The spines must still read, on
+      the lower shelves too, so the fill stays well up and its ground light is lighter
+      (T-0140). The numbers live in roomExtras, where a test adds them up. */
   night: boolean
 }) {
   const { dim, key } = roomLight(night)
+  const colours = roomLightColours(night)
   const keyLight = useRef<THREE.DirectionalLight>(null)
   // the shadow frustum follows the bookcase height; three.js needs telling when it changes
   useEffect(() => {
@@ -931,13 +933,13 @@ function Lights({
   }, [caseHeight])
   return (
     <>
-      <hemisphereLight args={['#ffe8cc', '#4a2f1e', 1.3 * dim]} />
-      <ambientLight intensity={0.28 * dim} color={night ? '#ffc98f' : '#ffdcb4'} />
+      <hemisphereLight args={[colours.sky, colours.ground, ROOM_LIGHTS.hemisphere.intensity * dim]} />
+      <ambientLight intensity={ROOM_LIGHTS.ambient.intensity * dim} color={colours.ambient} />
       <directionalLight
         ref={keyLight}
-        position={[0.9, caseHeight + 0.9, 4.2]}
-        intensity={2.4 * key}
-        color={night ? '#ffc287' : '#ffdcae'}
+        position={keyLightPosition(caseHeight)}
+        intensity={ROOM_LIGHTS.key.intensity * key}
+        color={colours.key}
         castShadow
         shadow-mapSize={lite ? [1024, 1024] : [2048, 2048]}
         // Bias is a fraction of the shadow camera's depth range, so keep that range
@@ -967,9 +969,9 @@ function Lights({
           {/* soft light near the viewer so an inspected book is well lit */}
           <pointLight
             position={[cameraBase.x - 0.4, cameraBase.y + 0.5, cameraBase.z - 0.2]}
-            intensity={1.6 * dim}
+            intensity={ROOM_LIGHTS.viewer.intensity * dim}
             distance={4}
-            color="#fff4e6"
+            color={colours.viewer}
           />
         </>
       )}
