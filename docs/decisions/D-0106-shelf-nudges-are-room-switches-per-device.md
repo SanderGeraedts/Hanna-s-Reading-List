@@ -60,9 +60,23 @@ D-0085). Nothing about them reaches the account or the server at Sander's home.
    few books concerned.
 
 6. **The spot** is scenery, as the cosy extras are (D-0045 §7): it never moves a book off the
-   shelf's layout, never takes a shelf from a decoration, never changes the case's size or the
-   camera, is not drawn behind another page, and is still on a phone. Where it stands and what it
-   shows is the UX designer's proposal, **confirmed by Hanna before it is built**.
+   shelf's layout, never takes a shelf from a decoration, never changes the case's size, is not
+   drawn behind another page, and is still on a phone. Where it stands and what it shows is the
+   UX designer's proposal, **confirmed by Hanna before it is built**. Hanna chose (28 November
+   2026) the *Now-reading stack*: up to 4 of her books on Reading lying flat on top of the
+   bookcase, nearest the end on top, with its own switch.
+
+   **The camera, with one exception.** The spot never changes the camera, except that while the
+   stack shows, the camera may leave room above the crown so the header doesn't cover it (the
+   shelf starts a little lower). The limits:
+   - only while the stack shows: with *Now-reading stack* off, or with nothing on Reading but
+     sleep reads, the view is exactly as without this feature;
+   - the offset is at most the height of the stack (4 books lying flat), and is a vertical shift
+     only;
+   - nothing else about the camera changes: not its angle, zoom, field of view, the way it frames
+     the case's width, or how the shelf scrolls and pans.
+
+   This was Hanna's choice: she saw the proposal with the shelf starting lower and said yes.
 
 7. **The phone budget is D-0045's, shared:** measured with `pnpm run measure:shelf` at
    390 × 844 with 150 and 400 books, all three nudges on against all three off: at most +10 draw
@@ -91,3 +105,5 @@ Keeping transparency to the affected books avoids the cost of sorting the whole 
 - No new lights, textures or per-book draws for the glow; measure before and after and write
   both numbers in the task.
 - Don't put these in the decorations list, and don't let them reach the account or the server.
+- The stack's camera offset lives in one place, is zero whenever the stack doesn't show, and is
+  covered by a test; don't use it for anything else.

@@ -29,9 +29,9 @@ of the 🎨 room panel, kept on the device like the other room settings, so a la
 (a darts look that swaps bookmarks and medals and turns on by itself during darts tournaments)
 can join beside them. Darts is **not** part of this task.
 
-The three can be delivered separately: glow and series gaps don't wait on Hanna's answer about
-the spot. If the spot's approval is slow, the developer may ship glow + gaps + all three switches'
-data first and the spot in a second pull request under this same task.
+Hanna approved the spot (the *Now-reading stack*, see *Design*) on 28 November 2026, so the
+developer builds **all three nudges and their switches in one pull request** (to save build
+minutes): no split, one push when it is ready for CI.
 
 # Done when
 
@@ -44,7 +44,10 @@ data first and the spot in a second pull request under this same task.
        search match (`MATCH_GLOW`);
      - a sleep read on Reading does not glow, is not in the spot, and its series shows no gaps;
      - in a series with book 2 on Reading, books 3 and 4 (never read) are gaps, book 1 (read) and
-       book 2 are not; a standalone is never a gap; a series with nothing on Reading has no gaps.
+       book 2 are not; a standalone is never a gap; a series with nothing on Reading has no gaps;
+     - the stack holds at most 4 books, nearest the end first, and no sleep reads;
+   - the camera's stack offset (D-0106 §6) is 0 when the stack is off or holds no books, and when
+     it shows is above 0 and at most the stack's height.
 2. `pnpm run measure:shelf` at 390 × 844 with 150 and 400 books, all three nudges on against all
    three off, stays within D-0106 §7 (at most +10 draw calls, +0.5 MB geometry, picture bytes
    within 5 %, no extra light on a phone, 0 draw calls behind the Dashboard). Both runs' numbers
@@ -84,9 +87,10 @@ data first and the spot in a second pull request under this same task.
   (`src/components/RoomPanel.tsx`, key `hannas-reading-list:room`). If any part turns out to need
   `src/server/shelf.ts`, `src/lib/shelfMerge.ts` or `deploy/nas/`, **stop and report to the
   architect**: that is Sander's.
-- **Question for Hanna (after design, before the spot is built):** the UX designer writes the
-  spot's proposal in *Design* with a picture (screenshot or sketch) and the orchestrator shows it
-  to Hanna in plain words. Her answer goes in *Log*. Only the spot waits on it.
+- **Hanna's answer on the spot:** yes to the *Now-reading stack* (28 November 2026, *Log*). The
+  room it needs above the case is allowed by D-0106 §6, within its limits: only while the stack
+  shows, a vertical offset of at most the stack's height, nothing else about the camera changes.
+- **One pull request** for the whole task: glow, gaps, stack and the three switches.
 - **Code to read:** `src/lib/room.ts` (Room, `cleanRoom`, `ROOM_EXTRAS`),
   `src/components/RoomPanel.tsx`, `src/components/BookshelfScene.tsx`,
   `src/components/BookMesh.tsx` (`bookLight`, `MATCH_GLOW`, the paperclip `Bookmark`, the merged
@@ -148,7 +152,7 @@ A later *Looks* group goes after this one, as its own group.
 - Search on: a matching gap turns solid and glows like any match.
 - Off: solid at once.
 
-## Now-reading stack (waits on Hanna's yes)
+## Now-reading stack (Hanna said yes, 28 November 2026)
 
 - **Where:** lying on top of the bookcase, on the crown, left of the middle. It is the first
   thing seen when the shelf opens, on an upright phone and on a computer.
@@ -165,9 +169,8 @@ A later *Looks* group goes after this one, as its own group.
 - **Off:** the stack goes, and the view is as now.
 - **Needs room above the case.** Today the header covers the space above the crown on a phone
   and on a computer, so the camera must leave one stack's height (about 4 books lying flat) above
-  the crown while the stack shows: the shelf starts that much lower. D-0106 §6 says the spot
-  "never changes the camera", so this is **for the architect** to allow (a small, recorded
-  exception) before the stack is built. The other places don't work on an upright phone: beside
+  the crown while the stack shows: the shelf starts that much lower. D-0106 §6 allows exactly this
+  (architect, 28 November 2026, Hanna's choice). The other places don't work on an upright phone: beside
   the case is off screen, and the floor in front is under the bottom bar and the 📖 button.
 
 # Test
@@ -178,3 +181,4 @@ Written by the tester.
 
 - 2026-11-28 architect: task written from backlog item 7; D-0106 recorded (switches as Room fields per device under a *Shelf nudges* heading, sleep reads never count, shared D-0045 phone budget, room looks join later); nothing needs Sander; the spot waits on Hanna's yes to the UX design, glow and gaps don't; size full.
 - 2026-11-28 ux-designer: designed (panel words, glow, gaps, now-reading stack on top of the bookcase with picture); the stack needs the architect to allow a little room above the case (D-0106 §6) and Hanna's yes.
+- 2026-11-28 architect: Hanna said YES (28 Nov 2026) to the Now-reading stack: up to 4 books on Reading on top of the bookcase, nearest the end on top, its own switch. D-0106 §6 updated (still unmerged) to let the camera leave room above the crown only while the stack shows, at most the stack's height, nothing else about the camera changing; Hanna's choice. All three nudges are built in one pull request; size stays full.
