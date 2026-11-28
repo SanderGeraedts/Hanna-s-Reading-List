@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { PICK_KINDS, addedToday, longLent, pickKind, placeLine, showPick, streakLine, weekDots } from './todayDashboard'
+import { longLent, placeLine, streakLine, weekDots } from './todayDashboard'
 
 const book = (b: Partial<Book> & { id: string }): Book => ({ title: b.id, authors: [], status: 'read', color: '#333', addedAt: 1, ...b }) as Book
 
@@ -32,33 +32,9 @@ describe('the today dashboard (T-0124)', () => {
     expect(longLent(books, '2026-11-27').map((b) => b.id)).toEqual(['long'])
   })
 
-  it('names the books added today, not wishes and not older ones', () => {
-    const now = new Date(2026, 10, 27, 15)
-    const books = [
-      book({ id: 'new', addedAt: new Date(2026, 10, 27, 9).getTime() }),
-      book({ id: 'wish', addedAt: new Date(2026, 10, 27, 9).getTime(), wish: true }),
-      book({ id: 'old', addedAt: new Date(2026, 10, 26, 23).getTime() }),
-    ]
-    expect(addedToday(books, now).map((b) => b.id)).toEqual(['new'])
-  })
-
   it('says where a book is set when it knows', () => {
     expect(placeLine(book({ id: 'a', places: ['Japan', 'Peru'] }))).toBe('Set in Japan')
     expect(placeLine(book({ id: 'b' }))).toBeNull()
     expect(placeLine(book({ id: 'c', places: [''] }))).toBeNull()
-  })
-
-  it('takes turns between the kinds of pick, one a day, and Another steps on', () => {
-    const kinds = ['2026-11-27', '2026-11-28', '2026-11-29'].map((d) => pickKind(d))
-    expect(new Set(kinds).size).toBe(3)
-    const today = pickKind('2026-11-27')
-    expect(pickKind('2026-11-27', 1)).not.toBe(today)
-    expect(pickKind('2026-11-27', PICK_KINDS.length)).toBe(today)
-  })
-
-  it('offers a pick only while she has room for another book', () => {
-    const reading = (n: number) => Array.from({ length: n }, (_, i) => book({ id: `r${i}`, status: 'reading' }))
-    expect(showPick(reading(2))).toBe(true)
-    expect(showPick(reading(3))).toBe(false)
   })
 })

@@ -77,6 +77,10 @@ export interface DashboardLayout {
  * page, bingo and A–Z on the Challenges page.
  */
 export const OFF_DASHBOARD: readonly BlockId[] = [
+  // left the dashboard for good, to make it calmer (T-0141, D-0109)
+  'recent',
+  'pick',
+  'yourworld',
   // folded into Reading today, Today in your world and Pick of the day (T-0124, D-0093)
   'reading',
   'pace',
@@ -105,10 +109,10 @@ const isOff = (id: BlockId) => OFF_DASHBOARD.includes(id)
 export const DEFAULT_LAYOUT: DashboardLayout = {
   sections: {
     // on a phone the two columns take turns: Reading today, Waiting, this month's challenge,
-    // your world, the pick, the fact, On this day, Lent out, Added today (T-0124)
+    // the fact, On this day, Lent out (T-0124; calmer since T-0141, D-0109)
     today: [
-      ['readingtoday', 'challenge', 'pick', 'onthisday', 'recent'],
-      ['waiting', 'yourworld', 'fact', 'lent'],
+      ['readingtoday', 'challenge', 'onthisday'],
+      ['waiting', 'fact', 'lent'],
     ],
     challenges: [[], []],
     stats: [[], []],

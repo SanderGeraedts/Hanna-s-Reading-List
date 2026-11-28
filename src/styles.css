@@ -546,18 +546,6 @@ textarea.input {
     font-size: var(--fs-heading);
     white-space: nowrap;
   }
-  .brand .summary-long {
-    /* still read out in full; only the eye gets the short line (T-0120) */
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .brand .summary-short {
-    display: inline;
-  }
   .brand .muted {
     font-size: var(--fs-tiny);
     white-space: nowrap;
@@ -1654,10 +1642,6 @@ html[data-wallpaper='midnight'] .shelf-none {
   .shelf-filter > span {
     display: inline;
   }
-}
-
-.summary-short {
-  display: none;
 }
 
 /* ---- the phone's page bar (T-0121) ------------------------------------------------------
@@ -8772,39 +8756,6 @@ button.today-item:hover {
   gap: 0.3rem;
   flex: none;
 }
-/* Pick of the day holds one of the suggestion blocks, without a card around the card */
-.pick-embed > .dash-card {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-}
-.pick-embed > .dash-card h2 {
-  font-size: var(--fs-body);
-  color: var(--muted);
-}
-.your-world-lines {
-  list-style: none;
-  margin: 0.25rem 0 0;
-  padding: 0;
-  display: grid;
-  gap: 0.5rem;
-}
-.your-world-lines li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 0.5rem;
-}
-.your-world-lines .link-btn {
-  text-align: left;
-}
-.your-world-shop .small-text {
-  flex-basis: 100%;
-  font-family: var(--serif);
-}
 .challenge-now {
   display: flex;
   align-items: center;
@@ -8812,14 +8763,6 @@ button.today-item:hover {
 }
 .challenge-now p {
   margin: 0.15rem 0 0;
-}
-.hidden-today {
-  margin: var(--space-2) 0 0;
-  color: var(--header-muted);
-}
-.hidden-today .link-btn {
-  color: inherit;
-  text-decoration: underline;
 }
 
 /* ---- monthly challenges, the same everywhere (T-0126, D-0094) ------------------------- */

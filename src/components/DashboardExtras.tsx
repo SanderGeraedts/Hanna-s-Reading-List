@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { loadGoals, saveGoal } from '#/server/shelf'
 import type { Book } from '#/lib/library'
-import { dailyFact, unlockedFacts } from '#/lib/facts'
+import { dailyFact, topicsSeenAll, unlockedFacts } from '#/lib/facts'
 import { formatDuration } from '#/lib/listening'
 import { troubleLine } from '#/lib/trouble'
 import {
@@ -52,7 +52,6 @@ import { goalForecast } from '#/lib/finishEstimate'
 import type { BreakdownKind } from '#/lib/insights'
 import { periodStats } from '#/lib/stats'
 import { amountText } from '#/lib/readingLog'
-import { addedText, recentlyAdded } from '#/lib/recent'
 import type { DayEntry } from '#/lib/readingLog'
 import type { Period } from '#/lib/stats'
 import { Cover, monthName } from './common'
@@ -920,6 +919,8 @@ export function FactCard({ books, seen = 0 }: { books: Book[]; seen?: number }) 
   const [query, setQuery] = useState('')
   const all = useMemo(() => (open ? unlockedFacts(books, new Date(), undefined, undefined, seen) : []), [books, open, seen])
   const count = useMemo(() => unlockedFacts(books, new Date(), undefined, undefined, seen).length, [books, seen])
+  // a topic she has seen every fact of says so; the other topics keep the card going (T-0141)
+  const seenAll = useMemo(() => topicsSeenAll(books, new Date(), undefined, undefined, seen), [books, seen])
   const q = query.trim().toLowerCase()
   const shown = q ? all.filter((f) => f.toLowerCase().includes(q)) : all
   return (
@@ -930,6 +931,11 @@ export function FactCard({ books, seen = 0 }: { books: Book[]; seen?: number }) 
       <p className="muted small-text">
         {today ? 'A new fact comes with your next reading day.' : 'Read today for a new fact.'}
       </p>
+      {seenAll.map((label) => (
+        <p key={label} className="muted small-text fact-seen-all">
+          You’ve seen every {label} fact!
+        </p>
+      ))}
       {count > 1 && (
         <button type="button" className="link-btn small-text" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'Hide my facts' : `All my facts (${count})`}
@@ -1055,30 +1061,3 @@ export function LentCard({ books, onShowBook }: Props) {
   )
 }
 
-// ---- newly added (#132) ---------------------------------------------------------------
-
-/** The covers of the last ten books added to the shelf, newest first; a tap opens one. */
-export function RecentCard({ books, onShowBook }: Props) {
-  const recent = recentlyAdded(books)
-  return (
-    <section className="dash-card" aria-labelledby="recent-title">
-      <h2 id="recent-title">Newly added</h2>
-      {recent.length === 0 ? (
-        <p className="muted small-text">Books you add show up here.</p>
-      ) : (
-        <ul className="recent-covers">
-          {recent.map((b) => {
-            const label = `${b.title}, ${addedText(b.addedAt)}`
-            return (
-              <li key={b.id}>
-                <button className="cover-btn" title={label} aria-label={label} onClick={() => onShowBook(b.id)}>
-                  <Cover book={b} small />
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </section>
-  )
-}

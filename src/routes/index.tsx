@@ -15,7 +15,7 @@ import { joinSeries, markSleepSeries, notInSeries, seriesQuestions, sleepSeriesK
 import type { Face } from '#/components/BookPanel'
 import { nearestTurn } from '#/components/BookMesh'
 import type { InspectTarget } from '#/components/BookMesh'
-import { SORT_LABELS, STATUS_LABELS, inStatusOrder, statusPatch, useLibrary } from '#/lib/library'
+import { SORT_LABELS, inStatusOrder, statusPatch, useLibrary } from '#/lib/library'
 import { progressPatch } from '#/lib/readingLog'
 import type { SortKey, SyncStatus } from '#/lib/library'
 import { useSession } from '#/lib/session'
@@ -52,7 +52,9 @@ import { canKeepApp, keepAppOnThisDevice } from '#/lib/offline'
 import { troubleFromSync, troubleSentence } from '#/lib/trouble'
 import { askText, keepWishEvent, keptWishes, wishToAsk } from '#/lib/wishFulfilled'
 import { useShelfPet } from '#/components/creatures/useShelfPet'
-import { requestBookshop } from '#/components/bookshop/BookshopCard'
+import { PageTabs, VIEWS, openBookshop } from '#/components/PageTabs'
+import type { View } from '#/components/PageTabs'
+import { shelfLine } from '#/lib/shelfHeader'
 import { MissingDetails } from '#/components/MissingDetails'
 import { SeriesPage } from '#/components/SeriesPage'
 import { MissingWalk, openForWalk } from '#/components/MissingWalk'
@@ -498,10 +500,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     return () => window.removeEventListener('keydown', onKey)
   }, [selectedId, select])
 
-  const counts = books.reduce<Record<string, number>>((acc, b) => {
-    acc[b.status] = (acc[b.status] ?? 0) + 1
-    return acc
-  }, {})
+  // the line under the title: the Wishlist bookcase's own words, else only a filter or an empty shelf (D-0109)
+  const headerLine =
+    shelfView.bookcase === 'wish'
+      ? wishes.length
+        ? // "3 books · €41.48", and the month's well-done when there is one (D-0086)
+          [wishCountText(wishes), boughtText(boughtThisMonth(allBooks))].filter(Boolean).join(' · ')
+        : boughtText(boughtThisMonth(allBooks)) || 'Nothing on your wishlist yet'
+      : shelfLine(books.length, shown.length, summary)
 
   // make a wish (version 2): she wishes for a length, genre or language, and the star grants three books
   const [wishing, setWishing] = useState(false)
@@ -564,35 +570,11 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             )}
             <h1>Hanna's Reading List</h1>
           </div>
-          <p className="muted">
-            {/* the Wishlist bookcase counts in its own words: books and what they would cost (D-0074 §4) */}
-            {shelfView.bookcase === 'wish'
-              ? wishes.length
-                ? // "3 books · €41.48", and the month's well-done when there is one (D-0086)
-                  [wishCountText(wishes), boughtText(boughtThisMonth(allBooks))].filter(Boolean).join(' · ')
-                : boughtText(boughtThisMonth(allBooks)) || 'Nothing on your wishlist yet'
-              : books.length === 0
-              ? 'An empty shelf, waiting for stories'
-              : summary.length
-                ? `${shown.length} of ${books.length} books · ${summary.join(' · ')}`
-                : (
-                  <>
-                    <span className="summary-long">
-                      {`${books.length} book${books.length === 1 ? '' : 's'} · ` +
-                        (['reading', 'paused', 'want', 'read', 'dnf'] as const)
-                          .filter((s) => counts[s])
-                          .map((s) => `${counts[s]} ${STATUS_LABELS[s].toLowerCase()}`)
-                          .join(' · ')}
-                    </span>
-                    {/* a phone has room for the three that matter; the long line was cut off mid-word (T-0120) */}
-                    <span className="summary-short" aria-hidden="true">
-                      {[`${books.length} book${books.length === 1 ? '' : 's'}`, ...(['reading', 'read'] as const).filter((s) => counts[s]).map((s) => `${counts[s]} ${STATUS_LABELS[s].toLowerCase()}`)].join(' · ')}
-                    </span>
-                  </>
-                )}
-          </p>
+          {/* the Wishlist bookcase counts in its own words: books and what they would cost (D-0074 §4);
+              the shelf says only what a filter shows, or that it is empty (D-0109) */}
+          {headerLine && <p className="muted">{headerLine}</p>}
           {/* on a phone the brand's children sit in the header's grid: the tabs get a row of their own (#181) */}
-          <PageTabs view={view} onView={showView} />
+          <PageTabs view={view} onView={showView} onBookshop={openBookshop(showView)} />
         </div>
         <div className="toolbar">
           <SearchBox books={books} detectedSeries={seriesMap} onPick={showBook} onMatches={setMatches} />
@@ -817,10 +799,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         <BottomBar
           view={view}
           onView={showView}
-          onBookshop={() => {
-            requestBookshop()
-            showView('dashboard')
-          }}
+          onBookshop={openBookshop(showView)}
         />
       )}
 
@@ -954,20 +933,6 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   )
 }
 
-type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden'
-
-const VIEWS = [
-  { view: 'shelf', icon: '📚', label: 'Bookshelf' },
-  { view: 'dashboard', icon: '📊', label: 'Dashboard' },
-  // every series with its covers (T-0132, D-0100); on a phone in More
-  { view: 'series', icon: '🗂️', label: 'Series' },
-  { view: 'stats', icon: '📈', label: 'Stats' },
-  { view: 'challenges', icon: '🏆', label: 'Challenges' },
-  { view: 'calendar', icon: '📅', label: 'Calendar' },
-  { view: 'creatures', icon: '🐾', label: 'Creatures' },
-  { view: 'garden', icon: '🌱', label: 'Garden' },
-] as const
-
 const FOCUS: ChallengeSection[] = ['goal', 'monthly', 'bingo', 'alphabet']
 
 /** The header's height in CSS px, kept up to date as it changes (search chip, wrapping, rotating the phone). */
@@ -984,28 +949,6 @@ function useHeaderHeight() {
     return () => ro.disconnect()
   }, [el])
   return [setEl, px] as const
-}
-
-/** The pages, always in view as tabs: one tap to switch. On a phone just the icons. */
-function PageTabs({ view, onView }: { view: View; onView: (view: View) => void }) {
-  return (
-    <nav className="page-tabs" aria-label="Pages">
-      {VIEWS.map((v) => (
-        <button
-          key={v.view}
-          type="button"
-          className={v.view === view ? 'page-tab active' : 'page-tab'}
-          aria-current={v.view === view ? 'page' : undefined}
-          aria-label={v.label}
-          title={v.label}
-          onClick={() => onView(v.view)}
-        >
-          <span aria-hidden>{v.icon}</span>
-          <span className="page-tab-label">{v.label}</span>
-        </button>
-      ))}
-    </nav>
-  )
 }
 
 /**

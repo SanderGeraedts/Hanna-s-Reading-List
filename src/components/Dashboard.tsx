@@ -9,7 +9,6 @@ import {
   FactCard,
   OnThisDayCard,
   PileCard,
-  RecentCard,
   SeriesCard,
   dayStory,
 } from './DashboardExtras'
@@ -60,9 +59,8 @@ import { ReadingTodayCard } from './ReadingTodayCard'
 import { ThisMonthChallenges } from './ChallengeCard'
 import { useOwnChallenges } from './OwnChallenges'
 import { isMonthly } from '#/lib/ownChallenges'
-import { YourWorldCard, hasWorldNews, useWorldNews } from './YourWorldCard'
 import { BookshopHost } from './bookshop/BookshopCard'
-import { addedToday, longLent, pickKind, showPick } from '#/lib/todayDashboard'
+import { longLent } from '#/lib/todayDashboard'
 import { onThisDay } from '#/lib/insights'
 import { useDashboardLayout } from './useDashboardLayout'
 import { useArrangeBarHeight } from './useArrangeBarHeight'
@@ -186,8 +184,6 @@ export function Dashboard({
   const [storyYear, setStoryYear] = useState<number | null>(null)
   const [layout, setLayout] = useDashboardLayout(accountId)
   const [arranging, setArranging] = useState(false)
-  /** quiet blocks she opened from "Hidden today", for this visit */
-  const [openedAnyway, setOpenedAnyway] = useState<BlockId[]>([])
   const arrangeBar = useArrangeBarHeight()
   // the monthly challenge's editor is open (#144)
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -320,7 +316,6 @@ export function Dashboard({
     !trouble
 
   const [ownChallenges] = useOwnChallenges(accountId)
-  const world = useWorldNews(creatures.c, garden.garden, books, creatures.api.choices.log, accountId)
 
   // nothing noted anywhere yet: the Tropes & characters block keeps out of the way
   const noTropes = tropesBlock(books).empty
@@ -364,15 +359,10 @@ export function Dashboard({
         onOpenMap={onOpenMap ?? onOpenStats}
       />
     ),
-    yourworld: (
-      <YourWorldCard
-        news={world}
-        onFeed={creatures.c.pet ? () => void creatures.feed() : undefined}
-        onOpenCreatures={onOpenCreatures ? () => onOpenCreatures() : undefined}
-        onOpenGarden={onOpenGarden}
-      />
-    ),
-    pick: <PickOfTheDay books={books} accountId={accountId} onShowBook={onShowBook} onUpdate={onUpdate} onAdd={onAdd ?? (() => {})} />,
+    // Today in your world, Pick of the day and Added today left the dashboard (T-0141, D-0109)
+    yourworld: null,
+    pick: null,
+    recent: null,
     // the shop that trades while she is away (D-0084); "Open ›" opens it over the dashboard
     bookshop: (
       <BookshopCard books={books} log={creatures.api.choices.log} record={creatures.api.choices.record} accountId={accountId} />
@@ -408,25 +398,18 @@ export function Dashboard({
     pace: <PaceCard books={books} onShowBook={onShowBook} />,
     authors: <AuthorsCard books={books} />,
     wrapped: <WrappedCard books={books} onShowBook={onShowBook} onPlay={setStoryYear} />,
-    // only what she added today (T-0124)
-    recent: <RecentCard books={addedToday(books)} onShowBook={onShowBook} />,
     alphabet: <AlphabetCard books={books} onShowBook={onShowBook} onUpdate={onUpdate} compact onOpen={open('alphabet')} />,
     bingo: <BingoCard books={books} onUpdate={onUpdate} compact onOpen={open('bingo')} onShowBook={onShowBook} />,
   }
 
-  /** a block with nothing to say today (T-0124): it hides, and "Hidden today" names it */
+  /** a block with nothing to say today (T-0124): it simply hides, and nothing names it (D-0109) */
   const quiet = (id: BlockId) =>
     (id === 'waiting' && nothingWaiting) ||
-    (id === 'yourworld' && !hasWorldNews(world)) ||
-    (id === 'pick' && !showPick(books)) ||
     (id === 'onthisday' && onThisDay(books).length === 0) ||
     (id === 'lent' && longLent(books).length === 0) ||
-    (id === 'recent' && addedToday(books).length === 0) ||
     (id === 'tropes' && noTropes)
-  /** shown: always while arranging, else unless quiet (or she opened it from Hidden today) */
-  const showing = (id: BlockId) => arranging || !quiet(id) || openedAnyway.includes(id)
-  /** the quiet ones she can open anyway, in the dashboard's order (Waiting for you never: nothing waits) */
-  const quietToday = SECTION_IDS.flatMap((s) => layout.sections[s].flat()).filter((id) => id !== 'waiting' && !showing(id))
+  /** shown: always while arranging, else unless quiet */
+  const showing = (id: BlockId) => arranging || !quiet(id)
   const columnsOf = (section: SectionId): BlockId[][] =>
     narrow ? [singleColumn(layout.sections[section])] : layout.sections[section]
   const scroller = () => root.current
@@ -833,20 +816,6 @@ export function Dashboard({
           </section>
         )
       })}
-      {/* the cards with nothing to say today, to open anyway (T-0124) */}
-      {!arranging && quietToday.length > 0 && (
-        <p className="hidden-today small-text">
-          Hidden today:{' '}
-          {quietToday.map((id, i) => (
-            <span key={id}>
-              {i > 0 && ', '}
-              <button type="button" className="link-btn" onClick={() => setOpenedAnyway((o) => [...o, id])}>
-                {BLOCKS[id]}
-              </button>
-            </span>
-          ))}
-        </p>
-      )}
     </div>
   )
 }
@@ -995,37 +964,6 @@ function TopRatedCard({ books, onShowBook, switcher }: Props & { switcher?: Reac
 }
 
 // ---------------------------------------------------------------------------
-
-/**
- * Pick of the day (T-0124, D-0093): What next?, Give it another try and New for you in one card,
- * one kind a day taking turns, with Another for the next kind. Shown while she has room for
- * another book (`showPick`).
- */
-function PickOfTheDay({
-  books,
-  accountId,
-  onShowBook,
-  onUpdate,
-  onAdd,
-}: Props & { accountId: string | null; onUpdate: (id: string, patch: Partial<Book> | ((book: Book) => Partial<Book>)) => void; onAdd: (book: NewBook) => void }) {
-  const [another, setAnother] = useState(0)
-  const kind = pickKind(localDay(), another)
-  return (
-    <section className="dash-card pick-card" aria-labelledby="pick-title">
-      <div className="dash-card-head">
-        <h2 id="pick-title">Pick of the day</h2>
-        <button type="button" className="btn small" onClick={() => setAnother((n) => n + 1)}>
-          Another
-        </button>
-      </div>
-      <div className="pick-embed">
-        {kind === 'next' && <ReadNextCard books={books} onShowBook={onShowBook} />}
-        {kind === 'again' && <AgainCard books={books} onShowBook={onShowBook} onUpdate={onUpdate} />}
-        {kind === 'newforyou' && <NewForYouCard books={books} accountId={accountId} onAdd={onAdd} />}
-      </div>
-    </section>
-  )
-}
 
 function ReadNextCard({ books, onShowBook }: Props) {
   const choices = useMemo(() => readNextChoices(books), [books])

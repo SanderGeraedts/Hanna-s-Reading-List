@@ -2,6 +2,8 @@ import type { Book } from './library'
 import { localDay } from './library'
 import { factCount, readingDays } from './factCount'
 import { GENERAL_FACTS } from './generalFacts'
+import { INTEREST_TOPICS } from './interestFacts'
+import type { FactTopic } from './interestFacts'
 
 /**
  * Book facts for the dashboard (#101). A new one comes with each reading
@@ -647,36 +649,97 @@ export const FACTS: string[] = [
  */
 export const MIX_FROM = '2026-11-20'
 
+/**
+ * From this day on, the general turn takes Hanna's interests in turn too (T-0141): a dog fact,
+ * then clarinet & oboe, darts, music and a general-knowledge fact, round and round, with a book
+ * fact in between as before. A topic she has seen every fact of is skipped, so the others keep
+ * the card going. A day that hadn't come yet when this shipped.
+ */
+export const INTERESTS_FROM = '2026-12-01'
+
 export interface DailyFact {
   fact: string
   /** today is a reading day already, so today's fact is in */
   today: boolean
 }
 
+export interface FactRun {
+  /** the fact of each reading day (and each fact the mark holds), oldest first */
+  facts: string[]
+  /** the topics she has seen every fact of, in order: "book", "general-knowledge", "dog", … */
+  seenAll: string[]
+}
+
 /**
  * The fact each reading day unlocked, oldest first, and then as many more as
  * `atLeast` asks for (D-0079): a mark she has already passed stays passed, even
  * when a reading day goes away. The extra ones carry on the same taking-turns,
- * because any day after `mixFrom` does.
+ * because any day after `mixFrom` does; they count as her interests' days when her
+ * last reading day does.
+ *
+ * Before `interestsFrom` a list that runs out starts over, as it always did. From it on a topic
+ * that has run out is skipped; only when every topic has run out do they start over.
  */
+export function factRun(
+  days: string[],
+  facts = FACTS,
+  general = GENERAL_FACTS,
+  mixFrom = MIX_FROM,
+  atLeast = 0,
+  interests: readonly FactTopic[] = INTEREST_TOPICS,
+  interestsFrom = INTERESTS_FROM,
+): FactRun {
+  const book: FactTopic = { id: 'book', label: 'book', facts }
+  const gen: FactTopic = { id: 'general', label: 'general-knowledge', facts: general }
+  const used = new Map<string, number>()
+  const count = (t: FactTopic) => used.get(t.id) ?? 0
+  const take = (t: FactTopic) => {
+    const i = count(t)
+    used.set(t.id, i + 1)
+    return t.facts[i % t.facts.length]
+  }
+  const left = (t: FactTopic) => count(t) < t.facts.length
+  // the general turn: her interests in order, then a general-knowledge fact
+  const others = [...interests, gen]
+  let turn = 0
+  const nextOther = () => {
+    for (let k = 0; k < others.length; k++) {
+      const t = others[(turn + k) % others.length]
+      if (left(t)) {
+        turn = (turn + k + 1) % others.length
+        return t
+      }
+    }
+    return null
+  }
+  let mixed = 0
+  const next = (day: string) => {
+    if (day < mixFrom || !general.length) return take(book)
+    // from mixFrom on: general first, then book, taking turns
+    const bookTurn = mixed++ % 2 === 1
+    if (day < interestsFrom) return take(bookTurn ? book : gen)
+    const t = bookTurn ? (left(book) ? book : nextOther()) : (nextOther() ?? (left(book) ? book : null))
+    // every topic seen: round again, as before
+    return take(t ?? (bookTurn ? book : gen))
+  }
+  const out = days.map(next)
+  const held = days.length && days.at(-1)! >= interestsFrom ? interestsFrom : mixFrom
+  while (out.length < atLeast) out.push(next(held))
+  const seenAll = [book, gen, ...interests].filter((t) => t.facts.length > 0 && !left(t)).map((t) => t.label)
+  return { facts: out, seenAll }
+}
+
+/** The facts of `factRun`, without which topics have run out. */
 export function unlockedSequence(
   days: string[],
   facts = FACTS,
   general = GENERAL_FACTS,
   mixFrom = MIX_FROM,
   atLeast = 0,
+  interests: readonly FactTopic[] = INTEREST_TOPICS,
+  interestsFrom = INTERESTS_FROM,
 ): string[] {
-  let book = 0
-  let gen = 0
-  let mixed = 0
-  const next = (mixed_in: boolean) => {
-    if (!mixed_in || !general.length) return facts[book++ % facts.length]
-    // from mixFrom on: general first, then book, taking turns
-    return mixed++ % 2 === 0 ? general[gen++ % general.length] : facts[book++ % facts.length]
-  }
-  const out = days.map((day) => next(day >= mixFrom))
-  while (out.length < atLeast) out.push(next(true))
-  return out
+  return factRun(days, facts, general, mixFrom, atLeast, interests, interestsFrom).facts
 }
 
 /** The counting lives in `factCount.ts`, away from the text (D-0080 §3). */
@@ -694,6 +757,22 @@ export function dailyFact(
   const days = readingDays(books, todayKey)
   const seq = unlockedSequence(days, facts, general, MIX_FROM, factCount(days, seen))
   return { fact: seq.at(-1) ?? facts[0], today: days.at(-1) === todayKey }
+}
+
+/**
+ * The topics she has seen every fact of so far (T-0141): "You’ve seen every dog fact!" on the
+ * card. A topic leaves the list again as soon as new facts are added to it.
+ */
+export function topicsSeenAll(
+  books: Book[],
+  now = new Date(),
+  facts = FACTS,
+  general = GENERAL_FACTS,
+  seen = 0,
+  interests: readonly FactTopic[] = INTEREST_TOPICS,
+): string[] {
+  const days = readingDays(books, localDay(now))
+  return factRun(days, facts, general, MIX_FROM, factCount(days, seen), interests).seenAll
 }
 
 /** Every fact unlocked so far, newest first, each once (#145). */

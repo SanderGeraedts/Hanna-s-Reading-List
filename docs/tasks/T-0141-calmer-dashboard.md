@@ -2,13 +2,13 @@
 id: T-0141
 title: "Make the dashboard calmer: drop Hidden today, the counts line and three cards, and give the Bookshop a tab"
 description: "Removes the Hidden today line, the plain counts line under the shelf title, and the Added today, Pick of the day and Today in your world cards (old layouts still load), and adds a Bookshop tab on the computer so the shop keeps a way in."
-status: Open
+status: Doing
 size: small
 depends_on: []
 decisions: [D-0109, D-0093, D-0092, D-0002, G-0019, G-0031]
 raised_on: 2026-11-28
 done_on: ""
-result: []
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/300"]
 ---
 
 # Goal
@@ -62,6 +62,16 @@ choices are recorded in D-0109:
    today, Pick of the day or Today in your world card; at the top, after Garden, a 🪙 Bookshop
    tab that opens the shop. On a phone: no counts line, the same dashboard, and More › Bookshop
    still opens the shop.
+6. *(Added 28 November 2026, Hanna.)* Fact of the day has facts about dogs, clarinet & oboe, darts
+   and music, about 25 each, well-established and short, with no living people named. A test shows
+   each new topic is there with no duplicates (also not against the existing facts), that the facts
+   before the new topics start stay exactly the same, and that a fact never comes round twice while
+   a topic has facts left.
+7. *(Added 28 November 2026, Hanna.)* When she has seen every fact of one topic (book,
+   general-knowledge, dog, clarinet & oboe, darts, music), the card shows “You’ve seen every <topic>
+   fact!” and the other topics keep the card going; the line goes when new facts for that topic are
+   added; when every topic has run out the facts start over as before, with the lines. A test shows
+   it, on the card too.
 
 # Notes
 
@@ -90,3 +100,24 @@ Nothing designed before the build (small). The UX designer reviews after.
 - 2026-11-28 architect: written from Hanna's choices (calmer dashboard); D-0109 recorded,
   building on D-0093. Found that on a computer the Bookshop was reached only through Today in
   your world, so the task adds a Bookshop tab; Creatures and Garden keep their tabs. Size: small.
+- 2026-11-28 developer: added scope from Hanna (28 November 2026, through the coordinator, to save
+  a separate build): facts about her interests in Fact of the day (dogs, clarinet & oboe, darts,
+  music; Done when 6), and a "You’ve seen every <topic> fact!" line when a topic has run out
+  (Done when 7). Built in `src/lib/interestFacts.ts` and `factRun` in `src/lib/facts.ts`: from
+  `INTERESTS_FROM` (1 December 2026, a day still to come, so every fact already given stays the
+  same) the general turn goes dog, clarinet & oboe, darts, music, general-knowledge, with a book
+  fact in between as before; a topic that has run out is skipped; when all have, they start over
+  as before. For the architect: the start day and the turn order are a reversible choice made
+  here; if this merges after 1 December, reading days from then on get the new order.
+- 2026-11-28 developer: built in a draft PR. Dashboard: no Hidden today line; `recent`, `pick` and
+  `yourworld` in `OFF_DASHBOARD` and out of `DEFAULT_LAYOUT`; `YourWorldCard`, `PickOfTheDay`,
+  `RecentCard`, `src/lib/recent.ts`, `addedToday`, `showPick`, `pickKind` and their styles and
+  tests removed. Header: `shelfLine` (`src/lib/shelfHeader.ts`) gives no line with nothing
+  filtered. Page tabs moved to `src/components/PageTabs.tsx` with a 🪙 Bookshop button after
+  Garden; it and More › Bookshop both call `openBookshop(showView)`. Check:
+  `pnpm exec vitest run src/lib/dashboardLayout.test.ts src/components/Dashboard.today.test.tsx`
+  → `Test Files 2 passed (2)`, `Tests 27 passed (27)`; header, tabs and facts
+  (`src/lib/shelfHeader.test.ts src/components/PageTabs.test.tsx src/lib/facts.test.ts
+  src/components/FactCard.seenAll.test.tsx`) → `Test Files 4 passed (4)`, `Tests 31 passed (31)`.
+  `pnpm run build` passes. Remaining: Done when 5 (Hanna on the deploy preview) after the UX
+  review and the tester.

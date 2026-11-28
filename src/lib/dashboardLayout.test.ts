@@ -128,7 +128,7 @@ describe('moving within Favourites (T-0020, D-0028)', async () => {
     './dashboardLayout'
   )
   // a, b, c, d, e: columns [a, c, e] / [b, d]
-  const [a, b, c, d, e] = ['readingtoday', 'challenge', 'pick', 'lent', 'fact'] as BlockId[]
+  const [a, b, c, d, e] = ['readingtoday', 'challenge', 'onthisday', 'lent', 'fact'] as BlockId[]
   const five: DashboardLayout = { ...structuredClone(DEFAULT_LAYOUT), favourites: [a, b, c, d, e] }
 
   it('a drop in column c before row r is list place 2r + c of the others, or the end', () => {
@@ -222,10 +222,10 @@ describe('moving within Favourites (T-0020, D-0028)', async () => {
 })
 
 describe('the Creatures, Garden and Bookshop blocks (T-0029, T-0124)', () => {
-  it('are folded into Today in your world, and a saved layout or star that names them loads without them', () => {
+  it('are off the dashboard (Today in your world, which held them, left too: T-0141), and a saved layout or star that names them loads without them', () => {
     const today = DEFAULT_LAYOUT.sections.today.flat()
     for (const id of ['creatures', 'garden', 'bookshop'] as const) expect(today).not.toContain(id)
-    expect(today).toContain('yourworld')
+    expect(today).not.toContain('yourworld')
     const before = structuredClone(DEFAULT_LAYOUT)
     before.sections.today[1] = ['creatures', ...before.sections.today[1]]
     before.favourites = ['creatures', 'challenge']
@@ -296,10 +296,10 @@ describe('the Wishlist block is gone (D-0074 §6)', () => {
 
   it('leaves a layout that still names it working, with everything else of hers kept', () => {
     const saved = structuredClone(DEFAULT_LAYOUT) as unknown as { sections: Record<string, string[][]>; hidden: string[]; favourites: string[] }
-    saved.sections.today[1] = ['recent', 'wishlist', 'challenge']
+    saved.sections.today[1] = ['onthisday', 'wishlist', 'challenge']
     // hidden means out of its section too, as hideBlock leaves it (T-0080)
     saved.sections.today = saved.sections.today.map((col) => col.filter((id) => id !== 'fact'))
-    saved.sections.today[1] = ['recent', 'wishlist', 'challenge']
+    saved.sections.today[1] = ['onthisday', 'wishlist', 'challenge']
     saved.hidden = ['fact', 'wishlist']
     saved.favourites = ['wishlist', 'lent']
     const loaded = cleanLayout(JSON.parse(JSON.stringify(saved)))
@@ -309,7 +309,7 @@ describe('the Wishlist block is gone (D-0074 §6)', () => {
     expect(loaded.favourites).toEqual(['lent'])
     expect(loaded.hidden).toContain('fact')
     // both still on the dashboard, once each (Today's columns changed in T-0124)
-    expect(loaded.sections.today.flat().filter((id) => ['recent', 'challenge'].includes(id)).sort()).toEqual(['challenge', 'recent'])
+    expect(loaded.sections.today.flat().filter((id) => ['onthisday', 'challenge'].includes(id)).sort()).toEqual(['challenge', 'onthisday'])
   })
 })
 
@@ -317,12 +317,50 @@ describe('a layout saved before the dashboard was about today (T-0121)', () => {
   it('moves what is left in the other sections into Today, same column, so no lone headings remain', () => {
     const saved = structuredClone(DEFAULT_LAYOUT)
     saved.sections.today = [['waiting', 'lent'], ['challenge']]
-    saved.sections.stats = [['myyear'], ['pick', 'pile']]
+    saved.sections.stats = [['myyear'], ['onthisday', 'pile']]
     saved.sections.fun = [['fact', 'badges'], []]
     const l = cleanLayout(JSON.parse(JSON.stringify(saved)))
     for (const s of SECTION_IDS) if (s !== 'today') expect(l.sections[s]).toEqual([[], []])
     const [left, right] = l.sections.today
     expect(left.indexOf('fact')).toBeGreaterThan(left.indexOf('lent'))
-    expect(right.indexOf('pick')).toBeGreaterThan(right.indexOf('challenge'))
+    expect(right.indexOf('onthisday')).toBeGreaterThan(right.indexOf('challenge'))
+  })
+})
+
+describe('a calmer dashboard (T-0141, D-0109)', () => {
+  const GONE = ['recent', 'pick', 'yourworld'] as const
+
+  it('DEFAULT_LAYOUT holds none of Added today, Pick of the day and Today in your world', () => {
+    const all = [...SECTION_IDS.flatMap((s) => DEFAULT_LAYOUT.sections[s].flat()), ...DEFAULT_LAYOUT.hidden, ...DEFAULT_LAYOUT.favourites]
+    for (const id of GONE) {
+      expect(all).not.toContain(id)
+      expect(OFF_DASHBOARD).toContain(id)
+    }
+  })
+
+  it('a saved layout with recent, pick and yourworld in its sections, hidden and favourites loads without them, every other block where it was', () => {
+    const saved = {
+      sections: {
+        today: [
+          ['readingtoday', 'recent', 'challenge', 'pick', 'onthisday'],
+          ['waiting', 'yourworld', 'fact'],
+        ],
+        challenges: [[], []],
+        stats: [[], []],
+        fun: [[], []],
+      },
+      hidden: ['lent', 'recent'],
+      folded: [],
+      favourites: ['pick', 'fact', 'yourworld', 'challenge'],
+    }
+    const loaded = cleanLayout(JSON.parse(JSON.stringify(saved)))
+    const everywhere = [...everyBlock(loaded), ...loaded.favourites]
+    for (const id of GONE) expect(everywhere).not.toContain(id)
+    expect(loaded.sections.today).toEqual([
+      ['readingtoday', 'challenge', 'onthisday'],
+      ['waiting', 'fact'],
+    ])
+    expect(loaded.hidden).toEqual(['lent'])
+    expect(loaded.favourites).toEqual(['fact', 'challenge'])
   })
 })

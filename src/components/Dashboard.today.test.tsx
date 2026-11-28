@@ -28,7 +28,7 @@ const { Dashboard } = await import('./Dashboard')
 
 /**
  * The today dashboard (T-0124, D-0093): one Reading today card with the week, the streak and
- * quick steps; cards with nothing to say today hide, and "Hidden today" opens them anyway.
+ * quick steps; cards with nothing to say today simply hide (D-0109).
  */
 
 const reading = {
@@ -66,24 +66,29 @@ describe('the today dashboard', () => {
     expect(id).toBe('babel')
     expect(patch(reading).progress).toBeCloseTo(0.22, 5)
     // the old blocks are gone
-    // (What next? can appear inside Pick of the day, as one of its turns)
     for (const name of ['Currently reading', 'Finish by', 'This week', 'Creatures', 'Garden', 'Bookshop'])
       expect(screen.queryByRole('region', { name })).toBeNull()
   })
 
-  it('hides the cards with nothing to say today, and Hidden today opens one anyway', () => {
+  it('hides the cards with nothing to say today without a Hidden today line; in arrange mode they show (T-0141)', () => {
     render(<Dashboard books={[reading]} onShowBook={() => {}} accountId={null} onUpdate={() => {}} />)
-    const hidden = document.querySelector('.hidden-today')!
-    expect(hidden.textContent).toMatch(/Hidden today:/)
-    expect(hidden.textContent).toContain('Lent out')
-    expect(hidden.textContent).toContain('Added today')
+    expect(screen.queryByText(/Hidden today/)).toBeNull()
+    expect(document.body.textContent).not.toMatch(/Hidden today/)
+    // nothing lent, no On this day: both quiet, so not on the page
     expect(screen.queryByRole('region', { name: 'Lent out' })).toBeNull()
-    fireEvent.click(within(hidden as HTMLElement).getByRole('button', { name: 'Lent out' }))
+    expect(screen.queryByRole('region', { name: 'On this day' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Arrange' }))
     expect(screen.getByRole('region', { name: 'Lent out' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'On this day' })).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Hidden today/)
   })
 
-  it('shows Pick of the day while there is room for another book', () => {
-    render(<Dashboard books={[reading]} onShowBook={() => {}} accountId={null} onUpdate={() => {}} />)
-    expect(screen.getByRole('region', { name: 'Pick of the day' })).toBeTruthy()
+  it('has no Added today, Pick of the day or Today in your world card, also in arrange mode (T-0141)', () => {
+    const today = { ...reading, id: 'new', status: 'want', addedAt: new Date('2026-11-27T09:00:00').getTime() } as Book
+    render(<Dashboard books={[reading, today]} onShowBook={() => {}} accountId={null} onUpdate={() => {}} />)
+    const gone = ['Added today', 'Newly added', 'Pick of the day', 'Today in your world']
+    for (const name of gone) expect(screen.queryByRole('region', { name })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Arrange' }))
+    for (const name of gone) expect(screen.queryByRole('region', { name })).toBeNull()
   })
 })

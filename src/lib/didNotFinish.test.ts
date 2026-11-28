@@ -210,9 +210,9 @@ describe('Give it another try (#187)', () => {
     expect(stoppedAtText(book('a'))).toBeNull()
   })
 
-  it('is one of the turns of Pick of the day now, not a block of its own (T-0124)', () => {
+  it('is not a block of its own on the dashboard (T-0124; Pick of the day, which held it, left in T-0141)', () => {
     expect(SECTION_IDS.flatMap((s) => DEFAULT_LAYOUT.sections[s].flat())).not.toContain('again')
-    expect(DEFAULT_LAYOUT.sections.today.flat()).toContain('pick')
+    expect(DEFAULT_LAYOUT.sections.today.flat()).not.toContain('pick')
     const saved = structuredClone(DEFAULT_LAYOUT)
     saved.sections.today[0] = [...saved.sections.today[0], 'again']
     expect(cleanLayout(saved).sections.today.flat()).not.toContain('again')

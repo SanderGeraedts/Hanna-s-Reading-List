@@ -71,8 +71,8 @@ export function useBookshopRequest(show: () => void) {
 }
 
 /**
- * The shop over the dashboard (T-0124): always there, out of sight, so More › Bookshop and the
- * bookshop line in Today in your world open it whether or not a bookshop card is on screen.
+ * The shop over the dashboard (T-0124): always there, out of sight, so More › Bookshop on a phone and
+ * the 🪙 Bookshop tab on a computer (T-0141) open it whether or not a bookshop card is on screen.
  */
 export function BookshopHost({ books, log, record, accountId = null }: BookshopCardProps) {
   const { shop, away, seen } = useBookshop(books, log, accountId)
