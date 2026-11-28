@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-None.
+- [T-0134 Make finishing a book a moment: a party, then the rating, then the next book of the series, with extra coins for a rescued book](T-0134-finishing-a-book.md): A finish she can rate gets a short party that asks nothing (bigger for the last book of a series), then the rating question, then Next: Book N from the read-next rules; finishing a book she had left lying 7+ days while a newer one was started earns 40 extra bookshop coins.
 
 ## Doing
 

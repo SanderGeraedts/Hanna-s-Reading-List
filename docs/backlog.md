@@ -34,36 +34,80 @@ How to use it:
 
 Everything Hanna agreed on 22 November 2026 has been taken off it and built. On
 28 November 2026 she agreed the ideas below in a feature chat ("reasons to read every day
-and finish books and series"); she has **not yet said to start building them**. Suggested
-order: one task per item, in this order. The first, a reminder that talks about her books,
-became **T-0133** on 28 November 2026. None needs Sander as far as the team can tell:
-everything is worked out from her books, like the shop and the eggs. If one turns out to
-need a change in `deploy/nas/` or to how the shelf is saved, tell Hanna before building it.
+and finish books and series"), and later that day a second round of them. The first, a
+reminder that talks about her books, became **T-0133**. The next three — next in the series,
+the rescued-book shop bonus and the finishing party — became **T-0134** on 28 November 2026,
+built together because they all happen at the moment a book is finished (D-0102). None of the
+rest needs Sander as far as the team can tell: everything is worked out from her books, like
+the shop and the eggs (for the treats, see the note under item 5). If one turns out to need a
+change in `deploy/nas/` or to how the shelf is saved, tell Hanna before building it.
 
 **Sleep reads never count** for any of these (Hanna, 28 November 2026, said twice): not
-for the rescued-book bonus, not as the "newest book", and not for series eggs.
+for the rescued-book bonus, not as the "newest book", not for series eggs, not for the
+finishing party, the week's look-back or the treats.
 
-1. **Next in the series.** Marking a series book *Read* offers "Next: *Book N*" with
-   *Start reading*, or *Add to wishlist* when the next book isn't on the shelf. Nothing for
-   the last book or a standalone. Uses the read-next rules (never book 3 before book 2).
-2. **Rescued-book shop bonus.** Finishing a book she started before her newest one, which
-   then went at least 7 days without reading, gives extra coins in the bookshop. Only coins:
-   nothing on the shelf. Sleep reads excluded (see above). No warning when starting a book.
-3. **Stepping-stone path in the garden.** One stone per reading day, in the colour of the
+**Suggested grouping, to save build minutes** (one task and one pull request per group,
+pushed once when done; a group may still become more than one task file):
+
+- **(a) Finishing a book** — next in the series, rescued-book bonus, finishing party: **T-0134**.
+- **(b) The garden path** — item 1.
+- **(c) Bookshop orders and series eggs** — items 2 and 3, and the series egg hatching in the
+  finishing party once eggs exist.
+- **(d) Your week and welcome back** — items 4 and 6: both are what the dashboard says about
+  her recent days.
+- **(e) Shelf nudges** — item 7.
+- **(f) Real-life treats** — item 5.
+
+1. **Stepping-stone path in the garden.** One stone per reading day, in the colour of the
    book read, winding through that year's garden; one path per year, old years keep theirs.
    A missed day is grass, nothing wilts. Gold stone on a day a book was finished (tap shows
    the book), a lantern on the day a series was finished, a bench for every 7 days in a row.
-   On the flat phone garden and the 3D computer garden.
-4. **Customer orders in the bookshop.** One order at a time, for a book she's reading or
+   On the flat phone garden and the 3D computer garden. The finishing party (T-0134) then
+   names the gold stone in its line of what a finish earned.
+2. **Customer orders in the bookshop.** One order at a time, for a book she's reading or
    the next in a series, only one she can realistically finish within a week at her pace
    (`finishEstimate`). Her shelf pet brings the order note and cheers when it's filled.
    Soft deadline: a bigger tip within a week; after that the customer still waits and tips
-   normally. A new customer comes the day after an order is filled.
-5. **Series eggs.** Starting book 1 of a series (2+ books) **from now on** gives a special
+   normally. A new customer comes the day after an order is filled. The finishing party
+   names an order filled.
+3. **Series eggs.** Starting book 1 of a series (2+ books) **from now on** gives a special
    egg (series she's already in don't get one). It wobbles more with each book finished and
    hatches when every book of the series that is out has been read; the creature matches
    the series' genre. Every series finished after that gives all her series creatures a
-   small growth step.
+   small growth step. The egg hatches inside the bigger party for the last book of a series
+   (T-0134), and its wobble is named in the party's line.
+4. **Your week.** On Sunday the dashboard shows a look-back on her week: the week's stones
+   (once the garden path exists), pages, books finished, and what the creatures and the shop
+   did. It ends with **one** small, quiet goal for next week, based on that week (no penalty
+   if she misses it, and no separate page). A **Share my week** button makes a picture, like
+   the year wrap-up's share image (`src/lib/shareImage.ts`).
+5. **Real-life treats.** A "Treat yourself" part:
+   - Every **N** finished books (Hanna sets N; sleep reads and re-reads don't count) unlocks a
+     book from her wishlist to buy.
+   - Her own treats, in her own words ("spa day"), attached to finishing a series (any, or a
+     specific one), a streak length, a specific book, a challenge or the year goal.
+   - Saved **as part of her own challenges** (`src/lib/ownChallenges.ts`).
+
+   *Does this need Sander? The team checked on 28 November 2026: no, as long as it is built
+   like D-0066, D-0094 and D-0099.* Her own challenges are saved by the server through
+   `cleanChallenges` in `src/lib/ownChallenges.ts`, which keeps only the fields it knows. A
+   treat therefore needs new optional fields read there, the way "a book a month" and "until
+   I reach the goal" were added without Sander. `src/server/shelf.ts`, `shelfMerge.ts` and the
+   server at Sander's home don't change, and challenges are saved separately from the shelf, so
+   her books are not at risk. Watch-outs for the task: every new field optional and left out
+   by default (an old challenge stays byte-for-byte the same), a test that a challenge saved
+   before treats survives `cleanChallenges` unchanged, and treats count towards
+   `MAX_CHALLENGES` if each is its own entry. If the design ever needs `src/server/shelf.ts`
+   or a new place on the server to keep treats, it becomes a `needs-sander` draft and Hanna is
+   told before building.
+6. **Welcome back.** After one missed day her shelf pet waves with a short "nice to see you".
+   After 3 or more days: a full, warm welcome, with no guilt and no broken-streak talk, that
+   suggests the easiest way back (the book nearest its end, or a short one).
+7. **Shelf nudges**, each with its own on/off switch:
+   - a glow on books being read, stronger nearer the end;
+   - series gaps: the unread books of a series she is reading are slightly see-through;
+   - a "currently reading" spot in the room; where it goes is proposed by the UX designer, and
+     Hanna sees it before it is built.
 
 Not doing (she decided): a "previously on…" recap of a series, a warning when starting a
 new book, extra reminder times, a series display table in the shop, a "finish this series"
