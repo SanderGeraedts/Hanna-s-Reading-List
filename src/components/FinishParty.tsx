@@ -285,7 +285,19 @@ export function FinishParty({ books, log, challenges = [], onDashboard, selected
           <div className="party-text">
             <p className="party-heading">{partyHeading(party.book, party.series)}</p>
             <p className="party-title">{party.series ? cut(party.series.name) : party.book.title}</p>
-            {line && <p className="party-line small-text">{line}</p>}
+            {line && (
+              <p className="party-line small-text">
+                {/* each part stays whole on one line; the line wraps between parts (T-0134 review) */}
+                {party.parts.map((part, i) => (
+                  <span key={part.key}>
+                    {i > 0 && ' · '}
+                    <span className="party-part">
+                      {part.icon} {part.text}
+                    </span>
+                  </span>
+                ))}
+              </p>
+            )}
           </div>
         </div>
       )}

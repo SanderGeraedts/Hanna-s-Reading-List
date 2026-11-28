@@ -12,18 +12,24 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 /** "3 March 2027" */
 export const longDate = (day: string) => `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`
 
-/** The words of an offer, without its buttons. */
-export function offerText(offer: NextOffer): string {
+/** The words of an offer in two parts: the part with the title (which may be cut) and what follows it (never cut). */
+export function offerParts(offer: NextOffer): { title: string; after: string } {
   switch (offer.kind) {
     case 'start':
-      return `Next: ${offer.book.title}`
+      return { title: `Next: ${offer.book.title}`, after: '' }
     case 'wish':
-      return `Next: Book ${offer.index}`
+      return { title: `Next: Book ${offer.index}`, after: '' }
     case 'wished':
-      return `Next: ${offer.book.title || `Book ${offer.index}`} · on your wishlist`
+      return { title: `Next: ${offer.book.title || `Book ${offer.index}`}`, after: ' · on your wishlist' }
     case 'later':
-      return `${offer.index !== undefined ? `Book ${offer.index}` : offer.book.title} comes out ${longDate(offer.date)}`
+      return { title: offer.index !== undefined ? `Book ${offer.index}` : offer.book.title, after: ` comes out ${longDate(offer.date)}` }
   }
+}
+
+/** The words of an offer, without its buttons. */
+export function offerText(offer: NextOffer): string {
+  const { title, after } = offerParts(offer)
+  return title + after
 }
 
 export function NextOfferView({
@@ -46,7 +52,11 @@ export function NextOfferView({
   }, [autoFocus])
   return (
     <div className="next-offer">
-      <p className="next-offer-text">{offerText(offer)}</p>
+      {/* only the title is cut with "…": the words after it always show (T-0134 review) */}
+      <p className="next-offer-text">
+        <span className="next-offer-title">{offerParts(offer).title}</span>
+        {offerParts(offer).after && <span className="next-offer-after">{offerParts(offer).after}</span>}
+      </p>
       <div className="chips">
         {offer.kind === 'start' && (
           <>

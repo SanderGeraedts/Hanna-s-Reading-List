@@ -288,3 +288,41 @@ describe('the next-book offer in Waiting for you', () => {
     expect(screen.getByRole('button', { name: 'Add Book 3 of Wheel of Time to your wishlist' })).toBeTruthy()
   })
 })
+
+describe('the UX review’s fixes (T-0134 review after the build)', () => {
+  it('only the title of an offer can be cut: "· on your wishlist" is its own part, outside the title', async () => {
+    const { NextOfferView } = await import('./NextOffer')
+    const wish = wot(3, { title: 'Words of Radiance, a very long title that will not fit', wish: true })
+    render(<NextOfferView offer={{ kind: 'wished', book: wish, index: 3 }} onStart={() => {}} onAddWish={() => {}} onClose={() => {}} />)
+    const title = document.querySelector('.next-offer-title')!
+    const after = document.querySelector('.next-offer-after')!
+    expect(title.textContent).toBe(`Next: ${wish.title}`)
+    expect(after.textContent).toBe(' · on your wishlist')
+    expect(title.contains(after)).toBe(false)
+    cleanup()
+    render(<NextOfferView offer={{ kind: 'later', book: wot(2), index: 2, date: '2027-03-03' }} onStart={() => {}} onAddWish={() => {}} onClose={() => {}} />)
+    expect(document.querySelector('.next-offer-after')!.textContent).toBe(' comes out 3 March 2027')
+  })
+
+  it('each part of the earned line is kept whole', () => {
+    render(<FinishParty books={[readWot(1), wot(2, { status: 'read', readCount: 1, finished: ['2026-12-01'] }), wot(3)]} log={[]} onDashboard selectedId={null} />)
+    const parts = [...document.querySelectorAll('.party-line .party-part')].map((p) => p.textContent)
+    expect(parts[0]).toBe('📚 20 copies in your shop')
+    expect(document.querySelector('.party-line')!.textContent).toBe(parts.join(' · '))
+  })
+
+  it('the card is placed so it stays inside the window: no centring transform, no position that can go negative, at most a third of the height', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync(`${process.cwd()}/src/styles.css`, 'utf8').replace(/\r\n/g, '\n')
+    const block = css.slice(css.indexOf('/* ---- the finishing party (T-0134'), css.indexOf('/* reduced motion: no sliding or fanning'))
+    const card = block.slice(block.indexOf('.finish-party {'), block.indexOf('}', block.indexOf('.finish-party {')))
+    expect(card).toContain('left: 1rem;')
+    expect(card).toContain('right: 1rem;')
+    expect(card).toContain('max-height: 33vh;')
+    expect(card).not.toMatch(/transform/)
+    expect(block).not.toMatch(/translate\(-50%/)
+    expect(block).not.toMatch(/left: calc\(\(100vw/)
+    expect(block).toMatch(/\.finish-party\.beside-panel \{\n\s+right: calc\(340px \+ 2\.5rem\);/)
+    expect(block).toContain('@media (max-height: 560px)')
+  })
+})

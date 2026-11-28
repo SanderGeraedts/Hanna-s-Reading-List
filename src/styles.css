@@ -9035,16 +9035,21 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
 }
 
 /* ---- the finishing party (T-0134, D-0102) ------------------------------------------------ */
+/* placed with left/right and auto margins, never a transform, so it always stays inside the
+   window: near the top, and at most a third of its height (Design §10, review) */
 .finish-party {
   position: fixed;
   z-index: 59;
-  top: calc(var(--header-h, 4rem) + 0.5rem);
-  left: 50%;
-  transform: translateX(-50%);
+  top: min(calc(var(--header-h, 4rem) + 0.5rem), 20vh);
+  left: 1rem;
+  right: 1rem;
+  margin-inline: auto;
+  max-width: 24rem;
+  max-height: 33vh;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  width: min(24rem, calc(100vw - 2rem));
   padding: var(--space-3);
   border-radius: var(--radius-card);
   background: var(--surface-solid);
@@ -9078,26 +9083,31 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
 .party-line {
   margin: 0.15rem 0 0;
 }
+/* each part of the earned line stays whole; the line wraps between parts */
+.party-part {
+  white-space: nowrap;
+}
 @keyframes party-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -1rem);
+    transform: translateY(-1rem);
   }
 }
 @keyframes party-out {
   to {
     opacity: 0;
-    transform: translate(-50%, -1rem);
+    transform: translateY(-1rem);
   }
 }
 /* the bigger party: the series' covers fanned like a hand of cards */
 .finish-party.series {
   flex-direction: column;
-  width: min(30rem, calc(100vw - 2rem));
+  max-width: 30rem;
   text-align: center;
 }
 .party-fan {
   position: relative;
+  flex: none;
   height: 76px;
   width: 100%;
 }
@@ -9121,40 +9131,37 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
     transform: translateX(-50%) rotate(0deg);
   }
 }
-/* on a computer with the book panel open: over the part of the window left of the panel */
+/* with the book panel open beside it: over the part of the window left of the panel */
 @media (min-width: 721px) {
   .finish-party.beside-panel {
-    left: calc((100vw - 340px - 2.5rem) / 2);
+    right: calc(340px + 2.5rem);
   }
 }
-/* on a phone: full width at the top, under a third of the screen */
+/* on a phone: covers a little smaller */
 @media (max-width: 720px) {
-  .finish-party,
-  .finish-party.series {
-    left: 1rem;
-    right: 1rem;
-    width: auto;
-    transform: none;
-    max-height: 33vh;
-    overflow: hidden;
-  }
-  @keyframes party-in {
-    from {
-      opacity: 0;
-      transform: translateY(-1rem);
-    }
-  }
-  @keyframes party-out {
-    to {
-      opacity: 0;
-      transform: translateY(-1rem);
-    }
-  }
   .party-fan {
     height: 60px;
   }
   .party-fan-cover .dash-cover.small {
     height: 56px;
+  }
+}
+/* a short window (a phone sideways): the fan sits beside the words and the covers shrink to fit */
+@media (max-height: 560px) {
+  .finish-party.series {
+    flex-direction: row;
+    text-align: left;
+  }
+  .finish-party.series .party-fan {
+    width: 40%;
+    height: min(64px, 17vh);
+  }
+  .party-fan-cover {
+    transform: translateX(calc(-50% + (var(--i) - (var(--n) - 1) / 2) * 14px))
+      rotate(calc((var(--i) - (var(--n) - 1) / 2) * 7deg));
+  }
+  .party-fan-cover .dash-cover.small {
+    height: min(56px, 15vh);
   }
 }
 /* reduced motion: no sliding or fanning, a calm still glow instead of confetti */
@@ -9199,11 +9206,21 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
   gap: var(--space-2, 0.5rem);
   min-width: 0;
 }
+/* only the title is cut with "…"; "· on your wishlist" and "comes out …" always show */
 .next-offer-text {
   margin: 0;
-  overflow: hidden;
+  display: flex;
+  min-width: 0;
   white-space: nowrap;
+}
+.next-offer-title {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+.next-offer-after {
+  flex: none;
+  white-space: pre;
 }
 /* the bookshop's Rescued list */
 .shop-rescued {
@@ -9225,4 +9242,9 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
   text-overflow: ellipsis;
   min-width: 0;
   flex: 1;
+}
+/* the panel's Next field: its one column may shrink, so the offer's title can be cut */
+.next-field {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
