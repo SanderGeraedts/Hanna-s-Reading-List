@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-None.
+- [T-0141 Make the dashboard calmer: drop Hidden today, the counts line and three cards, and give the Bookshop a tab](T-0141-calmer-dashboard.md) (small): Removes the Hidden today line, the plain counts line under the shelf title, and the Added today, Pick of the day and Today in your world cards (old layouts still load), and adds a Bookshop tab on the computer so the shop keeps a way in.
 
 ## Doing
 
