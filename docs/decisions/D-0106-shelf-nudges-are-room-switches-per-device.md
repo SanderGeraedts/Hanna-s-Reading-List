@@ -56,8 +56,10 @@ D-0085). Nothing about them reaches the account or the server at Sander's home.
 5. **Series gaps.** A series she is reading is a series group (`seriesGroups`, not
    *Standalone*) with at least one book on Reading that is not a sleep read. Its books that she
    has never read (`timesRead` is 0) and is not reading now are drawn see-through; the rest of the
-   shelf is untouched. Only those books get a transparent material, so the cost stays with the
-   few books concerned.
+   shelf is untouched. **A paused book is never a gap,** whatever its read count: it already
+   carries the paperclip as a book she is in the middle of, and a see-through gap would say the
+   opposite (UX review, 28 November 2026). Only those books get a transparent material, so the
+   cost stays with the few books concerned.
 
 6. **The spot** is scenery, as the cosy extras are (D-0045 §7): it never moves a book off the
    shelf's layout, never takes a shelf from a decoration, never changes the case's size, is not
