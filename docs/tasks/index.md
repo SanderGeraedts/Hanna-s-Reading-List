@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-None.
+- [T-0136 Bring customer orders to the bookshop and give every new series a series egg](T-0136-orders-and-series-eggs.md): One customer order at a time for a book she can finish within a week at her pace, brought by her shelf pet, with a bigger tip within the week; and a special egg for each series she starts from now on that wobbles per book, hatches in the series party with a creature from the series' genre, and grows with every series she finishes later.
 
 ## Doing
 
