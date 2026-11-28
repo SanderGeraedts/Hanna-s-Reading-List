@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-None.
+- [T-0137 Look back on her week on Sunday, and welcome her back after days without reading](T-0137-your-week-and-welcome-back.md): A Your week card on the Today dashboard on Sundays (reading days, pages, books finished, creatures, shop, one quiet goal for next week, Share my week picture) and a welcome back after missed days (the shelf pet waves after 1–2, a warm card with the easiest way back after 3+).
 
 ## Doing
 
