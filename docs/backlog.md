@@ -108,6 +108,22 @@ pushed once when done; a group may still become more than one task file):
    - series gaps: the unread books of a series she is reading are slightly see-through;
    - a "currently reading" spot in the room; where it goes is proposed by the UX designer, and
      Hanna sees it before it is built.
+8. **Darts** 🎯 (Hanna is a big darts fan). To be built after the items above, in the three PRs below. Hanna may add more darts ideas later; fold them in when she does. Nothing needs Sander as far as the team can tell; nickname, flights and opponent name would be saved with her own challenges (like the treats), checked first. Sleep reads never count. Suggested three PRs: (1) 501 + the show + Darts page; (2) dartboard + wall board + trophy cabinet + flights shop + around the clock + Shanghai; (3) tournaments + darts nights + creature players.
+   - 501 challenge: pages read (Storytel pages by the app's estimate) count down from 501; at or below 0 the leg is won on the day she finishes a book (no bust). 3 legs = set, 3 sets = match (~4,500 pages), then a trophy and a new match. Opponent "The Bookworm" (renamable; a worm creature) reads at her usual pace.
+   - Dartboard challenge: 20 numbers = reading goals with single/double/treble as easy/harder/hardest versions (e.g. 1/2/3 books from her pile), bull 25/50 = big goals (e.g. finishing a series); darts scoring, aim for highest score; one board per year; ready-made goals, swappable like bingo.
+   - Book room: wall dartboard mirrors the dartboard challenge (tap opens it); trophy cabinet next to it, a shape per tournament, tap for details. Also a Darts page: scoreboard, bracket/table, trophies, stats.
+   - The show: caller TEXT ONLY, never sound ("Game shot, and the leg, to <nickname>!"); her own nickname; a walk-on screen once per new leg (tap skips); her own flights.
+   - Big moments: 180 = triple her usual daily pages in a day (with "Ton!" 100 / "Ton-forty!" 140 relative steps); nine-darter = leg won within 9 days reading every day; 170 big fish = checkout with a 170+ page book; bullseye finish = winning a leg the day she finishes a series; whitewash = set won 3–0.
+   - Tournaments on the real darts calendar, dates built into the app (updated yearly, may be days off): Worlds (mid-Dec–early Jan), Premier League (Thursdays Feb–May, one match a week + league table), UK Open, World Matchplay, Grand Prix, Grand Slam etc. as knock-out brackets of made-up (creature) players reading a bit faster each round. Pages count for every game at once.
+   - Darts nights (real event evenings): pages count double in 501/tournament games; darts-night room look (oche mat, lit scoreboard); "between legs" mini goal of 10 pages, a small badge per night.
+   - Flights & barrels: common ones bought with bookshop coins (darts corner in the shop); special ones only from big moments (180 flight, nine-darter gold barrel, tournament winner flights).
+   - Creatures: the crowd (180 signs, cheering, one in a shirt with her nickname during tournaments) and the opponents.
+   - Around the clock: each finished book moves one number 1→20→bull; 400+ pages = double (2 numbers); bull = a series book.
+   - Shanghai (daily): single = a third of her usual day, double = usual day, treble = twice her usual day; reaching treble = Shanghai. Day number is for show.
+   - Checkout on the bookmark: when a book she's reading has 170 pages or fewer left, its paperclip bookmark shows the darts checkout for that number (e.g. 170 "T20 T20 Bull", 32 "D16"); no checkout shown for numbers that have none (e.g. 169, 168, 166, 165, 163, 162, 159). Goes with PR (1).
+   - Order of Merit: a year-long ranking where she climbs past made-up (creature) players by winning legs, matches and tournaments; resets each year; shows her best-ever position. Goes with PR (3).
+   - Darts facts: darts trivia (records, famous finishes, rules; no real players' names) mixed into the existing daily facts on the dashboard (src/lib/facts.ts / generalFacts.ts; a fact never comes round twice). Goes with PR (1).
+   - Not doing: sound, real players' names, bust rule, dates fetched from a website, playing against Sander or friends.
 
 Not doing (she decided): a "previously on…" recap of a series, a warning when starting a
 new book, extra reminder times, a series display table in the shop, a "finish this series"
