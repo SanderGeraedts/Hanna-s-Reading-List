@@ -273,6 +273,89 @@ Nothing extra appears on screen (no banner, no toast), as designed.
 
 # Test
 
+Tested 2026-11-28 by the tester on commit 390d5bb, in a separate worktree after
+`pnpm install --frozen-lockfile` ("Done in 17s").
+
+**CI** (`gh run view 46178336375`): attempt 1, conclusion success; `checks / checks` pass
+(1m36s), "Test Files 231 passed | 2 skipped (233)", "Tests 2890 passed | 22 skipped (2912)",
+build "✓ built", `harness check` green. No retry anywhere in the log (no "retry", "flaky" or the
+CreaturesPage "window is not defined" teardown failure). `checks / shards` and `checks / e2e` are
+skipped as on every pull request here (no e2e shards configured; the same on merged PR #291);
+Netlify's header, redirect and pages rows are informational skips. Deploy preview: ready.
+
+**Done when, run here:**
+
+1. `pnpm exec vitest run src/lib/reminder.test.ts` → "Test Files 1 passed (1), Tests 32 passed
+   (32)". With `--reporter=verbose` every case shows by name: "a reading book at 80% of 190
+   pages: 38 pages left, opening that book", "two nearly-done books: the one with the least
+   left", "a paused book at 90% is not named", "a book she only listens to, with minutes: the
+   time left, not pages", "reading on the 3 days before today and none today: the streak
+   message with the book", "only 2 days: not the streak message", "books 1–3 of 5 read and book
+   4 want", "book 4 not out yet: no series message", "book 3 unread: book 4 is never named",
+   the sleep-read case in each rule, "an empty shelf: exactly the friendly text, opening the
+   shelf".
+2. `src/components/useBookFromLink.test.tsx` → 5 passed, among them "a book being read: its panel
+   on the Reading tab, the Progress slider focused, and book taken off the address" and "an
+   unknown id: the shelf, no panel, no error, and the id dropped once the sync has finished".
+3. `src/lib/offline.test.ts` → "tapping the reminder > goes to the notification's address in a
+   window that is already open" passes.
+4. `git diff --stat origin/main -- deploy/nas src/lib/shelfMerge.ts src/server/shelf.ts .github
+   netlify netlify.toml` → empty.
+5. `pnpm exec harness check` → "✓ tasks: 98 tasks, index in step", "✓ decisions: 93 records,
+   index complete, 4 overrules valid", "✓ engineers: 2 listed", "✓ generated files: current".
+   `pnpm test` and `pnpm run build`: green in CI (above), not repeated.
+6. Not runnable by the tester: Hanna's phone after the merge (on the `Remaining:` line).
+7. and 8. Among the 32 reminder tests by name: "one page left says "1 page"", "neither pages
+   nor a length (or a listen-only book without minutes): the percentage", "no book to name
+   (only a finished one was read): the words without a book, and the shelf", "without a number:
+   the title instead", "a book title over 40 characters is cut at a space with "…"", "a series
+   name over 30 characters the same way", "the one read on the later day", "read on the same
+   day: the one with more progress", "a paused or sleep-read book is never it".
+9. On the deploy preview with Playwright (a local shelf in the browser: *The Hobbit* reading 80%
+   of 190, *The Eye of the World* want, a reading book with a 67-character title), at 1366 × 800
+   and 390 × 844 (touch): `/?book=hob` → panel "Details for The Hobbit", tab Reading, focus on
+   the slider at 80, slider inside the window, ArrowRight → 81, address `/`; reload → no panel;
+   from `?view=dashboard`, then `/?book=hob`, Back → `?view=dashboard` with no panel;
+   `/?book=eye` → focus on the Status select ("want"); unknown id → shelf, no panel, address
+   `/`. No page or console errors at either size.
+
+**Repeated:** the new and affected tests (`reminder`, `useBookFromLink`, `offline`,
+`server/reminders`, the four `BookPanel.*` tests, `insights`, `inspectPlacement`, `PriceField`,
+`SpineColourField`, `didNotFinish`), 5 runs with `--maxWorkers=4` → "Test Files 13 passed (13),
+Tests 247 passed (247)" every time. `reminder.test.ts` also under `TZ=UTC`,
+`America/Los_Angeles`, `Pacific/Kiritimati` and `Europe/Amsterdam` → all passed (the streak's
+day doesn't shift with the server's time zone).
+
+**Tried to break it** (a throwaway test file, deleted afterwards, and the preview):
+
+- Sleep reads: a whole series ticked as a sleep series, plus a sleep read at 90% that also holds
+  the 3-day streak → `🔥 3 days in a row` / `Read a little today to make it 4.` / `/`: nothing
+  named (the days count, as Hanna decided).
+- Book 4 before book 3: book 3 *reading* at 20% → the friendly text; book 3 *paused* → the
+  friendly text; book 3 *want* → "2 of 5 read. Book 3 is waiting."; book 4 read but book 3 not
+  → "Book 3 is waiting.". Book 4 is never named ahead of book 3, book 5 never.
+- Empty shelf, `null`, `undefined` → exactly `REMINDER_MESSAGE`; changing the returned object
+  doesn't change the constant. Empty shelf on the preview with `/?book=hob` → shelf, no panel.
+- Long names: 60 characters without a space → cut at 40 with "…"; exactly 40 → unchanged; a
+  long series → `📚 A Song of Ice and Fire and…`. A long-titled book opens from its link with
+  the slider in view on the phone.
+- Odd progress (NaN, -1, 1, 1.5, 0.7499999) → never "Almost done", no "NaN" in the words;
+  99.9% of 1000 pages → "1 page left"; an id with spaces, `&` and `/` → encoded in the url.
+- A streak across the year's end (29–31 December, today 1 January) → `🔥 3 days in a row`.
+- Tap with the app open: the service worker test covers focus, then navigating to the url, and
+  a new window when navigating fails. Two links in a row: the second book replaces the first.
+  `?book=` empty or a 5000-character id → shelf, no panel, no error.
+
+**Observations, not blockers:**
+
+- A cut title ends in "…." before "Finish it tonight?" (`… Long Title Of A…. Finish it
+  tonight?`), as the design's rules give; for the UX designer to look at some time.
+- `/?view=dashboard&book=hob` (not a link the app makes) goes to the shelf with the book open,
+  although `validateSearch` means to drop `book` when a view is set. Harmless; for the developer.
+- `/?book=` with an empty value stays in the address (no panel).
+
+**Verdict: passed.** What remains is Hanna's check on her phone (Done when 6).
+
 # Log
 
 - 2026-11-28 architect: turned backlog item 1 into this task and recorded D-0101 (message order,
@@ -306,6 +389,7 @@ Nothing extra appears on screen (no banner, no toast), as designed.
   details) to Reading; not changed here.
 - 2026-11-28 ux-designer: reviewed: matches (Done when 9 checked on the deploy preview at
   1366 × 800 and 390 × 844, all rows yes; one non-blocking note for phone sideways).
-- Remaining: the tester; Hanna
-  confirms on her phone after the merge that an evening reminder names one of her books and
-  tapping it opens that book with the slider (Done when 6).
+- 2026-11-28 tester: passed (Done when 1-5 and 7-9 run, CI green on attempt 1, no sleep read
+  ever named, book 4 never before book 3).
+- Remaining: Hanna confirms on her phone after the merge that an evening reminder names one of
+  her books and tapping it opens that book with the slider (Done when 6).
