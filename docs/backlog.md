@@ -131,6 +131,9 @@ pushed once when done; a group may still become more than one task file):
    - Dartboard medals: the medal at the bottom of a finished book's spine becomes a tiny dartboard: outer ring = read once, inner ring = twice, bullseye = three times or more.
    - Arrange by darts: a new "Arrange by" option grouping the shelf by how each book did in her darts games (e.g. checkout books that won a leg, 180-day books, tournament books, bull/series finishers, not in a game yet); the architect decides the exact groups.
    - The "darts look" (flight bookmarks + dartboard medals + trophies in the book nooks): turns on AUTOMATICALLY while a darts tournament from the built-in calendar is running; outside tournaments ONE switch turns the whole darts look on or off. (This replaces the separate off-by-default switch for trophies in the nooks.) PR (2), with the tournament auto-on wired up in PR (3).
+   - Darts block on the Today dashboard: a small TV-style scoreboard with her 501 score left, The Bookworm's score and today's Shanghai number. PR (1) (Shanghai number from PR (2)).
+   - Tournament countdown: "Worlds start in 12 days" on the dashboard, and the darts events marked on the calendar page, so she can have books ready. PR (3).
+   - Lucky dart of the day: each day one dart is thrown at her want-to-read pile; where it lands is a suggestion of what to read next (read-next rules: never book 3 before book 2, never a sleep read). PR (1).
    - Not doing: sound, real players' names, bust rule, dates fetched from a website, playing against Sander or friends.
 
 Not doing (she decided): a "previously on…" recap of a series, a warning when starting a
