@@ -28,9 +28,11 @@ about her recent days. The rules are in D-0105; in short:
    short "Nice to see you" (the line shows in Reading today when there is no shelf pet). After 3
    or more days, a warm welcome card at the top of Today with the easiest way back (the book
    being read with the least left, else the shortest want-to-read book on her shelf), with no
-   word about streaks, the number of days or anything lost; the streak line is left out that day.
+   word about streaks, the number of days or anything lost.
 
-Sleep reads never count and are never named. Nothing new is saved except the pet's
+A day with only a sleep read counts as a reading day, for the week and for the welcome, like the
+streak (Hanna, 28 November 2026); sleep reads never add pages, finished books or rewards, are
+never suggested and are never named. Nothing new is saved except the pet's
 once-a-day wave flag in the browser. All app code; nothing waits for Sander.
 
 # Done when
@@ -40,8 +42,9 @@ once-a-day wave flag in the browser. All app code; nothing waits for Sander.
    - **week:** for a Sunday, a week with reading on Mon, Wed and Sun → 3 reading days, the
      pages are the days' shares times the books' pages, and a book finished on Wednesday is in
      the week's finished books;
-   - a day with only a sleep read is not a reading day, adds no pages, and a sleep read
-     finished that week is not in the finished books;
+   - a day with only a sleep read is a reading day (Hanna, 28 November 2026) but adds no pages
+     or time and has no book colour, and a sleep read finished that week is not in the finished
+     books;
    - the card shows on a Sunday and not on a Saturday or a Monday (a function of the day);
    - **goal:** a reading book `daysToFinish` puts within 7 days → "Finish <title>"; none, with
      3 reading days → read on 4 days; 7 reading days → 7; 0 reading days → 1; a sleep read is
@@ -49,13 +52,15 @@ once-a-day wave flag in the browser. All app code; nothing waits for Sander.
    - last week's goal met → next Sunday's "met" line; not met → no line at all;
    - **welcome:** last non-sleep reading yesterday → no welcome; the day before yesterday → the
      short welcome (1 missed day); 2 missed days → short; 3 or more → full; no reading ever →
-     none; only sleep reads in the days between → those days count as missed;
+     none; a sleep read yesterday (and nothing else) → no welcome, since a sleep-read day is a
+     reading day;
    - the full welcome's book is the reading book with the least left, never a sleep read or a
      paused book; with no reading book, the shortest out-already want-to-read book that is not
      a wish; with neither, no book;
    - none of the welcome texts contains "streak", "missed", "again", "lost" or a number of days.
 2. A component test shows the welcome card's button opens its book, the Your week card's
-   covers open their book, and on a full-welcome day Reading today has no streak line.
+   covers open their book, and on a full-welcome day Reading today keeps its streak line
+   ("Read a little today to start a streak.") and shows no goal line.
 3. The shop and creatures parts come from the existing sums (`tradeSince`, `deriveCreatures`,
    `thisWeek`), each part hidden when it has nothing to show (a test or the tester's check).
 4. `git diff --stat origin/main` on the pull request lists nothing under `deploy/nas/`,
@@ -67,6 +72,22 @@ once-a-day wave flag in the browser. All app code; nothing waits for Sander.
 7. Hanna confirms after the merge, on a Sunday, that Your week looks right and Share my week
    makes a picture, and once she sees a welcome that it feels kind (a human check: it goes on a
    `Remaining:` line).
+8. (UX) Placement and hiding, checked on a phone width (390 px) and a computer width: on a
+   Sunday Your week sits directly under Waiting for you on the phone and under Reading today on
+   the computer; on a Monday it is not on the page and not named in *Hidden today*; the welcome
+   card is above Favourites and Today on both, can't be dragged or hidden, and has no close
+   button; nothing takes the focus when the dashboard opens.
+9. (UX) A Sunday with no reading day and no finish shows no Your week, and the following week
+   shows no goal line; a week with only sleep reads shows Your week with plain marks, the
+   reading days counted, no pages and no covers.
+10. (UX) Reading today shows `This week: …` Monday to Saturday (with `✓` once met), not on
+    Sunday, not on a welcome day — only if Hanna says yes to the goal line (see *Log*); if she
+    says no, it shows no goal line on any day.
+11. (UX) Without a shelf pet, a short-welcome day shows `👋 Nice to see you` in Reading today;
+    with one, it doesn't, and the pet waves once on the shelf that day (reloading the shelf
+    the same day doesn't wave again; at night it waits for the morning).
+12. (UX) The share picture shows `My week in books`, the dates and numbers, the seven day
+    squares and the finished covers, and no goal, den, shop or sleep read.
 
 # Notes
 
@@ -91,16 +112,193 @@ once-a-day wave flag in the browser. All app code; nothing waits for Sander.
   §2); leave a clear place for them.
 - **Opening a book:** the app already opens a book from `/?book=<id>` (T-0133, D-0101 §4) and
   from the dashboard; use the same way.
-- **Sleep reads and the streak:** the dashboard's streak counts sleep-read days (D-0101 §3) but
-  the welcome doesn't (Hanna's rule); that is why the streak line is left out on a welcome day.
+- **Sleep reads and the streak:** the dashboard's streak counts sleep-read days (D-0101 §3), and
+  so do the welcome and the week's reading days (Hanna's answer, 28 November 2026). So a welcome
+  day is always a day with a broken streak, the two never disagree, and the streak line stays.
 - **Doesn't need Sander:** no server change, no new saved field, no change to how the shelf is
   saved. If the design turns out to need one, stop and tell Hanna first.
 - Local runs on the browser shelf or a local PocketBase only (G-0019).
 
 # Design
 
+Designed 2026-11-28 for D-0105, in the voice of T-0122 (fewer words), D-0014 (no hint texts)
+and D-0013 (nothing opens by itself). Looked at: the Today dashboard and its layout
+(`dashboardLayout.ts`: Reading today first, Waiting for you beside it, a phone showing the two
+columns taking turns), Reading today (week dots, streak line, book rows), the year wrap-up's
+share (`WrapUpCard`, `ShareButton`, `shareImage.ts`), the shelf pet (cheer, point, streak sign,
+night pose) and T-0133's wording for "pages left".
+
+Hanna's answer of 28 November 2026 is built in: **a day with only a sleep read is a reading
+day**, for the week and for the welcome. Sleep reads still add no pages or time, are never a
+finished book, never colour a day, are never suggested and never named.
+
+## Where things sit
+
+| | Phone (one column) | Computer (two columns) |
+| --- | --- | --- |
+| Welcome card (3+ days) | very top of the dashboard, above Favourites and Today | the same, across both columns |
+| Your week (Sunday) | Reading today → Waiting for you → **Your week** → … | left column, under Reading today, beside Waiting for you |
+
+- **Welcome card:** not a dashboard block. It can't be moved or hidden, isn't in arrange mode
+  and is never named in *Hidden today*. It is there for a day or two and has to come first.
+- **Your week:** a new block, `yourweek`, named **Your week**, placed by default in the left column
+  (index 0) straight after `readingtoday`. Because the phone shows the columns taking turns, it lands
+  directly under Waiting for you on a phone. On a dashboard arranged earlier it goes in the same
+  place, as new blocks already do. She can move it, star it or hide it like any block. Monday to
+  Saturday it has nothing to show: it hides and, like Waiting for you, is **never** named in
+  *Hidden today* (it would sit there six days a week). In arrange mode on another day it shows
+  only its title, so she can place it.
+- Nothing opens over the page; there is no close button and no question.
+
+## 1. Your week (Sundays)
+
+On Sunday (her local day) from midnight until the day ends. It covers Monday to today and
+updates as she reads on Sunday.
+
+```
+Your week                                   [Share]
+✓ Last week's goal done
+ ●   ○   ●   ○   ○   ○   ●
+ M   T   W   T   F   S   S
+3 reading days · 142 pages · 2 h 10 min listened
+Finished
+[cover] [cover]
+🥚 1 hatched · 🍪 23 cookies
+📚 12 sold · 🪙 40 coins
+Next week: finish The Hobbit
+```
+
+Each line shows only when it has something; the order is fixed.
+
+| Part | Words and rules |
+| --- | --- |
+| Head | `Your week` (h2) and the existing **Share** button on the right (`ShareButton`, screen reader: "Share a picture of your week"). |
+| Goal met | `✓ Last week's goal done`, only when last week's goal was met. Not met: no line, nothing in its place. |
+| Days | Seven marks, Monday to Sunday, letters `M T W T F S S` under them, the same size and look as Reading today's week dots. A reading day is a filled mark in the colour of the book she read most that day (the largest logged amount among books that are not sleep reads; a tie goes to the title, A–Z). A day with only a sleep read is filled in the plain accent colour that Reading today uses, with no book's colour. A day without reading is an empty ring. Today has the same "today" outline as in Reading today. Not a button. **Leave room:** when T-0135's stones are on `main`, the stones take the place of these marks, in the same place. |
+| How much | `3 reading days · 142 pages · 2 h 10 min listened`. Reading days count sleep-read days too. Pages = each day's share × the book's pages, for books counted in pages, sleep reads left out, rounded once at the end. Time listened = the same for books she only listens to, written with `formatDuration` (`45 min`, `2 h`, `1 h 20 min`). A part that is 0 is left out (`1 reading day` in the singular, `1 page`). Books with neither pages nor minutes add nothing here. |
+| Finished | A small label `Finished`, then the covers of books finished Monday to Sunday (not sleep reads, not re-reads counted twice), in the order she finished them, the same small covers as Reading today, wrapping onto more rows. Each cover is a button that opens its book (`onShowBook`, the way the dashboard opens books). |
+| Den | `🥚 1 hatched · 🍪 23 cookies`: eggs whose hatch day is this week, and cookies from `thisWeek(…).total` (on a Sunday the last 7 days are exactly Monday to Sunday). `2 hatched`; `1 cookie`. Each part only when more than 0; no line when both are 0 or she has no creatures yet. |
+| Shop | `📚 12 sold · 🪙 40 coins`, from `tradeSince(shop, Monday)`. `1 sold`, `1 coin`. No line when nothing sold or she has no shop. **Leave room:** when T-0136's orders are on `main`, `· 3 orders` goes between sold and coins. |
+| Goal | `Next week: finish The Hobbit` or `Next week: read on 4 days` (`read on 1 day`, `read on 7 days`), from the rule in D-0105 §4. "Next week:" in bold. |
+
+**When the card hides on a Sunday:** when the week has no reading day and no finished book. An
+empty week then never gets a look-back of empty rings; the welcome card does the talking. Such a
+week also gives **no goal**: no goal line during the next week, and no "goal done" line next
+Sunday. (The goal function itself still returns `read on 1 day` for 0 days, as *Done when* 1
+tests; the screen just doesn't show it.)
+
+**Goal met, next Sunday:** "finish *Title*" is met when that book has a finish day this week;
+"read on N days" when this week's reading days (sleep-read days included) are N or more.
+
+**Long titles:** in the goal line a title longer than 40 characters is cut at the last space
+before 40 and ends in `…` (as in T-0133). Covers carry no text.
+
+## 2. Next week's goal in Reading today (Monday to Saturday)
+
+**Yes, as one quiet line**, under the streak line, in the same small muted text:
+
+- `This week: finish The Hobbit` or `This week: read on 4 days`;
+- once met, the line starts with `✓` (`✓ This week: read on 4 days`) and stays;
+- no counter ("2 of 4"), no reminder, no colour change while not met;
+- not shown on Sunday (Your week shows it), when last week gave no goal, or on a welcome day.
+
+Reason: a goal seen only on Sunday is forgotten by Tuesday; one line keeps it in view without
+asking for anything. Hanna is asked; if she says no, this part is simply not built.
+
+## 3. Welcome back
+
+Missed days = the days between the last day before today with any reading in a book's log
+(sleep reads count) and today. 0 → nothing. 1 or 2 → the short welcome. 3 or more → the full
+welcome. Never read at all → nothing. Both go as soon as anything is logged today. While the
+shelf is still loading, neither shows (an empty shelf means "never read" until it has loaded, so
+nothing flashes up and away).
+
+The streak line in Reading today stays as it is on a welcome day; it already reads `Read a
+little today to start a streak.`, which mentions nothing lost.
+
+### Short welcome (1 or 2 days)
+
+- **With a shelf pet:** the pet waves once that day, on the shelf (the screen the app opens
+  on). The right paw comes up and swings side to side three times, about 1.5 seconds in all,
+  with the head tipped a little, then it sits as before. It plays the first time the shelf is
+  drawn that day while the pet is awake; at night (the asleep pose) it waits until the morning,
+  and the day's flag (`hrl:shelf-wave:<day>`, like `cheerKey`) is set only after it has played.
+  A finish day's cheer comes first if both apply. With *reduce motion* on, the paw comes up and
+  stays up for a second, without swinging. No words on the shelf: the pet's sign is too small
+  for text.
+- **Without a shelf pet:** `👋 Nice to see you` as a line in Reading today, just above the
+  streak line, in normal (not muted) small text.
+
+### Full welcome (3 or more days)
+
+The pet waves as above, and this card sits at the top of the dashboard:
+
+```
+Welcome back 👋
+Nice to see you.
+[cover]  The Hobbit                      [Open]
+         38 pages left
+```
+
+| Case | Book line under the title |
+| --- | --- |
+| A book she is reading (not paused, not a sleep read) | the one with the least left; under the title `38 pages left`, `1 h 20 min left` or `8% left`, worked out exactly as T-0133 does (pages, then time for listen-only books, else the percentage) |
+| No such book: a want-to-read book that is out, on her shelf (not a wish), not a sleep read | the shortest (by pages, then minutes; books with no length last); under the title its length: `190 pages` or `4 h 20 min` |
+| Neither | no book line: only the title and `Nice to see you.` |
+
+- **Open** (a normal button, right of the book) opens that book, the same way the dashboard
+  does. The cover is also a button that opens it. Screen reader: "Open The Hobbit".
+- Title as an h2. Book title in bold, wrapping to two lines at most, then `…`.
+- On a phone the button stays on the right of the cover and title; on a very narrow screen
+  (under 360 px) it drops under the text, left-aligned.
+- Never in any welcome text: "streak", "missed", "again", "lost", a number of days, or any
+  sleep read.
+
+## 4. Share my week (the picture)
+
+The **Share** button on Your week draws a picture with `shareImage.ts` and shares or downloads
+it like the year wrap-up (the button shows `Drawing…`, then `Saved ✓` after a download, or `Try
+again` if it fails, as now).
+
+- **Title:** `My week in books`.
+- **Under it:** the dates and the numbers: `23–29 November · 3 reading days · 142 pages · 2 h 10 min listened`
+  (`30 November – 6 December` across two months; parts that are 0 left out, as on the card).
+- **A row of seven squares** `M T W T F S S`: filled in the day's book colour on a reading day,
+  in the plain accent colour on a sleep-read-only day, dim when she didn't read. This needs a
+  small addition to `shareImage.ts` (a strip of day squares above the tiles); the developer
+  decides how.
+- **Below:** the finished covers, as the wrap-up draws them (3 across, 4 when there are more
+  than 6). No finished books: just the strip.
+- Not on the picture: the goal (it's hers), the den and the shop, any sleep read's title or cover.
+- A cover that doesn't load is drawn in the book's colour, as now. Works offline for the same reason.
+
+## Keyboard and screen reader
+
+- Your week is a `section` labelled by its h2. The day marks are one element with
+  `role="img"` and the label "Read on 3 days this week". The covers are buttons in the tab
+  order, each "Open *Title*"; Share, in the head, comes before them, as in other cards.
+- The welcome card is a `section` labelled by its h2 and comes first in the tab order; nothing
+  takes the focus by itself when the dashboard opens.
+- The goal line and the short welcome line are plain text in Reading today and are read with
+  it.
+- The wave is 3D only; with a pet there are no words for it, which D-0105 accepts.
+
+## States
+
+| State | What she sees |
+| --- | --- |
+| Monday–Saturday | no Your week; maybe the goal line in Reading today |
+| Sunday, nothing read this week | no Your week (and, after 3+ days, the welcome card) |
+| Sunday, only sleep reads this week | Your week with plain filled marks and `2 reading days`, no pages, no covers; goal `read on 3 days` |
+| Shelf loading | neither card, no wave |
+| Offline | the same: everything is worked out on the device |
+| Long text | titles wrap to two lines, goal title cut at 40 characters |
+| Phone | one column, Your week under Waiting for you, the welcome card on top |
+
 # Test
 
 # Log
 
 - 2026-11-28 architect: task written from backlog items 4 and 6; D-0105 recorded (Sunday look-back with one never-saved goal and Share my week; welcome back after 1–2 and 3+ missed days, no guilt, sleep reads never count); size full, to the UX designer.
+- 2026-11-28 ux-designer: Hanna answered (28 Nov 2026) that a day with only a sleep read counts as a reading day for the welcome and for Your week, like her streak; sleep reads still add no pages, finished books or rewards and are never suggested. D-0105 (not yet on `main`) updated to match; the streak line no longer hides on a welcome day; *Done when* 1 and 2 adjusted.
+- 2026-11-28 ux-designer: designed (Your week block on Sundays, welcome card on top, the pet's wave, the share picture, the goal as one line in Reading today pending Hanna's yes); to the developer.
