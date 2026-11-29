@@ -141,7 +141,8 @@ export function streakBook(books: Book[], today: string, sleep: Set<string> = sl
 /**
  * What tonight's reminder says (D-0101): the first that applies of a book nearly done, a
  * streak of 3+ days in danger, the next book of a series she is in, else the friendly text.
- * A sleep read is never named. `today` is the Amsterdam day (`amsterdamDay`).
+ * A sleep read is never named. `today` is the Amsterdam day (`amsterdamDay`). `kept` are her
+ * kept days (D-0110, D-0115): they count in the streak, as in the app, and name no book.
  */
 export function reminderMessage(library: Book[] | null | undefined, today: string, extra: ReminderExtras = {}): ReminderMessage {
   const books = shelfBooks(library ?? [])
