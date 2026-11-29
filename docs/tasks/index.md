@@ -6,7 +6,7 @@ One file per task, from [_template.md](_template.md). Pick from *Open* a task wh
 
 ## Open
 
-None.
+- [T-0149 Let the 20:00 reminder count kept reading days](T-0149-reminder-kept-days.md) (small): The nightly reminder route also sends each person's kept days (D-0115) and the app's server counts them in the reminder's read-today check and streak, so the evening reminder agrees with the streak the app shows; held for Sander.
 
 ## Doing
 
