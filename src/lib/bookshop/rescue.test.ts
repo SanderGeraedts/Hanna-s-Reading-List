@@ -25,6 +25,9 @@ const logOn = (...days: string[]) => Object.fromEntries(days.map((d) => [d, 0.1]
 
 const dec = (n: number) => `2026-12-${String(n).padStart(2, '0')}`
 
+/** Customer orders (T-0136) tip on their own; kept out so only the rescue differs. */
+const NO_ORDERS = { ordersStart: '2099-01-01' }
+
 /** Started 1 Dec, read 1–3 Dec, then `quiet` empty days, finished the day after. */
 function leftLying(quiet = 9, over: Partial<Book> = {}): Book {
   const finish = addDays(dec(3), quiet + 1)
@@ -105,8 +108,8 @@ describe('shop: the rescue bonus in the bookshop', () => {
     const total = (b: Book) => Object.values(b.readingLog ?? {}).reduce((n, x) => n + x, 0)
     const pad = total(steady[0]) - total(rescued[0])
     rescued[0] = { ...rescued[0], readingLog: { ...rescued[0].readingLog, [dec(13)]: 0.7 + pad } }
-    const a = deriveBookshop(rescued, [], at(dec(20)))
-    const b = deriveBookshop(steady, [], at(dec(20)))
+    const a = deriveBookshop(rescued, [], at(dec(20)), NO_ORDERS)
+    const b = deriveBookshop(steady, [], at(dec(20)), NO_ORDERS)
     expect(a.sold).toBe(b.sold)
     expect(a.earned - b.earned).toBe(RESCUE_COINS)
     expect(b.rescues).toEqual([])

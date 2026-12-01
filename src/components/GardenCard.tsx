@@ -19,7 +19,9 @@ import { OpenLink } from './OpenLink'
 export function GardenCard({ garden, onOpen }: { garden: Garden; onOpen?: () => void }) {
   const reduce = useReducedMotion()
   const news = newsLine(useSeen(garden, false).plants)
-  const year = yearOf(garden, startYear(garden))
+  // the block is a glance at the plants (T-0135 Design §8): a year with only a path has nothing for it to show
+  const planted = { ...garden, years: garden.years.filter((y) => y.plants.length > 0) }
+  const year = yearOf(planted, startYear(planted))
   if (!year) return null
   // the block draws at most two beds, side by side and with no item strip
   const small = gardenLayout(Math.min(2, year.beds), 2, false)
@@ -38,7 +40,7 @@ export function GardenCard({ garden, onOpen }: { garden: Garden; onOpen?: () => 
         <span className="garden-season">
           {seasonChip(garden.season)} · {weatherChip(garden.weather)}
         </span>{' '}
-        <span>{countLine(year)}</span>
+        <span>{countLine(year, false)}</span>
       </p>
       {news && <p className="small-text garden-news">{news}</p>}
       <p className="small-text garden-next">{nextLine(garden)}</p>

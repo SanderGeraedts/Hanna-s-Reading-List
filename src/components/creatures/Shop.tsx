@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Creatures, Pet } from '#/lib/creatures/creature'
 import { FOOD_GROWTH } from '#/lib/creatures/numbers'
-import { CATEGORIES, COSY, DEN_SLOTS, OUTFIT_SLOTS, SLOT_WORD, itemsIn, priceOf, shopItem, theItem } from '#/lib/creatures/shop'
+import { CATEGORIES, COSY, DEN_SLOTS, GIFT_ITEMS, OUTFIT_SLOTS, SLOT_WORD, isGift, itemsIn, priceOf, shopItem, theItem } from '#/lib/creatures/shop'
+import { localDay } from '#/lib/library'
+import { isDecember } from '#/lib/christmas'
 import type { DenSlot, OutfitSlot, ShopCategory, ShopItem } from '#/lib/creatures/shop'
 import { cookieNumber, eggName } from '#/lib/creatures/words'
 import { Still, TierLine } from './bits'
@@ -54,7 +56,7 @@ export interface ShopActions {
   hatch: () => void
 }
 
-type State = 'afford' | 'poor' | 'owned' | 'inuse'
+type State = 'afford' | 'poor' | 'owned' | 'inuse' | 'locked'
 
 interface Props {
   c: Creatures
@@ -104,6 +106,8 @@ export function ShopCard({ c, category, onCategory, dressPet, current, decorOn, 
   const stateOf = (i: ShopItem): State => {
     const price = priceOf(i.id)
     const owned = i.id === COSY.id || c.shop.owned.has(i.id)
+    // door 24's outfit is never for sale: hers, or still behind the door (T-0146)
+    if (isGift(i.id) && !owned) return 'locked'
     if (i.category === 'food' || i.category === 'eggs' || !owned) return c.balance >= price && c.balance > 0 ? 'afford' : 'poor'
     const inUse =
       i.category === 'outfits'
@@ -165,7 +169,11 @@ export function ShopCard({ c, category, onCategory, dressPet, current, decorOn, 
         </h2>
         {/* only the open category is rendered, so only its pictures load (Design §10) */}
         <ul className={`shop-grid${category === 'habitats' ? ' wide' : ''}`}>
-          {itemsIn(category).map((i) => (
+          {[
+            ...itemsIn(category),
+            // door 24's Christmas outfit: listed once won, or greyed in December before door 24 (T-0146 Design)
+            ...(category === 'outfits' ? GIFT_ITEMS.filter((g) => c.shop.owned.has(g.id) || isDecember(localDay())) : []),
+          ].map((i) => (
             <ItemCard
               key={i.id}
               item={i}
@@ -257,6 +265,7 @@ function ItemCard({
   let line: React.ReactNode = null
   if (item.category === 'food') line = `Grows ${current.name} by ${FOOD_GROWTH[item.id] ?? 0}`
   else if (item.category === 'eggs') line = <TierLine tier={item.tier!} />
+  else if (isGift(item.id)) line = state === 'locked' ? 'Behind door 24' : 'Yours · door 24'
   else if (item.slot) line = SLOT_WORD[item.slot]
 
   let action: React.ReactNode = null
@@ -278,6 +287,8 @@ function ItemCard({
         {food ? `Give to ${current.name}` : 'Buy'}
       </button>
     )
+  } else if (state === 'locked') {
+    action = null
   } else if (habitat && state === 'inuse') {
     action = (
       <p className="muted small-text shop-now" ref={actionRef as React.Ref<HTMLParagraphElement>} tabIndex={-1}>
@@ -308,9 +319,13 @@ function ItemCard({
   }
 
   return (
-    <li className={`shop-item${state === 'inuse' ? ' in-use' : ''}`}>
+    <li className={`shop-item${state === 'inuse' ? ' in-use' : ''}${state === 'locked' ? ' locked' : ''}`}>
       <div className={`shop-pic${habitat ? ' wide' : ''}`}>
-        {item.category === 'eggs' ? (
+        {isGift(item.id) ? (
+          <span className="shop-emoji" aria-hidden>
+            🎅
+          </span>
+        ) : item.category === 'eggs' ? (
           <Still src={eggStill(item.tier!)} size={160} />
         ) : habitat ? (
           <HabitatPicture id={item.id} />

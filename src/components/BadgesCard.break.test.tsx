@@ -58,7 +58,7 @@ describe('the medal grid, trying to break it (T-0042 tester)', () => {
     layOut(6)
     render(<BadgesCard books={shelf} />)
     const m = medals()
-    expect(m).toHaveLength(78)
+    expect(m).toHaveLength(82)
     m[2].focus()
     fireEvent.keyDown(m[2], { key: 'ArrowDown' })
     expect(document.activeElement).toBe(m[8])
@@ -66,37 +66,37 @@ describe('the medal grid, trying to break it (T-0042 tester)', () => {
     expect(document.activeElement).toBe(m[2])
     fireEvent.keyDown(m[2], { key: 'ArrowUp' })
     expect(document.activeElement).toBe(m[2])
-    // 78 = 13 full rows of 6 (T-0090 adds the challenges family): ↓ in the last row stays
-    m[72].focus()
-    fireEvent.keyDown(m[72], { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(m[72])
-    fireEvent.keyDown(m[72], { key: 'ArrowUp' })
-    expect(document.activeElement).toBe(m[66])
-  })
-
-  it('steps ↑ ↓ by 8 a row (1280 px), and ↓ above a shorter last row goes to the last medal', () => {
-    // 78 badges are 9 rows of 8 + 6 (T-0090): one more makes a last row of 7
-    extra = [1].map((n): Badge => ({ id: `row-${n}`, icon: '🧪', name: `Row ${n}`, how: 'Test', earned: false, tier: 'gold' }))
-    layOut(8)
-    render(<BadgesCard books={shelf} />)
-    const m = medals()
-    // 79 = 9 rows of 8 + 7: the last row is 72–78
-    m[66].focus()
-    fireEvent.keyDown(m[66], { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(m[74])
-    m[71].focus()
-    fireEvent.keyDown(m[71], { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(m[78])
+    // 82 = 13 full rows of 6 and a last row of 4 (the celebration badges, 30 November 2026): ↓ in the last row stays
+    m[78].focus()
     fireEvent.keyDown(m[78], { key: 'ArrowDown' })
     expect(document.activeElement).toBe(m[78])
     fireEvent.keyDown(m[78], { key: 'ArrowUp' })
-    expect(document.activeElement).toBe(m[70])
+    expect(document.activeElement).toBe(m[72])
+  })
+
+  it('steps ↑ ↓ by 8 a row (1280 px), and ↓ above a shorter last row goes to the last medal', () => {
+    // 82 badges are 10 rows of 8 + 2 (with the celebration badges): five more make a last row of 7
+    extra = [1, 2, 3, 4, 5].map((n): Badge => ({ id: `row-${n}`, icon: '🧪', name: `Row ${n}`, how: 'Test', earned: false, tier: 'gold' }))
+    layOut(8)
+    render(<BadgesCard books={shelf} />)
+    const m = medals()
+    // 87 = 10 rows of 8 + 7: the last row is 80–86
+    m[74].focus()
+    fireEvent.keyDown(m[74], { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(m[82])
+    m[79].focus()
+    fireEvent.keyDown(m[79], { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(m[86])
+    fireEvent.keyDown(m[86], { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(m[86])
+    fireEvent.keyDown(m[86], { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(m[78])
   })
 
   it('takes a grid of 90 badges: all counted, in order, End and ↓ reach the last, hidden ones stay hidden', () => {
-    // 12 more than the 78 of T-0090: steps of a new family and new secrets
+    // 8 more than the 82 of today (the celebration badges joined on 30 November 2026): steps of a new family and new secrets
     extra = [
-      ...[1, 2, 3, 4, 5, 6, 7, 8].map((n): Badge => ({
+      ...[1, 2, 3, 4].map((n): Badge => ({
         id: `extra-${n}`,
         icon: '🧪',
         name: `Extra ${n}`,
@@ -104,7 +104,7 @@ describe('the medal grid, trying to break it (T-0042 tester)', () => {
         earned: n === 1,
         on: n === 1 ? '2026-06-02' : undefined,
         progress: n === 1 ? undefined : { done: 1, goal: n },
-        tier: n === 1 ? 'bronze' : n === 8 ? 'gold' : 'silver',
+        tier: n === 1 ? 'bronze' : n === 4 ? 'gold' : 'silver',
       })),
       ...[1, 2, 3, 4].map((n): Badge => ({
         id: `extra-secret-${n}`,
@@ -128,7 +128,7 @@ describe('the medal grid, trying to break it (T-0042 tester)', () => {
     // the newest earned badge comes first, the hidden ones (12 of today's + 4 new) last
     expect(m[0].getAttribute('aria-label')).toBe('Extra 1, bronze, unlocked')
     const hiddenCount = all.filter((b) => b.secret && !b.earned).length
-    expect(hiddenCount).toBe(16)
+    expect(hiddenCount).toBe(20)
     expect(m.slice(-hiddenCount).every((b) => b.getAttribute('aria-label') === 'Hidden badge')).toBe(true)
     expect(m[90 - hiddenCount - 1].getAttribute('aria-label')).not.toBe('Hidden badge')
     expect(grid().textContent).not.toContain('🎂')

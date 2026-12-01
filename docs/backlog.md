@@ -136,6 +136,36 @@ pushed once when done; a group may still become more than one task file):
    - Tournament countdown: "Worlds start in 12 days" on the dashboard, and the darts events marked on the calendar page, so she can have books ready. PR (3).
    - Lucky dart of the day: each day one dart is thrown at her want-to-read pile; where it lands is a suggestion of what to read next (read-next rules: never book 3 before book 2, never a sleep read). PR (1).
    - Not doing: sound, real players' names, bust rule, dates fetched from a website, playing against Sander or friends.
+9. **Challenges, badges, map, series, dashboard, facts, look and feel** (Hanna, grill of
+   29 November 2026; nothing needs Sander as far as the team can tell). Probably several tasks:
+   - **A–Z:** 26 letter tiles, each filled one showing the mini cover of its book; open letters
+     suggest a pile book with that letter; all 26 → a badge, a fresh round, finished alphabets kept.
+   - **Bingo:** a full card → confetti + badge, then a new card by itself with slightly harder
+     squares; finished cards in an album (which book filled each square).
+   - **Monthly challenge:** a theme per month that follows the season (the separate seasonal
+     challenge is folded in and removed), a ring on the dashboard, a stamp in a "year of months"
+     card, 12 stamps → badge. She can always make the month's challenge herself instead; that
+     earns the stamp too.
+   - **World challenge** moves onto the world map: countries read light up in pastel, a badge per
+     new continent.
+   - **Own challenges:** ready-made ideas to pick from (editable), "repeat every year", and she
+     picks the badge picture and colour.
+   - **Badges:** bronze/silver/gold levels on many badges; an "Almost there" list (3 closest,
+     with what's left); more secret badges; a pop-up with confetti when one is earned (bigger
+     for silver and gold). Not wanted: a 3D trophy cabinet for reading badges.
+   - **World map:** pins for books on her pile; "14 countries · 4 continents" with a badge every
+     10 countries. Not wanted: tap a country for its books; the dog's route on this map.
+   - **Series page:** the next book to read with an "add to pile" button, "3 of 7" progress,
+     a badge and a "Completed" shelf for finished series. Not wanted: new-release alerts.
+   - **Dashboard:** a morning view (today's plan, fact of the day, checkout puzzle) and an
+     evening view (read today, streak, "read a bit more?") switching at 17:00; at the top: current
+     book, streak + Your week, challenge rings. Not wanted: dragging/hiding blocks.
+   - **Facts of the day:** about her reading, her books/authors (Open Library, fails quietly),
+     book-world trivia and darts; one a day, tap for another.
+   - **Look and feel:** a theme picker (Pastel lilac, Cosy wood, Library green, Seasonal) and a
+     font choice (bookish serif, round, clean, handwritten for titles only; free fonts). Text
+     stays readable in light and night mode; never recolour book spines (D-0027). Not wanted:
+     night mode by time, a text-size setting.
 
 Not doing (she decided): a "previously on…" recap of a series, a warning when starting a
 new book, extra reminder times, a series display table in the shop, a "finish this series"
@@ -164,3 +194,7 @@ the queue continues.
   19 November 2026 to look at it. Only Sander can make the notification keys and put them on
   Netlify, check the changes to the server at his home (a new collection) and the scheduled
   function, and merge it. The team does not merge it or mark it ready.
+
+## Agreed with Hanna, 28–30 November 2026
+
+Everything Hanna asked for and decided between 28 and 30 November 2026 (darts, her dog and walks, music, the cosy room, celebrations, counting, challenges, badges, dashboard, the look of the books, the darts rules) is written down in [handover-2026-11-29.md](handover-2026-11-29.md), with what is built and what is still open. What went live on 1 December 2026 is listed at the top of that file.

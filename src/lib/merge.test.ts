@@ -148,3 +148,16 @@ describe('Storytel refresh after merging', () => {
     expect(updates).toEqual([['m', { status: 'read', readCount: 1, finished: [localDay()], progress: 1, readingLog: { [localDay()]: 0.5 } }]])
   })
 })
+
+describe('merging keeps the two-tone band with its colour, and a signed copy signed (BOOKS A)', () => {
+  it("never puts the other copy's band on the kept copy's colour", () => {
+    const merged = mergeBooks(book('a', { color: '#111111' }), book('b', { color: '#222222', accent: '#333333' }))
+    expect(merged.color).toBe('#111111')
+    expect(merged.accent).toBeUndefined()
+    expect(mergeBooks(book('a', { accent: '#444444' }), book('b')).accent).toBe('#444444')
+  })
+  it('either copy signed: the merged book is signed', () => {
+    expect(mergeBooks(book('a'), book('b', { signed: true })).signed).toBe(true)
+    expect(mergeBooks(book('a'), book('b')).signed).toBeUndefined()
+  })
+})

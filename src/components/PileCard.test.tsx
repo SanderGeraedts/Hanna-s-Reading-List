@@ -262,15 +262,15 @@ describe('PileCard: the grey line has the 🎧 line’s hours (T-0036, D-0036)',
 
   it('on the mixed shelf: “1,200 pages · 22 h to listen”, the same hours as 🎧 Audiobook', () => {
     const { container } = render(<PileCard books={mixed()} />)
-    expect(grey(container)!.textContent).toBe('1,200 pages · 22 h to listen')
+    expect(grey(container)!.textContent).toBe('1,200 pages · ~754 pages (22 h) to listen')
     press('Audiobook')
     expect(seen(heightLine(container)!)).toContain(`22${nb}h`)
-    expect(grey(container)!.textContent).toBe('1,200 pages · 22 h to listen')
+    expect(grey(container)!.textContent).toBe('1,200 pages · ~754 pages (22 h) to listen')
   })
 
   it('one Storytel book without a length: “9 h 20 min to listen” and no pages half', () => {
     const { container } = render(<PileCard books={[book('s', { formats: ['storytel'] })]} />)
-    expect(grey(container)!.textContent).toBe('9 h 20 min to listen')
+    expect(grey(container)!.textContent).toBe('~320 pages (9 h 20 min) to listen')
   })
 
   it('one paperback without pages: no grey line', () => {
@@ -280,7 +280,7 @@ describe('PileCard: the grey line has the 🎧 line’s hours (T-0036, D-0036)',
   })
 
   /** The hours in the grey line, with regular spaces: "22 h", "9 h 20 min". */
-  const greyHours = (container: HTMLElement) => grey(container)!.textContent!.split(' · ').pop()!.replace(/ to listen$/, '')
+  const greyHours = (container: HTMLElement) => grey(container)!.textContent!.split(' · ').pop()!.replace(/ to listen$/, '').replace(/^~[\d,]+ pages \((.*)\)$/, '$1')
 
   it('a huge pile (tester): the grey line and 🎧 Audiobook show the same hours', () => {
     const shelf = Array.from({ length: 600 }, (_, i) =>
@@ -288,7 +288,7 @@ describe('PileCard: the grey line has the 🎧 line’s hours (T-0036, D-0036)',
     )
     const { container } = render(<PileCard books={[finished, ...shelf]} />)
     // 200 × 613 + 200 × 560 = 234,600 min; the hours have no thousands comma, as formatDuration writes them
-    expect(grey(container)!.textContent).toBe('70,000 pages · 3910 h to listen')
+    expect(grey(container)!.textContent).toBe('70,000 pages · ~134,057 pages (3910 h) to listen')
     press('Audiobook')
     expect(seen(heightLine(container)!)).toContain(greyHours(container).replace(/ /g, nb))
   })
@@ -298,7 +298,7 @@ describe('PileCard: the grey line has the 🎧 line’s hours (T-0036, D-0036)',
       <PileCard books={[finished, book('a', { formats: ['storytel'], pages: 600, minutes: 600 }), book('b', { formats: ['audiobook'] })]} />,
     )
     // 600 + 560 min; with one kind there is no switch, so no 🎧 line to compare with on screen
-    expect(grey(container)!.textContent).toBe('19 h 20 min to listen')
+    expect(grey(container)!.textContent).toBe('~663 pages (19 h 20 min) to listen')
     expect(theSwitch()).toBeNull()
   })
 

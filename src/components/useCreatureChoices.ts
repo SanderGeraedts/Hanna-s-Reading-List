@@ -45,8 +45,11 @@ export interface CreatureChoices {
   rename: (pet: string, name: string) => void
   /** gives a pet cookies; quick taps within 2 s become one event with the total */
   feed: (pet: string, amount: number) => void
-  /** saves the hatch of a milestone egg, at once (T-0030 Design §3) */
-  hatchEgg: (egg: string) => void
+  /**
+   * saves the hatch of a milestone egg, at once (T-0030 Design §3); a series egg's hatch also
+   * carries the creature it gave (T-0136), like the welcome egg's
+   */
+  hatchEgg: (egg: string, species?: SpeciesId) => void
   /** saves another choice (a duplicate choice, a release, the current pet, an outfit, a den spot, a habitat), already checked by the caller */
   record: (event: { kind: 'choose' | 'release' | 'current' | 'wear' | 'place' | 'habitat' | 'shelf' } & Record<string, string | number | undefined>) => void
   /**
@@ -184,9 +187,9 @@ export function useCreatureChoices(accountId: string | null, storage?: Storage, 
   )
 
   const hatchEgg = useCallback(
-    (egg: string) => {
+    (egg: string, species?: SpeciesId) => {
       const at = now()
-      add([{ id: newEventId('hatch', at), at, kind: 'hatch', egg }])
+      add([{ id: newEventId('hatch', at), at, kind: 'hatch', egg, ...(species && { species }) }])
     },
     [add, now],
   )

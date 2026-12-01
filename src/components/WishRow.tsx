@@ -6,6 +6,8 @@ interface Props {
   /** "I bought it ›": the book joins the shelf today and the follow-up opens */
   onBought: () => void
   onRemove: () => void
+  /** wishlist books her reading has earned (T-0139): not tied to one wish, so shown on every wish */
+  treatBooks?: number
 }
 
 /**
@@ -17,7 +19,7 @@ interface Props {
  * used (D-0053), so a link pasted on another device can never put something
  * else behind the button.
  */
-export function WishRow({ book, onBought, onRemove }: Props) {
+export function WishRow({ book, onBought, onRemove, treatBooks = 0 }: Props) {
   const href = buyHref(book.buyUrl)
   return (
     <div className="field wish-row-panel" role="group" aria-labelledby="wish-label">
@@ -25,6 +27,11 @@ export function WishRow({ book, onBought, onRemove }: Props) {
       <p className="muted small-text">
         {book.price !== undefined ? `€${book.price.toFixed(2)} · not on your shelf yet` : 'Not on your shelf yet'}
       </p>
+      {treatBooks > 0 && (
+        <p className="muted small-text">
+          <span aria-hidden>🎁</span> {treatBooks} treat book{treatBooks === 1 ? '' : 's'} to buy
+        </p>
+      )}
       <div className="wish-actions">
         <button className="btn primary small" onClick={onBought}>
           I bought it ›

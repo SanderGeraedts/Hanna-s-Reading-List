@@ -3,10 +3,16 @@ import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import type { ChoiceEvent } from '#/lib/creatures/choices'
 import type { OwnChallenge } from '#/lib/ownChallenges'
-import { deriveCreatures } from '#/lib/creatures/creature'
-import { nextEggLine } from '#/lib/creatures/words'
+import { deriveCreatures, hatchOf, isShinyEgg } from '#/lib/creatures/creature'
+import { nextEggLine, seriesHatchWords } from '#/lib/creatures/words'
+import { isSeriesEggId, seriesComplete, seriesEggs } from '#/lib/creatures/seriesEggs'
+import type { SpeciesId } from '#/lib/creatures/species'
+import type { Stage } from '#/lib/creatures/creature'
+import { allSeries } from '#/lib/seriesPage'
+import { notOutYet } from '#/lib/upcoming'
 import { deriveBookshop } from '#/lib/bookshop/shop'
 import {
+  comingLine,
   earnedLine,
   earnedParts,
   fanBooks,
@@ -17,13 +23,17 @@ import {
   partyKey,
   partySaid,
 } from '#/lib/finishParty'
-import type { EarnedPart } from '#/lib/finishParty'
+import type { EarnedPart, SeriesEggPart } from '#/lib/finishParty'
 import { askedPatch, lastFinish } from '#/lib/ratingAsk'
 import { nextInSeries } from '#/lib/nextInSeries'
 import type { NextOffer } from '#/lib/nextInSeries'
 import type { SeriesRow } from '#/lib/seriesPage'
 import { confetti } from './Confetti'
-import { cheerShelfPet } from './creatures/useShelfPet'
+import { finishWithNotes } from '#/lib/music/concert'
+import { PARTY_ENDED, cheerShelfPet } from './creatures/useShelfPet'
+import { useCreaturesApi } from './creatures/CreaturesContext'
+import { SeriesEggPicture } from './creatures/SeriesEgg'
+import { creatureStill } from './creatures/stillPaths'
 import { Cover } from './common'
 
 /**
@@ -40,6 +50,11 @@ import { Cover } from './common'
 
 export const PARTY_MS = 4000
 export const SERIES_PARTY_MS = 6000
+/** A series party with a series egg hatching in it (T-0136 Design §5). */
+export const HATCH_PARTY_MS = 8000
+/** The fan (0.6 s) and three hard rocks (1.2 s) before the egg opens and the hatch is written. */
+export const HATCH_OPENS_MS = 1800
+const HATCH_OPENS_STILL_MS = 1200
 const LEAVE_MS = 300
 const PLAYED_KEY = 'hannas-reading-list:finish-parties'
 const MOST_REMEMBERED = 200
@@ -95,6 +110,10 @@ export function glowRating(id: string, still: boolean) {
 interface Party {
   book: Book
   series: SeriesRow | null
+  /** "All caught up!": the line about the book that comes next (T-0136) */
+  coming: string | null
+  /** a series egg hatching in this party: its id and what comes out (T-0136 Design §5) */
+  hatch: { egg: string; species: SpeciesId; shiny: boolean; stage: Stage } | null
   fan: Book[]
   parts: EarnedPart[]
   still: boolean
@@ -122,9 +141,14 @@ export function FinishParty({ books, log, challenges = [], onDashboard, selected
   const [party, setParty] = useState<Party | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [said, setSaid] = useState('')
+  /** the creature has popped up: only now does the `🐣` part show (T-0136 review) */
+  const [revealed, setRevealed] = useState(false)
   /** goes up while something is on top, so the party tries again */
   const [retry, setRetry] = useState(0)
   const queue = useMemo(() => partyFinishes(books), [books])
+  const hatchEgg = useCreaturesApi().choices.hatchEgg
+  /** the series egg this party hatches, until its hatch is written: never twice (Design §5) */
+  const hatchDue = useRef<{ egg: string; species: SpeciesId } | null>(null)
   const today = localDay()
 
   const candidate = useMemo(() => {
@@ -141,6 +165,11 @@ export function FinishParty({ books, log, challenges = [], onDashboard, selected
   // the latest books and log, for working out what the finish earned at the moment it plays
   const latest = useRef({ books, log, challenges })
   latest.current = { books, log, challenges }
+  const writeHatch = useCallback(() => {
+    const due = hatchDue.current
+    hatchDue.current = null
+    if (due && !hatchOf(latest.current.log, due.egg)) hatchEgg(due.egg, due.species)
+  }, [hatchEgg])
 
   useEffect(() => {
     if (!candidate) return
@@ -163,37 +192,89 @@ export function FinishParty({ books, log, challenges = [], onDashboard, selected
     } catch {
       /* the shop can't be worked out: the party just doesn't name a rescue */
     }
+    let order = 0
+    try {
+      order = deriveBookshop(all, events, Date.now()).orders.find((o) => o.id === candidate.id && o.filled === day)?.tip ?? 0
+    } catch {
+      /* no shop: no order part */
+    }
+    const complete = !!series && seriesComplete(series)
     let egg: { kind: 'new' } | { kind: 'next'; line: string } | null = null
+    let seriesEgg: SeriesEggPart | null = null
+    let growth: string[] = []
+    let hatch: Party['hatch'] = null
     try {
       const c = deriveCreatures(all, events, new Date(), { challenges: own })
       if (c.earnedEggs.some((e) => e.day === day && (e.kind === 'books' || e.kind === 'series'))) egg = { kind: 'new' }
       else if (c.next) egg = { kind: 'next', line: nextEggLine(c.next) }
+      // the series egg of this book's series (T-0136 Design §4): its wobble, its wait, or its hatch
+      const row = series ?? allSeries(all).find((r) => r.slots.some((s) => s.book?.id === candidate.id))
+      const mine = row ? seriesEggs(all, today).find((e) => e.key === row.key) : undefined
+      if (mine && !hatchOf(events, mine.id)) {
+        if (mine.ready && complete) {
+          const duplicate = c.found.has(mine.species)
+          const shiny = isShinyEgg(mine.id, duplicate)
+          seriesEgg = { kind: 'hatch', words: seriesHatchWords(mine.species, shiny, duplicate) }
+          hatch = { egg: mine.id, species: mine.species, shiny, stage: 'baby' }
+        } else if (mine.waitingFor) seriesEgg = { kind: 'waiting', index: mine.waitingFor.index }
+        else if (!mine.ready) seriesEgg = { kind: 'wobble', read: mine.read, out: mine.out }
+      }
+      // every series pet that hatched before today grows a level in the big party
+      if (complete) growth = c.pets.filter((p) => isSeriesEggId(p.id) && p.hatchDay < today).map((p) => p.name)
     } catch {
       /* no creatures: no egg part */
     }
-    const parts = earnedParts({ copies: finishCopies(candidate, all, day), rescued, egg })
+    // a finish with a day lays a gold stone on the garden path, and a finished series a lantern by it (T-0135)
+    const goldStone = !!lastFinish(candidate)
+    const parts = earnedParts({ order, copies: finishCopies(candidate, all, day), rescued, seriesEgg, growth, egg, goldStone, lantern: !!series })
     const still = reducedMotion()
     if (!still) {
       confetti({ gold: !!series })
-      cheerShelfPet()
+      cheerShelfPet(!!series)
     }
     setLeaving(false)
-    setParty({ book: candidate, series, fan: series ? fanBooks(series) : [], parts, still, ms: series ? SERIES_PARTY_MS : PARTY_MS })
+    hatchDue.current = hatch ? { egg: hatch.egg, species: hatch.species } : null
+    setRevealed(false)
+    setParty({
+      book: candidate,
+      series,
+      coming: series ? comingLine(series, today) : null,
+      hatch,
+      fan: series ? fanBooks(series).filter((b) => complete || !notOutYet(b, today)) : [],
+      parts,
+      still,
+      ms: hatch ? HATCH_PARTY_MS : series ? SERIES_PARTY_MS : PARTY_MS,
+    })
     setSaid(partySaid(candidate, series, parts))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [candidate])
 
   const current = useRef<Party | null>(null)
   current.current = party
+  // the hatch is written when the egg starts to open; ending the party early still hatches it
+  useEffect(() => {
+    if (!party?.hatch) return
+    const t = window.setTimeout(
+      () => {
+        writeHatch()
+        setRevealed(true)
+      },
+      party.still ? HATCH_OPENS_STILL_MS : HATCH_OPENS_MS,
+    )
+    return () => window.clearTimeout(t)
+  }, [party, writeHatch])
   const end = useCallback(() => {
+    writeHatch()
     const p = current.current
     current.current = null
     setParty(null)
     // the rating waits under it: it glows once the card has gone
     if (p) window.setTimeout(() => glowRating(p.book.id, p.still), 0)
+    // her dog brings the next book after the party (T-0154, D-0121 §5)
+    if (p) window.dispatchEvent(new CustomEvent(PARTY_ENDED))
     setLeaving(false)
     setSaid('')
-  }, [])
+  }, [writeHatch])
 
   // it ends by itself, and waits while the pointer is over it
   const left = useRef(0)
@@ -246,17 +327,29 @@ export function FinishParty({ books, log, challenges = [], onDashboard, selected
     return () => window.removeEventListener('keydown', onKey, true)
   }, [party, end])
 
-  const line = party ? earnedLine(party.parts) : ''
+  // the hatch part waits for the creature to pop up, so the line never gives it away early
+  const shownParts = party ? party.parts.filter((p) => !(party.hatch && !revealed && p.icon === '🐣')) : []
+  const line = party ? earnedLine(shownParts) : ''
   return (
     <>
       <p className="visually-hidden" role="status" aria-live="polite">
         {said}
       </p>
+      {/* her shelf companion lets three lilac notes float up, one finish in three (T-0156 Design B3); silent, none with reduce motion */}
+      {party && !party.still && finishWithNotes(party.book.id) && (
+        <div className="finish-notes" aria-hidden="true">
+          <span>♪</span>
+          <span>♪</span>
+          <span>♪</span>
+        </div>
+      )}
       {party && (
         <div
           className={[
             'finish-party',
             party.series ? 'series' : '',
+            party.series && !seriesComplete(party.series) ? 'caught-up' : '',
+            party.hatch ? 'hatching' : '',
             party.still ? 'still' : '',
             leaving ? 'leaving' : '',
             besidePanel ? 'beside-panel' : '',
@@ -278,6 +371,12 @@ export function FinishParty({ books, log, challenges = [], onDashboard, selected
                   <Cover book={b} small />
                 </span>
               ))}
+              {party.hatch && (
+                <span className="party-hatch">
+                  <SeriesEggPicture size={64} ready className="party-egg" />
+                  <img className="party-baby" src={creatureStill(party.hatch.species, party.hatch.stage, party.hatch.shiny)} alt="" width={64} height={64} />
+                </span>
+              )}
             </div>
           ) : (
             <Cover book={party.book} small />
@@ -285,13 +384,14 @@ export function FinishParty({ books, log, challenges = [], onDashboard, selected
           <div className="party-text">
             <p className="party-heading">{partyHeading(party.book, party.series)}</p>
             <p className="party-title">{party.series ? cut(party.series.name) : party.book.title}</p>
+            {party.coming && <p className="party-coming small-text">{party.coming}</p>}
             {line && (
               <p className="party-line small-text">
                 {/* each part stays whole on one line; the line wraps between parts (T-0134 review) */}
-                {party.parts.map((part, i) => (
+                {shownParts.map((part, i) => (
                   <span key={part.key}>
                     {i > 0 && ' · '}
-                    <span className="party-part">
+                    <span className={part.icon === '🐣' ? 'party-part hatch-part' : 'party-part'}>
                       {part.icon} {part.text}
                     </span>
                   </span>

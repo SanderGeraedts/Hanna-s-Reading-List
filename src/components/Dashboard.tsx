@@ -11,7 +11,6 @@ import {
   FactCard,
   OnThisDayCard,
   PileCard,
-  RecentCard,
   SeriesCard,
   dayStory,
 } from './DashboardExtras'
@@ -22,6 +21,12 @@ import { pickReadNext, readNextChoices } from '#/lib/readNext'
 import { pendingRatings } from '#/lib/ratingAsk'
 import { seriesQuestions } from '#/lib/sleepSeries'
 import { WaitingCard } from './WaitingCard'
+import { AdventCard } from './AdventCard'
+import { CelebrationCard } from './CelebrationCard'
+import { useCelebrationSettings } from './useCelebrations'
+import { celebrationOf, celebrationsOn, isOn } from '#/lib/celebrations'
+import { birthdayBook, keepsakeAskLine } from '#/lib/celebrationExtras'
+import { BATCH_TIME_LINE, batchLine, christmasSeason } from '#/lib/christmas'
 import type { OfferRow } from './WaitingCard'
 import { BooksWorldMapCard } from './PictureBlocks'
 import { WrapUpCard } from './WrapUpCard'
@@ -60,12 +65,22 @@ import {
 } from '#/lib/dashboardLayout'
 import type { ArrowKey, BlockId, SectionId } from '#/lib/dashboardLayout'
 import { ReadingTodayCard } from './ReadingTodayCard'
+import { useDartsFrom } from './darts/useDarts'
+import { useDartsCalendar } from './darts/useDartsCalendar'
+import { DartsWeekCard, answeredNone } from './darts/DartsWeekCard'
+import { dartsDays as dartsDaysOf } from '#/lib/darts/store'
+import { showWeekCard, weekOf as dartsWeekOf } from '#/lib/darts/nights'
+import { askWindow, windowKey } from '#/lib/darts/entries'
+import { savedWindows } from '#/lib/darts/tournamentRewards'
+import { useEntries } from './darts/useEntries'
+import { FieldSize } from './darts/FieldSizeCard'
 import { ThisMonthChallenges } from './ChallengeCard'
 import { useOwnChallenges } from './OwnChallenges'
+import { useTreatsWaiting } from './useTreatsWaiting'
+import { useAllGoals } from './useYearGoal'
 import { isMonthly } from '#/lib/ownChallenges'
-import { YourWorldCard, hasWorldNews, useWorldNews } from './YourWorldCard'
 import { BookshopHost } from './bookshop/BookshopCard'
-import { addedToday, longLent, pickKind, showPick } from '#/lib/todayDashboard'
+import { longLent } from '#/lib/todayDashboard'
 import { onThisDay } from '#/lib/insights'
 import { useDashboardLayout } from './useDashboardLayout'
 import { useArrangeBarHeight } from './useArrangeBarHeight'
@@ -78,16 +93,34 @@ import { useCreatures } from './creatures/CreaturesContext'
 import { useGarden } from './garden/useGarden'
 import { GardenCard } from './GardenCard'
 import { BookshopCard } from './bookshop/BookshopCard'
+import { freshSeriesEgg, useSeriesEggSeen } from './seriesEggSeen'
 import type { TroubleKind } from '#/lib/trouble'
 import { useSeen } from './garden/useSeen'
 import { waitingLine } from '#/lib/garden/seen'
+import { YourWeekCard } from './YourWeekCard'
+import { WelcomeCard } from './WelcomeCard'
+import { useBookshop } from './bookshop/useBookshop'
+import { tradeSince } from '#/lib/bookshop/shop'
+import { WELCOME_LINE, welcomeBook, welcomeKind } from '#/lib/welcomeBack'
+import { denLine, goalLine, hasWeek, hatchedThisWeek, isYourWeekDay, lastGoalMet, mondayOf, shopLine, weekGoal, yourWeek } from '#/lib/yourWeek'
 
 const BADGES_SEEN = 'hannas-reading-list:badges-seen'
+/** the missed day whose repair she put away with Not now (skip days), on this device */
+const REPAIR_NOT_NOW = 'hannas-reading-list:repair-not-now'
 /** the month whose wrap-up was opened or put away under Waiting for you (yyyy-mm) */
 const WRAP_SEEN = 'hannas-reading-list:wrapup-seen'
+/** the year the November batch line was put away with Not now, on this device (T-0146) */
+const XMAS_BATCH_SEEN = 'hannas-reading-list:xmas-batch-seen'
+/** the celebration whose "ask for new keepsakes" line she put away, and its year (this device only) */
+const KEEPSAKE_ASK_SEEN = 'hannas-reading-list:keepsake-ask-seen'
 /** the dust-off's week, its pick and the books she said Not now to (T-0014) */
 const DUST_OFF = 'hannas-reading-list:dust-off'
 import type { Period } from '#/lib/stats'
+import { useKeptDays } from './KeptDaysContext'
+import { useHoliday, useRepairedDays } from './StreakContext'
+import { readingDays } from '#/lib/keptDays'
+import { REPAIR_NOTE, addRepaired, repairLine, repairOffer } from '#/lib/repair'
+import { HOLIDAY_GENTLE, holidayProgressLine, holidayReads, withBeachWon } from '#/lib/holiday'
 
 /**
  * The dashboard (#59): how many books Hanna read, what to read next, and a
@@ -117,8 +150,14 @@ interface DashboardProps extends Props {
    * oldest egg, `duplicate`: the choice for a duplicate (a Hatch or Choose button)
    */
   onOpenCreatures?: (step?: 'choose' | 'hatch' | 'duplicate') => void
+  /** opens the creatures page at the shop's outfits (the Advent calendar's door 24, T-0146) */
+  onDressUp?: () => void
+  /** the room's Seasonal decorations switch (the Advent calendar's note, T-0146) */
+  seasonal?: boolean
   /** "Open ›" on the Garden block: the Garden tab (T-0065) */
   onOpenGarden?: () => void
+  /** the darts line in Reading today: the Darts tab (T-0150) */
+  onOpenDarts?: () => void
   /** "Open ›" on My year: the Stats page (T-0080) */
   onOpenStats?: () => void
   /** the 📍 line: Stats, at the map (T-0128) */
@@ -133,6 +172,10 @@ interface DashboardProps extends Props {
   wishes?: Book[]
   /** Add to wishlist on a next-book offer: the search opens filled in; `done` once a wish is added */
   onAddWish?: (query: string, done: () => void) => void
+  /** false while the shelf is still loading: no welcome yet, so nothing flashes up and away (T-0137) */
+  loaded?: boolean
+  /** switches the shelf to the Wishlist bookcase, for a wishlist book earned (T-0139) */
+  onOpenWishlist?: () => void
 }
 
 export interface PeriodPick {
@@ -181,7 +224,10 @@ export function Dashboard({
   onOpenCalendar,
   onAdd,
   onOpenCreatures,
+  onDressUp,
+  seasonal = true,
   onOpenGarden,
+  onOpenDarts,
   onOpenStats,
   onOpenMap,
   factMark = 0,
@@ -189,14 +235,14 @@ export function Dashboard({
   trouble,
   wishes = [],
   onAddWish,
+  loaded = true,
+  onOpenWishlist,
 }: DashboardProps) {
   const open = (section: ChallengeSection) => (onOpenChallenges ? () => onOpenChallenges(section) : undefined)
   // the year wrap-up story she opened with ▶ Play (T-0081); null: no story open
   const [storyYear, setStoryYear] = useState<number | null>(null)
   const [layout, setLayout] = useDashboardLayout(accountId)
   const [arranging, setArranging] = useState(false)
-  /** quiet blocks she opened from "Hidden today", for this visit */
-  const [openedAnyway, setOpenedAnyway] = useState<BlockId[]>([])
   const arrangeBar = useArrangeBarHeight()
   // the monthly challenge's editor is open (#144)
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -226,11 +272,12 @@ export function Dashboard({
   })
   // this device's birthday counts here too (D-0039), so the Birthday book can wait for you
   const birthday = useBirthday()
+  const kept = useKeptDays()
   // her own challenges, bingo swaps and goals: the challenges-N medals count them (D-0064 §6)
   const badgeExtras = useChallengeExtras(accountId)
   const freshBadges = useMemo(
-    () => newBadges(badges(books, undefined, { birthday, ...badgeExtras })).filter((b) => !seenBadges.includes(b.id)),
-    [books, seenBadges, birthday, badgeExtras],
+    () => newBadges(badges(books, undefined, { birthday, ...badgeExtras, kept })).filter((b) => !seenBadges.includes(b.id)),
+    [books, seenBadges, birthday, badgeExtras, kept],
   )
   const seeBadge = (id: string) => {
     const next = [...seenBadges, id]
@@ -271,6 +318,59 @@ export function Dashboard({
           onDismiss: seeWrap,
         }
       : undefined
+  // from 1 November of a later year on the old Christmas batch (T-0146): until Not now, then next November;
+  // in December the line moves into the Advent calendar card
+  const [xmasSeen, setXmasSeen] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(XMAS_BATCH_SEEN)
+    } catch {
+      return null
+    }
+  })
+  const xmasToday = localDay()
+  // the celebration days (Hanna, 29 November 2026): settings on this device only
+  const celebrationSettings = useCelebrationSettings()
+  const [askSeen, setAskSeen] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(KEEPSAKE_ASK_SEEN)
+    } catch {
+      return null
+    }
+  })
+  const ask = keepsakeAskLine(xmasToday, celebrationSettings)
+  const askKey = ask ? `${ask.id}:${ask.year}` : null
+  const celebrationBatch =
+    ask && askSeen !== askKey
+      ? {
+          emoji: celebrationOf(ask.id).emoji,
+          line: ask.line,
+          onDismiss: () => {
+            setAskSeen(askKey)
+            try {
+              localStorage.setItem(KEEPSAKE_ASK_SEEN, askKey!)
+            } catch {
+              /* storage blocked: it still holds for this visit */
+            }
+          },
+        }
+      : undefined
+  const celebrationQuiet =
+    celebrationsOn(xmasToday, celebrationSettings).length === 0 &&
+    !birthdayBook(books, xmasToday, isOn('birthday', celebrationSettings) ? celebrationSettings.birthday : undefined)
+  const christmasBatch =
+    !christmasSeason(xmasToday) && batchLine(xmasToday, 0) === BATCH_TIME_LINE && xmasSeen !== xmasToday.slice(0, 4)
+      ? {
+          line: BATCH_TIME_LINE,
+          onDismiss: () => {
+            setXmasSeen(xmasToday.slice(0, 4))
+            try {
+              localStorage.setItem(XMAS_BATCH_SEEN, xmasToday.slice(0, 4))
+            } catch {
+              /* storage blocked: it still holds for this visit */
+            }
+          },
+        }
+      : undefined
   // once a week, the want-to-read book that has waited longest, until Not now (on this device; T-0014)
   const [dustState, setDustState] = useState<DustOffState>(() => {
     try {
@@ -305,6 +405,21 @@ export function Dashboard({
   // milestone eggs and duplicates waiting for her choice (T-0030), only once she has her first pet
   const hatchMilestone = onOpenCreatures ? () => onOpenCreatures('hatch') : undefined
   const creatureEggs = creatures.c.pet && creatures.c.eggs.length && hatchMilestone ? { eggs: creatures.c.eggs, onHatch: hatchMilestone } : undefined
+  // a series egg earned in the last 3 days (T-0136 review): a row until she puts it away
+  const [seriesEggsSeen, seeSeriesEgg] = useSeriesEggSeen()
+  const newSeriesEgg = freshSeriesEgg(creatures.c.seriesEggs, today, seriesEggsSeen)
+  const seriesEgg = newSeriesEgg
+    ? {
+        label: newSeriesEgg.label,
+        onVisit: onOpenCreatures
+          ? () => {
+              seeSeriesEgg(newSeriesEgg.id)
+              onOpenCreatures()
+            }
+          : undefined,
+        onDismiss: () => seeSeriesEgg(newSeriesEgg.id),
+      }
+    : undefined
   const waitingDup = creatures.c.pet ? creatures.c.waiting[0] : undefined
   const creatureDuplicate =
     waitingDup && onOpenCreatures ? { species: waitingDup.species, onChoose: () => onOpenCreatures('duplicate') } : undefined
@@ -323,25 +438,115 @@ export function Dashboard({
   const gardenSeen = useSeen(garden.garden, false)
   const gardenLine = waitingLine(gardenSeen.plants, gardenSeen.unlocked, gardenSeen.scenery)
   const gardenWaiting = gardenLine && onOpenGarden ? { line: gardenLine, onVisit: onOpenGarden } : undefined
+  // her challenges without the extras entry; the extras feed Treat yourself's lines (T-0139)
+  const [ownChallenges, , extrasNotSent, treatExtras, saveTreatExtras, , , updateExtras] = useOwnChallenges(accountId)
+  // the one darts line in Reading today (T-0150), from the same extras
+  const darts = useDartsFrom({ signedIn: !!accountId, notSent: extrasNotSent, extras: treatExtras, saveExtras: saveTreatExtras }, books)
+  // her darts calendar (T-0152): darts days, and Monday's ticks in a week it leaves empty
+  const dartsCal = useDartsCalendar(darts)
+  const dartsDays = useMemo(() => dartsDaysOf(darts.darts), [darts.darts])
+  const [weekNone, setWeekNone] = useState(() => answeredNone(dartsWeekOf(darts.today)[0]))
+  const calDays = useMemo(() => new Set(dartsCal.answer?.days ?? []), [dartsCal.answer])
+  // the card stays while she ticks this visit, and leaves Waiting for you next time
+  const [weekAsked, setWeekAsked] = useState<boolean | null>(null)
+  const weekNow = !!darts.darts.k && showWeekCard(darts.today, calDays, dartsDays, weekNone)
+  useEffect(() => {
+    if (weekAsked === null && darts.darts.k) setWeekAsked(weekNow)
+  }, [weekAsked, weekNow, darts.darts.k])
+  const dartsWeek = !weekNone && (weekAsked ?? weekNow)
+  // "How many players?" a week before a knock-out, until she answers; it stays for this visit once asked
+  const [dartsEntries, setDartsEntries] = useEntries()
+  const sizeWindow = useMemo(() => (darts.darts.k ? askWindow(savedWindows(darts.darts), darts.today) : null), [darts.darts, darts.today])
+  const [sizeAsked, setSizeAsked] = useState<string | null>(null)
+  const sizeOpen = !!sizeWindow && !(windowKey(sizeWindow) in dartsEntries)
+  useEffect(() => {
+    if (sizeWindow && sizeOpen && sizeAsked === null) setSizeAsked(windowKey(sizeWindow))
+  }, [sizeWindow, sizeOpen, sizeAsked])
+  const dartsSize = sizeWindow && (sizeOpen || sizeAsked === windowKey(sizeWindow)) ? sizeWindow : null
+  // skip days (30 November 2026): a missed day she can repair on the 3 days after it; Not now
+  // hides it on this device for that missed day, and after 3 days the chance quietly goes
+  const repairedDays = useRepairedDays()
+  const [repairHidden, setRepairHidden] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(REPAIR_NOT_NOW)
+    } catch {
+      return null
+    }
+  })
+  const offer = useMemo(
+    () => (loaded ? repairOffer(readingDays(books, kept), repairedDays, today) : null),
+    [loaded, books, kept, repairedDays, today],
+  )
+  const repair =
+    offer && repairHidden !== offer.day
+      ? {
+          line: repairLine(offer),
+          note: REPAIR_NOTE,
+          onRepair: () => updateExtras((now) => ({ ...now, repaired: addRepaired(now.repaired, offer.day) })),
+          onNotNow: () => {
+            setRepairHidden(offer.day)
+            try {
+              localStorage.setItem(REPAIR_NOT_NOW, offer.day)
+            } catch {
+              /* storage blocked: it still holds for this visit */
+            }
+          },
+        }
+      : undefined
+  // holiday mode (30 November 2026): while it is on, her goal and her holiday reads wait here
+  const { holiday: holidaySet, on: holidayIsOn } = useHoliday()
+  const holiday =
+    holidayIsOn && holidaySet ? { line: holidayProgressLine(holidaySet, books, today), note: HOLIDAY_GENTLE, reads: holidayReads(holidaySet, books) } : undefined
+  // reaching the holiday goal keeps its beach badge in her extras, so a later holiday never loses it
+  const beachWon = loaded && holidaySet ? withBeachWon(holidaySet, books, today) : null
+  useEffect(() => {
+    if (beachWon) updateExtras((now) => (now.holiday ? { ...now, holiday: withBeachWon(now.holiday, books, today) ?? now.holiday } : now))
+  }, [beachWon?.w?.join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  const allGoals = useAllGoals(accountId)
+  const treatLines = useTreatsWaiting({
+    accountId,
+    books,
+    challenges: ownChallenges,
+    extras: treatExtras,
+    onExtras: saveTreatExtras,
+    goals: allGoals,
+    onOpenWishlist,
+  })
   const nothingWaiting =
     toRate.length === 0 &&
     offers.length === 0 &&
     questions.length === 0 &&
     freshBadges.length === 0 &&
     !wrapUp &&
+    !christmasBatch &&
+    !celebrationBatch &&
     !dustOff &&
     !creatureEgg &&
     !creatureEggs &&
+    !seriesEgg &&
     !creatureDuplicate &&
     !creatureLevelUp &&
     !gardenWaiting &&
-    !trouble
-
-  const [ownChallenges] = useOwnChallenges(accountId)
-  const world = useWorldNews(creatures.c, garden.garden, books, creatures.api.choices.log, accountId)
+    !trouble &&
+    treatLines.length === 0 &&
+    !repair &&
+    !holiday &&
+    !dartsWeek
 
   // nothing noted anywhere yet: the Tropes & characters block keeps out of the way
   const noTropes = tropesBlock(books).empty
+
+  // welcome back after days without reading (T-0137, D-0105 §6–10); nothing while loading
+  const welcome = loaded ? welcomeKind(books, today, kept) : 'none'
+  const welcomeWay = useMemo(() => (welcome === 'full' ? welcomeBook(books, today) : null), [welcome, books, today])
+  const shelfPet = !!creatures.c.shelfPetId && creatures.c.pets.some((p) => p.id === creatures.c.shelfPetId)
+  // Your week on a Sunday (D-0105 §1–5), and this week's goal in Reading today the other days
+  const sunday = isYourWeekDay(today)
+  const week = useMemo(() => (sunday ? yourWeek(books, today, kept) : null), [sunday, books, today, kept])
+  const { shop } = useBookshop(books, creatures.api.choices.log, accountId)
+  const weekShown = !!week && hasWeek(week)
+  const weekTrade = weekShown && shop.open ? tradeSince(shop, mondayOf(today)) : null
+  const thisGoal = useMemo(() => (welcome === 'none' ? goalLine(books, today, kept) : null), [welcome, books, today, kept])
 
   const blocks: Record<BlockId, React.ReactNode> = {
     waiting: (
@@ -361,14 +566,32 @@ export function Dashboard({
         newBadges={freshBadges}
         onSeenBadge={seeBadge}
         wrapUp={wrapUp}
+        christmasBatch={christmasBatch}
+        celebrationBatch={celebrationBatch}
         dustOff={dustOff}
         creatureEgg={creatureEgg}
         creatureEggs={creatureEggs}
+        seriesEgg={seriesEgg}
         creatureDuplicate={creatureDuplicate}
         creatureLevelUp={creatureLevelUp}
         garden={gardenWaiting}
         wishDone={wishDone}
         trouble={trouble}
+        treats={treatLines}
+        repair={repair}
+        holiday={holiday}
+        dartsWeek={
+          dartsWeek || dartsSize ? (
+            <>
+              {dartsWeek && <DartsWeekCard state={darts} onNone={() => setWeekNone(true)} />}
+              {dartsSize && (
+                <div className="darts-week-card">
+                  <FieldSize window={dartsSize} today={darts.today} entries={dartsEntries} onChange={setDartsEntries} heading="h3" />
+                </div>
+              )}
+            </>
+          ) : undefined
+        }
       />
     ),
     creatures: (
@@ -388,20 +611,41 @@ export function Dashboard({
         onUpdate={onUpdate}
         onOpenCalendar={onOpenCalendar && (() => onOpenCalendar(localDay().slice(0, 7)))}
         onOpenMap={onOpenMap ?? onOpenStats}
+        welcomeLine={welcome === 'short' && !shelfPet ? WELCOME_LINE : null}
+        goalLine={thisGoal}
+        pet={creatures.c.pets.find((p) => p.id === creatures.c.shelfPetId) ?? creatures.c.pet}
+        darts={darts}
+        onOpenDarts={onOpenDarts}
       />
     ),
-    yourworld: (
-      <YourWorldCard
-        news={world}
-        onFeed={creatures.c.pet ? () => void creatures.feed() : undefined}
-        onOpenCreatures={onOpenCreatures ? () => onOpenCreatures() : undefined}
-        onOpenGarden={onOpenGarden}
+    yourweek: (
+      <YourWeekCard
+        week={weekShown ? week : null}
+        goalMet={weekShown && lastGoalMet(books, today, kept)}
+        goal={weekShown ? weekGoal(books, today, kept) : null}
+        den={weekShown && (creatures.c.pet || creatures.c.pets.length > 0) ? denLine(hatchedThisWeek(creatures.c.pets, today), creatures.c.week.total) : null}
+        shop={weekTrade ? shopLine(weekTrade.copies, weekTrade.coins) : null}
+        onShowBook={onShowBook}
       />
     ),
-    pick: <PickOfTheDay books={books} accountId={accountId} onShowBook={onShowBook} onUpdate={onUpdate} onAdd={onAdd ?? (() => {})} />,
+    // Today in your world, Pick of the day and Added today left the dashboard (T-0141, D-0109)
+    yourworld: null,
+    pick: null,
+    recent: null,
+    // December only (T-0146): the doors her reading opens
+    advent: <AdventCard books={books} seasonal={seasonal} onDressUp={onDressUp} />,
+    // celebration days only (Hanna, 29 November 2026)
+    celebration: <CelebrationCard books={books} settings={celebrationSettings} loaded={loaded} onShowBook={onShowBook} />,
     // the shop that trades while she is away (D-0084); "Open ›" opens it over the dashboard
     bookshop: (
-      <BookshopCard books={books} log={creatures.api.choices.log} record={creatures.api.choices.record} accountId={accountId} />
+      <BookshopCard
+        books={books}
+        log={creatures.api.choices.log}
+        record={creatures.api.choices.record}
+        accountId={accountId}
+        onShowBook={onShowBook}
+        pet={creatures.c.pets.find((p) => p.id === creatures.c.shelfPetId) ?? creatures.c.pet}
+      />
     ),
     badges: <BadgesCard books={books} extras={badgeExtras} />,
     tropes: <TropesCard books={books} onShowBook={onShowBook} />,
@@ -430,29 +674,25 @@ export function Dashboard({
     again: <AgainCard books={books} onShowBook={onShowBook} onUpdate={onUpdate} />,
     // Top 5 and the spice meter in one block, with a switch
     top: <RatingsCard books={books} onShowBook={onShowBook} />,
-    fact: <FactCard books={books} seen={factMark} />,
+    fact: <FactCard books={books} seen={factMark} dartsDays={dartsDays} />,
     pace: <PaceCard books={books} onShowBook={onShowBook} />,
     authors: <AuthorsCard books={books} />,
     wrapped: <WrappedCard books={books} onShowBook={onShowBook} onPlay={setStoryYear} />,
-    // only what she added today (T-0124)
-    recent: <RecentCard books={addedToday(books)} onShowBook={onShowBook} />,
     alphabet: <AlphabetCard books={books} onShowBook={onShowBook} onUpdate={onUpdate} compact onOpen={open('alphabet')} />,
     bingo: <BingoCard books={books} onUpdate={onUpdate} compact onOpen={open('bingo')} onShowBook={onShowBook} />,
   }
 
-  /** a block with nothing to say today (T-0124): it hides, and "Hidden today" names it */
+  /** a block with nothing to say today (T-0124): it simply hides, and nothing names it (D-0109) */
   const quiet = (id: BlockId) =>
     (id === 'waiting' && nothingWaiting) ||
-    (id === 'yourworld' && !hasWorldNews(world)) ||
-    (id === 'pick' && !showPick(books)) ||
+    (id === 'yourweek' && !weekShown) ||
     (id === 'onthisday' && onThisDay(books).length === 0) ||
     (id === 'lent' && longLent(books).length === 0) ||
-    (id === 'recent' && addedToday(books).length === 0) ||
-    (id === 'tropes' && noTropes)
-  /** shown: always while arranging, else unless quiet (or she opened it from Hidden today) */
-  const showing = (id: BlockId) => arranging || !quiet(id) || openedAnyway.includes(id)
-  /** the quiet ones she can open anyway, in the dashboard's order (Waiting for you never: nothing waits) */
-  const quietToday = SECTION_IDS.flatMap((s) => layout.sections[s].flat()).filter((id) => id !== 'waiting' && !showing(id))
+    (id === 'tropes' && noTropes) ||
+    (id === 'advent' && !christmasSeason(localDay())) ||
+    (id === 'celebration' && celebrationQuiet)
+  /** shown: always while arranging, else unless quiet */
+  const showing = (id: BlockId) => arranging || !quiet(id)
   const columnsOf = (section: SectionId): BlockId[][] =>
     narrow ? [singleColumn(layout.sections[section])] : layout.sections[section]
   const scroller = () => root.current
@@ -658,10 +898,12 @@ export function Dashboard({
         <WrapUpCard books={books} year={wrapOpen.year} month={wrapOpen.month} onShowBook={onShowBook} onClose={() => setWrapOpen(null)} />
       )}
       {storyYear !== null && (
-        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} />
+        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} darts={darts.darts} />
       )}
       {/* the shop over the dashboard, for More › Bookshop and the bookshop line (T-0124) */}
       <BookshopHost books={books} log={creatures.api.choices.log} record={creatures.api.choices.record} accountId={accountId} />
+      {/* the full welcome back, above everything: not a block, so not in arrange mode (T-0137) */}
+      {welcome === 'full' && !arranging && <WelcomeCard way={welcomeWay} onShowBook={onShowBook} />}
       <div className={`dashboard-bar${arranging ? ' arranging' : ''}`} ref={arrangeBar}>
         {arranging ? (
           <>
@@ -859,20 +1101,6 @@ export function Dashboard({
           </section>
         )
       })}
-      {/* the cards with nothing to say today, to open anyway (T-0124) */}
-      {!arranging && quietToday.length > 0 && (
-        <p className="hidden-today small-text">
-          Hidden today:{' '}
-          {quietToday.map((id, i) => (
-            <span key={id}>
-              {i > 0 && ', '}
-              <button type="button" className="link-btn" onClick={() => setOpenedAnyway((o) => [...o, id])}>
-                {BLOCKS[id]}
-              </button>
-            </span>
-          ))}
-        </p>
-      )}
     </div>
   )
 }
@@ -1022,37 +1250,6 @@ function TopRatedCard({ books, onShowBook, switcher }: Props & { switcher?: Reac
 
 // ---------------------------------------------------------------------------
 
-/**
- * Pick of the day (T-0124, D-0093): What next?, Give it another try and New for you in one card,
- * one kind a day taking turns, with Another for the next kind. Shown while she has room for
- * another book (`showPick`).
- */
-function PickOfTheDay({
-  books,
-  accountId,
-  onShowBook,
-  onUpdate,
-  onAdd,
-}: Props & { accountId: string | null; onUpdate: (id: string, patch: Partial<Book> | ((book: Book) => Partial<Book>)) => void; onAdd: (book: NewBook) => void }) {
-  const [another, setAnother] = useState(0)
-  const kind = pickKind(localDay(), another)
-  return (
-    <section className="dash-card pick-card" aria-labelledby="pick-title">
-      <div className="dash-card-head">
-        <h2 id="pick-title">Pick of the day</h2>
-        <button type="button" className="btn small" onClick={() => setAnother((n) => n + 1)}>
-          Another
-        </button>
-      </div>
-      <div className="pick-embed">
-        {kind === 'next' && <ReadNextCard books={books} onShowBook={onShowBook} />}
-        {kind === 'again' && <AgainCard books={books} onShowBook={onShowBook} onUpdate={onUpdate} />}
-        {kind === 'newforyou' && <NewForYouCard books={books} accountId={accountId} onAdd={onAdd} />}
-      </div>
-    </section>
-  )
-}
-
 function ReadNextCard({ books, onShowBook }: Props) {
   const choices = useMemo(() => readNextChoices(books), [books])
   const [pickedId, setPickedId] = useState<string | null>(null)
@@ -1130,6 +1327,8 @@ function Calendar({
   /** the day picked, in the month shown */
   const [picked, setPicked] = useState<number | null>(null)
   const byDay = useMemo(() => monthEntries(books, year, month), [books, year, month])
+  const kept = useKeptDays()
+  const repaired = useRepairedDays()
   const started = useMemo(() => startedIn(books, year, month), [books, year, month])
   const finished = useMemo(() => finishedIn(books, year, month), [books, year, month])
   // the dashboard is about today (T-0121): this week only; the month is one tap away on the Calendar page
@@ -1159,7 +1358,11 @@ function Calendar({
             <tr key={i}>
               {week.map((d, j) => {
                 const entries = d ? (byDay.get(d) ?? []) : []
-                const story = entries.map((e) => `${e.book.title}, you ${dayStory(e)}`).join('; ')
+                // a kept day (T-0143, D-0110): read in a book she removed, a quiet mark with no book
+                const keptOnly = !!d && entries.length === 0 && kept.has(`${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`)
+                // a repaired day (skip days): a quiet 🛡️, no book, no pages
+                const shield = !!d && entries.length === 0 && !keptOnly && repaired.has(`${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`)
+                const story = keptOnly ? 'you read' : shield ? 'repaired with a skip day' : entries.map((e) => `${e.book.title}, you ${dayStory(e)}`).join('; ')
                 return (
                   <td
                     key={j}
@@ -1181,7 +1384,19 @@ function Calendar({
                         aria-label={`${d} ${name}${story ? `: ${story}` : ''}`}
                         onClick={() => setPicked(d === picked ? null : d)}
                       >
-                        <span className="day-number">{d}</span>
+                        <span className="day-number">
+                          {d}
+                          {keptOnly && (
+                            <span className="day-marks" aria-hidden>
+                              ✓
+                            </span>
+                          )}
+                          {shield && (
+                            <span className="day-marks" aria-hidden>
+                              🛡️
+                            </span>
+                          )}
+                        </span>
                         {/* one book shows its cover; more lie in a pile that grows with each
                             book, so a day keeps the same size however much was read (#102) */}
                         {entries.length === 1 ? (

@@ -1,5 +1,6 @@
 import type { Book } from './library'
 import { localDay } from './library'
+import { listenedText } from './listening'
 import { amountUnit } from './readingLog'
 import { cleanReleaseDate } from './upcoming'
 
@@ -69,9 +70,10 @@ export interface MonthSummary {
 }
 
 /** A month in numbers, from the finishes and the reading log; sleep reads count too. */
-export function monthSummary(books: Book[], year: number, month: number): MonthSummary {
+export function monthSummary(books: Book[], year: number, month: number, kept?: ReadonlySet<string>): MonthSummary {
   const prefix = `${year}-${String(month).padStart(2, '0')}-`
-  const days = new Set<string>()
+  // a kept day (T-0143, D-0110) is a reading day, with no pages or minutes
+  const days = new Set([...(kept ?? [])].filter((d) => d.startsWith(prefix)))
   let finished = 0
   let pages = 0
   let minutes = 0
@@ -93,8 +95,10 @@ export function monthSummary(books: Book[], year: number, month: number): MonthS
  * (a lot), for the dots of the year view. A minute of listening counts as a
  * page, as on the shelf; a book without a length counts as a little.
  */
-export function yearLevels(books: Book[], year: number): Map<string, number> {
+export function yearLevels(books: Book[], year: number, kept?: ReadonlySet<string>): Map<string, number> {
   const amount = new Map<string, number>()
+  // a kept day (T-0143, D-0110): read, the lowest level
+  for (const day of kept ?? []) if (day.startsWith(`${year}-`)) amount.set(day, 0)
   for (const b of books) {
     const size = b.pages || b.minutes || 0
     for (const [day, part] of Object.entries(b.readingLog ?? {})) {
@@ -112,7 +116,7 @@ export function summaryText(s: MonthSummary): string {
   const parts = [
     s.finished > 0 && `${s.finished} ${s.finished === 1 ? 'book' : 'books'} finished`,
     s.pages > 0 && `${s.pages.toLocaleString('en-GB')} pages`,
-    s.minutes > 0 && `${Math.round(s.minutes / 60)} h listened`,
+    s.minutes > 0 && listenedText(s.minutes),
     `${s.days} reading ${s.days === 1 ? 'day' : 'days'}`,
   ].filter((p): p is string => !!p)
   return parts.join(' · ')

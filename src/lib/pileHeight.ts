@@ -1,6 +1,6 @@
 import type { Book } from './library'
 import { PHYSICAL_FORMATS, formatsOf } from './library'
-import { AUDIO_FORMATS, formatDuration, listenOnly } from './listening'
+import { AUDIO_FORMATS, EBOOK_FORMATS, formatDuration, listenOnly } from './listening'
 
 /*
  * How tall her want-to-read pile would stand, stacked up, measured like real
@@ -53,7 +53,7 @@ export function bookKinds(book: Book): PileKind[] {
   const formats = formatsOf(book)
   const kinds: PileKind[] = []
   if (formats.some((f) => PHYSICAL_FORMATS.includes(f))) kinds.push('paper')
-  if (formats.includes('ebook')) kinds.push('ebook')
+  if (formats.some((f) => EBOOK_FORMATS.includes(f))) kinds.push('ebook')
   if (formats.some((f) => AUDIO_FORMATS.includes(f))) kinds.push('audio')
   return kinds
 }

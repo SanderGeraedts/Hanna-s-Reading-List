@@ -23,6 +23,7 @@ import {
   WELCOME_EGG,
 } from './numbers'
 import { SPECIES } from './species'
+import { isSeriesEggId, seriesEggs } from './seriesEggs'
 import type { SpeciesId, Tier } from './species'
 
 /**
@@ -33,7 +34,8 @@ import type { SpeciesId, Tier } from './species'
  */
 
 /** `shop`: bought in the shop (T-0031), id `shop:<purchase id>`, its tier from the purchase */
-export type EggKind = 'welcome' | 'books' | 'hours' | 'streak' | 'series' | 'challenge' | 'month' | 'bingo' | 'shop'
+/** `seriesEgg`: a series egg ready to hatch (T-0136, D-0104 §6–8), id `m:segg-…`, its tier from its creature */
+export type EggKind = 'welcome' | 'books' | 'hours' | 'streak' | 'series' | 'seriesEgg' | 'challenge' | 'month' | 'bingo' | 'shop'
 
 export interface Egg {
   id: string
@@ -45,10 +47,12 @@ export interface Egg {
   n?: number
   /** a series' or challenge's name, or the challenge month ("2026-11") */
   label?: string
+  /** a series egg: the creature it hatches, saved in its hatch event (T-0136) */
+  species?: SpeciesId
 }
 
 /** Order on one day: books, hours, streak, series, challenge, month, bingo. */
-const KIND_ORDER: Record<EggKind, number> = { welcome: 0, books: 1, hours: 2, streak: 3, series: 4, challenge: 5, month: 6, bingo: 7, shop: 8 }
+const KIND_ORDER: Record<EggKind, number> = { welcome: 0, books: 1, hours: 2, streak: 3, series: 4, seriesEgg: 4, challenge: 5, month: 6, bingo: 7, shop: 8 }
 
 const booksTier = (n: number): Tier => (n % BOOKS_LEGENDARY === 0 ? 'legendary' : n % BOOKS_RARE === 0 ? 'rare' : 'common')
 const hoursTier = (n: number): Tier => (n % HOURS_RARE === 0 ? 'rare' : 'common')
@@ -63,6 +67,8 @@ export function eggTier(id: string): Tier | null {
   m = /^m:streak-(\d+)$/.exec(id)
   if (m) return STREAK_EGGS.find(([n]) => n === Number(m![1]))?.[1] ?? null
   if (/^m:series-[a-z0-9]+$/.test(id)) return SERIES_TIER
+  // a series egg's real tier follows its creature (D-0104 §9); from the id alone it is a series egg
+  if (isSeriesEggId(id)) return SERIES_TIER
   if (/^m:challenge-[A-Za-z0-9_-]+$/.test(id)) return CHALLENGE_TIER
   if (/^m:bingo-\d{4}-\d+$/.test(id)) return BINGO_TIER
   return null
@@ -128,8 +134,17 @@ export function earnedEggs(
       }
   }
 
+  // series eggs (T-0136): one that is ready waits to hatch like any other egg; its series gives
+  // no finished-series egg as well (D-0104 §10)
+  const growing = seriesEggs(books, today)
+  for (const e of growing)
+    if (e.ready && e.readyDay && e.readyDay <= today)
+      out.push({ id: e.id, tier: e.tier, kind: 'seriesEgg', day: e.readyDay, label: e.label, species: e.species })
+  const withEgg = new Set(growing.map((e) => e.label.toLowerCase().trim()))
+
   // a finished series: every book read, the last first finish on or after the start
   for (const s of seriesProgress(books)) {
+    if (withEgg.has(s.name.toLowerCase().trim())) continue
     if (s.total < 2 || s.read < s.total) continue
     const firsts = s.books.map((b) => [...(b.finished ?? [])].sort()[0])
     if (firsts.some((d) => !d)) continue

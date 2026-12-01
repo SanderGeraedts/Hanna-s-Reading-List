@@ -11,7 +11,11 @@ import { addDays, daysBetween } from './days'
 import { earnedEggs, eggSpecies, eggTier, nextEgg } from './eggs'
 import type { Egg, NextEgg } from './eggs'
 import { seededHash } from './hash'
+import { isSeriesEggId, seriesEggSpecies, seriesEggs, seriesFinishDays } from './seriesEggs'
+import type { SeriesEgg } from './seriesEggs'
+import { isSpeciesId, speciesById } from './species'
 import { deriveShop } from './shop'
+import { christmasGifts } from '../christmas'
 import { shelfPetId as deriveShelfPetId } from './shelfPet'
 import type { ShopState } from './shop'
 import {
@@ -24,6 +28,7 @@ import {
   MISSING_AFTER_DAYS,
   NAME_MAX,
   POWER_UP_LEVELS,
+  SERIES_GROWTH_LEVELS,
   SHINY_DUPLICATE_ONE_IN,
   SHINY_ONE_IN,
   SLEEPY_FROM,
@@ -167,6 +172,10 @@ export interface Pet {
   readingDays: number
   /** growth from duplicates used as power-ups */
   powerUps: number
+  /** a series creature (T-0136): the series its egg came from, while it can still be found */
+  series?: string
+  /** a series creature: growth from series she finished after its hatch day (D-0104 §11) */
+  seriesGrowth: number
   growth: number
   level: number
   into: number
@@ -197,6 +206,8 @@ export interface Creatures {
   pets: Pet[]
   /** milestone eggs waiting to be hatched, oldest first */
   eggs: Egg[]
+  /** series eggs still growing (not every book read yet, not hatched), oldest first (T-0136) */
+  seriesEggs: SeriesEgg[]
   /** every milestone egg earned, in order */
   earnedEggs: Egg[]
   /** duplicates waiting for her choice (not shiny), oldest first */
@@ -289,11 +300,18 @@ export function deriveCreatures(books: Book[], log: readonly ChoiceEvent[], now:
   // book removed or a slider nudged back must not confiscate cookies she has already spent
   const earned = earnedWithMark(earnedThrough(days, today), cookieMark(log))
   const minutesToday = minutesReadToday(days, today)
-  const shop = deriveShop(log)
+  // door 24's Christmas outfit is hers once that door has ever opened (D-0113 §2)
+  const shop = deriveShop(log, christmasGifts(days.keys(), today))
   const spent = spentOf(log, shop)
   // a bought egg's tier comes from its purchase (`shop:<purchase id>`), a milestone egg's from its id
   const shopTier = new Map(shop.eggs.map((e) => [e.id, e.tier]))
-  const tierOf = (egg: string): Tier | null => eggTier(egg) ?? shopTier.get(egg) ?? null
+  // a series egg's creature comes from its series' genre, and its tier from that creature (D-0104 §9);
+  // a series that can't be found any more falls back to every creature
+  const sEggs = today >= CREATURES_START ? seriesEggs(books, today) : []
+  const sEggBy = new Map(sEggs.map((e) => [e.id, e]))
+  const seriesSpecies = (egg: string) => sEggBy.get(egg)?.species ?? seriesEggSpecies(egg, null)
+  const tierOf = (egg: string): Tier | null =>
+    isSeriesEggId(egg) ? speciesById(seriesSpecies(egg)).tier : (eggTier(egg) ?? shopTier.get(egg) ?? null)
   const shopEggs: Egg[] = shop.eggs.map((e) => ({ id: e.id, tier: e.tier, kind: 'shop', day: localDay(new Date(e.at)) }))
   const started = today >= CREATURES_START
   const welcome = hatchOf(log, WELCOME_EGG)
@@ -313,16 +331,20 @@ export function deriveCreatures(books: Book[], log: readonly ChoiceEvent[], now:
   // only looks at hatches, a fixed past day that takes a milestone away never changes a hatch she
   // has already seen: its species, shiny, duplicate flag and her choice stay (D-0033 §10). A
   // milestone that goes away only changes eggs that haven't hatched yet.
-  const speciesOf = (egg: string, tier: Tier): SpeciesId => {
+  // a series egg's hatch carries the creature it gave (T-0136 review), so a renamed series or
+  // changed genres never change a hatched pet; only a hatch without one is worked out again
+  const speciesOf = (egg: string, tier: Tier, hatch: HatchEvent): SpeciesId => {
     if (egg === WELCOME_EGG) return welcome!.species!
     if (opts.forceDuplicate && welcome) return welcome.species!
+    if (isSeriesEggId(egg)) return isSpeciesId(hatch.species) ? hatch.species : seriesSpecies(egg)
     return eggSpecies(egg, tier)
   }
   const seen = new Set<SpeciesId>()
   const hatched: Hatched[] = []
   for (const [egg, hatch] of firstHatch) {
-    const tier = tierOf(egg)!
-    const species = speciesOf(egg, tier)
+    const species = speciesOf(egg, tierOf(egg)!, hatch)
+    // a series egg's tier follows the creature it gave
+    const tier = isSeriesEggId(egg) ? speciesById(species).tier : tierOf(egg)!
     const duplicate = seen.has(species)
     seen.add(species)
     hatched.push({ egg, tier, species, shiny: opts.forceShiny || isShinyEgg(egg, duplicate), duplicate, hatch })
@@ -383,6 +405,9 @@ export function deriveCreatures(books: Book[], log: readonly ChoiceEvent[], now:
     }
   }
 
+  // every series she finished completely grows each series creature hatched before that day
+  const finishedSeriesDays = seriesFinishDays(books).filter((d) => d <= today)
+
   // the pets, in hatch order, with names that don't repeat within a species
   const pets: Pet[] = []
   for (const h of hatched) {
@@ -391,7 +416,10 @@ export function deriveCreatures(books: Book[], log: readonly ChoiceEvent[], now:
     const hatchDay = hatchDayOf(h)
     const fed = feedsTo(h.egg)
     const reading = readingSince(hatchDay, today)
-    const growth = fed * GROWTH_PER_COOKIE + foodTo(h.egg) + reading * GROWTH_PER_READING_DAY + l.powerUps
+    const base = fed * GROWTH_PER_COOKIE + foodTo(h.egg) + reading * GROWTH_PER_READING_DAY + l.powerUps
+    let growth = base
+    if (isSeriesEggId(h.egg))
+      for (const d of finishedSeriesDays) if (d > hatchDay) growth += growthForLevels(growth, SERIES_GROWTH_LEVELS)
     const lvl = levelOf(growth)
     const taken = new Set(pets.filter((p) => p.species === h.species).map((p) => p.name))
     const list = SUGGESTED_NAMES[h.species]
@@ -409,6 +437,8 @@ export function deriveCreatures(books: Book[], log: readonly ChoiceEvent[], now:
       fed,
       readingDays: reading,
       powerUps: l.powerUps,
+      series: sEggBy.get(h.egg)?.label,
+      seriesGrowth: growth - base,
       growth,
       ...lvl,
       stage: stageOf(lvl.level),
@@ -434,6 +464,7 @@ export function deriveCreatures(books: Book[], log: readonly ChoiceEvent[], now:
     // bought eggs wait with the milestone eggs, oldest first (on one day, milestones first)
     eggs: [...earnedList, ...shopEggs].filter((e) => !firstHatch.has(e.id)).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)),
     earnedEggs: earnedList,
+    seriesEggs: sEggs.filter((e) => !e.ready && !firstHatch.has(e.id)),
     waiting: duplicates.filter((d) => pending.has(d.egg)),
     duplicates,
     found: new Set(hatched.map((h) => h.species)),

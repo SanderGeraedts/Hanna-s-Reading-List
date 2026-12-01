@@ -1,6 +1,6 @@
 import type { Book } from './library'
 import { readingStreak } from './insights'
-import { formatDuration, listenOnly } from './listening'
+import { listenOnly, listenText } from './listening'
 import { readNextChoices } from './readNext'
 import { seriesGroups } from './series'
 import type { SeriesRow } from './seriesPage'
@@ -30,7 +30,8 @@ export function amsterdamHour(now = new Date()): number {
 }
 
 /** Whether anything was read or listened to on `day`: any amount in the reading log, or a finish. */
-export function readOn(books: Book[] | null | undefined, day: string): boolean {
+export function readOn(books: Book[] | null | undefined, day: string, kept?: ReadonlySet<string>): boolean {
+  if (kept?.has(day)) return true
   return (books ?? []).some((b) => (b.readingLog?.[day] ?? 0) > 0 || (b.finished ?? []).includes(day))
 }
 
@@ -38,6 +39,25 @@ export function readOn(books: Book[] | null | undefined, day: string): boolean {
 export const REMINDER_MESSAGE: ReminderMessage = {
   title: '📖 A little reading?',
   body: 'Nothing logged for today yet. Even a few pages count.',
+  url: '/',
+}
+
+/**
+ * What the reminder can know besides her books (skip days and holiday mode, 30 November 2026).
+ * Both live in her extras entry, which the 20:00 route doesn't read yet: passing them is
+ * Sander's part (like T-0149's kept days). Left out, the words are as before.
+ */
+export interface ReminderExtras {
+  /** her kept days and repaired days: they keep the streak going */
+  streakDays?: ReadonlySet<string>
+  /** she is on holiday today: gentler words, nothing in danger */
+  holiday?: boolean
+}
+
+/** The friendly text on holiday days. */
+export const HOLIDAY_REMINDER: ReminderMessage = {
+  title: '🏖️ Holiday reading?',
+  body: 'Holiday time: a few pages whenever you feel like it.',
   url: '/',
 }
 
@@ -61,6 +81,8 @@ export function shorten(text: string, max: number): string {
 
 const bookUrl = (b: Book) => `/?book=${encodeURIComponent(b.id)}`
 const titleOf = (b: Book) => shorten(b.title, 40)
+/** Ends a sentence with a full stop, unless it already ends in one, "…", "?" or "!" (T-0147: no "…."). */
+const endSentence = (text: string) => (/[.…?!]$/.test(text) ? text : `${text}.`)
 /** Rounded up, without 190 × 0.2 = 38.000000000000004 becoming 39. */
 const up = (x: number) => Math.ceil(Math.round(x * 1e6) / 1e6)
 const progressOf = (b: Book) => Math.min(1, Math.max(0, b.progress ?? 0))
@@ -73,7 +95,7 @@ export const STREAK_DAYS = 3
 /** "38 pages", "1 h 20 min" or "8%": what is left of a book. */
 export function leftText(book: Book): string {
   const left = 1 - progressOf(book)
-  if (listenOnly(book) && book.minutes && book.minutes > 0) return formatDuration(Math.max(1, up(book.minutes * left)))
+  if (listenOnly(book) && book.minutes && book.minutes > 0) return listenText(Math.max(1, up(book.minutes * left)))
   if (!listenOnly(book) && book.pages && book.pages > 0) {
     const n = Math.max(1, up(book.pages * left))
     return n === 1 ? '1 page' : `${n} pages`
@@ -91,8 +113,8 @@ function dateOf(day: string, shift = 0): Date {
  * read count, as on the dashboard (D-0101 §3; Hanna, 28 November 2026). Kept in this one
  * function so changing that is a one-line change.
  */
-export function streakBefore(books: Book[], today: string): number {
-  const s = readingStreak(books, dateOf(today, -1))
+export function streakBefore(books: Book[], today: string, kept?: ReadonlySet<string>): number {
+  const s = readingStreak(books, dateOf(today, -1), kept)
   return s.today ? s.current : 0
 }
 
@@ -121,7 +143,7 @@ export function streakBook(books: Book[], today: string, sleep: Set<string> = sl
  * streak of 3+ days in danger, the next book of a series she is in, else the friendly text.
  * A sleep read is never named. `today` is the Amsterdam day (`amsterdamDay`).
  */
-export function reminderMessage(library: Book[] | null | undefined, today: string): ReminderMessage {
+export function reminderMessage(library: Book[] | null | undefined, today: string, extra: ReminderExtras = {}): ReminderMessage {
   const books = shelfBooks(library ?? [])
   const sleep = sleepReadIds(books)
 
@@ -132,17 +154,21 @@ export function reminderMessage(library: Book[] | null | undefined, today: strin
   if (nearly)
     return {
       title: '📖 Almost done',
-      body: `${leftText(nearly)} left in ${titleOf(nearly)}. Finish it tonight?`,
+      body: `${endSentence(`${leftText(nearly)} left in ${titleOf(nearly)}`)} Finish it tonight?`,
       url: bookUrl(nearly),
     }
 
   // 2. a streak in danger
-  const streak = streakBefore(books, today)
+  const streak = streakBefore(books, today, extra.streakDays)
   if (streak >= STREAK_DAYS) {
     const book = streakBook(books, today, sleep)
     return {
-      title: `🔥 ${streak} days in a row`,
-      body: book ? `Read a little of ${titleOf(book)} to make it ${streak + 1}.` : `Read a little today to make it ${streak + 1}.`,
+      title: extra.holiday ? `🏖️ ${streak} days in a row` : `🔥 ${streak} days in a row`,
+      body: extra.holiday
+        ? `No rush on holiday: a few pages${book ? ` of ${titleOf(book)}` : ''} makes it ${streak + 1}, whenever you like.`
+        : book
+          ? `Read a little of ${titleOf(book)} to make it ${streak + 1}.`
+          : `Read a little today to make it ${streak + 1}.`,
       url: book ? bookUrl(book) : '/',
     }
   }
@@ -168,5 +194,5 @@ export function reminderMessage(library: Book[] | null | undefined, today: strin
     }
 
   // 4. otherwise the friendly text
-  return { ...REMINDER_MESSAGE }
+  return extra.holiday ? { ...HOLIDAY_REMINDER } : { ...REMINDER_MESSAGE }
 }

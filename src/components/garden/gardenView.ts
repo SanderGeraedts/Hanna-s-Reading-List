@@ -57,3 +57,15 @@ export function sceneSlotPlace(layout: GardenLayout, slot: number, beds = 1): Pl
 }
 
 export { FLAT_ELEVATION, SCENE_ELEVATION, gardenLayout }
+
+/** Any point on the flat garden's ground, as a percentage of the stage (the path's stones, T-0135). */
+export function flatPoint(layout: GardenLayout, p: { x: number; z: number }): Place {
+  return { left: (p.x / layout.width) * 100, top: (p.z / layout.depth) * 100 }
+}
+
+/** Any point on the 3D garden's ground, through the scene's own projection. */
+export function scenePoint(layout: GardenLayout, p: { x: number; z: number }): Place {
+  const view = sceneView(layout)
+  const at = project(view, layout, { x: p.x, z: p.z, y: 0 })
+  return { left: (at.x / view.width) * 100, top: (at.y / view.height) * 100 }
+}

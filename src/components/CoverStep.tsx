@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { analyzeCover, colorFromString, coverUrlForId } from '#/lib/cover'
+import { analyzeCover, colorFromString, coverUrlForId, spineFromCover } from '#/lib/cover'
 import { shrinkImage } from '#/lib/coverPhoto'
 import { getCoverChoices } from '#/server/openLibrary'
 import type { SearchResult } from '#/server/openLibrary'
@@ -118,7 +118,7 @@ export function CoverStep({ result, addLabel = 'Add this one', onAdd, onBack }: 
         setProblem('That picture could not be loaded. Try another one.')
         return
       }
-      await onAdd({ coverUrl: current.url, coverAspect: analysis.aspect, color: analysis.color })
+      await onAdd({ coverUrl: current.url, coverAspect: analysis.aspect, ...spineFromCover(analysis) })
     } finally {
       setBusy(false)
     }

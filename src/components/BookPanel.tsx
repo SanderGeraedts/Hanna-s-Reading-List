@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { seriesEggs } from '#/lib/creatures/seriesEggs'
 import { formatPublished, normalizeIsbn, parsePublished, publishedYear } from '#/lib/bookFacts'
 import { seriesGroups } from '#/lib/series'
 import { suggest } from '#/lib/suggest'
 import { notesOf } from '#/lib/journal'
-import { formatDuration, hasAudio, lengthPatch, linkOnFormatChange, listenOnly, parseDuration } from '#/lib/listening'
+import { formatDuration, hasAudio, lengthPatch, linkOnFormatChange, listenOnly, listenPages, listenText, parseDuration } from '#/lib/listening'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { Book, BookFormat, ReadingStatus } from '#/lib/library'
 import { FORMAT_LABELS, STATUS_LABELS, formatsOf, localDay, timesRead, withFormats } from '#/lib/library'
@@ -37,6 +38,7 @@ import { ownsCopy } from '#/lib/price'
 import { ebookHref } from '#/lib/ebookLink'
 import { findBackText } from '#/lib/findBackText'
 import { stoppedAtText } from '#/lib/didNotFinish'
+import { bookCheckout } from '#/lib/darts/bookmark'
 import { SHEET_MAX, SHEET_MAX_WIDTH, SHEET_MIN_PX, clampSheetPx, headerShareOf, openingSheetPx, sheetCap } from './inspectPlacement'
 import { Suggestions } from './Suggestions'
 import { CharactersField, TropesField } from './TropesField'
@@ -98,6 +100,8 @@ interface Props {
   onRemove: () => void
   /** "I bought it ›" on a wish: it joins the shelf today (D-0074 §5); absent for a book on the shelf */
   onBought?: () => void
+  /** wishlist books her reading has earned and she hasn't bought yet (T-0139), for the wish row */
+  treatBooks?: number
   onClose: () => void
   /** on phones: called with the share of the screen height the sheet covers */
   onSheet?: (share: number) => void
@@ -247,6 +251,7 @@ export function BookPanel({
   onMerge,
   onRemove,
   onBought,
+  treatBooks = 0,
   onClose,
   onSheet,
   headerPx = 0,
@@ -257,6 +262,8 @@ export function BookPanel({
   const [nextClosed, setNextClosed] = useState(false)
   const sheet = useSheet(onSheet, headerPx)
   const statusRef = useRef<HTMLSelectElement>(null)
+  /** setting book 1 to Reading here earned a series egg (T-0136 Design §2): shown while the panel stays on it */
+  const newEgg = useNewSeriesEgg(book, shelf)
   const sliderRef = useRef<HTMLInputElement>(null)
   // once, when the panel opens: a frame later, so the sheet has its height and the scroll is right
   useEffect(() => {
@@ -431,12 +438,22 @@ export function BookPanel({
   useEffect(() => () => saveOnClose.current(), [])
 
   /**
-   * The four tabs (D-0041). The panel opens on Reading for every book and never
-   * remembers the last tab: the state starts at 'reading' on every mount, and a
+   * The four tabs (D-0041). The panel opens on Reading for every book (unless Missing details
+   * asked for another tab, T-0129) and never remembers the last tab: the state starts at 'reading' on every mount, and a
    * different book resets it.
    */
-  const [tab, setTab] = useState<TabId>(() => takeWantedTab() ?? 'reading')
-  useEffect(() => setTab(takeWantedTab() ?? 'reading'), [book.id])
+  // the wanted tab (T-0129) is read on mount and taken once per opened book (T-0147): reading
+  // it in the initializer without taking it survives StrictMode's double call, and the
+  // effect only takes it again when another book is shown in the same panel
+  const [tab, setTab] = useState<TabId>(() => wantedTab ?? 'reading')
+  const tabFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (tabFor.current === book.id) return
+    const first = tabFor.current === null
+    tabFor.current = book.id
+    const wanted = takeWantedTab()
+    if (!first) setTab(wanted ?? 'reading')
+  }, [book.id])
   const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({})
   const openTab = (next: TabId) => {
     // switching tab unmounts the fields, so what she typed is saved first
@@ -521,12 +538,20 @@ export function BookPanel({
               </button>
             </p>
           )}
-          <p className="byline">{book.authors.join(', ') || 'Unknown author'}</p>
+          <p className="byline">
+            {book.authors.join(', ') || 'Unknown author'}
+            {book.signed && (
+              <span className="signed-pen" role="img" aria-label="Signed copy" title="Signed copy">
+                {' '}
+                ✒️
+              </span>
+            )}
+          </p>
           <p className="muted">
             {[
               book.published ? formatPublished(book.published) : book.year,
               book.pages && !byTime && `${book.pages} pages`,
-              audio && book.minutes && formatDuration(book.minutes),
+              audio && book.minutes && listenText(book.minutes),
               book.isbn && `ISBN ${book.isbn}`,
             ]
               .filter(Boolean)
@@ -588,6 +613,7 @@ export function BookPanel({
           ))}
         </select>
       </label>
+      {newEgg && <p className="small-text new-series-egg">🥚 New series egg!</p>}
 
       {/* put aside (#187): how far she got; the progress is kept for when she tries again */}
       {book.status === 'dnf' && stoppedAtText(book, true) && (
@@ -635,13 +661,15 @@ export function BookPanel({
               <ProgressField
                 label="Listening time"
                 value={timeText(progress, book.minutes)}
-                after={`of ${formatDuration(book.minutes)}`}
+                after={`of ${formatDuration(book.minutes)} (${listenPages(book.minutes)})`}
                 width="6.5rem"
                 parse={(t) => progressFromTime(t, book.minutes!)}
                 onProgress={onProgress}
               />
             ) : null}
           </div>
+          {/* darts (T-0150 Design §7): the bookmark's checkout, for keyboard and screen reader too */}
+          <PanelCheckout book={book} progress={progress} />
         </div>
       )}
 
@@ -851,7 +879,7 @@ export function BookPanel({
       {tab === 'details' && (
       <div className="tab-panel panel-tab" role="tabpanel" id="book-tab-details" aria-labelledby="book-tab-details-tab" tabIndex={0}>
       {/* a book on her wishlist: what the Wishlist block used to offer (D-0074 §5) */}
-      {book.wish && onBought && <WishRow book={book} onBought={onBought} onRemove={onRemove} />}
+      {book.wish && onBought && <WishRow book={book} onBought={onBought} onRemove={onRemove} treatBooks={treatBooks} />}
       <div className="field" role="group" aria-labelledby="formats-label">
         <span id="formats-label">How I have it</span>
         <div className="chips format-chips">
@@ -1164,6 +1192,12 @@ export function BookPanel({
       <SpineColourField book={book} onChange={(color) => onUpdate({ color })} onFace={onFace} />
 
       <EdgesField book={book} onChange={(edges) => onUpdate({ edges })} />
+
+      {/* a signed copy (BOOKS A): a gold sticker on the cover; unticked leaves no trace (D-0002) */}
+      <label className="room-toggle signed-toggle">
+        <input type="checkbox" checked={!!book.signed} onChange={(e) => onUpdate({ signed: e.target.checked ? true : undefined })} />
+        <span>✒️ Signed copy</span>
+      </label>
       </div>
       )}
 
@@ -1272,3 +1306,33 @@ function FindBackText({ book, onFound }: { book: Book; onFound: (description: st
   )
 }
 
+
+/**
+ * Whether this book, set to Reading while the panel was on it, just earned a series egg: it is
+ * book 1 of a series whose egg was earned today. Not saved; gone when the panel moves on.
+ */
+function useNewSeriesEgg(book: Book, shelf: Book[]): boolean {
+  const [shown, setShown] = useState<string | null>(null)
+  const was = useRef({ id: book.id, status: book.status })
+  useEffect(() => {
+    const before = was.current
+    was.current = { id: book.id, status: book.status }
+    if (before.id !== book.id) {
+      setShown(null)
+      return
+    }
+    if (before.status === 'reading' || book.status !== 'reading') return
+    const today = localDay()
+    const all = shelf.some((b) => b.id === book.id) ? shelf.map((b) => (b.id === book.id ? book : b)) : [...shelf, book]
+    const name = seriesGroups(all).get(book.id)?.name
+    const earned = !!name && seriesEggs(all, today).some((e) => e.label === name && e.day === today && e.read === 0)
+    if (earned) setShown(book.id)
+  }, [book, shelf])
+  return shown === book.id
+}
+
+/** "Checkout: D16" under the progress of a book she's reading with 170 or fewer pages left (T-0150). */
+function PanelCheckout({ book, progress }: { book: Book; progress: number }) {
+  const checkout = bookCheckout({ ...book, progress })
+  return checkout ? <p className="muted small-text darts-panel-checkout">Checkout: {checkout}</p> : null
+}

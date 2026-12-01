@@ -1,5 +1,6 @@
 import type { Creatures } from '#/lib/creatures/creature'
-import { EggName, eggName, eggReason, nextEggLine, speciesWord } from '#/lib/creatures/words'
+import { EggName, SERIES_EGG_NAME, eggName, eggReason, nextEggLine, seriesEggSay, speciesWord } from '#/lib/creatures/words'
+import { SeriesDots, SeriesEggPicture } from './SeriesEgg'
 import { Still } from './bits'
 import { creatureStill, eggStill } from './stillPaths'
 
@@ -49,21 +50,48 @@ export function EggsCard({
       {egg && (
         <div className="eggs-row">
           <span className="eggs-tile">
-            <Still src={eggStill(egg.tier)} size={96} />
+            {egg.kind === 'seriesEgg' ? <SeriesEggPicture size={72} ready /> : <Still src={eggStill(egg.tier)} size={96} />}
           </span>
           <div className="eggs-info">
             <p>
-              <strong>{EggName(egg.tier)}</strong>
+              <strong>{egg.kind === 'seriesEgg' ? SERIES_EGG_NAME : EggName(egg.tier)}</strong>
             </p>
             <p className="muted small-text">{eggReason(egg)}</p>
             {!busy && (
               <div className="chips">
-                <button type="button" className="btn primary" aria-label={`Hatch the ${egg.tier} egg`} onClick={onHatch}>
+                <button
+                  type="button"
+                  className="btn primary"
+                  aria-label={egg.kind === 'seriesEgg' ? 'Hatch the series egg' : `Hatch the ${egg.tier} egg`}
+                  onClick={onHatch}
+                >
                   Hatch
                 </button>
               </div>
             )}
           </div>
+        </div>
+      )}
+      {/* series eggs still growing (T-0136 Design §2), oldest first: nothing to press */}
+      {c.seriesEggs.length > 0 && (
+        <div className="series-eggs">
+          <p className="small-text muted series-eggs-head">Series eggs</p>
+          <ul>
+            {c.seriesEggs.map((e) => (
+              <li key={e.id} className="series-egg-row">
+                <SeriesEggPicture size={36} wobble={e.wobble} />
+                <span className="series-egg-text">
+                  <span className="visually-hidden">{seriesEggSay(e.label, e.read, e.out)}</span>
+                  <span className="series-egg-name" aria-hidden="true">
+                    {e.label}
+                  </span>
+                  <span className="small-text" aria-hidden="true">
+                    <SeriesDots read={e.read} out={e.out} /> {e.read} of {e.out}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {rest.length > 0 && (
@@ -72,8 +100,8 @@ export function EggsCard({
           <ul className="eggs-small">
             {rest.slice(0, 5).map((e) => (
               <li key={e.id}>
-                <Still src={eggStill(e.tier)} size={40} />
-                <span className="visually-hidden">{eggName(e.tier)}</span>
+                {e.kind === 'seriesEgg' ? <SeriesEggPicture size={30} ready /> : <Still src={eggStill(e.tier)} size={40} />}
+                <span className="visually-hidden">{e.kind === 'seriesEgg' ? SERIES_EGG_NAME : eggName(e.tier)}</span>
               </li>
             ))}
             {rest.length > 5 && <li className="small-text muted">+{rest.length - 5}</li>}

@@ -130,8 +130,8 @@ export function challengeRings({ books, year, goal, own = [], swaps, today = loc
 
   // her own challenges, the series picks aside (they are the Read the series card)
   for (const c of own) {
-    if (!showsIn(c, year, books, Number(today.slice(0, 4))) || c.rule === 'finishseries') continue
-    const done = challengeDone(c, challengeBooks(c, books))
+    if (c.kind === 'extras' || !showsIn(c, year, books, Number(today.slice(0, 4))) || c.rule === 'finishseries') continue
+    const done = challengeDone(c, challengeBooks(c, books), books)
     const unit = unitOf(c)
     push({
       id: `own:${c.id}`,
@@ -157,7 +157,7 @@ export function ringLabel(r: ChallengeRing): string {
 export function challengeYearsWithData(books: Book[], own: OwnChallenge[], today = localDay()): number[] {
   const years = new Set<number>([Number(today.slice(0, 4))])
   for (const b of books) for (const d of b.finished ?? []) years.add(Number(d.slice(0, 4)))
-  for (const c of own) years.add(c.year)
+  for (const c of own) if (c.kind !== 'extras') years.add(c.year)
   return [...years].filter((y) => Number.isInteger(y) && y > 1900 && y < 3000).sort()
 }
 

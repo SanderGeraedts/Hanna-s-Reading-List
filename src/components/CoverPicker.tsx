@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import type { Book } from '#/lib/library'
-import { analyzeCover, coverUrlForId } from '#/lib/cover'
+import { analyzeCover, coverUrlForId, spineFromCover } from '#/lib/cover'
 import { getCoverChoices } from '#/server/openLibrary'
 import { shrinkImage } from '#/lib/coverPhoto'
 
 interface Props {
   book: Book
-  onChange: (patch: Pick<Book, 'coverUrl' | 'coverAspect' | 'color'>) => void
+  onChange: (patch: Pick<Book, 'coverUrl' | 'coverAspect' | 'color' | 'accent'>) => void
   onClose: () => void
 }
 
@@ -45,7 +45,8 @@ export function CoverPicker({ book, onChange, onClose }: Props) {
       setError('That image could not be loaded. Try another one.')
       return
     }
-    onChange({ coverUrl: url, coverAspect: analysis.aspect, color: analysis.color })
+    // her new cover gives its main colour and its second colour (D-0027: her own action)
+    onChange({ coverUrl: url, coverAspect: analysis.aspect, ...spineFromCover(analysis), accent: analysis.accent })
     dialog.current?.close()
   }
 

@@ -368,3 +368,128 @@ describe('a more alive garden (D-0083)', () => {
     expect(savedLog()).toHaveLength(1)
   })
 })
+
+describe('the stepping-stone path (T-0135)', () => {
+  const read = (days: string[], over: Partial<Book> = {}) => book({ status: 'reading', readingLog: Object.fromEntries(days.map((d) => [d, 0.1])), ...over })
+  const everyDay = (from: string, n: number) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10))
+  const drawnDays = (container: HTMLElement) => {
+    const plain = [...container.querySelectorAll('svg.garden-svg [data-stone]')].map((el) => el.getAttribute('data-stone'))
+    const gold = (container.querySelector('svg.garden-svg [data-gold]')?.getAttribute('data-gold') ?? '').split(' ').filter(Boolean)
+    return [...plain, ...gold].sort()
+  }
+
+  it('draws one stone per stone day of the year being looked at, and nothing on a missed day', () => {
+    const { container } = tab([read(['2026-03-01', '2026-03-02', '2026-03-04', '2025-06-01']), finished('2026-03-06', { title: 'The Hobbit' })])
+    expect(drawnDays(container)).toEqual(['2026-03-01', '2026-03-02', '2026-03-04', '2026-03-06'])
+    // a missed day has no stone and nothing marks it: no grey stone, no gap mark, no count
+    expect(container.querySelector('[data-stone="2026-03-03"]')).toBeNull()
+    expect(container.textContent).not.toMatch(/missed|days in a row|streak/i)
+    expect(screen.getByText(/^1 plant · \d+ in bloom · 4 stones$/)).toBeTruthy()
+    // switching to last year shows last year's path
+    fireEvent.click(screen.getByRole('button', { name: '2025' }))
+    expect(drawnDays(container)).toEqual(['2025-06-01'])
+  })
+
+  it('opens the calendar on that day when she presses a gold stone, and only gold stones are buttons (Hanna, 29 Nov 2026)', () => {
+    const opened: string[] = []
+    render(
+      <CreaturesProvider accountId={null}>
+        <GardenPage books={[read(['2026-03-01']), finished('2026-03-03', { title: 'The Hobbit' })]} onOpenDay={(day) => opened.push(day)} />
+      </CreaturesProvider>,
+    )
+    const group = screen.getByRole('group', { name: 'Path' })
+    expect(within(group).getAllByRole('button')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Gold stone, 3 March: The Hobbit' }))
+    expect(opened).toEqual(['2026-03-03'])
+    // no card and no book list any more: the calendar shows the day
+    expect(document.querySelector('.garden-stone-peek')).toBeNull()
+  })
+
+  it('opens the earliest day of the stones that share one button', () => {
+    const opened: string[] = []
+    render(
+      <CreaturesProvider accountId={null}>
+        <GardenPage books={[finished('2026-04-01', { title: 'One' }), finished('2026-04-03', { title: 'Two' })]} onOpenDay={(day) => opened.push(day)} />
+      </CreaturesProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Gold stones, 1 to 3 April: One and Two' }))
+    expect(opened).toEqual(['2026-04-01'])
+  })
+
+  it('names a lantern’s series in the button', () => {
+    tab([
+      read(everyDay('2026-01-01', 120)),
+      book({ title: 'One', series: 'Ring', seriesIndex: 1, finished: ['2026-01-02'] }),
+      book({ title: 'Two', series: 'Ring', seriesIndex: 2, finished: ['2026-04-09'] }),
+    ])
+    expect(screen.getByRole('button', { name: 'Gold stone, 9 April: Two, series finished: Ring' })).toBeTruthy()
+  })
+
+  it('is one tab stop, stepped with the arrow keys, Home and End; Enter opens the day', () => {
+    const opened: string[] = []
+    render(
+      <CreaturesProvider accountId={null}>
+        <GardenPage
+          books={[read(everyDay('2026-01-01', 240)), finished('2026-02-01', { title: 'First' }), finished('2026-05-01', { title: 'Second' }), finished('2026-08-01', { title: 'Third' })]}
+          onOpenDay={(day) => opened.push(day)}
+        />
+      </CreaturesProvider>,
+    )
+    const stones = within(screen.getByRole('group', { name: 'Path' })).getAllByRole('button')
+    expect(stones.map((b) => b.getAttribute('tabindex'))).toEqual(['-1', '-1', '0'])
+    stones[2].focus()
+    fireEvent.keyDown(stones[2], { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(stones[1])
+    fireEvent.keyDown(stones[1], { key: 'Home' })
+    expect(document.activeElement).toBe(stones[0])
+    fireEvent.keyDown(stones[0], { key: 'End' })
+    expect(document.activeElement).toBe(stones[2])
+    // a native button: Enter and Space press it, which opens the day
+    expect(stones[2].tagName).toBe('BUTTON')
+    fireEvent.click(stones[2])
+    expect(opened).toEqual(['2026-08-01'])
+  })
+
+  it('shows a year with stones but no plants as a garden with its path, and says what a screen reader hears', () => {
+    const { container } = tab([read(['2026-01-05', '2026-01-06'])])
+    expect(screen.queryByText('Nothing finished in 2026.')).toBeNull()
+    expect(container.querySelector('svg.garden-svg .garden-path')).toBeTruthy()
+    expect(screen.getByText('2 stones')).toBeTruthy()
+    expect(screen.getByText(/A path of 2 stones\./)).toBeTruthy()
+  })
+
+  it('shows no path when looking closer at one bed, and brings it back for the whole year', () => {
+    const books = Array.from({ length: 13 }, (_, i) => finished(`2026-02-${String(i + 1).padStart(2, '0')}`, { title: `B${i}` }))
+    const { container } = tab(books)
+    expect(container.querySelector('.garden-path')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Bed 1' }))
+    expect(container.querySelector('.garden-path')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Path' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Whole year' }))
+    expect(container.querySelector('.garden-path')).toBeTruthy()
+  })
+
+  it('leaves the dashboard block as it was: no path, no stones in its counts, and nothing for a year with only stones', () => {
+    const { container } = render(
+      <CreaturesProvider accountId={null}>
+        <Block books={[finished('2026-03-02', { title: 'A book' }), read(['2026-03-05'])]} />
+      </CreaturesProvider>,
+    )
+    expect(container.querySelector('.garden-path')).toBeNull()
+    expect(screen.getByText(/^1 plant · \d+ in bloom$/)).toBeTruthy()
+    cleanup()
+    const only = render(
+      <CreaturesProvider accountId={null}>
+        <Block books={[read(['2026-03-05'])]} />
+      </CreaturesProvider>,
+    )
+    expect(only.container.querySelector('.garden-block')).toBeNull()
+  })
+
+  it('puts the path in the drawing the share picture is made of, and no buttons in it', () => {
+    const { container } = tab([finished('2026-03-02', { title: 'Only one' })])
+    const svg = container.querySelector('svg.garden-svg')!
+    expect(svg.querySelector('.garden-path')).toBeTruthy()
+    expect(svg.querySelector('button, .garden-peek')).toBeNull()
+  })
+})

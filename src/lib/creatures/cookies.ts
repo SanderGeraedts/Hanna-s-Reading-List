@@ -2,6 +2,7 @@ import type { Book } from '../library'
 import { listenOnly } from '../listening'
 import { sleepReadIds } from '../sleepSeries'
 import { allFinishes } from '../stats'
+import { doorTreatsThrough } from '../christmas'
 import { addDays } from './days'
 import {
   CREATURES_START,
@@ -85,8 +86,10 @@ export function earnedThrough(days: Map<string, ReadingDay>, day: string): numbe
     weighted += d.minutes + d.sleepMinutes * SLEEP_SHARE
     treats += (d.finished.length - d.sleepFinished) * FINISH_TREAT + d.sleepFinished * FINISH_TREAT * SLEEP_SHARE
   }
+  // the Advent calendar's doors: 5 🍪 each on the day it opened, worked out like the finish treat (D-0113 §2)
+  const doors = doorTreatsThrough(days.keys(), day)
   // a tiny margin, so 4.9999999 minutes from shares like 0.3333 don't lose a cookie
-  return Math.floor(weighted / MINUTES_PER_COOKIE + 1e-9) + Math.floor(treats)
+  return Math.floor(weighted / MINUTES_PER_COOKIE + 1e-9) + Math.floor(treats) + doors
 }
 
 /** A line of This week (Design §4): the day's minutes, sleep minutes, finished books and cookies. */

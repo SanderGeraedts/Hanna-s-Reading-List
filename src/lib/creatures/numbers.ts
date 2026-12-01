@@ -149,6 +149,13 @@ export const STREAK_EGGS: ReadonlyArray<readonly [number, Tier]> = [
   [100, 'epic'],
 ]
 export const SERIES_TIER: Tier = 'uncommon'
+/**
+ * Series eggs (T-0136, D-0104 §6–11): a series whose book 1 she starts on or after this day, and
+ * no book of it before, gives a series egg. Series she was already in get none.
+ */
+export const SERIES_EGGS_START = '2026-11-29'
+/** Levels each series creature grows for every series she finishes after its hatch day (D-0104 §11). */
+export const SERIES_GROWTH_LEVELS = 1
 export const CHALLENGE_TIER: Tier = 'uncommon'
 export const BINGO_TIER: Tier = 'very rare'
 /** Shop prices per tier (D-0033 §6); a duplicate turned into cookies gives half. */

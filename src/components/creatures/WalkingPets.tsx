@@ -5,6 +5,7 @@ import type { ThreeEvent } from '@react-three/fiber'
 import type { Pet, Stage } from '#/lib/creatures/creature'
 import type { DenSlot, OutfitSlot } from '#/lib/creatures/shop'
 import { creatureFor, eyeOpen, headTilt, rigOf } from './pose'
+import { animalRigOf, poseAnimal } from './animalPose'
 import type { Rig } from './pose'
 import { DEN_FILL, DEN_VIEW_H, dressCreature } from './shopModels'
 import { ROAM_RANGE, HOP, WALK, isHopper, pickRoam, roamTarget } from '#/lib/creatures/denRoam'
@@ -87,6 +88,8 @@ function WalkingPet({
   onFeed: () => void
 }) {
   const rig = useMemo<Rig>(() => rigOf(creatureFor(pet.species, pet.stage, pet.shiny, 'high')), [pet.species, pet.stage, pet.shiny])
+  // the red fox and the capybara walk, sit and sleep like the real animals (T-0148, D-0114)
+  const animal = useMemo(() => animalRigOf(pet.species, pet.stage, rig.root), [rig, pet.species, pet.stage])
   useEffect(() => {
     dressCreature(rig.root, dress ?? {}, 'high')
   }, [rig, dress])
@@ -153,6 +156,8 @@ function WalkingPet({
       pos.current.x = free.x
       pos.current.z = free.z
     }
+    /** it stepped this frame (the fox's trot, the capybara's plod) */
+    let moved = false
     // walk toward target when roaming (hoppers hop)
     if (s.s === 'roam') {
       const dist = Math.hypot(s.target.x - pos.current.x, s.target.z - pos.current.z)
@@ -167,11 +172,12 @@ function WalkingPet({
         const desired = Math.atan2(wentX, wentZ)
         const diff = THREE.MathUtils.euclideanModulo(desired - facing.current + Math.PI, Math.PI * 2) - Math.PI
         if (Math.hypot(wentX, wentZ) > 1e-5) facing.current += diff * Math.min(1, 8 * d)
+        moved = Math.hypot(wentX, wentZ) > 1e-5
         // arm swing + body bob while walking
         const armL = rig.root.getObjectByName('part:armL')
         const armR = rig.root.getObjectByName('part:armR')
-        if (armL) armL.rotation.x = Math.sin(t * 2 * Math.PI * 2) * 0.3
-        if (armR) armR.rotation.x = -Math.sin(t * 2 * Math.PI * 2) * 0.3
+        if (armL && !animal) armL.rotation.x = Math.sin(t * 2 * Math.PI * 2) * 0.3
+        if (armR && !animal) armR.rotation.x = -Math.sin(t * 2 * Math.PI * 2) * 0.3
         // hop parabola
         if (hop) {
           const phase = (t * 2) % 1
@@ -190,7 +196,7 @@ function WalkingPet({
     }
 
     // pair-play: arms up when state is pair
-    if (s.s === 'pair') {
+    if (s.s === 'pair' && !animal) {
       const armL = rig.root.getObjectByName('part:armL')
       const armR = rig.root.getObjectByName('part:armR')
       if (armL) armL.rotation.x = -1.0
@@ -210,7 +216,7 @@ function WalkingPet({
     // eyes: mood + blink + sleep
     let open = eyeOpen(pet.mood)
     if (s.s === 'sleep') open = Math.min(open, 0.05)
-    if (t >= blink.current.next) {
+    if (t >= blink.current.next && !animal?.spec.idle.slowBlink) {
       if (t < blink.current.next + 0.15) open = Math.min(open, 0.1)
       else blink.current.next = t + 4 + Math.random() * 3
     }
@@ -220,6 +226,13 @@ function WalkingPet({
     if (rig.head) rig.head.rotation.set(rig.base.head.x + tilt.x, rig.base.head.y, rig.base.head.z + tilt.z)
     // sleepy body sway
     if (pet.mood === 'sleepy' && rig.body) rig.body.rotation.z = Math.sin(t * 0.4 * Math.PI * 2) * 0.03
+    if (animal) {
+      const pose = moved ? 'walk' : s.s === 'sleep' ? 'sleep' : 'sit'
+      const sway = pet.mood === 'sleepy' ? Math.sin(t * 0.4 * Math.PI * 2) * 0.03 : 0
+      const out = poseAnimal(animal, { t, dt: d, pose, stepping: moved, idle: true, phone: false, reduce: false, bodyExtra: { x: 0, z: sway } }, rig.base)
+      if (moved) h.position.y = pos.current.y + out.bob * scale
+      if (rig.eyes && out.blink !== null && out.blink < 1) rig.eyes.scale.y = Math.min(rig.eyes.scale.y, rig.base.eyes.y * out.blink)
+    }
   })
 
   // save position across re-renders

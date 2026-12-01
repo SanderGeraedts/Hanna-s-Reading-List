@@ -269,7 +269,7 @@ describe('a pile that does not fit the shelf it reached', () => {
   const phone = { innerWidth: 0.55, minRows: 6 }
 
   it('goes down to the next shelf when the shelf it reached already has books', () => {
-    const before = Array.from({ length: 3 }, (_, i) => book(`b${i}`, `Standing ${i}`, { pages: 500 }))
+    const before = Array.from({ length: 5 }, (_, i) => book(`b${i}`, `Standing ${i}`, { pages: 500 }))
     const pile = ['p1', 'p2'].map((id) => book(id, `Flat ${id}`, { pose: 'flat', pages: 300 }))
     const l = computeLayout([...before, ...pile], phone, undefined, ['cat'])
     const slots = pile.map((b) => l.slots.get(b.id)!)

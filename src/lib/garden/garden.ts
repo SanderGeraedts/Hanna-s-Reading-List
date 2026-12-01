@@ -36,6 +36,11 @@ import { nextScenery, readingSoFar, sceneryFor } from './scenery'
 import type { NextScenery, SceneryId } from './scenery'
 import { NO_GIFTS, doneToday, kindnessGifts } from './kindness'
 import type { KindnessGifts, KindnessId } from './kindness'
+import { pathStones, yearPaths } from './path'
+import type { GardenPath } from './path'
+import { comboDays, yearMusic } from './music'
+import type { YearMusic } from './music'
+import { readingDays } from '../keptDays'
 
 /**
  * The reading garden, worked out from her shelf and her reading log (T-0060,
@@ -91,6 +96,10 @@ export interface YearGarden {
   /** how many plants show flowers right now */
   blooming: number
   visitors: Visitors
+  /** the stepping-stone path through this year (T-0135, D-0103); none for "Earlier" or a year with no reading day */
+  path?: GardenPath
+  /** golden notes, the bandstand and the orchestra (T-0156, D-0126, D-0127); none without a bandstand or musician */
+  music?: YearMusic
 }
 
 export interface NextUnlock {
@@ -127,6 +136,12 @@ export interface Garden {
 }
 
 export interface GardenOptions {
+  /** her kept days (T-0143, D-0110): reading days of books she removed, for the plants' growth */
+  kept?: ReadonlySet<string>
+  /** her practised days (T-0156, D-0125), for golden notes, the bandstand and the year's concert */
+  practice?: ReadonlySet<string>
+  /** her repaired days (skip days): a pale stone with a shield on the path, keeping the benches' run */
+  repaired?: ReadonlySet<string>
   /** the device's day; the season follows it */
   today?: string
   /** a phone sees fewer visitors (D-0051) */
@@ -146,10 +161,8 @@ export interface GardenOptions {
 }
 
 /** Every day she read something, oldest first (a day with a share of more than nothing). */
-export function readingDayList(books: readonly Book[]): string[] {
-  const days = new Set<string>()
-  for (const b of books) for (const [day, share] of Object.entries(b.readingLog ?? {})) if (share > 0) days.add(day)
-  return [...days].sort()
+export function readingDayList(books: readonly Book[], kept?: ReadonlySet<string>): string[] {
+  return [...readingDays(books, kept)].sort()
 }
 
 /**
@@ -211,7 +224,7 @@ export function deriveGarden(books: readonly Book[], log: readonly ChoiceEvent[]
   const today = opts.today ?? localDay()
   const season = opts.season ?? seasonOf(today) ?? 'winter'
   const sleep = sleepReadIds(books as Book[])
-  const readingDays = readingDayList(books)
+  const readingDays = readingDayList(books, opts.kept)
   const items = savedItems(log)
 
   // one plant per finished book: its first finish decides the year, every finish counts as a read
@@ -271,6 +284,30 @@ export function deriveGarden(books: readonly Book[], log: readonly ChoiceEvent[]
       blooming: inBloom,
       visitors: visitorsFor(plants.length, inBloom, mine, opts.phone),
     })
+  }
+  // the stepping-stone path (D-0103): each year garden gets its own, and a year she read in but
+  // finished nothing in still gets a garden, with one empty bed and the path
+  const combo = comboDays(books, opts.practice ?? new Set(), today)
+  for (const [year, path] of yearPaths(pathStones(books, today, opts.kept, combo, opts.repaired))) {
+    const had = years.find((y) => y.year === year)
+    if (had) had.path = path
+    else
+      years.push({
+        year,
+        label: yearLabel(year),
+        beds: 1,
+        plants: [],
+        items: items.get(year) ?? new Map<GardenItemId, number>(),
+        blooming: 0,
+        visitors: visitorsFor(0, 0, new Map(), opts.phone),
+        path,
+      })
+  }
+  // music (T-0156): every reading year's bandstand and orchestra, worked out, never saved
+  for (const y of years) {
+    if (y.year === EARLIER_YEAR) continue
+    const music = yearMusic(books, y.year, opts.practice ?? new Set(), combo, today)
+    if (music.bandstand !== null || music.musicians.length > 0 || music.practiceDays > 0) y.music = music
   }
   // newest year first, "Earlier" last
   years.sort((a, b) => (a.year === EARLIER_YEAR ? 1 : b.year === EARLIER_YEAR ? -1 : b.year - a.year))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shelfPetId, shouldCheer, finishedToday } from './shelfPet'
+import { cheerKey, shelfPetId, shouldCheer, shouldWave, finishedToday, waveKey, wavePose } from './shelfPet'
 import type { ChoiceEvent } from './choices'
 import type { Book } from '../library'
 
@@ -45,5 +45,33 @@ describe('finished-today cheer (T-0033 §8d)', () => {
     const b = [book({})]
     expect(shouldCheer(b, '2026-11-23', false)).toBe(true)
     expect(shouldCheer(b, '2026-11-23', true)).toBe(false)
+  })
+})
+
+describe('the welcome wave (T-0137)', () => {
+  it('has a day flag of its own, next to the cheer', () => {
+    expect(waveKey('2026-11-28')).toBe('hrl:shelf-wave:2026-11-28')
+    expect(waveKey('2026-11-28')).not.toBe(cheerKey('2026-11-28'))
+  })
+
+  it('raises the paw and swings it for about 1.5 s, then is done', () => {
+    const swings = [0.1, 0.3, 0.6, 0.85, 1.1, 1.35].map((k) => wavePose(k).armZ)
+    expect(swings.some((z) => z > 0.2)).toBe(true)
+    expect(swings.some((z) => z < -0.2)).toBe(true)
+    expect(wavePose(0.5).armX).toBeLessThan(-1)
+    expect(wavePose(0.5).headZ).toBeGreaterThan(0)
+    expect(wavePose(1.5).done).toBe(true)
+  })
+
+  it('with reduce motion holds the paw up for a second without swinging', () => {
+    expect(wavePose(0.5, true)).toEqual({ armX: -1.3, armZ: 0, headZ: 0.12, done: false })
+    expect(wavePose(1, true).done).toBe(true)
+  })
+
+  it('waves on a welcome day while awake, once', () => {
+    expect(shouldWave(true, false, false)).toBe(true)
+    expect(shouldWave(true, true, false)).toBe(false)
+    expect(shouldWave(true, false, true)).toBe(false)
+    expect(shouldWave(false, false, false)).toBe(false)
   })
 })

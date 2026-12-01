@@ -4,9 +4,13 @@ import { useFrame } from '@react-three/fiber'
 import type { SpeciesId } from '#/lib/creatures/species'
 import type { Stage } from '#/lib/creatures/creature'
 import type { OutfitSlot } from '#/lib/creatures/shop'
-import { creatureFor, rigOf } from './pose'
+import { creatureFor, rigOf, useReducedMotion } from './pose'
+import { animalRigOf, poseAnimal } from './animalPose'
 import { dressCreature } from './shopModels'
 import { sparkleTexture } from './eggModel'
+import { wavePose } from '#/lib/creatures/shelfPet'
+
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 /**
  * The favourite creature on the top shelf (T-0033 §8c–§8d). Keeps a short
@@ -33,8 +37,14 @@ export interface ShelfPetShows {
   party?: number
   /** streak day count, or 0 for no sign */
   streak: number
+  /** a customer order is open: it holds a small folded note (T-0136 Design §1) */
+  note?: boolean
   /** mid-day point at a reading book on another shelf, 0 for no point */
   pointAt: boolean
+  /** wave once, after days without reading (T-0137); never at night */
+  wave?: boolean
+  /** called when the wave has played (so the page sets its storage flag) */
+  onWaved?: () => void
 }
 
 const SIZE: Record<Stage, number> = { baby: 0.12, young: 0.17, grown: 0.22 }
@@ -43,6 +53,9 @@ const OUTFIT_KEYS: readonly OutfitSlot[] = ['head', 'face', 'neck', 'back']
 export function ShelfPet({ shows, phone }: { shows: ShelfPetShows; phone: boolean }) {
   const q = phone ? 'low' : 'high'
   const rig = useMemo(() => rigOf(creatureFor(shows.species, shows.stage, shows.shiny, q)), [shows.species, shows.stage, shows.shiny, q])
+  // the red fox and the capybara sit like the real animals, with their small idle motions on a computer (T-0148 §5)
+  const animal = useMemo(() => animalRigOf(shows.species, shows.stage, rig.root), [rig, shows.species, shows.stage])
+  const reduce = useReducedMotion()
   // outfits
   useEffect(() => {
     dressCreature(rig.root, shows.dress ?? {}, q)
@@ -56,8 +69,11 @@ export function ShelfPet({ shows, phone }: { shows: ShelfPetShows; phone: boolea
   const cheered = useRef(false)
   const partySeen = useRef(shows.party ?? 0)
   const partyCheer = useRef(false)
+  const waveStart = useRef<number | null>(null)
+  const waved = useRef(false)
+  const armRZ = useRef<number | null>(null)
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
     const pose = shelfPetPose(shows.night, t)
     // breathing: slower and deeper while asleep
@@ -66,11 +82,16 @@ export function ShelfPet({ shows, phone }: { shows: ShelfPetShows; phone: boolea
     if (rig.head) rig.head.rotation.set(rig.base.head.x + pose.headX, rig.base.head.y, rig.base.head.z + pose.headZ)
     // blink
     let open = 1
-    if (t >= blink.current.next) {
+    if (t >= blink.current.next && !animal?.spec.idle.slowBlink) {
       if (t < blink.current.next + 0.15) open = 0.1
       else blink.current.next = t + 4 + Math.random() * 3
     }
     open = Math.min(open, pose.eyesOpen)
+    if (animal) {
+      // a phone: breathing and blinking only; reduce motion: still (Design §5)
+      const out = poseAnimal(animal, { t, dt, pose: 'sit', stepping: false, idle: !phone && !shows.night, phone, reduce }, rig.base)
+      if (out.blink !== null && !shows.night) open = Math.min(open, out.blink)
+    }
     if (rig.eyes) rig.eyes.scale.set(rig.base.eyes.x, rig.base.eyes.y * open, rig.base.eyes.z)
 
     // arms back where they were built, before a cheer or a point raises one
@@ -78,6 +99,8 @@ export function ShelfPet({ shows, phone }: { shows: ShelfPetShows; phone: boolea
     const armR = rig.root.getObjectByName('part:armR')
     if (armL) armL.rotation.x = 0
     if (armR) armR.rotation.x = 0
+    if (armR && armRZ.current === null) armRZ.current = armR.rotation.z
+    if (armR) armR.rotation.z = armRZ.current ?? 0
     if (holder.current) holder.current.position.y = 0
 
     // a finishing party: one more cheer, even on a day it has cheered already (T-0134)
@@ -100,6 +123,20 @@ export function ShelfPet({ shows, phone }: { shows: ShelfPetShows; phone: boolea
         partyCheer.current = false
         shows.onCheered?.()
       }
+    } else if (shows.wave && !waved.current && !shows.night) {
+      // the welcome wave (T-0137): the right paw up, swinging side to side, the head tipped a little
+      if (waveStart.current === null) waveStart.current = t
+      const w = wavePose(t - waveStart.current, reducedMotion())
+      if (w.done) {
+        waved.current = true
+        shows.onWaved?.()
+      } else {
+        if (armR) {
+          armR.rotation.x = w.armX
+          armR.rotation.z = (armRZ.current ?? 0) + w.armZ
+        }
+        if (rig.head) rig.head.rotation.z += w.headZ
+      }
     } else if (shows.pointAt && !shows.night) {
       // point at the reading book: right paw raised (not in its sleep)
       if (armR) armR.rotation.x = -0.9
@@ -115,6 +152,7 @@ export function ShelfPet({ shows, phone }: { shows: ShelfPetShows; phone: boolea
       </group>
       {/* beside the pet on the shelf, in shelf units: not scaled with the pet, not under it */}
       {shows.night && <BookPile phone={phone} />}
+      {shows.note && <OrderNote />}
     </>
   )
 }
@@ -144,6 +182,41 @@ function BookPile({ phone }: { phone: boolean }) {
           <meshStandardMaterial color={colors[i % colors.length]} roughness={0.9} />
         </mesh>
       ))}
+    </group>
+  )
+}
+
+/**
+ * Where the order note stands, in shelf units (T-0136 review): in front of the pet's paws, on
+ * the side away from the night book pile, leaning back, not scaled with the pet, so it reads as a paper
+ * note at the normal shelf zoom on a computer and a phone (a baby pet is 0.12 tall).
+ */
+export const ORDER_NOTE_AT: readonly [number, number, number] = [-0.03, 0.026, 0.07]
+/** width × height of the note, in shelf units */
+export const ORDER_NOTE_SIZE: readonly [number, number] = [0.06, 0.042]
+
+/** The order note it holds (T-0136): a folded paper card tied with string, no text on it. */
+function OrderNote() {
+  const [w, h] = ORDER_NOTE_SIZE
+  return (
+    <group position={ORDER_NOTE_AT} rotation={[-0.3, 0.3, -0.08]}>
+      <mesh castShadow>
+        <boxGeometry args={[w, h, 0.004]} />
+        <meshStandardMaterial color="#f6ead2" roughness={0.95} />
+      </mesh>
+      {/* the fold and the string */}
+      <mesh position={[0, h * 0.18, 0.0025]}>
+        <boxGeometry args={[w, 0.002, 0.001]} />
+        <meshStandardMaterial color="#c9b48c" roughness={1} />
+      </mesh>
+      <mesh position={[0, 0, 0.003]}>
+        <boxGeometry args={[0.003, h, 0.001]} />
+        <meshStandardMaterial color="#a0522d" roughness={1} />
+      </mesh>
+      <mesh position={[0, 0, 0.003]}>
+        <boxGeometry args={[w, 0.003, 0.001]} />
+        <meshStandardMaterial color="#a0522d" roughness={1} />
+      </mesh>
     </group>
   )
 }

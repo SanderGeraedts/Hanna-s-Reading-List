@@ -70,7 +70,7 @@ describe('the medal grid (T-0042)', () => {
       '5 books, locked, 4 of 5',
     ])
     const hiddenCount = all.filter((b) => b.secret && !b.earned).length
-    expect(hiddenCount).toBe(12)
+    expect(hiddenCount).toBe(16)
     expect(names.slice(-hiddenCount)).toEqual(Array(hiddenCount).fill('Hidden badge'))
     expect(names.slice(0, -hiddenCount)).not.toContain('Hidden badge')
     // a locked one-off says just "locked"
@@ -127,9 +127,9 @@ describe('the medal grid (T-0042)', () => {
     const hidden = medals().at(-1)!
     fireEvent.click(hidden)
     expect(live.textContent).toContain('Hidden badge')
-    // the last hidden medal is now the Birthday book (T-0043): its riddle, never its name or 🎂
-    expect(live.textContent).toContain('the candles are all for you')
-    expect(live.textContent).not.toMatch(/Birthday book|🎂/)
+    // the last hidden medal is now the Childhood favourite (celebration days): its riddle, never its name or 🧸
+    expect(live.textContent).toContain('an old friend from long ago')
+    expect(live.textContent).not.toMatch(/Childhood favourite|🧸/)
 
     fireEvent.click(hidden)
     expect(hidden.getAttribute('aria-expanded')).toBe('false')

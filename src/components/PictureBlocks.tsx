@@ -180,7 +180,7 @@ export function PagesPerMonthCard({ books, year: forYear, compare }: { books: Bo
 // Where your books are set (reading in pictures, part 4)
 // ---------------------------------------------------------------------------
 
-interface CountryShape {
+export interface CountryShape {
   name: string
   d: string
   /** the top-left corner of its bounding box, in map units: where its cover tiles start */
@@ -270,7 +270,7 @@ const MAP_W = 360
 const LAT_BOTTOM = -58
 const MAP_H = LAT_TOP - LAT_BOTTOM
 
-function loadWorld(): Promise<CountryShape[]> {
+export function loadWorld(): Promise<CountryShape[]> {
   worldShapes ??= Promise.all([import('world-atlas/countries-110m.json'), import('topojson-client')]).then(([data, topo]) => {
     const world = (data as { default?: unknown }).default ?? data
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

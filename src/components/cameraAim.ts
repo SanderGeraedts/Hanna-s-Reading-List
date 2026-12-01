@@ -14,6 +14,8 @@ export interface CaseFraming {
   xMax: number
   /** height the camera looks at when everything fits, and whether it does */
   fitsH: boolean
+  /** on a computer at full view: the camera's x, a little left so her basket's corner is in view (0 otherwise) */
+  x: number
 }
 
 /**
@@ -47,6 +49,8 @@ export function frameCase(
   zoom: number,
   /** the header's height as a share of the view; a phone handles its header with topGap instead */
   headerShare = 0,
+  /** on a computer: the room round the case that must be in view too (roomFraming) */
+  room?: RoomView,
 ): CaseFraming {
   const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
   // phones use (nearly) the full width; desktops keep a margin round the case
@@ -54,15 +58,123 @@ export function frameCase(
   const distW = (caseWidth * marginW) / 2 / (tan * aspect)
   // leave room for the header at the top
   const distH = (caseHeight * verticalMargin(portrait ? 0 : headerShare)) / 2 / tan
-  // desktops show the whole case; phones held upright scroll through it
-  const fitted = Math.max(distW, portrait ? 0 : distH, 0.9)
+  // desktops show the whole case, and the room beside and in front of it; phones held upright scroll through it
+  const fit = !portrait && room ? roomFraming(caseWidth, caseHeight, aspect, headerShare, room) : null
+  const fitted = Math.max(distW, portrait ? 0 : distH, fit?.toCase ?? 0, 0.9)
   const toCase = Math.max(0.35, fitted / Math.max(1, zoom))
   const viewH = 2 * toCase * tan
   const viewW = viewH * aspect
   // zoomed in, the camera can move sideways as far as the case reaches, with a strip of wall
   // past each end so the ‹ › button there covers no book
   const xMax = Math.max(0, caseWidth / 2 - viewW / 2 + 0.05)
-  return { toCase, viewH, viewW, xMax, fitsH: distH <= toCase }
+  // the whole room in view: the camera stands a little left of the case's middle, as little as
+  // her basket and the music corner need (worked out at this distance); zoomed in, the pan decides
+  const x = fit && zoom <= 1 ? roomShift(fit.points, toCase, aspect, fit.left) : 0
+  return { toCase, viewH, viewW, xMax, fitsH: distH <= toCase, x }
+}
+
+// ---------------------------------------------------------------------------
+// The room round the case on a computer (Hanna, 30 November 2026)
+
+/** What the computer's framing keeps in view besides the case. */
+export interface RoomView {
+  /** the Now-reading stack's height above the crown (0 when it doesn't show): the view's top moves up by it */
+  stack: number
+  /** the view's width in pixels: the round 📖 button at the bottom left is that many pixels wide */
+  widthPx: number
+  /** the music corner stands left of her basket */
+  musicCorner: boolean
+}
+
+/**
+ * The room's outer points on a computer, from the case's sides and front (x, y, z): her basket
+ * where the armchair stood with the dog in it, the music corner left of it, and on the floor in
+ * front of the case her bowl, toys, envelope and the holiday suitcase; right of the case the tree
+ * and the Advent wreath. roomFraming.test.ts checks these against the drawn pieces. The case's
+ * right side keeps a strip of wall.
+ */
+export const ROOM_REACH = {
+  /** the music corner's left end (its stands, mirrored and turned), at the depth nearest the camera */
+  music: { x: -1.1, z: 0 },
+  /** her basket's left end and its front rim, with her nose over it */
+  basket: { x: -0.72, z: 0.36 },
+  /** the floor in front of the case's left foot: the toys she found reach furthest forward */
+  floor: { x: 0.3, z: 0.52 },
+  /**
+   * right of the case: the Christmas tree at its right foot and the Advent wreath on the mantel or
+   * on the trophy cabinet (its top at 0.62, 0.42 right of the case), so a square window doesn't
+   * push them out of view
+   */
+  right: { x: 0.52, y: 0.72, z: -0.17 },
+}
+/** the share of the view's height kept free below the room's nearest floor point */
+const BOTTOM_ROOM = 0.025
+/** the share of the view's width kept free right of the case */
+const RIGHT_ROOM = 0.02
+/** the round 📖 button's column at the bottom left (1rem + 44 px + 0.5rem) and 12 px more (DogInRoom's QUICK_CLEAR_PX) */
+export const BOOK_BUTTON_CLEAR_PX = 16 + 52 + 12
+
+type P3 = { x: number; y: number; z: number }
+
+/** the room's points for a case, in world space */
+export function roomPoints(caseWidth: number, caseHeight: number, musicCorner: boolean): P3[] {
+  const side = caseWidth / 2
+  const front = SHELF.depth / 2
+  const r = ROOM_REACH
+  const pts: P3[] = [
+    { x: -side + r.basket.x, y: 0, z: front + r.basket.z },
+    { x: -side + r.floor.x, y: 0, z: front + r.floor.z },
+    // the case's right side, with a strip of wall
+    { x: side, y: caseHeight, z: front },
+    { x: side + r.right.x, y: r.right.y, z: front + r.right.z },
+  ]
+  if (musicCorner) pts.push({ x: -side + r.music.x, y: 0, z: front + r.music.z })
+  return pts
+}
+
+/**
+ * How far from the case's front the camera stands at least so the room's points are in view on
+ * a computer: the top of the view stays where it is (the header's margin above the case, raised
+ * by the Now-reading stack), the floor in front of the case shows above the bottom edge, her
+ * basket and the music corner stand right of the 📖 button's column, and the case's right side
+ * stays in view. Steps back only as far as that needs; the books stay as large as they can.
+ */
+export function roomFraming(
+  caseWidth: number,
+  caseHeight: number,
+  aspect: number,
+  headerShare: number,
+  room: RoomView,
+): { toCase: number; points: P3[]; left: number } {
+  const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
+  const front = SHELF.depth / 2
+  const ts = topShareFor(headerShare)
+  const top = caseHeight + room.stack
+  const points = roomPoints(caseWidth, caseHeight, room.musicCorner)
+  // the share of the view's half-width left of the 📖 button's column
+  const left = Math.min(0.5, (2 * BOOK_BUTTON_CLEAR_PX) / Math.max(1, room.widthPx))
+  let d = 0
+  // the bottom: camera height = top − d·tan·(1 − 2·ts) (BookshelfScene's fitted view), and each
+  // point at least BOTTOM_ROOM of the view above the bottom edge
+  for (const p of points) d = Math.max(d, (top - p.y + (1 - 2 * BOTTOM_ROOM) * tan * (p.z - front)) / (tan * (2 - 2 * BOTTOM_ROOM - 2 * ts)))
+  // the sides: every pair of points fits between the button's column and the right edge
+  const ta = tan * aspect
+  for (const a of points)
+    for (const b of points) {
+      const need = ((a.x - b.x) / ta - (1 - 2 * RIGHT_ROOM) * (front - a.z) - (1 - left) * (front - b.z)) / (2 - 2 * RIGHT_ROOM - left)
+      d = Math.max(d, need)
+    }
+  return { toCase: d, points, left }
+}
+
+/** The camera's x at this distance: as near the case's middle as keeps every point in view. */
+function roomShift(points: P3[], toCase: number, aspect: number, left: number): number {
+  const ta = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * aspect
+  const front = SHELF.depth / 2
+  const half = (p: P3) => ta * (toCase + front - p.z)
+  const lo = Math.max(...points.map((p) => p.x - (1 - 2 * RIGHT_ROOM) * half(p)))
+  const hi = Math.min(...points.map((p) => p.x + (1 - left) * half(p)))
+  return lo <= hi ? THREE.MathUtils.clamp(0, lo, hi) : (lo + hi) / 2
 }
 
 /** z of the camera for a framing: in front of the case's front edge */

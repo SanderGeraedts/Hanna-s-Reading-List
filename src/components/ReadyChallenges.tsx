@@ -157,10 +157,13 @@ export function SeriesChallengeCard({
   onAdd,
   onRemove,
   onShowBook,
+  full,
 }: {
   books: Book[]
   year: number
   own: OwnChallenge[]
+  /** why no new challenge fits (T-0139): Add stays greyed out and the form says so */
+  full?: string
   /** this year's: series can be picked and removed */
   editable: boolean
   onAdd: (c: OwnChallenge) => void
@@ -230,7 +233,7 @@ export function SeriesChallengeCard({
           onSubmit={(e) => {
             e.preventDefault()
             const chosen = options.find((o) => o.value === pick)
-            if (!chosen) return
+            if (!chosen || full) return
             onAdd(newSeriesPick(chosen.value, chosen.label, books, year))
             setPick('')
             setAdding(false)
@@ -247,11 +250,12 @@ export function SeriesChallengeCard({
               ))}
             </select>
           </label>
+          {full && <p className="muted small-text">{full}</p>}
           <div className="dashboard-bar-actions">
             <button type="button" className="btn small" onClick={() => setAdding(false)}>
               Cancel
             </button>
-            <button className="btn small primary" disabled={!options.some((o) => o.value === pick)}>
+            <button className="btn small primary" disabled={!!full || !options.some((o) => o.value === pick)}>
               Add
             </button>
           </div>

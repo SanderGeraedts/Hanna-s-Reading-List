@@ -10,6 +10,7 @@ import { sleepReadIds } from '#/lib/sleepSeries'
 import type { ShareSpec } from '#/lib/shareImage'
 import { Cover, monthName } from './common'
 import { ShareButton } from './ShareButton'
+import { useKeptDays } from './KeptDaysContext'
 
 const dayText = (day: string) =>
   new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -21,7 +22,8 @@ const dayText = (day: string) =>
  */
 export function BadgesCard({ books, extras }: { books: Book[]; extras?: BadgeOptions }) {
   const birthday = useBirthday()
-  const all = useMemo(() => badges(books, undefined, { birthday, ...extras }), [books, birthday, extras])
+  const kept = useKeptDays()
+  const all = useMemo(() => badges(books, undefined, { birthday, ...extras, kept }), [books, birthday, extras, kept])
   // like Steam: unlocked first (newest on top), then the locked ones closest to done;
   // secret badges stay hidden until unlocked: a "?" medal at the end, with a riddle when tapped
   const earned = all.filter((b) => b.earned).sort((a, b) => (b.on ?? '').localeCompare(a.on ?? ''))
@@ -457,9 +459,10 @@ export function BadgeToasts({ books, accountId, ready, extras }: { books: Book[]
   const key = `hannas-reading-list:badges-shown:${accountId ?? 'local'}`
   const [queue, setQueue] = useState<Badge[]>([])
   const birthday = useBirthday()
+  const kept = useKeptDays()
   const earnedIds = useMemo(
-    () => (ready ? badges(books, undefined, { birthday, ...extras }).filter((b) => b.earned) : null),
-    [books, ready, birthday, extras],
+    () => (ready ? badges(books, undefined, { birthday, ...extras, kept }).filter((b) => b.earned) : null),
+    [books, ready, birthday, extras, kept],
   )
 
   useEffect(() => {
@@ -561,7 +564,8 @@ export function RhythmCard({ books, year: forYear }: { books: Book[]; year?: Sta
   const thisYear = new Date().getFullYear()
   const year = forYear ?? thisYear
   const scope = forYear === undefined ? 'recent' : 'period'
-  const r = useMemo(() => rhythm(books, year, undefined, scope), [books, year, scope])
+  const kept = useKeptDays()
+  const r = useMemo(() => rhythm(books, year, undefined, scope, kept), [books, year, scope, kept])
   const [view, setView] = useState<'week' | 'year'>('week')
   const values = view === 'week' ? r.weekdays : r.months
   const labels = view === 'week' ? WEEKDAY_NAMES.map((d) => d.slice(0, 2)) : Array.from({ length: 12 }, (_, i) => monthName(i + 1, 'short').slice(0, 1))

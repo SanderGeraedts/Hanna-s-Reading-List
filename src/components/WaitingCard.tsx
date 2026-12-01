@@ -45,12 +45,18 @@ interface Props {
   onSeenBadge?: (id: string) => void
   /** in the first week of a month: last month's wrap-up, until opened or put away */
   wrapUp?: { label: string; onOpen: () => void; onDismiss: () => void }
+  /** from 1 November of a later year on the old Christmas batch (T-0146): Not now hides it until next November */
+  christmasBatch?: { line: string; onDismiss: () => void }
+  /** about a month before a celebration day with no keepsake for that year yet: Not now hides it for that year */
+  celebrationBatch?: { emoji: string; line: string; onDismiss: () => void }
   /** once a week: the want-to-read book that has waited longest (T-0014), until Not now */
   dustOff?: { book: Book; waited: string; onDismiss: () => void }
   /** the welcome egg, until she hatches it (T-0029): Hatch goes to the Creatures tab */
   creatureEgg?: { onHatch: () => void }
   /** milestone eggs waiting, oldest first (T-0030): one line, Hatch hatches the oldest in the Creatures tab */
   creatureEggs?: { eggs: Egg[]; onHatch: () => void }
+  /** a series egg earned in the last 3 days (T-0136): Visit opens the Creatures tab, Nice puts it away */
+  seriesEgg?: { label: string; onVisit?: () => void; onDismiss: () => void }
   /** a duplicate waiting for her choice (T-0030) */
   creatureDuplicate?: { species: SpeciesId; onChoose: () => void }
   /** her creature's newest level-up, not seen on this device yet (T-0029) */
@@ -69,6 +75,30 @@ interface Props {
    * Try again where trying again can help. No pop-up (D-0013).
    */
   trouble?: { kind: TroubleKind; onRetry?: () => void; busy?: boolean }
+  /**
+   * Treat yourself (T-0139): a wishlist book or one of her treats just earned, each once, until
+   * Nice (remembered on this device). Nice only hides the line; the treat stays earned.
+   */
+  treats?: TreatLine[]
+  /** Monday ticks (T-0152): "Darts this week?" in a week her darts calendar leaves empty, until she answers */
+  dartsWeek?: React.ReactNode
+  /**
+   * Skip days (30 November 2026): a missed day she can repair with a skip day, on the 3 days
+   * after it. "Repair Tuesday? 🛡️ · 3 left". No guilt: Not now hides it, and it goes by itself.
+   */
+  repair?: { line: string; note: string; onRepair: () => void; onNotNow: () => void }
+  /** Holiday mode (30 November 2026): while it is on, her goal and her holiday reads */
+  holiday?: { line: string; note: string; reads: Book[] }
+}
+
+export interface TreatLine {
+  key: string
+  text: string
+  /** the button before Nice: Open the wishlist, or I had it */
+  action?: { label: string; ariaLabel?: string; onClick: () => void }
+  /** names what Nice is for, as there can be more than one */
+  niceLabel: string
+  onNice: () => void
 }
 
 /**
@@ -90,14 +120,21 @@ export function WaitingCard({
   newBadges = [],
   onSeenBadge,
   wrapUp,
+  christmasBatch,
+  celebrationBatch,
   dustOff,
   creatureEgg,
   creatureEggs,
+  seriesEgg,
   creatureDuplicate,
   creatureLevelUp,
   garden,
   wishDone,
   trouble,
+  treats = [],
+  dartsWeek,
+  repair,
+  holiday,
 }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
   const rateList = useRef<HTMLUListElement>(null)
@@ -128,13 +165,71 @@ export function WaitingCard({
         questions.length === 0 &&
         newBadges.length === 0 &&
         !wrapUp &&
+        !christmasBatch &&
+        !celebrationBatch &&
         !dustOff &&
         !creatureEgg &&
         !creatureEggs &&
+        !seriesEgg &&
         !creatureDuplicate &&
         !creatureLevelUp &&
         !trouble &&
+        treats.length === 0 &&
+        !dartsWeek &&
+        !repair &&
+        !holiday &&
         !wishDone && <p className="muted small-text">Nothing waiting.</p>}
+      {dartsWeek}
+      {repair && (
+        <ul className="waiting-list">
+          <li className="repair-row">
+            <span className="badge-icon" aria-hidden>
+              🛡️
+            </span>
+            <div className="waiting-info">
+              <p className="waiting-title">
+                <strong>{repair.line}</strong>
+              </p>
+              <p className="muted small-text">{repair.note}</p>
+              <div className="chips">
+                <button type="button" className="btn small primary" onClick={repair.onRepair}>
+                  Repair
+                </button>
+                <button type="button" className="btn small" onClick={repair.onNotNow}>
+                  Not now
+                </button>
+              </div>
+            </div>
+          </li>
+        </ul>
+      )}
+      {holiday && (
+        <ul className="waiting-list">
+          <li className="holiday-row">
+            <span className="badge-icon" aria-hidden>
+              🏖️
+            </span>
+            <div className="waiting-info">
+              <p className="waiting-title">
+                <strong>{holiday.line}</strong>
+              </p>
+              <p className="muted small-text">{holiday.note}</p>
+              {holiday.reads.length > 0 && (
+                <div className="holiday-reads" role="group" aria-label="Your holiday reads">
+                  <span className="muted small-text">Your holiday reads</span>
+                  <div className="holiday-covers">
+                    {holiday.reads.map((b) => (
+                      <button key={b.id} type="button" className="holiday-cover" aria-label={`Open ${b.title}`} onClick={() => onShowBook(b.id)}>
+                        <Cover book={b} small />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </li>
+        </ul>
+      )}
       {troubleText && (
         <ul className="waiting-list">
           <li>
@@ -170,6 +265,40 @@ export function WaitingCard({
             </button>
           </div>
         </div>
+      )}
+      {treats.length > 0 && (
+        <ul className="waiting-list">
+          {treats.map((t) => (
+            <li key={t.key}>
+              <span className="badge-icon" aria-hidden>
+                🎁
+              </span>
+              <div className="waiting-info">
+                <p className="waiting-title">
+                  <strong>{t.text}</strong>
+                </p>
+                <div className="chips">
+                  {t.action && (
+                    <button type="button" className="btn small primary" aria-label={t.action.ariaLabel} onClick={t.action.onClick}>
+                      {t.action.label}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn small"
+                    aria-label={t.niceLabel}
+                    onClick={() => {
+                      heading.current?.focus()
+                      t.onNice()
+                    }}
+                  >
+                    Nice
+                  </button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
       {creatureEgg && (
         <ul className="waiting-list">
@@ -209,6 +338,38 @@ export function WaitingCard({
                   onClick={creatureEggs.onHatch}
                 >
                   Hatch
+                </button>
+              </div>
+            </div>
+          </li>
+        </ul>
+      )}
+      {seriesEgg && (
+        <ul className="waiting-list">
+          <li>
+            <span className="badge-icon" aria-hidden>
+              🥚
+            </span>
+            <div className="waiting-info">
+              <p className="waiting-title">
+                <strong>New series egg: {seriesEgg.label}</strong>
+              </p>
+              <div className="chips">
+                {seriesEgg.onVisit && (
+                  <button type="button" className="btn small primary" onClick={seriesEgg.onVisit}>
+                    Visit
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn small"
+                  aria-label={`Nice: new series egg for ${seriesEgg.label}`}
+                  onClick={() => {
+                    heading.current?.focus()
+                    seriesEgg.onDismiss()
+                  }}
+                >
+                  Nice
                 </button>
               </div>
             </div>
@@ -281,6 +442,44 @@ export function WaitingCard({
                 </button>
                 <button type="button" className="btn small" onClick={creatureLevelUp.onVisit}>
                   Visit
+                </button>
+              </div>
+            </div>
+          </li>
+        </ul>
+      )}
+      {christmasBatch && (
+        <ul className="waiting-list">
+          <li>
+            <span className="badge-icon" aria-hidden>
+              🎄
+            </span>
+            <div className="waiting-info">
+              <p className="waiting-title">
+                <strong>{christmasBatch.line}</strong>
+              </p>
+              <div className="chips">
+                <button type="button" className="btn small" onClick={christmasBatch.onDismiss}>
+                  Not now
+                </button>
+              </div>
+            </div>
+          </li>
+        </ul>
+      )}
+      {celebrationBatch && (
+        <ul className="waiting-list">
+          <li>
+            <span className="badge-icon" aria-hidden>
+              {celebrationBatch.emoji}
+            </span>
+            <div className="waiting-info">
+              <p className="waiting-title">
+                <strong>{celebrationBatch.line}</strong>
+              </p>
+              <div className="chips">
+                <button type="button" className="btn small" onClick={celebrationBatch.onDismiss}>
+                  Not now
                 </button>
               </div>
             </div>

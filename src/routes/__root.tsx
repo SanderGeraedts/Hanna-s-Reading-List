@@ -1,6 +1,7 @@
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 
 import appCss from '../styles.css?url'
+import { previewClockScript } from '#/lib/devPreview'
 
 /** The two faces the app is set in: Fraunces for headings, Inter for everything else. */
 const FONTS =
@@ -55,6 +56,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <head>
+        {/* dev only (T-0153): ?preview=darts-night sets the clock before the app starts; a production build drops it */}
+        {import.meta.env.DEV && <script dangerouslySetInnerHTML={{ __html: previewClockScript() }} />}
         <HeadContent />
       </head>
       <body>

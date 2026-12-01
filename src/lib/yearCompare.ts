@@ -1,6 +1,7 @@
 import type { Book } from './library'
 import type { Period } from './stats'
 import { periodStats } from './stats'
+import { readingDays as allReadingDays } from './keptDays'
 
 /**
  * The Stats page's year picker and its "compare with" year (T-0080, D-0060).
@@ -20,13 +21,9 @@ export const statsPeriod = (year: StatsYear): Period => (year === 'all' ? { kind
 export const yearLabel = (year: StatsYear): string => (year === 'all' ? 'all time' : String(year))
 
 /** The days her reading log has something on, in a year (or ever). */
-export function readingDays(books: Book[], year: StatsYear): number {
-  const days = new Set<string>()
+export function readingDays(books: Book[], year: StatsYear, kept?: ReadonlySet<string>): number {
   const prefix = year === 'all' ? '' : `${year}-`
-  for (const b of books)
-    for (const [day, amount] of Object.entries(b.readingLog ?? {}))
-      if (amount > 0 && day.startsWith(prefix)) days.add(day)
-  return days.size
+  return [...allReadingDays(books, kept)].filter((day) => day.startsWith(prefix)).length
 }
 
 export interface YearNumbers {
@@ -38,9 +35,9 @@ export interface YearNumbers {
 }
 
 /** The four headline numbers of a year (or of all time). */
-export function yearNumbers(books: Book[], year: StatsYear): YearNumbers {
+export function yearNumbers(books: Book[], year: StatsYear, kept?: ReadonlySet<string>): YearNumbers {
   const s = periodStats(books, statsPeriod(year))
-  return { books: s.books, pages: s.pages, hours: Math.round(s.minutes / 60), readingDays: readingDays(books, year) }
+  return { books: s.books, pages: s.pages, hours: Math.round(s.minutes / 60), readingDays: readingDays(books, year, kept) }
 }
 
 export interface CompareLine {

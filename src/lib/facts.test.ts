@@ -164,3 +164,79 @@ describe('the mark: facts only ever go forward', async () => {
     expect(factForDay([three], '2026-11-22', nowThen, facts, general)).toBe(dailyFact([three], nowThen, facts, general).fact)
   })
 })
+
+/** Facts about her interests, and saying when a topic has run out (T-0141, 28 November 2026). */
+describe('facts about dogs, clarinet & oboe, darts and music', async () => {
+  const { GENERAL_FACTS } = await import('./generalFacts')
+  const { INTEREST_TOPICS, DOG_FACTS, REED_FACTS, DARTS_FACTS, MUSIC_FACTS } = await import('./interestFacts')
+  const { factRun, unlockedSequence, topicsSeenAll, INTERESTS_FROM, MIX_FROM } = await import('./facts')
+  const key = (f: string) =>
+    f
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 6)
+      .join(' ')
+
+  it('has each new topic, with about 25 facts, none twice and none like another fact anywhere', () => {
+    expect(INTEREST_TOPICS.map((t) => t.label)).toEqual(['dog', 'clarinet & oboe', 'darts', 'music'])
+    for (const list of [DOG_FACTS, REED_FACTS, DARTS_FACTS, MUSIC_FACTS]) {
+      expect(list.length).toBeGreaterThanOrEqual(24)
+      expect(new Set(list).size).toBe(list.length)
+    }
+    const all = [...FACTS, ...GENERAL_FACTS, ...DOG_FACTS, ...REED_FACTS, ...DARTS_FACTS, ...MUSIC_FACTS]
+    expect(new Set(all).size).toBe(all.length)
+    const keys = all.map(key)
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([])
+  })
+
+  it('keeps every fact before the interests start exactly as it was', () => {
+    const days = ['2026-11-18', '2026-11-19', MIX_FROM, '2026-11-21', '2026-11-28', '2026-11-30']
+    const without = unlockedSequence(days, FACTS, GENERAL_FACTS, MIX_FROM, 0, [])
+    expect(unlockedSequence(days)).toEqual(without)
+  })
+
+  const books = ['b1', 'b2', 'b3', 'b4', 'b5', 'b6']
+  const general = ['g1', 'g2']
+  const topics = [
+    { id: 'dog', label: 'dog', facts: ['d1', 'd2'] },
+    { id: 'reeds', label: 'clarinet & oboe', facts: ['r1'] },
+  ]
+  const daysFrom = (n: number) =>
+    Array.from({ length: n }, (_, i) => new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10))
+
+  it('from the start day on, the general turn takes her interests in turn, then a general fact', () => {
+    expect(daysFrom(1)[0]).toBe(INTERESTS_FROM)
+    expect(unlockedSequence(daysFrom(8), books, general, MIX_FROM, 0, topics)).toEqual(['d1', 'b1', 'r1', 'b2', 'g1', 'b3', 'd2', 'b4'])
+  })
+
+  it('skips a topic that has run out, never showing one of its facts twice, and says so', () => {
+    const run = factRun(daysFrom(12), books, general, MIX_FROM, 0, topics)
+    // clarinet & oboe ran out after r1, the dogs after d2, general after g2; then the books carry
+    // it, and when every topic has run out it starts over, as it always did
+    expect(run.facts).toEqual(['d1', 'b1', 'r1', 'b2', 'g1', 'b3', 'd2', 'b4', 'g2', 'b5', 'b6', 'b1'])
+    expect(new Set(run.facts.slice(0, 11)).size).toBe(11)
+    expect(run.seenAll).toEqual(['book', 'general-knowledge', 'dog', 'clarinet & oboe'])
+    const early = factRun(daysFrom(4), books, general, MIX_FROM, 0, topics)
+    expect(early.seenAll).toEqual(['clarinet & oboe'])
+  })
+
+  it('the line goes away when new facts are added to that topic, and the new ones come next', () => {
+    const more = [topics[0], { ...topics[1], facts: ['r1', 'r2'] }]
+    const run = factRun(daysFrom(6), books, general, MIX_FROM, 0, more)
+    expect(run.seenAll).not.toContain('clarinet & oboe')
+    expect(run.facts).toEqual(['d1', 'b1', 'r1', 'b2', 'g1', 'b3'])
+    expect(factRun(daysFrom(8), books, general, MIX_FROM, 0, more).facts.slice(6)).toEqual(['d2', 'b4'])
+    expect(factRun(daysFrom(10), books, general, MIX_FROM, 0, more).facts.slice(8)).toEqual(['r2', 'b5'])
+  })
+
+  it('topicsSeenAll reads her reading days and the mark', () => {
+    const book1: Book = { id: 'x', title: 'A', authors: [], color: '#888', status: 'reading', addedAt: 0, readingLog: { '2026-12-01': 0.1, '2026-12-02': 0.1, '2026-12-03': 0.1 } }
+    const then = new Date(2026, 11, 3, 20)
+    expect(topicsSeenAll([book1], then, books, general, 0, topics)).toEqual(['clarinet & oboe'])
+    expect(topicsSeenAll([], then, books, general, 0, topics)).toEqual([])
+    // with the real lists nothing has run out yet
+    expect(topicsSeenAll([book1], then)).toEqual([])
+  })
+})

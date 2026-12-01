@@ -11,6 +11,9 @@ import type { GardenWeather } from '#/lib/garden/weather'
 import { doKindness } from '#/lib/garden/kindness'
 import type { KindnessId } from '#/lib/garden/kindness'
 import { useCreaturesApi } from '../creatures/CreaturesContext'
+import { useKeptDays } from '../KeptDaysContext'
+import { useRepairedDays } from '../StreakContext'
+import { usePractice } from '../PracticeContext'
 
 /**
  * The garden for a page or a block (T-0060 … T-0065, D-0071): worked out from
@@ -38,7 +41,13 @@ export function useGarden(
   const phone = !!opts.phone
   const season = opts.season
   const weather = opts.weather
-  const garden = useMemo(() => deriveGarden(books, log, { today, phone, season, weather }), [books, log, today, phone, season, weather])
+  const kept = useKeptDays()
+  const practice = usePractice().days
+  const repaired = useRepairedDays()
+  const garden = useMemo(
+    () => deriveGarden(books, log, { today, phone, season, weather, kept, practice, repaired }),
+    [books, log, today, phone, season, weather, kept, practice, repaired],
+  )
 
   const write = useCallback(
     (events: PlaceEvent[]) => {

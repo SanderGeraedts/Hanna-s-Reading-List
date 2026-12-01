@@ -26,7 +26,7 @@ export const BOOKCASES: Array<{ id: BookcaseId; label: string }> = [
 ]
 
 /** The formats that make a book digital: an e-book or an audiobook, however she has it. */
-const DIGITAL_FORMATS = ['ebook', 'audiobook', 'storytel'] as const
+const DIGITAL_FORMATS = ['ebook', 'audiobook', 'storytel', 'storytel-read'] as const
 
 /**
  * Is this book in that bookcase? A book can be in two (Digital and one of the others).

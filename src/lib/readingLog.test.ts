@@ -48,7 +48,7 @@ describe('reading log (#76)', () => {
 
   it('shows amounts as pages, listening time or a percentage', () => {
     const listen = book('t', { minutes: 600, formats: ['storytel'] })
-    expect(amountText(listen, 0.1)).toBe('1 h')
+    expect(amountText(listen, 0.1)).toBe('~34 pages (1 h)')
     expect(amountText(book('x'), 0.125)).toBe('12.5%')
   })
 

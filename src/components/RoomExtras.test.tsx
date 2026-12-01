@@ -17,7 +17,7 @@ const panel = (room: Room, onRoom = vi.fn()) => {
 }
 
 const KEYS: RoomExtra[] = ['readingCorner', 'dayNight', 'plant', 'seasonal']
-const LABELS = ['Reading corner', 'Day & night', 'Growing plant', 'Seasonal decorations']
+const LABELS = ['Reading corner', 'Day & night', 'Growing plant', 'Seasonal decorations', 'Music corner']
 
 describe('the saved room (D-0045 §1)', () => {
   it('has all four on by default', () => {
@@ -49,19 +49,20 @@ describe('the saved room (D-0045 §1)', () => {
 })
 
 describe('the Your room group in the panel', () => {
-  it('shows the four toggles in her words, all ticked on a fresh device', () => {
+  it('shows the five toggles in her words (the music corner, T-0156), all ticked on a fresh device', () => {
     panel(DEFAULT_ROOM)
     const group = screen.getByRole('group', { name: 'Your room' })
     const boxes = within(group).getAllByRole('checkbox') as HTMLInputElement[]
-    expect(boxes.map((b) => b.closest('label')?.textContent)).toEqual(LABELS)
+    // first, before the cosy book room's four (T-0144, RoomPanel.cosy.test.tsx), the music corner last of them
+    expect(boxes.slice(0, 5).map((b) => b.closest('label')?.textContent)).toEqual(LABELS)
     expect(boxes.every((b) => b.checked)).toBe(true)
-    expect(ROOM_EXTRAS.map((e) => e.label)).toEqual(LABELS)
+    expect(ROOM_EXTRAS.slice(0, 5).map((e) => e.label)).toEqual(LABELS)
   })
 
   it('sits between Books and the decorations', () => {
     panel(DEFAULT_ROOM)
     const groups = screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))
-    expect(groups).toEqual(['Wood', 'Wallpaper', 'Books', 'Night mode', 'Your room'])
+    expect(groups).toEqual(['Wood', 'Wallpaper', 'Books', 'Night mode', 'Your room', 'Mug colour', 'Celebrations', 'Celebration switches', 'Sounds', 'Shelf nudges'])
   })
 
   it('flips just the one she tapped and leaves the rest of the room alone', () => {
@@ -92,5 +93,15 @@ describe('the Your room group in the panel', () => {
     expect(again.result.current[0].seasonal).toBe(false)
     expect(again.result.current[0].plant).toBe(false)
     expect(again.result.current[0].readingCorner).toBe(true)
+  })
+})
+
+describe("the growing plant in December (Hanna's local test, 29 November, T-0153)", () => {
+  it('steps aside while the Christmas room shows and comes back after', async () => {
+    const { plantShown } = await import('./RoomExtras')
+    expect(plantShown({ plant: true }, true)).toBe(false)
+    expect(plantShown({ plant: true }, false)).toBe(true)
+    expect(plantShown({ plant: true })).toBe(true)
+    expect(plantShown({ plant: false }, false)).toBe(false)
   })
 })

@@ -1,0 +1,727 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import type { ThreeEvent } from '@react-three/fiber'
+import * as THREE from 'three'
+import type { Book } from '#/lib/library'
+import { pickReadNext, readNextChoices } from '#/lib/readNext'
+import { TRICK_NAMES } from '#/lib/dog/friendship'
+import { SCARF } from '#/lib/dog/routes'
+import type { Trick } from '#/lib/dog/friendship'
+import { buildDog } from './dogModel'
+import type { DogFrame, DogPose, DogQuality } from './dogModel'
+import { ENVELOPE_AT, buildBall, buildBasket, buildBiscuit, buildBowl, buildBrush, buildCarriedBook, buildToys, buildTub, onEnvelope } from './dogProps'
+import { useDog } from './DogContext'
+import type { DogPlay } from './DogContext'
+import { PARTY_CHEER_EVENT, PARTY_ENDED } from '../creatures/useShelfPet'
+import { LONG_PRESS_MS, pressKind } from './press'
+import { liftFor, supportByPose } from './dogGround'
+import type { Support } from './dogGround'
+import { useHoliday } from '../StreakContext'
+
+/**
+ * Her dog in the book room (T-0154 Design §1, §3): the basket where the armchair stood, at the
+ * case's left (Hanna, 30 Nov; in front of the case's left foot on an upright phone), sleeping,
+ * sitting up and wagging towards the books when pages are logged, bringing the next book after a
+ * finish, tricks on a tap, petting on a stroke, and the care actions her panel asks for. Only
+ * moves the objects the model already has (no objects are added while she moves); rendering
+ * follows the scene's own pause when the page is hidden.
+ */
+
+/** The room's dog is grabbed: the shelf's own drag (pan, scroll, a book) waits meanwhile. */
+export const dogGrab = { active: false }
+
+type Act =
+  | { kind: 'trick'; trick: Trick; at: number }
+  | { kind: 'logged'; at: number }
+  | { kind: 'book'; at: number }
+  | { kind: 'arrive'; at: number }
+  | { kind: 'perk'; at: number }
+  | { kind: 'cheer'; big: boolean; at: number }
+  | { kind: 'pet'; at: number; roll: boolean }
+  | { kind: 'care'; action: 'wash' | 'brush' | 'biscuit' | 'fetch'; at: number }
+
+type DistOmit<T> = T extends unknown ? Omit<T, 'at'> : never
+type ActIn = DistOmit<Act>
+
+const DUR: Record<Act['kind'], number> = { trick: 2.4, logged: 4, book: 4.5, arrive: 4, perk: 2.6, cheer: 3, pet: 2.2, care: 3.6 }
+
+/** A trick as a pose (Design §5.4 names; Play dead is Hanna's choice, 29 Nov). */
+function trickFrame(trick: Trick, k: number, t: number): DogFrame {
+  const ease = Math.sin(Math.min(1, k * 3) * Math.PI * 0.5) * Math.sin(Math.min(1, (1 - k) * 3) * Math.PI * 0.5)
+  switch (trick) {
+    case 'sit':
+      return { pose: 'stand', to: 'sit', mix: ease, wag: 0.6, t }
+    case 'paw':
+      return { pose: 'sit', to: 'paw', mix: ease, paw: 'paw', wag: 0.6, t }
+    case 'highFive':
+      return { pose: 'sit', to: 'paw', mix: ease, paw: 'highFive', wag: 0.7, t }
+    case 'wave':
+      return { pose: 'sit', to: 'paw', mix: ease, paw: 'wave', wag: 0.7, t }
+    case 'rollOver':
+      return k < 0.5 ? { pose: 'lie', to: 'belly', mix: Math.sin(k * 2 * Math.PI), t } : { pose: 'lie', to: 'belly', mix: Math.max(0, Math.sin(k * 2 * Math.PI)), wag: 0.5, t }
+    case 'spin':
+      return { pose: 'stand', to: 'spin', mix: ease, t, wag: 0.8 }
+    case 'playDead':
+      // flops onto her side, paws up, then pops back up wagging
+      return k < 0.7 ? { pose: 'stand', to: 'playDead', mix: Math.min(1, k * 5), eyesClosed: 1, t } : { pose: 'playDead', to: 'stand', mix: Math.min(1, (k - 0.7) * 6), wag: 1, t }
+    case 'peekaboo':
+      return { pose: 'lie', to: 'peekaboo', mix: ease, t, wag: 0.4 }
+    case 'dance':
+      return { pose: 'stand', to: 'hind', mix: ease, t, wag: 0.9 }
+    case 'headTilt':
+      return { pose: 'sit', headTilt: Math.sin(k * Math.PI) * 0.9, earsUp: 0.6, wag: 0.4, t }
+    case 'bow':
+      return { pose: 'stand', to: 'bow', mix: ease, wag: 0.9, t }
+  }
+}
+
+function useReduced() {
+  const r = useRef(false)
+  useEffect(() => {
+    const m = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    if (!m) return
+    const on = () => (r.current = m.matches)
+    on()
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return r
+}
+
+/** A sprite with a few words on it (the trick's name in a lilac bubble). */
+function bubbleTexture(text: string): THREE.Texture | null {
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 96
+  const g = c.getContext('2d')
+  if (!g) return null
+  g.fillStyle = '#c8b1ee'
+  g.beginPath()
+  g.roundRect(8, 8, 240, 64, 32)
+  g.fill()
+  g.beginPath()
+  g.moveTo(118, 70)
+  g.lineTo(128, 90)
+  g.lineTo(138, 70)
+  g.fill()
+  g.fillStyle = '#2a1f33'
+  g.font = '600 34px system-ui, sans-serif'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText(text, 128, 41)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
+function heartTexture(): THREE.Texture | null {
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const g = c.getContext('2d')
+  if (!g) return null
+  g.fillStyle = '#ffffff'
+  g.beginPath()
+  g.moveTo(32, 56)
+  g.bezierCurveTo(4, 36, 4, 12, 20, 10)
+  g.bezierCurveTo(28, 9, 32, 16, 32, 18)
+  g.bezierCurveTo(32, 16, 36, 9, 44, 10)
+  g.bezierCurveTo(60, 12, 60, 36, 32, 56)
+  g.fill()
+  return new THREE.CanvasTexture(c)
+}
+
+const HEART_COLOURS = ['#f4b6cf', '#c8b1ee', '#f4b6cf', '#c8b1ee']
+const BUBBLE_COLOURS = ['#f4b6cf', '#a6dfc4', '#a8cbf2', '#c8b1ee']
+
+export function DogInRoom({
+  books,
+  caseWidth,
+  front,
+  portrait,
+  lite,
+  night,
+  onOpenBook,
+}: {
+  books: Book[]
+  caseWidth: number
+  /** z of the case's front */
+  front: number
+  /** an upright phone: the basket stands in front of the case's left foot, clear of the 📖 button */
+  portrait: boolean
+  lite: boolean
+  night: boolean
+  onOpenBook: (id: string) => void
+}) {
+  const dog = useDog()
+  const reduced = useReduced()
+  const quality: DogQuality = lite ? 'low' : 'high'
+  const side = caseWidth / 2
+  // the basket: on a computer where the armchair stood, at the case's left (Hanna, 30 Nov), turned
+  // a little towards the room, its bowl and toys between it and the case's left foot. On an upright
+  // phone, where that spot is out of frame, in front of the case's left foot as before (T-0154
+  // review): it moves right until it is clear of the round 📖 button and is drawn smaller.
+  const scale = portrait ? PHONE_SCALE : 1
+  const desk = basketHome(side, front)
+  // drawn smaller on a phone, it can stand a little closer to the case (its back still clears the foot)
+  const homeZ = portrait ? front + BASKET_BACK_PHONE : desk[2]
+  const [phoneX, setPhoneX] = useState<number | null>(null)
+  useFrame(({ camera, size }) => {
+    if (!portrait) return
+    const x = clearOfQuickButton(camera as THREE.PerspectiveCamera, size.width, homeZ, -side + BASKET_IN)
+    if (phoneX === null || Math.abs(x - phoneX) > 0.01) setPhoneX(x)
+  })
+  const homeX = portrait ? (phoneX ?? -side + BASKET_IN) : desk[0]
+  const home = useMemo(() => new THREE.Vector3(homeX, 0, homeZ), [homeX, homeZ])
+  const out = useMemo(() => home.clone().add(new THREE.Vector3(0.06, 0, 0.26)), [home])
+
+  const rig = useMemo(() => buildDog(quality), [quality])
+  // each pose's lowest point, so she rests on the cushion or the floor, never in it
+  const lows = useMemo(() => supportByPose(rig, ['stand', 'trot', 'sit', 'lie', 'sleep', 'belly', 'bow', 'sitPretty', 'playDead', 'hind', 'paw', 'peekaboo', 'spin', 'shake']), [rig])
+  const basket = useMemo(() => buildBasket(quality), [quality])
+  const props = useMemo(() => {
+    const bowl = buildBowl(quality)
+    const ball = buildBall(quality)
+    const tub = buildTub(quality)
+    const brush = buildBrush()
+    const biscuit = buildBiscuit()
+    tub.visible = brush.visible = biscuit.visible = false
+    return { bowl, ball, tub, brush, biscuit }
+  }, [quality])
+  // the toys, with the newest found on walks (five, three on an upright phone) and the postcard
+  // envelope while a postcard waits unseen (T-0155 Design §2, §3)
+  const found = (dog?.dog.y ?? '').slice(portrait ? -3 : -5)
+  const envelope = !!dog?.met && (dog.walk.unseen.length ?? 0) > 0
+  // where her bowl, toys and envelope stand around the basket: beside the case on a computer, as before on a phone
+  const at = portrait ? PHONE_PROPS : DESK_PROPS
+  const toys = useMemo(() => buildToys(quality, 3, { found: [...found], envelope, envelopeAt: at.envelope }), [quality, found, envelope, at])
+  useEffect(
+    () => () => {
+      toys.geometry.dispose()
+      ;(Array.isArray(toys.material) ? toys.material : [toys.material]).forEach((x) => x.dispose())
+    },
+    [toys],
+  )
+  useEffect(
+    () => () => {
+      rig.dispose()
+      basket.dispose()
+      for (const m of Object.values(props)) {
+        m.geometry.dispose()
+        ;(Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose())
+      }
+    },
+    [rig, basket, props],
+  )
+  // the book she brings: one small mesh, in the mouth or lying by the basket
+  const nextBook = useRef<{ id: string; mesh: THREE.Mesh } | null>(null)
+  const [hearts, bubbles] = useMemo(() => {
+    const tex = heartTexture()
+    const make = (colours: string[], size: number) =>
+      colours.map((c) => {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: c, transparent: true, depthWrite: false, toneMapped: false }))
+        s.scale.setScalar(size)
+        s.visible = false
+        return s
+      })
+    return [make(HEART_COLOURS, 0.05), make(BUBBLE_COLOURS, 0.04)]
+  }, [])
+  const bubble = useMemo(() => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false }))
+    s.scale.set(0.24, 0.09, 1)
+    s.visible = false
+    return s
+  }, [])
+  const levelHeart = useMemo(() => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTexture(), color: '#c8b1ee', transparent: true, depthWrite: false, toneMapped: false }))
+    s.scale.setScalar(0.07)
+    s.visible = false
+    return s
+  }, [])
+
+  // a finished route's pastel scarf in her collar's place, that day only (T-0155 Design §4)
+  const scarf = dog?.walk.scarf ? SCARF[dog.walk.scarf] : undefined
+  // holiday mode (30 November 2026): sunglasses while a holiday is on
+  const sunglasses = useHoliday().on
+  const look = dog ? `${dog.colours.join()}|${dog.muddy}|${dog.shiny}|${dog.bestFriend}|${scarf}|${sunglasses}` : ''
+  useEffect(() => {
+    if (!dog) return
+    rig.setLook({ colours: { coat: dog.colours[0], feather: dog.colours[1], nose: dog.colours[2] }, muddy: dog.muddy, shiny: dog.shiny, bestFriend: dog.bestFriend, scarf, sunglasses })
+  }, [rig, look]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => basket.setEmptyTag(!dog?.met), [basket, dog?.met])
+
+  // what she is doing; the queue plays one at a time
+  const act = useRef<Act | null>(null)
+  const queue = useRef<Act[]>([])
+  const clock = useRef(0)
+  const lastTrick = useRef<Trick | null>(null)
+  const bubbleUntil = useRef(0)
+  const start = (a: ActIn) => {
+    const full = { ...a, at: clock.current } as Act
+    if (!act.current) act.current = full
+    else if (queue.current.length < 3) queue.current.push(full)
+  }
+  const say = (text: string) => {
+    const old = (bubble.material as THREE.SpriteMaterial).map
+    ;(bubble.material as THREE.SpriteMaterial).map = bubbleTexture(text)
+    ;(bubble.material as THREE.SpriteMaterial).needsUpdate = true
+    old?.dispose()
+    bubbleUntil.current = clock.current + 1.5
+  }
+  const doTrick = (t?: Trick) => {
+    if (!dog) return
+    const known = dog.tricks.filter((x: Trick) => x !== lastTrick.current)
+    const trick = t ?? known[Math.floor(Math.random() * known.length)] ?? 'sit'
+    lastTrick.current = trick
+    say(`${TRICK_NAMES[trick]}!`)
+    start({ kind: 'trick', trick })
+  }
+
+  // the panel and the app ask her to do things
+  const latestDog = useRef(dog)
+  latestDog.current = dog
+  useEffect(() => {
+    if (!dog) return
+    return dog.onPlay((p: DogPlay) => {
+      if (p.kind === 'trick') doTrick(p.trick)
+      else if (p.kind === 'arrive') start({ kind: 'arrive' })
+      else if (p.kind === 'care') {
+        if (p.action === 'pet') start({ kind: 'pet', roll: false })
+        else start({ kind: 'care', action: p.action })
+      }
+    })
+  }, [dog?.onPlay]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the companion's jobs: the party's cheer, then the next book (D-0121 §5, §6)
+  useEffect(() => {
+    const cheer = (e: Event) => {
+      const d = latestDog.current
+      if (d?.met && d.companion === 'dog') start({ kind: 'cheer', big: !!(e as CustomEvent).detail?.big })
+    }
+    const ended = () => {
+      const d = latestDog.current
+      if (!d?.met) return
+      const next = pickReadNext(readNextChoices(books))
+      if (!next) return start({ kind: 'trick', trick: 'spin' })
+      if (nextBook.current) nextBook.current.mesh.removeFromParent()
+      const mesh = buildCarriedBook(next.color || '#8e6b54')
+      nextBook.current = { id: next.id, mesh }
+      start({ kind: 'book' })
+    }
+    window.addEventListener(PARTY_CHEER_EVENT, cheer)
+    window.addEventListener(PARTY_ENDED, ended)
+    return () => {
+      window.removeEventListener(PARTY_CHEER_EVENT, cheer)
+      window.removeEventListener(PARTY_ENDED, ended)
+    }
+  }, [books]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // pages logged today (here or elsewhere): she sits up in her basket and wags, looking towards the books
+  const pagesToday = useMemo(() => (dog ? books.reduce((s, b) => s + (b.readingLog?.[dog.today] ?? 0), 0) : 0), [books, dog?.today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const seenPages = useRef<number | null>(null)
+  useEffect(() => {
+    if (!dog?.met) return
+    if (seenPages.current !== null && pagesToday > seenPages.current) start({ kind: 'logged' })
+    seenPages.current = pagesToday
+  }, [pagesToday, dog?.met]) // eslint-disable-line react-hooks/exhaustive-deps
+  // longing: she perks up when the room appears (once per visit)
+  useEffect(() => {
+    if (dog?.met && dog.mood === 'longing') start({ kind: 'perk' })
+  }, [dog?.met]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // tap = trick, stroke = petting (a drag of more than 6 px, or a long press on a phone)
+  const press = useRef<{ x: number; y: number; t: number; id: number; stroking: boolean; lastPet: number; touch: boolean } | null>(null)
+  const gl = useThree((s) => s.gl)
+  useEffect(() => {
+    const el = gl.domElement
+    const move = (e: PointerEvent) => {
+      const p = press.current
+      if (!p || e.pointerId !== p.id) return
+      if (!p.stroking && pressKind(Math.hypot(e.clientX - p.x, e.clientY - p.y), performance.now() - p.t) === 'stroke') p.stroking = true
+    }
+    const up = (e: PointerEvent) => {
+      const p = press.current
+      if (!p || e.pointerId !== p.id) return
+      press.current = null
+      dogGrab.active = false
+      if (!p.stroking && pressKind(Math.hypot(e.clientX - p.x, e.clientY - p.y), performance.now() - p.t, e.pointerType !== 'mouse') === 'tap') doTrick()
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    void el
+    return () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+    }
+  }, [gl]) // eslint-disable-line react-hooks/exhaustive-deps
+  const onDogDown = (e: ThreeEvent<PointerEvent>) => {
+    if (!dog?.met) return
+    e.stopPropagation()
+    dogGrab.active = true
+    press.current = { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, t: performance.now(), id: e.nativeEvent.pointerId, stroking: false, lastPet: clock.current, touch: e.nativeEvent.pointerType !== 'mouse' }
+  }
+  const onBasket = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation()
+    dog?.openPanel(null)
+  }
+  const onToy = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation()
+    // the envelope stands between the basket and the bowl: it opens her panel at the postcard
+    if (envelope && onEnvelope(e.object.worldToLocal(e.point.clone()), at.envelope)) {
+      dog?.openPanel(null)
+      return
+    }
+    if (dog?.met) dog.care('fetch')
+  }
+  const onBook = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation()
+    const b = nextBook.current
+    if (!b) return
+    b.mesh.removeFromParent()
+    nextBook.current = null
+    onOpenBook(b.id)
+  }
+
+  const group = useRef<THREE.Group>(null)
+  // the dev server only: a pose can be held and her place on screen read, for pictures and checks
+  const forced = useRef<DogFrame | null>(null)
+  const camera = useThree((s) => s.camera)
+  const size = useThree((s) => s.size)
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    const w = window as unknown as { __dog?: unknown }
+    w.__dog = {
+      pose: (f: DogFrame | null) => (forced.current = f),
+      play: (p: DogPlay) => latestDog.current?.play(p),
+      rect: () => {
+        const g = group.current
+        if (!g) return null
+        const box = new THREE.Box3().setFromObject(g, true)
+        const pts = [box.min, box.max].flatMap((a) => [box.min, box.max].map((b) => new THREE.Vector3(a.x, b.y, (a.z + b.z) / 2).project(camera)))
+        const xs = pts.map((p) => ((p.x + 1) / 2) * size.width)
+        const ys = pts.map((p) => ((1 - p.y) / 2) * size.height)
+        return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
+      },
+    }
+    return () => void delete w.__dog
+  }, [camera, size])
+  const floor = useRef<THREE.Group>(null)
+  const pos = useMemo(() => home.clone(), [home])
+  const tmp = useMemo(() => new THREE.Vector3(), [])
+
+  useFrame((_, dtRaw) => {
+    const d = latestDog.current
+    const g = group.current
+    if (!d || !g) return
+    const dt = Math.min(dtRaw, 0.1)
+    clock.current += dt
+    const now = clock.current
+    const still = reduced.current
+    g.visible = d.met
+    if (!d.met) return
+    let a = act.current
+    if (a && now - a.at > DUR[a.kind]) {
+      act.current = queue.current.shift() ?? null
+      if (act.current) act.current.at = now
+      a = act.current
+    }
+    // petting while a finger strokes her: one second counts as one petting
+    const p = press.current
+    // a long press on a phone is petting too
+    if (p && !p.stroking && p.touch && performance.now() - p.t >= LONG_PRESS_MS) p.stroking = true
+    if (p?.stroking) {
+      if (!a || a.kind !== 'pet') {
+        act.current = { kind: 'pet', at: now, roll: Math.random() < 1 / 3 }
+        a = act.current
+      } else a.at = Math.max(a.at, now - 1)
+      if (now - p.lastPet >= 1) {
+        p.lastPet = now
+        d.pet()
+      }
+    }
+    const k = a ? (now - a.at) / DUR[a.kind] : 0
+    const t = now
+    let target = home
+    let facing = 0.35
+    let frame: DogFrame
+    const idle: DogFrame =
+      d.mood === 'longing'
+        ? { pose: 'sit', lookYaw: -0.8, earsUp: 0.3, wag: 0.3, t, wagT: t }
+        : d.mood === 'happy' && !night
+          ? { pose: 'lie', lookPitch: 0.8, wag: 0.25, t, wagT: t }
+          : { pose: 'sleep', eyesClosed: 1, wag: 0.08, t, wagT: t }
+    frame = idle
+    // walking between two spots: trot there, do something, trot back
+    const trip = (spot: THREE.Vector3, k: number, there: DogFrame, go = 0.2) => {
+      if (still) return there
+      if (k < go) {
+        target = tmp.copy(home).lerp(spot, k / go)
+        facing = Math.atan2(spot.x - home.x, spot.z - home.z)
+        return { pose: 'trot' as DogPose, t, wag: 0.6, wagT: t }
+      }
+      if (k > 1 - go) {
+        target = tmp.copy(spot).lerp(home, (k - (1 - go)) / go)
+        facing = Math.atan2(home.x - spot.x, home.z - spot.z)
+        return { pose: 'trot' as DogPose, t, wag: 0.6, wagT: t }
+      }
+      target = spot
+      facing = 0.2
+      return there
+    }
+    props.tub.visible = props.brush.visible = props.biscuit.visible = false
+    if (a) {
+      switch (a.kind) {
+        case 'trick':
+          frame = still ? { ...idle, wag: 1, wagT: t } : trip(out, k, trickFrame(a.trick, Math.min(1, Math.max(0, (k - 0.12) / 0.76)), t), 0.12)
+          break
+        case 'logged':
+          // she stays in her basket: sits up, turns towards the books (the case is on her left, +x)
+          // and wags; the armchair she used to trot to is gone (Hanna, 30 Nov)
+          frame = still ? { ...idle, wag: 1, wagT: t } : loggedFrame(k, t, idle.pose)
+          if (!still) facing = LOGGED_FACING
+          break
+        case 'cheer':
+          frame = still ? { ...idle, wag: 1, wagT: t } : trip(out, k, a.big && k > 0.5 ? { pose: 'hind', t, wag: 1, wagT: t } : { pose: 'spin', t, wag: 1, wagT: t }, 0.12)
+          break
+        case 'perk':
+          frame = still ? { ...idle, wag: 1, wagT: t } : trip(out, k, { pose: 'stand', earsUp: 1, wag: 1, wagT: t, t, lookPitch: Math.abs(Math.sin(k * 12)) * 0.2 }, 0.15)
+          break
+        case 'arrive': {
+          const from = tmp.set(home.x - 0.7, 0, home.z + 0.1)
+          if (still) break
+          if (k < 0.5) {
+            target = from.lerp(home, k / 0.5)
+            facing = Math.PI / 2
+            frame = { pose: 'trot', t, wag: 0.8, wagT: t }
+          } else frame = k < 0.75 ? { pose: 'stand', t, lookPitch: 0.5, wag: 0.8, wagT: t } : { pose: 'stand', to: 'lie', mix: (k - 0.75) * 4, wag: 0.8, wagT: t, t }
+          break
+        }
+        case 'book': {
+          const b = nextBook.current
+          const by = tmp.set(home.x + 0.3, 0, home.z + 0.08)
+          if (b && !still && k < 0.6) {
+            if (b.mesh.parent !== rig.mouth) rig.mouth.add(b.mesh)
+            b.mesh.position.set(0, 0, 0)
+            b.mesh.rotation.set(0, Math.PI / 2, 0)
+            frame = trip(by, k / 0.6 * 0.5, { pose: 'stand', mouth: 'carry', wag: 0.8, wagT: t, t }, 0.4)
+            frame.mouth = 'carry'
+          } else if (b) {
+            if (b.mesh.parent !== floor.current) {
+              floor.current?.add(b.mesh)
+              b.mesh.position.set(by.x, 0.016, by.z)
+              b.mesh.rotation.set(-Math.PI / 2, 0, 0.4)
+            }
+            frame = { pose: 'sit', wag: 1, wagT: t, t }
+          }
+          break
+        }
+        case 'pet':
+          frame = { pose: 'lie', to: a.roll && !still && k > 0.5 ? 'belly' : undefined, mix: a.roll ? Math.min(1, (k - 0.5) * 4) : 0, eyesClosed: 1, lean: still ? 0 : 0.8, wag: 1, wagT: t, t }
+          break
+        case 'care': {
+          if (a.action === 'fetch') {
+            const far = tmp.set(Math.min(0, home.x + 0.9), 0, home.z + 0.15)
+            frame = still ? { ...idle, wag: 1, wagT: t } : trip(far, k, { pose: 'stand', mouth: 'carry', wag: 1, wagT: t, t })
+            const bk = still ? 0 : Math.sin(Math.min(1, k * 2) * Math.PI)
+            props.ball.position.set(home.x + 0.2 + (far.x - home.x - 0.2) * bk, 0.03, home.z + 0.2)
+          } else if (a.action === 'biscuit') {
+            props.biscuit.visible = k < 0.6
+            frame = { pose: 'stand', lookPitch: -0.6, mouth: k * 8 % 1 > 0.5 ? 'open' : 'closed', wag: 1, wagT: t, t }
+            target = tmp.set(home.x + 0.12, 0, home.z + 0.3)
+          } else if (a.action === 'brush') {
+            props.brush.visible = true
+            const sweep = (k * 3) % 1
+            props.brush.position.set(pos.x - 0.15 + sweep * 0.3, 0.38, pos.z)
+            frame = { pose: 'stand', eyesClosed: 0.7, wag: 0.8, wagT: t, t }
+            target = out
+          } else {
+            props.tub.visible = k < 0.7
+            frame = k < 0.7 ? { pose: 'stand', t, wag: 0.6, wagT: t } : { pose: 'shake', t, wag: 0.6, wagT: t }
+            target = out
+          }
+          break
+        }
+      }
+    }
+    // move and turn smoothly towards where she should be
+    pos.lerp(target, 1 - Math.exp(-dt * 10))
+    g.position.copy(pos)
+    // in her basket she rests on its cushion; on the floor, on the floor
+    const inBasket = Math.max(0, 1 - pos.distanceTo(home) / 0.15)
+    const NONE: Support = { low: 0, x: 0, z: 0 }
+    const supOf = (f: DogFrame): Support => {
+      const a = lows[f.pose] ?? NONE
+      const b = f.to ? (lows[f.to] ?? NONE) : a
+      const k = f.to ? (f.mix ?? 0) : 0
+      return { low: a.low + (b.low - a.low) * k, x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }
+    }
+    // the cushion's top: a hair above the bed point, so her paws press into it a little, never float
+    const settleY = (f: DogFrame, basketShare: number) => {
+      const sp = supOf(f)
+      // centred over the cushion while in the basket (a sit moves her middle backwards)
+      const c = Math.cos(g.rotation.y)
+      const sn = Math.sin(g.rotation.y)
+      g.position.x -= (sp.x * c + sp.z * sn) * basketShare
+      g.position.z -= (-sp.x * sn + sp.z * c) * basketShare
+      return liftFor(sp.low, basket.bed.y + 0.004) * basketShare + Math.max(0, -sp.low) * (1 - basketShare)
+    }
+    g.position.y = settleY(frame, inBasket)
+    g.rotation.y += (facing - g.rotation.y) * (1 - Math.exp(-dt * 8))
+    if (still) {
+      // reduce motion: she stays where she is; only the tail wags
+      frame = { ...idle, wag: frame.wag, wagT: t }
+      g.position.copy(home)
+      g.rotation.y = 0.35
+      g.position.y = settleY(frame, 1)
+    }
+    frame.wagT ??= t
+    if (forced.current) {
+      frame = { ...forced.current, t, wagT: t }
+      g.position.x = pos.x
+      g.position.z = pos.z
+      g.position.y = settleY(frame, inBasket)
+    }
+    rig.apply(frame)
+
+    // hearts while petted, bubbles while washed, the trick's bubble, a level's heart
+    // in the floor group's own space (it is drawn smaller about the basket on an upright phone)
+    const top = rig.top.getWorldPosition(tmp)
+    floor.current?.worldToLocal(top)
+    const pet = a?.kind === 'pet'
+    hearts.forEach((h, i) => {
+      h.visible = pet
+      if (!pet) return
+      const u = (now * 0.6 + i / hearts.length) % 1
+      h.position.set(top.x + Math.sin(i * 2.1) * 0.08, top.y + (still ? 0.05 : u * 0.25), top.z)
+      ;(h.material as THREE.SpriteMaterial).opacity = still ? 0.5 + 0.5 * Math.sin(now * 3 + i) : 1 - u
+    })
+    const wash = a?.kind === 'care' && a.action === 'wash' && k < 0.7
+    bubbles.forEach((b, i) => {
+      b.visible = wash
+      if (!wash) return
+      const u = (now * 0.7 + i / bubbles.length) % 1
+      b.position.set(top.x + Math.cos(i * 1.7) * 0.12, top.y - 0.1 + u * 0.3, top.z + Math.sin(i * 1.7) * 0.1)
+      ;(b.material as THREE.SpriteMaterial).opacity = 1 - u
+    })
+    bubble.visible = now < bubbleUntil.current
+    if (bubble.visible) bubble.position.set(top.x, top.y + 0.2, top.z)
+    levelHeart.visible = !!d.newLevel
+    if (levelHeart.visible) levelHeart.position.set(home.x, 0.42 + (still ? 0 : Math.sin(now * 2) * 0.02), home.z)
+  })
+
+  if (!dog?.ready) return null
+  return (
+    <group position={home} scale={scale}>
+    <group position={[-home.x, 0, -home.z]}>
+    <group ref={floor}>
+      <group position={home} rotation={[0, BASKET_TURN, 0]}>
+        <primitive object={basket.root} onClick={onBasket} />
+        <primitive object={props.tub} position={[0.06, 0, 0.26]} />
+      </group>
+      <primitive object={props.bowl} position={[home.x + at.bowl[0], 0, home.z + at.bowl[1]]} rotation={[0, BASKET_TURN, 0]} />
+      <primitive object={props.biscuit} position={[home.x + at.bowl[0], 0.03, home.z + at.bowl[1]]} />
+      {/* the toys lie beside the basket: on a computer in front of the case's left foot, right of the bowl */}
+      <primitive object={toys} position={[home.x + at.toys[0], 0, home.z + at.toys[1]]} onClick={onToy} />
+      <primitive object={props.ball} position={[home.x + 0.2, 0.03, home.z + 0.2]} onClick={onToy} />
+      <primitive object={props.brush} />
+      <group ref={group} visible={false} onPointerDown={onDogDown} onClick={(e) => e.stopPropagation()}>
+        <primitive object={rig.root} />
+      </group>
+      {hearts.map((h, i) => (
+        <primitive key={`h${i}`} object={h} />
+      ))}
+      {bubbles.map((b, i) => (
+        <primitive key={`b${i}`} object={b} />
+      ))}
+      <primitive object={bubble} />
+      <primitive object={levelHeart} />
+      <BookTapTarget get={() => nextBook.current?.mesh ?? null} onTap={onBook} />
+    </group>
+    </group>
+    </group>
+  )
+}
+
+/**
+ * Where the basket's centre stands on a computer: where the armchair stood, left of the case
+ * (Hanna, 30 Nov), a little nearer the case than the chair's centre since the basket is smaller;
+ * its bowl and toys stand in front of the case's left foot (DESK_PROPS). dogPlacement.test.ts checks it against the lamp, the music corner, the case
+ * and the wall.
+ */
+export const basketHome = (side: number, front: number): [number, number, number] => [-side - 0.38, 0, front + 0.06]
+/** the basket's turn towards the room, and its oval's half sizes (buildBasket) */
+export const BASKET_TURN = 0.35
+export const BASKET_RX = 0.25
+export const BASKET_RZ = 0.19
+/** Where her things stand around the basket: offsets from its centre on the floor (x, z), the envelope's in the toys' own space. */
+export interface BasketProps {
+  bowl: readonly [number, number]
+  toys: readonly [number, number]
+  envelope: readonly [number, number]
+}
+/** On an upright phone, as T-0154/T-0155 placed them: the bowl at (0.32, 0.12) in the basket's turned frame. */
+export const PHONE_PROPS: BasketProps = {
+  bowl: [0.32 * Math.cos(0.35) + 0.12 * Math.sin(0.35), -0.32 * Math.sin(0.35) + 0.12 * Math.cos(0.35)],
+  toys: [0.42, 0.06],
+  envelope: [ENVELOPE_AT[0], ENVELOPE_AT[2]],
+}
+/**
+ * On a computer, with the basket beside the case (Hanna, 30 Nov): the bowl and, right of it, the
+ * toys on the floor in front of the case's left foot, as close to the case as they go (further
+ * forward the bottom of the screen cuts them off at 1280×800), and the envelope standing up
+ * between the basket and the bowl, just in front of the case's left corner.
+ */
+export const DESK_PROPS: BasketProps = { bowl: [0.52, 0.06], toys: [0.8, 0.06], envelope: [-0.45, -0.09] }
+/** On an upright phone: how far right of the case's left side the basket's centre stands at least. */
+export const BASKET_IN = 0.12
+/** On an upright phone: how far in front of the case's front the basket stands (its back clears the case's foot). */
+export const BASKET_BACK_PHONE = 0.2
+/** Logging pages: she turns this way in her basket, towards the books (0 faces the room, π/2 the case). */
+export const LOGGED_FACING = 0.95
+
+/** Logging pages (Hanna, 30 Nov): she sits up in her basket, ears up, wagging, looking towards the books. */
+export function loggedFrame(k: number, t: number, from: DogPose = 'lie'): DogFrame {
+  // up into a sit and back down to her rest, a short ease at each end
+  const up = Math.min(1, k * 5, (1 - k) * 5)
+  return { pose: from, to: 'sit', mix: up, wag: 1, wagT: t, t, earsUp: 0.6 * up, lookYaw: 0.6 * up, lookPitch: -0.1 * up }
+}
+/** On an upright phone she and her things are drawn at this size: about 0.8 was asked, but her resting pose then took 60 % of a 390 px screen; at 0.65 it is about 48 % (curled less), near the 45 % asked. */
+export const PHONE_SCALE = 0.65
+/** the round 📖 button's right edge (1rem + 44 px + 0.5rem) and 12 px more */
+export const QUICK_CLEAR_PX = 16 + 52 + 12
+/** half the basket's width as it stands (turned 0.35), drawn at the phone's size, and a little margin */
+const BASKET_HALF = 0.25 * PHONE_SCALE
+
+/**
+ * Where the basket stands on an upright phone: its left edge at least 12 px right of the 📖
+ * button's column, at the depth it stands (the camera looks straight ahead). Never left of
+ * where it stands on a computer.
+ */
+export function clearOfQuickButton(camera: Pick<THREE.PerspectiveCamera, 'position' | 'fov' | 'aspect'>, widthPx: number, z: number, atLeast: number): number {
+  const d = camera.position.z - z
+  const halfW = d * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect
+  const left = camera.position.x + ((2 * QUICK_CLEAR_PX) / Math.max(1, widthPx) - 1) * halfW
+  return Math.max(atLeast, left + BASKET_HALF)
+}
+
+/** The brought book is tappable wherever it lies (it moves from her mouth to the floor). */
+function BookTapTarget({ get, onTap }: { get: () => THREE.Mesh | null; onTap: (e: ThreeEvent<MouseEvent>) => void }) {
+  const box = useRef<THREE.Mesh>(null)
+  const geo = useMemo(() => new THREE.BoxGeometry(0.2, 0.06, 0.16), [])
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ visible: false }), [])
+  useFrame(() => {
+    const m = get()
+    const b = box.current
+    if (!b) return
+    b.visible = !!m?.parent
+    if (m && b.visible) {
+      m.getWorldPosition(b.position)
+      b.parent?.worldToLocal(b.position)
+    }
+  })
+  return <mesh ref={box} geometry={geo} material={mat} onClick={onTap} visible={false} />
+}
+

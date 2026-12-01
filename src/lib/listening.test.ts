@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { cdCaseDims } from './bookLooks'
 import type { Book } from './library'
 
 vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async () => ({ updated: 't' }) }))
@@ -43,7 +44,9 @@ describe('listening time for audiobooks (#48)', () => {
     const audio = book({ formats: ['storytel'], pages: 300, minutes: 700 })
     expect(listenOnly(audio)).toBe(true)
     expect(thicknessPages(audio)).toBe(700)
-    expect(bookDims(audio).t).toBeCloseTo(bookDims(book({ pages: 700 })).t)
+    // BOOKS A: it stands as a CD case, thicker for a longer listen (like a multi-CD set)
+    expect(bookDims(audio).t).toBe(cdCaseDims(700).t)
+    expect(bookDims(audio).t).toBeGreaterThan(bookDims(book({ formats: ['storytel'], minutes: 200 })).t)
     // Storytel imports without formats count as Storytel
     expect(thicknessPages(book({ storytelId: 's', minutes: 500 }))).toBe(500)
   })
@@ -109,5 +112,15 @@ describe('pages and listening time move together (#51)', async () => {
       { updateBook: (id: string, p: Partial<Book>) => updates.push([id, p]), addBook: () => {}, onProgress: () => {} },
     )
     expect(updates).toEqual([['a', { minutes: 625, pages: 625 }]])
+  })
+})
+
+describe('audiobooks shown as pages (Hanna, 29 November)', () => {
+  it('estimates about 1 page per 1.75 minutes, at least 1, with the time next to it', async () => {
+    const { listenText, listenedText, pagesFromMinutes } = await import('./listening')
+    expect(pagesFromMinutes(175)).toBe(100)
+    expect(pagesFromMinutes(1)).toBe(1)
+    expect(listenText(625)).toBe('~357 pages (10 h 25 min)')
+    expect(listenedText(60)).toBe('~34 pages listened (1 h)')
   })
 })

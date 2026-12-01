@@ -1,12 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEntries } from './darts/useEntries'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Book } from '#/lib/library'
+import { localDay } from '#/lib/library'
+import type { Darts } from '#/lib/darts/store'
+import { yearInDarts } from '#/lib/darts/season'
+import { readLog, yearPuzzleRows } from '#/lib/darts/puzzleStats'
 import type { ShareSpec } from '#/lib/shareImage'
 import { storySubtitle, yearStory } from '#/lib/yearStory'
 import type { StorySlide } from '#/lib/yearStory'
 import { Cover } from './common'
 import { ShareButton } from './ShareButton'
 import { StarRating } from './StarRating'
+import { usePractice } from './PracticeContext'
+import { comboDays, yearMusic } from '#/lib/garden/music'
+import { ConcertSlide, ProgrammeSlide } from './music/ConcertSlides'
+
+/** The year's concert and its programme (T-0156 Design B4, B5), before the closing slide. */
+type Slide = StorySlide | (Omit<StorySlide, 'id' | 'kind'> & { id: 'concert' | 'programme'; kind: 'concert' | 'programme' })
 
 /**
  * The year wrap-up story (T-0081, D-0061): her year full screen, one fact per
@@ -21,15 +32,36 @@ export function YearStory({
   year,
   onShowBook,
   onClose,
+  darts,
 }: {
   books: Book[]
   year: number
   onShowBook: (id: string) => void
   onClose: () => void
+  /** her darts settings: a Darts page when the kick-off was in or before that year (T-0152) */
+  darts?: Darts
 }) {
-  const story = yearStory(books, year)
+  const [entries] = useEntries()
+  const dartsYear = useMemo(() => {
+    const fromGame = darts ? yearInDarts(books, darts, year, localDay(), entries) : null
+    // the checkout puzzle's year (Hanna, 29 November): on this device only
+    const puzzle = yearPuzzleRows(readLog(), year)
+    return fromGame || puzzle.length ? { rows: [...(fromGame?.rows ?? []), ...puzzle] } : null
+  }, [books, darts, year, entries])
+  const base = yearStory(books, year, undefined, dartsYear)
+  // the year's concert (T-0156): only for a year with at least one musician
+  const practice = usePractice().days
+  const music = yearMusic(books, year, practice, comboDays(books, practice))
+  const concert: Slide[] = music.musicians.length
+    ? [
+        { id: 'concert', kind: 'concert', title: "The year's concert" },
+        { id: 'programme', kind: 'programme', title: 'Concert programme' },
+      ]
+    : []
+  const slides: Slide[] = [...base.slides.slice(0, -1), ...concert, ...base.slides.slice(-1)]
+  const story = { ...base, slides }
   const [at, setAt] = useState(0)
-  const slide: StorySlide = story.slides[Math.min(at, story.slides.length - 1)]
+  const slide: Slide = story.slides[Math.min(at, story.slides.length - 1)]
   const last = at >= story.slides.length - 1
   const stage = useRef<HTMLDivElement>(null)
 
@@ -62,7 +94,7 @@ export function YearStory({
 
   const share = (): ShareSpec => ({
     title: `${year} in books`,
-    subtitle: storySubtitle(story),
+    subtitle: storySubtitle(base),
     columns: story.books.length > 6 ? 4 : 3,
     aspect: 1.5,
     tiles: story.books.slice(0, 12).map((b) => ({ label: '', caption: b.title, cover: b.coverUrl, color: b.color, on: true })),
@@ -103,8 +135,12 @@ export function YearStory({
         </div>
 
         <div className="story-slide" aria-live="polite">
-          <h2 className="story-heading">{slide.title}</h2>
-          {slide.kind === 'book' && slide.book ? (
+          <h2 className={slide.kind === 'darts' ? 'story-heading big' : 'story-heading'}>{slide.title}</h2>
+          {slide.kind === 'concert' ? (
+            <ConcertSlide music={music} />
+          ) : slide.kind === 'programme' ? (
+            <ProgrammeSlide year={year} music={music} />
+          ) : slide.kind === 'book' && slide.book ? (
             <div className="story-book">
               <button
                 className="cover-btn"
@@ -119,6 +155,17 @@ export function YearStory({
               <p className="story-title">{slide.book.title}</p>
               {slide.stars !== undefined && <StarRating value={slide.stars} size="small" />}
               {slide.label && <p className="muted">{slide.label}</p>}
+            </div>
+          ) : slide.kind === 'darts' && slide.rows ? (
+            <div className="story-summary">
+              <dl className="records">
+                {slide.rows.map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           ) : slide.kind === 'summary' ? (
             <div className="story-summary">

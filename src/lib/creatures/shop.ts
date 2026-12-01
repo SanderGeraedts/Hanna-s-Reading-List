@@ -115,6 +115,14 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   item('snow-globe', 'Snow globe', 'room'),
 ]
 
+/**
+ * Outfits that are never sold: door 24 of the Advent calendar gives them (D-0113 §2). She owns one
+ * once door 24 has ever been opened, worked out from her reading days, never from a `buy` event;
+ * it has no price, so it can't be bought, and it is worn with the usual `wear` choice.
+ */
+export const GIFT_ITEMS: readonly ShopItem[] = [item('christmas-hat-scarf', 'Christmas hat & scarf', 'outfits', { slot: 'head' })]
+export const isGift = (id: string) => GIFT_ITEMS.some((i) => i.id === id)
+
 /** The free habitat she always has (not sold, so not one of the 41). */
 export const COSY: ShopItem = { id: 'cosy', name: 'Cosy den', category: 'habitats' }
 
@@ -123,7 +131,7 @@ export function eggItem(t: Tier): string {
   return `egg-${t.replace(' ', '-')}`
 }
 
-const BY_ID = new Map(SHOP_ITEMS.map((i) => [i.id, i]))
+const BY_ID = new Map([...SHOP_ITEMS, ...GIFT_ITEMS].map((i) => [i.id, i]))
 export const shopItem = (id: string): ShopItem | undefined => (id === COSY.id ? COSY : BY_ID.get(id))
 export const itemsIn = (c: ShopCategory): ShopItem[] => [...(c === 'habitats' ? [COSY] : []), ...SHOP_ITEMS.filter((i) => i.category === c)]
 
@@ -197,9 +205,11 @@ export function splitWearKey(key: string): { pet: string; slot: string } | null 
 export const wearKey = (pet: string, slot: OutfitSlot) => `${pet}:${slot}`
 export const placeKey = (slot: DenSlot) => `home:${slot}`
 
-export function deriveShop(log: readonly ChoiceEvent[]): ShopState {
+/** `gifts`: outfits she owns without buying them (door 24's, D-0113 §2). */
+export function deriveShop(log: readonly ChoiceEvent[], gifts: Iterable<string> = []): ShopState {
   const purchases: Purchase[] = []
   const owned = new Set<string>()
+  for (const g of gifts) if (isGift(g)) owned.add(g)
   const eggs: ShopEgg[] = []
   const food: ShopState['food'] = []
   let spent = 0
@@ -208,6 +218,8 @@ export function deriveShop(log: readonly ChoiceEvent[]): ShopState {
     const x = e as unknown as Record<string, unknown>
     const price = x.price
     if (!str(x.item) || typeof price !== 'number' || !Number.isFinite(price) || price < 0) continue
+    // a gift is never bought: owned from door 24 alone
+    if (isGift(x.item)) continue
     const it = shopItem(x.item)
     // something bought once counts once, also when two devices both bought it
     if (!(it && repeatable(it))) {

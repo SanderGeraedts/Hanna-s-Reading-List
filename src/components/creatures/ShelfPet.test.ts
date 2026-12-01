@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { BOOK_PILE_AT, shelfPetPose } from './ShelfPet'
+import { BOOK_PILE_AT, ORDER_NOTE_AT, ORDER_NOTE_SIZE, shelfPetPose } from './ShelfPet'
+
+/** T-0136 review: the order note stands in front of the pet, big enough to see, not inside it. */
+describe('the order note', () => {
+  it('stands in front of the paws, away from the night pile, half a baby pet wide', () => {
+    expect(ORDER_NOTE_AT[2]).toBeGreaterThan(0.05)
+    expect(Math.sign(ORDER_NOTE_AT[0])).not.toBe(Math.sign(BOOK_PILE_AT[0]))
+    expect(ORDER_NOTE_SIZE[0]).toBeGreaterThanOrEqual(0.06)
+    expect(ORDER_NOTE_SIZE[1]).toBeGreaterThanOrEqual(0.04)
+  })
+})
 
 /** T-0119: at night the shelf pet nods off sitting up; it never tips over into the shelf. */
 describe('shelfPetPose', () => {

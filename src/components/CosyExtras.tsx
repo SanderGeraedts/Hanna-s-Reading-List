@@ -1,0 +1,624 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import * as THREE from 'three'
+import { useFrame } from '@react-three/fiber'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { CROWN_HEIGHT, SHELF } from '#/lib/shelfLayout'
+import { MUG_COLOURS } from '#/lib/room'
+import type { Room, Wood } from '#/lib/room'
+import type { WindowView } from '#/lib/weather'
+import type { Drink, MugSpot } from '#/lib/cosyRoom'
+import { MUG } from '#/lib/cosyRoom'
+import { coverAtSize } from '#/lib/cover'
+
+/**
+ * The cosy book room (D-0111, T-0144 Design): a weather window above the bookcase, a mug by
+ * her current book, favourite covers in frames and a fireplace. Everything they need to know
+ * (the clock, the weather, which book) is decided outside, in the one place that reads the
+ * clock (D-0045); these pieces only draw it.
+ *
+ * Each piece is **one geometry painted with vertex colours**, so a whole window or fireplace
+ * is a single draw. On an upright phone: the window (2 draws), the mug (1, 2 with steam) and
+ * one frame (2): +6 at most (D-0111 §6). The covers are the only pictures. Nothing moves on a
+ * phone or with reduced motion (`still`), and nothing here adds a light on a phone.
+ */
+
+type V3 = [number, number, number]
+
+interface Piece {
+  geometry: THREE.BufferGeometry
+  color: string
+  position?: V3
+  rotation?: V3
+  scale?: V3
+  /** falls down the glass (rain, snow) on a computer */
+  fall?: boolean
+}
+
+/** Many little shapes as one geometry with a colour per vertex, so a whole piece is one draw. */
+function mergePainted(pieces: Piece[], withFall = false): THREE.BufferGeometry {
+  const parts = pieces.map(({ geometry, color, position, rotation, scale, fall }) => {
+    const g = geometry.index ? geometry.toNonIndexed() : geometry.clone()
+    geometry.dispose()
+    g.applyMatrix4(
+      new THREE.Matrix4().compose(
+        new THREE.Vector3(...(position ?? [0, 0, 0])),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rotation ?? [0, 0, 0]))),
+        new THREE.Vector3(...(scale ?? [1, 1, 1])),
+      ),
+    )
+    g.deleteAttribute('uv')
+    const n = g.getAttribute('position').count
+    const c = new THREE.Color(color)
+    const colors = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b], i * 3)
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    if (withFall) {
+      // x: whether it falls; y: the height of its centre, so every vertex of a drop wraps together
+      g.computeBoundingBox()
+      const cy = (g.boundingBox!.min.y + g.boundingBox!.max.y) / 2
+      const drop = new Float32Array(n * 2)
+      for (let i = 0; i < n; i++) drop.set([fall ? 1 : 0, cy], i * 2)
+      g.setAttribute('drop', new THREE.BufferAttribute(drop, 2))
+    }
+    return g
+  })
+  const merged = mergeGeometries(parts, false)
+  for (const g of parts) g.dispose()
+  if (!merged) throw new Error('CosyExtras: pieces that cannot be merged')
+  merged.computeVertexNormals()
+  return merged
+}
+
+const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d)
+const cyl = (r: number, h: number, seg = 12, open = false) => new THREE.CylinderGeometry(r, r, h, seg, 1, open)
+const disc = (r: number, seg = 14) => new THREE.CircleGeometry(r, seg)
+const plane = (w: number, h: number) => new THREE.PlaneGeometry(w, h)
+const ball = (r: number, seg = 8) => new THREE.SphereGeometry(r, seg, Math.max(4, seg - 2))
+
+/** The front of the wall, where things hang. */
+const WALL_Z = -SHELF.depth / 2 - 0.02
+
+// ---------------------------------------------------------------------------
+// The weather window
+// ---------------------------------------------------------------------------
+
+/** The window's size and where it hangs: its sill a hand above the crown. */
+export const WINDOW = { w: 0.2, h: 0.26, glassW: 0.16, glassH: 0.22, sillGap: 0.04 }
+/**
+ * How far the camera on an upright phone lifts to show the window or the single frame above
+ * the case: the window's height with its sill gap, nothing more (T-0144 Design).
+ */
+export const ABOVE_CASE = WINDOW.h + WINDOW.sillGap
+
+/**
+ * Where the weather window hangs (its middle along the wall and its sill's height). With the
+ * reading corner in view (a computer, Reading corner on) it hangs above it, over the lamp and her
+ * dog's basket where the armchair stood (Hanna, 29 and 30 November); else above the case, right
+ * of the middle, as T-0144 designed it.
+ */
+export function weatherWindowSpot(caseWidth: number, caseHeight: number, corner: boolean): { x: number; sill: number; aboveCase: boolean } {
+  const side = caseWidth / 2
+  if (corner) return { x: -side - 0.52, sill: 1.23, aboveCase: false }
+  return { x: Math.min(side * 0.5, side - WINDOW.w / 2 - 0.05), sill: caseHeight + CROWN_HEIGHT + WINDOW.sillGap, aboveCase: true }
+}
+
+/**
+ * Where the framed favourites hang on a computer: left of the case as before, or, when the window
+ * hangs there, on the wall above the case right of the middle, where the window used to be.
+ */
+export function framesSpot(caseWidth: number, caseHeight: number, windowBesideCase: boolean): [number, number] {
+  const side = caseWidth / 2
+  if (!windowBesideCase) return [-side - 0.42, 1.34]
+  return [Math.min(side * 0.5, side - 0.3), caseHeight + CROWN_HEIGHT + WINDOW.sillGap + 0.17 / 2 + 0.02]
+}
+
+const CREAM = '#f5efe6'
+const LILAC = '#c9b1ea'
+
+/** The glass's colours: top and bottom of the sky, by weather, day and night (T-0144 Design). */
+function skyColours(view: WindowView): [string, string] {
+  const { sky, night } = view
+  if (sky === 'clear') return night ? ['#2b2550', '#3a3366'] : ['#bfe0f5', '#e8f4fb']
+  if (sky === 'cloudy') return night ? ['#3a3550', '#45405c'] : ['#d9d4e3', '#e6e2ee']
+  if (sky === 'rain') return night ? ['#2e3346', '#3b4256'] : ['#a9b4c6', '#bcc5d4']
+  if (sky === 'snow') return night ? ['#323648', '#3d4256'] : ['#e6e9f0', '#f1f3f7']
+  return night ? ['#cfcbd6', '#d8d4de'] : ['#e9e6ee', '#f1eef4']
+}
+
+/** A little pseudo-random sequence, so the stars and drops stand in the same place every time. */
+const scatter = (n: number, seed: number) =>
+  Array.from({ length: n }, (_, i) => {
+    const a = Math.sin((i + 1) * 12.9898 + seed * 78.233) * 43758.5453
+    const b = Math.sin((i + 1) * 39.3468 + seed * 11.135) * 24634.6345
+    return [a - Math.floor(a), b - Math.floor(b)] as [number, number]
+  })
+
+function glassGeometry(view: WindowView, flakes = view.sky === 'snow', sillSnow = view.sky === 'snow'): THREE.BufferGeometry {
+  const { glassW: W, glassH: H } = WINDOW
+  const [top, bottom] = skyColours(view)
+  // the sky: a plane, its top and bottom halves painted separately for a soft gradient
+  const pieces: Piece[] = [
+    { geometry: plane(W, H / 2), color: top, position: [0, H / 4, 0] },
+    { geometry: plane(W, H / 2), color: bottom, position: [0, -H / 4, 0] },
+  ]
+  const at = (u: number, v: number, z = 0.001): V3 => [(u - 0.5) * W * 0.9, (v - 0.5) * H * 0.9, z]
+  if (view.sky === 'clear' && !view.night) {
+    // a pale butter-yellow sun in the top corner
+    pieces.push({ geometry: disc(0.022), color: '#ffe9a8', position: at(0.78, 0.84) })
+  }
+  if (view.night && (view.sky === 'clear')) {
+    // a few small stars and a thin crescent moon
+    for (const [u, v] of scatter(9, 3)) pieces.push({ geometry: disc(0.0028, 5), color: '#ffffff', position: at(u * 0.9 + 0.05, 0.35 + v * 0.6) })
+    pieces.push({ geometry: disc(0.016), color: '#fbf3d5', position: at(0.24, 0.82) })
+    pieces.push({ geometry: disc(0.014), color: skyColours(view)[0], position: at(0.27, 0.835, 0.0015) })
+  }
+  if (view.sky === 'cloudy' || view.sky === 'rain' || view.sky === 'snow') {
+    const cloud = view.night ? '#5d5872' : view.sky === 'cloudy' ? '#ffffff' : '#d7dce6'
+    for (const [cx, cy, s] of [
+      [0.3, 0.78, 1],
+      [0.7, 0.64, 0.8],
+    ] as const) {
+      for (const [dx, dy, r] of [
+        [-0.022, 0, 0.016],
+        [0, 0.008, 0.021],
+        [0.024, 0, 0.015],
+      ] as const)
+        pieces.push({ geometry: disc(r * s), color: cloud, position: [at(cx, cy)[0] + dx * s, at(cx, cy)[1] + dy * s, 0.001] })
+    }
+  }
+  if (view.sky === 'rain') {
+    // drops and streaks running down the glass, catching a little light at night
+    const drop = view.night ? '#8b97b3' : '#eef3fa'
+    for (const [u, v] of scatter(16, 7)) {
+      const long = u > 0.55
+      pieces.push({ geometry: plane(0.0022, long ? 0.02 : 0.008), color: drop, position: at(u * 0.94 + 0.03, v * 0.86 + 0.07, 0.002), fall: true })
+    }
+  }
+  if (sillSnow) {
+    // snow on the sill: a drift on the sill in the room, and the outer sill's snow at the foot of the
+    // glass; in the glass's own geometry (it sits 0.004 behind the frame), unlit, so white by day and night
+    const { w: W, h: H } = WINDOW
+    pieces.push(
+      { geometry: box(W + 0.03, 0.012, 0.045), color: '#ffffff', position: [0, -H / 2 + 0.006, 0.034] },
+      { geometry: box(WINDOW.glassW, 0.016, 0.003), color: '#ffffff', position: [0, -H / 2 + 0.008 + (H - WINDOW.glassH) / 2, 0.002] },
+    )
+  }
+  if (flakes) {
+    for (const [u, v] of scatter(18, 11)) pieces.push({ geometry: disc(0.0034, 6), color: '#ffffff', position: at(u * 0.94 + 0.03, v * 0.86 + 0.07, 0.002), fall: true })
+  }
+  if (view.sky === 'fog') {
+    // milky bands over the pale glass
+    for (const v of [0.3, 0.55, 0.8]) pieces.push({ geometry: plane(W, 0.022), color: view.night ? '#dcd8e2' : '#f7f5f9', position: at(0.5, v) })
+  }
+  return mergePainted(pieces, true)
+}
+
+function frameGeometry(view: WindowView, sillSnow = view.sky === 'snow'): THREE.BufferGeometry {
+  const { w: W, h: H, glassW, glassH } = WINDOW
+  const bar = (W - glassW) / 2
+  const d = 0.02
+  const pieces: Piece[] = [
+    // the cream-white wooden frame with a cross bar
+    { geometry: box(W, bar, d), color: CREAM, position: [0, H / 2 - bar / 2, 0] },
+    { geometry: box(W, bar, d), color: CREAM, position: [0, -H / 2 + bar / 2, 0] },
+    { geometry: box(bar, glassH, d), color: CREAM, position: [-W / 2 + bar / 2, 0, 0] },
+    { geometry: box(bar, glassH, d), color: CREAM, position: [W / 2 - bar / 2, 0, 0] },
+    { geometry: box(0.01, glassH, d * 0.7), color: CREAM, position: [0, 0, 0] },
+    { geometry: box(glassW, 0.01, d * 0.7), color: CREAM, position: [0, 0.02, 0] },
+    // a narrow sill
+    { geometry: box(W + 0.04, 0.014, 0.05), color: CREAM, position: [0, -H / 2 - 0.007, 0.015] },
+    // the curtain rod
+    { geometry: cyl(0.005, W + 0.1, 8), color: CREAM, position: [0, H / 2 + 0.018, 0.02], rotation: [0, 0, Math.PI / 2] },
+  ]
+  // lilac curtains, tied back at both sides
+  for (const s of [-1, 1]) {
+    const x = s * (W / 2 + 0.012)
+    pieces.push(
+      { geometry: box(0.05, 0.12, 0.012), color: LILAC, position: [x, H / 2 - 0.045, 0.024] },
+      { geometry: box(0.026, 0.05, 0.014), color: LILAC, position: [x + s * 0.008, H / 2 - 0.13, 0.024] },
+      { geometry: box(0.046, 0.12, 0.012), color: LILAC, position: [x + s * 0.004, -H / 2 + 0.07, 0.024], rotation: [0, 0, s * 0.06] },
+      { geometry: box(0.03, 0.008, 0.018), color: CREAM, position: [x + s * 0.008, H / 2 - 0.13, 0.026] },
+    )
+  }
+  // the sill's snow is drawn with the glass (glassGeometry), which is never dimmed, so it stays white at night
+  void sillSnow
+  return mergePainted(pieces)
+}
+
+/** The glass's material: unlit (it shows a picture of the sky, it adds no light), rain falling on a computer. */
+function useGlassMaterial() {
+  return useMemo(() => {
+    const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
+    const time = { value: 0 }
+    m.userData.time = time
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uFall = time
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 drop;\nuniform float uFall;')
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          if (drop.x > 0.5) {
+            float h = ${WINDOW.glassH.toFixed(3)} * 0.86;
+            float y = mod(drop.y + h * 0.5 - uFall, h) - h * 0.5;
+            transformed.y += y - drop.y;
+          }`,
+        )
+    }
+    return m
+  }, [])
+}
+
+/**
+ * The frame and curtains are drawn unlit in their own colours, so the warm room light can't turn
+ * the lilac dusty rose or the cream tan (T-0144 review); in the evening they are dimmed with the
+ * room instead, like everything else.
+ */
+export const windowTint = (night: boolean) => (night ? '#8f8a9c' : '#ffffff')
+
+function WeatherWindow({ view, still, night, snow }: { view: WindowView; still: boolean; night: boolean; snow?: { sill: boolean; flakes: boolean } }) {
+  // the Christmas room's snow (D-0113 §3): on the sill always, falling flakes in grey weather
+  const sill = snow?.sill ?? view.sky === 'snow'
+  const flakes = snow?.flakes ?? view.sky === 'snow'
+  const frame = useMemo(() => frameGeometry(view, sill), [view.sky, sill]) // eslint-disable-line react-hooks/exhaustive-deps
+  const glass = useMemo(() => glassGeometry(view, flakes, sill), [view.sky, view.night, flakes, sill]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => frame.dispose(), [frame])
+  useEffect(() => () => glass.dispose(), [glass])
+  const frameMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), [])
+  frameMat.color.set(windowTint(night))
+  const glassMat = useGlassMaterial()
+  useEffect(
+    () => () => {
+      frameMat.dispose()
+      glassMat.dispose()
+    },
+    [frameMat, glassMat],
+  )
+  // rain runs and snow falls, slowly; on a phone and with reduced motion the glass is a still picture
+  useFrame((_, dt) => {
+    if (still || (view.sky !== 'rain' && !flakes)) return
+    glassMat.userData.time.value += Math.min(dt, 0.05) * (view.sky === 'rain' ? 0.05 : 0.018)
+  })
+  return (
+    <group>
+      <mesh geometry={glass} material={glassMat} position={[0, 0, -0.004]} />
+      <mesh geometry={frame} material={frameMat} castShadow />
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// The mug
+// ---------------------------------------------------------------------------
+
+/** How solid the steam is: soft, but seen against a cream spine at 21:00. */
+export const STEAM_OPACITY = 0.8
+
+const DRINK: Record<Drink, string> = { tea: '#9a5b2e', chocolate: '#4a2a1a' }
+
+function mugGeometry(colour: string, drink: Drink): THREE.BufferGeometry {
+  const { radius: r, height: h } = MUG
+  const pieces: Piece[] = [
+    // an open cup (drawn from both sides, so the inside shows) with a bottom
+    { geometry: cyl(r, h, 16, true), color: colour, position: [0, h / 2, 0] },
+    { geometry: disc(r, 16), color: colour, position: [0, 0.001, 0], rotation: [-Math.PI / 2, 0, 0] },
+    { geometry: disc(r * 0.94, 16), color: DRINK[drink], position: [0, h - 0.008, 0], rotation: [-Math.PI / 2, 0, 0] },
+    // the handle, to the side
+    { geometry: new THREE.TorusGeometry(0.014, 0.0045, 6, 12, Math.PI), color: colour, position: [r, h / 2, 0], rotation: [0, 0, -Math.PI / 2] },
+    // a small white heart on the side facing her
+    { geometry: disc(0.0058, 10), color: '#ffffff', position: [-0.0042, h * 0.56, r + 0.0008] },
+    { geometry: disc(0.0058, 10), color: '#ffffff', position: [0.0042, h * 0.56, r + 0.0008] },
+    // and its point: a triangle pointing down
+    { geometry: new THREE.CircleGeometry(0.0098, 3, -Math.PI / 2), color: '#ffffff', position: [0, h * 0.56 - 0.0026, r + 0.0009] },
+  ]
+  // hot chocolate gets one tiny pink marshmallow
+  if (drink === 'chocolate') pieces.push({ geometry: box(0.008, 0.006, 0.008), color: '#f6c1d1', position: [0.008, h - 0.006, -0.004], rotation: [0, 0.5, 0] })
+  return mergePainted(pieces)
+}
+
+function steamGeometry(): THREE.BufferGeometry {
+  const pieces: Piece[] = []
+  for (const [x, phase] of [
+    [-0.01, 0],
+    [0.004, 1.7],
+    [0.014, 3.1],
+  ] as const) {
+    for (let i = 0; i < 5; i++) {
+      const y = MUG.height + 0.014 + i * 0.015
+      pieces.push({ geometry: ball(0.0075 - i * 0.0009, 8), color: '#ffffff', position: [x + Math.sin(phase + i * 1.2) * 0.006, y, 0.004], scale: [1, 1.5, 0.7] })
+    }
+  }
+  return mergePainted(pieces)
+}
+
+function Mug({ colour, drink, steam, still }: { colour: string; drink: Drink; steam: boolean; still: boolean }) {
+  const g = useMemo(() => mugGeometry(colour, drink), [colour, drink])
+  useEffect(() => () => g.dispose(), [g])
+  const s = useMemo(steamGeometry, [])
+  useEffect(() => () => s.dispose(), [s])
+  const m = useMemo(
+    () => ({
+      mug: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: THREE.DoubleSide }),
+      // unlit and fairly full, so the wisps read even against a cream spine at night (T-0144 review)
+      steam: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: STEAM_OPACITY, depthWrite: false, toneMapped: false }),
+    }),
+    [],
+  )
+  useEffect(() => () => Object.values(m).forEach((x) => x.dispose()), [m])
+  const wisps = useRef<THREE.Mesh>(null)
+  // steam drifts up and sways on a computer; on a phone it is still
+  useFrame(({ clock }) => {
+    const w = wisps.current
+    if (!w || still) return
+    const t = clock.elapsedTime
+    w.position.y = (t * 0.01) % 0.012
+    w.position.x = Math.sin(t * 0.9) * 0.002
+    m.steam.opacity = STEAM_OPACITY - 0.1 + 0.1 * Math.sin(t * 1.3)
+  })
+  return (
+    <group>
+      {/* scenery: no name, and a tap goes through to the book behind it */}
+      <mesh geometry={g} material={m.mug} castShadow raycast={() => null} />
+      {steam && <mesh ref={wisps} geometry={s} material={m.steam} raycast={() => null} />}
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Favourite covers in frames
+// ---------------------------------------------------------------------------
+
+/** Covers in the frames are drawn at most this tall: three together stay under 200 KB (D-0111 §6). */
+const FRAME_COVER_PX = 128
+
+/** A favourite's cover as a small picture, or null while loading or when it can't be loaded. */
+function useSmallCover(url: string | undefined) {
+  const [tex, setTex] = useState<THREE.Texture | null>(null)
+  useEffect(() => {
+    if (!url) return
+    let gone = false
+    let made: THREE.Texture | null = null
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      if (gone) return
+      const scale = Math.min(1, FRAME_COVER_PX / Math.max(img.naturalWidth, img.naturalHeight, 1))
+      const c = document.createElement('canvas')
+      c.width = Math.max(1, Math.round(img.naturalWidth * scale))
+      c.height = Math.max(1, Math.round(img.naturalHeight * scale))
+      c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height)
+      made = new THREE.CanvasTexture(c)
+      made.colorSpace = THREE.SRGBColorSpace
+      made.generateMipmaps = false
+      made.minFilter = THREE.LinearFilter
+      setTex(made)
+    }
+    // a cover that can't load: the cream mount only, never a broken picture
+    img.onerror = () => !gone && setTex(null)
+    img.src = coverAtSize(url, 'M')
+    return () => {
+      gone = true
+      made?.dispose()
+      setTex(null)
+    }
+  }, [url])
+  return tex
+}
+
+function FramedCover({ url, w, h }: { url?: string; w: number; h: number }) {
+  const tex = useSmallCover(url)
+  const m = useMemo(() => (tex ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }) : null), [tex])
+  useEffect(() => () => m?.dispose(), [m])
+  if (!m) return null
+  return (
+    <mesh material={m} position={[0, 0, 0.007]}>
+      <planeGeometry args={[w, h]} />
+    </mesh>
+  )
+}
+
+/** Small soft-gold frames with a cream mount, hanging a degree or two crooked. */
+function Frames({ covers, size, tilts }: { covers: Array<string | undefined>; size: { w: number; h: number }; tilts: number[] }) {
+  const n = covers.length
+  const gap = size.w * 0.3
+  const xs = covers.map((_, i) => (i - (n - 1) / 2) * (size.w + gap))
+  const g = useMemo(() => {
+    const { w, h } = size
+    const bar = w * 0.1
+    const pieces: Piece[] = []
+    xs.forEach((x, i) => {
+      const rot: V3 = [0, 0, tilts[i] ?? 0]
+      const at = (dx: number, dy: number, z: number): V3 => {
+        const c = Math.cos(rot[2])
+        const s = Math.sin(rot[2])
+        return [x + dx * c - dy * s, dx * s + dy * c, z]
+      }
+      pieces.push(
+        { geometry: box(w, bar, 0.012), color: '#d9b26a', position: at(0, h / 2 - bar / 2, 0), rotation: rot },
+        { geometry: box(w, bar, 0.012), color: '#d9b26a', position: at(0, -h / 2 + bar / 2, 0), rotation: rot },
+        { geometry: box(bar, h - bar * 2, 0.012), color: '#d9b26a', position: at(-w / 2 + bar / 2, 0, 0), rotation: rot },
+        { geometry: box(bar, h - bar * 2, 0.012), color: '#d9b26a', position: at(w / 2 - bar / 2, 0, 0), rotation: rot },
+        // the cream mount
+        { geometry: plane(w - bar * 2, h - bar * 2), color: '#f3ead8', position: at(0, 0, 0.002), rotation: rot },
+      )
+    })
+    return mergePainted(pieces)
+  }, [n, size.w, size.h, tilts.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => g.dispose(), [g])
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25 }), [])
+  useEffect(() => () => mat.dispose(), [mat])
+  const cover = { w: size.w * 0.62, h: size.h * 0.68 }
+  return (
+    <group>
+      <mesh geometry={g} material={mat} castShadow />
+      {covers.map((url, i) => (
+        <group key={`${i}-${url ?? ''}`} position={[xs[i], 0, 0]} rotation={[0, 0, tilts[i] ?? 0]}>
+          <FramedCover url={url} w={cover.w} h={cover.h} />
+        </group>
+      ))}
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// The fireplace
+// ---------------------------------------------------------------------------
+
+/** The mantel in her chosen wood (the 🎨 swatches' colours). */
+const WOOD_COLOUR: Record<Wood, string> = { walnut: '#6b4630', honey: '#bda283', whitewash: '#e6e0d6', ebony: '#2a211c', cherry: '#8a4a32' }
+
+const FIRE = { w: 0.48, h: 0.5, d: 0.16, openW: 0.24, openH: 0.24 }
+
+function fireplaceGeometry(wood: Wood): THREE.BufferGeometry {
+  const { w, h, d, openW, openH } = FIRE
+  const stone = '#efe6dc'
+  const jamb = (w - openW) / 2
+  return mergePainted([
+    // pale cream stone round a dark opening
+    { geometry: box(jamb, h, d), color: stone, position: [-w / 2 + jamb / 2, h / 2, 0] },
+    { geometry: box(jamb, h, d), color: stone, position: [w / 2 - jamb / 2, h / 2, 0] },
+    { geometry: box(openW, h - openH, d), color: stone, position: [0, openH + (h - openH) / 2, 0] },
+    { geometry: box(openW, openH, 0.01), color: '#231a16', position: [0, openH / 2, -d / 2 + 0.01] },
+    { geometry: box(openW, 0.01, d), color: '#2d221d', position: [0, 0.005, 0] },
+    // a low hearth in front
+    { geometry: box(w + 0.06, 0.02, 0.08), color: '#e2d6c8', position: [0, 0.01, d / 2 + 0.04] },
+    // the wooden mantel
+    { geometry: box(w + 0.06, 0.03, d + 0.05), color: WOOD_COLOUR[wood], position: [0, h + 0.015, 0.02] },
+    // logs
+    { geometry: cyl(0.022, openW * 0.8, 8), color: '#6b4630', position: [0, 0.03, 0.01], rotation: [0, 0.15, Math.PI / 2] },
+    { geometry: cyl(0.019, openW * 0.7, 8), color: '#5a3a26', position: [0.01, 0.065, -0.01], rotation: [0, -0.3, Math.PI / 2] },
+  ])
+}
+
+function flameGeometry(): THREE.BufferGeometry {
+  const cone = (r: number, h: number) => new THREE.ConeGeometry(r, h, 7)
+  return mergePainted([
+    { geometry: cone(0.035, 0.12), color: '#ff8a2a', position: [-0.03, 0.12, 0] },
+    { geometry: cone(0.04, 0.15), color: '#ffa53a', position: [0.01, 0.135, 0.005] },
+    { geometry: cone(0.03, 0.1), color: '#ff7a24', position: [0.05, 0.11, -0.005] },
+    { geometry: cone(0.02, 0.08), color: '#ffd36a', position: [-0.005, 0.11, 0.02] },
+    { geometry: cone(0.016, 0.06), color: '#ffe08a', position: [0.03, 0.1, 0.02] },
+  ])
+}
+
+function Fireplace({ wood, lit, still, light }: { wood: Wood; lit: boolean; still: boolean; light: boolean }) {
+  const g = useMemo(() => fireplaceGeometry(wood), [wood])
+  useEffect(() => () => g.dispose(), [g])
+  const f = useMemo(flameGeometry, [])
+  useEffect(() => () => f.dispose(), [f])
+  const m = useMemo(
+    () => ({
+      stone: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+      // the flames glow by themselves: no light needed to see them
+      flame: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+    }),
+    [],
+  )
+  useEffect(() => () => Object.values(m).forEach((x) => x.dispose()), [m])
+  const flames = useRef<THREE.Mesh>(null)
+  const glow = useRef<THREE.PointLight>(null)
+  // the fire flickers on a computer; on a phone it is a still glowing fire
+  useFrame(({ clock }) => {
+    if (still) return
+    const t = clock.elapsedTime
+    const k = 1 + 0.08 * Math.sin(t * 9) + 0.05 * Math.sin(t * 15.7)
+    if (flames.current) flames.current.scale.set(1, k, 1)
+    if (glow.current) glow.current.intensity = 0.5 * k
+  })
+  return (
+    <group>
+      <mesh geometry={g} material={m.stone} castShadow receiveShadow />
+      {lit && <mesh ref={flames} geometry={f} material={m.flame} />}
+      {/* one small warm light on a computer; never on a phone (D-0111 §5) */}
+      {lit && light && <pointLight ref={glow} position={[0, 0.16, 0.18]} intensity={0.5} distance={1.6} decay={2} color="#ffb070" />}
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------------------
+
+/**
+ * The four pieces, placed from the bookcase so none covers a book: the window above the case
+ * right of the middle, the frames left of the case above the reading corner (one above the case
+ * on an upright phone), the mug at its spot, and the fireplace on the floor right of the case.
+ */
+export function CosyExtras({
+  room,
+  caseWidth,
+  caseHeight,
+  view,
+  night,
+  fire,
+  mug,
+  mugAt,
+  covers,
+  portrait,
+  lite,
+  still,
+  corner,
+  snow,
+}: {
+  /** the Christmas room's window snow (T-0146) */
+  snow?: { sill: boolean; flakes: boolean }
+  room: Room
+  caseWidth: number
+  caseHeight: number
+  view: WindowView
+  /** the room's own evening (Day & night), for dimming the window's frame and curtains */
+  night: boolean
+  fire: boolean
+  mug: { drink: Drink; steam: boolean }
+  mugAt: MugSpot | null
+  /** the favourite covers to frame, already picked for today */
+  covers: Array<string | undefined>
+  portrait: boolean
+  /** a phone: no light is ever added */
+  lite: boolean
+  /** a phone or reduced motion: nothing moves */
+  still: boolean
+  /** the reading corner shows (not on an upright phone) */
+  corner: boolean
+}) {
+  const side = caseWidth / 2
+  const top = caseHeight + CROWN_HEIGHT + WINDOW.sillGap
+  const aboveX = Math.min(side * 0.5, side - WINDOW.w / 2 - 0.05)
+  const tilts = useMemo(() => [-0.03, 0.02, -0.015], [])
+  // the window above the reading corner while it is in view (Hanna, 29 November)
+  const besideCase = corner && room.readingCorner
+  const win = weatherWindowSpot(caseWidth, caseHeight, besideCase)
+  const framesAt = framesSpot(caseWidth, caseHeight, besideCase && room.weatherWindow)
+  // with no current book the mug stands at the end of the top shelf's free space: the armchair
+  // whose arm it stood on went (Hanna, 30 November)
+  const mugPos: V3 | null = mugAt ? [mugAt.x, mugAt.y, mugAt.z] : null
+  return (
+    <>
+      {room.weatherWindow && (
+        <group position={[win.x, win.sill + WINDOW.h / 2, WALL_Z + 0.012]}>
+          <WeatherWindow view={view} still={still} night={night} snow={snow} />
+        </group>
+      )}
+      {room.frames && covers.length > 0 &&
+        (portrait ? (
+          // one frame, the window's twin in size, above the case left of the middle
+          <group position={[-aboveX, top + WINDOW.h / 2, WALL_Z + 0.008]}>
+            <Frames covers={covers.slice(0, 1)} size={{ w: WINDOW.w, h: WINDOW.h }} tilts={[-0.02]} />
+          </group>
+        ) : (
+          <group position={[framesAt[0], framesAt[1], WALL_Z + 0.008]}>
+            <Frames covers={covers.slice(0, 3)} size={{ w: 0.13, h: 0.17 }} tilts={tilts} />
+          </group>
+        ))}
+      {room.mug && mugPos && (
+        <group position={mugPos}>
+          <Mug colour={MUG_COLOURS[room.mugColour].hex} drink={mug.drink} steam={mug.steam} still={still} />
+        </group>
+      )}
+      {/* not in frame on an upright phone (like the reading corner): its glow shows instead */}
+      {room.fireplace && !portrait && (
+        <group position={[side + 0.1 + FIRE.w / 2, 0, WALL_Z + FIRE.d / 2 + 0.005]}>
+          <Fireplace wood={room.wood} lit={fire} still={still} light={!lite} />
+        </group>
+      )}
+    </>
+  )
+}

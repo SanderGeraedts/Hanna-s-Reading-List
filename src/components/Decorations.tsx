@@ -668,7 +668,12 @@ function TrailingIvy() {
 // each bulb twinkling softly at its own pace
 // ---------------------------------------------------------------------------
 
-export function FairyLights({ width, top }: { width: number; top: number }) {
+/** The bulbs' warm white by day, and a deeper amber in the evening: the room's own glow (T-0140). */
+export const BULB_DAY: [number, number, number] = [1, 0.83, 0.54]
+export const BULB_NIGHT: [number, number, number] = [1, 0.6, 0.2]
+
+export function FairyLights({ width, top, night = false }: { width: number; top: number; night?: boolean }) {
+  const tint = night ? BULB_NIGHT : BULB_DAY
   const { wire, points } = useMemo(() => {
     // pinned at both sides and every ~40 cm, drooping a little in between
     const spans = Math.max(2, Math.round(width / 0.4))
@@ -702,7 +707,7 @@ export function FairyLights({ width, top }: { width: number; top: number }) {
     const mesh = new THREE.InstancedMesh(geometry, m.bulb, Math.max(1, points.length))
     mesh.count = points.length
     const o = new THREE.Object3D()
-    const warm = new THREE.Color(1, 0.83, 0.54)
+    const warm = new THREE.Color(...BULB_DAY)
     points.forEach((pt, i) => {
       o.position.set(pt.x, pt.y - 0.004, pt.z + 0.002)
       o.scale.set(1, 1.4, 1)
@@ -712,6 +717,12 @@ export function FairyLights({ width, top }: { width: number; top: number }) {
     })
     return mesh
   }, [points, m])
+  // day or evening colour, also on a phone, where the bulbs hold still
+  useEffect(() => {
+    const c = new THREE.Color(...tint)
+    for (let i = 0; i < points.length; i++) bulbMesh.setColorAt(i, c)
+    if (bulbMesh.instanceColor) bulbMesh.instanceColor.needsUpdate = true
+  }, [bulbMesh, points, tint])
   useEffect(() => () => wire.dispose(), [wire])
   useEffect(() => () => Object.values(m).forEach((x) => x.dispose()), [m])
   useEffect(
@@ -728,8 +739,9 @@ export function FairyLights({ width, top }: { width: number; top: number }) {
     if (still) return
     const t = clock.elapsedTime
     for (let i = 0; i < points.length; i++) {
-      const glow = 0.78 + 0.22 * Math.sin(t * (0.9 + (i % 5) * 0.23) + i * 1.7)
-      bulbMesh.setColorAt(i, glowColor.setRGB(glow, glow * 0.83, glow * 0.54))
+      // in the evening they twinkle around a brighter level, so they read as the room's light
+      const glow = night ? 0.9 + 0.1 * Math.sin(t * (0.9 + (i % 5) * 0.23) + i * 1.7) : 0.78 + 0.22 * Math.sin(t * (0.9 + (i % 5) * 0.23) + i * 1.7)
+      bulbMesh.setColorAt(i, glowColor.setRGB(glow * tint[0], glow * tint[1], glow * tint[2]))
     }
     if (bulbMesh.instanceColor) bulbMesh.instanceColor.needsUpdate = true
   })

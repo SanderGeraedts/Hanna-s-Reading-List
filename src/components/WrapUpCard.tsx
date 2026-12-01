@@ -1,12 +1,12 @@
 import { useEffect, useMemo } from 'react'
 import type { Book } from '#/lib/library'
 import { monthWrap } from '#/lib/wrapup'
+import { listenedText } from '#/lib/listening'
 import type { ShareSpec } from '#/lib/shareImage'
 import { Cover, monthName } from './common'
 import { ShareButton } from './ShareButton'
 import { StarRating } from './StarRating'
-
-const hours = (minutes: number) => `${Math.round(minutes / 60)}`
+import { useKeptDays } from './KeptDaysContext'
 
 /** The monthly wrap-up: the month's covers, numbers, book of the month and a fun fact; shareable as an image. */
 export function WrapUpCard({
@@ -22,7 +22,8 @@ export function WrapUpCard({
   onShowBook: (id: string) => void
   onClose: () => void
 }) {
-  const w = useMemo(() => monthWrap(books, year, month), [books, year, month])
+  const kept = useKeptDays()
+  const w = useMemo(() => monthWrap(books, year, month, kept), [books, year, month, kept])
   const name = monthName(month)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -33,7 +34,7 @@ export function WrapUpCard({
   const numbers = [
     `${w.books.length} ${w.books.length === 1 ? 'book' : 'books'}`,
     w.pages > 0 && `${w.pages.toLocaleString('en-GB')} pages`,
-    w.minutes > 0 && `${hours(w.minutes)} h listened`,
+    w.minutes > 0 && listenedText(w.minutes),
     w.readingDays > 0 && `${w.readingDays} reading ${w.readingDays === 1 ? 'day' : 'days'}`,
   ].filter(Boolean) as string[]
 

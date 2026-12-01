@@ -20,16 +20,27 @@ import { useNarrow } from './common'
 import { cleanTwoColumns, showIn } from '#/lib/twoColumns'
 import type { TwoColumns } from '#/lib/twoColumns'
 import { NewChallengeForm, OwnChallengeCard, useOwnChallenges } from './OwnChallenges'
-import { PILE_CHALLENGE, isMonthly, showsIn } from '#/lib/ownChallenges'
+import { DartsPackCard } from './darts/BoardGames'
+import { useDartsFrom } from './darts/useDarts'
+import { dartsCheckouts, pagesOn, usualOn } from '#/lib/darts/part2'
+import { dartsPack } from '#/lib/darts/pack'
+import { sleepReadIds } from '#/lib/sleepSeries'
+import { MAX_CHALLENGES, PILE_CHALLENGE, isMonthly, showsIn } from '#/lib/ownChallenges'
+import { challengesFullLine } from '#/lib/extras'
 import { challengeFor, ownMonthPicks } from '#/lib/monthChallenge'
 import { troubleLine } from '#/lib/trouble'
 import { useCreatureChoices } from './useCreatureChoices'
+import { TreatsBlock } from './TreatsBlock'
+import { useAllGoals } from './useYearGoal'
 
 export type ChallengeSection = 'goal' | 'monthly' | 'bingo' | 'alphabet' | 'world' | 'season' | 'minutes' | 'series'
 
 const CHALLENGE_IDS: readonly ChallengeSection[] = ['goal', 'monthly', 'bingo', 'alphabet', 'world', 'season', 'minutes', 'series']
-/** a block on the page: one of the fixed challenges, or one of her own ("own:<id>") */
-type ChallengeId = ChallengeSection | `own:${string}`
+/**
+ * a block on the page: one of the fixed challenges, one of her own ("own:<id>"), or Treat
+ * yourself (T-0139), which is a block but not a challenge: no ring, no confetti
+ */
+type ChallengeId = ChallengeSection | `own:${string}` | 'treats'
 const CHALLENGE_NAMES: Record<ChallengeSection, string> = {
   goal: 'Reading goal',
   monthly: 'Monthly challenge',
@@ -42,7 +53,7 @@ const CHALLENGE_NAMES: Record<ChallengeSection, string> = {
 }
 const DEFAULT_ORDER: TwoColumns<ChallengeId> = {
   columns: [
-    ['goal', 'bingo', 'world', 'minutes'],
+    ['goal', 'bingo', 'world', 'minutes', 'treats'],
     ['monthly', 'alphabet', 'season', 'series'],
   ],
   hidden: [],
@@ -80,6 +91,10 @@ interface Props {
   onUpdate: (id: string, patch: Partial<Book> | ((book: Book) => Partial<Book>)) => void
   /** the challenge to scroll to, from "Open ›" on the dashboard */
   focus?: ChallengeSection
+  /** how many books are on her wishlist, for Treat yourself (T-0139) */
+  wishCount?: number
+  /** switches the shelf to the Wishlist bookcase */
+  onOpenWishlist?: () => void
 }
 
 /**
@@ -90,7 +105,7 @@ interface Props {
  * Since D-0064 the page opens with a ring per challenge, and the first visit
  * after one is finished drops a short burst of confetti.
  */
-export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus }: Props) {
+export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, wishCount = 0, onOpenWishlist }: Props) {
   // next year too, so she can draft its challenges already (T-0130, D-0098)
   const years = useMemo(() => {
     const past = challengeYears(books)
@@ -103,7 +118,11 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus }
   const [editingOwn, setEditingOwn] = useState<string | null>(null)
   // the order of the challenges, which she arranges like the dashboard (per device)
   const [savedLayout, setLayout] = useChallengeLayout(accountId)
-  const [own, setOwn, ownNotSent] = useOwnChallenges(accountId)
+  // her challenges without the extras entry; the extras are Treat yourself's (T-0139, D-0107)
+  const [own, setOwn, ownNotSent, extras, setExtras, extrasDeviceOnly] = useOwnChallenges(accountId)
+  // never more than the server keeps: with treats, one place is theirs (T-0139)
+  const fullLine = challengesFullLine(own.length, extras, MAX_CHALLENGES)
+  const allGoals = useAllGoals(accountId)
   // her choices, for the bingo swaps (D-0067): the same log as the creatures and the garden
   const choices = useCreatureChoices(accountId)
   const swaps = useMemo(() => bingoSwaps(choices.log), [choices.log])
@@ -115,13 +134,37 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus }
     () => own.filter((c) => showsIn(c, year, books, Number(localDay().slice(0, 4))) && c.rule !== 'finishseries'),
     [own, year, books],
   )
-  const known = useMemo<ChallengeId[]>(() => [...CHALLENGE_IDS, ...ownThisYear.map((c) => `own:${c.id}` as const)], [ownThisYear])
-  const layout = useMemo(() => cleanTwoColumns(savedLayout, known, DEFAULT_ORDER), [savedLayout, known])
+  // Treat yourself: this year and next, not when looking back (T-0139)
+  const known = useMemo<ChallengeId[]>(
+    () => [...CHALLENGE_IDS, ...ownThisYear.map((c) => `own:${c.id}` as const), ...(year >= thisYear ? (['treats'] as const) : [])],
+    [ownThisYear, year, thisYear],
+  )
+  // a year looked back on has no Treat yourself: the defaults leave it out too
+  const defaults = useMemo<TwoColumns<ChallengeId>>(
+    () =>
+      known.includes('treats')
+        ? DEFAULT_ORDER
+        : { columns: [DEFAULT_ORDER.columns[0].filter((id) => id !== 'treats'), DEFAULT_ORDER.columns[1]], hidden: [] },
+    [known],
+  )
+  const layout = useMemo(() => cleanTwoColumns(savedLayout, known, defaults), [savedLayout, known, defaults])
   const nameOf = (id: ChallengeId) =>
-    id.startsWith('own:') ? (ownThisYear.find((c) => `own:${c.id}` === id)?.name ?? 'Challenge') : CHALLENGE_NAMES[id as ChallengeSection]
+    id === 'treats'
+      ? 'Treat yourself'
+      : id.startsWith('own:')
+        ? (ownThisYear.find((c) => `own:${c.id}` === id)?.name ?? 'Challenge')
+        : CHALLENGE_NAMES[id as ChallengeSection]
   const [arranging, setArranging] = useState(false)
   const arrangeBar = useArrangeBarHeight()
   const narrow = useNarrow()
+  // the darts challenge pack (T-0151): from the kick-off day, no coins, not in the totals
+  const darts = useDartsFrom({ signedIn: !!accountId, notSent: ownNotSent, extras, saveExtras: setExtras }, books)
+  const pack = useMemo(() => {
+    const k = darts.darts.k
+    if (!k || k > darts.today || year < Number(k.slice(0, 4)) || year > Number(darts.today.slice(0, 4))) return null
+    const sleep = sleepReadIds(books)
+    return dartsPack({ books, sleep, year, from: k, upTo: darts.today, pagesOn: pagesOn(darts.byDay), usualOn: usualOn(darts.byDay), checkouts: dartsCheckouts(darts.game) })
+  }, [books, year, darts.darts.k, darts.today, darts.byDay, darts.game])
   const goal = useYearGoal(accountId, year)
   const rings = useMemo(() => challengeRings({ books, year, goal, own, swaps }), [books, year, goal, own, swaps])
   const fullCards = useMemo(() => fullCardsLine(books, year, undefined, swaps), [books, year, swaps])
@@ -271,7 +314,9 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus }
           books={books}
           year={year}
           preset={adding === 'pile' ? PILE_CHALLENGE : undefined}
+          full={fullLine}
           onSave={(c) => {
+            if (fullLine) return
             setOwn([...own, c])
             setAdding(false)
           }}
@@ -292,7 +337,19 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus }
         label={nameOf}
         anchor={(id) => `challenge-${id}`}
         render={(id) =>
-          id.startsWith('own:') ? (
+          id === 'treats' ? (
+            <TreatsBlock
+              books={books}
+              challenges={own}
+              extras={extras}
+              onExtras={setExtras}
+              goals={allGoals}
+              thisYear={thisYear}
+              wishCount={wishCount}
+              onOpenWishlist={onOpenWishlist}
+              deviceOnly={extrasDeviceOnly}
+            />
+          ) : id.startsWith('own:') ? (
             (() => {
               const c = ownThisYear.find((x) => `own:${x.id}` === id)
               return c && isMonthly(c) ? (
@@ -358,7 +415,8 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus }
               year={year}
               own={own}
               editable={year >= thisYear}
-              onAdd={(c) => setOwn([...own, c])}
+              full={fullLine}
+              onAdd={(c) => !fullLine && setOwn([...own, c])}
               onRemove={(cid) => setOwn(own.filter((x) => x.id !== cid))}
               onShowBook={onShowBook}
             />
@@ -367,6 +425,7 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus }
           )
         }
       />
+      {pack && <DartsPackCard pack={pack} />}
     </div>
     </div>
   )

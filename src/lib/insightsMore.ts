@@ -3,6 +3,7 @@ import { localDay, timesRead } from './library'
 import { thicknessPages } from './listening'
 import { cleanRating, cleanSpice, topRated } from './ratings'
 import { amountUnit } from './readingLog'
+import { readingDays } from './keptDays'
 import { breakdown, monthlyCounts } from './insights'
 import { bingoYear } from './bingo'
 import type { Period } from './stats'
@@ -121,7 +122,7 @@ export interface Heatmap {
  * With one (the Stats page, T-0080) it covers that whole year, up to today for
  * the year she is in.
  */
-export function heatmap(books: Book[], now = new Date(), year?: number): Heatmap {
+export function heatmap(books: Book[], now = new Date(), year?: number, kept?: ReadonlySet<string>): Heatmap {
   const today = localDay(now)
   const from = year === undefined ? addDays(today, -364) : `${year}-01-01`
   const last = year === undefined ? today : today < `${year}-12-31` ? today : `${year}-12-31`
@@ -143,6 +144,9 @@ export function heatmap(books: Book[], now = new Date(), year?: number): Heatmap
     }
   }
   const weights = [...byDay.values()].map((d) => d.weight).sort((a, b) => a - b)
+  // a kept day (T-0143, D-0110): read, the lightest shade, with no pages, minutes or book
+  for (const day of kept ?? [])
+    if (day >= first && day <= last && !byDay.has(day)) byDay.set(day, { day, share: 0, pages: 0, minutes: 0, books: 0, level: 0, weight: 0 })
   const top = weights[Math.floor((weights.length - 1) * 0.9)] ?? 1
   const weeks: Heatmap['weeks'] = []
   const months: Heatmap['months'] = []
@@ -271,12 +275,10 @@ export interface YearReview {
 /** The year to look back on: this year, or last year in January. */
 export const reviewYear = (now = new Date()) => (now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear())
 
-export function yearReview(books: Book[], year: number, today = localDay()): YearReview {
+export function yearReview(books: Book[], year: number, today = localDay(), kept?: ReadonlySet<string>): YearReview {
   const period = { kind: 'year', year } as const
   const stats = periodStats(books, period)
-  const days = new Set<number>()
-  for (const b of books)
-    for (const [d, a] of Object.entries(b.readingLog ?? {})) if (d.startsWith(`${year}-`) && a > 0) days.add(dayNumber(d))
+  const days = new Set([...readingDays(books, kept)].filter((d) => d.startsWith(`${year}-`)).map(dayNumber))
   let streak = 0
   for (const n of days) {
     if (days.has(n - 1)) continue

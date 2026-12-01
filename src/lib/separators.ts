@@ -1,5 +1,6 @@
 import type { Book, SortKey } from './library'
 import { STATUS_LABELS, groupLabel, hexToHsl, spiceRank, starsOf } from './library'
+import { dartsGroupFor } from './darts/arrange'
 import { seriesGroups } from './series'
 import { seriesReads } from './medals'
 import { sleepSeriesKeys } from './sleepSeries'
@@ -98,6 +99,11 @@ function groupOfBook(arrangement: SortKey, series: ReturnType<typeof seriesGroup
         if (r === undefined) return ['none', 'Not rated']
         const n = Math.floor(r)
         return [String(n), n === 0 ? 'Under 1 star' : `${n} ${n === 1 ? 'star' : 'stars'}`]
+      }
+    case 'darts':
+      return (b) => {
+        const g = dartsGroupFor(b.id)
+        return [`darts-${g.index}`, g.name]
       }
     case 'spice':
       return (b) => {

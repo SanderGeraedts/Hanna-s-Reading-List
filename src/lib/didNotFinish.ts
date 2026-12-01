@@ -1,6 +1,6 @@
 import type { Book } from './library'
 import { localDay } from './library'
-import { formatDuration, listenOnly } from './listening'
+import { formatDuration, listenOnly, listenPages } from './listening'
 import { percentText } from './progress'
 
 /**
@@ -21,7 +21,7 @@ export function stoppedAtText(book: Book, detail = false): string | null {
   const text = `Stopped at ${percentText(progress)}%`
   if (!detail) return text
   if (listenOnly(book) && book.minutes)
-    return `${text} · ${formatDuration(Math.round(progress * book.minutes))} of ${formatDuration(book.minutes)}`
+    return `${text} · ${formatDuration(Math.round(progress * book.minutes))} of ${formatDuration(book.minutes)} (${listenPages(book.minutes)})`
   if (book.pages) return `${text} · page ${Math.round(progress * book.pages)} of ${book.pages}`
   return text
 }

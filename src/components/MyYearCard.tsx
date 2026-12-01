@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type React from 'react'
 import type { Book } from '#/lib/library'
-import { formatDuration } from '#/lib/listening'
+import { listenedText } from '#/lib/listening'
 import { periodStats } from '#/lib/stats'
 import { monthlyCounts } from '#/lib/insights'
 import { goalPace, goalPaceText } from '#/lib/insightsMore'
@@ -48,7 +48,7 @@ export function MyYearCard({
   const numbers = [
     `${stats.books.toLocaleString('en-GB')} ${stats.books === 1 ? 'book' : 'books'}`,
     stats.pages > 0 && `${stats.pages.toLocaleString('en-GB')} pages`,
-    stats.minutes > 0 && `${formatDuration(stats.minutes)} listened`,
+    stats.minutes > 0 && listenedText(stats.minutes),
   ].filter(Boolean) as string[]
 
   return (

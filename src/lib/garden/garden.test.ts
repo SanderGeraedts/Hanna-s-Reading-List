@@ -99,8 +99,10 @@ describe('which books become plants', () => {
   it('puts a plant in the year of its first finish, also when it was read again later', () => {
     const b = book({ status: 'read', finished: ['2024-06-01', '2026-06-01'], readCount: 2 })
     const g = deriveGarden([b], [], { today: TODAY })
-    expect(g.years.map((y) => y.year)).toEqual([2024])
-    expect(g.years[0].plants[0].reads).toBe(2)
+    // the plant stands in 2024; the re-read's finish gives 2026 a gold stone, and so a garden with only its path (D-0103 §6)
+    expect(g.years.find((y) => y.plants.length)?.year).toBe(2024)
+    expect(g.years.find((y) => y.year === 2026)?.plants).toEqual([])
+    expect(g.years.find((y) => y.year === 2024)!.plants[0].reads).toBe(2)
   })
 })
 

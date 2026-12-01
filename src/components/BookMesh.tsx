@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
@@ -8,12 +8,21 @@ import type { ThreeEvent } from '@react-three/fiber'
 import type { Book } from '#/lib/library'
 import { hasMedal, timesRead } from '#/lib/library'
 import type { BookDims, Slot } from '#/lib/shelfLayout'
-import { METALS, medalFaceTexture, medalLayout, medalTier, pageTextures, paintBack, paintEdges, paintFallbackCover, paintSpine, plainTexture } from './textures'
+import { METALS, PLASTIC, fabricTexture, shade, medalFaceTexture, medalLayout, medalTier, pageTextures, paintBack, paintEdges, paintFallbackCover, paintSpine, plainTexture, toTexture } from './textures'
+import { EREADER_STRAP_Y } from './textures'
+import { bookKind, coverRoughness, isSoftcover, paperAge, paperTint } from '#/lib/bookLooks'
 import { cleanEdges } from '#/lib/edges'
+import { bookCheckout } from '#/lib/darts/bookmark'
 import { inspectDistance } from './inspectPlacement'
 import type { InspectFrame } from './inspectPlacement'
-import { coverSize, facesToPaint } from '#/lib/bookFaces'
+import { COVER_MAX_PX, coverSize, facesToPaint } from '#/lib/bookFaces'
 import type { BookPose } from '#/lib/pose'
+import { MATCH_GLOW } from '#/lib/shelfNudges'
+import { SHELF_LIGHT } from '#/lib/roomExtras'
+import { stepDrop, tipOffset } from '#/lib/shelfLife'
+import type { Drop } from '#/lib/shelfLife'
+import type { Flight } from '#/lib/darts/rewards'
+import { DartsLookContext, FlightBookmark, dartsMedalMaterial } from './darts/DartsLook'
 
 export interface InspectTarget {
   rotY: number
@@ -44,6 +53,34 @@ export interface BookMeshProps {
   hovered: boolean
   /** a search is on: this book matches it (glows, stands out a little) or not (dims) */
   match?: 'glow' | 'dim' | null
+  /** shelf nudges (D-0106): the warm glow of a book being read (0: none); a search wins over it */
+  nudgeGlow?: number
+  /** shelf nudges (D-0106): an unread book of a series she is reading, drawn see-through */
+  gap?: boolean
+  /** its series (key '' on its own), for the series number and the box-set bands on the spine */
+  series?: { key: string; index?: number }
+  /**
+   * The warm light strip under the shelf above (BOOKS A): a soft, even glow on the book on top of
+   * the room's light, 0 for none. No light of its own: it lifts the book's own colours, so it
+   * costs nothing per pixel on a phone.
+   */
+  shelfLight?: number
+  /**
+   * BOOKS B: taken out, its neighbours tip slightly into the gap (radians, positive: its top to
+   * the left) and straighten when it goes back; 0 for none.
+   */
+  tip?: number
+  /**
+   * BOOKS B: a newly added book drops gently into its place from above, after this many seconds
+   * (a batch scan's books fall one after another, like rain); undefined: it is just there.
+   */
+  drop?: number
+  /** BOOKS B: tapping the shelf while books are still dropping lands them all at once */
+  dropSkip?: RefObject<boolean>
+  /** BOOKS B: while true (a dialog or another page covers the shelf), a new book waits to drop */
+  dropHold?: RefObject<boolean>
+  /** the Now-reading stack draws this book again with the same materials (shelfMaterials) */
+  shared?: Map<string, THREE.Material[]>
   dragPoint: RefObject<THREE.Vector3>
   inspect: RefObject<InspectTarget>
   /** where the camera sits (not the animated camera, the resting one) */
@@ -60,14 +97,75 @@ export interface BookMeshProps {
 }
 
 const SPINE_OUT = Math.PI / 2
+/** The longest side of the cover while she holds the book: twice the shelf's, for one book at a time. */
+export const SHARP_COVER_PX = 2 * COVER_MAX_PX
+/** An e-reader's screen on the front of its case: its share of the width and height, and how far up its centre sits. */
+const SCREEN = { w: 0.8, h: 0.62, y: 0.08 }
+/** The e-reader case's strap: its share of the height (as painted on the edge, paintEreaderSpine). */
+const STRAP_H = 0.035
+/** A CD case's hinge down the front's spine side, as a share of the width. */
+const CD_HINGE = 0.11
+let lidMat: THREE.MeshBasicMaterial | null = null
+/**
+ * The clear lid of a CD case (BOOKS A review): one see-through picture over the cover — a light,
+ * slightly raised plastic rim round the edge and a couple of soft highlight streaks — and clear
+ * everywhere else, so the cover underneath keeps its full colour and its title stays readable.
+ * Unlit (the lid is a reflection), shared by every case, never disposed; drawn only while a case
+ * is out or face-out, so it costs no draw on the shelf.
+ */
+export function lidMaterial() {
+  if (lidMat) return lidMat
+  const S = 256
+  const c = document.createElement('canvas')
+  c.width = c.height = S
+  const ctx = c.getContext('2d')
+  if (ctx) {
+    // the rim: a bright outer line, a soft lighter band, and a hair of shadow inside it
+    const rim = S * 0.035
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'
+    ctx.fillRect(0, 0, S, rim)
+    ctx.fillRect(0, S - rim, S, rim)
+    ctx.fillRect(0, 0, rim, S)
+    ctx.fillRect(S - rim, 0, rim, S)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)'
+    ctx.fillRect(0, 0, S, 2)
+    ctx.fillRect(0, 0, 2, S)
+    ctx.strokeStyle = 'rgba(30, 40, 50, 0.25)'
+    ctx.lineWidth = 1.5
+    ctx.strokeRect(rim + 1, rim + 1, S - 2 * rim - 2, S - 2 * rim - 2)
+    // highlight streaks across the plastic, from top right towards bottom left
+    ctx.save()
+    ctx.translate(S / 2, S / 2)
+    ctx.rotate(-Math.PI / 5)
+    for (const [x, w, a] of [
+      [-S * 0.18, S * 0.16, 0.22],
+      [S * 0.06, S * 0.05, 0.16],
+    ] as const) {
+      const g = ctx.createLinearGradient(x, 0, x + w, 0)
+      g.addColorStop(0, 'rgba(255, 255, 255, 0)')
+      g.addColorStop(0.5, `rgba(255, 255, 255, ${a})`)
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)')
+      ctx.fillStyle = g
+      ctx.fillRect(x, -S, w, S * 2)
+    }
+    ctx.restore()
+  }
+  lidMat = new THREE.MeshBasicMaterial({ map: toTexture(c), transparent: true, depthWrite: false, toneMapped: false })
+  return lidMat
+}
 /** the small tilt a dragged book gets, round the book's own cover axis */
 const TILT_AXIS = new THREE.Vector3(0, 0, 1)
 const TAU = Math.PI * 2
 const damp = THREE.MathUtils.damp
 const smooth = THREE.MathUtils.smoothstep
 
-/** While searching (#184): the glow a match gets on top of the shelf's lighting. */
-export const MATCH_GLOW = 0.6
+/** While searching (#184): the glow a match gets on top of the shelf's lighting (kept with the nudges). */
+export { MATCH_GLOW }
+/** The reading glow's warm, honey colour (D-0106 §4), mixed into the books' own emissive. */
+const HONEY = new THREE.Color('#ffc46b')
+const WHITE = new THREE.Color('#ffffff')
+/** How see-through a series gap is (D-0106 §5): about half. */
+export const GAP_OPACITY = 0.5
 /** While searching: how much a book that doesn't match dims (0.82 leaves it at 18%). */
 export const MATCH_DIM = 0.82
 /** While searching: how far a match comes forward off the shelf (a hover is 0.035). */
@@ -85,12 +183,66 @@ export function bookLight(fly: number, glow: number, dim: number) {
   }
 }
 
+/** The shelf light's warm LED colour, mixed into the books' emissive like the reading glow. */
+const LED = new THREE.Color(SHELF_LIGHT.colour)
+const glowTmp = new THREE.Color()
+
+/**
+ * The colour of a book's glow: white for the even light of a taken-out book or a search
+ * match, honey for the reading glow, the LED's warm white for the shelf light, by share.
+ */
+export function glowColour(warmShare: number, ledShare: number, out = new THREE.Color()) {
+  const white = Math.max(0, 1 - warmShare - ledShare)
+  return out.setRGB(
+    WHITE.r * white + HONEY.r * warmShare + LED.r * ledShare,
+    WHITE.g * white + HONEY.g * warmShare + LED.g * ledShare,
+    WHITE.b * white + HONEY.b * warmShare + LED.b * ledShare,
+  )
+}
+
+let signedMat: THREE.MeshStandardMaterial | null = null
+/** The gold "Signed" sticker: one small picture and material shared by every signed book, never disposed. */
+function signedMaterial() {
+  if (signedMat) return signedMat
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const ctx = c.getContext('2d')
+  if (ctx) {
+    const g = ctx.createRadialGradient(48, 44, 6, 64, 64, 64)
+    g.addColorStop(0, '#fff1b8')
+    g.addColorStop(0.6, '#e2b544')
+    g.addColorStop(1, '#a87a1c')
+    ctx.fillStyle = g
+    ctx.beginPath()
+    // a scalloped edge, like a real sticker
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * Math.PI * 2
+      const r = i % 2 ? 60 : 64
+      ctx.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r)
+    }
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(110, 70, 10, 0.6)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(64, 64, 50, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.fillStyle = '#5a3a06'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = 'italic 700 30px Georgia, serif'
+    ctx.fillText('Signed', 64, 66)
+  }
+  signedMat = new THREE.MeshStandardMaterial({ map: toTexture(c), transparent: true, roughness: 0.3, metalness: 0.35, emissive: 0xffffff, emissiveIntensity: 0.35 })
+  signedMat.emissiveMap = signedMat.map
+  return signedMat
+}
+
 /** Shift `angle` by whole turns so it is as close as possible to `ref`. */
 export function nearestTurn(angle: number, ref: number) {
   return angle + Math.round((ref - angle) / TAU) * TAU
 }
 
-function useCoverTexture(url: string | undefined, bookAspect: number) {
+function useCoverTexture(url: string | undefined, bookAspect: number, max = COVER_MAX_PX) {
   // url is only set once the book has been taken out (see facesToPaint)
   const [tex, setTex] = useState<THREE.Texture | null>(null)
   // the url whose image could not be loaded (then the painted stand-in shows)
@@ -104,7 +256,7 @@ function useCoverTexture(url: string | undefined, bookAspect: number) {
       (t) => {
         // big covers are drawn smaller first, so each takes little picture memory
         const src = t.image as HTMLImageElement
-        const size = coverSize(src.width, src.height)
+        const size = coverSize(src.width, src.height, max)
         if (size.width < src.width && typeof document !== 'undefined') {
           const c = document.createElement('canvas')
           c.width = size.width
@@ -138,11 +290,12 @@ function useCoverTexture(url: string | undefined, bookAspect: number) {
       loaded?.dispose()
       setTex(null)
     }
-  }, [url, bookAspect])
+  }, [url, bookAspect, max])
   return { tex, failed: !!url && failedUrl === url }
 }
 
 export function BookMesh(props: BookMeshProps) {
+  const darts = useContext(DartsLookContext)
   const {
     book,
     dims,
@@ -162,7 +315,20 @@ export function BookMesh(props: BookMeshProps) {
     ridges,
     ridgeSlot = 0,
     flyingHome,
+    nudgeGlow = 0,
+    gap = false,
+    shared,
+    series,
+    shelfLight = 0,
+    tip = 0,
+    drop,
+    dropSkip,
+    dropHold,
   } = props
+  // what stands there: a paper book, an audiobook's CD case or an e-reader in its case (BOOKS A)
+  const kind = bookKind(book)
+  const cased = kind !== 'paper'
+  const soft = isSoftcover(book)
   const group = useRef<THREE.Group>(null)
 
   // ---- textures ---------------------------------------------------------
@@ -172,15 +338,21 @@ export function BookMesh(props: BookMeshProps) {
   // out of the shelf right now, or still flying back: the full parts; on the shelf, the light piece
   const [out, setOut] = useState(selected)
   if (selected && !out) setOut(true)
-  const look = bookLook({ detailed, takenOut: out })
+  // a CD case or an e-reader is a plain block, on the shelf two draws like any book
+  const look = bookLook({ detailed: detailed && !cased, takenOut: out })
   // face-out (D-0044): the cover is wanted while the book is on the shelf, not only when out
   const faceOut = slot.pose === 'faceout'
-  const { tex: cover, failed: coverFailed } = useCoverTexture(takenOut || faceOut ? book.coverUrl : undefined, dims.w / dims.h)
+  const coverAspect = kind === 'ereader' ? (dims.w * SCREEN.w) / (dims.h * SCREEN.h) : dims.w / dims.h
+  const { tex: shelfCover, failed: coverFailed } = useCoverTexture(takenOut || faceOut ? book.coverUrl : undefined, coverAspect)
+  // sharper covers (BOOKS A): while she holds the book, the cover again at up to SHARP_COVER_PX, freed
+  // when it goes back; until it has loaded, or when it can't be loaded, the usual one shows
+  const { tex: sharpCover } = useCoverTexture(selected && !coverFailed ? book.coverUrl : undefined, coverAspect, SHARP_COVER_PX)
+  const cover = (selected && sharpCover) || shelfCover
   const paint = facesToPaint({ coverUrl: book.coverUrl, coverFailed, takenOut, faceOut })
   // repaint only when something visible changes
-  const looks = [book.title, book.authors.join(), book.color, book.status, book.readCount, book.language, book.description, book.isbn, book.pages, book.minutes, book.formats, book.format, dims.w, dims.h, dims.t]
+  const looks = [book.title, book.authors.join(), book.color, book.accent, book.status, book.readCount, book.language, book.description, book.isbn, book.pages, book.minutes, book.formats?.join(), book.format, book.genres?.join(), book.year, book.wish, book.price, book.storytelId, dims.w, dims.h, dims.t]
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const spineTex = useMemo(() => paintSpine(book, dims, sleep), [...looks, sleep])
+  const spineTex = useMemo(() => paintSpine(book, dims, sleep, series), [...looks, sleep, series?.key, series?.index])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const backTex = useMemo(() => (paint.back ? paintBack(book, dims) : null), [...looks, paint.back])
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -205,10 +377,20 @@ export function BookMesh(props: BookMeshProps) {
     [edges],
   )
 
+  // old paper (BOOKS A): the page edges yellow by the year published and how long she has had it
+  const tint = useMemo(() => new THREE.Color(paperTint(paperAge(book, Date.now()))), [book.year, book.addedAt, book.wish])
+  const roughness = coverRoughness(book)
   const materials = useMemo(() => {
-    const pages = edges ?? pageTextures()
-    const paper = { roughness: 0.95, metalness: 0 }
-    const coverMat = { roughness: 0.55, metalness: 0.02 }
+    // a CD case's clear plastic edges, an e-reader case's fabric, or the book's pages
+    const pages =
+      kind === 'cd'
+        ? { fore: plainTexture(PLASTIC), topBottom: plainTexture(PLASTIC) }
+        : kind === 'ereader'
+          ? { fore: fabricTexture(book.color), topBottom: fabricTexture(book.color) }
+          : (edges ?? pageTextures())
+    const paper = kind === 'cd' ? { roughness: 0.1, metalness: 0.05 } : kind === 'ereader' ? { roughness: 0.95, metalness: 0 } : { roughness: 0.95, metalness: 0 }
+    // by format: glossy card, a glossy dust jacket, leather, a library's plastic cover, a CD's plastic, fabric
+    const coverMat = { roughness, metalness: 0.02 }
     // BoxGeometry face order: +x, -x, +y, -y, +z, -z
     // local frame: front cover +z, spine -x, fore-edge +x
     // Each face also carries its picture as an emissive map. On the shelf that
@@ -218,13 +400,28 @@ export function BookMesh(props: BookMeshProps) {
       new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0, ...look })
     const fore = face(pages.fore, paper)
     const topBottom = face(pages.topBottom, paper)
+    // the pages take the old paper's tint (multiplied with their texture: see the frame loop)
+    if (kind === 'paper' && !edges) {
+      fore.userData.tint = tint
+      topBottom.userData.tint = tint
+    }
     const spine = face(painted.spine, coverMat)
-    const front = face(cover ?? painted.fallback, coverMat)
-    const back = face(painted.back, coverMat)
+    // an e-reader's case is fabric front and back; its cover shows on the screen (see below)
+    const fabric = kind === 'ereader' ? face(fabricTexture(book.color), paper) : null
+    // a CD's cover sits under the clear lid: matte itself, so no highlight washes it out (the lid shines)
+    const front = fabric ?? face(cover ?? painted.fallback, kind === 'cd' ? { roughness: 0.7, metalness: 0 } : coverMat)
+    const back = fabric ?? face(painted.back, coverMat)
+    const screen = kind === 'ereader' ? face(cover ?? painted.fallback, { roughness: 0.45, metalness: 0 }) : null
+    const strap = kind === 'ereader' ? face(plainTexture(shade(book.color, -0.45)), paper) : null
+    // the e-reader's dark bezel round its screen; the CD case's dark hinge down the front's spine side
+    const trim = cased ? face(plainTexture(kind === 'cd' ? '#262b31' : '#1c1d20'), { roughness: kind === 'cd' ? 0.2 : 0.5, metalness: 0 }) : null
     // the boards' thin edges, in the cloth of the spine
     const edge = face(painted.spine, coverMat)
     return {
-      all: [fore, topBottom, spine, front, back, edge],
+      all: [fore, topBottom, spine, front, back, edge, ...(screen ? [screen] : []), ...(strap ? [strap] : []), ...(trim ? [trim] : [])],
+      screen,
+      strap,
+      trim,
       // per part, in BoxGeometry face order
       pages: [fore, topBottom, topBottom, topBottom, topBottom, topBottom],
       front: [edge, edge, edge, edge, front, edge],
@@ -238,8 +435,16 @@ export function BookMesh(props: BookMeshProps) {
     }
     // painted is a new object every render: depend on the textures in it
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spineTex, backTex, fallbackTex, plain, cover, edges])
+  }, [spineTex, backTex, fallbackTex, plain, cover, edges, kind, tint, roughness, book.color])
   useEffect(() => () => materials.all.forEach((m) => m.dispose()), [materials])
+  // the Now-reading stack draws this book with these very materials: same spine, same glow, no new textures
+  useEffect(() => {
+    if (!shared) return
+    shared.set(book.id, materials.shelf)
+    return () => {
+      if (shared.get(book.id) === materials.shelf) shared.delete(book.id)
+    }
+  }, [shared, book.id, materials])
 
   // every book is a hardcover: two boards and a spine round a page block that
   // is a little smaller, so the covers stick out past the pages (a few mm),
@@ -248,8 +453,8 @@ export function BookMesh(props: BookMeshProps) {
   const parts = useMemo(() => {
     if (look === 'block') return { block: new THREE.BoxGeometry(dims.w, dims.h, dims.t) }
     if (look === 'shelf-block') return { shelfBlock: shelfBlock(dims) }
-    if (look === 'shelf-hardcover') return { shelfHardcover: takeShelfHardcover(dims) }
-    const { board, round, pagesW, pagesX, over } = hardcoverSizes(dims)
+    if (look === 'shelf-hardcover') return { shelfHardcover: takeShelfHardcover(dims, soft) }
+    const { board, round, pagesW, pagesX, over } = hardcoverSizes(dims, soft)
     return {
       hardcover: {
         board,
@@ -259,7 +464,7 @@ export function BookMesh(props: BookMeshProps) {
       },
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dims.w, dims.h, dims.t, look])
+  }, [dims.w, dims.h, dims.t, look, soft])
   useEffect(
     () => () => {
       parts.block?.dispose()
@@ -278,7 +483,8 @@ export function BookMesh(props: BookMeshProps) {
 
   // the gilded ridges: this book's matrices in the shelf's one instanced mesh
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const ridgeMatrices = useMemo(() => ridgesFor(book, dims).map(ridgeMatrix), [dims.w, dims.h, dims.t, hasMedal(book)])
+  // (none on a CD case or an e-reader, and none on a soft paperback: gilded ridges are a hardcover's)
+  const ridgeMatrices = useMemo(() => (cased || soft ? [] : ridgesFor(book, dims).map(ridgeMatrix)), [dims.w, dims.h, dims.t, hasMedal(book), cased, soft])
   const ridgeState = useRef({ mesh: null as THREE.InstancedMesh | null, slot: -1, ridges: ridgeMatrices, matrix: new THREE.Matrix4() })
 
   // ---- animation --------------------------------------------------------
@@ -291,13 +497,20 @@ export function BookMesh(props: BookMeshProps) {
     rotY: SPINE_OUT,
     glow: 0,
     dim: 0,
+    warm: 0,
+    see: 0,
     rotX: 0,
     wasSelected: false,
+    // BOOKS B: the sideways lean drawn now (the slot's own lean plus a neighbour's tip), the tip
+    // alone, and how high above its place a new book still is, with the wait before it falls
+    lean: slot.lean ?? 0,
+    tip: 0,
+    drop: { height: drop !== undefined ? DROP_HEIGHT : 0, wait: drop ?? 0, speed: 0 } as Drop,
   })
   const tmp = useMemo(() => ({ base: new THREE.Vector3(), target: new THREE.Vector3() }), [])
   // the pose's resting turn, and scratch for blending it with the take-out turn
   const rest = useMemo(() => poseQuaternion(slot.pose), [slot.pose])
-  const turn = useMemo(() => ({ euler: new THREE.Euler(), inspect: new THREE.Quaternion(), tilt: new THREE.Quaternion() }), [])
+  const turn = useMemo(() => ({ euler: new THREE.Euler(), inspect: new THREE.Quaternion(), tilt: new THREE.Quaternion(), lean: new THREE.Quaternion() }), [])
   // a book removed or re-keyed mid-flight is no longer on its way home
   useEffect(() => () => void flyingHome?.delete(book.id), [flyingHome, book.id])
 
@@ -314,6 +527,9 @@ export function BookMesh(props: BookMeshProps) {
     a.hover = damp(a.hover, hovered && !dragging && !selected ? 1 : 0, 12, dt)
     a.glow = damp(a.glow, match === 'glow' && !selected ? 1 : 0, 8, dt)
     a.dim = damp(a.dim, match === 'dim' && !selected ? 1 : 0, 8, dt)
+    // shelf nudges (D-0106): a search wins over the reading glow, and a matching or taken-out gap is solid
+    a.warm = damp(a.warm, match || selected ? 0 : nudgeGlow, 8, dt)
+    a.see = damp(a.see, gap && match !== 'glow' && !selected ? 1 : 0, 8, dt)
     a.progress = damp(a.progress, selected ? 1 : 0, selected ? 3.2 : 4.5, dt)
 
     if (selected) {
@@ -343,6 +559,18 @@ export function BookMesh(props: BookMeshProps) {
       const viewWidth = viewHeight * (state.camera as THREE.PerspectiveCamera).aspect
       tmp.target.set(cameraBase.x + viewWidth * inspectFrame.xShift, cameraBase.y + viewHeight * inspectFrame.yShift, cameraBase.z - dist)
     }
+    // BOOKS B: a neighbour taken out: tip into the gap round the bottom corner on that side
+    a.tip = damp(a.tip, selected || dragging ? 0 : tip, 7, dt)
+    if (Math.abs(a.tip) > 1e-5) {
+      const o = tipOffset(dims.t, dims.h, a.tip)
+      tmp.base.x += o.dx
+      tmp.base.y += o.dy
+    }
+    // a new book falling into its place: it waits its turn, then drops and settles
+    if (a.drop.height > 0) {
+      stepDrop(a.drop, dt, { held: !!dropHold?.current, skip: !!dropSkip?.current })
+      tmp.base.y += a.drop.height
+    }
     g.position.lerpVectors(tmp.base, tmp.target, fly)
 
     if (slot.pose === 'standing') {
@@ -359,15 +587,54 @@ export function BookMesh(props: BookMeshProps) {
       turn.tilt.setFromAxisAngle(TILT_AXIS, -0.12 * a.dragAmt)
       g.quaternion.copy(rest).multiply(turn.tilt).slerp(turn.inspect, fly)
     }
+    // BOOKS B: leaning (its slot's lean, worked out by the layout) and a neighbour's tip, round the
+    // shelf's depth; gone as the book is picked up or flies out
+    a.lean = damp(a.lean, slot.lean ?? 0, 9, dt)
+    const lean = (a.lean + a.tip) * (1 - fly) * (1 - a.dragAmt)
+    if (Math.abs(lean) > 1e-5) g.quaternion.premultiply(turn.lean.setFromAxisAngle(TILT_AXIS, lean))
 
     // fade from lit to evenly lit as the book flies out (and back as it returns);
     // a search match glows, the other books dim
-    const { emissive: glowing, shade } = bookLight(fly, a.glow, a.dim)
+    const { emissive: lit, shade } = bookLight(fly, a.glow, a.dim)
+    // the reading glow (D-0106 §4): the same emissive, a warm honey share of it, gone as the book flies out
+    const warm = a.warm * (1 - fly)
+    // the warm shelf light (BOOKS A): a soft lift of the book's own colours, gone as it flies out
+    // and dimmed with the book while a search is on
+    const led = shelfLight * shade
+    const glowing = lit + warm + led
+    const warmShare = glowing > 1e-4 ? warm / glowing : 0
+    const ledShare = glowing > 1e-4 ? led / glowing : 0
+    // a series gap (D-0106 §5): see-through, only this book's own materials
+    const opacity = 1 - (1 - GAP_OPACITY) * a.see
+    const see = opacity < 0.999
     const first = materials.all[0]
-    if (Math.abs(first.emissiveIntensity - glowing) > 0.001 || Math.abs(first.color.r - shade) > 0.001) {
+    if (
+      Math.abs(first.emissiveIntensity - glowing) > 0.001 ||
+      Math.abs((first.userData.shade ?? -1) - shade) > 0.001 ||
+      Math.abs((first.userData.warmShare ?? 0) - warmShare) > 0.002 ||
+      Math.abs((first.userData.ledShare ?? 0) - ledShare) > 0.002 ||
+      Math.abs(first.opacity - opacity) > 0.001 ||
+      first.transparent !== see
+    ) {
+      glowColour(warmShare, ledShare, glowTmp)
       for (const m of materials.all) {
         m.emissiveIntensity = glowing
+        // old paper keeps its tint whether lit by the room or evenly when out
+        const t = m.userData.tint as THREE.Color | undefined
         m.color.setScalar(shade)
+        m.emissive.copy(glowTmp)
+        if (t) {
+          m.color.multiply(t)
+          m.emissive.multiply(t)
+        }
+        m.userData.shade = shade
+        m.userData.warmShare = warmShare
+        m.userData.ledShare = ledShare
+        m.opacity = opacity
+        if (m.transparent !== see) {
+          m.transparent = see
+          m.needsUpdate = true
+        }
       }
     }
 
@@ -431,12 +698,50 @@ export function BookMesh(props: BookMeshProps) {
       )}
       {/* face-out on the shelf (D-0044 §6): the cover as one thin plane over the front board,
           so the book keeps its light merged piece and costs one extra draw, not five */}
-      {faceOut && !out && coverPlane && <mesh {...part} geometry={coverPlane} material={materials.front[4]} position={[0, 0, dims.t / 2 + 0.0008]} />}
+      {faceOut && !out && coverPlane && !materials.screen && <mesh {...part} geometry={coverPlane} material={materials.front[4]} position={[0, 0, dims.t / 2 + 0.0008]} />}
+      {/* an e-reader (BOOKS A): her cover on its screen and the case's elastic strap round it, only
+          while it is out or face-out, so on the shelf it stays two draws */}
+      {materials.screen && (out || faceOut) && (
+        <>
+          {materials.trim && (
+            <mesh {...part} material={materials.trim} position={[0, dims.h * SCREEN.y, dims.t / 2 + 0.0004]}>
+              <planeGeometry args={[dims.w * (SCREEN.w + 0.07), dims.h * (SCREEN.h + 0.07)]} />
+            </mesh>
+          )}
+          <mesh {...part} material={materials.screen} position={[0, dims.h * SCREEN.y, dims.t / 2 + 0.0008]}>
+            <planeGeometry args={[dims.w * SCREEN.w, dims.h * SCREEN.h]} />
+          </mesh>
+        </>
+      )}
+      {/* a CD case, out or face-out: the dark hinge down the front's spine side, and the clear lid's shine */}
+      {kind === 'cd' && materials.trim && (out || faceOut) && (
+        <>
+          <mesh {...part} material={materials.trim} position={[-dims.w / 2 + (dims.w * CD_HINGE) / 2, 0, dims.t / 2 + 0.0007]}>
+            <boxGeometry args={[dims.w * CD_HINGE, dims.h, 0.0014]} />
+          </mesh>
+          <mesh material={lidMaterial()} position={[0, 0, dims.t / 2 + 0.0016]} raycast={() => null}>
+            <planeGeometry args={[dims.w, dims.h]} />
+          </mesh>
+        </>
+      )}
+      {materials.strap && out && (
+        <mesh {...part} material={materials.strap} position={[0, dims.h * (0.5 - EREADER_STRAP_Y - STRAP_H / 2), 0]}>
+          <boxGeometry args={[dims.w + 0.0016, dims.h * STRAP_H, dims.t + 0.0016]} />
+        </mesh>
+      )}
+      {/* BOOKS B: a book she didn't finish keeps an old bookmark sticking out where she stopped */}
+      {book.status === 'dnf' && kind === 'paper' && <OldBookmark dims={dims} progress={book.progress ?? 0} />}
       {hasClip(book) && (
-        <Bookmark dims={dims} progress={book.progress ?? 0} color={props.clipColor ?? RAINBOW[0]} />
+        <Bookmark dims={dims} progress={book.progress ?? 0} color={props.clipColor ?? RAINBOW[0]} flight={darts?.flight} checkout={bookCheckout(book)} />
+      )}
+      {/* a signed copy (BOOKS A): the gold sticker on the front cover, only while it is out or face-out */}
+      {book.signed && kind === 'paper' && (out || faceOut) && (
+        <mesh material={signedMaterial()} position={[dims.w * 0.28, dims.h * 0.36, dims.t / 2 + 0.0012]} raycast={() => null}>
+          <circleGeometry args={[Math.min(dims.w, dims.h) * 0.11, 32]} />
+        </mesh>
       )}
       {/* the rim follows the phone, not Detailed books (T-0034 design) */}
-      {hasMedal(book) && <Medal dims={dims} count={timesRead(book)} rim={!lite} />}
+      {hasMedal(book) && <Medal dims={dims} count={timesRead(book)} rim={!lite} darts={!!darts} />}
     </group>
   )
 }
@@ -478,9 +783,10 @@ export function bookLook({ detailed, takenOut }: { detailed: boolean; takenOut: 
  * The hardcover's measurements: boards thick enough and a clear overhang, so it
  * reads as a hardcover from the shelf; the page block sits between the boards.
  */
-export function hardcoverSizes(dims: BookDims) {
-  const board = THREE.MathUtils.clamp(dims.t * 0.1, 0.0018, 0.0032)
-  const over = Math.min(0.0045, dims.w * 0.04, dims.h * 0.025)
+export function hardcoverSizes(dims: BookDims, soft = false) {
+  // a paperback (BOOKS A): a thin card cover flush with its pages instead of boards that stick out
+  const board = soft ? THREE.MathUtils.clamp(dims.t * 0.04, 0.0007, 0.0011) : THREE.MathUtils.clamp(dims.t * 0.1, 0.0018, 0.0032)
+  const over = soft ? 0.0007 : Math.min(0.0045, dims.w * 0.04, dims.h * 0.025)
   const round = board * 0.45
   const pagesW = dims.w - board - over
   return { board, over, round, pagesW, pagesX: -dims.w / 2 + board + pagesW / 2 }
@@ -501,8 +807,8 @@ const CLOTH_UV = [0.5, 0.925] as const
  * shapes, sizes and places as the separate parts of a taken-out book, so
  * nothing jumps when it leaves or reaches the shelf.
  */
-export function shelfHardcover(dims: BookDims) {
-  const s = hardcoverSizes(dims)
+export function shelfHardcover(dims: BookDims, soft = false) {
+  const s = hardcoverSizes(dims, soft)
   // only the page block's sides that show: the spine and the boards cover the others
   const box = new THREE.BoxGeometry(s.pagesW, dims.h - 2 * s.over, dims.t - 2 * s.board)
   const pages = keepSides(box, [0, 2, 3]).translate(s.pagesX, 0, 0)
@@ -558,11 +864,11 @@ function keepSides(box: THREE.BufferGeometry, sides: number[]) {
  * freed when the last of them lets go of it.
  */
 const shelfHardcovers = new Map<string, { geometry: THREE.BufferGeometry; users: number }>()
-function takeShelfHardcover(dims: BookDims) {
-  const key = [dims.w, dims.h, dims.t].map((v) => Math.round(v * 1e4)).join(':')
+export function takeShelfHardcover(dims: BookDims, soft = false) {
+  const key = [dims.w, dims.h, dims.t].map((v) => Math.round(v * 1e4)).join(':') + (soft ? ':soft' : '')
   let entry = shelfHardcovers.get(key)
   if (!entry) {
-    entry = { geometry: shelfHardcover(dims), users: 0 }
+    entry = { geometry: shelfHardcover(dims, soft), users: 0 }
     shelfHardcovers.set(key, entry)
   }
   entry.users++
@@ -611,6 +917,36 @@ function damp3(v: THREE.Vector3, x: number, y: number, z: number, lambda: number
 export const RAINBOW = ['#e5484d', '#f2843a', '#f5c842', '#4fb365', '#3d8fe0', '#5b5bd6', '#a35bd0']
 
 /** a book she is reading or has paused carries a paper clip on its page */
+/** How high above its place a newly added book starts its drop (BOOKS B). */
+export const DROP_HEIGHT = 0.5
+
+let oldBookmark: { geometry: THREE.BoxGeometry; material: THREE.MeshStandardMaterial } | null = null
+/**
+ * The old bookmark of a book she didn't finish (BOOKS B): a faded paper strip sticking out of the
+ * top of the pages where she stopped. One geometry and material shared by every such book, never
+ * disposed; one draw per book.
+ */
+function OldBookmark({ dims, progress }: { dims: BookDims; progress: number }) {
+  oldBookmark ??= {
+    geometry: new THREE.BoxGeometry(0.02, 0.07, 0.0007),
+    material: new THREE.MeshStandardMaterial({ color: '#c98f7a', roughness: 0.95, side: THREE.DoubleSide }),
+  }
+  // local frame: front cover at +z; page 1 just behind it, the last page just before the back
+  const span = Math.max(0, dims.t / 2 - 0.003)
+  const z = THREE.MathUtils.lerp(span, -span, THREE.MathUtils.clamp(progress, 0.05, 0.95))
+  return (
+    <mesh
+      geometry={oldBookmark.geometry}
+      material={oldBookmark.material}
+      // near the spine, so it shows above the row; the part sticking out bent round towards her (seen
+      // edge-on between the pages it would be a hairline), and a little crooked, as an old bookmark is
+      position={[-dims.w / 2 + 0.03, dims.h / 2 - 0.005, z]}
+      rotation={[0, 1.05, 0.1]}
+      raycast={() => null}
+    />
+  )
+}
+
 export const hasClip = (book: Book) => book.status === 'reading' || book.status === 'paused'
 
 const CLIP = {
@@ -664,10 +1000,16 @@ function Bookmark({
   dims,
   progress,
   color,
+  flight,
+  checkout,
 }: {
   dims: BookDims
   progress: number
   color: string
+  /** the darts look (D-0119): a small flight in her flights instead of the paperclip */
+  flight?: Flight
+  /** darts (T-0150 Design §7): the checkout for the pages left, on a small plum tag */
+  checkout?: string | null
 }) {
   const group = useRef<THREE.Group>(null)
   const geometry = useMemo(paperclipGeometry, [])
@@ -694,8 +1036,47 @@ function Bookmark({
 
   return (
     <group ref={group} position={[0, 0, targetZ]}>
-      <mesh castShadow geometry={geometry} material={material} position={[x, y, 0]} />
+      {flight ? (
+        <FlightBookmark x={x} y={dims.h / 2 + 0.008} z={0} flight={flight} />
+      ) : (
+        <mesh castShadow geometry={geometry} material={material} position={[x, y, 0]} />
+      )}
+      {checkout && <CheckoutTag text={checkout} x={x} y={dims.h / 2 + CLIP.out} />}
     </group>
+  )
+}
+
+/**
+ * The checkout tag (T-0150 Design §7): plum with cream text, hanging beside the clip just below its
+ * top, facing the front cover like the zoomed book does, so it stays in the zoomed view (the
+ * framing keeps room for the clip, CLIP_OUT) and reads like the cover's author line on a phone.
+ */
+const TAG = { w: 0.085, h: 0.028 }
+function CheckoutTag({ text, x, y }: { text: string; x: number; y: number }) {
+  const material = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 608
+    c.height = 200
+    const ctx = c.getContext('2d')!
+    ctx.fillStyle = '#3a2346'
+    ctx.beginPath()
+    ctx.roundRect(4, 4, 600, 192, 34)
+    ctx.fill()
+    ctx.fillStyle = '#f4ead9'
+    ctx.font = '700 112px system-ui, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(text, 304, 106, 568)
+    return new THREE.MeshBasicMaterial({ map: toTexture(c), transparent: true, side: THREE.DoubleSide })
+  }, [text])
+  useEffect(() => () => {
+    material.map?.dispose()
+    material.dispose()
+  }, [material])
+  return (
+    <mesh material={material} position={[x + CLIP.width / 2 + 0.003 + TAG.w / 2, y - 0.003 - TAG.h / 2, 0.0005]}>
+      <planeGeometry args={[TAG.w, TAG.h]} />
+    </mesh>
   )
 }
 
@@ -729,9 +1110,11 @@ export function getMedalMaterials(count: number) {
   return mats
 }
 
-function Medal({ dims, count, rim = true }: { dims: BookDims; count: number; rim?: boolean }) {
+function Medal({ dims, count, rim = true, darts = false }: { dims: BookDims; count: number; rim?: boolean; darts?: boolean }) {
   const { r, fromBottom } = medalLayout(dims)
-  const mats = getMedalMaterials(count)
+  const metal = getMedalMaterials(count)
+  // the darts look (D-0119): a tiny dartboard, outer ring once, inner ring twice, bullseye 3+
+  const mats = darts ? { rim: metal.rim, face: dartsMedalMaterial(count) } : metal
   return (
     // spine is the -x face; the disc faces outwards along -x
     <group position={[-dims.w / 2, -dims.h / 2 + fromBottom, 0]}>

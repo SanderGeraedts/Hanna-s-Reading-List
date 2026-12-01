@@ -26,7 +26,8 @@ export function remoteCoverUrl(url: string) {
   return `/api/remote-cover?url=${encodeURIComponent(url)}`
 }
 
-const PALETTE = ['#7a2e2e', '#2e4a7a', '#2f5d46', '#6b4c8a', '#8a5a2b', '#3d3d3d', '#a0522d', '#1f5f6b']
+/** The spine colours a book without a cover gets. */
+export const PALETTE = ['#7a2e2e', '#2e4a7a', '#2f5d46', '#6b4c8a', '#8a5a2b', '#3d3d3d', '#a0522d', '#1f5f6b']
 
 /** Stable fallback colour for books without a cover. */
 export function colorFromString(s: string) {
@@ -44,6 +45,14 @@ export interface PixelAnalysis {
   color: string
   /** 1–6 swatches for the Spine colour row (T-0019): `color` first, then the cover's main colours */
   palette: string[]
+  /**
+   * the cover's MAIN colour (BOOKS A, Hanna 29 November: "the main colour, not an average"): the
+   * heaviest of the cover's colour groups, darkened to 0.82 like the rest. New books and her own
+   * "redo colours" use it for the spine.
+   */
+  main?: string
+  /** the cover's second colour, for the two-tone band on the spine; none when the cover has only one */
+  accent?: string
 }
 
 export interface CoverAnalysis extends PixelAnalysis {
@@ -56,6 +65,8 @@ const MAX_SWATCHES = 6
 const CLUSTERS = 10
 const ROUNDS = 8
 const DARKEN = 0.82
+/** The two-tone band's colour must stand clearly apart from the main colour (RGB distance). */
+export const ACCENT_DISTANCE = 60
 
 function hexDistance(a: string, b: string) {
   const pa = parseInt(a.slice(1), 16)
@@ -97,7 +108,7 @@ export function analyzePixels(data: Uint8ClampedArray | ArrayLike<number>): Pixe
     px.push([pr, pg, pb])
     ws.push(w)
   }
-  if (wsum === 0) return { color: '#000000', palette: ['#000000'] }
+  if (wsum === 0) return { color: '#000000', palette: ['#000000'], main: '#000000' }
   // darken slightly – spines read better a bit deeper than the cover average
   const k = DARKEN / wsum
   const color = toHex(r * k, g * k, b * k)
@@ -148,14 +159,14 @@ export function analyzePixels(data: Uint8ClampedArray | ArrayLike<number>): Pixe
   }
 
   const palette = [color]
-  centres
-    .map((c, i) => ({ hex: toHex(c[0] * DARKEN, c[1] * DARKEN, c[2] * DARKEN), w: weights[i] }))
-    .sort((a, b) => b.w - a.w)
-    .forEach(({ hex }) => {
+  const ranked = centres.map((c, i) => ({ hex: toHex(c[0] * DARKEN, c[1] * DARKEN, c[2] * DARKEN), w: weights[i] })).sort((a, b) => b.w - a.w)
+  const main = ranked[0]?.hex ?? color
+  const accent = ranked.find(({ hex }) => hexDistance(hex, main) >= ACCENT_DISTANCE)?.hex
+  ranked.forEach(({ hex }) => {
       if (palette.length >= MAX_SWATCHES) return
       if (palette.every((p) => hexDistance(p, hex) >= MIN_SWATCH_DISTANCE)) palette.push(hex)
     })
-  return { color, palette }
+  return { color, palette, main, ...(accent && { accent }) }
 }
 
 /**
@@ -165,10 +176,18 @@ export function analyzePixels(data: Uint8ClampedArray | ArrayLike<number>): Pixe
  */
 export function automaticColour(
   book: { coverUrl?: string; title: string },
-  analysis: { color: string } | null | undefined,
+  analysis: { color: string; main?: string } | null | undefined,
 ): string | null {
   if (!book.coverUrl) return colorFromString(book.title)
-  return analysis ? analysis.color : null
+  return analysis ? (analysis.main ?? analysis.color) : null
+}
+
+/**
+ * The spine colours a cover gives (BOOKS A): its main colour, and its second colour for the
+ * two-tone band. Only for a new book, a cover she picks, or her own "redo colours" (D-0027).
+ */
+export function spineFromCover(analysis: { color: string; main?: string; accent?: string }): { color: string; accent?: string } {
+  return { color: analysis.main ?? analysis.color, ...(analysis.accent && { accent: analysis.accent }) }
 }
 
 export function sameColour(a: string | undefined, b: string | undefined) {

@@ -1,5 +1,6 @@
 import type { Book } from './library'
 import { localDay, timesRead } from './library'
+import { pagesFromMinutes } from './listening'
 import { MAP_COUNTRY_SET } from './mapCountries'
 import { byBooks, worldMap } from './places'
 import { breakdown, records } from './insights'
@@ -16,7 +17,7 @@ import { cleanRating } from './ratings'
  * Nothing here draws or saves anything: it turns the shelf into slides.
  */
 
-export type SlideKind = 'open' | 'number' | 'book' | 'name' | 'map' | 'summary'
+export type SlideKind = 'open' | 'number' | 'book' | 'name' | 'map' | 'darts' | 'summary'
 
 export interface StorySlide {
   /** stable, so a test and a screenshot can name a slide */
@@ -34,6 +35,8 @@ export interface StorySlide {
   stars?: number
   /** the places on the map slide, most books first */
   places?: string[]
+  /** the darts page's rows (T-0152): "Legs won", "23" */
+  rows?: Array<[string, string]>
 }
 
 export interface YearStory {
@@ -87,7 +90,16 @@ function newAuthors(books: Book[], year: number, list: Book[]): number {
   return fresh.size
 }
 
-export function yearStory(books: Book[], year: number, today = localDay()): YearStory {
+/**
+ * `darts`: the year in darts (T-0152), a page after the reading pages when the kick-off was in or
+ * before that year (worked out by `yearInDarts` in `darts/season.ts`).
+ */
+export function yearStory(
+  books: Book[],
+  year: number,
+  today = localDay(),
+  darts?: { rows: Array<[string, string]> } | null,
+): YearStory {
   const period = { kind: 'year', year } as const
   const stats = periodStats(books, period)
   const list = stats.list
@@ -197,8 +209,10 @@ export function yearStory(books: Book[], year: number, today = localDay()): Year
   }
   const hours = Math.round(stats.minutes / 60)
   if (hours > 0) {
-    slides.push({ id: 'hours', kind: 'number', title: 'Hours listened', value: number(hours), label: 'hours listened' })
-    facts.push(['Hours listened', number(hours)])
+    // audiobooks as pages (Hanna, 29 November): the estimate first, the hours next to it
+    const listened = `~${number(pagesFromMinutes(stats.minutes))}`
+    slides.push({ id: 'hours', kind: 'number', title: 'Listened', value: listened, label: `pages listened (${number(hours)} h)` })
+    facts.push(['Listened', `${listened} pages (${number(hours)} h)`])
   }
 
   // authors new to her
@@ -229,6 +243,7 @@ export function yearStory(books: Book[], year: number, today = localDay()): Year
     facts.push(['Countries', number(map.countries.size)])
   }
 
+  if (darts?.rows.length) slides.push({ id: 'darts', kind: 'darts', title: 'Darts', rows: darts.rows })
   slides.push({ id: 'summary', kind: 'summary', title: `${year} in books`, label: closing })
   return { year, current, empty: false, slides, facts, closing, books: list }
 }

@@ -7,6 +7,7 @@ import { seriesGroups } from './series'
 import { NOT_SIGNED_IN } from './signedOut'
 import { languageName } from './languages'
 import { isSortKey, type SortKey } from './sortKeys'
+import { dartsGroupFor } from './darts/arrange'
 import { mergeBooks } from './merge'
 
 /** 'dnf': did not finish (#187), a book she put aside; it keeps its progress */
@@ -63,6 +64,18 @@ export interface Book {
   edges?: PageEdges
   /** Dominant colour used for the spine and back cover */
   color: string
+  /**
+   * the cover's second colour, a thin band on the spine (two-tone spines, BOOKS A);
+   * set only together with `color` by her own action or a new book (D-0027), left out
+   * for books from before it: those spines simply have no band
+   */
+  accent?: string
+  /**
+   * the spine colour the Rainbow badge counts for this finished book: its colour when "Redo colours
+   * from covers" recoloured it after she had finished it, so recolouring never earns (or loses) the
+   * badge by itself (BOOKS A); left out = the badge counts `color`, as it always did
+   */
+  badgeColor?: string
   status: ReadingStatus
   /** reading progress, 0..1 – shown as a bookmark while the book is being read */
   progress?: number
@@ -132,6 +145,8 @@ export interface Book {
   characters?: BookCharacter[]
   /** how this book stands on the shelf; left out = standing (D-0044); see pose.ts */
   pose?: 'faceout' | 'flat'
+  /** a signed copy (BOOKS A): a small gold "Signed" sticker on its front cover; left out = not signed (D-0002) */
+  signed?: boolean
   /** lent to a friend: to whom, and since when (yyyy-mm-dd) */
   lent?: { to: string; since?: string }
   /** book bingo cards this book filled (#119), kept so a full card stays full; see bingo.ts */
@@ -162,7 +177,10 @@ export type BookFormat =
   | 'hardcover'
   | 'ebook'
   | 'audiobook'
+  /** Storytel to listen to: listening time, a CD case (what 'storytel' always meant) */
   | 'storytel'
+  /** an e-book on Storytel (Hanna, 30 November): pages, the fabric e-reader */
+  | 'storytel-read'
   | 'library'
   | 'borrowed'
   | 'other'
@@ -172,7 +190,8 @@ export const FORMAT_LABELS: Record<BookFormat, string> = {
   hardcover: 'Hardcover',
   ebook: 'E-book',
   audiobook: 'Audiobook',
-  storytel: 'Storytel',
+  storytel: 'Storytel 🎧 listen',
+  'storytel-read': 'Storytel 📖 read',
   library: 'From the library',
   borrowed: 'Borrowed',
   other: 'Other',
@@ -227,6 +246,7 @@ export const SORT_LABELS: Record<SortKey, string> = {
   status: 'Reading status',
   rating: 'Rating',
   spice: 'Spice',
+  darts: 'Darts',
 }
 
 export const STATUS_LABELS: Record<ReadingStatus, string> = {
@@ -809,6 +829,9 @@ export function sortBooks(books: Book[], key: SortKey): Book[] {
         (a, b) =>
           (starsOf(b) ?? -1) - (starsOf(a) ?? -1) || collator.compare(sortableTitle(a.title), sortableTitle(b.title)),
       )
+    case 'darts':
+      // Arrange by darts (T-0151): the groups in their order, then by title
+      return copy.sort((a, b) => dartsGroupFor(a.id).index - dartsGroupFor(b.id).index || collator.compare(sortableTitle(a.title), sortableTitle(b.title)))
     case 'spice':
       // spiciest first, then No spice, then not scored; equal spice by rating, then title
       return copy.sort(

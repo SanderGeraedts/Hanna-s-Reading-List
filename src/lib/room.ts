@@ -1,3 +1,5 @@
+import { DEFAULT_VOLUME, clampVolume } from './sounds'
+import type { SoundMix } from './sounds'
 import { DECOR, SHOP_DECOR } from './shelfLayout'
 import type { DecorKind, ShopDecorKind } from './shelfLayout'
 
@@ -55,6 +57,25 @@ export interface Room {
   dayNight: boolean
   plant: boolean
   seasonal: boolean
+  /** the music corner (T-0156, D-0125 §5): a clarinet and an oboe on a stand, and a music stand; on by default */
+  musicCorner: boolean
+  /** calm reading sounds (T-0156, D-0128): off until she turns them on, on this device */
+  calmSounds: boolean
+  soundMix: SoundMix
+  /** 0 to 1, low by default */
+  soundVolume: number
+  /** the shelf nudges (D-0106), each on this device, all on by default */
+  readingGlow: boolean
+  seriesGaps: boolean
+  readingSpot: boolean
+  /** the cosy book room (D-0111), each on this device, all on by default */
+  weatherWindow: boolean
+  /** the town whose weather the window shows, typed once on this device; never the phone's location */
+  weatherTown?: WeatherTown
+  mug: boolean
+  mugColour: MugColour
+  frames: boolean
+  fireplace: boolean
   /**
    * Night mode for the pages (D-0085): `auto` follows **the phone's own dark setting**,
    * so the app matches everything else on it, and the other two hold it. Kept on this
@@ -89,9 +110,59 @@ export const ROOM_EXTRAS: Array<{ key: RoomExtra; label: string }> = [
   { key: 'dayNight', label: 'Day & night' },
   { key: 'plant', label: 'Growing plant' },
   { key: 'seasonal', label: 'Seasonal decorations' },
+  { key: 'musicCorner', label: 'Music corner' },
+  // the cosy book room (D-0111 §1)
+  { key: 'weatherWindow', label: 'Weather window' },
+  { key: 'mug', label: 'Mug' },
+  { key: 'frames', label: 'Framed favourites' },
+  { key: 'fireplace', label: 'Fireplace' },
 ]
 
-export type RoomExtra = 'readingCorner' | 'dayNight' | 'plant' | 'seasonal'
+export type RoomExtra = 'readingCorner' | 'dayNight' | 'plant' | 'seasonal' | 'musicCorner' | 'weatherWindow' | 'mug' | 'frames' | 'fireplace'
+
+/** A town she picked for the weather window (D-0111 §2): only a name and a place, nothing else. */
+export interface WeatherTown {
+  name: string
+  country?: string
+  lat: number
+  lon: number
+}
+
+/** The mug's pastels (T-0144 Design), lilac first. */
+export type MugColour = 'lilac' | 'pink' | 'mint' | 'sky' | 'peach' | 'cream'
+
+export const MUG_COLOURS: Record<MugColour, { label: string; hex: string }> = {
+  lilac: { label: 'Lilac', hex: '#c9b1ea' },
+  pink: { label: 'Pink', hex: '#f6c1d1' },
+  mint: { label: 'Mint', hex: '#bfe8d4' },
+  sky: { label: 'Sky', hex: '#bcd9f2' },
+  peach: { label: 'Peach', hex: '#ffd3b0' },
+  cream: { label: 'Cream', hex: '#f5ecd9' },
+}
+
+/** A saved town made safe: a name and a real latitude and longitude, or none. */
+export function cleanTown(raw: unknown): WeatherTown | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const t = raw as Record<string, unknown>
+  const name = typeof t.name === 'string' ? t.name.trim().slice(0, 100) : ''
+  const lat = typeof t.lat === 'number' && Number.isFinite(t.lat) && Math.abs(t.lat) <= 90 ? t.lat : null
+  const lon = typeof t.lon === 'number' && Number.isFinite(t.lon) && Math.abs(t.lon) <= 180 ? t.lon : null
+  if (!name || lat === null || lon === null) return undefined
+  const country = typeof t.country === 'string' && t.country.trim() ? t.country.trim().slice(0, 100) : undefined
+  return { name, ...(country && { country }), lat, lon }
+}
+
+/**
+ * The shelf nudges, in the order they stand under *Shelf nudges* in the 🎨 panel (D-0106 §2).
+ * Their own group: a later *Looks* group goes beside it, not into it.
+ */
+export const SHELF_NUDGES: Array<{ key: ShelfNudge; label: string }> = [
+  { key: 'readingGlow', label: "Glow on books I'm reading" },
+  { key: 'seriesGaps', label: 'See-through series gaps' },
+  { key: 'readingSpot', label: 'Now-reading stack' },
+]
+
+export type ShelfNudge = 'readingGlow' | 'seriesGaps' | 'readingSpot'
 
 export const DEFAULT_ROOM: Room = {
   wood: 'walnut',
@@ -103,6 +174,19 @@ export const DEFAULT_ROOM: Room = {
   dayNight: true,
   plant: true,
   seasonal: true,
+  musicCorner: true,
+  calmSounds: false,
+  soundMix: 'both',
+  soundVolume: DEFAULT_VOLUME,
+  readingGlow: true,
+  seriesGaps: true,
+  readingSpot: true,
+  // the cosy book room (D-0111): all on, the window showing day and night until she types a town
+  weatherWindow: true,
+  mug: true,
+  mugColour: 'lilac',
+  frames: true,
+  fireplace: true,
   // follows the phone by default: she reads in bed, and the pages were bright whatever the hour
   night: 'auto',
 }
@@ -133,6 +217,7 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
   const prepend: Room['decor'] = []
   for (const d of SHOP_DECOR) if (owned.includes(d.kind) && !seen.has(d.kind)) prepend.push({ kind: d.kind, on: true })
   decor.unshift(...prepend)
+  const town = cleanTown(r.weatherTown)
   return {
     wood: isKey(WOODS, r.wood) ? r.wood : DEFAULT_ROOM.wood,
     wallpaper: isKey(WALLPAPERS, r.wallpaper) ? r.wallpaper : DEFAULT_ROOM.wallpaper,
@@ -144,6 +229,22 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
     dayNight: r.dayNight !== false,
     plant: r.plant !== false,
     seasonal: r.seasonal !== false,
+    musicCorner: r.musicCorner !== false,
+    // calm sounds only with a saved true: off on a fresh device and in every older room (D-0128 §1)
+    calmSounds: r.calmSounds === true,
+    soundMix: r.soundMix === 'woodwinds' || r.soundMix === 'nature' ? r.soundMix : 'both',
+    soundVolume: clampVolume(r.soundVolume),
+    // the shelf nudges by the same rule (D-0106 §1): a room saved before them has all three on
+    readingGlow: r.readingGlow !== false,
+    seriesGaps: r.seriesGaps !== false,
+    readingSpot: r.readingSpot !== false,
+    // the cosy book room (D-0111 §1): the same rule, and no town until she types one
+    weatherWindow: r.weatherWindow !== false,
+    ...(town && { weatherTown: town }),
+    mug: r.mug !== false,
+    mugColour: typeof r.mugColour === 'string' && Object.hasOwn(MUG_COLOURS, r.mugColour) ? (r.mugColour as MugColour) : DEFAULT_ROOM.mugColour,
+    frames: r.frames !== false,
+    fireplace: r.fireplace !== false,
     // a room saved before night mode existed follows the clock, like a new one (D-0085)
     night: r.night === 'on' || r.night === 'off' ? r.night : 'auto',
   }
@@ -151,6 +252,17 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
 
 /** The decorations to put on the shelves, in order. */
 export const shownDecor = (room: Room): DecorKind[] => room.decor.filter((d) => d.on).map((d) => d.kind)
+
+/**
+ * The decorations the shelf draws: the ones she shows, except the old *Mug of tea* while the cosy
+ * room's own mug is on, so there is one mug (T-0144 review). Her choice for it is kept, nothing is
+ * deleted: turning *Mug* off brings it back.
+ */
+export const drawnDecor = (room: Room): DecorKind[] => shownDecor(room).filter((k) => !(k === 'mug' && room.mug))
+
+/** A decoration's line in 🎨: the old mug says it is hidden while the cosy mug is on. */
+export const decorLabel = (room: Room, kind: DecorKind): string =>
+  kind === 'mug' && room.mug ? `${DECOR_NAMES.mug} (hidden while Mug is on)` : DECOR_NAMES[kind]
 
 export function toggleDecor(room: Room, kind: DecorKind): Room {
   return { ...room, decor: room.decor.map((d) => (d.kind === kind ? { ...d, on: !d.on } : d)) }
