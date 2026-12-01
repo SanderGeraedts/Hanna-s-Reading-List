@@ -283,7 +283,8 @@ export function treatWhat(t: Treat, books: readonly Book[], challenges: readonly
       return `Finish ${books.find((b) => b.id === t.value)?.title ?? 'a book'}`
     case 'challenge': {
       const c = challenges.find((x) => !isExtras(x) && x.id === t.value)
-      return c ? `Finish ${c.name}` : 'A challenge'
+      // a removed challenge: its name as she made the treat (1 Dec 2026), else plainly that it is gone
+      return c ? `Finish ${c.name}` : t.label ? `Finish ${t.label} (removed)` : 'A challenge you removed'
     }
     case 'goal':
       return `Reach your ${t.value} goal`

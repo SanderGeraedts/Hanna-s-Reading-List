@@ -68,6 +68,8 @@ export interface Room {
   readingGlow: boolean
   seriesGaps: boolean
   readingSpot: boolean
+  /** souvenirs tucked in books (souvenirs.ts): postcards, map scraps, pressed flowers, receipts; on by default */
+  souvenirs: boolean
   /** the cosy book room (D-0111), each on this device, all on by default */
   weatherWindow: boolean
   /** the town whose weather the window shows, typed once on this device; never the phone's location */
@@ -160,9 +162,10 @@ export const SHELF_NUDGES: Array<{ key: ShelfNudge; label: string }> = [
   { key: 'readingGlow', label: "Glow on books I'm reading" },
   { key: 'seriesGaps', label: 'See-through series gaps' },
   { key: 'readingSpot', label: 'Now-reading stack' },
+  { key: 'souvenirs', label: 'Souvenirs in books' },
 ]
 
-export type ShelfNudge = 'readingGlow' | 'seriesGaps' | 'readingSpot'
+export type ShelfNudge = 'readingGlow' | 'seriesGaps' | 'readingSpot' | 'souvenirs'
 
 export const DEFAULT_ROOM: Room = {
   wood: 'walnut',
@@ -181,6 +184,7 @@ export const DEFAULT_ROOM: Room = {
   readingGlow: true,
   seriesGaps: true,
   readingSpot: true,
+  souvenirs: true,
   // the cosy book room (D-0111): all on, the window showing day and night until she types a town
   weatherWindow: true,
   mug: true,
@@ -236,6 +240,7 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
     soundVolume: clampVolume(r.soundVolume),
     // the shelf nudges by the same rule (D-0106 §1): a room saved before them has all three on
     readingGlow: r.readingGlow !== false,
+    souvenirs: r.souvenirs !== false,
     seriesGaps: r.seriesGaps !== false,
     readingSpot: r.readingSpot !== false,
     // the cosy book room (D-0111 §1): the same rule, and no town until she types one

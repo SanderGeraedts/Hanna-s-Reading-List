@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
 import {
+  BOX_SET,
   CD_CASE,
   EREADER,
   bookFinish,
   bookKind,
   cdCaseDims,
+  cdLook,
+  isBoxSet,
   cdCount,
   coverRoughness,
   hasFoil,
@@ -126,14 +129,30 @@ describe('CD cases and e-readers on the shelf', () => {
   it('a longer listen is a thicker case, like a multi-CD set, within limits', () => {
     expect(cdCount(undefined)).toBe(1)
     expect(cdCount(620)).toBe(9)
-    expect(cdCaseDims(60).t).toBe(CD_CASE.single)
-    expect(cdCaseDims(620).t).toBeGreaterThan(cdCaseDims(300).t)
-    expect(cdCaseDims(100_000).t).toBe(CD_CASE.max)
+    expect(cdCaseDims(undefined).t).toBe(CD_CASE.single)
+    // even a short listen grows a bit, and every hour clearly more
+    expect(cdCaseDims(60).t).toBeGreaterThan(CD_CASE.single)
+    expect(cdCaseDims(300).t - cdCaseDims(240).t).toBeGreaterThan(0.004)
+    expect(cdCaseDims(600).t).toBeCloseTo(CD_CASE.max)
+    expect(cdCaseDims(600).h).toBe(CD_CASE.h)
+  })
+  it('over 10 hours a box set that grows fast, within limits, still shorter than the books', () => {
+    expect(isBoxSet(600)).toBe(false)
+    expect(isBoxSet(601)).toBe(true)
+    const box = cdCaseDims(660)
+    expect(box.h).toBe(BOX_SET.h)
+    expect(box.t).toBeGreaterThan(CD_CASE.max)
+    expect(cdCaseDims(900).t - cdCaseDims(840).t).toBeCloseTo(BOX_SET.perHour)
+    expect(cdCaseDims(100_000).t).toBe(BOX_SET.max)
+    expect(BOX_SET.h).toBeLessThan(0.24)
+    expect(cdLook(book({ formats: ['storytel'], minutes: 620 }))).toBe('boxset')
+    expect(cdLook(book({ formats: ['storytel'], minutes: 300 }))).toBe('case')
   })
   it('the shelf gives them their own sizes', () => {
-    const cd = bookDims(book({ formats: ['storytel'], minutes: 620 }))
+    const cd = bookDims(book({ formats: ['storytel'], minutes: 420 }))
     expect(cd.w).toBe(CD_CASE.w)
     expect(cd.h).toBe(CD_CASE.h)
+    expect(bookDims(book({ formats: ['storytel'], minutes: 720 })).h).toBe(BOX_SET.h)
     expect(bookDims(book({ formats: ['ebook'] }))).toEqual(EREADER)
   })
 })

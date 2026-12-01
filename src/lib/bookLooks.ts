@@ -1,6 +1,6 @@
 import type { Book } from './library'
 import { formatsOf, PHYSICAL_FORMATS, timesRead } from './library'
-import { AUDIO_FORMATS, EBOOK_FORMATS } from './listening'
+import { AUDIO_FORMATS, EBOOK_FORMATS, thicknessPages } from './listening'
 
 /**
  * How a book looks on the shelf (BOOKS A, Hanna's choices of 29 November 2026,
@@ -54,19 +54,20 @@ export function bookFinish(book: Book): Finish {
 }
 
 /** How shiny each finish is (a three.js roughness: low is glossy). */
-export const FINISH_ROUGHNESS: Record<Finish | 'cd' | 'fabric', number> = {
+export const FINISH_ROUGHNESS: Record<Finish | 'cd' | 'cardboard' | 'fabric', number> = {
   gloss: 0.32,
   jacket: 0.38,
   leather: 0.6,
   library: 0.16,
-  cd: 0.14,
+  cd: 0.08,
+  cardboard: 0.85,
   fabric: 0.95,
 }
 
 /** The roughness of a book's spine and cover. */
 export function coverRoughness(book: Book): number {
   const kind = bookKind(book)
-  if (kind === 'cd') return FINISH_ROUGHNESS.cd
+  if (kind === 'cd') return cdLook(book) === 'boxset' ? FINISH_ROUGHNESS.cardboard : FINISH_ROUGHNESS.cd
   if (kind === 'ereader') return FINISH_ROUGHNESS.fabric
   return FINISH_ROUGHNESS[bookFinish(book)]
 }
@@ -130,19 +131,42 @@ export function hasFoil(book: Pick<Book, 'genres'>): boolean {
   return !!book.genres?.some((g) => /fantas|romance|romantasy/i.test(g))
 }
 
-/** World units (1 ≈ 1 m, books about 1.5× real size): a jewel case, near square. */
-export const CD_CASE = { w: 0.205, h: 0.195, single: 0.016, max: 0.09 }
+/**
+ * World units (1 ≈ 1 m, books about 1.5× real size): a clear plastic jewel case, near square and a
+ * bit shorter than the books. `single` is one CD's case, `max` the fattest case (10 hours).
+ */
+export const CD_CASE = { w: 0.205, h: 0.195, single: 0.016, max: 0.066 }
+
+/**
+ * Over 10 hours of listening, a cardboard box-set sleeve instead (Hanna, 1 Dec): a little bigger
+ * than a case, still shorter than the books, and growing fast with every hour over 10.
+ */
+export const BOX_SET = { w: 0.215, h: 0.205, from: 600, min: 0.074, perHour: 0.008, max: 0.14 }
 
 /** Roughly one CD per 75 minutes of listening, at least one. */
 export const cdCount = (minutes: number | undefined) => Math.max(1, Math.ceil((minutes && minutes > 0 ? minutes : 0) / 75))
 
+/** A listen of more than 10 hours: a box set. */
+export const isBoxSet = (minutes: number | undefined) => typeof minutes === 'number' && minutes > BOX_SET.from
+
+/** What an audiobook stands on the shelf in: a clear CD case, or a box set for a long listen. */
+export type CdLook = 'case' | 'boxset'
+
+export function cdLook(book: Book): CdLook {
+  return isBoxSet(thicknessPages(book)) ? 'boxset' : 'case'
+}
+
 /**
- * A CD case's size: thicker for a longer listen, like a multi-CD set: it
- * grows clearly with every CD of listening (Hanna, 1 Dec: "fatter, faster").
+ * A CD case's size: up to 10 hours a clear case that gets clearly fatter with every hour (even a
+ * short listen grows a bit); over 10 hours a box set that grows fast with the hours (Hanna, 1 Dec).
  */
 export function cdCaseDims(minutes: number | undefined) {
-  const n = cdCount(minutes)
-  const t = Math.min(CD_CASE.max, CD_CASE.single + (n - 1) * 0.006)
+  const m = minutes && minutes > 0 ? minutes : 0
+  if (isBoxSet(m)) {
+    const t = Math.min(BOX_SET.max, BOX_SET.min + ((m - BOX_SET.from) / 60) * BOX_SET.perHour)
+    return { w: BOX_SET.w, h: BOX_SET.h, t }
+  }
+  const t = CD_CASE.single + (Math.min(m, BOX_SET.from) / BOX_SET.from) * (CD_CASE.max - CD_CASE.single)
   return { w: CD_CASE.w, h: CD_CASE.h, t }
 }
 

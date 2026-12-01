@@ -15,9 +15,10 @@ import { StarRating } from './StarRating'
 import { usePractice } from './PracticeContext'
 import { comboDays, yearMusic } from '#/lib/garden/music'
 import { ConcertSlide, ProgrammeSlide } from './music/ConcertSlides'
+import { YearPosterSlide } from './YearPoster'
 
 /** The year's concert and its programme (T-0156 Design B4, B5), before the closing slide. */
-type Slide = StorySlide | (Omit<StorySlide, 'id' | 'kind'> & { id: 'concert' | 'programme'; kind: 'concert' | 'programme' })
+type Slide = StorySlide | (Omit<StorySlide, 'id' | 'kind'> & { id: 'concert' | 'programme' | 'poster'; kind: 'concert' | 'programme' | 'poster' })
 
 /**
  * The year wrap-up story (T-0081, D-0061): her year full screen, one fact per
@@ -58,7 +59,9 @@ export function YearStory({
         { id: 'programme', kind: 'programme', title: 'Concert programme' },
       ]
     : []
-  const slides: Slide[] = [...base.slides.slice(0, -1), ...concert, ...base.slides.slice(-1)]
+  // the year poster (1 Dec 2026): the very last slide, shared or saved as a picture
+  const poster: Slide[] = base.empty ? [] : [{ id: 'poster', kind: 'poster', title: `Your ${year} poster` }]
+  const slides: Slide[] = [...base.slides.slice(0, -1), ...concert, ...base.slides.slice(-1), ...poster]
   const story = { ...base, slides }
   const [at, setAt] = useState(0)
   const slide: Slide = story.slides[Math.min(at, story.slides.length - 1)]
@@ -136,7 +139,9 @@ export function YearStory({
 
         <div className="story-slide" aria-live="polite">
           <h2 className={slide.kind === 'darts' ? 'story-heading big' : 'story-heading'}>{slide.title}</h2>
-          {slide.kind === 'concert' ? (
+          {slide.kind === 'poster' ? (
+            <YearPosterSlide books={books} year={year} />
+          ) : slide.kind === 'concert' ? (
             <ConcertSlide music={music} />
           ) : slide.kind === 'programme' ? (
             <ProgrammeSlide year={year} music={music} />
@@ -204,9 +209,10 @@ export function YearStory({
           <button type="button" className="btn small" disabled={at === 0} onClick={back}>
             ‹ Back
           </button>
+          {/* the summary keeps its own share picture; the poster after it has Share and Save picture */}
+          {slide.kind === 'summary' && !story.empty && <ShareButton spec={share} label={`your ${year} in books`} />}
           {last ? (
             <>
-              {!story.empty && <ShareButton spec={share} label={`your ${year} in books`} />}
               <button type="button" className="btn primary small" onClick={onClose}>
                 Close
               </button>

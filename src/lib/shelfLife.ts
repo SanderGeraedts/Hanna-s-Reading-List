@@ -22,6 +22,9 @@ export const SLIM_CD = { w: 0.205, h: 0.195, t: 0.016, lean: 0.14 }
 /** A gap pile: 2–4 books, and a hand's width clear of the shelf above (never touching it). */
 export const PILE = { min: 2, max: 4, clear: 0.03 }
 
+/** About every other row with a CD case or box set has one leaning on its neighbour, room allowing (Hanna, 1 Dec). */
+export const CD_LEAN_SHARE = 0.5
+
 /** How far a leaning book tips (radians): a gentle 5–7.5°. */
 export const LEAN = { min: 0.09, max: 0.13 }
 

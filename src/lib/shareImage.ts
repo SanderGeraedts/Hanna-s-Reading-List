@@ -97,7 +97,7 @@ export function isLight(color: string): boolean {
   return 0.299 * r + 0.587 * g + 0.114 * b > 150
 }
 
-function loadImage(src: string): Promise<HTMLImageElement | null> {
+export function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
@@ -107,20 +107,20 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   })
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, r: Rect, radius: number) {
+export function roundRect(ctx: CanvasRenderingContext2D, r: Rect, radius: number) {
   ctx.beginPath()
   ctx.roundRect(r.x, r.y, r.w, r.h, radius)
 }
 
 /** Fill a rect with an image, cropped like `object-fit: cover`. */
-function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, r: Rect) {
+export function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, r: Rect) {
   const scale = Math.max(r.w / img.width, r.h / img.height)
   const sw = r.w / scale
   const sh = r.h / scale
   ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, r.x, r.y, r.w, r.h)
 }
 
-function fitText(ctx: CanvasRenderingContext2D, text: string, max: number) {
+export function fitText(ctx: CanvasRenderingContext2D, text: string, max: number) {
   if (ctx.measureText(text).width <= max) return text
   let t = text
   while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1)
@@ -128,7 +128,7 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, max: number) {
 }
 
 /** Up to `max` lines of `text`, the last one cut short with … if it doesn't fit. */
-function wrapText(ctx: CanvasRenderingContext2D, text: string, width: number, max: number) {
+export function wrapText(ctx: CanvasRenderingContext2D, text: string, width: number, max: number) {
   const lines: string[] = []
   let line = ''
   for (const word of text.split(/\s+/)) {
@@ -271,12 +271,16 @@ export const shareFileName = (title: string) =>
 
 /** Draw the picture and share it, or download it where sharing files isn't possible. */
 export async function shareChallenge(spec: ShareSpec): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const blob = await renderShareImage(spec)
-  const name = shareFileName(spec.title)
+  return shareBlob(await renderShareImage(spec), spec.title, spec.subtitle)
+}
+
+/** Share a drawn picture with the phone's own share menu, or download it where that isn't possible (or `save`). */
+export async function shareBlob(blob: Blob, title: string, text: string, save = false): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const name = shareFileName(title)
   const file = new File([blob], name, { type: 'image/png' })
-  if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+  if (!save && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: spec.title, text: spec.subtitle })
+      await navigator.share({ files: [file], title, text })
       return 'shared'
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled'

@@ -361,7 +361,7 @@ describe('the twelve new badges (T-0043)', () => {
     })
   const logged = (list: string[]) => book('log', { status: 'reading', pages: 300, readingLog: Object.fromEntries(list.map((d) => [d, 0.01])) })
 
-  it('are all there with their ids, icons and names; 82 in all, 17 secret (with the four celebration badges)', () => {
+  it('are all there with their ids, icons and names; 85 in all (with the three Tidy shelf levels), 17 secret (with the four celebration badges)', () => {
     const all = badges([read('a', '2026-01-02')], '2026-11-20')
     const table: Array<[string, string, string]> = [
       ['streak-365', '🌞', '365-day streak'],
@@ -378,7 +378,7 @@ describe('the twelve new badges (T-0043)', () => {
       ['birthday', '🎂', 'Birthday book'],
     ]
     for (const [id, icon, name] of table) expect(find(all, id), id).toMatchObject({ id, icon, name, earned: false })
-    expect(all).toHaveLength(82)
+    expect(all).toHaveLength(85)
     expect(all.filter((b) => b.secret)).toHaveLength(17)
     const bday = find(all, 'birthday')
     expect(bday).toMatchObject({ secret: true, riddle: 'Turn the last page on the one day a year the candles are all for you.' })

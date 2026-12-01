@@ -51,6 +51,8 @@ interface Props {
   celebrationBatch?: { emoji: string; line: string; onDismiss: () => void }
   /** once a week: the want-to-read book that has waited longest (T-0014), until Not now */
   dustOff?: { book: Book; waited: string; onDismiss: () => void }
+  /** new personal records (1 Dec 2026): a gold line until she says Nice */
+  newRecord?: { lines: string[]; onNice: () => void }
   /** the welcome egg, until she hatches it (T-0029): Hatch goes to the Creatures tab */
   creatureEgg?: { onHatch: () => void }
   /** milestone eggs waiting, oldest first (T-0030): one line, Hatch hatches the oldest in the Creatures tab */
@@ -123,6 +125,7 @@ export function WaitingCard({
   christmasBatch,
   celebrationBatch,
   dustOff,
+  newRecord,
   creatureEgg,
   creatureEggs,
   seriesEgg,
@@ -168,6 +171,7 @@ export function WaitingCard({
         !christmasBatch &&
         !celebrationBatch &&
         !dustOff &&
+        !newRecord &&
         !creatureEgg &&
         !creatureEggs &&
         !seriesEgg &&
@@ -180,6 +184,25 @@ export function WaitingCard({
         !holiday &&
         !wishDone && <p className="muted small-text">Nothing waiting.</p>}
       {dartsWeek}
+      {newRecord && (
+        <ul className="waiting-list new-record">
+          <li>
+            <span className="new-record-medal" aria-hidden>
+              🏅
+            </span>
+            <div className="waiting-info">
+              {newRecord.lines.map((l) => (
+                <p key={l} className="waiting-title">
+                  <strong>New record:</strong> {l}
+                </p>
+              ))}
+            </div>
+            <button type="button" className="btn small" onClick={newRecord.onNice}>
+              Nice!
+            </button>
+          </li>
+        </ul>
+      )}
       {repair && (
         <ul className="waiting-list">
           <li className="repair-row">

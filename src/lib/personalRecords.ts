@@ -1,0 +1,91 @@
+import type { Book } from './library'
+import { MINUTES_PER_PAGE, listenOnly } from './listening'
+import { amountUnit } from './readingLog'
+import { readingStreak } from './insights'
+import { allFinishes } from './stats'
+
+/**
+ * Personal records (Hanna, 29 November 2026): most pages in a day, longest streak, most books in a
+ * month, fastest book and longest book, of all time. Listening counts as pages by the estimate.
+ * A record that goes up gets a small "New record!" moment; what this device last saw is kept on
+ * this device only (newRecords), never synced.
+ */
+
+export interface PersonalRecords {
+  pagesDay?: { day: string; pages: number }
+  streak?: number
+  booksMonth?: { month: string; books: number }
+  /** the quickest from first start to finish, in days (1 = the same day) */
+  fastest?: { book: Book; days: number }
+  longest?: { book: Book; pages: number }
+}
+
+const dayNumber = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86_400_000
+
+/** A book's length in pages, a listen by the estimate. */
+export const bookPages = (b: Book) => (listenOnly(b) && b.minutes ? Math.round(b.minutes / MINUTES_PER_PAGE) : (b.pages ?? (b.minutes ? Math.round(b.minutes / MINUTES_PER_PAGE) : 0)))
+
+export function personalRecords(books: Book[], now = new Date(), kept?: ReadonlySet<string>): PersonalRecords {
+  const out: PersonalRecords = {}
+  // pages per day
+  const perDay = new Map<string, number>()
+  for (const b of books)
+    for (const [day, amount] of Object.entries(b.readingLog ?? {})) {
+      if (!(amount > 0)) continue
+      const unit = amountUnit(b)
+      const p = unit === 'time' ? (amount * b.minutes!) / MINUTES_PER_PAGE : unit === 'pages' ? amount * b.pages! : 0
+      if (p > 0) perDay.set(day, (perDay.get(day) ?? 0) + p)
+    }
+  for (const [day, p] of perDay) {
+    const pages = Math.round(p)
+    if (!out.pagesDay || pages > out.pagesDay.pages || (pages === out.pagesDay.pages && day < out.pagesDay.day)) out.pagesDay = { day, pages }
+  }
+  const best = readingStreak(books, now, kept).best
+  if (best > 0) out.streak = best
+  // books per month
+  const perMonth = new Map<string, Set<string>>()
+  for (const f of allFinishes(books)) if (f.day) perMonth.set(f.day.slice(0, 7), (perMonth.get(f.day.slice(0, 7)) ?? new Set()).add(f.book.id))
+  for (const [month, ids] of perMonth)
+    if (!out.booksMonth || ids.size > out.booksMonth.books || (ids.size === out.booksMonth.books && month < out.booksMonth.month)) out.booksMonth = { month, books: ids.size }
+  // fastest and longest
+  for (const b of books) {
+    const starts = [...(b.started ?? [])].sort()
+    for (const end of b.finished ?? []) {
+      const start = starts.filter((s) => s <= end).at(-1)
+      if (!start) continue
+      const days = Math.round(dayNumber(end) - dayNumber(start)) + 1
+      if (!out.fastest || days < out.fastest.days) out.fastest = { book: b, days }
+    }
+    if ((b.finished?.length ?? 0) > 0 || b.status === 'read') {
+      const pages = bookPages(b)
+      if (pages > 0 && (!out.longest || pages > out.longest.pages)) out.longest = { book: b, pages }
+    }
+  }
+  return out
+}
+
+/** The records as numbers, to spot one that went up. Fastest counts the other way: fewer days is better. */
+export type RecordMarks = Partial<Record<'pagesDay' | 'streak' | 'booksMonth' | 'fastest' | 'longest', number>>
+
+export const marksOf = (r: PersonalRecords): RecordMarks => ({
+  ...(r.pagesDay && { pagesDay: r.pagesDay.pages }),
+  ...(r.streak && { streak: r.streak }),
+  ...(r.booksMonth && { booksMonth: r.booksMonth.books }),
+  ...(r.fastest && { fastest: r.fastest.days }),
+  ...(r.longest && { longest: r.longest.pages }),
+})
+
+/**
+ * The records that went up since `seen` (what this device showed last), as short lines. The first
+ * time (nothing seen yet) none are new: everything she had before is just her records.
+ */
+export function newRecords(r: PersonalRecords, seen: RecordMarks | null): string[] {
+  if (!seen) return []
+  const lines: string[] = []
+  if (r.pagesDay && r.pagesDay.pages > (seen.pagesDay ?? 0)) lines.push(`${r.pagesDay.pages.toLocaleString('en-GB')} pages in one day!`)
+  if (r.streak && r.streak > (seen.streak ?? 0)) lines.push(`${r.streak} days of reading in a row!`)
+  if (r.booksMonth && r.booksMonth.books > (seen.booksMonth ?? 0)) lines.push(`${r.booksMonth.books} books in one month!`)
+  if (r.fastest && seen.fastest !== undefined && r.fastest.days < seen.fastest) lines.push(`${r.fastest.book.title} in ${r.fastest.days === 1 ? 'one day' : `${r.fastest.days} days`}!`)
+  if (r.longest && r.longest.pages > (seen.longest ?? 0)) lines.push(`your longest book yet: ${r.longest.book.title}!`)
+  return lines
+}

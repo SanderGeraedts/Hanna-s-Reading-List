@@ -165,9 +165,9 @@ describe('the room in view on a computer (Hanna, 30 November)', () => {
         }
   })
 
-  it('the tree and the Advent wreath right of the case stay in view, also in a square window', () => {
+  it('the tree and the Advent wreath right of the case stay in view (in a square window they may slide out: the books come first)', () => {
     for (const [caseWidth, caseHeight] of CASES)
-      for (const [w, h] of [...SIZES, [900, 900]] as const)
+      for (const [w, h] of SIZES)
         for (const headerShare of HEADERS)
           for (const stack of STACKS) {
             const { cam } = cameraFor(caseWidth, caseHeight, w, h, headerShare, stack)
@@ -179,6 +179,15 @@ describe('the room in view on a computer (Hanna, 30 November)', () => {
             expect(px(new THREE.Vector3(t.x + TREE_REACH * t.k, 0, t.z), cam, w, h).x, `tree, ${at}`).toBeLessThanOrEqual(w)
             expect(top[0]).toBeCloseTo(caseWidth / 2 + CABINET.x, 5)
           }
+  })
+
+  it('a square window prefers the books: at most 1.3 times further back than the case alone, her basket still in view', () => {
+    for (const [caseWidth, caseHeight] of CASES)
+      for (const headerShare of HEADERS) {
+        const plain = frameCase(caseWidth, caseHeight, 1, false, 1, headerShare)
+        const room = frameCase(caseWidth, caseHeight, 1, false, 1, headerShare, { stack: 0, widthPx: 900, musicCorner: true })
+        expect(room.toCase).toBeLessThanOrEqual(plain.toCase * 1.3 + 1e-9)
+      }
   })
 
   it('the camera moves left only as far as her corner needs, never right', () => {

@@ -153,6 +153,9 @@ describe('her own treats', () => {
     expect(treatEarned(treat('challenge', 'c1'), [book('a'), book('b', { sleepRead: true })], ctx([c]))).toBe(0)
     expect(treatState(treat('challenge', 'c1'), books, ctx([])).ended).toBe(true)
     expect(treatWhat(treat('challenge', 'c1'), books, [c])).toBe('Finish Fantasy year')
+    // removed: the name kept on the treat, or plainly that it is gone (1 Dec 2026)
+    expect(treatWhat({ ...treat('challenge', 'c1'), label: 'Fantasy year' }, books, [])).toBe('Finish Fantasy year (removed)')
+    expect(treatWhat(treat('challenge', 'c1'), books, [])).toBe('A challenge you removed')
   })
 
   it('the year goal: once reached after it was made, sleep reads aside; no goal set says so', () => {

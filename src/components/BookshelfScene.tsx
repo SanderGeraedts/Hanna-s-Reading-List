@@ -1031,6 +1031,7 @@ function Scene({
             sleep={sleepIds.has(book.id)}
             series={layout.series?.get(book.id)}
             shelfLight={shelfLightLevel(night)}
+            souvenirs={room.souvenirs}
             dims={dims}
             slot={slot}
             selected={book.id === selectedId}

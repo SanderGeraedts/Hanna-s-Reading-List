@@ -60,7 +60,11 @@ export function frameCase(
   const distH = (caseHeight * verticalMargin(portrait ? 0 : headerShare)) / 2 / tan
   // desktops show the whole case, and the room beside and in front of it; phones held upright scroll through it
   const fit = !portrait && room ? roomFraming(caseWidth, caseHeight, aspect, headerShare, room) : null
-  const fitted = Math.max(distW, portrait ? 0 : distH, fit?.toCase ?? 0, 0.9)
+  const base = Math.max(distW, portrait ? 0 : distH, 0.9)
+  // a square or tall window (Hanna, 1 Dec follow-up): the books come first, so the room may push
+  // the camera back at most SQUARE_STEP_BACK times the case's own framing
+  const roomFit = fit ? (aspect < SQUARE_ASPECT ? Math.min(fit.toCase, base * SQUARE_STEP_BACK) : fit.toCase) : 0
+  const fitted = Math.max(base, roomFit)
   const toCase = Math.max(0.35, fitted / Math.max(1, zoom))
   const viewH = 2 * toCase * tan
   const viewW = viewH * aspect
@@ -107,6 +111,12 @@ export const ROOM_REACH = {
    */
   right: { x: 0.52, y: 0.72, z: -0.17 },
 }
+/** narrower than this (width / height), a window counts as square or tall: the books come first */
+export const SQUARE_ASPECT = 1.3
+/** in a square or tall window, the room steps the camera back at most this much */
+export const SQUARE_STEP_BACK = 1.3
+/** the round zoom buttons' column at the bottom right (1rem + 44 px) and 12 px more: the fireplace keeps clear of it */
+export const ZOOM_CLEAR_PX = 16 + 44 + 12
 /** the share of the view's height kept free below the room's nearest floor point */
 const BOTTOM_ROOM = 0.025
 /** the share of the view's width kept free right of the case */
@@ -114,10 +124,17 @@ const RIGHT_ROOM = 0.02
 /** the round 📖 button's column at the bottom left (1rem + 44 px + 0.5rem) and 12 px more (DogInRoom's QUICK_CLEAR_PX) */
 export const BOOK_BUTTON_CLEAR_PX = 16 + 52 + 12
 
-type P3 = { x: number; y: number; z: number }
+/** a room point; `r`: the share of the view's width kept free right of it (RIGHT_ROOM when left out) */
+type P3 = { x: number; y: number; z: number; r?: number }
 
 /** the room's points for a case, in world space */
-export function roomPoints(caseWidth: number, caseHeight: number, musicCorner: boolean): P3[] {
+export function roomPoints(
+  caseWidth: number,
+  caseHeight: number,
+  musicCorner: boolean,
+  /** the right corner (tree, fireplace or cabinet): left out in a square window, and how far it keeps clear of the zoom buttons */
+  right: { show: boolean; clear: number } = { show: true, clear: RIGHT_ROOM },
+): P3[] {
   const side = caseWidth / 2
   const front = SHELF.depth / 2
   const r = ROOM_REACH
@@ -126,8 +143,9 @@ export function roomPoints(caseWidth: number, caseHeight: number, musicCorner: b
     { x: -side + r.floor.x, y: 0, z: front + r.floor.z },
     // the case's right side, with a strip of wall
     { x: side, y: caseHeight, z: front },
-    { x: side + r.right.x, y: r.right.y, z: front + r.right.z },
   ]
+  // the tree and the wreath, and the fireplace below them, clear of the zoom buttons at the bottom right
+  if (right.show) pts.push({ x: side + r.right.x, y: r.right.y, z: front + r.right.z }, { x: side + r.right.x, y: 0, z: front + r.right.z, r: right.clear })
   if (musicCorner) pts.push({ x: -side + r.music.x, y: 0, z: front + r.music.z })
   return pts
 }
@@ -150,7 +168,10 @@ export function roomFraming(
   const front = SHELF.depth / 2
   const ts = topShareFor(headerShare)
   const top = caseHeight + room.stack
-  const points = roomPoints(caseWidth, caseHeight, room.musicCorner)
+  const points = roomPoints(caseWidth, caseHeight, room.musicCorner, {
+    show: aspect >= SQUARE_ASPECT,
+    clear: Math.max(RIGHT_ROOM, ZOOM_CLEAR_PX / Math.max(1, room.widthPx)),
+  })
   // the share of the view's half-width left of the 📖 button's column
   const left = Math.min(0.5, (2 * BOOK_BUTTON_CLEAR_PX) / Math.max(1, room.widthPx))
   let d = 0
@@ -161,7 +182,9 @@ export function roomFraming(
   const ta = tan * aspect
   for (const a of points)
     for (const b of points) {
-      const need = ((a.x - b.x) / ta - (1 - 2 * RIGHT_ROOM) * (front - a.z) - (1 - left) * (front - b.z)) / (2 - 2 * RIGHT_ROOM - left)
+      // the zoom buttons' clearance only slides the room left (roomShift); it never steps the camera back
+      const ra = RIGHT_ROOM
+      const need = ((a.x - b.x) / ta - (1 - 2 * ra) * (front - a.z) - (1 - left) * (front - b.z)) / (2 - 2 * ra - left)
       d = Math.max(d, need)
     }
   return { toCase: d, points, left }
@@ -174,7 +197,10 @@ function roomShift(points: P3[], toCase: number, aspect: number, left: number): 
   const half = (p: P3) => ta * (toCase + front - p.z)
   const lo = Math.max(...points.map((p) => p.x - (1 - 2 * RIGHT_ROOM) * half(p)))
   const hi = Math.min(...points.map((p) => p.x + (1 - left) * half(p)))
-  return lo <= hi ? THREE.MathUtils.clamp(0, lo, hi) : (lo + hi) / 2
+  if (lo > hi) return (lo + hi) / 2
+  // the fireplace clear of the zoom buttons (1 Dec): only as far as her corner on the left allows
+  const clear = Math.max(...points.map((p) => p.x - (1 - 2 * (p.r ?? RIGHT_ROOM)) * half(p)))
+  return THREE.MathUtils.clamp(0, Math.min(clear, hi), hi)
 }
 
 /** z of the camera for a framing: in front of the case's front edge */

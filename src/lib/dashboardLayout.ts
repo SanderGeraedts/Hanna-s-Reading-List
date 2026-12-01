@@ -48,6 +48,10 @@ export const BLOCKS = {
   advent: 'Advent calendar',
   // celebration days only (Hanna, 29 November 2026)
   celebration: 'Celebration days',
+  // her queue of up to five books (Hanna, 29 November 2026)
+  upnext: 'Up next',
+  // the monthly goal's ring (1 Dec 2026)
+  monthgoal: 'Goal this month',
 } as const
 
 export type BlockId = keyof typeof BLOCKS
@@ -118,8 +122,8 @@ export const DEFAULT_LAYOUT: DashboardLayout = {
     // the fact, On this day, Lent out (T-0124; calmer since T-0141, D-0109); on a Sunday
     // Your week straight after Reading today, so on a phone it comes under Waiting for you (T-0137)
     today: [
-      ['readingtoday', 'yourweek', 'challenge', 'onthisday'],
-      ['waiting', 'celebration', 'advent', 'fact', 'lent'],
+      ['readingtoday', 'upnext', 'yourweek', 'challenge', 'onthisday'],
+      ['waiting', 'monthgoal', 'celebration', 'advent', 'fact', 'lent'],
     ],
     challenges: [[], []],
     stats: [[], []],

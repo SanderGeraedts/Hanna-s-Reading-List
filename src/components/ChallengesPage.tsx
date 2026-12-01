@@ -7,6 +7,7 @@ import { toCelebrate } from '#/lib/challengeCelebrate'
 import { bingoSwaps, swapEvent } from '#/lib/bingoSwap'
 import { bingoYear } from '#/lib/bingo'
 import { GoalCard } from './DashboardExtras'
+import { MoreGoalsCard } from './MoreGoals'
 import { useYearGoal } from './useYearGoal'
 import { BingoCard } from './DashboardMore'
 import { AlphabetCard } from './AlphabetCard'
@@ -380,7 +381,24 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
               ) : null
             })()
           ) : id === 'goal' ? (
-            <GoalCard key={`goal-${year}`} books={books} accountId={accountId} year={year} />
+            <>
+              <GoalCard key={`goal-${year}`} books={books} accountId={accountId} year={year} />
+              {/* more goals (1 Dec 2026): monthly, pages for the year, a smaller pile */}
+              <MoreGoalsCard
+                key={`moregoals-${year}`}
+                books={books}
+                goals={extras.goals}
+                year={year}
+                {...(year >= thisYear && {
+                  onSave: (goals) => {
+                    const next = { ...extras }
+                    if (goals) next.goals = goals
+                    else delete next.goals
+                    setExtras(next)
+                  },
+                })}
+              />
+            </>
           ) : id === 'monthly' ? (
             <ChallengeCard
               key={`monthly-${year}`}
