@@ -268,13 +268,13 @@ describe('kept days in the reminder (T-0149, D-0115)', () => {
   const books = [book({ id: 'hob', title: 'The Hobbit', progress: 0.3, readingLog: LOG })]
 
   it('a kept day fills the gap: the full streak, as in the app', () => {
-    const m = reminderMessage(books, TODAY, new Set(['2026-11-26']))
+    const m = reminderMessage(books, TODAY, { streakDays: new Set(['2026-11-26']) })
     expect(m).toEqual({ title: '🔥 6 days in a row', body: 'Read a little of The Hobbit to make it 7.', url: '/?book=hob' })
   })
 
   it('without the kept day the streak is broken and not 6', () => {
     expect(reminderMessage(books, TODAY).title).not.toBe('🔥 6 days in a row')
-    expect(reminderMessage(books, TODAY, new Set()).title).not.toBe('🔥 6 days in a row')
+    expect(reminderMessage(books, TODAY, { streakDays: new Set() }).title).not.toBe('🔥 6 days in a row')
   })
 
   it('a kept day on today counts as read', () => {
