@@ -124,3 +124,40 @@ describe('automaticColour (T-0019)', () => {
     expect(automaticColour({ title: 'Dune', coverUrl: '/api/cover/id/1?size=L' }, null)).toBeNull()
   })
 })
+
+describe('the main colour and the second colour (BOOKS A)', () => {
+  it('the main colour is the cover\'s biggest colour, not an average', () => {
+    // mostly blue with some yellow: the average is a muddy mix, the main colour is the blue
+    const a = analyzePixels(
+      pixels([
+        [[20, 60, 200], (N * 3) / 4],
+        [[240, 220, 20], N / 4],
+      ]),
+    )
+    expect(a.main).toBe('#1031a4')
+    expect(a.main).not.toBe(a.color)
+    expect(a.accent).toBe('#c5b410')
+  })
+  it('a cover of one colour has no second colour', () => {
+    const a = analyzePixels(pixels([[[10, 120, 200], N]]))
+    expect(a.main).toBeDefined()
+    expect(a.accent).toBeUndefined()
+  })
+  it('a second colour stands clearly apart from the main colour', async () => {
+    const { ACCENT_DISTANCE } = await import('./cover')
+    const a = analyzePixels(
+      pixels([
+        [[120, 40, 40], N / 2],
+        [[140, 50, 45], N / 4],
+        [[20, 60, 160], N / 4],
+      ]),
+    )
+    expect(dist(a.main!, a.accent!)).toBeGreaterThanOrEqual(ACCENT_DISTANCE)
+  })
+  it('spineFromCover gives the main colour and the second colour; an old analysis without them its colour', async () => {
+    const { spineFromCover } = await import('./cover')
+    expect(spineFromCover({ color: '#111111', main: '#222222', accent: '#333333' })).toEqual({ color: '#222222', accent: '#333333' })
+    expect(spineFromCover({ color: '#111111' })).toEqual({ color: '#111111' })
+    expect(automaticColour({ coverUrl: 'x', title: 't' }, { color: '#111111', main: '#222222' })).toBe('#222222')
+  })
+})

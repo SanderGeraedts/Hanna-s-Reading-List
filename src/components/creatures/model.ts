@@ -36,7 +36,12 @@ export interface CreatureModel {
 export const ANCHORS = ['seat', 'neck', 'back', 'head', 'hat', 'face', 'paw'] as const
 export type AnchorName = (typeof ANCHORS)[number]
 
-export const PARTS = ['part:body', 'part:head', 'part:eyes', 'part:armL', 'part:armR', 'part:tail', 'part:wings'] as const
+/**
+ * `part:legBL`/`part:legBR` (hind legs, beside `part:armL`/`part:armR` as the front legs) and
+ * `part:ear` (one ear that twitches, inside `part:head`) are only used by the four-legged
+ * animals of T-0148 (D-0114), whose poses move them (`animalPose.ts`).
+ */
+export const PARTS = ['part:body', 'part:head', 'part:eyes', 'part:armL', 'part:armR', 'part:tail', 'part:wings', 'part:legBL', 'part:legBR', 'part:ear'] as const
 export type PartName = (typeof PARTS)[number]
 export const REQUIRED_PARTS: readonly PartName[] = ['part:body', 'part:head', 'part:eyes', 'part:armL', 'part:armR']
 
@@ -249,6 +254,8 @@ export function applyStage(root: THREE.Group, stage: CreatureStage): void {
     'part:head': f.head,
     'part:armL': f.limbs,
     'part:armR': f.limbs,
+    'part:legBL': f.limbs,
+    'part:legBR': f.limbs,
     'part:tail': f.tail,
     'part:wings': f.extra,
   }

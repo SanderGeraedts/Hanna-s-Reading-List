@@ -22,6 +22,15 @@ export interface ShareTile {
   on: boolean
 }
 
+/** One square of the row of days above the tiles (Share my week, T-0137). */
+export interface ShareDay {
+  /** M, T, W… */
+  label: string
+  /** a reading day: filled in `color` */
+  on: boolean
+  color?: string
+}
+
 export interface ShareSpec {
   title: string
   subtitle: string
@@ -29,6 +38,8 @@ export interface ShareSpec {
   /** tile height / width: 1 for squares, 1.5 for covers */
   aspect: number
   tiles: ShareTile[]
+  /** a row of day squares between the subtitle and the tiles */
+  days?: ShareDay[]
 }
 
 export const WIDTH = 1080
@@ -44,18 +55,30 @@ export interface Rect {
   h: number
 }
 
-/** Where each tile goes, and how tall the picture is. */
-export function layoutTiles(spec: Pick<ShareSpec, 'columns' | 'aspect'> & { count: number }) {
+/** The day squares' size, and the height their row takes (with a gap under it). */
+const DAY = 110
+const DAY_ROW = DAY + GAP * 3
+
+/** Where each day square goes: a row of `count` squares, spread across the width. */
+export function layoutDays(count: number): Rect[] {
+  if (count <= 0) return []
+  const step = count > 1 ? (WIDTH - PAD * 2 - DAY) / (count - 1) : 0
+  return Array.from({ length: count }, (_, i) => ({ x: PAD + i * step, y: HEADER, w: DAY, h: DAY }))
+}
+
+/** Where each tile goes, and how tall the picture is (below a row of days when `days` is given). */
+export function layoutTiles(spec: Pick<ShareSpec, 'columns' | 'aspect'> & { count: number; days?: number }) {
+  const top = HEADER + (spec.days ? DAY_ROW : 0)
   const w = (WIDTH - PAD * 2 - GAP * (spec.columns - 1)) / spec.columns
   const h = w * spec.aspect
   const rows = Math.ceil(spec.count / spec.columns)
   const rects: Rect[] = Array.from({ length: spec.count }, (_, i) => ({
     x: PAD + (i % spec.columns) * (w + GAP),
-    y: HEADER + Math.floor(i / spec.columns) * (h + GAP),
+    y: top + Math.floor(i / spec.columns) * (h + GAP),
     w,
     h,
   }))
-  const height = HEADER + rows * h + Math.max(0, rows - 1) * GAP + FOOTER
+  const height = top + rows * h + Math.max(0, rows - 1) * GAP + FOOTER
   return { rects, height: Math.round(height) }
 }
 
@@ -64,6 +87,15 @@ const TEXT = '#f3e9da'
 const MUTED = '#a8998a'
 const ACCENT = '#d9a85b'
 const SERIF = 'Georgia, "Times New Roman", serif'
+
+/** Whether a #rrggbb colour is light enough for dark letters on it. */
+export function isLight(color: string): boolean {
+  const m = /^#?([0-9a-f]{6})$/i.exec(color.trim())
+  if (!m) return false
+  const n = parseInt(m[1], 16)
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150
+}
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -111,7 +143,7 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, width: number, ma
 
 /** Draw the picture. */
 export async function renderShareImage(spec: ShareSpec): Promise<Blob> {
-  const { rects, height } = layoutTiles({ ...spec, count: spec.tiles.length })
+  const { rects, height } = layoutTiles({ ...spec, count: spec.tiles.length, days: spec.days?.length })
   const canvas = document.createElement('canvas')
   canvas.width = WIDTH
   canvas.height = height
@@ -126,6 +158,25 @@ export async function renderShareImage(spec: ShareSpec): Promise<Blob> {
   ctx.fillStyle = ACCENT
   ctx.font = `34px ${SERIF}`
   ctx.fillText(fitText(ctx, spec.subtitle, WIDTH - PAD * 2), PAD, 152)
+
+  // the row of days (Share my week): filled on a reading day, dim when she didn't read
+  layoutDays(spec.days?.length ?? 0).forEach((r, i) => {
+    const d = spec.days![i]
+    roundRect(ctx, r, 16)
+    ctx.fillStyle = d.on ? (d.color ?? ACCENT) : '#2a221d'
+    ctx.fill()
+    ctx.lineWidth = d.on ? 4 : 2
+    ctx.strokeStyle = d.on ? ACCENT : '#4a3d33'
+    ctx.stroke()
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = `600 44px ${SERIF}`
+    // dark letters on a light colour, light ones on a dark colour
+    ctx.fillStyle = d.on ? (isLight(d.color ?? ACCENT) ? BG : TEXT) : MUTED
+    ctx.fillText(d.label, r.x + r.w / 2, r.y + r.h / 2 + 2)
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'alphabetic'
+  })
 
   const images = await Promise.all(spec.tiles.map((t) => (t.cover ? loadImage(t.cover) : Promise.resolve(null))))
 

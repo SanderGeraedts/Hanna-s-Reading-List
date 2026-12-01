@@ -9,8 +9,27 @@ import { formatsOf } from './library'
 
 export const AUDIO_FORMATS: BookFormat[] = ['audiobook', 'storytel']
 
-/** She has the book as an audiobook or on Storytel (maybe as well as in print). */
+/**
+ * The formats read on a screen, counted in pages: an e-book, or an e-book on Storytel
+ * ("Storytel 📖 read", Hanna, 30 November). Not AUDIO_FORMATS, so Storytel 🎧 + 📖 together
+ * count by pages, like an e-book.
+ */
+export const EBOOK_FORMATS: BookFormat[] = ['ebook', 'storytel-read']
+
+/** Both Storytel choices: to listen to and to read. */
+export const STORYTEL_FORMATS: BookFormat[] = ['storytel', 'storytel-read']
+
+/**
+ * She has a listen copy: an audiobook or Storytel 🎧 (maybe as well as in print, as an e-book
+ * or on Storytel 📖). What a slim CD case beside a paper book or e-reader can go by.
+ */
 export const hasAudio = (book: Book) => formatsOf(book).some((f) => AUDIO_FORMATS.includes(f))
+
+/** She has it to read on a screen: an e-book or Storytel 📖. */
+export const hasEbook = (book: Book) => formatsOf(book).some((f) => EBOOK_FORMATS.includes(f))
+
+/** She has it on Storytel, to listen to or to read. */
+export const onStorytel = (book: Book) => formatsOf(book).some((f) => STORYTEL_FORMATS.includes(f))
 
 /** She only listens to this book: no paper copy or e-book with pages of its own. */
 export function listenOnly(book: Book) {
@@ -67,3 +86,24 @@ export function parseDuration(raw: string): number | null {
     minutes = Math.round(Number(m[1] ?? 0) * 60) + Number(m[2] ?? 0)
   return minutes && minutes > 0 && minutes <= 200 * 60 ? minutes : null
 }
+
+// ---- audiobooks shown as pages (Hanna, 29 November) ----------------------------------------
+
+/**
+ * About how many minutes of listening make one page (Hanna, 29 November: "about 1 page per
+ * 1.5–2 minutes"). Display only: what is saved, and what counts towards badges and goals, stays
+ * as it is.
+ */
+export const MINUTES_PER_PAGE = 1.75
+
+/** The estimated pages for some minutes of listening, at least 1. */
+export const pagesFromMinutes = (minutes: number) => Math.max(1, Math.round(minutes / MINUTES_PER_PAGE))
+
+/** "~340 pages" for some minutes of listening. */
+export const listenPages = (minutes: number) => `~${pagesFromMinutes(minutes).toLocaleString('en-GB')} ${pagesFromMinutes(minutes) === 1 ? 'page' : 'pages'}`
+
+/** "~340 pages (10 h 25 min)": the estimate first, the listening time next to it. */
+export const listenText = (minutes: number) => `${listenPages(minutes)} (${formatDuration(minutes)})`
+
+/** "~340 pages listened (10 h 25 min)", for totals. */
+export const listenedText = (minutes: number) => `${listenPages(minutes)} listened (${formatDuration(minutes)})`

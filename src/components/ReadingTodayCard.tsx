@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { readingStreak } from '#/lib/insights'
@@ -7,6 +7,18 @@ import { dayText, daysToFinish } from '#/lib/finishEstimate'
 import { placeLine, streakLine, weekDots } from '#/lib/todayDashboard'
 import { Cover } from './common'
 import { OpenLink } from './OpenLink'
+import { deriveOrders, openOrder } from '#/lib/bookshop/orders'
+import { OrderRow } from './bookshop/BookshopCard'
+import type { OrderPet } from './bookshop/BookshopCard'
+import { useReducedMotion } from './creatures/pose'
+import { DartsLookOn } from './darts/lookContext'
+import { checkoutSaying, pagesLeft } from '#/lib/darts/sayings'
+import { useKeptDays } from './KeptDaysContext'
+import { useStreakDays } from './StreakContext'
+import { DartsLine } from './darts/DartsLine'
+import { DogLine } from './dog/DogLine'
+import type { DartsState } from './darts/useDarts'
+import { PracticeLine } from './music/PracticeLine'
 
 type Update = (id: string, patch: Partial<Book> | ((book: Book) => Partial<Book>)) => void
 
@@ -22,16 +34,42 @@ export function ReadingTodayCard({
   onUpdate,
   onOpenCalendar,
   onOpenMap,
+  welcomeLine,
+  goalLine,
+  pet = null,
+  darts,
+  onOpenDarts,
 }: {
   books: Book[]
   onShowBook: (id: string) => void
   onUpdate: Update
   onOpenCalendar?: () => void
   onOpenMap?: () => void
+  /** the short welcome when there is no shelf pet to wave (T-0137): "👋 Nice to see you" */
+  welcomeLine?: string | null
+  /** this week's goal, Monday to Saturday (T-0137): "This week: read on 4 days" */
+  goalLine?: string | null
+  /** the pet that brings a customer order: her shelf pet, else her current pet (T-0136) */
+  pet?: OrderPet | null
+  /** darts (T-0150): one line under the streak, never a block (D-0093) */
+  darts?: DartsState
+  onOpenDarts?: () => void
 }) {
   const today = localDay()
-  const dots = useMemo(() => weekDots(books, today), [books, today])
-  const streak = useMemo(() => readingStreak(books), [books])
+  const kept = useKeptDays()
+  // a customer order as one small daily line (T-0136 review; Hanna: it stays on the dashboard)
+  const order = useMemo(() => {
+    try {
+      return openOrder(deriveOrders(books, today))
+    } catch {
+      return null
+    }
+  }, [books, today])
+  const reduce = useReducedMotion()
+  const dots = useMemo(() => weekDots(books, today, kept), [books, today, kept])
+  // a repaired day (skip days) keeps the streak going
+  const streakDays = useStreakDays()
+  const streak = useMemo(() => readingStreak(books, undefined, streakDays), [books, streakDays])
   const all = useMemo(() => quickBooks(books), [books])
   const reading = all.filter((b) => b.status === 'reading')
   const paused = all.filter((b) => b.status === 'paused')
@@ -42,7 +80,7 @@ export function ReadingTodayCard({
         <h2 id="reading-today-title">Reading today</h2>
         <OpenLink onOpen={onOpenCalendar} label="Calendar" />
       </div>
-      <button type="button" className="week-dots" onClick={onOpenCalendar} aria-label={`This week: read on ${dots.filter((d) => d.read).length} of ${dots.filter((d) => !d.future).length} days. Open the calendar`}>
+      <button type="button" className="week-dots" onClick={onOpenCalendar} aria-label={`${dotsLabel(dots.filter((d) => d.read).length)}. Open the calendar`}>
         {dots.map((d) => (
           <span key={d.day} className={['week-dot', d.read && 'read', d.today && 'today', d.future && 'future'].filter(Boolean).join(' ')} aria-hidden>
             <span className="week-dot-mark" />
@@ -50,7 +88,13 @@ export function ReadingTodayCard({
           </span>
         ))}
       </button>
-      <p className="small-text reading-streak">{streakLine(streak)}</p>
+      {welcomeLine && <p className="small-text reading-welcome">{welcomeLine}</p>}
+      <p className={`small-text reading-streak${goalLine ? ' with-goal' : ''}`}>{streakLine(streak)}</p>
+      {goalLine && <p className="muted small-text reading-goal">{goalLine}</p>}
+      {/* music practice (T-0156 Design A1): one toggle line under the streak, above darts */}
+      <PracticeLine today={today} />
+      {darts && <DartsLine state={darts} onOpen={onOpenDarts} />}
+      <DogLine />
 
       {reading.length === 0 ? (
         <p className="muted small-text">Nothing on the go right now.</p>
@@ -61,6 +105,7 @@ export function ReadingTodayCard({
           ))}
         </ul>
       )}
+      {order && <OrderRow order={order} today={today} pet={pet} reduce={reduce} onShowBook={onShowBook} line />}
       {paused.length > 0 && (
         <p className="muted small-text">
           Paused:{' '}
@@ -86,6 +131,7 @@ function ReadingRow({ book, onShowBook, onUpdate, onOpenMap }: { book: Book; onS
   const step = unit === 'pages' ? 10 : unit === 'time' ? 15 : 5
   const stepWord = unit === 'pages' ? `${step} pages` : unit === 'time' ? `${step} minutes` : `${step}%`
   const place = placeLine(book)
+  const checkout = checkoutSaying(useContext(DartsLookOn), pagesLeft(book))
   return (
     <li className="reading-row">
       <button type="button" className="cover-btn" onClick={() => onShowBook(book.id)} aria-label={`Open ${book.title}`}>
@@ -98,7 +144,7 @@ function ReadingRow({ book, onShowBook, onUpdate, onOpenMap }: { book: Book; onS
         </span>
         <span className="muted small-text">
           {at.value} {at.of}
-          {eta !== null && <> · done ≈ {dayText(eta)}</>}
+          {checkout ? <> · {checkout}</> : eta !== null && <> · done ≈ {dayText(eta)}</>}
         </span>
         {place &&
           (onOpenMap ? (
@@ -120,3 +166,10 @@ function ReadingRow({ book, onShowBook, onUpdate, onOpenMap }: { book: Book; onS
     </li>
   )
 }
+
+/**
+ * What the week dots say to a screen reader: the days she read, without "of N days", so it never
+ * sounds like a score just before this week's goal line (T-0137).
+ */
+export const dotsLabel = (read: number) =>
+  read === 0 ? 'No reading yet this week' : `Read on ${read} ${read === 1 ? 'day' : 'days'} so far this week`

@@ -2,12 +2,12 @@
 id: D-0020
 title: "The look is one design system: cosy library, one warm gold accent, a lavender striped wallpaper on every page, checked for contrast by a test"
 description: "Colours, six text sizes, spacing, corners and a 44 px tap size are tokens at the top of styles.css, shown on the unlinked /style page; every page has the same lavender striped wallpaper with gold as the one accent, and colours.test.ts fails when text falls below WCAG contrast."
-status: Accepted
+status: Replaced
 date: 2026-11-19
 decided_by: requester
 overrules: []
 replaces: []
-replaced_by: []
+replaced_by: [D-0112]
 resolves: []
 tags: [look, design-system]
 ---

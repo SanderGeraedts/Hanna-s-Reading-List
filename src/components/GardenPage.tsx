@@ -15,7 +15,13 @@ import { arrivalLines } from '#/lib/garden/scenery'
 import { findPlants } from '#/lib/garden/find'
 import type { Found } from '#/lib/garden/find'
 import { newsLine } from '#/lib/garden/seen'
-import { gardenLayout } from '#/lib/garden/view'
+import { pathFit, yearLayout } from '#/lib/garden/pathView'
+import { pathSentence } from '#/lib/garden/words'
+import { PathButtons } from './garden/PathButtons'
+import { hasMusic, musicSentence } from '#/lib/garden/music'
+import { musicPlaces, seats3d } from '#/lib/garden/musicView'
+import { BANDSTAND_LINE, bandstandIsNew, joinLine, markMusicSeen, newMusicians } from '#/lib/garden/musicSeen'
+import { MusicButtons } from './garden/MusicButtons'
 import { useSay } from './creatures/parts'
 import { usePhone, useReducedMotion, webglAvailable } from './creatures/pose'
 import { SceneBoundary } from './creatures/SceneBoundary'
@@ -24,7 +30,7 @@ import { GardenScene } from './garden/GardenScene'
 import { SpotLayer } from './garden/SpotLayer'
 import { PlantPeek } from './garden/PlantPeek'
 import { GardenShareButton } from './garden/GardenShare'
-import { flatPlace, sceneAspect, sceneColumns, scenePlace } from './garden/gardenView'
+import { flatPlace, flatPoint, sceneAspect, sceneColumns, scenePlace, scenePoint } from './garden/gardenView'
 import { useGarden } from './garden/useGarden'
 import { useSeen } from './garden/useSeen'
 
@@ -45,6 +51,8 @@ interface Props {
   paused?: boolean
   /** opens a book's panel from its plant (T-0066) */
   onShowBook?: (id: string) => void
+  /** a gold stone opens the Calendar page on its day (Hanna, 29 November 2026) */
+  onOpenDay?: (day: string) => void
   /** the hour of the day, for tests; the device's clock otherwise */
   hour?: number
 }
@@ -56,10 +64,30 @@ function oneBed(year: YearGarden, bed: number): YearGarden {
     beds: 1,
     plants: year.plants.filter((p) => p.bed === bed).map((p) => ({ ...p, bed: 0 })),
     items: new Map(),
+    // a closer look at one bed shows that bed only, without the path (T-0135 Design §1)
+    path: undefined,
   }
 }
 
-export function GardenPage({ books, paused, onShowBook, hour }: Props) {
+/** The stage's size in pixels, for the gold stones' buttons, whose least size is in pixels. */
+function useStageSize(ref: React.RefObject<HTMLDivElement | null>, aspect: number): { width: number; height: number } {
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => setWidth(el.clientWidth)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  })
+  // before it is measured (and where nothing is laid out, as in tests): a phone's width
+  const w = width || 360
+  return { width: w, height: w / aspect }
+}
+
+export function GardenPage({ books, paused, onShowBook, onOpenDay, hour }: Props) {
   const phone = usePhone()
   const reduce = useReducedMotion()
   const [gl, setGl] = useState(false)
@@ -93,10 +121,47 @@ export function GardenPage({ books, paused, onShowBook, hour }: Props) {
   const inBed = current && bed !== null && bed < current.beds ? oneBed(current, bed) : null
   const drawn = inBed ?? current
   const columns = flat ? 1 : sceneColumns(drawn?.beds ?? 1)
-  const layout = useMemo(() => gardenLayout(drawn?.beds ?? 1, columns), [drawn?.beds, columns])
+  // the stepping-stone path (T-0135): the whole year's, never in a closer look at one bed
+  const path = !inBed && current?.path?.stones.length ? current.path : null
+  // the bandstand and the orchestra (T-0156): the whole year's, never in a closer look at one bed
+  const music = !inBed && hasMusic(current?.music) ? current!.music! : null
+  const layout = useMemo(() => yearLayout(drawn?.beds ?? 1, columns, !!path, true, !!music), [drawn?.beds, columns, path, music])
+  const places = useMemo(() => {
+    const p = music ? musicPlaces(layout, music) : null
+    // the 3D view draws the bandstand's 16; the flat view all of them (D-0127 §5)
+    return p && !flat ? { ...p, seats: seats3d(p) } : p
+  }, [layout, music, flat])
+  // the bandstand rising and a join concert, once per device (Design A6, B2); a tap ends it early
+  const [show, setShow] = useState<{ year: number; concert: boolean; rising: boolean; joined: string[]; line: string } | null>(null)
+  const showTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const musicYear = music ? current!.year : null
+  useEffect(() => {
+    if (musicYear === null || !music) return
+    const fresh = newMusicians(musicYear, music)
+    const rise = bandstandIsNew(musicYear, music)
+    if (!fresh.length && !rise) return
+    markMusicSeen(musicYear, rise, fresh)
+    const line = [rise ? BANDSTAND_LINE : '', fresh.length ? joinLine(fresh) : ''].filter(Boolean).join(' ')
+    setShow({ year: musicYear, concert: fresh.length > 0, rising: rise, joined: fresh.map((m) => m.id), line })
+    say(line)
+    clearTimeout(showTimer.current)
+    showTimer.current = setTimeout(() => setShow((s) => s && { ...s, concert: false, rising: false }), 6000)
+  }, [musicYear, music]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => clearTimeout(showTimer.current), [])
+  const playing = show && show.year === musicYear ? show : null
+  const fit = useMemo(() => pathFit(drawn?.beds ?? 1, columns), [drawn?.beds, columns])
   const peeked = drawn?.plants.find((p) => p.id === peekId) ?? null
   const hits = useMemo(() => findPlants(garden, query), [garden, query])
   const stage = useRef<HTMLDivElement>(null)
+  const aspect = flat ? layout.width / layout.depth : sceneAspect(layout)
+  const size = useStageSize(stage, aspect)
+  const point = useMemo(() => (flat ? (p: { x: number; z: number }) => flatPoint(layout, p) : (p: { x: number; z: number }) => scenePoint(layout, p)), [flat, layout])
+  const plantPlaces = useMemo(
+    () => (drawn?.plants ?? []).map((p) => (flat ? flatPlace(layout, p.bed, p.spot) : scenePlace(layout, p.bed, p.spot))),
+    [drawn, flat, layout],
+  )
+  // a plant's button: a spot wide, at most 11 % of the stage, and never under the least size for a finger
+  const plantPx = Math.max(Math.min(size.width * 0.11, size.width / layout.width), phone ? 44 : 36)
 
   // a cover left open in one year or bed is closed when she looks somewhere else,
   // and a closer look belongs to the year it was taken in
@@ -168,14 +233,20 @@ export function GardenPage({ books, paused, onShowBook, hour }: Props) {
           </div>
         )}
         <section className="dash-card garden-card" aria-label={`${current.label} garden`}>
-          {drawn.plants.length === 0 ? (
+          {drawn.plants.length === 0 && !path ? (
             <p className="creatures-empty">{emptyYear(current.label)}</p>
           ) : (
             <>
               <div
                 ref={stage}
                 className={`garden-stage ${flat ? 'flat' : 'scene'}${night ? ' night' : ''}`}
-                style={{ aspectRatio: flat ? `${layout.width} / ${layout.depth}` : `${sceneAspect(layout)}` }}
+                onPointerDown={playing?.concert ? () => setShow((s) => s && { ...s, concert: false, rising: false }) : undefined}
+                style={
+                  {
+                    aspectRatio: flat ? `${layout.width} / ${layout.depth}` : `${sceneAspect(layout)}`,
+                    '--spot-w': `${100 / layout.width}%`,
+                  } as React.CSSProperties
+                }
               >
                 {flat ? (
                   <GardenFlat
@@ -187,6 +258,11 @@ export function GardenPage({ books, paused, onShowBook, hour }: Props) {
                     found={foundId}
                     weather={garden.weather}
                     scenery={garden.scenery}
+                    path={path}
+                    music={music}
+                    concert={!!playing?.concert}
+                    rising={!!playing?.rising}
+                    joined={playing?.joined}
                   />
                 ) : (
                   <SceneBoundary onFail={() => setGl(false)}>
@@ -198,6 +274,10 @@ export function GardenPage({ books, paused, onShowBook, hour }: Props) {
                       paused={paused}
                       weather={garden.weather}
                       scenery={garden.scenery}
+                      path={path}
+                      music={music}
+                      concert={!!playing?.concert}
+                      rising={!!playing?.rising}
                     />
                   </SceneBoundary>
                 )}
@@ -213,17 +293,33 @@ export function GardenPage({ books, paused, onShowBook, hour }: Props) {
                   }}
                   onClose={() => setPeek(null)}
                 />
+                {path && (
+                  <PathButtons
+                    path={path}
+                    fit={fit}
+                    point={point}
+                    plants={plantPlaces}
+                    plantPx={plantPx}
+                    stage={size}
+                    onOpen={(day) => onOpenDay?.(day)}
+                  />
+                )}
+                {places && <MusicButtons places={places} point={point} px={phone ? 44 : 36} />}
                 {peeked && (
                   <PlantPeek plant={peeked} at={place(peeked.bed, peeked.spot)} onClose={() => setPeek(null)} onShowBook={onShowBook} />
                 )}
               </div>
-              <p className="visually-hidden">{gardenSentence(drawn, garden.season, garden.weather, garden.scenery)}</p>
+              <p className="visually-hidden">
+                {[gardenSentence(drawn, garden.season, garden.weather, garden.scenery), pathSentence(path), musicSentence(music)].filter(Boolean).join(' ')}
+              </p>
               <div className="garden-tools">
                 <p className="garden-counts">{countLine(drawn)}</p>
                 <GardenShareButton stage={stage} label={`${current.label} garden`} line={countLine(drawn)} />
               </div>
               {/* a piece of scenery that has arrived says so here, once, quietly: no pop-up (D-0013) */}
               {arrived && <p className="small-text garden-arrived">{arrived}</p>}
+              {/* the bandstand's and a new musician's one line, quietly: no pop-up (D-0013) */}
+              {playing?.line && <p className="small-text garden-arrived garden-music-line">{playing.line}</p>}
               <p className="small-text garden-coming">{nextSceneryLine(garden)}</p>
             </>
           )}

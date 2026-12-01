@@ -83,6 +83,23 @@ export const RESCUE_COINS = 40
 /** Days in a row without reading that make a finished book a rescued one. */
 export const RESCUE_GAP_DAYS = 7
 
+// ---- customer orders (T-0136, D-0104 §1–5) -----------------------------------------------
+
+/** The day the first customer order can come. Orders are replayed day by day from here. */
+export const ORDERS_START = '2026-11-29'
+
+/** An order is for a book she would finish within this many days at her pace, and fills fast within it. */
+export const ORDER_DAYS = 7
+
+/**
+ * The tip for an order filled within ORDER_DAYS days of the day it came: fifteen copies' worth
+ * at BASE_PRICE, a little more than a rescue, so filling an order is the week's treat.
+ */
+export const ORDER_TIP_FAST = 60
+
+/** The tip for an order filled later: the customer still waits and still tips, just less. */
+export const ORDER_TIP = 25
+
 /**
  * A customer who finds the shelves bare leaves again; the sale is not saved up
  * for tomorrow. This is what makes a bare shop trickle rather than owe her a

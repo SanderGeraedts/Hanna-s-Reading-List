@@ -137,3 +137,20 @@ describe('the saved shape after D-0066: new fields are optional and left out whe
     expect(cleanChallenges([{ ...pick, value: '' }])).toEqual([])
   })
 })
+
+describe('hours and pages count as she reads or listens (Hanna, 30 November)', () => {
+  it('a pile book she has listened half of brings half its hours, before it is finished', async () => {
+    const { challengeDone, challengeBooks } = await import('./ownChallenges')
+    const start = Date.UTC(2026, 10, 29, 12)
+    const id = `c${start.toString(36)}abcd`
+    const c = { id, year: 2026, name: 'Getting rid of the pile', rule: 'pile', target: 1000, unit: 'hours', untilDone: true } as never
+    const book = {
+      id: 'b1', title: 'Pile book', authors: ['A'], status: 'reading', addedAt: Date.UTC(2026, 0, 1),
+      formats: ['storytel'], minutes: 600, readingLog: { '2026-11-29': 0.25, '2026-11-30': 0.25 },
+    } as never
+    expect(challengeBooks(c, [book])).toHaveLength(0)
+    expect(challengeDone(c, [], [book])).toBe(5)
+    // without the shelf it is the old rule: finished books only
+    expect(challengeDone(c, [])).toBe(0)
+  })
+})

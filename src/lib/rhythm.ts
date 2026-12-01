@@ -1,5 +1,6 @@
 import type { Book } from './library'
 import { localDay } from './library'
+import { readingDays } from './keptDays'
 
 /**
  * When I read most: on which weekdays and in which months the reading log
@@ -21,19 +22,14 @@ export interface Rhythm {
   line?: string
 }
 
-const readingDays = (books: Book[]) => {
-  const days = new Set<string>()
-  for (const b of books) for (const [day, amount] of Object.entries(b.readingLog ?? {})) if (amount > 0) days.add(day)
-  return days
-}
-
 export function rhythm(
   books: Book[],
   year: number | 'all',
   today = localDay(),
   scope: 'recent' | 'period' = 'recent',
+  kept?: ReadonlySet<string>,
 ): Rhythm {
-  const days = readingDays(books)
+  const days = readingDays(books, kept)
   const from = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`
   const prefix = year === 'all' ? '' : `${year}-`
   const weekdays = Array(7).fill(0)

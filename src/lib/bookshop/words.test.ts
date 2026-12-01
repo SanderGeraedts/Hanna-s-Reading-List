@@ -19,6 +19,8 @@ const shop = (over: Partial<Bookshop> = {}): Bookshop => ({
   stock: 0,
   earned: 0,
   rescues: [],
+  orders: [],
+  order: null,
   spent: 0,
   coins: 0,
   sold: 0,
@@ -140,5 +142,19 @@ describe('customer notes and the magnetic board (T-0123)', async () => {
     expect(noteBoard(shop())).toEqual([])
     expect(weekBestSentence(shop())).toBe('No book of the week yet.')
     expect(weekBestSentence(shop({ weekBest: { id: 'a', book: b('a', 'Babel'), copies: 14 } }))).toBe('Babel, 14 copies this week')
+  })
+})
+
+describe("the board's notes never repeat a sentence side by side (Hanna's local test, 29 November, T-0153)", async () => {
+  const { noteBoard } = await import('./words')
+  const b = (id: string, title: string) => ({ id, title, authors: [], color: '#333', status: 'read', addedAt: 0 }) as Line['book']
+  it('within any six notes on the board, no two say the same thing about different books', () => {
+    const days = Array.from({ length: 40 }, (_, i) => ({
+      day: `2026-10-${String((i % 28) + 1).padStart(2, '0')}`.replace(/-10-/, i < 28 ? '-10-' : '-11-'),
+      titles: [b(`a${i}`, `Alpha ${i}`), b(`b${i}`, `Beta ${i}`), b(`c${i}`, `Gamma ${i}`)].map((book) => ({ id: book.id, book, copies: 2 })),
+    }))
+    const board = noteBoard(shop({ sales: days }))
+    const said = board.map((n) => n.text.split(n.title).join('…'))
+    for (let i = 0; i + 6 <= said.length; i++) expect(new Set(said.slice(i, i + 6)).size).toBe(6)
   })
 })

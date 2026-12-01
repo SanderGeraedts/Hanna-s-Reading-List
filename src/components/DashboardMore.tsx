@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
-import { formatDuration } from '#/lib/listening'
+import { listenText, listenedText } from '#/lib/listening'
 import { amountText } from '#/lib/readingLog'
 import { cleanSpice, ratingText } from '#/lib/ratings'
 import { readingYears } from '#/lib/stats'
@@ -25,6 +25,7 @@ import { BookLine } from './DashboardExtras'
 import { PeriodSelect, PeriodTabs, periodLabel, toPeriod } from './Dashboard'
 import { Cover, monthName } from './common'
 import type { PeriodPick, Props } from './Dashboard'
+import { useKeptDays } from './KeptDaysContext'
 
 /** More for the dashboard: pace, heatmap, authors, spice, year in review and bingo. */
 
@@ -37,11 +38,6 @@ const dayText = (day: string, weekday = false) =>
     month: 'short',
     ...(weekday && { weekday: 'short' }),
   })
-
-const hours = (minutes: number) => {
-  const h = minutes / 60
-  return h >= 10 ? `${Math.round(h)} h` : `${h.toFixed(1).replace(/\.0$/, '')} h`
-}
 
 /** A year to look at: the years with something finished, and this one. */
 function YearSelect({ books, year, onYear }: { books: Book[]; year: number; onYear: (y: number) => void }) {
@@ -104,7 +100,7 @@ const TOP = 14
 
 function heatTitle(d: HeatDay) {
   if (d.books === 0) return `${dayText(d.day, true)}: nothing read`
-  const parts = [d.pages > 0 && plural(d.pages, 'page'), d.minutes > 0 && formatDuration(d.minutes)].filter(Boolean)
+  const parts = [d.pages > 0 && plural(d.pages, 'page'), d.minutes > 0 && listenText(d.minutes)].filter(Boolean)
   const what = parts.length ? parts.join(' and ') : `${Math.round(d.share * 100)}% of a book`
   return `${dayText(d.day, true)}: ${what}${d.books > 1 ? ` in ${d.books} books` : ''}`
 }
@@ -122,7 +118,8 @@ export function HeatmapCard({
   compareDays?: number
   compareYear?: number
 }) {
-  const h = useMemo(() => heatmap(books, undefined, year), [books, year])
+  const kept = useKeptDays()
+  const h = useMemo(() => heatmap(books, undefined, year, kept), [books, year, kept])
   const days = compareLine(h.readingDays, compareDays, compareYear)
   // the whole year in two rows of half a year, each fitted to the card (T-0120): one long
   // row ran off the card on a phone and on a computer, and nothing said it could slide
@@ -136,7 +133,7 @@ export function HeatmapCard({
   const summary = [
     // pages read on these days, finished or not: the Stats page's "in numbers" counts finished books
     h.pages > 0 && `${h.pages.toLocaleString('en-GB')} pages read`,
-    h.minutes > 0 && `${formatDuration(h.minutes)} listened`,
+    h.minutes > 0 && listenedText(h.minutes),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -308,11 +305,12 @@ export function SpiceCard({ books, onShowBook, switcher }: Props & { switcher?: 
 export function WrappedCard({ books, year: forYear, onPlay }: Props & { year?: number; onPlay?: (year: number) => void }) {
   const [ownYear, setYear] = useState(() => reviewYear())
   const year = forYear ?? ownYear
-  const r = useMemo(() => yearReview(books, year), [books, year])
+  const kept = useKeptDays()
+  const r = useMemo(() => yearReview(books, year, undefined, kept), [books, year, kept])
   const numbers = [
     plural(r.books, 'book'),
     r.pages > 0 && `${r.pages.toLocaleString('en-GB')} pages`,
-    r.minutes > 0 && `${hours(r.minutes).replace(' h', '')} hours listened`,
+    r.minutes > 0 && listenedText(r.minutes),
   ].filter(Boolean) as string[]
 
   return (

@@ -62,6 +62,10 @@ export function mergeBooks(keep: Book, other: Book): Book {
     language: keep.language ?? other.language,
     lent: keep.lent ?? other.lent,
     edges: keep.edges ?? other.edges,
+    // the two-tone band belongs with the kept copy's colour (D-0009, D-0027): never the other's band on it
+    accent: keep.accent,
+    badgeColor: keep.badgeColor,
+    signed: keep.signed || other.signed || undefined,
     sleepRead: keep.sleepRead || other.sleepRead || undefined,
     sleepSeries: keep.sleepSeries ?? other.sleepSeries,
     seriesAsked: keep.seriesAsked || other.seriesAsked || undefined,

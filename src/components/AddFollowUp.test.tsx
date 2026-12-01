@@ -149,7 +149,7 @@ describe('the follow-up after adding a book (T-0016)', () => {
     fireEvent.change(price()!, { target: { value: '15' } })
     fireEvent.blur(price()!)
     expect(state.book.price).toBe(15)
-    fireEvent.click(chip('Storytel'))
+    fireEvent.click(chip('Storytel 🎧 listen'))
     expect(price()).not.toBeNull()
     fireEvent.click(chip('Paperback'))
     expect(price()).toBeNull()

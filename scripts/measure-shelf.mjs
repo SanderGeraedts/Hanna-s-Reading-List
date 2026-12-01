@@ -8,8 +8,18 @@
 // Options: --url=http://localhost:3140  --books=150,400  --views=phone,desktop
 //          --detailed=on,off  --label=branch  --json=out.json  --seconds=3
 //          --poses=none,flat,faceout   every 10th book gets that pose (T-0052, D-0044)
+//          --formats=mixed             BOOKS A: a quarter of the books are Storytel CD cases, every 7th an
+//                                      e-reader, every 5th a hardcover, every 9th a classic (default: none)
 //          --extras=on,off             the cosy room extras (T-0053, D-0045)
 //          --clock=13                  pins the browser's clock to that hour, for day vs night
+//          --nudges=on,off             the shelf nudges: glow, series gaps, Now-reading stack (T-0138, D-0106)
+//          --date=2026-12-24           with --clock: pins that day instead of 23 November 2026; the first
+//                                      demo book is then read on 1 to 24 December 2026, so on 24 December
+//                                      every Advent door is open (T-0146, D-0113)
+//          --shot=dir                  saves a screenshot of the shelf per run into that folder
+//          --cosy=on,off               the cosy book room (T-0144, D-0111): window, mug, frames and
+//                                      fireplace on (with a town and fresh rain, no outside call) or off;
+//                                      every 10th book rated 5 with a demo cover, in both runs
 //
 // For every run it seeds the browser's localStorage with demo books (never a real
 // shelf), opens the shelf, waits for it to settle, and counts for --seconds:
@@ -32,8 +42,13 @@ const BOOKS = (args.books ?? '150,400').split(',').map(Number)
 const VIEWS = (args.views ?? 'phone,desktop').split(',')
 const DETAILED = (args.detailed ?? 'on,off').split(',')
 const POSES = (args.poses ?? 'none').split(',')
+const FORMATS = args.formats ?? 'none'
 const EXTRAS = (args.extras ?? 'on').split(',')
+const NUDGES = (args.nudges ?? 'on').split(',')
+const COSY = args.cosy === undefined ? [null] : args.cosy.split(',')
 const CLOCK = args.clock === undefined ? null : Number(args.clock)
+const DATE = args.date ?? null
+const SHOT = args.shot ?? null
 const SECONDS = Number(args.seconds ?? 3)
 const LABEL = args.label ?? 'branch'
 
@@ -126,15 +141,39 @@ async function window3s(page) {
   return { draws, frames, perFrame: frames ? draws / frames : 0 }
 }
 
+/** BOOKS A: a mix of formats, so a run shows what CD cases, e-readers and hardcovers cost. */
+function withFormats(list) {
+  if (FORMATS !== 'mixed') return list
+  return list.map((b, i) =>
+    i % 4 === 0
+      ? { ...b, formats: ['storytel'], minutes: 200 + ((i * 37) % 900) }
+      : i % 7 === 0
+        ? { ...b, formats: ['ebook'] }
+        : i % 5 === 0
+          ? { ...b, formats: ['hardcover'] }
+          : i % 9 === 0
+            ? { ...b, year: 1890 }
+            : { ...b, formats: ['paperback'] },
+  )
+}
+
 /** Every 10th book posed, so a run shows what a handful of poses costs (T-0052). */
 function withPoses(list, pose) {
   if (pose === 'none') return list
   return list.map((b, i) => (i % 10 === 0 ? { ...b, pose } : b))
 }
 
+/** With --date: the first demo book read a little on 1 to 24 December 2026 (every Advent door open by the 24th). */
+function withAdvent(list) {
+  if (!DATE) return list
+  const log = Object.fromEntries(Array.from({ length: 24 }, (_, i) => [`2026-12-${String(i + 1).padStart(2, '0')}`, 0.01]))
+  return list.map((b, i) => (i === 0 ? { ...b, readingLog: log } : b))
+}
+
 /** Pins the browser's clock to an hour of 23 November 2026, so day and night can be measured. */
-function pinClock(hour) {
-  const fixed = new Date(2026, 10, 23, hour, 0, 0).getTime()
+function pinClock({ hour, date }) {
+  const [y, m, d] = (date ?? '2026-11-23').split('-').map(Number)
+  const fixed = new Date(y, m - 1, d, hour, 0, 0).getTime()
   const offset = fixed - Date.now()
   const Real = Date
   // eslint-disable-next-line no-global-assign
@@ -148,23 +187,50 @@ function pinClock(hour) {
   }
 }
 
-async function run(browser, { view, books, detailed, pose, extras }) {
+/** A demo town for the weather window: a made-up name, its weather seeded, so nothing is fetched. */
+const DEMO_TOWN = { name: 'Demo Town', country: 'Nowhere', lat: 50, lon: 5 }
+
+async function run(browser, { view, books, detailed, pose, extras, cosy, nudges }) {
   const context = await browser.newContext(VIEWPORTS[view])
   const off = { readingCorner: false, dayNight: false, plant: false, seasonal: false }
-  const room =
-    detailed === 'off' || extras === 'off'
-      ? { detailedBooks: detailed !== 'off' ? true : false, ...(extras === 'off' ? off : {}) }
+  const cosyRoom =
+    cosy === 'on'
+      ? { weatherWindow: true, weatherTown: DEMO_TOWN, mug: true, frames: true, fireplace: true }
+      : cosy === 'off'
+        ? { weatherWindow: false, mug: false, frames: false, fireplace: false }
+        : {}
+  const nudgesOff = { readingGlow: false, seriesGaps: false, readingSpot: false }
+  const room0 =
+    detailed === 'off' || extras === 'off' || cosy
+      ? { detailedBooks: detailed !== 'off' ? true : false, ...(extras === 'off' ? off : {}), ...cosyRoom }
       : detailed === 'on'
         ? { detailedBooks: true }
         : null
-  if (CLOCK !== null) await context.addInitScript(pinClock, CLOCK)
+  const room = nudges === 'off' ? { ...(room0 ?? {}), ...nudgesOff } : room0
+  if (CLOCK !== null) await context.addInitScript(pinClock, { hour: CLOCK, date: DATE })
   await context.addInitScript(
-    ({ list, room }) => {
+    ({ list, room, rain, rated }) => {
+      if (rated) {
+        // a demo cover, painted here (never fetched), on every 10th book, rated 5
+        const c = document.createElement('canvas')
+        c.width = 300
+        c.height = 450
+        const g = c.getContext('2d')
+        g.fillStyle = '#5b3a6e'
+        g.fillRect(0, 0, 300, 450)
+        g.fillStyle = '#f5ecd9'
+        g.fillRect(30, 60, 240, 90)
+        const cover = c.toDataURL('image/jpeg', 0.8)
+        list = list.map((b, i) => (i % 10 === 4 ? { ...b, status: 'read', rating: 5, coverUrl: cover } : b))
+      }
       localStorage.setItem('hannas-reading-list:v1', JSON.stringify(list))
       if (room) localStorage.setItem('hannas-reading-list:room', JSON.stringify(room))
       else localStorage.removeItem('hannas-reading-list:room')
+      // fresh rain in the demo town, so the window shows rain without asking Open-Meteo
+      if (rain) localStorage.setItem('hannas-reading-list:weather', JSON.stringify({ sky: 'rain', day: false, tempC: 6, at: Date.now(), lat: rain.lat, lon: rain.lon }))
+      else localStorage.removeItem('hannas-reading-list:weather')
     },
-    { list: withPoses(demoBooks(books), pose), room },
+    { list: withAdvent(withPoses(withFormats(demoBooks(books)), pose)), room, rain: cosy === 'on' ? DEMO_TOWN : null, rated: !!cosy },
   )
   await context.addInitScript(counters)
   const page = await context.newPage()
@@ -175,7 +241,9 @@ async function run(browser, { view, books, detailed, pose, extras }) {
   const shelf = await window3s(page)
   const totals = await snap(page)
   const note = await page.locator('.shelf-error').count()
-  await page.getByRole('button', { name: 'Dashboard' }).first().click()
+  if (SHOT) await page.screenshot({ path: `${SHOT}/${LABEL}-${view}-${books}-${DATE ?? 'nov23'}-${CLOCK ?? 'now'}.png` })
+  // a first-visit pop-up can sit over the tab: the shelf numbers above are what count
+  await page.getByRole('button', { name: 'Dashboard' }).first().click({ timeout: 5000 }).catch(() => {})
   await page.waitForTimeout(1000)
   const behind = await window3s(page)
   await context.close()
@@ -186,7 +254,10 @@ async function run(browser, { view, books, detailed, pose, extras }) {
     detailed,
     pose,
     extras,
+    nudges,
+    ...(cosy && { cosy }),
     ...(CLOCK !== null && { clock: CLOCK }),
+    ...(DATE && { date: DATE }),
     drawsPerFrame: Math.round(shelf.perFrame * 10) / 10,
     drawsPer3s: Math.round((shelf.draws * 3) / SECONDS),
     frames: shelf.frames,
@@ -216,11 +287,13 @@ async function main() {
       for (const books of BOOKS)
         for (const detailed of DETAILED)
           for (const pose of POSES)
-            for (const extras of EXTRAS) {
-              const r = await run(browser, { view, books, detailed, pose, extras })
-              results.push(r)
-              console.log(JSON.stringify(r))
-            }
+            for (const extras of EXTRAS)
+              for (const nudges of NUDGES)
+              for (const cosy of COSY) {
+                const r = await run(browser, { view, books, detailed, pose, extras, cosy, nudges })
+                results.push(r)
+                console.log(JSON.stringify(r))
+              }
   } finally {
     await browser.close()
   }

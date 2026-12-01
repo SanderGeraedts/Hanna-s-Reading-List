@@ -121,6 +121,31 @@ describe('colour check: everything stays readable', () => {
     ['warning on a sunken well over a card', c('warning'), cardsOnWall.map((card) => over(c('surface-sunken'), card)), 4.5],
     ['header helper text on the wallpaper', c('header-muted'), walls, 4.5],
   ]
+  // darts (T-0150 Design): the pastels on the cards, on the plum score bug and on the walk-on
+  cases.push(['darts lilac on a card', c('darts-lilac'), cardsOnWall, 4.5])
+  cases.push(['darts lilac on the plum board', c('darts-lilac'), [c('darts-plum')], 4.5])
+  cases.push(['darts lilac on the walk-on', c('darts-lilac'), [c('darts-plum'), c('darts-walkon')], 4.5])
+  // darts (T-0150 Design): the pastels on the cards, on the plum score bug and on the walk-on
+  cases.push(['darts pink on a card', c('darts-pink'), cardsOnWall, 4.5])
+  cases.push(['darts pink on the plum board', c('darts-pink'), [c('darts-plum')], 4.5])
+  cases.push(['darts pink on the walk-on', c('darts-pink'), [c('darts-plum'), c('darts-walkon')], 4.5])
+  // darts (T-0150 Design): the pastels on the cards, on the plum score bug and on the walk-on
+  cases.push(['darts peach on a card', c('darts-peach'), cardsOnWall, 4.5])
+  cases.push(['darts peach on the plum board', c('darts-peach'), [c('darts-plum')], 4.5])
+  cases.push(['darts peach on the walk-on', c('darts-peach'), [c('darts-plum'), c('darts-walkon')], 4.5])
+  // darts (T-0150 Design): the pastels on the cards, on the plum score bug and on the walk-on
+  cases.push(['darts butter on a card', c('darts-butter'), cardsOnWall, 4.5])
+  cases.push(['darts butter on the plum board', c('darts-butter'), [c('darts-plum')], 4.5])
+  cases.push(['darts butter on the walk-on', c('darts-butter'), [c('darts-plum'), c('darts-walkon')], 4.5])
+  // darts (T-0150 Design): the pastels on the cards, on the plum score bug and on the walk-on
+  cases.push(['darts mint on a card', c('darts-mint'), cardsOnWall, 4.5])
+  cases.push(['darts mint on the plum board', c('darts-mint'), [c('darts-plum')], 4.5])
+  cases.push(['darts mint on the walk-on', c('darts-mint'), [c('darts-plum'), c('darts-walkon')], 4.5])
+  // darts (T-0150 Design): the pastels on the cards, on the plum score bug and on the walk-on
+  cases.push(['darts sky on a card', c('darts-sky'), cardsOnWall, 4.5])
+  cases.push(['darts sky on the plum board', c('darts-sky'), [c('darts-plum')], 4.5])
+  cases.push(['darts sky on the walk-on', c('darts-sky'), [c('darts-plum'), c('darts-walkon')], 4.5])
+  cases.push(['cream text on the plum board and the walk-on', c('text'), [c('darts-plum'), c('darts-walkon')], 4.5])
   // on the midnight wallpaper: the text straight on it, and the cards on it
   const midWalls = ['wall-top', 'wall-page-bottom'].map(mid)
   const nightWalls = ['wall-top', 'wall-page-bottom'].map(night)
@@ -171,6 +196,60 @@ describe('colour check: everything stays readable', () => {
   // ---- every page readable in every look (T-0115, D-0087) ------------------
   // measured with scripts/measure-contrast.mjs on the Dashboard, Stats, Challenges,
   // Calendar, Creatures and Garden pages, in all three looks.
+  // ---- Hanna's pastels (T-0145, D-0112): every pair the app uses, in every look ----------
+  const pastels = ['lilac', 'pink', 'mint', 'blue', 'peach', 'butter'] as const
+  const medalFace: Record<string, (typeof pastels)[number]> = { gold: 'butter', silver: 'blue', bronze: 'peach' }
+  for (const [look, cards, nightLook] of [
+    ['lavender', cardsOnWall, false],
+    ['midnight', midCards, false],
+    ['night', nightCards, true],
+  ] as const) {
+    const p = (name: string) => (nightLook ? night(name) : c(name))
+    for (const pastel of pastels) {
+      // a progress bar and a challenge ring: on the card, and on the bar's own track over the card
+      cases.push([`a ${pastel} ring or bar on a card (${look})`, p(`pastel-${pastel}`), cards, 3])
+      cases.push([`a ${pastel} bar on its track over a card (${look})`, p(`pastel-${pastel}`), cards.map((card) => over(c('surface-hover'), card)), 3])
+      // a finished challenge ring is a filled pastel disc with its number on it
+      cases.push([`the number on a finished ${pastel} ring (${look})`, p('pastel-ink'), [p(`pastel-${pastel}`)], 4.5])
+    }
+    // chosen chips and format chips: cream text and the muted × on the lilac wash, and the lilac rim
+    const lilacWash = cards.map((card) => over(p('pastel-lilac-soft'), card))
+    cases.push([`text on a chosen chip's lilac wash (${look})`, c('text'), lilacWash, 4.5])
+    cases.push([`the × on a chip's lilac wash (${look})`, c('muted'), lilacWash, 4.5])
+    cases.push([`a chip's lilac rim on a card (${look})`, p('pastel-lilac'), cards, 3])
+    // the chosen tab in a dialog: a lilac underline on the card
+    cases.push([`the chosen tab's lilac underline (${look})`, p('pastel-lilac'), cards, 3])
+    // the chosen segment (All · Paper …, the bookcase switch) and the active page tab: plum on lilac
+    cases.push([`text on a chosen lilac segment or page tab (${look})`, p('pastel-ink'), [p('pastel-lilac')], 4.5])
+    // Waiting for you: a peach title and band on the card, and the row icons on a peach wash
+    cases.push([`the peach title of Waiting for you (${look})`, p('pastel-peach'), cards, 4.5])
+    cases.push([`the peach band on Waiting for you (${look})`, p('pastel-peach'), cards, 3])
+    cases.push([`text beside a peach wash in Waiting for you (${look})`, c('text'), cards.map((card) => over(p('pastel-peach-soft'), card)), 4.5])
+    // the cookie pill (treats): cream number on the butter wash, and its butter rim
+    cases.push([`the cookie number on its butter wash (${look})`, c('text'), cards.map((card) => over(p('pastel-butter-soft'), card)), 4.5])
+    cases.push([`the cookie pill's butter rim on a card (${look})`, p('pastel-butter'), cards, 3])
+  }
+  // the active page tab sits straight on the wallpaper (or the header's band) among the white
+  // pills: its plum rim or its lilac fill must stand out 3:1 from what is behind it
+  const standsOut = (rim: RGBA, fill: RGBA, behind: RGBA) => Math.max(contrast(rim, behind), contrast(fill, behind))
+  it('lets the active lilac page tab stand out on both wallpapers, on the band and at night (T-0145)', () => {
+    const looks: Array<[RGBA, RGBA, RGBA[]]> = [
+      [c('pastel-ink'), c('pastel-lilac'), [...walls, ...lavBand, ...walls.map((w) => over(fade(lavFade, hazeAlpha), w))]],
+      [mid('pastel-ink'), mid('pastel-lilac'), [...midWalls, ...midBand]],
+      [night('pastel-ink'), night('pastel-lilac'), [...nightWalls, ...nightBand]],
+    ]
+    for (const [rim, fill, behinds] of looks) for (const behind of behinds) expect(standsOut(rim, fill, behind)).toBeGreaterThanOrEqual(3)
+    expect(rule('.page-tab.active')).toContain('background: var(--pastel-lilac)')
+    expect(rule('.page-tab.active')).toContain('border-color: var(--pastel-ink)')
+  })
+  it('defines the six pastels, their soft washes and the ink, and keeps gold on the buttons (T-0145, D-0112)', () => {
+    for (const pastel of pastels) {
+      expect(() => c(`pastel-${pastel}`)).not.toThrow()
+      expect(c(`pastel-${pastel}-soft`)[3]).toBeLessThan(1)
+    }
+    expect(() => c('pastel-ink')).not.toThrow()
+    expect(rule('.btn.primary')).toContain('background: var(--accent)')
+  })
   const starEmpty = parse(rule('.star-empty').match(/color:\s*([^;]+);/)![1])
   for (const [look, cards] of [
     ['lavender', cardsOnWall],
@@ -230,7 +309,10 @@ describe('colour check: everything stays readable', () => {
   ] as const) {
     for (const tier of ['gold', 'silver', 'bronze']) {
       cases.push([`${tier} medal rim on a card (${wallpaper})`, c(`medal-${tier}`), cards, 3])
-      cases.push([`${tier} medal rim on an earned medal's face (${wallpaper})`, c(`medal-${tier}`), cards.map((card) => over(c('surface-raised'), card)), 3])
+      // the earned face is a soft pastel since D-0112: butter for gold, baby blue for silver, peach for bronze
+      const face = c(`pastel-${medalFace[tier]}-soft`)
+      cases.push([`${tier} medal rim on an earned medal's pastel face (${wallpaper})`, c(`medal-${tier}`), cards.map((card) => over(face, card)), 3])
+      cases.push([`the icon's cream on an earned ${tier} medal's pastel face (${wallpaper})`, c('text'), cards.map((card) => over(face, card)), 4.5])
     }
     cases.push([`the "?" on a hidden medal (${wallpaper})`, c('muted'), cards.map((card) => over(c('medal-hidden'), card)), 4.5])
   }
@@ -260,4 +342,15 @@ describe('colour check: everything stays readable', () => {
       for (const bg of bgs) expect(Math.round(contrast(fg, bg) * 100) / 100).toBeGreaterThanOrEqual(min)
     })
   }
+})
+
+describe('Missing details in the header reads like the other header buttons (BOOKS A review)', () => {
+  it('uses the tested header-button colours (pill ink on the pill background), not the plain button text', () => {
+    const rule = css.match(/\.topbar \.btn\.read-next,\s*\.topbar \.btn\.header-pill \{([^}]*)\}/)
+    expect(rule).not.toBeNull()
+    expect(rule![1]).toContain('var(--pill-ink)')
+    expect(rule![1]).toContain('var(--pill-bg-soft)')
+    const tsx = readFileSync(join(process.cwd(), 'src', 'routes', 'index.tsx'), 'utf8')
+    expect(tsx).toMatch(/className="btn header-pill desktop-only" onClick=\{\(\) => setMissingOpen\(true\)\}/)
+  })
 })

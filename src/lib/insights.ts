@@ -6,6 +6,7 @@ import type { PileKind } from './pileHeight'
 import { audioMinutes, bookKinds, pileHeights } from './pileHeight'
 import type { DayEntry } from './readingLog'
 import { dayEntries } from './readingLog'
+import { readingDays } from './keptDays'
 import { seriesGroups } from './series'
 import type { Finish, Period } from './stats'
 import { allFinishes, periodStats } from './stats'
@@ -325,9 +326,9 @@ const dayNumber = (day: string) =>
  * book moved: by hand, typed into the calendar, or by a Storytel sync. Those
  * are the days in the reading log (#76).
  */
-export function readingStreak(books: Book[], now = new Date()): Streak {
-  const days = new Set<number>()
-  for (const b of books) for (const day of Object.keys(b.readingLog ?? {})) days.add(dayNumber(day))
+export function readingStreak(books: Book[], now = new Date(), kept?: ReadonlySet<string>): Streak {
+  // her kept days count too (T-0143, D-0110)
+  const days = new Set([...readingDays(books, kept)].map(dayNumber))
   const todayN = dayNumber(ymd(now))
   const today = days.has(todayN)
   let current = 0

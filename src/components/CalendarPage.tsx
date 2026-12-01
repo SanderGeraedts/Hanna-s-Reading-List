@@ -6,13 +6,23 @@ import type { DayEntry } from '#/lib/readingLog'
 import { monthWeeks } from '#/lib/stats'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import { monthReleases, monthSummary, summaryText, yearLevels } from '#/lib/calendarPage'
+import { useKeptDays } from './KeptDaysContext'
+import { useRepairedDays } from './StreakContext'
+import { usePractice } from './PracticeContext'
 import { Cover, WEEKDAYS, dayPile, mark, monthName } from './common'
 import { WrapUpCard } from './WrapUpCard'
 import { dayStory } from './DashboardExtras'
 import { JournalNote } from './JournalNote'
 import { hasNote } from '#/lib/journal'
 import { factForDay } from '#/lib/facts'
+import { puzzleDayLine, readLog } from '#/lib/darts/puzzleStats'
 import { AddBookForDay, ChangeButton, DayChangeEditor } from './DayEditor'
+import { useOwnChallenges } from './OwnChallenges'
+import { dartsDays as dartsDaysOf } from '#/lib/darts/store'
+import { monthMarks } from '#/lib/celebrations'
+import { useCelebrationSettings } from './useCelebrations'
+import { decodeWindows, tournamentOf } from '#/lib/darts/tournaments'
+import type { Window } from '#/lib/darts/tournaments'
 
 interface Props {
   books: Book[]
@@ -21,6 +31,10 @@ interface Props {
   onUpdate: (id: string, patch: Partial<Book>) => void
   /** the month to open on (yyyy-mm), from "Open ›" on the dashboard */
   startMonth?: string
+  /** the day to open on, picked (yyyy-mm-dd): a gold stone in the garden opens it (T-0135) */
+  startDay?: string
+  /** signed in: her darts days and tournaments come from her settings (T-0152) */
+  accountId?: string | null
 }
 
 /**
@@ -29,13 +43,18 @@ interface Props {
  * reading-day dots with each month's finished covers. Only for looking:
  * dates are changed in the book panel.
  */
-export function CalendarPage({ books, onShowBook, onUpdate, startMonth }: Props) {
+export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay, accountId = null }: Props) {
+  // darts days (✓) and tournament days (a lilac band) on the month (T-0152 Design §3)
+  const [, , , extras] = useOwnChallenges(accountId)
+  const dartsDays = useMemo(() => dartsDaysOf(extras.darts), [extras.darts])
+  const windows = useMemo(() => decodeWindows(extras.darts?.t, dartsDays), [extras.darts, dartsDays])
   const now = new Date()
   const today = localDay(now)
   const [mode, setMode] = useState<'month' | 'year'>('month')
-  const [year, setYear] = useState(() => (startMonth ? Number(startMonth.slice(0, 4)) : now.getFullYear()))
-  const [month, setMonth] = useState(() => (startMonth ? Number(startMonth.slice(5, 7)) : now.getMonth() + 1))
-  const [picked, setPicked] = useState<number | null>(null)
+  const start = startDay?.slice(0, 7) ?? startMonth
+  const [year, setYear] = useState(() => (start ? Number(start.slice(0, 4)) : now.getFullYear()))
+  const [month, setMonth] = useState(() => (start ? Number(start.slice(5, 7)) : now.getMonth() + 1))
+  const [picked, setPicked] = useState<number | null>(() => (startDay ? Number(startDay.slice(8, 10)) : null))
   const [wrapping, setWrapping] = useState(false)
   /** which book is on top of each day's pile; new each time the page opens */
   const [shuffle] = useState(() => Math.floor(Math.random() * 1000))
@@ -102,6 +121,8 @@ export function CalendarPage({ books, onShowBook, onUpdate, startMonth }: Props)
             onPick={setPicked}
             onShowBook={onShowBook}
             onUpdate={onUpdate}
+            dartsDays={dartsDays}
+            windows={windows}
           />
         ) : (
           <YearView
@@ -130,7 +151,11 @@ function MonthView({
   onPick,
   onShowBook,
   onUpdate,
+  dartsDays,
+  windows,
 }: {
+  dartsDays: Set<string>
+  windows: Window[]
   books: Book[]
   year: number
   month: number
@@ -144,11 +169,21 @@ function MonthView({
 }) {
   const byDay = useMemo(() => monthEntries(books, year, month), [books, year, month])
   const releases = useMemo(() => monthReleases(books, year, month, today), [books, year, month, today])
-  const summary = useMemo(() => monthSummary(books, year, month), [books, year, month])
+  const kept = useKeptDays()
+  const repaired = useRepairedDays()
+  // music practice (T-0156 Design A3): a 🎵 on practised days only
+  const practice = usePractice().days
+  // the celebration days (Hanna, 29 November 2026): a small mark on the day, no calendar of their own
+  const celebrationSettings = useCelebrationSettings()
+  const marks = useMemo(() => monthMarks(year, month, celebrationSettings), [year, month, celebrationSettings])
+  const summary = useMemo(() => monthSummary(books, year, month, kept), [books, year, month, kept])
   const weeks = monthWeeks(year, month)
   const name = monthName(month)
   const dayKey = (d: number) => `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 
+  const prefix = `${year}-${String(month).padStart(2, '0')}-`
+  const monthDarts = [...dartsDays].some((d) => d.startsWith(prefix))
+  const monthTour = windows.some((w) => w.start <= `${prefix}31` && w.end >= `${prefix}01`)
   const pickedEntries = picked ? (byDay.get(picked) ?? []) : []
   const pickedReleases = picked ? (releases.byDay.get(picked) ?? []) : []
 
@@ -172,6 +207,7 @@ function MonthView({
         </ul>
       )}
       <div className="calendar-month">
+        <div className="calendar-month-main">
         <table className="calendar calendar-big">
           <thead>
             <tr>
@@ -193,9 +229,23 @@ function MonthView({
                   const moon = all.length > entries.length
                   const noted = hasNote(all.map((e) => e.book), dayKey(d))
                   const coming = releases.byDay.get(d) ?? []
+                  // a kept day (T-0143, D-0110): read in a book she removed, so a mark with no book
+                  const keptOnly = all.length === 0 && kept.has(dayKey(d))
+                  // a repaired day (skip days): a 🛡️ instead of ✓, no book, no pages
+                  const shield = all.length === 0 && !keptOnly && repaired.has(dayKey(d))
+                  const practisedDay = practice.has(dayKey(d))
+                  const darts = dartsDays.has(dayKey(d))
+                  const party = marks.get(dayKey(d)) ?? []
+                  const tour = windows.find((w) => w.start <= dayKey(d) && dayKey(d) <= w.end)
+                  const tourName = tour && tournamentOf(tour.code)!.short
                   const story = [
+                    ...(keptOnly ? ['you read'] : []),
+                    ...(shield ? ['repaired with a skip day'] : []),
                     ...all.map((e) => `${e.book.title}, you ${dayStory(e)}`),
                     ...coming.map((b) => `${b.title} comes out`),
+                    ...(darts ? ['darts day'] : []),
+                    ...party.map((c) => c.name),
+                    ...(tourName ? [tourName] : []),
                   ].join('; ')
                   return (
                     <td
@@ -204,6 +254,7 @@ function MonthView({
                         dayKey(d) === today && 'today',
                         (all.length > 0 || coming.length > 0) && 'has-books',
                         d === picked && 'picked',
+                        tour && 'tournament-day',
                       ]
                         .filter(Boolean)
                         .join(' ')}
@@ -211,15 +262,23 @@ function MonthView({
                       <button
                         className="day-cell"
                         aria-pressed={d === picked}
-                        aria-label={`${d} ${name}${story ? `: ${story}` : ''}`}
+                        aria-label={`${d} ${name}${story ? `: ${story}` : ''}${practisedDay ? ', practised' : ''}`}
                         onClick={() => onPick(d === picked ? null : d)}
                       >
                         <span className="day-number">
                           {d}
-                          {(moon || noted) && (
+                          {party.length > 0 && (
+                            <span className="day-marks day-celebration" aria-hidden>
+                              {party.map((c) => c.emoji).join('')}
+                            </span>
+                          )}
+                          {(moon || noted || keptOnly || shield || practisedDay) && (
                             <span className="day-marks" aria-hidden>
+                              {keptOnly && '✓'}
+                              {shield && '🛡️'}
                               {noted && '✎'}
                               {moon && '🌙'}
+                              {practisedDay && '🎵'}
                             </span>
                           )}
                         </span>
@@ -227,6 +286,16 @@ function MonthView({
                         {entries.length === 0 && coming.length > 0 && (
                           <span className="day-cover release">
                             <Cover book={coming[0]} small />
+                          </span>
+                        )}
+                        {darts && (
+                          <span className="day-darts" aria-hidden>
+                            ✓
+                          </span>
+                        )}
+                        {tour && (
+                          <span className="day-tournament" aria-hidden>
+                            {tour.start === dayKey(d) ? tourName : ''}
                           </span>
                         )}
                         {coming.length > 0 && (
@@ -242,6 +311,26 @@ function MonthView({
             ))}
           </tbody>
         </table>
+        {(monthDarts || monthTour) && (
+          <p className="small-text calendar-legend">
+            {monthDarts && (
+              <span>
+                <span className="legend-tick" aria-hidden>
+                  ✓
+                </span>{' '}
+                darts day
+              </span>
+            )}
+            {monthDarts && monthTour && ' · '}
+            {monthTour && (
+              <span>
+                <span className="legend-band" aria-hidden />
+                tournament
+              </span>
+            )}
+          </p>
+        )}
+        </div>
         <CalendarDayAside
           books={books}
           picked={picked}
@@ -250,6 +339,7 @@ function MonthView({
           pickedEntries={pickedEntries}
           pickedReleases={pickedReleases}
           sleep={sleep}
+          practised={picked !== null && practice.has(dayKey(picked))}
           onShowBook={onShowBook}
           onUpdate={onUpdate}
           isFuture={(d) => new Date(year, month - 1, d) > new Date()}
@@ -267,6 +357,7 @@ function CalendarDayAside({
   pickedEntries,
   pickedReleases,
   sleep,
+  practised = false,
   onShowBook,
   onUpdate,
   isFuture,
@@ -278,6 +369,8 @@ function CalendarDayAside({
   pickedEntries: DayEntry[]
   pickedReleases: Book[]
   sleep: Set<string>
+  /** she ticked "Practised today" that day (T-0156 Design A3) */
+  practised?: boolean
   onShowBook: (id: string) => void
   onUpdate: (id: string, patch: Partial<Book>) => void
   isFuture: (d: number) => boolean
@@ -297,14 +390,16 @@ function CalendarDayAside({
   }
   const day = dayKey(picked)
   const dayFact = factForDay(books, day)
+  const puzzleLine = puzzleDayLine(readLog(), day)
   return (
     <aside className="calendar-day" aria-live="polite">
       <h3 className="waiting-subtitle">
         {picked} {name}
       </h3>
-      {pickedEntries.length === 0 && pickedReleases.length === 0 && !future && (
+      {pickedEntries.length === 0 && pickedReleases.length === 0 && !future && !practised && (
         <p className="muted small-text">Nothing on {picked} {name} yet.</p>
       )}
+      {practised && <p className="small-text calendar-practised">🎵 Practised</p>}
       {pickedEntries.length > 0 && (
         <ul className="waiting-list">
           {pickedEntries.map((e) => (
@@ -341,6 +436,12 @@ function CalendarDayAside({
       {dayFact && (
         <p className="calendar-fact small-text">
           <span aria-hidden>💡</span> <span className="muted">Your fact that day:</span> {dayFact}
+        </p>
+      )}
+      {/* the checkout puzzle that day (Hanna, 29 November): only a day she played it, on this device */}
+      {puzzleLine && (
+        <p className="calendar-checkout small-text">
+          <span aria-hidden>🎯</span> {puzzleLine}
         </p>
       )}
       {pickedReleases.length > 0 && (
@@ -423,7 +524,8 @@ function YearView({
   today: string
   onOpenMonth: (month: number) => void
 }) {
-  const levels = useMemo(() => yearLevels(books, year), [books, year])
+  const kept = useKeptDays()
+  const levels = useMemo(() => yearLevels(books, year, kept), [books, year, kept])
   return (
     <ol className="calendar-year">
       {Array.from({ length: 12 }, (_, i) => {

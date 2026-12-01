@@ -1,6 +1,6 @@
 import type { NewBook } from './library'
 import type { SearchResult } from '#/server/openLibrary'
-import { analyzeCover, colorFromString, coverUrlForId, coverUrlForIsbn } from './cover'
+import { analyzeCover, colorFromString, coverUrlForId, coverUrlForIsbn, spineFromCover } from './cover'
 import { guessLanguage } from './languages'
 
 /** The cover fields of a book about to be added, once a cover has been chosen (T-0070). */
@@ -8,6 +8,8 @@ export interface PickedCover {
   coverUrl?: string
   coverAspect?: number
   color: string
+  /** the cover's second colour, for the two-tone spine (BOOKS A) */
+  accent?: string
 }
 
 /** The cover Open Library puts first for a result, if it has one at all. */
@@ -44,6 +46,7 @@ export function bookWithCover(
     coverUrl: cover.coverUrl,
     coverAspect: cover.coverAspect,
     color: cover.color || colorFromString(r.title),
+    ...(cover.color && cover.accent && { accent: cover.accent }),
   }
 }
 
@@ -62,6 +65,6 @@ export async function buildBook(
     ...bookFacts(r, details),
     coverUrl: analysis ? coverUrl : undefined,
     coverAspect: analysis?.aspect,
-    color: analysis?.color ?? colorFromString(r.title),
+    ...(analysis ? spineFromCover(analysis) : { color: colorFromString(r.title) }),
   }
 }

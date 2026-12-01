@@ -29,7 +29,7 @@ describe('the Detailed books switch in the room panel (T-0034, D-0035)', () => {
     expect(boxes[0]).toBe('Detailed books')
     const groups = screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))
     // "Your room" holds the cosy extras, between Books and the decorations (T-0053, D-0045)
-    expect(groups).toEqual(['Wood', 'Wallpaper', 'Books', 'Night mode', 'Your room'])
+    expect(groups).toEqual(['Wood', 'Wallpaper', 'Books', 'Night mode', 'Your room', 'Mug colour', 'Celebrations', 'Celebration switches', 'Sounds', 'Shelf nudges'])
   })
 
   it('switches it off, leaving the rest of the room as it was', () => {
@@ -80,5 +80,46 @@ describe('the Detailed books switch in the room panel (T-0034, D-0035)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Detailed books' }))
     const saved = JSON.parse(localStorage.getItem('hannas-reading-list:room') ?? '{}')
     expect(saved).toMatchObject({ wood: 'cherry', wallpaper: 'midnight', detailedBooks: false })
+  })
+})
+
+describe('the Shelf nudges switches in the room panel (T-0138, D-0106)', () => {
+  const NUDGES = ["Glow on books I'm reading", 'See-through series gaps', 'Now-reading stack']
+
+  it('shows three switches under Shelf nudges, all ticked, between Your room and the decorations', () => {
+    panel(DEFAULT_ROOM)
+    const group = screen.getByRole('group', { name: 'Shelf nudges' })
+    expect(within(group).getByText('Shelf nudges')).toBeTruthy()
+    const boxes = within(group).getAllByRole('checkbox') as HTMLInputElement[]
+    expect(boxes.map((b) => b.closest('label')?.textContent)).toEqual(NUDGES)
+    expect(boxes.every((b) => b.checked)).toBe(true)
+    // after Your room, before the first decoration
+    const labels = screen.getAllByRole('checkbox').map((b) => b.closest('label')?.textContent)
+    expect(labels.indexOf(NUDGES[0])).toBeGreaterThan(labels.indexOf('Seasonal decorations'))
+    expect(labels.indexOf(NUDGES[2]) + 1).toBe(labels.indexOf('Koala'))
+  })
+
+  it('switches each one off on its own, leaving the rest of the room as it was', () => {
+    const keys = ['readingGlow', 'seriesGaps', 'readingSpot'] as const
+    NUDGES.forEach((name, i) => {
+      const onRoom = panel(DEFAULT_ROOM)
+      fireEvent.click(screen.getByRole('checkbox', { name }))
+      expect(onRoom).toHaveBeenCalledWith({ ...DEFAULT_ROOM, [keys[i]]: false })
+      cleanup()
+    })
+  })
+
+  it('is kept on this device after a remount, and Reset turns them on again', () => {
+    const first = renderHook(() => useRoom())
+    act(() => first.result.current[1]({ ...first.result.current[0], readingGlow: false, readingSpot: false }))
+    first.unmount()
+    const again = renderHook(() => useRoom())
+    expect(again.result.current[0].readingGlow).toBe(false)
+    expect(again.result.current[0].seriesGaps).toBe(true)
+    expect(again.result.current[0].readingSpot).toBe(false)
+    again.unmount()
+    const onRoom = panel({ ...DEFAULT_ROOM, readingGlow: false, seriesGaps: false, readingSpot: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(onRoom.mock.calls[0][0]).toMatchObject({ readingGlow: true, seriesGaps: true, readingSpot: true })
   })
 })

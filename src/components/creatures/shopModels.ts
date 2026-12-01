@@ -228,6 +228,19 @@ function outfitPaint(id: string, q: CreatureQuality): { p: Paint; material: THRE
       p.add(sph(0.15, q, 'S'), GOLD, [0, 0.42, 0])
       break
     }
+    case 'christmas-hat-scarf': {
+      // door 24's gift (T-0146): a lilac Santa hat with a white brim and pom-pom; the mint scarf is its own piece on the neck
+      p.add(cone(0.42, 0.62, q, hi(q) ? 16 : 10), '#c9b1ea', [0.04, 0.22, 0], [0, 0, -0.28])
+      p.add(tor(0.42, 0.09, q), '#ffffff', [0, -0.06, 0], [Math.PI / 2, 0, 0])
+      p.add(sph(0.12, q, 'S'), '#ffffff', [0.22, 0.48, 0])
+      break
+    }
+    case 'christmas-scarf': {
+      const n = 8
+      for (let i = 0; i < n; i++) p.add(tor(1, 0.2, q, (Math.PI * 2) / n, hi(q) ? 4 : 2), '#bfe8d4', [0, -0.08, 0], [Math.PI / 2, 0, (i * Math.PI * 2) / n])
+      p.add(box(0.34, 0.5, 0.1), '#bfe8d4', [0.42, -0.5, 0.95], [0.12, 0, 0.12])
+      break
+    }
     case 'flower-crown': {
       p.add(tor(0.42, 0.05, q), SAGE, [0, 0, 0], [Math.PI / 2, 0, 0])
       for (let i = 0; i < 5; i++) {
@@ -365,6 +378,15 @@ export function dressCreature(root: THREE.Object3D, worn: Partial<Record<OutfitS
     m.userData.slot = slot
     a.add(m)
     out.push(m)
+    // the Christmas hat comes with its mint scarf on the neck (T-0146 Design)
+    const neck = id === 'christmas-hat-scarf' ? root.getObjectByName(OUTFIT_ANCHOR.neck) : undefined
+    if (neck) {
+      const scarf = outfitModel('christmas-scarf', q)
+      scarf.scale.setScalar(outfitScale('neck', Number(neck.userData.size) || 0.25))
+      scarf.userData.slot = 'neck'
+      neck.add(scarf)
+      out.push(scarf)
+    }
   }
   return out
 }

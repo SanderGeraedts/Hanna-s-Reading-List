@@ -1,3 +1,5 @@
+import { orderDaysLeft, tipOn } from './orders'
+import type { Order } from './orders'
 import { UPGRADES } from './numbers'
 import type { Upgrade } from './numbers'
 import type { Away, Bookshop, Line } from './shop'
@@ -123,6 +125,12 @@ const GENERAL = [
   (t: string) => `${t} kept me up far too late.`,
   (t: string) => `Bought ${t} for my sister. Reading it first.`,
   (t: string) => `Started ${t} on the tram home and missed my stop.`,
+  // more, so the board never says the same thing twice side by side (T-0153)
+  (t: string) => `Read the first page of ${t} in the shop and had to buy it.`,
+  (t: string) => `${t} is now on my best-ever list.`,
+  (t: string) => `My book club is reading ${t} next, thanks to you.`,
+  (t: string) => `Saved the last chapter of ${t} for a rainy Sunday.`,
+  (t: string) => `Recommended ${t} to everyone at work.`,
 ]
 const LOVED = [(t: string) => `The staff were right about ${t}.`, (t: string) => `${t}. That's it, that's the note. Read it.`]
 const SOFT = [(t: string) => `${t} is not for everyone, but I couldn't put it down.`, (t: string) => `Everyone argues about ${t}. I loved it.`]
@@ -143,11 +151,23 @@ function linesFor(book: { title: string; genres?: string[]; rating?: number }) {
   return [...own, ...mood, ...GENERAL]
 }
 
-/** A note about one book on one day: the same on every device, for ever. */
-function noteFor(line: Line, day: string, i: number): CustomerNote & { day: string } {
+/**
+ * How many notes before it a note's sentence must differ from (Hanna's local test, 29 November,
+ * T-0153): enough that any six notes side by side on the board, three a day, never share one.
+ */
+const FRESH_NOTES = 10
+
+/**
+ * A note about one book on one day: the same on every device, for ever. `recent` holds the
+ * sentences of the notes just before it; one of those is skipped, so the same words never show
+ * twice side by side ("… for my sister. Reading it first." under two books).
+ */
+function noteFor(line: Line, day: string, i: number, recent: ReadonlyArray<(t: string) => string>): CustomerNote & { day: string; line: (t: string) => string } {
   const h = mixedHash(`shop-note:${day}:${line.id}`)
   const lines = linesFor(line.book)
-  return { id: `${day}:${line.id}`, day, title: line.book.title, text: lines[h % lines.length](line.book.title), by: NAMES[((h >>> 8) + i) % NAMES.length] }
+  let pick = lines[h % lines.length]
+  for (let k = 0; k < lines.length && recent.includes(pick); k++) pick = lines[(h + k + 1) % lines.length]
+  return { id: `${day}:${line.id}`, day, title: line.book.title, text: pick(line.book.title), by: NAMES[((h >>> 8) + i) % NAMES.length], line: pick }
 }
 
 /**
@@ -156,10 +176,19 @@ function noteFor(line: Line, day: string, i: number): CustomerNote & { day: stri
  * Nothing is saved: the board is written again from the shop's own history every time.
  */
 export function noteBoard(shop: Bookshop, perDay = 3): Array<CustomerNote & { day: string }> {
+  // written oldest first, so a later day only adds notes and the old ones never change
   const out: Array<CustomerNote & { day: string }> = []
-  for (let d = shop.sales.length - 1; d >= 0; d--) {
+  const recent: Array<(t: string) => string> = []
+  for (let d = 0; d < shop.sales.length; d++) {
     const { day, titles } = shop.sales[d]
-    titles.slice(0, perDay).forEach((line, i) => out.push(noteFor(line, day, i)))
+    const today: Array<CustomerNote & { day: string }> = []
+    titles.slice(0, perDay).forEach((line, i) => {
+      const { line: used, ...note } = noteFor(line, day, i, recent)
+      recent.push(used)
+      if (recent.length > FRESH_NOTES - 1) recent.shift()
+      today.push(note)
+    })
+    out.unshift(...today)
   }
   return out
 }
@@ -170,3 +199,31 @@ export const customerNotes = (shop: Bookshop, count = 3) => noteBoard(shop).slic
 /** "Babel — 14 sold this week", for the book of the week. */
 export const weekBestSentence = (shop: Bookshop) =>
   shop.weekBest ? `${shop.weekBest.book.title}, ${copiesWord(shop.weekBest.copies)} this week` : 'No book of the week yet.'
+
+// ---- customer orders (T-0136 Design §1) -------------------------------------------------
+
+/**
+ * The order row's second line: `5 days left · +60 coins`, `1 day left · …`, `Last day · …` on
+ * the 7th day after the order day, and after the week `Still waiting · +25 coins`.
+ */
+export function orderLine(order: Order, today: string): string {
+  const left = orderDaysLeft(order, today)
+  const tip = tipOn(order, today)
+  if (left < 0) return `Still waiting · +${coinsWord(tip)}`
+  if (left === 0) return `Last day · +${coinsWord(tip)}`
+  return `${daysWord(left)} left · +${coinsWord(tip)}`
+}
+
+/** What a screen reader hears for the row: `Order: The Hobbit. 5 days left, 60 coins.` */
+export function orderSaid(order: Order, today: string): string {
+  const left = orderDaysLeft(order, today)
+  const tip = coinsWord(tipOn(order, today))
+  const when = left < 0 ? 'Still waiting' : left === 0 ? 'Last day' : `${daysWord(left)} left`
+  return `Order: ${order.book.title}. ${when}, ${tip}.`
+}
+
+/** The pet bringing the note, once: `Pip brought an order: The Hobbit.` */
+export const orderBroughtSay = (title: string, pet?: string | null) => (pet ? `${pet} brought an order: ${title}.` : `An order came in: ${title}.`)
+
+/** This device remembers the note per order: its day and book. */
+export const orderKey = (order: Pick<Order, 'day' | 'id'>) => `${order.day}:${order.id}`

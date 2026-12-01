@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_ROOM, NIGHT_MODES, cleanRoom, isNightNow, moveDecor, shownDecor, toggleDecor } from './room'
+import { DEFAULT_ROOM, NIGHT_MODES, cleanRoom, decorLabel, drawnDecor, isNightNow, moveDecor, shownDecor, toggleDecor } from './room'
 import { computeLayout } from './shelfLayout'
 import type { Book } from './library'
 
@@ -86,5 +86,76 @@ describe('night mode', () => {
     // nothing about the room is sent anywhere (D-0022): the night is a look, not a setting on her books
     const room = cleanRoom({ ...DEFAULT_ROOM, night: 'on' })
     expect(Object.keys(room)).toContain('night')
+  })
+})
+
+describe('shelf nudges (T-0138, D-0106 §1)', () => {
+  const keys = ['readingGlow', 'seriesGaps', 'readingSpot'] as const
+
+  it('are all on in a new room, and in a room saved before they existed', () => {
+    for (const k of keys) {
+      expect(DEFAULT_ROOM[k]).toBe(true)
+      expect(cleanRoom({ wood: 'cherry', decor: [] })[k]).toBe(true)
+      expect(cleanRoom(null)[k]).toBe(true)
+    }
+  })
+
+  it('reads each one: only a saved false turns it off, and the others stay as they were', () => {
+    for (const k of keys) {
+      for (const v of [undefined, null, 'no', 0, 'false']) expect(cleanRoom({ [k]: v })[k]).toBe(true)
+      const off = cleanRoom(JSON.parse(JSON.stringify({ ...DEFAULT_ROOM, [k]: false })))
+      expect(off[k]).toBe(false)
+      for (const other of keys.filter((o) => o !== k)) expect(off[other]).toBe(true)
+    }
+  })
+
+  it('stand in their own Shelf nudges list, in the designed words', async () => {
+    const { SHELF_NUDGES, ROOM_EXTRAS } = await import('./room')
+    expect(SHELF_NUDGES.map((n) => n.label)).toEqual(["Glow on books I'm reading", 'See-through series gaps', 'Now-reading stack'])
+    expect(ROOM_EXTRAS.map((e) => e.key)).not.toContain('readingGlow')
+  })
+})
+
+describe('room: the cosy book room (T-0144, D-0111 §1)', () => {
+  it('loads a saved room without the new fields with weather window, mug, frames and fireplace on, no town, mug colour lilac', () => {
+    const old = { wood: 'cherry', wallpaper: 'midnight', readingCorner: false, plant: false }
+    const r = cleanRoom(JSON.parse(JSON.stringify(old)))
+    expect(r).toMatchObject({ weatherWindow: true, mug: true, frames: true, fireplace: true, mugColour: 'lilac' })
+    expect(r.weatherTown).toBeUndefined()
+    expect(r).toMatchObject({ wood: 'cherry', wallpaper: 'midnight', readingCorner: false, plant: false })
+  })
+
+  it('Reset gives the same', () => {
+    expect(DEFAULT_ROOM).toMatchObject({ weatherWindow: true, mug: true, frames: true, fireplace: true, mugColour: 'lilac' })
+    expect('weatherTown' in DEFAULT_ROOM).toBe(false)
+    expect(cleanRoom(DEFAULT_ROOM)).toEqual(DEFAULT_ROOM)
+  })
+
+  it('keeps a saved town and mug colour, and only a saved false turns a switch off', () => {
+    const town = { name: 'Utrecht', country: 'Netherlands', lat: 52.09, lon: 5.12 }
+    const r = cleanRoom({ weatherWindow: false, weatherTown: town, mugColour: 'mint', frames: 0, fireplace: 'no' })
+    expect(r).toMatchObject({ weatherWindow: false, weatherTown: town, mugColour: 'mint', frames: true, fireplace: true })
+  })
+
+  it('drops a town that is not a real place, and an unknown mug colour', () => {
+    for (const bad of [{ name: '', lat: 1, lon: 1 }, { name: 'X', lat: 91, lon: 1 }, { name: 'X', lat: 'a', lon: 1 }, 'Utrecht', null]) {
+      expect(cleanRoom({ weatherTown: bad }).weatherTown).toBeUndefined()
+    }
+    expect(cleanRoom({ mugColour: 'gold' }).mugColour).toBe('lilac')
+  })
+})
+
+describe('room: one mug (T-0144 review)', () => {
+  it('the old Mug of tea is not drawn while Mug is on, and comes back when Mug is off; her choice is kept', () => {
+    expect(drawnDecor(DEFAULT_ROOM)).not.toContain('mug')
+    expect(shownDecor(DEFAULT_ROOM)).toContain('mug')
+    expect(drawnDecor({ ...DEFAULT_ROOM, mug: false })).toContain('mug')
+    expect(DEFAULT_ROOM.decor.find((d) => d.kind === 'mug')?.on).toBe(true)
+  })
+
+  it('its line in Decorations says so', () => {
+    expect(decorLabel(DEFAULT_ROOM, 'mug')).toBe('Mug of tea (hidden while Mug is on)')
+    expect(decorLabel({ ...DEFAULT_ROOM, mug: false }, 'mug')).toBe('Mug of tea')
+    expect(decorLabel(DEFAULT_ROOM, 'koala')).toBe('Koala')
   })
 })

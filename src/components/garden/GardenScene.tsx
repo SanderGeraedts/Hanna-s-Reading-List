@@ -6,7 +6,14 @@ import { DETAILED_PLANTS } from '#/lib/garden/numbers'
 import type { Season } from '#/lib/garden/seasons'
 import type { GardenWeather } from '#/lib/garden/weather'
 import type { SceneryId } from '#/lib/garden/scenery'
-import { SCENE_ELEVATION, gardenLayout, slotPoint, spotPoint } from '#/lib/garden/view'
+import { SCENE_ELEVATION, slotPoint, spotPoint } from '#/lib/garden/view'
+import { pathFit, yearLayout } from '#/lib/garden/pathView'
+import type { GardenPath } from '#/lib/garden/path'
+import { buildPath } from './pathModel'
+import type { YearMusic } from '#/lib/garden/music'
+import { hasMusic } from '#/lib/garden/music'
+import { musicPlaces, seats3d, MUSICIAN_SIZE } from '#/lib/garden/musicView'
+import { buildMusic } from './musicModel'
 import { itemSlotsFor } from '#/lib/garden/numbers'
 import { usePageVisible } from '../creatures/pose'
 import { buildBeds, buildGround, buildItem, buildPlant, buildPlantField, buildScenery, buildShadows, buildVisitors, buildWeather, lookOf } from './plantModel'
@@ -35,11 +42,32 @@ export interface GardenSceneProps {
   weather?: GardenWeather
   /** the scenery that has arrived with her reading (D-0083 §2) */
   scenery?: readonly SceneryId[]
+  /** the year's stepping-stone path (T-0135); left out: none (a closer look at one bed) */
+  path?: GardenPath | null
+  /** the bandstand and the orchestra (T-0156); left out: none */
+  music?: YearMusic | null
+  /** a join concert is playing (Design B2): about 6 s, silent */
+  concert?: boolean
+  /** the bandstand rises into place, once (Design A6) */
+  rising?: boolean
 }
 
-export function GardenScene({ year, season, night, reduce, paused, weather, scenery }: GardenSceneProps) {
+/**
+ * The renderer's settings. `preserveDrawingBuffer` keeps the last frame readable, so Share
+ * can draw the garden into its picture (T-0147: it came out empty). Only the computer
+ * draws this 3D garden; the phone has the flat one, so the phone pays nothing for it.
+ */
+export const GARDEN_GL = {
+  antialias: true,
+  alpha: true,
+  toneMapping: THREE.ACESFilmicToneMapping,
+  preserveDrawingBuffer: true,
+} as const
+
+export function GardenScene({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising }: GardenSceneProps) {
   const columns = sceneColumns(year.beds)
-  const layout = useMemo(() => gardenLayout(year.beds, columns), [year.beds, columns])
+  const lawn = hasMusic(music ?? undefined)
+  const layout = useMemo(() => yearLayout(year.beds, columns, !!path?.stones.length, true, lawn), [year.beds, columns, path, lawn])
   const view = useMemo(() => sceneView(layout), [layout])
   const target = useMemo(() => new THREE.Vector3(layout.width / 2, 0, layout.depth / 2), [layout])
   // how much of the sun gets through: a bright day is a bright day, rain is grey
@@ -53,7 +81,7 @@ export function GardenScene({ year, season, night, reduce, paused, weather, scen
       shadows={false}
       dpr={[1, 2]}
       camera={{ position: [target.x, 6, target.z + 6], near: -50, far: 100, zoom: 40 }}
-      gl={{ antialias: true, alpha: true, toneMapping: THREE.ACESFilmicToneMapping }}
+      gl={GARDEN_GL}
     >
       <Rig target={target} scale={view.scale} />
       {night ? (
@@ -74,7 +102,7 @@ export function GardenScene({ year, season, night, reduce, paused, weather, scen
           <directionalLight position={[3, 4, -5]} intensity={0.4} color="#e8e4ff" />
         </>
       )}
-      <Garden year={year} season={season} reduce={reduce} paused={paused} weather={weather} scenery={scenery} />
+      <Garden year={year} season={season} night={night} reduce={reduce} paused={paused} weather={weather} scenery={scenery} path={path} music={music} concert={concert} rising={rising} />
     </Canvas>
   )
 }
@@ -96,10 +124,21 @@ function Rig({ target, scale }: { target: THREE.Vector3; scale: number }) {
   return null
 }
 
-function Garden({ year, season, reduce, paused, weather, scenery }: GardenSceneProps) {
+function Garden({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising }: GardenSceneProps) {
   const visible = usePageVisible()
   const columns = sceneColumns(year.beds)
-  const layout = useMemo(() => gardenLayout(year.beds, columns), [year.beds, columns])
+  const lawn = hasMusic(music ?? undefined)
+  const layout = useMemo(() => yearLayout(year.beds, columns, !!path?.stones.length, true, lawn), [year.beds, columns, path, lawn])
+  // the bandstand and the orchestra (T-0156): built apart from the garden, so a concert never rebuilds it
+  const tunes = useMemo(() => {
+    const places = lawn ? musicPlaces(layout, music!) : null
+    const group = buildMusic(places)
+    // the floating notes of a concert: a few sprites, only while it plays
+    const notes = places && group ? concertNotes(places) : []
+    for (const n of notes) group!.add(n)
+    return { group, notes }
+  }, [lawn, layout, music])
+  const concertStart = useRef<number | null>(null)
   const { invalidate, scene } = useThree()
   const group = useRef<THREE.Group>(null)
   const visitors = useRef<THREE.Points | null>(null)
@@ -113,6 +152,9 @@ function Garden({ year, season, reduce, paused, weather, scenery }: GardenSceneP
     root.add(buildBeds(layout, season))
     // everything her reading has brought, in one mesh (D-0083 §2)
     const around = buildScenery(layout, scenery ?? [], season)
+    // the stepping-stone path, over the grass and under the plants (T-0135)
+    const stones = path?.stones.length ? buildPath(pathFit(year.beds, columns), path, season, night) : null
+    if (stones) root.add(stones)
     if (around) root.add(around)
     const shadows: Array<{ x: number; z: number; r: number }> = []
     const swaying: THREE.Object3D[] = []
@@ -159,13 +201,14 @@ function Garden({ year, season, reduce, paused, weather, scenery }: GardenSceneP
     // rain comes down; snow and leaves take their time
     const speed = weather === 'rain' ? 2.2 : weather === 'shower' ? 1.6 : 0.35
     return { root, flyers, sky, swaying, speed }
-  }, [layout, season, year, reduce, weather, scenery])
+  }, [layout, season, year, reduce, weather, scenery, path, columns, night])
 
   useLayoutEffect(() => {
     const g = group.current
     if (!g) return
     g.clear()
     g.add(built.root)
+    if (tunes.group) g.add(tunes.group)
     visitors.current = built.flyers
     skyRef.current = built.sky
     sway.current = built.swaying
@@ -173,11 +216,46 @@ function Garden({ year, season, reduce, paused, weather, scenery }: GardenSceneP
     return () => {
       g.clear()
     }
-  }, [built, invalidate, scene])
+  }, [built, tunes, invalidate, scene])
+
+  // a concert or the bandstand rising starts its clock; with reduce motion the orchestra bows, still
+  useLayoutEffect(() => {
+    concertStart.current = concert || rising ? -1 : null
+    const band = tunes.group?.getObjectByName('orchestra')
+    const stand = tunes.group?.getObjectByName('bandstand')
+    if (band) band.scale.y = reduce && concert ? 0.92 : 1
+    if (stand) stand.scale.y = 1
+    for (const n of tunes.notes) n.visible = false
+    invalidate()
+  }, [concert, rising, reduce, tunes, invalidate])
 
   useFrame((state, delta) => {
     if (reduce || paused || !visible) return
     const t = state.clock.elapsedTime
+    // the orchestra sways gently; in a concert it plays, the notes float up and all bow at the end
+    const band = tunes.group?.getObjectByName('orchestra')
+    if (band) {
+      if (concertStart.current === -1) concertStart.current = t
+      const c = concertStart.current === null ? -1 : t - concertStart.current
+      if (concert && c >= 0 && c < 6) {
+        band.position.y = c < 4.5 ? Math.abs(Math.sin(c * 5)) * 0.02 : 0
+        band.scale.y = c > 4.6 && c < 5.6 ? 0.9 : 1
+        tunes.notes.forEach((n, i) => {
+          const at = c - 0.6 - i * 0.35
+          n.visible = at > 0 && at < 2.4
+          if (n.visible) {
+            n.position.y = (n.userData.y as number) + at * 0.25
+            ;(n.material as THREE.SpriteMaterial).opacity = Math.min(1, 2.4 - at)
+          }
+        })
+      } else {
+        band.position.y = Math.sin(t * 1.2) * 0.006
+        band.scale.y = 1
+        for (const n of tunes.notes) n.visible = false
+      }
+      const stand = tunes.group?.getObjectByName('bandstand')
+      if (stand && rising && c >= 0) stand.scale.y = Math.min(1, 0.2 + (c / 1.6) * 0.8)
+    }
     for (const [i, mesh] of sway.current.entries()) mesh.rotation.z = Math.sin(t * 0.7 + i) * 0.02
     const flyers = visitors.current
     if (flyers) {
@@ -201,4 +279,32 @@ function Garden({ year, season, reduce, paused, weather, scenery }: GardenSceneP
   })
 
   return <group ref={group} />
+}
+
+/** A ♪ (or her "A") as a small sprite above a musician, for a concert; without a canvas, none. */
+function concertNotes(places: NonNullable<ReturnType<typeof musicPlaces>>): THREE.Sprite[] {
+  if (typeof document === 'undefined') return []
+  const seats = seats3d(places).slice(0, 6)
+  const out: THREE.Sprite[] = []
+  for (const s of seats) {
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return []
+    canvas.width = canvas.height = 64
+    ctx.font = 'bold 52px serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = s.id === 'her' ? '#9d84c6' : '#e2b53c'
+    ctx.fillText(s.id === 'her' ? 'A' : '♪', 32, 34)
+    const map = new THREE.CanvasTexture(canvas)
+    map.colorSpace = THREE.SRGBColorSpace
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }))
+    const y = MUSICIAN_SIZE * 1.3 + (places.bandstand && s.inside ? 0.11 : 0)
+    sprite.position.set(s.x + 0.08, y, s.z)
+    sprite.userData.y = y
+    sprite.scale.setScalar(0.18)
+    sprite.visible = false
+    out.push(sprite)
+  }
+  return out
 }

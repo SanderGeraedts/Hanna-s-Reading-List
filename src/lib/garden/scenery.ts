@@ -38,7 +38,7 @@ export interface ScenerySpec {
  */
 export const SCENERY: readonly ScenerySpec[] = [
   { id: 'hedge', name: 'Hedge', books: 3, days: 0, line: 'A hedge has grown up along the back.' },
-  { id: 'stones', name: 'Stepping stones', books: 0, days: 25, line: 'Stepping stones have been laid across the grass.' },
+  { id: 'stones', name: 'Garden stones', books: 0, days: 25, line: 'Round garden stones have been laid in the grass.' },
   { id: 'fence', name: 'Fence', books: 12, days: 0, line: 'A low fence has gone up round the garden.' },
   { id: 'brook', name: 'Brook', books: 0, days: 60, line: 'A little brook runs along the bottom now.' },
   { id: 'birdhouse', name: 'Birdhouse', books: 30, days: 0, line: 'Someone has put up a birdhouse.' },

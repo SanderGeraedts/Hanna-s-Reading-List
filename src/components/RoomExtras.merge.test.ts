@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
 /**
- * The armchair (T-0120) mixes rounded boxes with cylinders. Merged as they come, three.js gives
+ * The armchair (T-0120; gone since 30 November 2026) mixed rounded boxes with cylinders. Merged as they come, three.js gives
  * null and the room broke on a computer (T-0124). Made non-indexed first, they merge.
  */
 describe('merging the reading corner’s pieces', () => {

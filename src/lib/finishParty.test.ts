@@ -58,6 +58,17 @@ describe('party: the earned line', () => {
     expect(earnedLine(earnedParts({ copies: 0, rescued: false, egg: { kind: 'next', line: 'Next egg: 1 more book' } }))).toBe('🥚 Next egg: 1 more book')
   })
 
+  it('names the gold stone a finish lays on the garden path, and the lantern of the big party (T-0135 Done when 7)', () => {
+    expect(earnedLine(earnedParts({ copies: 34, rescued: false, goldStone: true }))).toBe('📚 34 copies in your shop · ✨ A gold stone')
+    expect(earnedLine(earnedParts({ copies: 0, rescued: false, goldStone: true, lantern: true }))).toBe('✨ A gold stone · 🏮 A lantern')
+    // no gold stone (a finish with no day): no lantern either
+    expect(earnedParts({ copies: 0, rescued: false, goldStone: false, lantern: true })).toEqual([])
+    const b = book('h', { title: 'The Hobbit', status: 'read', readCount: 1 })
+    expect(partySaid(b, null, earnedParts({ copies: 0, rescued: false, goldStone: true, lantern: true }))).toBe(
+      'Finished: The Hobbit. A gold stone in your garden. A lantern in your garden.',
+    )
+  })
+
   it('counts the copies the finish put on sale that day: banked minutes plus twenty', () => {
     // 60 pages read over two days: 90 minutes = 15 copies, banked until the finish, plus 20
     const b = book('a', { status: 'read', pages: 60, finished: [TODAY], readingLog: { '2026-11-30': 0.5, [TODAY]: 0.5 } })

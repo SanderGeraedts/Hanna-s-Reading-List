@@ -42,6 +42,12 @@ export const BLOCKS = {
   readingtoday: 'Reading today',
   yourworld: 'Today in your world',
   pick: 'Pick of the day',
+  // Sundays only (T-0137, D-0105)
+  yourweek: 'Your week',
+  // December only (T-0146, D-0113)
+  advent: 'Advent calendar',
+  // celebration days only (Hanna, 29 November 2026)
+  celebration: 'Celebration days',
 } as const
 
 export type BlockId = keyof typeof BLOCKS
@@ -77,6 +83,10 @@ export interface DashboardLayout {
  * page, bingo and A–Z on the Challenges page.
  */
 export const OFF_DASHBOARD: readonly BlockId[] = [
+  // left the dashboard for good, to make it calmer (T-0141, D-0109)
+  'recent',
+  'pick',
+  'yourworld',
   // folded into Reading today, Today in your world and Pick of the day (T-0124, D-0093)
   'reading',
   'pace',
@@ -105,10 +115,11 @@ const isOff = (id: BlockId) => OFF_DASHBOARD.includes(id)
 export const DEFAULT_LAYOUT: DashboardLayout = {
   sections: {
     // on a phone the two columns take turns: Reading today, Waiting, this month's challenge,
-    // your world, the pick, the fact, On this day, Lent out, Added today (T-0124)
+    // the fact, On this day, Lent out (T-0124; calmer since T-0141, D-0109); on a Sunday
+    // Your week straight after Reading today, so on a phone it comes under Waiting for you (T-0137)
     today: [
-      ['readingtoday', 'challenge', 'pick', 'onthisday', 'recent'],
-      ['waiting', 'yourworld', 'fact', 'lent'],
+      ['readingtoday', 'yourweek', 'challenge', 'onthisday'],
+      ['waiting', 'celebration', 'advent', 'fact', 'lent'],
     ],
     challenges: [[], []],
     stats: [[], []],

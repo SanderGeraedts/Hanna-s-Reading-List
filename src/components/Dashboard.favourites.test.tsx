@@ -35,7 +35,7 @@ const { Dashboard } = await import('./Dashboard')
  */
 
 const KEY = 'hannas-reading-list:dashboard:local'
-const FOUR: BlockId[] = ['readingtoday', 'challenge', 'pick', 'fact']
+const FOUR: BlockId[] = ['readingtoday', 'challenge', 'onthisday', 'fact']
 const saved = () => JSON.parse(localStorage.getItem(KEY)!)
 
 beforeAll(() => {
@@ -84,12 +84,12 @@ describe('moving within Favourites in Arrange (T-0020)', () => {
     arrange()
     const sections = structuredClone(saved().sections)
     fireEvent.keyDown(handle('Reading today'), { key: 'ArrowDown' })
-    expect(saved().favourites).toEqual(['challenge', 'pick', 'readingtoday', 'fact'])
+    expect(saved().favourites).toEqual(['challenge', 'onthisday', 'readingtoday', 'fact'])
     expect(saved().sections).toEqual(sections)
     expect(saved().hidden).toEqual([])
     expect(within(favourites()).getAllByRole('status').at(-1)!.textContent).toBe('Reading today: left column, row 2 of the favourites.')
     fireEvent.keyDown(handle('Fact of the day'), { key: 'ArrowUp' })
-    expect(saved().favourites).toEqual(['challenge', 'fact', 'pick', 'readingtoday'])
+    expect(saved().favourites).toEqual(['challenge', 'fact', 'onthisday', 'readingtoday'])
     expect(saved().sections).toEqual(sections)
     // signed out: nothing is asked of the server
     expect(favouritesServer.calls).toBe(0)
@@ -100,7 +100,7 @@ describe('moving within Favourites in Arrange (T-0020)', () => {
     arrange()
     for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
       const event = new KeyboardEvent('keydown', { key, shiftKey: true, bubbles: true, cancelable: true })
-      act(() => void handle('Pick of the day').dispatchEvent(event))
+      act(() => void handle('On this day').dispatchEvent(event))
       expect(event.defaultPrevented).toBe(false)
     }
     expect(saved().favourites).toEqual(FOUR)
@@ -116,7 +116,7 @@ describe('moving within Favourites in Arrange (T-0020)', () => {
     arrange()
     handle('Reading today').focus()
     fireEvent.keyDown(handle('Reading today'), { key: 'ArrowRight' })
-    expect(saved().favourites).toEqual(['challenge', 'readingtoday', 'pick', 'fact'])
+    expect(saved().favourites).toEqual(['challenge', 'readingtoday', 'onthisday', 'fact'])
     expect(document.activeElement).toBe(handle('Reading today'))
     expect(within(favourites()).getAllByRole('status').at(-1)!.textContent).toBe('Reading today: right column, row 1 of the favourites.')
     fireEvent.keyDown(handle('Reading today'), { key: 'ArrowLeft' })

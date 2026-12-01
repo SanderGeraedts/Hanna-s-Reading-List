@@ -5,6 +5,8 @@ import { WEATHER_LINE } from './weather'
 import type { GardenWeather } from './weather'
 import { scenerySpec } from './scenery'
 import type { SceneryId } from './scenery'
+import { markOf } from './path'
+import type { GardenPath, Stone } from './path'
 
 /**
  * Every word the garden says (T-0061 … T-0065). No hint texts (D-0014): the
@@ -55,10 +57,55 @@ export function sceneryLine(ids: readonly SceneryId[]): string {
   return `${list(names).replace(/^./, (c) => c.toUpperCase())}.`
 }
 
-/** "114 plants · 12 in bloom". */
-export function countLine(year: YearGarden): string {
+/**
+ * "114 plants · 12 in bloom · 212 stones" (T-0135 Design §5). A year with stones and no plants
+ * yet says only "212 stones". `stones` false leaves the path out (the dashboard block).
+ */
+export function countLine(year: YearGarden, stones = true): string {
   const n = year.plants.length
-  return `${n} plant${n === 1 ? '' : 's'} · ${year.blooming} in bloom`
+  const s = stones ? (year.path?.stones.length ?? 0) : 0
+  const path = s > 0 ? `${s} stone${s === 1 ? '' : 's'}` : ''
+  if (n === 0 && path) return path
+  return [`${n} plant${n === 1 ? '' : 's'} · ${year.blooming} in bloom`, path].filter(Boolean).join(' · ')
+}
+
+/** "A path of 212 stones, 31 gold, 2 lanterns and 9 benches." — parts with none are left out. */
+export function pathSentence(path: GardenPath | null | undefined): string {
+  const n = path?.stones.length ?? 0
+  if (!path || n === 0) return ''
+  const parts: string[] = []
+  if (path.gold) parts.push(`${path.gold} gold`)
+  if (path.lanterns) parts.push(`${path.lanterns} lantern${path.lanterns === 1 ? '' : 's'}`)
+  if (path.benches) parts.push(`${path.benches} bench${path.benches === 1 ? '' : 'es'}`)
+  return `A path of ${n} stone${n === 1 ? '' : 's'}${parts.length ? `, ${list(parts)}` : ''}.`
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+/** "3 March". */
+export const dayWords = (day: string) => `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ''}`
+
+/** "3 to 4 March", "30 March to 2 April", or "3 March" for one day. */
+export function dayRange(first: string, last: string): string {
+  if (first === last) return dayWords(first)
+  if (first.slice(0, 7) === last.slice(0, 7)) return `${Number(first.slice(8, 10))} to ${dayWords(last)}`
+  return `${dayWords(first)} to ${dayWords(last)}`
+}
+
+/**
+ * A gold stone's button name (T-0135 Design §6): "Gold stone, 3 March: The Hobbit", "Gold
+ * stones, 3 to 4 March: The Hobbit and Dune", and ", series finished: Middle-earth" with a lantern.
+ */
+export function goldLabel(stones: readonly Stone[]): string {
+  const sorted = [...stones].sort((a, b) => a.day.localeCompare(b.day))
+  const first = sorted[0].day
+  const last = sorted[sorted.length - 1].day
+  const titles = sorted.flatMap((s) => (markOf(s, 'gold')?.books ?? []).map((b) => b.title))
+  const series = sorted.flatMap((s) => markOf(s, 'lantern')?.series ?? [])
+  const head = sorted.length > 1 ? `Gold stones, ${dayRange(first, last)}` : `Gold stone, ${dayWords(first)}`
+  // a golden note (T-0156 Design A5): she read and practised that day
+  const note = sorted.some((s) => markOf(s, 'note')) ? ', golden note' : ''
+  return `${head}: ${list(titles)}${series.length ? `, series finished: ${list([...series])}` : ''}${note}`
 }
 
 /** "Next: a pond at 25 books (6 to go)", or that she has them all. */

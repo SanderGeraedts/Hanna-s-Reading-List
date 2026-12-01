@@ -46,7 +46,7 @@ describe('the Calendar page', () => {
     ]
     const s = monthSummary(shelf, 2026, 11)
     expect(s).toEqual({ finished: 1, pages: 300, minutes: 60, days: 4 })
-    expect(summaryText(s)).toBe('1 book finished · 300 pages · 1 h listened · 4 reading days')
+    expect(summaryText(s)).toBe('1 book finished · 300 pages · ~34 pages listened (1 h) · 4 reading days')
   })
 
   it('gives each reading day of the year a level for its dot', () => {

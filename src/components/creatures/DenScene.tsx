@@ -11,6 +11,7 @@ import { CURRENT_RANGE, GENTLE_RANGE, GENTLE_WALK, HOP, WALK, gentleTarget, isHo
 import type { RoamRange, RoamState } from '#/lib/creatures/denRoam'
 import { bedTopAt, clearTarget, clearanceFor, denFootprints, insideAny, offBed, pushOutOf, stepAround } from '#/lib/creatures/denProps'
 import { creatureFor, eyeOpen, headTilt, rigOf, usePageVisible } from './pose'
+import { animalRigOf, poseAnimal } from './animalPose'
 import { SPARKLE_SPOTS, glowTex, makeEgg, sparkleTexture } from './eggModel'
 import type { Rig } from './pose'
 import type { CreatureQuality } from './model'
@@ -570,6 +571,8 @@ function Creature({
 }) {
   const q: CreatureQuality = phone ? 'low' : 'high'
   const rig = useMemo<Rig>(() => rigOf(creatureFor(species, stage, shiny, q)), [species, stage, shiny, q])
+  // the red fox and the capybara sit, walk and sleep like the real animals (T-0148, D-0114)
+  const animal = useMemo(() => animalRigOf(species, stage, rig.root), [rig, species, stage])
   // outfits on their anchors (T-0031 §7): a new piece pops in (0.8 → 1 in 200 ms; none with reduce motion)
   const dressKey = OUTFIT_KEYS.map((s) => dress?.[s] ?? '').join('|')
   const wore = useRef<Partial<Record<OutfitSlot, string>>>({})
@@ -631,8 +634,12 @@ function Creature({
       // sleepy: small body sway; otherwise reset rotation.z
       rig.body.rotation.z = mood === 'sleepy' ? Math.sin((t / 2.5) * Math.PI * 2) * 0.035 : 0
     }
+    /** the bow's forward tip of the body (a trick) */
+    let bowX = 0
+    /** the wave's raised front paw (a trick) */
+    let paw: { x: number; z: number } | undefined
     // missing-you: arms down along the sides (T-0032 §7); other moods: natural rest
-    if (mood === 'missing') {
+    if (mood === 'missing' && !animal) {
       const armL = rig.root.getObjectByName('part:armL')
       const armR = rig.root.getObjectByName('part:armR')
       if (armL) armL.rotation.set(0, 0, 0)
@@ -641,7 +648,8 @@ function Creature({
     // eyes: the mood's opening, a blink now and then, a happy squint after a feed
     let open = eyeOpen(mood)
     if (mood === 'happy') open = Math.min(open, 0.75)
-    if (idle && t >= blink.current.next) {
+    // the capybara's own slow blink replaces the quick one (T-0148 §4.3)
+    if (idle && t >= blink.current.next && !animal?.spec.idle.slowBlink) {
       if (t < blink.current.next + 0.15) open = Math.min(open, 0.1)
       else blink.current.next = t + 4 + Math.random() * 3
     }
@@ -658,6 +666,7 @@ function Creature({
           if (armR) {
             armR.rotation.x = -1.2
             armR.rotation.z = Math.sin((k / 1.0) * Math.PI * 4) * 0.6
+            paw = { x: armR.rotation.x, z: armR.rotation.z }
           }
           invalidate()
         } else if (tr === 'spin' && k < 0.9) {
@@ -669,10 +678,9 @@ function Creature({
           bob = Math.sin((k / 1.0) * Math.PI) * 0.09
           invalidate()
         } else if ((tr === 'bow' || tr.startsWith('toy:')) && k < 0.7) {
-          if (rig.body) rig.body.rotation.x = Math.sin((k / 0.7) * Math.PI) * 0.5
+          bowX = Math.sin((k / 0.7) * Math.PI) * 0.5
           invalidate()
         } else if (k >= 1.1) {
-          if (rig.body) rig.body.rotation.x = 0
           react.current = null
         } else {
           invalidate()
@@ -754,7 +762,9 @@ function Creature({
       // the bed is walked on, not through: the pet's height is the bed's own top under it, so it
       // climbs onto its cushion and down off it again and its feet are never swallowed (D-0043 §3)
       lift.current = bedTopAt(Math.hypot(pos.current.x - props.bed.x, pos.current.z - props.bed.z), seat, props.bed.r)
-      if (stepping) {
+      if (animal) {
+        // the fox and the capybara: their own gait, played by `poseAnimal` below
+      } else if (stepping) {
         // arm swing and a hop or a body bob, as `WalkingPets` does (T-0032 §4b)
         const armL = rig.root.getObjectByName('part:armL')
         const armR = rig.root.getObjectByName('part:armR')
@@ -770,6 +780,20 @@ function Creature({
       // no invalidate per frame: on a phone the den is `demand` and the `Idle` ticker already
       // asks for ~20 frames a second — a walking pet moves on those, it never asks for more
       // (D-0040 §6, T-0046 Build notes).
+    }
+    if (rig.body && !animal) rig.body.rotation.x = bowX
+    if (animal) {
+      // sit (also for every reaction and trick), walk while stepping, sleep on the bed when
+      // the den picks `sleep` and it has got there (Design §3.3, §4.3, §5)
+      const st = roamState.current
+      const home = st ? Math.hypot(st.target.x - pos.current.x, st.target.z - pos.current.z) <= 0.02 : false
+      const pose = react.current ? 'sit' : stepping ? 'walk' : walking && st?.s === 'sleep' && home ? 'sleep' : 'sit'
+      const out = poseAnimal(animal, { t, dt: d, pose, stepping, idle, phone, reduce, paw, bodyExtra: { x: bowX, z: rig.body?.rotation.z ?? 0 } }, rig.base)
+      bob += out.bob
+      if (rig.eyes) {
+        const shut = pose === 'sleep' ? 0.05 : (out.blink ?? 1)
+        if (shut < 1) rig.eyes.scale.y = Math.min(rig.eyes.scale.y, rig.base.eyes.y * shut)
+      }
     }
     if (holder.current) {
       holder.current.position.set(pos.current.x, (walking ? lift.current : seat) + bob * scale, pos.current.z)

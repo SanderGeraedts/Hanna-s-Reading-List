@@ -6,6 +6,8 @@ import { MAX_PICKS, MAX_TRADING_DAYS, PICK_BONUS, RECENT_DAYS, SHOP_START, WEEK_
 import { currentPicks, pickedOn, picksFrom } from './picks'
 import type { Pick } from './picks'
 import type { UpgradeId } from './numbers'
+import { deriveOrders, openOrder } from './orders'
+import type { Order } from './orders'
 import { rescues as rescuedFinishes } from './rescue'
 import type { Rescue } from './rescue'
 import { stocking } from './stock'
@@ -56,10 +58,12 @@ export interface DayTrade {
   day: string
   /** copies sold that day */
   copies: number
-  /** coins taken that day, a rescue bonus included */
+  /** coins taken that day, a rescue bonus and an order's tip included */
   coins: number
   /** books finished that day that she had left lying, each with its bonus (T-0134) */
   rescues: Rescue[]
+  /** customer orders filled that day, each with its tip (T-0136) */
+  orders: Order[]
   /** which titles they were, most sold first */
   titles: Line[]
 }
@@ -83,6 +87,10 @@ export interface Bookshop {
   earned: number
   /** every rescued finish since opening day, oldest first, each with its bonus (T-0134, D-0102 §5) */
   rescues: Rescue[]
+  /** every customer order since ORDERS_START, oldest first, each with its tip once filled (T-0136, D-0104) */
+  orders: Order[]
+  /** the order open now, or null */
+  order: Order | null
   /** coins spent on the shop itself */
   spent: number
   /** coins in the till now (earned minus spent) */
@@ -119,6 +127,8 @@ export interface DeriveOptions {
   start?: string
   /** the furthest day this device has already seen: the shop never trades backwards */
   floorDay?: string
+  /** the day customer orders start; only tests move it */
+  ordersStart?: string
 }
 
 /** How much of the local day has gone at this moment, 0..1. */
@@ -137,6 +147,8 @@ const empty = (start: string, today: string, bought: Bought[], spent: number): B
   stock: 0,
   earned: 0,
   rescues: [],
+  orders: [],
+  order: null,
   spent,
   coins: 0 - spent,
   sold: 0,
@@ -224,6 +236,10 @@ export function deriveBookshop(
   const rescued = rescuedFinishes(books, start).filter((r) => r.day <= today)
   const rescuedOn = new Map<string, Rescue[]>()
   for (const r of rescued) rescuedOn.set(r.day, [...(rescuedOn.get(r.day) ?? []), r])
+  // an order filled brings its tip on the fill day (T-0136, D-0104 §3)
+  const orders = deriveOrders(books, today, opts.ordersStart)
+  const filledOn = new Map<string, Order[]>()
+  for (const o of orders) if (o.filled && o.filled >= start) filledOn.set(o.filled, [...(filledOn.get(o.filled) ?? []), o])
 
   // when each thing she bought starts drawing customers: the day she bought it
   const starts = bought
@@ -262,10 +278,11 @@ export function deriveBookshop(
     carry -= want
     const took = Math.min(want, total)
     const dayRescues = rescuedOn.get(day) ?? []
-    const bonusCoins = dayRescues.reduce((n, r) => n + r.coins, 0)
+    const dayOrders = filledOn.get(day) ?? []
+    const bonusCoins = dayRescues.reduce((n, r) => n + r.coins, 0) + dayOrders.reduce((n, o) => n + o.tip, 0)
     earned += bonusCoins
-    if (took === 0 && dayRescues.length > 0 && day >= firstRecent) {
-      recent.push({ day, copies: 0, coins: bonusCoins, titles: [], rescues: dayRescues })
+    if (took === 0 && (dayRescues.length > 0 || dayOrders.length > 0) && day >= firstRecent) {
+      recent.push({ day, copies: 0, coins: bonusCoins, titles: [], rescues: dayRescues, orders: dayOrders })
     }
     if (took > 0) {
       const entries = [...stock]
@@ -296,7 +313,7 @@ export function deriveBookshop(
         const titles = [...part]
           .map(([id, copies]) => ({ id, book: titleOf.get(id)!.book, copies }))
           .sort((a, b) => b.copies - a.copies || cmpTitle(titleOf, a.id, b.id))
-        recent.push({ day, copies: took, coins: coins + bonusCoins, titles, rescues: dayRescues })
+        recent.push({ day, copies: took, coins: coins + bonusCoins, titles, rescues: dayRescues, orders: dayOrders })
       }
     }
   }
@@ -330,6 +347,8 @@ export function deriveBookshop(
     stock: total,
     earned,
     rescues: rescued,
+    orders,
+    order: openOrder(orders),
     spent,
     coins: earned - spent,
     sold,

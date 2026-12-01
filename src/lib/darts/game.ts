@@ -1,0 +1,308 @@
+import { addDays } from '../insightsMore'
+import type { DartsFinish, DartsPages } from './pages'
+import { usualCalendarDay, usualReadingDay } from './pages'
+import { dayMoment, legMoments } from './moments'
+import type { Moment } from './moments'
+import { checkoutFor } from './checkout'
+
+/**
+ * 501 against The Bookworm (D-0116 §3–§6), worked out from her darts pages and finishes from the
+ * kick-off day; nothing per game is saved. Pure: part 2 (trophy cabinet, flights, Arrange by
+ * darts) and part 3 (tournaments reuse the leg scoring; darts nights pass `isDartsNight`) read
+ * the same timeline.
+ *
+ * - Her darts pages count down from 501 (451 in the first leg of a rematch). At or below 0 the leg
+ *   is hers on the day she finishes a book (no bust); passing 0 alone wins nothing.
+ * - The Bookworm reads every calendar day: her usual calendar day × its factor, whole pages,
+ *   counted once the day is over (today never counts yet). It checks out the day it reaches 0.
+ *   Both on the same day: the leg is hers.
+ * - The next leg starts the next day; pages past 0 are not carried. 3 legs a set, 3 sets a match.
+ * - After each match the factor moves 5 % (up when she won, down when she lost), within
+ *   0.8–1.25; after a lost match her first leg starts at 451.
+ */
+
+export type Side = 'her' | 'worm'
+
+export const START = 501
+export const REMATCH_START = 451
+/**
+ * The darts rules Hanna agreed on 30 November 2026 count from this day; what happened before keeps
+ * the old rules, so nothing she already won changes: every match starts at 501 (no 451 rematch),
+ * sleep reads count their pages (never doubled or boosted), a nine-darter is a leg won within 3
+ * reading days, and a whitewash is a match won without losing a leg.
+ */
+export const RULES_FROM = '2026-12-01'
+/** a leg won within this many reading days is a nine-darter (from RULES_FROM) */
+export const NINE_NEW = 3
+export const LEGS_PER_SET = 3
+export const SETS_PER_MATCH = 3
+export const FACTOR_MIN = 0.8
+export const FACTOR_MAX = 1.25
+export const FACTOR_STEP = 0.05
+
+export interface Checkout {
+  bookId: string
+  title: string
+  /** the checkout book's length in darts pages */
+  pages: number
+  /**
+   * The real checkout (Hanna, 30 November): the score she had left that morning, when it can be
+   * checked out like in darts (2–170 with a real finish). Left out for a bigger finish, or for legs
+   * played before this was kept.
+   */
+  score?: number
+}
+
+export interface Leg {
+  match: number
+  set: number
+  /** 1–3 within its set */
+  leg: number
+  /** 1–9 within its match */
+  number: number
+  /** the first day of the leg; after a leg ends today, the next one starts tomorrow */
+  start: string
+  /** the day it was won; left out while it is playing */
+  end?: string
+  /** 501, or 451 in the first leg of a rematch */
+  startAt: number
+  /** pages left; at or below 0 she needs a finished book */
+  herLeft: number
+  wormLeft: number
+  winner?: Side
+  checkout?: Checkout
+  moments: Array<{ day: string; kind: Moment }>
+  /** days played so far (start to end or today) */
+  days: number
+  /** days with darts pages */
+  readingDays: number
+  /** her darts pages in this leg */
+  pages: number
+  /** her darts pages per reading day; null with no reading day */
+  average: number | null
+  rematch: boolean
+}
+
+export interface DartsSet {
+  match: number
+  set: number
+  legs: Leg[]
+  her: number
+  worm: number
+  winner?: Side
+  /** won 3–0 */
+  whitewash: boolean
+}
+
+export interface Match {
+  number: number
+  start: string
+  end?: string
+  sets: DartsSet[]
+  her: number
+  worm: number
+  winner?: Side
+  /** a rematch: her first leg started at 451 */
+  rematch: boolean
+  /** The Bookworm's factor during this match */
+  factor: number
+  /** the book that scored the most darts pages in the match (finished matches) */
+  bookOfMatch?: { bookId: string; pages: number }
+}
+
+export type DartsEventKind =
+  | 'leg-start'
+  | 'rematch'
+  | Moment
+  | 'leg-her'
+  | 'leg-worm'
+  | 'set-her'
+  | 'set-worm'
+  | 'match-her'
+  | 'match-worm'
+
+export interface DartsEvent {
+  day: string
+  kind: DartsEventKind
+  match: number
+  set: number
+  leg: number
+}
+
+export interface Game {
+  matches: Match[]
+  /** every leg, oldest first */
+  legs: Leg[]
+  /** the leg being played (may start tomorrow when one was won today) */
+  current: Leg
+  /** The Bookworm's factor now */
+  factor: number
+  /** what happened, oldest first: for the caller */
+  events: DartsEvent[]
+}
+
+export interface PlayOptions {
+  /** the kick-off day (D-0117 `k`) */
+  from: string
+  /** the last day to play; the device's today by default is the caller's job */
+  today: string
+  factorStart?: number
+  /** a darts night (D-0118): her pages count double that day */
+  isDartsNight?: (day: string) => boolean
+  /** days she repaired with a skip day (skip days): they count as read for a nine-darter, never for pages */
+  repaired?: ReadonlySet<string>
+}
+
+const clampFactor = (f: number) => Math.round(Math.min(FACTOR_MAX, Math.max(FACTOR_MIN, f)) * 10_000) / 10_000
+
+/** The 501 timeline from `from` to `today`. */
+export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opts: PlayOptions): Game {
+  const { from, today } = opts
+  const finishOn = new Map<string, DartsFinish[]>()
+  for (const f of finishes) if (f.day >= from) finishOn.set(f.day, [...(finishOn.get(f.day) ?? []), f])
+
+  let factor = clampFactor(opts.factorStart ?? 1)
+  const matches: Match[] = []
+  const legs: Leg[] = []
+  const events: DartsEvent[] = []
+  const bookPages = new Map<string, number>()
+
+  const newMatch = (start: string, rematch: boolean): Match => {
+    const m: Match = { number: matches.length + 1, start, sets: [], her: 0, worm: 0, rematch, factor }
+    matches.push(m)
+    bookPages.clear()
+    return m
+  }
+  const newSet = (m: Match): DartsSet => {
+    const s: DartsSet = { match: m.number, set: m.sets.length + 1, legs: [], her: 0, worm: 0, whitewash: false }
+    m.sets.push(s)
+    return s
+  }
+  const newLeg = (m: Match, s: DartsSet, start: string): Leg => {
+    const first = m.sets.length === 1 && s.legs.length === 0
+    const startAt = m.rematch && first && start < RULES_FROM ? REMATCH_START : START
+    const l: Leg = {
+      match: m.number,
+      set: s.set,
+      leg: s.legs.length + 1,
+      number: m.sets.reduce((n, x) => n + x.legs.length, 0) + 1,
+      start,
+      startAt,
+      herLeft: startAt,
+      wormLeft: START,
+      moments: [],
+      days: 0,
+      readingDays: 0,
+      pages: 0,
+      average: null,
+      rematch: m.rematch && first,
+    }
+    s.legs.push(l)
+    legs.push(l)
+    if (start <= today) {
+      const at = { day: start, match: m.number, set: s.set, leg: l.leg }
+      events.push({ ...at, kind: l.rematch ? 'rematch' : 'leg-start' })
+    }
+    return l
+  }
+
+  let match = newMatch(from, false)
+  let set = newSet(match)
+  let leg = newLeg(match, set, from)
+  // a leg's reading days plus its repaired days, for moments that need every day read
+  let keptLeg = leg
+  let streakDays = 0
+
+  for (let day = from; day <= today; day = addDays(day, 1)) {
+    const at = { day, match: match.number, set: set.set, leg: leg.leg }
+    const raw = byDay[day]
+    const double = opts.isDartsNight?.(day) ? 2 : 1
+    // sleep reads count their pages from RULES_FROM, never doubled or boosted (Hanna, 30 November)
+    const pages = Math.round((raw?.pages ?? 0) * double + (day >= RULES_FROM ? (raw?.sleep ?? 0) : 0))
+    const read = pages > 0
+    leg.days++
+    if (keptLeg !== leg) {
+      keptLeg = leg
+      streakDays = 0
+    }
+    if (read || opts.repaired?.has(day)) streakDays++
+    if (raw && read) {
+      leg.readingDays++
+      leg.pages += pages
+      for (const [id, p] of Object.entries(raw.books)) bookPages.set(id, (bookPages.get(id) ?? 0) + p * double)
+      const moment = dayMoment(pages, usualReadingDay(byDay, day))
+      if (moment) {
+        leg.moments.push({ day, kind: moment })
+        events.push({ ...at, kind: moment })
+      }
+    }
+    const leftBefore = leg.herLeft
+    leg.herLeft -= pages
+    // its pages for a day count once that day is over, so it never leads before she has had her
+    // chance: both on 501 on kick-off day and every morning (D-0116 §4 note, UX review 29 Nov)
+    if (day < today) leg.wormLeft -= Math.round(usualCalendarDay(byDay, day) * factor)
+    leg.average = leg.readingDays ? leg.pages / leg.readingDays : null
+
+    // she checks out on a finish day at or below 0; a tie goes to her
+    const done = leg.herLeft <= 0 ? finishOn.get(day) : undefined
+    let winner: Side | undefined
+    if (done?.length) {
+      winner = 'her'
+      // the checkout book: the one she read most of that day
+      const pick = [...done].sort((a, b) => (raw?.books[b.bookId] ?? 0) - (raw?.books[a.bookId] ?? 0))[0]
+      leg.checkout = { bookId: pick.bookId, title: pick.title, pages: pick.pages }
+      if (leftBefore >= 2 && checkoutFor(leftBefore)) leg.checkout.score = leftBefore
+      for (const kind of legMoments({
+        days: leg.days,
+        readingDays: Math.max(leg.readingDays, streakDays),
+        checkoutPages: pick.pages,
+        lastOfSeries: done.some((f) => f.lastOfSeries && f.bookId === pick.bookId),
+        newRules: day >= RULES_FROM,
+        realReadingDays: leg.readingDays,
+      })) {
+        leg.moments.push({ day, kind })
+        events.push({ ...at, kind })
+      }
+    } else if (leg.wormLeft <= 0) winner = 'worm'
+    if (!winner) continue
+
+    leg.winner = winner
+    leg.end = day
+    set[winner]++
+    events.push({ ...at, kind: winner === 'her' ? 'leg-her' : 'leg-worm' })
+    const next = addDays(day, 1)
+    if (set[winner] < LEGS_PER_SET) {
+      leg = newLeg(match, set, next)
+      continue
+    }
+    set.winner = winner
+    set.whitewash = set[winner === 'her' ? 'worm' : 'her'] === 0
+    // before RULES_FROM a set won 2–0 was a whitewash; from then on a whole match without losing a leg
+    const matchDone = match[winner] + 1 >= SETS_PER_MATCH
+    const whitewash =
+      day < RULES_FROM ? set.whitewash : matchDone && winner === 'her' && [...match.sets].every((x) => x.worm === 0)
+    if (whitewash && winner === 'her') {
+      leg.moments.push({ day, kind: 'whitewash' })
+      events.push({ ...at, kind: 'whitewash' })
+    }
+    match[winner]++
+    if (match[winner] < SETS_PER_MATCH) {
+      events.push({ ...at, kind: winner === 'her' ? 'set-her' : 'set-worm' })
+      set = newSet(match)
+      leg = newLeg(match, set, next)
+      continue
+    }
+    match.winner = winner
+    match.end = day
+    events.push({ ...at, kind: winner === 'her' ? 'match-her' : 'match-worm' })
+    let best: { bookId: string; pages: number } | undefined
+    for (const [bookId, p] of bookPages) if (!best || p > best.pages) best = { bookId, pages: Math.round(p) }
+    if (best) match.bookOfMatch = best
+    factor = clampFactor(factor * (winner === 'her' ? 1 + FACTOR_STEP : 1 - FACTOR_STEP))
+    match = newMatch(next, winner === 'worm')
+    set = newSet(match)
+    leg = newLeg(match, set, next)
+  }
+
+  return { matches, legs, current: leg, factor, events }
+}

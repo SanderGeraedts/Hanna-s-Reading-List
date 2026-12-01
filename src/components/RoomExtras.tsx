@@ -1,11 +1,11 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { SHELF } from '#/lib/shelfLayout'
 import type { Room } from '#/lib/room'
 import { lampLightOn } from '#/lib/roomExtras'
 import type { PlantStage, Season } from '#/lib/roomExtras'
+import { MusicCorner } from './music/MusicCorner'
 
 /**
  * The cosy room extras (D-0045): a reading corner, a plant that grows with her
@@ -48,46 +48,19 @@ function merge(pieces: Piece[]): THREE.BufferGeometry {
 }
 
 const cyl = (r: number, h: number, seg = 10) => new THREE.CylinderGeometry(r, r, h, seg)
-/** A padded box: soft edges, so a cushion looks like a cushion and not a crate (T-0120). */
-const soft = (w: number, h: number, d: number, r = 0.04) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2) * 0.99)
 const ball = (r: number, seg = 10) => new THREE.SphereGeometry(r, seg, Math.max(6, seg - 2))
 
 /** The accent of the wallpaper she chose, for the blanket, the flowers and the blooms. */
 const accentFor = (room: Room) => (room.wallpaper === 'midnight' ? '#8da7d8' : '#b9a3d8')
 
 // ---------------------------------------------------------------------------
-// The reading corner: a chair with a blanket and a floor lamp
+// The reading corner: a floor lamp beside the case (the armchair went, Hanna 30 Nov: her dog's
+// basket stands where it stood)
 // ---------------------------------------------------------------------------
 
-function ReadingCorner({ room, night }: { room: Room; night: boolean }) {
+function ReadingLamp({ night }: { night: boolean }) {
   const g = useMemo(() => {
-    // an upholstered armchair (T-0120): a padded base, a reclined back with its own cushion,
-    // rolled arms and a deep seat cushion. Still one geometry for the cloth and one for the wood.
-    const tilt = -0.12
-    const chair = merge([
-      { geometry: soft(0.64, 0.22, 0.58, 0.05), position: [0, 0.37, 0] },
-      { geometry: soft(0.46, 0.11, 0.48, 0.045), position: [0, 0.525, 0.03] },
-      { geometry: soft(0.64, 0.52, 0.15, 0.06), position: [0, 0.72, -0.23], rotation: [tilt, 0, 0] },
-      { geometry: soft(0.46, 0.34, 0.1, 0.045), position: [0, 0.73, -0.15], rotation: [tilt, 0, 0] },
-      ...[-1, 1].flatMap((s) => [
-        { geometry: soft(0.1, 0.25, 0.58, 0.04), position: [s * 0.27, 0.53, 0] as [number, number, number] },
-        // the rolled top of the arm
-        { geometry: cyl(0.065, 0.58, 14), position: [s * 0.285, 0.655, 0] as [number, number, number], rotation: [Math.PI / 2, 0, 0] as [number, number, number] },
-      ]),
-    ])
-    // four short tapered wooden legs
-    const legs = merge(
-      [-0.26, 0.26].flatMap((x) =>
-        [-0.22, 0.22].map((z) => ({ geometry: new THREE.CylinderGeometry(0.026, 0.016, 0.26, 8), position: [x, 0.13, z] as [number, number, number] })),
-      ),
-    )
-    // a soft blanket draped over the near arm, falling both sides of it
-    const blanket = merge([
-      { geometry: soft(0.18, 0.03, 0.34, 0.012), position: [0.285, 0.725, 0.06] },
-      { geometry: soft(0.03, 0.3, 0.34, 0.012), position: [0.37, 0.58, 0.06], rotation: [0, 0, -0.08] },
-      { geometry: soft(0.03, 0.18, 0.34, 0.012), position: [0.2, 0.64, 0.06], rotation: [0, 0, 0.1] },
-    ])
-    // the lamp: a slim pole on a disc, standing at the bookcase's shoulder
+    // a slim pole on a disc
     const pole = merge([
       { geometry: cyl(0.1, 0.02, 14), position: [0, 0.01, 0] },
       { geometry: cyl(0.012, 1.1, 8), position: [0, 0.56, 0] },
@@ -95,15 +68,12 @@ function ReadingCorner({ room, night }: { room: Room; night: boolean }) {
     const shade = new THREE.CylinderGeometry(0.1, 0.13, 0.17, 14, 1, true)
     shade.translate(0, 1.18, 0)
     shade.deleteAttribute('uv')
-    return { chair, legs, blanket, pole, shade }
+    return { pole, shade }
   }, [])
   useEffect(() => () => Object.values(g).forEach((x) => x.dispose()), [g])
 
   const m = useMemo(
     () => ({
-      chair: new THREE.MeshStandardMaterial({ color: '#8e6b54', roughness: 0.92 }),
-      wood: new THREE.MeshStandardMaterial({ color: '#4a3020', roughness: 0.6 }),
-      blanket: new THREE.MeshStandardMaterial({ color: accentFor(room), roughness: 1 }),
       pole: new THREE.MeshStandardMaterial({ color: '#b08d57', metalness: 0.6, roughness: 0.4 }),
       shade: new THREE.MeshStandardMaterial({
         color: '#f6e4c2',
@@ -113,7 +83,7 @@ function ReadingCorner({ room, night }: { room: Room; night: boolean }) {
         emissiveIntensity: 0,
       }),
     }),
-    [room.wallpaper], // eslint-disable-line react-hooks/exhaustive-deps
+    [],
   )
   useEffect(() => () => Object.values(m).forEach((x) => x.dispose()), [m])
   // the shade glows in the evening; the glow itself costs no light
@@ -121,20 +91,51 @@ function ReadingCorner({ room, night }: { room: Room; night: boolean }) {
 
   return (
     <group>
-      <mesh castShadow receiveShadow geometry={g.chair} material={m.chair} />
-      <mesh castShadow receiveShadow geometry={g.legs} material={m.wood} />
-      <mesh castShadow receiveShadow geometry={g.blanket} material={m.blanket} />
-      <mesh castShadow receiveShadow geometry={g.pole} material={m.pole} position={LAMP} />
-      <mesh geometry={g.shade} material={m.shade} position={LAMP} />
+      <mesh castShadow receiveShadow geometry={g.pole} material={m.pole} />
+      <mesh geometry={g.shade} material={m.shade} />
     </group>
   )
 }
 
-/** Where the floor lamp stands in the corner's own frame: at the bookcase's shoulder. */
-const LAMP: [number, number, number] = [0.34, 0, -0.18]
+/**
+ * Where the floor lamp stands: where it stood beside the armchair, at the case's left shoulder
+ * near the wall, now behind her dog's basket (the armchair went, Hanna 30 Nov). Its size as before.
+ */
+export const LAMP_AT = (side: number, front: number): [number, number, number] => [-side - 0.31, 0, front - 0.27]
+export const LAMP_SCALE = 0.88
+/** the lamp disc's radius on the floor, as drawn */
+export const LAMP_FOOT = 0.1 * LAMP_SCALE
+/**
+ * Where the music corner stands (T-0156): beside her dog's basket, which stands where the
+ * armchair stood (Hanna, 30 Nov): to its left and a little behind it, between the basket and
+ * the wall, so the stand, the clarinet and the oboe rise beside her and never stand in the basket.
+ * Mirrored, so both stands face into view. musicCorner.test.ts checks it against the basket, the
+ * lamp, the case and the wall.
+ */
+export const MUSIC_AT = (side: number, front: number): [number, number, number] => [-side - 0.84, 0, front - 0.15]
+/** its turn towards the room and its size (mirrored in x) */
+export const MUSIC_TURN = 0.2
+export const MUSIC_SCALE = 0.7
 
 // ---------------------------------------------------------------------------
 // The plant that grows with the books she finished this year
+
+/**
+ * Where the growing plant stands (Hanna, 29 November): never in front of the fireplace's opening.
+ * With the fireplace on, on its mantel's left end, a little smaller (the dartboard hangs above
+ * it); on a darts day, when the darts corner has the fireplace's place, right of the trophy
+ * cabinet; with no fireplace, on the floor by the case's right front corner as before.
+ */
+export function plantSpot(caseWidth: number, o: { fireplace: boolean; dartsCorner: boolean; dayRoom: boolean }): { at: [number, number, number]; scale: number } {
+  const side = caseWidth / 2
+  const front = SHELF.depth / 2
+  if (o.fireplace) return { at: [side + 0.17, 0.53, -SHELF.depth / 2 - 0.02 + 0.1], scale: 0.75 }
+  if (o.dartsCorner && o.dayRoom) return { at: [side + 0.88, 0, front + 0.04], scale: 1 }
+  return { at: [side + 0.14, 0, front + 0.04], scale: 1 }
+}
+
+/** The growing plant steps aside while December's Christmas room shows (its tree stands there), and comes back in January (Hanna, 29 November). */
+export const plantShown = (room: Pick<Room, 'plant'>, christmas = false) => room.plant && !christmas
 // ---------------------------------------------------------------------------
 
 const PLANT_SIZE: Record<PlantStage, number> = { sprout: 0.22, small: 0.45, medium: 0.7, full: 1, flowering: 1 }
@@ -210,7 +211,8 @@ function GrowingPlant({ stage, room }: { stage: PlantStage; room: Room }) {
 // ---------------------------------------------------------------------------
 
 /** Each season as two merged pieces: the body and its trim. */
-function seasonGeometry(season: Season): { body: THREE.BufferGeometry; trim: THREE.BufferGeometry } {
+/** exported for the holiday suitcase's spot test (clear of the season's piece) */
+export function seasonGeometry(season: Season): { body: THREE.BufferGeometry; trim: THREE.BufferGeometry } {
   if (season === 'pumpkins') {
     const sizes = [0.09, 0.06, 0.045]
     return {
@@ -307,7 +309,7 @@ function SeasonDecor({ season, room }: { season: Season; room: Room }) {
 
 /**
  * All the cosy extras that stand in the room, placed from the bookcase's width
- * so none of them ever covers a book: the corner on the left, the plant and the
+ * so none of them ever covers a book: the lamp and music corner on the left, the plant and the
  * season's decorations at the right-hand foot.
  */
 export function RoomExtras({
@@ -320,7 +322,14 @@ export function RoomExtras({
   lite,
   /** the reading corner fits beside the case: false on an upright phone, where only slivers of it showed (T-0120) */
   corner = true,
+  music = null,
+  christmas = false,
+  plantAt = null,
 }: {
+  /** where the plant stands (plantSpot); left out: by the case's right front corner */
+  plantAt?: { at: [number, number, number]; scale: number } | null
+  /** December's Christmas room (T-0146): its own tree replaces the season's little one */
+  christmas?: boolean
   room: Room
   caseWidth: number
   night: boolean
@@ -328,32 +337,41 @@ export function RoomExtras({
   season: Season
   lite: boolean
   corner?: boolean
+  /** the music corner's note and tap (T-0156) */
+  music?: { note: number; onTap: () => void; reduce: boolean } | null
 }) {
   const side = caseWidth / 2
   const front = SHELF.depth / 2
   return (
     <>
-      {/* the camera frames the whole case with only a hand's width of floor beside it, so the
-          corner is tucked against the case's left shoulder: the lamp stands where it can be
-          seen, and the chair's near arm and blanket come into the frame beside it */}
+      {/* the reading lamp at the case's left shoulder, behind her dog's basket (the armchair went,
+          Hanna 30 Nov; the basket stands where it stood) */}
       {room.readingCorner && corner && (
-        <group position={[-side - 0.48, 0, front + 0.02]} rotation={[0, 0.55, 0]} scale={0.88}>
-          {/* a step further from the case and a little smaller than the first padded chair, which
-              stood in front of the books at the left end of the lower shelves (T-0125) */}
-          <ReadingCorner room={room} night={night} />
+        <group position={LAMP_AT(side, front)} scale={LAMP_SCALE}>
+          <ReadingLamp night={night} />
           {/* on a computer the lamp lights its corner at night; never on a phone */}
-          {lampLightOn({ night, readingCorner: true, lite }) && <pointLight position={[LAMP[0], 1.14, LAMP[2]]} intensity={0.9} distance={2.2} decay={2} color="#ffd79a" />}
+          {lampLightOn({ night, readingCorner: true, lite }) && <pointLight position={[0, 1.14, 0]} intensity={0.9} distance={2.2} decay={2} color="#ffd79a" />}
         </group>
       )}
-      {room.plant && (
-        <group position={[side + 0.14, 0, front + 0.04]}>
+      {/* the music corner (T-0156, Hanna 29 Nov): beside her dog's basket on the left, under the
+          weather window, a practice-and-reading corner; clear of the lamp and the basket; shown
+          where the reading corner is, never on an upright phone */}
+      {room.musicCorner && corner && music && (
+        <group position={MUSIC_AT(side, front)} rotation={[0, MUSIC_TURN, 0]} scale={[-MUSIC_SCALE, MUSIC_SCALE, MUSIC_SCALE]}>
+          <MusicCorner note={music.note} onTap={music.onTap} lite={lite} reduce={music.reduce} />
+        </group>
+      )}
+      {plantShown(room, christmas) && (
+        <group position={plantAt?.at ?? [side + 0.14, 0, front + 0.04]} scale={plantAt?.scale ?? 1}>
           <GrowingPlant stage={stage} room={room} />
         </group>
       )}
       {/* the season's pieces are low and stand on the strip of floor in front of the case's
           right-hand foot, so they are never in front of a spine */}
-      {room.seasonal && (
-        <group position={[side - 0.16, 0, front + 0.3]}>
+      {room.seasonal && !christmas && (
+        // on an upright phone (no corner) they stand closer to the case, behind her basket's line,
+        // so the basket in front of them stays in view (T-0154 review)
+        <group position={[side - 0.16, 0, front + (corner ? 0.3 : 0.1)]}>
           <SeasonDecor season={season} room={room} />
         </group>
       )}

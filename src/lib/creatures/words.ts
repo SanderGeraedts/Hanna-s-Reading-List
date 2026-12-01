@@ -144,6 +144,7 @@ export function eggReason(e: Egg): string {
     case 'streak':
       return `For a ${e.n}-day streak`
     case 'series':
+    case 'seriesEgg':
       return `For finishing ${e.label}`
     case 'challenge':
       return `For the challenge ${e.label}`
@@ -158,12 +159,20 @@ export function eggReason(e: Egg): string {
   }
 }
 
+/** A series egg's name, whatever its tier (T-0136 Design §2). */
+export const SERIES_EGG_NAME = 'A series egg'
+/** "Series egg for Wheel of Time, 2 of 4 books read." */
+export const seriesEggSay = (label: string, read: number, out: number) => `Series egg for ${label}, ${read} of ${out} books read.`
+/** The party's hatch words: "It's a book dragon!", "A shiny book dragon!", "Another book dragon!". */
+export const seriesHatchWords = (s: SpeciesId, shiny: boolean, duplicate: boolean) =>
+  duplicate ? `Another ${SPECIES_WORD[s]}!` : shiny ? `A shiny ${SPECIES_WORD[s]}!` : `It's ${aSpecies(s)}!`
+
 /** Waiting for you: "A rare egg is waiting for you!" or "3 eggs are waiting for you!". */
 export const eggsWaitingLine = (eggs: readonly Egg[]) =>
-  eggs.length === 1 ? `${EggName(eggs[0].tier)} is waiting for you!` : `${eggs.length} eggs are waiting for you!`
+  eggs.length === 1 ? `${eggs[0].kind === 'seriesEgg' ? SERIES_EGG_NAME : EggName(eggs[0].tier)} is waiting for you!` : `${eggs.length} eggs are waiting for you!`
 /** The block: "A rare egg is waiting" or "3 eggs are waiting". */
 export const eggsWaitingShort = (eggs: readonly Egg[]) =>
-  eggs.length === 1 ? `${EggName(eggs[0].tier)} is waiting` : `${eggs.length} eggs are waiting`
+  eggs.length === 1 ? `${eggs[0].kind === 'seriesEgg' ? SERIES_EGG_NAME : EggName(eggs[0].tier)} is waiting` : `${eggs.length} eggs are waiting`
 
 /** "Next egg: 2 more books", "Next rare egg: 3 h 20 min more reading", "Next egg: 4 more days in a row". */
 export function nextEggLine(n: NextEgg): string {

@@ -1,18 +1,26 @@
 import { useEffect, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { deriveCreatures } from '#/lib/creatures/creature'
-import { cheerKey, finishedToday } from '#/lib/creatures/shelfPet'
+import { cheerKey, finishedToday, shouldWave, waveKey } from '#/lib/creatures/shelfPet'
+import { welcomeKind } from '#/lib/welcomeBack'
+import { useKeptDays } from '../KeptDaysContext'
 import type { CreaturesApi } from './CreaturesContext'
 import type { ShelfPetShows } from './ShelfPet'
 import { SLEEPY_FROM, SLEEPY_UNTIL } from '#/lib/creatures/numbers'
 import { addDays } from '#/lib/creatures/days'
+import { deriveOrders, openOrder } from '#/lib/bookshop/orders'
+import { fillCheered, markFillCheered, markNoteBrought, noteBrought } from '../bookshop/orderNote'
 
 const PARTY_CHEER = 'hannas-reading-list:pet-party'
 
 /** The finishing party (T-0134): the shelf pet hops, if she has one on the shelf. */
-export function cheerShelfPet() {
-  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PARTY_CHEER))
+export function cheerShelfPet(big = false) {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PARTY_CHEER, { detail: { big } }))
 }
+
+/** The finishing party has ended (T-0154): her dog then brings the next book. */
+export const PARTY_ENDED = 'hannas-reading-list:party-ended'
+export const PARTY_CHEER_EVENT = PARTY_CHEER
 
 /** Days read in a row up to and including today, or 0. */
 function currentStreak(days: ReadonlyMap<string, unknown>, today: string): number {
@@ -33,6 +41,8 @@ function currentStreak(days: ReadonlyMap<string, unknown>, today: string): numbe
 export function useShelfPet(books: Book[], api: CreaturesApi): ShelfPetShows | null {
   // re-run every minute so the night mode flips at 22:30
   const [now, setNow] = useState(() => new Date())
+  // her kept days count for the welcome wave too (T-0143, D-0110)
+  const kept = useKeptDays()
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60_000)
     return () => clearInterval(t)
@@ -59,7 +69,27 @@ export function useShelfPet(books: Book[], api: CreaturesApi): ShelfPetShows | n
   } catch {
     /* no storage */
   }
-  const cheer = !alreadyCheered && finishedToday(books, today)
+  // customer orders (T-0136 Design §1): it holds the note while an order is open, hops once when
+  // it brings a new one, and cheers once when one is filled; one hop when they come together
+  let orders: ReturnType<typeof deriveOrders> = []
+  try {
+    orders = deriveOrders(books, today)
+  } catch {
+    /* no orders: no note */
+  }
+  const open = openOrder(orders)
+  const lastFill = orders.filter((o) => o.filled).at(-1) ?? null
+  const bring = !!open && !noteBrought(open)
+  const fillCheer = !!lastFill && !fillCheered(lastFill)
+  const cheer = (!alreadyCheered && finishedToday(books, today)) || bring || fillCheer
+  // the welcome wave (T-0137, D-0105 §7): once on a day after days without reading, awake
+  let alreadyWaved = false
+  try {
+    alreadyWaved = typeof localStorage !== 'undefined' && localStorage.getItem(waveKey(today)) === '1'
+  } catch {
+    /* no storage */
+  }
+  const wave = shouldWave(welcomeKind(books, today, kept) !== 'none', night, alreadyWaved)
   const streak = currentStreak(c.days, today)
   const reading = books.filter((b) => b.status === 'reading')
   return {
@@ -71,8 +101,19 @@ export function useShelfPet(books: Book[], api: CreaturesApi): ShelfPetShows | n
     cheer,
     party,
     streak,
+    note: !!open,
     pointAt: reading.length > 0,
+    wave,
+    onWaved: () => {
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.setItem(waveKey(today), '1')
+      } catch {
+        /* no storage */
+      }
+    },
     onCheered: () => {
+      if (open && bring) markNoteBrought(open)
+      if (lastFill && fillCheer) markFillCheered(lastFill)
       try {
         if (typeof localStorage !== 'undefined') localStorage.setItem(cheerKey(today), '1')
       } catch {

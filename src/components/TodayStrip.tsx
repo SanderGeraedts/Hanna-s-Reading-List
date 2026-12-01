@@ -5,6 +5,7 @@ import { periodStats } from '#/lib/stats'
 import { Cover } from './common'
 import { dayText, daysToFinish } from '#/lib/finishEstimate'
 import { useYearGoal } from './useYearGoal'
+import { useStreakDays } from './StreakContext'
 
 /**
  * The strip at the top of the dashboard: what she's reading now with how far
@@ -22,7 +23,9 @@ export function TodayStrip({
 }) {
   const year = new Date().getFullYear()
   const reading = useMemo(() => books.filter((b) => b.status === 'reading').slice(0, 3), [books])
-  const streak = useMemo(() => readingStreak(books), [books])
+  // her kept days and repaired days (skip days) keep the streak going
+  const kept = useStreakDays()
+  const streak = useMemo(() => readingStreak(books, undefined, kept), [books, kept])
   const read = useMemo(() => periodStats(books, { kind: 'year', year }).books, [books, year])
   const goal = useYearGoal(accountId, year)
   const share = goal ? Math.min(1, read / goal) : 0

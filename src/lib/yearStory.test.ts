@@ -96,7 +96,8 @@ describe('yearStory', () => {
     expect(by.longest.label).toBe('704 pages')
     expect(by.busiest).toMatchObject({ value: 'July', label: '3 books' })
     expect(by.pages.value).toBe('1,876')
-    expect(by.hours).toMatchObject({ value: '8', label: 'hours listened' })
+    expect(by.hours).toMatchObject({ title: 'Listened', label: 'pages listened (8 h)' })
+    expect(by.hours.value).toMatch(/^~\d/)
     // Susanna Clarke was read in 2025 already; the other three are new
     expect(by.newauthors).toMatchObject({ value: '3', label: 'authors new to you' })
     expect(by.map).toMatchObject({ value: '2', label: 'countries visited' })

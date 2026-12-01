@@ -38,7 +38,9 @@ export function ChallengeFits({ fits, none, onShowBook }: ChallengeFitsProps) {
               ) : (
                 <span className="cover-chip" style={{ background: book.color }} />
               )}
-              <span className="challenge-fits-why">{why}</span>
+              {/* the book's title under its cover; the reason it fits stays in the tooltip (Hanna, 30
+                  November: the challenge's name under every cover said nothing) */}
+              <span className="challenge-fits-why">{book.title}</span>
             </button>
           </li>
         ))}

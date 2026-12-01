@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { loadGoals, saveGoal } from '#/server/shelf'
 import type { Book } from '#/lib/library'
-import { dailyFact, unlockedFacts } from '#/lib/facts'
-import { formatDuration } from '#/lib/listening'
+import { CHECKOUT_OF_THE_DAY, dailyFact, isDartsFact, topicsSeenAll, unlockedFacts } from '#/lib/facts'
+import { checkoutOfTheDay } from '#/lib/darts/checkout'
+import { CheckoutPuzzle } from './darts/CheckoutPuzzle'
+import { listenText } from '#/lib/listening'
 import { troubleLine } from '#/lib/trouble'
 import {
   breakdown,
@@ -52,12 +54,12 @@ import { goalForecast } from '#/lib/finishEstimate'
 import type { BreakdownKind } from '#/lib/insights'
 import { periodStats } from '#/lib/stats'
 import { amountText } from '#/lib/readingLog'
-import { addedText, recentlyAdded } from '#/lib/recent'
 import type { DayEntry } from '#/lib/readingLog'
 import type { Period } from '#/lib/stats'
 import { Cover, monthName } from './common'
 import { OpenLink } from './OpenLink'
 import type { Props } from './Dashboard'
+import { useStreakDays } from './StreakContext'
 
 /** The dashboard extras (#66). */
 
@@ -285,7 +287,8 @@ export function GoalCard({
           <p className="goal-pace">{pace}</p>
           {toGo && <p className="goal-to-go">{toGo}</p>}
           {!past && goalForecast(done, goal, year) && <p className="goal-forecast">{goalForecast(done, goal, year)}</p>}
-          {!past && <p className="muted small-text">By now {Math.floor(p.expected)} at an even pace</p>}
+          {/* once the goal is reached the even-pace line means nothing any more (Hanna, 30 November) */}
+          {!past && done < goal && <p className="muted small-text">By now {Math.floor(p.expected)} at an even pace</p>}
         </div>
       </div>
       {goalNote}
@@ -580,7 +583,7 @@ export function RecordsCard({ books, period, label, onShowBook }: Props & { peri
   if (rec.longest) rows.push(['Longest', bookBtn(rec.longest, `${rec.longest.pages} pages`)])
   if (rec.shortest) rows.push(['Shortest', bookBtn(rec.shortest, `${rec.shortest.pages} pages`)])
   if (rec.longestListen)
-    rows.push(['Longest listen', bookBtn(rec.longestListen, formatDuration(rec.longestListen.minutes!))])
+    rows.push(['Longest listen', bookBtn(rec.longestListen, listenText(rec.longestListen.minutes!))])
   if (rec.topAuthor)
     rows.push([
       'Most-read author',
@@ -631,7 +634,7 @@ export function PileCard({ books }: { books: Book[] }) {
         <p className="muted small-text">
           {[
             pile.pages > 0 && `${pile.pages.toLocaleString('en-GB')} pages`,
-            pile.minutes > 0 && `${formatDuration(pile.minutes)} to listen`,
+            pile.minutes > 0 && `${listenText(pile.minutes)} to listen`,
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -891,7 +894,8 @@ function StorytelJar({ coins }: { coins: number }) {
 // ---- streak -----------------------------------------------------------------------------------------
 
 export function StreakCard({ books }: { books: Book[] }) {
-  const s = readingStreak(books)
+  // a repaired day (skip days) keeps the streak going
+  const s = readingStreak(books, undefined, useStreakDays())
   return (
     <section className="dash-card" aria-labelledby="streak-title">
       <h2 id="streak-title">Reading streak</h2>
@@ -912,24 +916,59 @@ export function StreakCard({ books }: { books: Book[] }) {
 
 // ---- book fact (#101) --------------------------------------------------------------------------------
 
-export function FactCard({ books, seen = 0 }: { books: Book[]; seen?: number }) {
+/**
+ * `dartsDays` (T-0152, D-0119 §5): on a darts day the fact is a darts fact, labelled "🎯 Darts fact";
+ * once every darts fact is seen, darts days show the Checkout of the day instead.
+ */
+export function FactCard({ books, seen = 0, dartsDays }: { books: Book[]; seen?: number; dartsDays?: ReadonlySet<string> }) {
   // `seen` is how far along her facts are (D-0079): the count only goes forward, so a
   // reading day she corrects away never hands her a fact she has already read
-  const { fact, today } = dailyFact(books, new Date(), undefined, undefined, seen)
+  const dartsDay = useMemo(() => (dartsDays?.size ? (d: string) => dartsDays.has(d) : undefined), [dartsDays])
+  const day = localDay()
+  const isDartsDay = !!dartsDays?.has(day)
+  const daily = dailyFact(books, new Date(), undefined, undefined, seen, dartsDay)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const all = useMemo(() => (open ? unlockedFacts(books, new Date(), undefined, undefined, seen) : []), [books, open, seen])
-  const count = useMemo(() => unlockedFacts(books, new Date(), undefined, undefined, seen).length, [books, seen])
+  const all = useMemo(() => (open ? unlockedFacts(books, new Date(), undefined, undefined, seen, dartsDay) : []), [books, open, seen, dartsDay])
+  const unlocked = useMemo(() => unlockedFacts(books, new Date(), undefined, undefined, seen, dartsDay), [books, seen, dartsDay])
+  const count = unlocked.length
+  // a topic she has seen every fact of says so; the other topics keep the card going (T-0141)
+  const seenAll = useMemo(() => topicsSeenAll(books, new Date(), undefined, undefined, seen, undefined, dartsDay), [books, seen, dartsDay])
+  const today = daily.today
+  // the Checkout of the day is for darts days only; another day shows her newest fact
+  const checkout = daily.fact === CHECKOUT_OF_THE_DAY && isDartsDay ? checkoutOfTheDay(day) : null
+  const fact = daily.fact === CHECKOUT_OF_THE_DAY ? (unlocked[0] ?? '') : daily.fact
   const q = query.trim().toLowerCase()
   const shown = q ? all.filter((f) => f.toLowerCase().includes(q)) : all
   return (
     <section className="dash-card fact-card" aria-labelledby="fact-title">
       <h2 id="fact-title">Fact of the day</h2>
-      <p className="fact-text">{fact}</p>
-      <FactActions fact={fact} />
+      {checkout ? (
+        <>
+          {/* a puzzle now: the number only, she finds the darts (Hanna, 29 November) */}
+          <CheckoutPuzzle today={day} compact />
+          <p className="muted small-text">You’ve seen every darts fact!</p>
+        </>
+      ) : (
+        <>
+          {isDartsDay && isDartsFact(fact) && (
+            <p className="small-text fact-label">
+              <span aria-hidden>🎯</span> Darts fact
+            </p>
+          )}
+          <p className="fact-text">{fact}</p>
+          <FactActions fact={fact} />
+        </>
+      )}
       <p className="muted small-text">
         {today ? 'A new fact comes with your next reading day.' : 'Read today for a new fact.'}
       </p>
+      {/* the darts line only on darts days (D-0119 §5), and not twice next to the checkout */}
+      {seenAll.filter((label) => !(label === 'darts' && (checkout || !isDartsDay))).map((label) => (
+        <p key={label} className="muted small-text fact-seen-all">
+          You’ve seen every {label} fact!
+        </p>
+      ))}
       {count > 1 && (
         <button type="button" className="link-btn small-text" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'Hide my facts' : `All my facts (${count})`}
@@ -1055,30 +1094,3 @@ export function LentCard({ books, onShowBook }: Props) {
   )
 }
 
-// ---- newly added (#132) ---------------------------------------------------------------
-
-/** The covers of the last ten books added to the shelf, newest first; a tap opens one. */
-export function RecentCard({ books, onShowBook }: Props) {
-  const recent = recentlyAdded(books)
-  return (
-    <section className="dash-card" aria-labelledby="recent-title">
-      <h2 id="recent-title">Newly added</h2>
-      {recent.length === 0 ? (
-        <p className="muted small-text">Books you add show up here.</p>
-      ) : (
-        <ul className="recent-covers">
-          {recent.map((b) => {
-            const label = `${b.title}, ${addedText(b.addedAt)}`
-            return (
-              <li key={b.id}>
-                <button className="cover-btn" title={label} aria-label={label} onClick={() => onShowBook(b.id)}>
-                  <Cover book={b} small />
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </section>
-  )
-}

@@ -1,0 +1,83 @@
+import type { Darts } from './darts/store'
+import { setDartsDay } from './darts/store'
+import type { Holiday } from './holidayStore'
+
+/**
+ * Dev-only previews for local testing (T-0153), like `?demo=1`: `?preview=darts-night` shows the
+ * room on a darts day after 18:00 without Christmas, until `?preview=off`. Only ever used behind
+ * `import.meta.env.DEV`; a production build holds none of it (devDemo.test.ts checks `dist/`).
+ * It changes only this browser's own signed-out storage, never an account or a server.
+ */
+
+/** This browser's preview, kept until `?preview=off`. */
+export const PREVIEW_KEY = 'hrl-dev-preview'
+/** The darts settings from before the preview, given back by `?preview=off`. */
+export const PREVIEW_BACKUP_KEY = 'hrl-dev-preview:darts-backup'
+/** A Thursday darts evening outside the Christmas season. */
+export const DARTS_NIGHT_DAY = '2026-10-15'
+export const DARTS_NIGHT_HOUR = 19
+export const DARTS_NIGHT_MINUTE = 30
+
+/** The darts settings for the preview: a game kicked off before that day, the look on, that day a darts day. */
+export function previewDarts(d: Darts): Darts {
+  const kicked = d.k && d.k <= DARTS_NIGHT_DAY ? d.k : '2026-09-01'
+  return setDartsDay({ ...d, k: kicked, l: 1 }, DARTS_NIGHT_DAY, true, DARTS_NIGHT_DAY)
+}
+
+/**
+ * The celebration days' previews (Hanna, 29 November 2026): `?preview=<name>` sets the page's clock
+ * to that day in 2027 (time still runs), until `?preview=off`. The birthday previews keep today's
+ * clock and lend a birthday instead: today (`birthday`, `dog-birthday`) or in 3 days
+ * (`birthday-week`, for the birthday book). Nothing is written to her settings.
+ */
+export const CELEBRATION_PREVIEWS: Record<string, { at?: [number, number, number, number, number]; birthdayIn?: number; dogIn?: number }> = {
+  birthday: { birthdayIn: 0 },
+  'birthday-week': { birthdayIn: 3 },
+  'dog-birthday': { dogIn: 0 },
+  valentine: { at: [2027, 2, 14, 10, 0] },
+  'book-week': { at: [2027, 3, 13, 10, 0] },
+  easter: { at: [2027, 3, 28, 10, 0] },
+  'world-book-day': { at: [2027, 4, 23, 10, 0] },
+  'kings-day': { at: [2027, 4, 27, 10, 0] },
+  'mothers-day': { at: [2027, 5, 9, 10, 0] },
+  'fathers-day': { at: [2027, 6, 20, 10, 0] },
+  pride: { at: [2027, 6, 10, 10, 0] },
+  'summer-start': { at: [2027, 6, 21, 10, 0] },
+  'summer-holiday': { at: [2027, 7, 15, 10, 0] },
+  kinderboekenweek: { at: [2027, 10, 6, 10, 0] },
+  halloween: { at: [2027, 10, 30, 20, 30] },
+  'autumn-cosy': { at: [2027, 11, 3, 19, 0] },
+  sinterklaas: { at: [2027, 12, 5, 19, 0] },
+  'sinterklaas-morning': { at: [2027, 12, 6, 9, 0] },
+  'winter-start': { at: [2027, 12, 21, 18, 0] },
+  'new-years-eve': { at: [2027, 12, 31, 23, 30] },
+  'new-year': { at: [2028, 1, 1, 10, 0] },
+}
+
+/**
+ * The inline script the dev page runs before anything else: it keeps `?preview=` in this browser
+ * and, while the darts-night preview is on, sets the page's clock to that evening (time still runs).
+ * A function, so a production build, which never calls it, drops it.
+ */
+export const previewClockScript = () => `(function(){try{var K=${JSON.stringify(PREVIEW_KEY)};var M=${JSON.stringify(CELEBRATION_PREVIEWS)};var q=new URLSearchParams(location.search).get('preview');
+if(q==='darts-night'||(q&&M[q]))localStorage.setItem(K,q);if(q==='off')localStorage.removeItem(K);
+var p=localStorage.getItem(K),R=Date,t;
+if(p==='darts-night')t=[${+DARTS_NIGHT_DAY.slice(0, 4)},${+DARTS_NIGHT_DAY.slice(5, 7)},${+DARTS_NIGHT_DAY.slice(8, 10)},${DARTS_NIGHT_HOUR},${DARTS_NIGHT_MINUTE}];
+else if(p&&M[p]){var m=M[p];if(!m.at){var n=m.birthdayIn!=null?m.birthdayIn:m.dogIn,d=new R(R.now()+n*864e5),s=('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+if(m.birthdayIn!=null)window.__hrlPreviewBirthday=s;else window.__hrlPreviewDogBirthday=s;window.__hrlDevPreview=p;return}t=m.at}else return;
+var off=new R(t[0],t[1]-1,t[2],t[3],t[4]).getTime()-R.now();
+var P=function(){var a=[].slice.call(arguments);if(!(this instanceof P))return new R(R.now()+off).toString();return a.length?new (Function.prototype.bind.apply(R,[null].concat(a)))():new R(R.now()+off)};
+P.prototype=R.prototype;P.now=function(){return R.now()+off};P.parse=R.parse;P.UTC=R.UTC;window.Date=P;window.__hrlDevPreview=p}catch(e){}})()`
+
+/** The holiday settings from before `?preview=holiday`, given back by `?preview=off`. */
+export const PREVIEW_HOLIDAY_BACKUP_KEY = 'hrl-dev-preview:holiday-backup'
+
+/**
+ * `?preview=holiday` (holiday mode, 30 November 2026): a holiday that started two days ago and
+ * runs another week, so the suitcase, the sunglasses, the gentler words and the holiday card all
+ * show today. Her beach badges are kept.
+ */
+export function previewHoliday(h: Holiday | undefined, today: string): Holiday {
+  const at = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+  return { ...(h?.w && { w: h.w }), f: at(-2), t: at(7), ...(h?.p && { p: h.p }) }
+}

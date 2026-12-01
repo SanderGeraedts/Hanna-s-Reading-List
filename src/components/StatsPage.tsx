@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { pagesFromMinutes } from '#/lib/listening'
 import type { Book } from '#/lib/library'
 import { breakdown } from '#/lib/insights'
 import type { BreakdownKind } from '#/lib/insights'
@@ -18,7 +19,9 @@ import { RatingsCard } from './Dashboard'
 import { BooksWorldMapCard } from './PictureBlocks'
 import { BadgesCard, CoverWallCard } from './NewBlocks'
 import { TropesCard, tropesBlock } from './TropesCard'
+import { useOwnChallenges } from './OwnChallenges'
 import { useChallengeExtras } from './useChallengeExtras'
+import { useKeptDays } from './KeptDaysContext'
 
 /**
  * The Stats page (T-0080, D-0060): everything about how much Hanna read, for
@@ -65,16 +68,19 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, focusMap =
   const options = compare !== null && !others.includes(compare) ? [...others, compare].sort((a, b) => b - a) : others
   const against = year === 'all' || compare === null ? undefined : compare
 
-  const numbers = useMemo(() => yearNumbers(books, year), [books, year])
+  const kept = useKeptDays()
+  const numbers = useMemo(() => yearNumbers(books, year, kept), [books, year, kept])
   // the blocks that left the dashboard (T-0121): her books over all the years, one place only
   const badgeExtras = useChallengeExtras(accountId)
+  // the year in darts page of the wrap-up (T-0152)
+  const [, , , extras] = useOwnChallenges(accountId)
   const noTropes = useMemo(() => tropesBlock(books).empty, [books])
-  const other = useMemo(() => (against === undefined ? null : yearNumbers(books, against)), [books, against])
+  const other = useMemo(() => (against === undefined ? null : yearNumbers(books, against, kept)), [books, against, kept])
 
   const rows: Array<{ key: string; value: string; label: string; now: number; then: number | undefined }> = [
     { key: 'books', value: numbers.books.toLocaleString('en-GB'), label: numbers.books === 1 ? 'book' : 'books', now: numbers.books, then: other?.books },
     { key: 'pages', value: numbers.pages.toLocaleString('en-GB'), label: 'pages in finished books', now: numbers.pages, then: other?.pages },
-    { key: 'hours', value: numbers.hours.toLocaleString('en-GB'), label: 'hours listened', now: numbers.hours, then: other?.hours },
+    { key: 'hours', value: `~${pagesFromMinutes(numbers.hours * 60).toLocaleString('en-GB')}`, label: `pages listened (${numbers.hours.toLocaleString('en-GB')} h)`, now: numbers.hours, then: other?.hours },
     {
       key: 'days',
       value: numbers.readingDays.toLocaleString('en-GB'),
@@ -87,7 +93,7 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, focusMap =
   return (
     <div className="dashboard">
       {storyYear !== null && (
-        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} />
+        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} darts={extras.darts} />
       )}
       <div className="stats-page">
         <header className="challenges-head stats-head">

@@ -1,0 +1,74 @@
+import { useMemo } from 'react'
+import type { Book } from '#/lib/library'
+import { localDay } from '#/lib/library'
+import { dartsFinishes, dartsPagesByDay } from '#/lib/darts/pages'
+import type { DartsFinish, DartsPages } from '#/lib/darts/pages'
+import { play501 } from '#/lib/darts/game'
+import type { Game } from '#/lib/darts/game'
+import { cleanDarts, dartsDays } from '#/lib/darts/store'
+import { dartsNight } from '#/lib/darts/nights'
+import { genreBoost, nightGenres } from '#/lib/darts/genreNight'
+import type { Darts } from '#/lib/darts/store'
+import type { Extras } from '#/lib/extras'
+import { useOwnChallenges } from '../OwnChallenges'
+import { repairedDaySet } from '#/lib/repair'
+
+export interface DartsState {
+  /** her darts settings (D-0117); `{}` before anything is saved */
+  darts: Darts
+  /** saves the darts key in the extras entry; false when the device is offline (nothing saved) */
+  save: (next: Darts) => boolean
+  /** the last save hasn't reached the server at Sander's home */
+  notSent: boolean
+  byDay: DartsPages
+  finishes: DartsFinish[]
+  /** the 501 timeline; null before the kick-off */
+  game: Game | null
+  today: string
+}
+
+const online = () => typeof navigator === 'undefined' || navigator.onLine !== false
+
+/**
+ * Darts for a view (T-0150): her settings from the extras entry, her darts pages and finishes,
+ * and the 501 timeline from the kick-off day to today. Parts 2 and 3 read the same state.
+ */
+export function useDarts(accountId: string | null, books: Book[], today = localDay()): DartsState {
+  const [, , notSent, extras, saveExtras] = useOwnChallenges(accountId)
+  return useDartsFrom({ signedIn: !!accountId, notSent, extras, saveExtras }, books, today)
+}
+
+/** The same, from a view that already holds her extras (the dashboard), so nothing is loaded twice. */
+export function useDartsFrom(
+  { signedIn, notSent, extras, saveExtras }: { signedIn: boolean; notSent: boolean; extras: Extras; saveExtras: (x: Extras) => void },
+  books: Book[],
+  today = localDay(),
+): DartsState {
+  const darts = useMemo(() => extras.darts ?? {}, [extras])
+  const byDay = useMemo(() => dartsPagesByDay(books), [books])
+  const finishes = useMemo(() => dartsFinishes(books), [books])
+  // darts nights (T-0152, D-0118 §4): a darts day's pages count double in 501
+  const days = useMemo(() => dartsDays(darts), [darts])
+  const nights = useMemo(() => dartsNight(days), [days])
+  // repaired days (skip days) count as read for a nine-darter
+  const repaired = useMemo(() => repairedDaySet(extras.repaired), [extras.repaired])
+  // the genre of the night counts ×1.25 in 501, on top of the double (as in `season`)
+  const gameByDay = useMemo(() => {
+    const genres = nightGenres(books, [...days].filter((d) => d <= today))
+    return dartsPagesByDay(books, { ...(genres.size && { boost: genreBoost(genres) }), sleep: true })
+  }, [books, days, today, byDay])
+  const game = useMemo(
+    () => (darts.k && darts.k <= today ? play501(gameByDay, finishes, { from: darts.k, today, isDartsNight: nights, repaired }) : null),
+    [gameByDay, finishes, darts.k, today, nights, repaired],
+  )
+  const save = (next: Darts) => {
+    if (signedIn && !online()) return false
+    const clean = cleanDarts(next)
+    const x = { ...extras }
+    if (clean) x.darts = clean
+    else delete x.darts
+    saveExtras(x)
+    return true
+  }
+  return { darts, save, notSent, byDay, finishes, game, today }
+}

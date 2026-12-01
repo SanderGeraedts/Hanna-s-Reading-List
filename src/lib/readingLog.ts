@@ -1,6 +1,6 @@
 import type { Book } from './library'
 import { localDay, statusPatch } from './library'
-import { formatDuration, listenOnly } from './listening'
+import { listenOnly, listenText } from './listening'
 import { percentText } from './progress'
 
 /**
@@ -68,7 +68,7 @@ export function amountText(book: Book, amount: number): string {
       return `${n} ${n === 1 ? 'page' : 'pages'}`
     }
     case 'time':
-      return formatDuration(Math.max(1, Math.round(amount * book.minutes!)))
+      return listenText(Math.max(1, Math.round(amount * book.minutes!)))
     case 'percent':
       return `${percentText(amount)}%`
   }

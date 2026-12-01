@@ -45,6 +45,17 @@ describe('milestones & badges', () => {
     expect(find(all, 'reread-5')).toMatchObject({ earned: true, on: '2025-06-01' })
   })
 
+  it('a repaired day (skip days) keeps a streak badge going; a reached holiday goal gives the beach badge', () => {
+    const log = Object.fromEntries(['01', '02', '03', '05', '06', '07'].map((d) => [`2026-11-${d}`, 0.05]))
+    const shelf = [book('r', { status: 'reading', pages: 300, readingLog: log })]
+    expect(find(badges(shelf, '2026-11-20'), 'streak-7').earned).toBe(false)
+    expect(find(badges(shelf, '2026-11-20', { repaired: new Set(['2026-11-04']) }), 'streak-7')).toMatchObject({ earned: true, on: '2026-11-07' })
+    expect(find(badges(shelf, '2026-11-20', { holiday: { f: '2026-11-10', t: '2026-11-19', g: 1 } }), 'holiday-beach').earned).toBe(false)
+    expect(badges(shelf, '2026-11-20').some((b) => b.id === 'holiday-beach')).toBe(false)
+    const holiday = { f: '2026-11-10', t: '2026-11-19', g: 1 }
+    expect(find(badges([...shelf, read('h', '2026-11-12')], '2026-11-20', { holiday }), 'holiday-beach')).toMatchObject({ earned: true, on: '2026-11-12' })
+  })
+
   it('shows badges earned in the last week as new', () => {
     const all = badges([read('a', '2026-11-18')], '2026-11-20')
     expect(newBadges(all, '2026-11-20').map((b) => b.id)).toEqual(['books-1'])
@@ -86,7 +97,7 @@ describe('riddles for the hidden badges', () => {
   it('every secret badge has a riddle, and the riddle never gives its name away', () => {
     const all = badges([read('a', '2026-01-02')], '2026-11-20')
     const secrets = all.filter((b) => b.secret)
-    expect(secrets.length).toBe(13)
+    expect(secrets.length).toBe(17)
     for (const b of secrets) {
       expect(b.riddle, b.id).toBeTruthy()
       expect(b.riddle!.toLowerCase()).not.toContain(b.name.toLowerCase())
@@ -130,7 +141,7 @@ describe('travel badges (T-0040, D-0037)', () => {
     // after the variety and author badges (T-0043), before the ratings; Home sweet home with the secrets, before Birthday book
     expect(ids.indexOf('countries-5')).toBe(ids.indexOf('authors-50') + 1)
     expect(ids.indexOf('rated-10')).toBe(ids.indexOf('lands-10') + 1)
-    expect(ids.at(-2)).toBe('home-sweet-home')
+    expect(ids[ids.indexOf('birthday') - 1]).toBe('home-sweet-home')
   })
 
   it('earns Passport stamped on the first finish of the book that brought the fifth country', () => {
@@ -350,7 +361,7 @@ describe('the twelve new badges (T-0043)', () => {
     })
   const logged = (list: string[]) => book('log', { status: 'reading', pages: 300, readingLog: Object.fromEntries(list.map((d) => [d, 0.01])) })
 
-  it('are all there with their ids, icons and names; 78 in all, 13 secret', () => {
+  it('are all there with their ids, icons and names; 82 in all, 17 secret (with the four celebration badges)', () => {
     const all = badges([read('a', '2026-01-02')], '2026-11-20')
     const table: Array<[string, string, string]> = [
       ['streak-365', '🌞', '365-day streak'],
@@ -367,8 +378,8 @@ describe('the twelve new badges (T-0043)', () => {
       ['birthday', '🎂', 'Birthday book'],
     ]
     for (const [id, icon, name] of table) expect(find(all, id), id).toMatchObject({ id, icon, name, earned: false })
-    expect(all).toHaveLength(78)
-    expect(all.filter((b) => b.secret)).toHaveLength(13)
+    expect(all).toHaveLength(82)
+    expect(all.filter((b) => b.secret)).toHaveLength(17)
     const bday = find(all, 'birthday')
     expect(bday).toMatchObject({ secret: true, riddle: 'Turn the last page on the one day a year the candles are all for you.' })
     expect(bday.riddle!.toLowerCase()).not.toContain('birthday book')
@@ -390,7 +401,7 @@ describe('the twelve new badges (T-0043)', () => {
     after('summer-10', 'spooky-season')
     after('winter-warmer', 'summer-10')
     after('birthday', 'home-sweet-home')
-    expect(ids.at(-1)).toBe('birthday')
+    expect(ids.slice(-5)).toEqual(['birthday', 'halloween-week', 'dutch-book-week', 'diverse-reads', 'childhood-favourite'])
   })
 
   it('365-day streak: earned on the 365th day in a row; 364 shows 364 / 365; a gap resets the run', () => {

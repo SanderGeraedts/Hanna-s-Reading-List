@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import * as THREE from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { Book, SortKey } from '#/lib/library'
-import { SHELF, computeLayout, fitShelf, topGap } from '#/lib/shelfLayout'
+import { SHELF, computeLayout, fitShelf, sagAt, topGap } from '#/lib/shelfLayout'
 import { dropOrder } from '#/lib/shelfDrop'
 import type { Drop } from '#/lib/shelfDrop'
 import type { BookPose } from '#/lib/pose'
@@ -40,14 +40,47 @@ import { BookMesh, CLIP_OUT, RAINBOW, ShelfRidges, hasClip } from './BookMesh'
 import { Decorations, FairyLights, ShelfPetContext, StillDecorations } from './Decorations'
 import type { ShelfPetShows } from './creatures/ShelfPet'
 import { BookNooks } from './BookNook'
+import { EveningGlow } from './EveningGlow'
 import { SeriesDividers } from './SeriesDivider'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import type { InspectTarget } from './BookMesh'
-import { FLOOR_TILE_METRES, WALLPAPER_REPEAT_M, floorTexture, wallTexture, woodTexture } from './textures'
-import { DEFAULT_ROOM, shownDecor } from '#/lib/room'
-import { isNight, plantStage, roomLight, seasonOf } from '#/lib/roomExtras'
-import { RoomExtras } from './RoomExtras'
+import { FLOOR_TILE_METRES, WALLPAPER_REPEAT_M, floorTexture, wallTexture, woodColour, woodTexture } from './textures'
+import { ROOM_LIGHTS, isNight, keyLightPosition, plantStage, roomLight, roomLightColours, seasonOf, shelfLightLevel } from '#/lib/roomExtras'
+import { ShelfLightStrips } from './ShelfLight'
+import { RoomExtras, plantSpot } from './RoomExtras'
+import { DogInRoom, dogGrab } from './dog/DogInRoom'
+import { HolidaySuitcase } from './HolidaySuitcase'
+import { ReadingStack } from './ReadingStack'
+import { cameraLift, shelfNudges, stackCameraOffset, stackScrollY, stackSpan } from '#/lib/shelfNudges'
+import { DEFAULT_ROOM, drawnDecor } from '#/lib/room'
+import { ABOVE_CASE, CosyExtras } from './CosyExtras'
+import { currentBook, fireLit, framedFavourites, mugSpot, mugState, wreathShelfSpot } from '#/lib/cosyRoom'
+import { windowView } from '#/lib/weather'
+import { christmasDays, christmasRoom, litCandles, openDoors, roomDecorations, windowSnow } from '#/lib/christmas'
+import { localDay } from '#/lib/library'
+import { justReadBook, neighbourTips } from '#/lib/shelfLife'
+import type { EarnedBookend } from '#/lib/shelfLife'
+import { Bookends, SlimCases } from './ShelfLife'
+import { ChristmasRoom, cabinetInFireplaceSpot } from './ChristmasRoom'
+import { CelebrationRoom } from './CelebrationRoom'
+import { useCelebrationSettings } from './useCelebrations'
+import { roomTouches } from '#/lib/celebrations'
+import type { Weather } from '#/lib/weather'
+import { DartsRoom, cabinetTop } from './darts/DartsRoom'
+import type { DartsNightRoom, RoomTrophy } from './darts/DartsRoom'
+import { DartsLookContext } from './darts/DartsLook'
+import type { DartsLookState } from './darts/DartsLook'
+import type { Board } from '#/lib/darts/board'
 import type { Room as RoomChoice, Wallpaper, Wood } from '#/lib/room'
+
+export interface SceneDarts {
+  /** the darts look is on (dartsLookOn): her flights and the nook trophies */
+  look: DartsLookState | null
+  /** the room pieces, from the kick-off day */
+  room: { board: Board; dart: string; trophies: RoomTrophy[]; night?: DartsNightRoom | null; dayRoom?: boolean; sign?: string | null } | null
+  onBoard: () => void
+  onTrophy: (t: RoomTrophy | null) => void
+}
 
 export interface BookshelfSceneProps {
   books: Book[]
@@ -81,6 +114,10 @@ export interface BookshelfSceneProps {
   room?: RoomChoice
   /** the favourite creature on the shelf (T-0033), or null when none is picked */
   shelfPet?: ShelfPetShows | null
+  /** darts (T-0151): the darts look, and the wall board and trophy cabinet from the kick-off day */
+  darts?: SceneDarts | null
+  /** the music corner (T-0156): when its note last floated up, and what a tap does */
+  music?: { note: number; onTap: () => void; reduce: boolean } | null
   /** another page lies over the shelf: stop drawing it until it's shown again */
   paused?: boolean
   /** the browser dropped the 3D drawing (WebGL context lost), e.g. when a phone runs out of memory */
@@ -89,12 +126,46 @@ export interface BookshelfSceneProps {
   onPan?: (edges: PanEdges) => void
   /** the scene puts a function here that moves the shelf one ‹ › step to the left (-1) or right (1) */
   panControl?: RefObject<((direction: PanDirection) => void) | null>
+  /** her town's weather for the weather window (useWeather), or null: the window shows day and night (D-0111) */
+  weather?: Weather | null
+  /** BOOKS B: something covers the shelf (the Add or scan dialog): new books wait to drop until it closes */
+  holdDrops?: boolean
+  /** BOOKS B: the bookends she has earned (earnedBookends), mixed in with the animal ones */
+  bookends?: EarnedBookend[]
+  /**
+   * Whether the fire is lit, each time that changes: 'night' or 'cold' (a cold day, a weaker glow).
+   * The page lays the fire's still amber glow over the room with it (T-0144 Design).
+   */
+  onFireGlow?: (glow: 'off' | 'night' | 'cold') => void
+  /** an upright phone that scrolls: whether the view is at the floor (her basket), called when that changes (T-0154 review) */
+  onFloor?: (state: FloorState) => void
+  /** the scene puts a function here that eases the shelf's scroll down to the floor or back up to the books */
+  floorControl?: RefObject<((to: 'floor' | 'books') => void) | null>
+}
+
+/** Where the upright phone's scroll is, for the 🐾 button: shown only when `portrait && scrolls`. */
+export interface FloorState {
+  portrait: boolean
+  scrolls: boolean
+  atFloor: boolean
 }
 
 export const ZOOM_MAX = 3
 export const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(1, z))
 
 /** whether she asked her device for less motion; the camera then jumps instead of gliding (T-0026) */
+/** The phone's page bar height in px (0 where there is none), kept up to date on resize. */
+function useBottomBar(): number {
+  const [px, setPx] = useState(0)
+  useEffect(() => {
+    const measure = () => setPx(Math.round(document.querySelector('.bottom-bar')?.getBoundingClientRect().height ?? 0))
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [])
+  return px
+}
+
 function useReducedMotion() {
   const reduced = useRef(false)
   useEffect(() => {
@@ -173,7 +244,12 @@ function usePointerInput() {
 
 export function BookshelfScene(props: BookshelfSceneProps) {
   const lite = useLite()
+  const room = props.room ?? DEFAULT_ROOM
+  // the cosy room extras (D-0045): the clock only ticks while Day & night or the season is on
+  const clock = useRoomClock(room.dayNight || room.seasonal || room.plant || room.weatherWindow || room.mug || room.frames || room.fireplace)
+  const night = room.dayNight && isNight(clock)
   return (
+    <>
     <Canvas
       // another page (Dashboard, Challenges, Calendar) covers the shelf: don't keep drawing it
       frameloop={props.paused ? 'never' : 'always'}
@@ -187,8 +263,10 @@ export function BookshelfScene(props: BookshelfSceneProps) {
       <color attach="background" args={['#2a1f18']} />
       <fog attach="fog" args={['#2a1f18', 6, 14]} />
       <ContextLoss onLost={props.onContextLost} />
-      <Scene {...props} lite={lite} />
+      <Scene {...props} lite={lite} clock={clock} />
     </Canvas>
+    <EveningGlow night={night} />
+    </>
   )
 }
 
@@ -231,9 +309,18 @@ function Scene({
   paused = false,
   onPan,
   panControl,
+  onFloor,
+  floorControl,
   shelfPet = null,
+  darts = null,
+  music = null,
   lite = false,
-}: BookshelfSceneProps & { lite?: boolean }) {
+  clock,
+  weather = null,
+  onFireGlow,
+  bookends: earnedEnds,
+  holdDrops = false,
+}: BookshelfSceneProps & { lite?: boolean; clock: Date }) {
   const [hovered, setHoveredState] = useState<string | null>(null)
   // a mouse drag on the empty wall is moving the shelf (T-0025); books don't lift under it meanwhile
   const [wallPanning, setWallPanningState] = useState(false)
@@ -270,6 +357,7 @@ function Scene({
     [drag, books, byId],
   )
   const clipColors = useMemo(() => rainbowClips(books), [books])
+  const reducedMotion = useReducedMotion()
   const sleepIds = useMemo(() => sleepReadIds(books), [books])
   const size = useThree((s) => s.size)
   const aspect = size.width / Math.max(1, size.height)
@@ -304,11 +392,54 @@ function Scene({
   const separators = useMemo(() => arrangementSeparators(ordered, arrangement), [arrangement, ordered])
   // the case's width follows the screen, and widens on big screens so the books stay large (#39)
   const fit = useMemo(() => fitShelf(ordered, aspect, separators), [ordered, aspect, separators])
-  const room = roomChoice ?? DEFAULT_ROOM
+  // on a darts day the darts corner takes the fireplace's place (Hanna, 29 November): the room is
+  // drawn as if the fireplace were off, her setting stays as it is
+  const dayRoom = !!darts?.room?.dayRoom
+  const room = useMemo(() => {
+    const r = roomChoice ?? DEFAULT_ROOM
+    return dayRoom && r.fireplace ? { ...r, fireplace: false } : r
+  }, [roomChoice, dayRoom])
   // the decorations only (not the wood or Detailed books), so switching those moves nothing
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const decorKinds = useMemo(() => (shelfPet ? (['shelf-pet' as const, ...shownDecor(room)]) : shownDecor(room)), [room.decor, shelfPet])
-  const layout = useMemo(() => computeLayout(ordered, fit, separators, decorKinds), [ordered, fit, separators, decorKinds])
+  const decorKinds = useMemo(() => (shelfPet ? (['shelf-pet' as const, ...drawnDecor(room)]) : drawnDecor(room)), [room.decor, room.mug, shelfPet])
+  // life on the shelf (BOOKS B): her just-read book face-out for a week, gap piles, leaning books,
+  // bookends and slim CD cases, all worked out by the layout when drawn (never saved, D-0044)
+  const lifeDay = localDay(clock)
+  const justRead = useMemo(() => justReadBook(books, lifeDay)?.id, [books, lifeDay])
+  const earnedKey = (earnedEnds ?? []).join()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const life = useMemo(() => ({ justRead, earned: earnedEnds ?? [] }), [justRead, earnedKey])
+  const layout = useMemo(() => computeLayout(ordered, fit, separators, decorKinds, life), [ordered, fit, separators, decorKinds, life])
+  // taken out: its neighbours on the shelf tip slightly into the gap (BOOKS B)
+  const tips = useMemo(() => {
+    const open = selectedId ? layout.slots.get(selectedId) : undefined
+    if (!selectedId || !open || open.pose !== 'standing') return new Map<string, number>()
+    const row = ordered
+      .map((b) => ({ id: b.id, slot: layout.slots.get(b.id), d: layout.dims.get(b.id) }))
+      .filter((r) => r.slot && r.d && r.slot.row === open.row && r.slot.pose === 'standing' && (r.id === selectedId || Math.abs(r.slot.lean ?? 0) < 0.01))
+      .sort((a, b) => a.slot!.x - b.slot!.x)
+      .map((r) => ({ id: r.id, t: r.d!.t, h: r.d!.h }))
+    return neighbourTips(row, selectedId)
+  }, [selectedId, layout, ordered])
+  // a newly added book drops gently into its place; a batch falls one after another, like rain
+  const seenIds = useRef<Set<string> | null>(null)
+  const drops = useMemo(() => {
+    const out = new Map<string, number>()
+    const seen = seenIds.current
+    if (seen) {
+      const fresh = books.filter((b) => !seen.has(b.id) && Date.now() - (b.addedAt ?? 0) < 60_000).sort((a, b) => a.addedAt - b.addedAt)
+      fresh.forEach((b, i) => out.set(b.id, i * 0.14))
+    }
+    seenIds.current = new Set(books.map((b) => b.id))
+    return out
+  }, [books])
+  const dropSkip = useRef(false)
+  // held while a dialog or another page covers the shelf (or the scene is paused), read every frame
+  const dropHold = useRef(false)
+  dropHold.current = holdDrops || paused
+  useEffect(() => {
+    dropSkip.current = false
+  }, [drops])
   // tell the panel which pose the open book really got, so it can say when this bookcase
   // has no shelf with room for the one she picked (D-0073 §3)
   useEffect(() => {
@@ -317,12 +448,47 @@ function Scene({
   }, [onPoseDrawn, selectedId, layout])
   // Detailed books (D-0035): hardcovers, or the simple blocks, on any device
   const detailed = room.detailedBooks
-  // the cosy room extras (D-0045): the clock only ticks while Day & night or the season is on
-  const clock = useRoomClock(room.dayNight || room.seasonal || room.plant)
+  // the cosy room extras (D-0045): the clock comes from BookshelfScene, shared with the evening glow
   const night = room.dayNight && isNight(clock)
-  const anyExtra = room.readingCorner || room.plant || room.seasonal
+  const anyExtra = room.readingCorner || room.plant || room.seasonal || room.musicCorner
   const stage = useMemo(() => plantStage(ordered, clock), [ordered, clock])
+  // the shelf nudges (D-0106): worked out in one pure function, the scene only reads its answer
+  const nudges = useMemo(
+    () => shelfNudges(books, { readingGlow: room.readingGlow, seriesGaps: room.seriesGaps, readingSpot: room.readingSpot }),
+    [books, room.readingGlow, room.seriesGaps, room.readingSpot],
+  )
+  // the stack's books, and the room the camera leaves above the crown while it shows (D-0106 §6)
+  const stackDims = useMemo(() => nudges.stack.map((id) => layout.dims.get(id)).filter((d): d is BookDims => !!d), [nudges.stack, layout.dims])
+  const stackOffset = stackCameraOffset(room.readingSpot, stackDims)
+  // the Now-reading stack draws each of its books with the shelf book's own materials
+  const sharedMaterials = useMemo(() => new Map<string, THREE.Material[]>(), [])
   const season = useMemo(() => seasonOf(clock), [clock])
+  // the cosy book room (D-0111): the weather is one more input to the same clock, never read in a piece
+  const anyCosy = room.weatherWindow || room.mug || room.frames || room.fireplace
+  const view = useMemo(() => windowView({ town: room.weatherTown, weather, now: clock }), [room.weatherTown, weather, clock])
+  const fire = room.fireplace && fireLit({ now: clock, weatherWindow: room.weatherWindow, view })
+  const fireGlow = fire ? (isNight(clock) ? 'night' : 'cold') : 'off'
+  const onFireGlowRef = useRef(onFireGlow)
+  onFireGlowRef.current = onFireGlow
+  useEffect(() => onFireGlowRef.current?.(fireGlow), [fireGlow])
+  useEffect(() => () => onFireGlowRef.current?.('off'), [])
+  const mug = mugState(clock)
+  const today = clock.toDateString()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const favourites = useMemo(() => (room.frames ? framedFavourites(books, clock, portrait ? 1 : 3).map((b) => b.coverUrl) : []), [room.frames, books, today, portrait])
+  // Christmas (D-0113): the doors, decorations and wreath from her reading days and the room's clock
+  const xmasDay = localDay(clock)
+  const xmas = room.seasonal && christmasRoom(clock)
+  const candles = room.seasonal ? litCandles(xmasDay) : null
+  const xmasDays = useMemo(() => (xmas ? christmasDays(books) : null), [xmas, books])
+  const doorsOpen = xmasDays ? openDoors(xmasDays, clock.getFullYear(), xmasDay) : 0
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const xmasDecor = useMemo(() => (xmasDays ? roomDecorations(xmasDays, xmasDay) : []), [xmasDays, xmasDay])
+  const snow = windowSnow(view, xmas)
+  // the celebration days (Hanna, 29 November 2026): small touches from the date and her device-side settings
+  const celebrationSettings = useCelebrationSettings()
+  const touches = useMemo(() => roomTouches(clock, celebrationSettings), [clock, celebrationSettings])
+  const reading = useMemo(() => (room.mug ? currentBook(books, sleepIds)?.id : undefined), [room.mug, books, sleepIds])
   // every book on the shelf has a place for its ridges in one instanced mesh
   const ridges = useRef<THREE.InstancedMesh>(null)
   const ridgeSlots = useMemo(() => {
@@ -335,6 +501,17 @@ function Scene({
   const stableLayout = useRef<ShelfLayout>(layout)
   if (!drag) stableLayout.current = layout
   const caseLayout = drag ? stableLayout.current : layout
+  // the Now-reading stack's edges on the crown: the mug and the Christmas pieces keep clear of it (T-0153)
+  const stackEdges = useMemo(() => (nudges.stack.length > 0 ? stackSpan(caseLayout.innerWidth, stackDims) : null), [nudges.stack.length, caseLayout.innerWidth, stackDims])
+  const mugAt = useMemo(() => (room.mug ? mugSpot(caseLayout, reading, stackEdges) : null), [room.mug, caseLayout, reading, stackEdges])
+  // on an upright phone the Advent wreath lies on a shelf, clear of the books and the mug (Hanna, 29 November)
+  const wreathShelf = useMemo(() => (portrait && candles !== null ? wreathShelfSpot(caseLayout, mugAt && mugAt.kind !== 'top' ? mugAt : null) : null), [portrait, candles, caseLayout, mugAt])
+  // on an upright phone the camera leaves room above the case for the window or the single frame (T-0144 Design)
+  const aboveCase = portrait && (room.weatherWindow || favourites.length > 0) ? ABOVE_CASE : 0
+  // the trophy cabinet in the fireplace's place (a darts day, or her fireplace off): the Advent wreath
+  // stands on it and the stockings are put away, darts day or not (Hanna, 30 November)
+  const cabinetAtFire = cabinetInFireplaceSpot({ dartsCorner: !!darts?.room, portrait, fireplace: !!room.fireplace })
+  const cabinetTopAt = useMemo(() => (cabinetAtFire ? cabinetTop(caseLayout.caseWidth, lite) : null), [cabinetAtFire, caseLayout.caseWidth, lite])
 
   const scroll = useRef<ScrollState>({ y: null, min: 0, max: 0, worldPerPx: 0, x: 0, xMax: 0, viewW: 0 })
   // books put back and still flying home (BookMesh keeps it): with reduced motion the camera waits for them
@@ -346,9 +523,15 @@ function Scene({
     dragging: !!drag,
     zoom,
     topInset,
+    bottomInset: useBottomBar(),
     open: (selectedId && layout.dims.get(selectedId)) || null,
     inspectFrame,
     flyingHome,
+    // ONE lift on an upright phone (D-0106 §6 and its T-0153 note): the larger of the stack's room
+    // and the cosy room's (window or frame above the case), never their sum
+    stackOffset: cameraLift(stackOffset, aboveCase),
+    // on a computer the view also takes in her basket's corner and the floor in front of the case (Hanna, 30 Nov)
+    musicCorner: !!room.musicCorner,
   })
   // the zoom as the input handlers see it, without re-adding them on every change
   const zoomRef = useRef(zoom)
@@ -384,6 +567,30 @@ function Scene({
     setPan(edges)
     onPanRef.current?.(edges)
   })
+  // the 🐾 button on an upright phone (T-0154 review): down to the floor and back, eased by the camera;
+  // the page hears when the view reaches or leaves the floor. Nothing scrolls by itself.
+  const floorRef = useRef<FloorState>({ portrait: false, scrolls: false, atFloor: false })
+  const onFloorRef = useRef(onFloor)
+  onFloorRef.current = onFloor
+  useFrame(() => {
+    const s = scroll.current
+    const scrolls = s.max > s.min
+    const next = { portrait, scrolls, atFloor: scrolls && s.y !== null && s.y <= s.min + (s.max - s.min) * 0.05 }
+    const was = floorRef.current
+    if (was.portrait === next.portrait && was.scrolls === next.scrolls && was.atFloor === next.atFloor) return
+    floorRef.current = next
+    onFloorRef.current?.(next)
+  })
+  useEffect(() => {
+    if (!floorControl) return
+    floorControl.current = (to) => {
+      const s = scroll.current
+      if (s.max > s.min) s.y = to === 'floor' ? s.min : s.max
+    }
+    return () => {
+      floorControl.current = null
+    }
+  }, [floorControl])
   // the ‹ › buttons: three quarters of the visible width per press, eased by the camera
   useEffect(() => {
     if (!panControl) return
@@ -445,6 +652,8 @@ function Scene({
 
   const onPointerDown = useCallback(
     (e: ThreeEvent<PointerEvent>, id: string) => {
+      // a tap while new books are still falling lands them all at once (BOOKS B)
+      dropSkip.current = true
       if (selectedId || e.button !== 0) return
       e.stopPropagation()
       ;(e.target as Element).setPointerCapture(e.pointerId)
@@ -556,6 +765,8 @@ function Scene({
     }
     const mouseMove = (e: PointerEvent) => {
       if (!press || e.pointerId !== press.id) return
+      // stroking her dog moves neither the room nor the page (T-0154)
+      if (dogGrab.active) return
       if (!press.wall) {
         const decided = mousePress({
           moved: Math.hypot(e.clientX - press.x, e.clientY - press.y),
@@ -601,6 +812,7 @@ function Scene({
     }
     const move = (e: PointerEvent) => {
       if (e.pointerType === 'mouse') return mouseMove(e)
+      if (dogGrab.active) return
       if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (pinch && touches.size === 2) {
         zoomTo(pinch.zoom * (gap() / Math.max(1, pinch.dist)))
@@ -683,11 +895,98 @@ function Scene({
   }, [selectedId, gl, inspect])
 
   return (
-    <>
+    <DartsLookContext.Provider value={darts?.look ?? null}>
       <Lights caseHeight={caseLayout.caseHeight} caseWidth={caseLayout.caseWidth} cameraBase={cameraBase} lite={lite} night={night} />
       <Room wallpaper={room.wallpaper} />
-      {anyExtra && <RoomExtras room={room} caseWidth={caseLayout.caseWidth} night={night} stage={stage} season={season} lite={lite} corner={!portrait} />}
+      {anyExtra && (
+        <RoomExtras
+          room={room}
+          caseWidth={caseLayout.caseWidth}
+          night={night}
+          stage={stage}
+          season={season}
+          lite={lite}
+          corner={!portrait}
+          christmas={xmas}
+          music={music}
+          plantAt={plantSpot(caseLayout.caseWidth, { fireplace: !!room.fireplace, dartsCorner: !!darts?.room, dayRoom })}
+        />
+      )}
+      {(xmas || candles !== null) && (
+        <ChristmasRoom
+          caseWidth={caseLayout.caseWidth}
+          caseHeight={caseLayout.caseHeight}
+          christmas={xmas}
+          doorsOpen={doorsOpen}
+          decorations={xmasDecor}
+          candles={candles}
+          fireplace={room.fireplace}
+          weatherWindow={room.weatherWindow}
+          portrait={portrait}
+          corner={!portrait && room.readingCorner}
+          cabinetTop={cabinetTopAt}
+          dartsDay={dayRoom || cabinetAtFire}
+          wreathShelf={wreathShelf}
+          stack={stackEdges}
+        />
+      )}
+      {touches.length > 0 && (
+        <CelebrationRoom
+          touches={touches}
+          caseWidth={caseLayout.caseWidth}
+          caseHeight={caseLayout.caseHeight}
+          portrait={portrait}
+          fireplace={room.fireplace}
+          christmas={xmas}
+          dartsDay={dayRoom || cabinetAtFire}
+          cabinetTop={cabinetTopAt}
+          stack={stackEdges}
+          mugX={mugAt && mugAt.kind === 'top' ? mugAt.x : null}
+          wreath={candles !== null}
+          wreathShelf={!!wreathShelf}
+          stackTop={stackDims.reduce((n, d) => n + d.t, 0)}
+        />
+      )}
+      {anyCosy && (
+        <CosyExtras
+          room={room}
+          caseWidth={caseLayout.caseWidth}
+          caseHeight={caseLayout.caseHeight}
+          view={view}
+          night={night}
+          fire={fire}
+          mug={mug}
+          mugAt={mugAt}
+          covers={favourites}
+          portrait={portrait}
+          lite={lite}
+          still={lite || reducedMotion.current}
+          corner={!portrait}
+          snow={snow}
+        />
+      )}
       <Bookcase layout={caseLayout} wood={room.wood} />
+      <ShelfLightStrips rows={caseLayout.rows} innerWidth={caseLayout.innerWidth} night={night} />
+      {/* her dog (T-0154): the basket where the armchair stood, left of the case (in front of its left foot on an upright phone) */}
+      <DogInRoom books={books} caseWidth={caseLayout.caseWidth} front={SHELF.depth / 2} portrait={portrait} lite={lite} night={night} onOpenBook={onSelect} />
+      {/* holiday mode (30 November 2026): a suitcase by the case's right foot while a holiday is on */}
+      <HolidaySuitcase caseWidth={caseLayout.caseWidth} front={SHELF.depth / 2} />
+      {/* not on an upright phone, like the reading corner: nobody could see them there */}
+      {darts?.room && !portrait && (
+        <DartsRoom
+          board={darts.room.board}
+          dart={darts.room.dart}
+          trophies={darts.room.trophies}
+          caseWidth={caseLayout.caseWidth}
+          wood={woodColour(room.wood)}
+          lite={lite}
+          onBoard={darts.onBoard}
+          onTrophy={darts.onTrophy}
+          night={darts.room.night}
+          fireplace={!!room.fireplace}
+          sign={darts.room.sign ?? null}
+        />
+      )}
       <StillDecorations.Provider value={lite}>
         <ShelfPetContext.Provider value={shelfPet}>
           <Decorations items={layout.decor} />
@@ -696,8 +995,24 @@ function Scene({
         <BookNooks items={layout.nooks} />
       </StillDecorations.Provider>
       <SeriesDividers items={layout.dividers} />
-        <FairyLights width={caseLayout.innerWidth} top={caseLayout.caseHeight} />
+      {layout.bookends && <Bookends items={layout.bookends} />}
+      {layout.companions && layout.companions.length > 0 && <SlimCases items={layout.companions} books={byId} onOpen={selectedId || drag ? null : onSelect} />}
+        <FairyLights width={caseLayout.innerWidth} top={caseLayout.caseHeight} night={night} />
       </StillDecorations.Provider>
+
+      {nudges.stack.length > 0 && (
+        <ReadingStack
+          ids={nudges.stack}
+          dims={layout.dims}
+          caseHeight={caseLayout.caseHeight}
+          innerWidth={caseLayout.innerWidth}
+          detailed={detailed}
+          shared={sharedMaterials}
+          hovered={hovered}
+          onHover={setHovered}
+          onOpen={selectedId || drag ? null : onSelect}
+        />
+      )}
 
       {detailed && <ShelfRidges books={ridgeSlots.size} meshRef={ridges} />}
       {ordered.map((book) => {
@@ -714,12 +1029,21 @@ function Scene({
             ridgeSlot={ridgeSlots.get(book.id)}
             clipColor={clipColors.get(book.id)}
             sleep={sleepIds.has(book.id)}
+            series={layout.series?.get(book.id)}
+            shelfLight={shelfLightLevel(night)}
             dims={dims}
             slot={slot}
             selected={book.id === selectedId}
             dragging={drag?.id === book.id}
             hovered={hovered === book.id}
             match={highlight ? (highlight.has(book.id) ? 'glow' : 'dim') : null}
+            nudgeGlow={nudges.glow.get(book.id) ?? 0}
+            gap={nudges.gaps.has(book.id)}
+            tip={tips.get(book.id) ?? 0}
+            drop={reducedMotion.current ? undefined : drops.get(book.id)}
+            dropSkip={dropSkip}
+            dropHold={dropHold}
+            shared={sharedMaterials}
             dragPoint={dragPoint}
             inspect={inspect}
             cameraBase={cameraBase}
@@ -736,7 +1060,7 @@ function Scene({
       })}
 
       <Backdrop active={!!selectedId} cameraBase={cameraBase} placement={placement} onClose={() => onSelect(null)} />
-    </>
+    </DartsLookContext.Provider>
   )
 }
 
@@ -771,12 +1095,18 @@ function useCameraRig(
     dragging: boolean
     zoom: number
     topInset: number
+    /** the page bar's height on a phone (px): the scroll's bottom reaches that much more floor */
+    bottomInset?: number
     /** the size of the book taken out, or null */
     open: BookDims | null
     /** how much of the view it fills and how far up it sits (follows the phone's sheet) */
     inspectFrame: InspectFrame
     /** books put back and still flying home */
     flyingHome: Set<string>
+    /** the Now-reading stack's room above the crown (D-0106 §6): 0 whenever the stack doesn't show */
+    stackOffset: number
+    /** the music corner stands left of her basket: the computer's view takes it in */
+    musicCorner?: boolean
   },
 ) {
   const camera = useThree((s) => s.camera)
@@ -793,12 +1123,17 @@ function useCameraRig(
   const held = useRef(false)
   /** whether the last frame was portrait: when it changes while a book is out, snap back to the top row (T-0044, F8) */
   const lastPortrait = useRef(opts.portrait)
+  /** the stack's offset in the last render, so the view stays at the top when it changes */
+  const lastStackOffset = useRef(opts.stackOffset)
   const pointerInput = usePointerInput()
 
   const aspect = size.width / Math.max(1, size.height)
   // how much of the view the header takes; on a phone the scrolling case uses topGap instead
   const headerShare = opts.portrait ? 0 : opts.topInset / Math.max(1, size.height)
-  const { toCase, viewH, xMax, fitsH } = frameCase(caseWidth, caseHeight, aspect, opts.portrait, opts.zoom, headerShare)
+  // on a computer the room round the case is in view too: her basket and the music corner on the
+  // left, the bowl, toys and suitcase on the floor, with the Now-reading stack's lift (Hanna, 30 Nov)
+  const roomView = opts.portrait ? undefined : { stack: opts.stackOffset, widthPx: size.width, musicCorner: !!opts.musicCorner }
+  const { toCase, viewH, xMax, fitsH, x: roomX } = frameCase(caseWidth, caseHeight, aspect, opts.portrait, opts.zoom, headerShare, roomView)
   // the camera at her zoom; while a book is out it may step back from here (T-0026)
   const zoomZ = cameraZ(toCase)
   base.z = zoomZ
@@ -817,23 +1152,34 @@ function useCameraRig(
       document.documentElement.style.setProperty('--wall-stripe-px', `${Math.round(stripePx)}px`)
     }
   }, [stripePx])
+  // the Now-reading stack (D-0106 §6): while it shows, the top of the view moves up by its height,
+  // so the header doesn't cover it and the shelf starts that much lower; a vertical shift only
+  const stackOffset = opts.stackOffset
+  const oldMax = s.max
+  const oldOffset = lastStackOffset.current
+  lastStackOffset.current = stackOffset
   if (fitsH) {
     // everything fits: the case sits with the header's own margin above it, so the bar above
     // the shelf (T-0051) never covers the top shelf. With a short header this is the 14% the
     // room has always had, and the case lands where it always did.
-    s.min = s.max = caseHeight - viewH * (0.5 - topShareFor(headerShare))
+    s.min = s.max = caseHeight - viewH * (0.5 - topShareFor(headerShare)) + stackOffset
   } else {
-    s.min = viewH * 0.42 // bottom: a strip of floor below the case
+    // bottom: a strip of floor below the case; on an upright phone the strip also clears the page
+    // bar, so her basket's front rim stays above it (T-0154 review). The scroll's range, not a lift.
+    s.min = viewH * 0.42 - (opts.portrait ? ((opts.bottomInset ?? 0) + 16) * s.worldPerPx : 0)
     // top: clear of the header's real height on every screen (#181). A computer zoomed in scrolls
     // too, and the bar above the shelf (T-0051) makes the header tall enough there as well.
-    s.max = caseHeight - viewH * 0.5 + topGap(viewH, s.worldPerPx, opts.topInset)
+    s.max = caseHeight - viewH * 0.5 + topGap(viewH, s.worldPerPx, opts.topInset) + stackOffset
   }
+  // at the top while the stack shows (or as it comes and goes): stay at the top, also when the
+  // header grows after the first frame, so the header never covers the stack (T-0138 send-back)
+  s.y = stackScrollY({ y: s.y, oldMax, newMax: s.max, oldOffset, offset: stackOffset })
   // when the phone turns with a book out, snap the shelf behind back to the top row she opened
   // the book at (T-0044, F8): the landscape in between could have left `s.y` at the middle
   s.y = scrollYOnTurn({ currentY: s.y, wasPortrait: lastPortrait.current, portrait: opts.portrait, open: !!opts.open, top: s.max })
   lastPortrait.current = opts.portrait
   s.y = s.y === null ? s.max : THREE.MathUtils.clamp(s.y, s.min, s.max)
-  base.set(0, s.y, base.z)
+  base.set(s.x + roomX, s.y, base.z)
 
   useFrame((state, dt) => {
     const d = Math.min(dt, 0.05)
@@ -852,7 +1198,7 @@ function useCameraRig(
       sc.x = clampPan(sc.x + speed * 1.2 * d, sc.xMax)
     }
     if (sc.y !== null) base.y = sc.y
-    base.x = sc.x
+    base.x = sc.x + roomX
     // a book is out: step back as far as it and the dimming need to stand in front of the case;
     // the pan and the scroll stay, so closing it brings back exactly her zoom and pan
     const open = opts.open
@@ -918,12 +1264,14 @@ function Lights({
   caseWidth: number
   cameraBase: THREE.Vector3
   lite: boolean
-  /** Day & night (D-0045 §3): in the evening the room comes down to a warm dim, and the
-      fairy lights and the lamp shade stand out. The spines must still read, so the key
-      light keeps most of its strength and only the fill comes right down. */
+  /** Day & night (D-0045 §3): in the evening the room turns warmer and a little dimmer,
+      and the fairy lights and the lamp shade stand out. The spines must still read, on
+      the lower shelves too, so the fill stays well up and its ground light is lighter
+      (T-0140). The numbers live in roomExtras, where a test adds them up. */
   night: boolean
 }) {
   const { dim, key } = roomLight(night)
+  const colours = roomLightColours(night)
   const keyLight = useRef<THREE.DirectionalLight>(null)
   // the shadow frustum follows the bookcase height; three.js needs telling when it changes
   useEffect(() => {
@@ -931,13 +1279,13 @@ function Lights({
   }, [caseHeight])
   return (
     <>
-      <hemisphereLight args={['#ffe8cc', '#4a2f1e', 1.3 * dim]} />
-      <ambientLight intensity={0.28 * dim} color={night ? '#ffc98f' : '#ffdcb4'} />
+      <hemisphereLight args={[colours.sky, colours.ground, ROOM_LIGHTS.hemisphere.intensity * dim]} />
+      <ambientLight intensity={ROOM_LIGHTS.ambient.intensity * dim} color={colours.ambient} />
       <directionalLight
         ref={keyLight}
-        position={[0.9, caseHeight + 0.9, 4.2]}
-        intensity={2.4 * key}
-        color={night ? '#ffc287' : '#ffdcae'}
+        position={keyLightPosition(caseHeight)}
+        intensity={ROOM_LIGHTS.key.intensity * key}
+        color={colours.key}
         castShadow
         shadow-mapSize={lite ? [1024, 1024] : [2048, 2048]}
         // Bias is a fraction of the shadow camera's depth range, so keep that range
@@ -967,9 +1315,9 @@ function Lights({
           {/* soft light near the viewer so an inspected book is well lit */}
           <pointLight
             position={[cameraBase.x - 0.4, cameraBase.y + 0.5, cameraBase.z - 0.2]}
-            intensity={1.6 * dim}
+            intensity={ROOM_LIGHTS.viewer.intensity * dim}
             distance={4}
-            color="#fff4e6"
+            color={colours.viewer}
           />
         </>
       )}
@@ -1015,6 +1363,28 @@ function Room({ wallpaper }: { wallpaper: Wallpaper }) {
         <meshStandardMaterial map={wall} roughness={1} />
       </mesh>
     </>
+  )
+}
+
+/**
+ * A shelf board, bent down a few millimetres in the middle when the row on it is heavy (BOOKS B:
+ * "barely, never looks broken"); a plain box otherwise, as before.
+ */
+function SagBoard({ y, width, depth, sag, innerWidth, children }: { y: number; width: number; depth: number; sag: number; innerWidth: number; children: ReactNode }) {
+  const bent = sag > 0.0003 ? Math.round(sag * 1e4) / 1e4 : 0
+  const geometry = useMemo(() => {
+    const g = new THREE.BoxGeometry(width, SHELF.board, depth, bent ? 24 : 1, 1, 1)
+    if (!bent) return g
+    const pos = g.attributes.position
+    for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - sagAt(bent, pos.getX(i), innerWidth))
+    g.computeVertexNormals()
+    return g
+  }, [width, depth, bent, innerWidth])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  return (
+    <mesh position={[0, y, 0]} geometry={geometry} castShadow receiveShadow>
+      {children}
+    </mesh>
   )
 }
 
@@ -1076,15 +1446,17 @@ function Bookcase({ layout, wood: woodKind }: { layout: ShelfLayout; wood: Wood 
       ))}
       {/* boards: bottom, one under each shelf, and the top */}
       {Array.from({ length: rows + 1 }, (_, i) => (
-        <mesh
+        <SagBoard
           key={i}
-          position={[0, i * SHELF.rowHeight + SHELF.board / 2, 0]}
-          castShadow
-          receiveShadow
+          y={i * SHELF.rowHeight + SHELF.board / 2}
+          width={i === rows ? outer + 0.03 : W}
+          depth={i === rows ? D + 0.02 : D}
+          // board i is the floor of row rows-1-i; the top board carries nothing
+          sag={i < rows ? (layout.sag?.[rows - 1 - i] ?? 0) : 0}
+          innerWidth={W}
         >
-          <boxGeometry args={[i === rows ? outer + 0.03 : W, SHELF.board, i === rows ? D + 0.02 : D]} />
           {mat}
-        </mesh>
+        </SagBoard>
       ))}
       {/* back panel */}
       <mesh position={[0, caseHeight / 2, -D / 2 + 0.005]} receiveShadow>

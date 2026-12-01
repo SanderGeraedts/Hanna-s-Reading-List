@@ -14,6 +14,17 @@ import { buildBeds, buildGround, buildItem, buildPlant, buildPlantField, buildSc
 import { SCENERY_IDS } from '#/lib/garden/scenery'
 import { WEATHERS } from '#/lib/garden/weather'
 import type { GardenWeather } from '#/lib/garden/weather'
+import type { GardenPath, PathStone, StoneMark } from '#/lib/garden/path'
+import { pathFit } from '#/lib/garden/pathView'
+import { buildPath } from './pathModel'
+import { buildMusic } from './musicModel'
+import { yearLayout } from '#/lib/garden/pathView'
+import { musicPlaces } from '#/lib/garden/musicView'
+import type { YearMusic } from '#/lib/garden/music'
+import { FAMILY_OF, GENRE_INSTRUMENT } from '#/lib/music/instruments'
+import type { Instrument } from '#/lib/music/instruments'
+
+const INSTRUMENTS_USED: Instrument[] = [...new Set(Object.values(GENRE_INSTRUMENT))]
 
 /**
  * The 3D garden's budget (T-0062 Done when 1, D-0051 §6): the fullest garden on
@@ -205,5 +216,142 @@ describe('the numbers for the record', () => {
     // eslint-disable-next-line no-console
     console.log(`the 3D garden on a phone-grade setting:\n  ${rows.join('\n  ')}`)
     expect(rows).toHaveLength(4)
+  })
+})
+
+/**
+ * A full year of stepping stones (T-0135 Done when 2): 366 stones with gold stones, lanterns and
+ * benches, on top of the fullest garden, in every season and weather — still at or under 60 draw
+ * calls and 20,000 triangles. Instanced meshes are counted honestly here: every instance's
+ * triangles, not just the one geometry's.
+ */
+function honestCost(root: THREE.Object3D): { calls: number; triangles: number } {
+  const base = drawCost(root, false)
+  let extra = 0
+  root.traverseVisible((o) => {
+    const m = o as THREE.InstancedMesh
+    if (!m.isInstancedMesh) return
+    const g = m.geometry
+    const t = (g.index ? g.index.count : g.attributes.position.count) / 3
+    extra += t * (m.count - 1)
+  })
+  return { calls: base.calls, triangles: base.triangles + extra }
+}
+
+function fullYearPath(): GardenPath {
+  // a stone for every day of a leap year: the most a year can hold (the route has more places, for marks and breaks)
+  const stones: PathStone[] = Array.from({ length: 366 }, (_, i) => {
+    const marks: StoneMark[] = []
+    if (i % 4 === 0) marks.push({ kind: 'gold', books: [] })
+    if (i % 30 === 0) marks.push({ kind: 'lantern', series: ['A series'] })
+    if ((i + 1) % 7 === 0) marks.push({ kind: 'bench' })
+    return { day: addDays('2026-01-01', i), color: ['#7a3b2e', '#2e5a7a', '#d9c36a'][i % 3], book: {} as Book, marks, place: i }
+  })
+  return {
+    year: 2026,
+    stones,
+    gold: stones.filter((s) => s.marks.some((m) => m.kind === 'gold')).length,
+    lanterns: stones.filter((s) => s.marks.some((m) => m.kind === 'lantern')).length,
+    benches: stones.filter((s) => s.marks.some((m) => m.kind === 'bench')).length,
+  }
+}
+
+describe('a full year of stepping stones (T-0135)', () => {
+  const path = fullYearPath()
+
+  it('draws the whole path in five draw calls at most (plain, gold, the gold stones’ glow, lanterns, benches)', () => {
+    const group = buildPath(pathFit(10, sceneColumns(10)), path, 'summer', true)!
+    expect(drawCost(group, false).calls).toBeLessThanOrEqual(5)
+    expect(group.children.every((c) => (c as THREE.InstancedMesh).isInstancedMesh)).toBe(true)
+  })
+
+  for (const season of SEASONS)
+    for (const weather of WEATHERS) {
+      it(`keeps the fullest garden with a full year of stones within budget in ${season}, ${weather}`, () => {
+        const year = gardenOf(100, '2026-10-15').years[0]
+        const { root } = build(year.plants, year.beds, season, GARDEN_ITEMS.length, 6, 'low', weather)
+        const stones = buildPath(pathFit(year.beds, sceneColumns(year.beds)), path, season, season === 'winter')
+        root.add(stones!)
+        const cost = honestCost(root)
+        expect(cost.calls, `${season} ${weather} draw calls`).toBeLessThanOrEqual(CALLS)
+        expect(cost.triangles, `${season} ${weather} triangles`).toBeLessThanOrEqual(TRIANGLES)
+      })
+    }
+
+  it('prints what the path costs, for the record', () => {
+    const year = gardenOf(100, '2026-10-15').years[0]
+    const { root } = build(year.plants, year.beds, 'winter', GARDEN_ITEMS.length, 6, 'low', 'snow')
+    const without = honestCost(root)
+    root.add(buildPath(pathFit(year.beds, sceneColumns(year.beds)), path, 'winter', true)!)
+    const withPath = honestCost(root)
+    // eslint-disable-next-line no-console
+    console.log(
+      `the fullest garden in winter snow: ${without.calls} draw calls, ${Math.round(without.triangles)} triangles; with a full year of stones (${path.gold} gold, ${path.lanterns} lanterns, ${path.benches} benches): ${withPath.calls} / ${Math.round(withPath.triangles)}`,
+    )
+    expect(withPath.calls).toBeLessThanOrEqual(CALLS)
+  })
+})
+
+/**
+ * Music (T-0156 Done when 1, D-0127 §5): the fullest garden with a full year of stones, a golden
+ * note on every stone, the bandstand and a full orchestra (more series than seats) stays at or
+ * under 60 draw calls and 20,000 triangles, counted honestly.
+ */
+describe('a full orchestra in the fullest garden (T-0156)', () => {
+  const noted = fullYearPath()
+  for (const s of noted.stones) s.marks.push({ kind: 'note' })
+  const musicians = Array.from({ length: 24 }, (_, i) => ({
+    id: `s${i}`,
+    series: `Series ${i}`,
+    day: addDays('2026-02-01', i * 5),
+    genre: null,
+    instrument: INSTRUMENTS_USED[i % INSTRUMENTS_USED.length],
+    family: FAMILY_OF[INSTRUMENTS_USED[i % INSTRUMENTS_USED.length]],
+  }))
+  const music: YearMusic = { bandstand: '2026-06-07', musicians, herSeat: true, practiceDays: 300, notes: 366 }
+
+  it('draws the golden notes in one draw call, one triangle each', () => {
+    const group = buildPath(pathFit(10, sceneColumns(10)), noted, 'summer', false)!
+    const notes = group.getObjectByName('path-notes') as THREE.InstancedMesh
+    expect(notes.count).toBe(366)
+    expect(honestCost(notes).triangles).toBe(366)
+    expect(drawCost(group, false).calls).toBeLessThanOrEqual(6)
+  })
+
+  it('draws the bandstand and at most 16 musicians in two draw calls', () => {
+    const layout = yearLayout(10, sceneColumns(10), true, true, true)
+    const group = buildMusic(musicPlaces(layout, music))!
+    const cost = drawCost(group, false)
+    expect(cost.calls).toBe(2)
+    // 16 seats of at most 88 + 36 triangles, and a light bandstand
+    expect(cost.triangles).toBeLessThanOrEqual(16 * (88 + 36) + 200)
+    expect(musicPlaces(layout, music)!.seats.length).toBe(25)
+  })
+
+  for (const season of SEASONS) {
+    it(`keeps the fullest garden, a full year of stones with notes and a full orchestra within budget in ${season}`, () => {
+      const year = gardenOf(100, '2026-10-15').years[0]
+      for (const weather of WEATHERS) {
+        const { root } = build(year.plants, year.beds, season, GARDEN_ITEMS.length, 6, 'low', weather)
+        root.add(buildPath(pathFit(year.beds, sceneColumns(year.beds)), noted, season, season === 'winter')!)
+        const layout = yearLayout(year.beds, sceneColumns(year.beds), true, true, true)
+        root.add(buildMusic(musicPlaces(layout, music))!)
+        const cost = honestCost(root)
+        expect(cost.calls, `${season} ${weather} draw calls`).toBeLessThanOrEqual(CALLS)
+        expect(cost.triangles, `${season} ${weather} triangles`).toBeLessThanOrEqual(TRIANGLES)
+      }
+    })
+  }
+
+  it('prints what the music costs, for the record', () => {
+    const year = gardenOf(100, '2026-10-15').years[0]
+    const { root } = build(year.plants, year.beds, 'winter', GARDEN_ITEMS.length, 6, 'low', 'snow')
+    root.add(buildPath(pathFit(year.beds, sceneColumns(year.beds)), noted, 'winter', true)!)
+    const before = honestCost(root)
+    root.add(buildMusic(musicPlaces(yearLayout(year.beds, sceneColumns(year.beds), true, true, true), music))!)
+    const after = honestCost(root)
+    // eslint-disable-next-line no-console
+    console.log(`with 366 golden notes: ${before.calls} / ${Math.round(before.triangles)}; with the bandstand and a full orchestra: ${after.calls} / ${Math.round(after.triangles)}`)
+    expect(after.calls).toBeLessThanOrEqual(CALLS)
   })
 })

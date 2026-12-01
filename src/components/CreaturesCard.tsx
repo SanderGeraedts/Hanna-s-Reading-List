@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Creatures } from '#/lib/creatures/creature'
+import { daysBetween } from '#/lib/creatures/days'
 import { EGG_DESCRIPTION, displayName, eggsWaitingShort, levelLine, moodLine, nextEggLine, nextLine, stillDescription } from '#/lib/creatures/words'
 import { CookiePill, FeedButton, GrowthBar, useSay } from './creatures/parts'
 import { usePhone, webglAvailable } from './creatures/pose'
@@ -66,6 +67,8 @@ export function CreaturesCard({ c, onFeed, onOpen, onHatch, onHatchMilestone }: 
             ) : (
               c.next && <p className="small-text">🥚 {nextEggLine(c.next)}</p>
             )}
+            {/* a series egg earned in the last 3 days (T-0136 Design §2): the date decides, nothing saved */}
+            {newSeriesEgg(c) && <p className="small-text">🥚 New series egg: {newSeriesEgg(c)}</p>}
             <div className="food-bowl">
               <CookiePill n={c.balance} />
               <FeedButton
@@ -106,4 +109,10 @@ export function CreaturesCard({ c, onFeed, onOpen, onHatch, onHatchMilestone }: 
       </p>
     </section>
   )
+}
+
+/** The series' name of the newest series egg earned within the last 3 days, or null (T-0136). */
+export function newSeriesEgg(c: Pick<Creatures, 'seriesEggs' | 'today'>): string | null {
+  const fresh = c.seriesEggs.filter((e) => daysBetween(e.day, c.today) < 3)
+  return fresh.at(-1)?.label ?? null
 }

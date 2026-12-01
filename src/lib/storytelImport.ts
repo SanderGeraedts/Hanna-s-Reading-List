@@ -4,7 +4,7 @@ import type { StorytelBook } from '#/server/storytel'
 import type { Book, NewBook, ReadingStatus } from './library'
 import { formatsOf, localDay, statusPatch, withFormats } from './library'
 import { progressPatch } from './readingLog'
-import { analyzeCover, colorFromString, coverUrlForId, remoteCoverUrl } from './cover'
+import { analyzeCover, colorFromString, coverUrlForId, remoteCoverUrl, spineFromCover } from './cover'
 import { genresFromSubjects } from './genres'
 import { guessLanguage } from './languages'
 import { tidyTitle } from './titles'
@@ -98,7 +98,7 @@ async function toNewBook(b: StorytelBook): Promise<NewBook> {
     description: details?.description,
     coverUrl,
     coverAspect: analysis?.aspect,
-    color: analysis?.color ?? colorFromString(b.title),
+    ...(analysis ? spineFromCover(analysis) : { color: colorFromString(b.title) }),
     status: b.status,
     progress: b.progress,
     storytelId: b.storytelId,
@@ -191,8 +191,9 @@ export async function importStorytelBooks(
         status: item.status,
         ...statusPatch(match, item.status, today),
         storytelId: item.storytelId,
-        // first time this book is matched to Storytel: she has it there too
-        ...(!match.storytelId && { ...withFormats([...formatsOf(match), 'storytel']) }),
+        // first time this book is matched to Storytel: she has it there too, to listen to,
+        // unless she already said she reads it there (Storytel 📖, Hanna 30 November)
+        ...(!match.storytelId && !formatsOf(match).includes('storytel-read') && { ...withFormats([...formatsOf(match), 'storytel']) }),
       })
       summary.updated++
     } else {

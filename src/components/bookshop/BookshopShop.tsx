@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { MAX_PICKS, RESCUE_COINS, UPGRADES } from '#/lib/bookshop/numbers'
+import { MAX_PICKS, ORDER_TIP_FAST, RESCUE_COINS, UPGRADES } from '#/lib/bookshop/numbers'
 import type { UpgradeId } from '#/lib/bookshop/numbers'
 import type { Away, Bookshop, Line } from '#/lib/bookshop/shop'
 import { buyUpgrade } from '#/lib/bookshop/upgrades'
 import { currentPicks, pickBook, unpickEvent } from '#/lib/bookshop/picks'
-import { awaySentence, coinsWord, copiesWord, lastsSentence, lineText, noteBoard, savingSentence, stockSentence, tradeSentence, upgradeEffect, weekBestSentence } from '#/lib/bookshop/words'
+import { awaySentence, coinsWord, copiesWord, lastsSentence, lineText, noteBoard, orderLine, savingSentence, stockSentence, tradeSentence, upgradeEffect, weekBestSentence } from '#/lib/bookshop/words'
 import { Cover } from '../common'
 import { ShopFlat } from './ShopFlat'
 import { useShopScene } from './useShopScene'
@@ -142,6 +142,31 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
           {stockSentence(shop)} {lastsSentence(shop)}
         </p>
 
+        {/* customer orders (T-0136 Design §1): the open one, then the 5 newest filled, newest first */}
+        {shop.orders.some((o) => o.filled || o === shop.order) && (
+          <section aria-labelledby="shop-orders-title">
+            <h3 id="shop-orders-title">Orders</h3>
+            <ul className="shop-orders">
+              {shop.order && (
+                <li>
+                  <span aria-hidden>📦</span> <span className="shop-order-title">{shop.order.book.title}</span>{' '}
+                  <span className="small-text">{orderLine(shop.order, shop.today)}</span>
+                </li>
+              )}
+              {shop.orders
+                .filter((o) => o.filled)
+                .reverse()
+                .slice(0, 5)
+                .map((o) => (
+                  <li key={`${o.day}:${o.id}`}>
+                    <span aria-hidden>✓</span> <span className="shop-order-title">{o.book.title}</span>{' '}
+                    <span className="small-text">+{coinsWord(o.tip)}</span> <span className="small-text muted">{dayLabel(o.filled!)}</span>
+                  </li>
+                ))}
+            </ul>
+          </section>
+        )}
+
         <section aria-labelledby="shop-picks-title">
           <h3 id="shop-picks-title">Staff picks</h3>
           <ul className="shop-picks">
@@ -242,6 +267,12 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
                         <span aria-hidden>🛟</span> {r.book.title} +{r.coins}
                       </span>
                     ))}
+                    {d.orders.map((o) => (
+                      <span key={`o:${o.id}`}>
+                        {' · '}
+                        <span aria-hidden>📦</span> {o.book.title} +{o.tip}
+                      </span>
+                    ))}
                   </span>
                 </li>
               ))}
@@ -298,7 +329,7 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
           </ul>
         </section>
 
-        <p className="small-text muted shop-note">Every six minutes of reading prints a copy; finishing a book puts it on sale. Finish a book you left for a week: +{RESCUE_COINS} coins. Nothing here runs out.</p>
+        <p className="small-text muted shop-note">Every six minutes of reading prints a copy; finishing a book puts it on sale. Finish a book you left for a week: +{RESCUE_COINS} coins. Fill an order within a week: +{ORDER_TIP_FAST} coins. Nothing here runs out.</p>
 
         <p className="visually-hidden" role="status" aria-live="polite">
           {said}

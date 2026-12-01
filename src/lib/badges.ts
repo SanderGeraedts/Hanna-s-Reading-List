@@ -1,10 +1,15 @@
 import type { Book } from './library'
+import { ROUTE_BADGES, routeName } from './dog/routes'
 import { formatsOf, hexToHsl, localDay, timesRead } from './library'
 import { LETTERS, alphabetYear } from './alphabet'
 import { bingoYear } from './bingo'
 import { challengeCalendar } from './monthChallenge'
 import { amountUnit } from './readingLog'
-import { AUDIO_FORMATS, listenOnly } from './listening'
+import { readingDays } from './keptDays'
+import { streakDaySet } from './repair'
+import { firstBeachDay } from './holiday'
+import type { Holiday } from './holidayStore'
+import { AUDIO_FORMATS, hasEbook, listenOnly } from './listening'
 import { seriesGroups } from './series'
 import { allFinishes } from './stats'
 import { finished as onTheMap, landKey, placesOf } from './places'
@@ -15,6 +20,10 @@ import { bookKinds } from './pileHeight'
 import { foldTrope, tropesOf } from './tropes'
 import { completedChallenges } from './challengeRings'
 import type { OwnChallenge } from './ownChallenges'
+import type { Darts } from './darts/store'
+import type { EntryChoices } from './darts/tournaments'
+import { dartsBadges } from './darts/dartsBadges'
+import { celebrationBadges } from './celebrationExtras'
 
 /**
  * Milestones & badges on the dashboard: worked out from the books, so nothing
@@ -163,6 +172,22 @@ export interface BadgeOptions {
   swaps?: ReadonlyMap<string, string>
   /** her reading goal per year, for the reading-goal challenge */
   goals?: Record<number, number | null>
+  /** her kept days (T-0143, D-0110): they count in the reading-streak badges */
+  kept?: ReadonlySet<string>
+  /** her repaired days (skip days): they keep the reading-streak badges going too */
+  repaired?: ReadonlySet<string>
+  /** her holiday settings: the beach badge for reaching a holiday goal */
+  holiday?: Holiday
+  /** her dog's friendship points (T-0154, D-0122): Best friend at 900; left out until she has met her dog */
+  dogPoints?: number
+  /** her dog's finished routes (T-0155, D-0123 §6): route letters, `f` of the dog key */
+  dogFinished?: string
+  /** her dog's name, for the walk badges' line (her content, from her extras) */
+  dogName?: string
+  /** her darts settings (D-0117): the darts badges (`darts/dartsBadges.ts`) come from them and her books */
+  darts?: Darts
+  /** her "How many players?" choices on this device, so a skipped tournament counts nowhere */
+  dartsEntries?: EntryChoices
 }
 
 export function badges(books: Book[], today = localDay(), options: BadgeOptions = {}): Badge[] {
@@ -233,7 +258,7 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
   add('kinds-3', '🔀', 'Mix it up', 'Finish a paper book, an e-book and an audiobook', reachedOn(kindSteps, 3), 3)
   const booksWith = (has: (b: Book) => boolean) => finishedBooks.filter((f) => has(f.book)).map((f) => ({ day: f.day, n: 1 }))
   add('library-10', '🪪', 'Library lover', 'Finish 10 books from the library', reachedOn(booksWith((b) => formatsOf(b).includes('library')), 10), 10)
-  add('ebooks-10', '📱', 'E-reader', 'Finish 10 e-books', reachedOn(booksWith((b) => formatsOf(b).includes('ebook')), 10), 10)
+  add('ebooks-10', '📱', 'E-reader', 'Finish 10 e-books', reachedOn(booksWith(hasEbook), 10), 10)
   add(
     'audiobooks-10',
     '👂',
@@ -389,7 +414,7 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
   add('winter-warmer', '🧣', 'Winter warmer', 'Finish a book on 24, 25 or 26 December', once(finishes.filter((f) => /-12-2[456]$/.test(f.day ?? '')).map((f) => f.day)))
 
   // reading streaks, from the reading log
-  const runs = streakDays(books.flatMap((b) => Object.entries(b.readingLog ?? {}).filter(([, a]) => a > 0).map(([d]) => d)))
+  const runs = streakDays([...readingDays(books, streakDaySet(options.kept, options.repaired))])
   const longest = Math.max(0, ...runs.keys())
   for (const [n, icon] of [
     [3, '✨'],
@@ -444,6 +469,17 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
       n,
     )
   }
+
+  // her dog's Best friend (D-0122 §5): earned once, and kept forever (points never go down);
+  // in the collection once she has met her dog (dogPoints set), so nothing changes before
+  if (options.dogPoints !== undefined) add('dog-best-friend', '💛', 'Best friend', 'Become best friends with your dog', { earned: (options.dogPoints ?? 0) >= 900 })
+  // a badge per walked route (D-0123 §6), once each however often it is walked
+  if (options.dogPoints !== undefined)
+    for (const [letter, b] of ROUTE_BADGES) {
+      const walked = (options.dogFinished ?? '').includes(letter)
+      const route = routeName(letter)
+      add(b.id, b.icon, b.name, walked ? `Walked the ${route} with ${options.dogName || 'your dog'}.` : `Walk the ${route} with your dog`, { earned: walked })
+    }
 
   // ---- secret badges: hidden until earned ------------------------------
   const secret = (id: string, icon: string, name: string, how: string, r: Reached) => {
@@ -508,7 +544,8 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
   // spines in all seven colours of the rainbow
   const colourSteps = firstsOf(
     finishes.map((f) => {
-      const c = rainbowColour(f.book.color)
+      // a finished book recoloured by "Redo colours" keeps counting the colour it had (BOOKS A)
+      const c = rainbowColour(f.book.badgeColor ?? f.book.color)
       return { day: f.day, values: c === null ? [] : [String(c)] }
     }),
   )
@@ -520,6 +557,16 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
   // a book finished on her birthday, any year; the day comes from this device only (D-0039)
   const bday = options.birthday && /^\d\d-\d\d$/.test(options.birthday) ? `-${options.birthday}` : undefined
   secret('birthday', '🎂', 'Birthday book', 'Finish a book on your birthday', once(bday ? finishes.filter((f) => f.day?.endsWith(bday)).map((f) => f.day) : []))
+
+  // holiday mode (Hanna, 29 November): her holiday reading goal reached, on any holiday; listed once she has set a holiday
+  const beach = firstBeachDay(options.holiday, books, today)
+  if (options.holiday) add('holiday-beach', '🏖️', 'Beach reader', 'Reach your holiday reading goal', once(beach ? [beach] : []))
+
+  // darts (Hanna, 29 November): only once darts has kicked off
+  out.push(...dartsBadges(books, options.darts, today, options.dartsEntries, options.repaired))
+
+  // the celebration days (Hanna, 29 November 2026): four secret badges for the right book in the right week
+  out.push(...celebrationBadges(books))
 
   return withTiers(out)
 }

@@ -15,6 +15,7 @@ export const SORT_KEYS = [
   'status',
   'rating',
   'spice',
+  'darts',
 ] as const
 
 export type SortKey = (typeof SORT_KEYS)[number]

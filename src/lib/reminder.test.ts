@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { REMINDER_MESSAGE, amsterdamDay, amsterdamHour, readOn, reminderMessage, shorten, streakBefore, streakBook } from './reminder'
+import { HOLIDAY_REMINDER, REMINDER_MESSAGE, amsterdamDay, amsterdamHour, readOn, reminderMessage, shorten, streakBefore, streakBook } from './reminder'
 
 const book = (extra: Partial<Book>): Book => ({ id: 'b', title: 'B', authors: [], color: '#888', status: 'reading', addedAt: 0, ...extra })
 
@@ -48,6 +48,13 @@ describe('the reminder in her own words (T-0133)', () => {
       expect(m).toEqual({ title: '📖 Almost done', body: '38 pages left in The Hobbit. Finish it tonight?', url: '/?book=hob' })
     })
 
+    it('a title longer than 40 characters is shortened without a second full stop (T-0147)', () => {
+      const title = 'The Long Title Of A Book That Goes On And On'
+      const m = reminderMessage([book({ title, pages: 190, progress: 0.8 })], TODAY)
+      expect(m.body).toBe('38 pages left in The Long Title Of A Book That Goes On… Finish it tonight?')
+      expect(m.body).not.toContain('….')
+    })
+
     it('one page left says "1 page"', () => {
       const m = reminderMessage([book({ title: 'The Hobbit', pages: 190, progress: 0.999 })], TODAY)
       expect(m.body).toBe('1 page left in The Hobbit. Finish it tonight?')
@@ -73,7 +80,7 @@ describe('the reminder in her own words (T-0133)', () => {
     it('a book she only listens to, with minutes: the time left, not pages', () => {
       // 400 min × 20% = 80 min
       const m = reminderMessage([book({ title: 'The Hobbit', formats: ['audiobook'], minutes: 400, pages: 400, progress: 0.8 })], TODAY)
-      expect(m.body).toBe('1 h 20 min left in The Hobbit. Finish it tonight?')
+      expect(m.body).toBe('~46 pages (1 h 20 min) left in The Hobbit. Finish it tonight?')
     })
 
     it('neither pages nor a length (or a listen-only book without minutes): the percentage', () => {
@@ -93,6 +100,24 @@ describe('the reminder in her own words (T-0133)', () => {
     it('reading on the 3 days before today and none today: the streak message with the book', () => {
       const m = reminderMessage([book({ id: 'hob', title: 'The Hobbit', progress: 0.3, readingLog: LOG3 })], TODAY)
       expect(m).toEqual({ title: '🔥 3 days in a row', body: 'Read a little of The Hobbit to make it 4.', url: '/?book=hob' })
+    })
+
+    it('a repaired day (skip days) keeps the streak in the words, once the route passes it', () => {
+      // read 25 and 27 November, 26 November repaired: 3 days in a row before today
+      const gap = { '2026-11-25': 0.05, '2026-11-27': 0.05 }
+      const books = [book({ id: 'hob', title: 'The Hobbit', progress: 0.3, readingLog: gap })]
+      expect(reminderMessage(books, TODAY)).toEqual(REMINDER_MESSAGE)
+      expect(reminderMessage(books, TODAY, { streakDays: new Set(['2026-11-26']) })).toEqual({
+        title: '🔥 3 days in a row',
+        body: 'Read a little of The Hobbit to make it 4.',
+        url: '/?book=hob',
+      })
+    })
+
+    it('on holiday the words are gentler (holiday mode)', () => {
+      const m = reminderMessage([book({ id: 'hob', title: 'The Hobbit', progress: 0.3, readingLog: LOG3 })], TODAY, { holiday: true })
+      expect(m).toEqual({ title: '🏖️ 3 days in a row', body: 'No rush on holiday: a few pages of The Hobbit makes it 4, whenever you like.', url: '/?book=hob' })
+      expect(reminderMessage([], TODAY, { holiday: true })).toEqual(HOLIDAY_REMINDER)
     })
 
     it('only 2 days: not the streak message', () => {
@@ -225,7 +250,7 @@ describe('the reminder in her own words (T-0133)', () => {
       const title = 'The Extraordinarily Long Title of a Very Patient Book'
       expect(shorten(title, 40)).toBe('The Extraordinarily Long Title of a…')
       const m = reminderMessage([book({ title, pages: 100, progress: 0.9 })], TODAY)
-      expect(m.body).toBe('10 pages left in The Extraordinarily Long Title of a…. Finish it tonight?')
+      expect(m.body).toBe('10 pages left in The Extraordinarily Long Title of a… Finish it tonight?')
     })
 
     it('a series name over 30 characters the same way, and short names stay', () => {

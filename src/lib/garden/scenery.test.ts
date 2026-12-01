@@ -17,7 +17,13 @@ describe('scenery arrives with her reading', () => {
     expect(sceneryFor(readingSoFar(3, 3))).toContain('hedge')
   })
 
-  it('lays stepping stones for the days she reads, not the books she finishes', () => {
+  it('calls the stones "Garden stones", not stepping stones, and keeps their id (T-0147)', () => {
+    const stones = scenerySpec('stones')
+    expect(stones?.name).toBe('Garden stones')
+    expect(stones?.line.toLowerCase()).not.toContain('stepping')
+  })
+
+  it('lays garden stones for the days she reads, not the books she finishes', () => {
     // a long slow book: no finishes at all, but she has read on 25 days
     expect(sceneryFor(readingSoFar(0, 25))).toEqual(['stones'])
   })

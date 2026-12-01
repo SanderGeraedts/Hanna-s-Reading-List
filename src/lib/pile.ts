@@ -1,5 +1,6 @@
 import type { Book } from './library'
 import { formatsOf, localDay } from './library'
+import { onStorytel } from './listening'
 import { COIN_CENTS, ownsCopy, priceCents } from './price'
 import { readNextChoices } from './readNext'
 
@@ -90,8 +91,8 @@ export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0'
 
 /** She owns it on paper or as an e-book (library, borrowed, audiobook and Storytel aren't owned). */
 export const owned = (book: Book) => ownsCopy(formatsOf(book))
-/** A Storytel book she only listens to: Storytel, and no paper or e-book copy. */
-export const storytelOnly = (book: Book) => formatsOf(book).includes('storytel') && !owned(book)
+/** A book she only has on Storytel (to listen to or to read), and no paper or e-book copy. */
+export const storytelOnly = (book: Book) => onStorytel(book) && !owned(book)
 
 export interface Jars {
   /**

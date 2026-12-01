@@ -11,6 +11,7 @@ import { D, H, IH, IW, SHELL, W, sceneTextures } from './nookPaint'
 import { nookGeometry } from './nook3d'
 import type { NookGeometry } from './nook3d'
 import { StillDecorations } from './Decorations'
+import { DartsLookContext, NookTrophy } from './darts/DartsLook'
 
 /**
  * Book nooks: book-sized boxes that open onto a tiny scene, standing between
@@ -22,10 +23,12 @@ import { StillDecorations } from './Decorations'
  * towards the viewer (+z).
  */
 export function BookNooks({ items }: { items: NookSlot[] }) {
+  // the darts look (D-0119): one trophy per nook, newest first, a small dartboard in the rest
+  const darts = useContext(DartsLookContext)
   return (
     <>
-      {items.map((n) => (
-        <PlacedNook key={`${n.label}:${n.theme ?? 'alley'}`} slot={n} />
+      {items.map((n, i) => (
+        <PlacedNook key={`${n.label}:${n.theme ?? 'alley'}`} slot={n} trophy={darts ? (darts.trophies[i] ?? null) : undefined} />
       ))}
     </>
   )
@@ -34,7 +37,7 @@ export function BookNooks({ items }: { items: NookSlot[] }) {
 // front flush with the books' spines
 const NOOK_Z = SHELF.depth / 2 - NOOK.depth / 2 - 0.012
 
-function PlacedNook({ slot }: { slot: NookSlot }) {
+function PlacedNook({ slot, trophy }: { slot: NookSlot; trophy?: string | null }) {
   const group = useRef<THREE.Group>(null)
   useFrame((_, dt) => {
     const g = group.current
@@ -53,6 +56,11 @@ function PlacedNook({ slot }: { slot: NookSlot }) {
         medal={slot.medal}
         sleep={!!slot.sleep}
       />
+      {trophy !== undefined && (
+        <group position={[0, 0.012, 0]}>
+          <NookTrophy name={trophy ?? undefined} z={NOOK.depth / 2 - 0.035} />
+        </group>
+      )}
     </group>
   )
 }

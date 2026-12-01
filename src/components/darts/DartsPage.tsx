@@ -1,0 +1,89 @@
+import { useMemo, useRef, useState } from 'react'
+import type { Book } from '#/lib/library'
+import { nickOf, opponentOf } from '#/lib/darts/store'
+import { banterLine, callerLine } from '#/lib/darts/caller'
+import { dartsStats } from '#/lib/darts/stats'
+import { luckyDart } from '#/lib/darts/lucky'
+import { useDarts } from './useDarts'
+import type { DartsSlotProps } from './slots'
+import { BoardSlot } from './BoardSlot'
+import { TournamentsSlot } from './TournamentsSlot'
+import { Kickoff } from './Kickoff'
+import { LuckyDart, Scoreboard, Stats, ThisMatch, Trophies } from './Sections'
+import { Settings } from './Settings'
+import { WalkOn, markWalkOnSeen, walkOnSeen } from './WalkOn'
+
+/**
+ * The 🎯 Darts tab (T-0150 Design §3): built like Garden, one card per section in this order:
+ * scoreboard, this match (legs), lucky dart, stats, trophies, the board (part 2), tournaments /
+ * Order of Merit / ranking (part 3), settings. Before the kick-off: the walk-on setup instead.
+ */
+interface Props {
+  books: Book[]
+  accountId: string | null
+  onShowBook?: (id: string) => void
+  /** today, for tests; the device's day otherwise */
+  today?: string
+}
+
+/** Where "📺 Tonight's matches" goes: a free darts schedule site with tonight's real matches and times. */
+export const REAL_DARTS_SCHEDULE = 'https://www.flashscore.com/darts/'
+
+export function DartsPage({ books, accountId, onShowBook, today }: Props) {
+  const state = useDarts(accountId, books, today)
+  const nick = nickOf(state.darts)
+  const worm = opponentOf(state.darts)
+  const slot: DartsSlotProps = { books, state, nick, worm, onShowBook }
+  const { game, byDay } = state
+  const heading = useRef<HTMLHeadingElement>(null)
+  const byId = useMemo(() => new Map(books.map((b) => [b.id, b])), [books])
+  const lucky = useMemo(() => luckyDart(books, state.today), [books, state.today])
+  const stats = useMemo(() => (game && state.darts.k ? dartsStats(game, byDay, state.darts.k, state.today) : null), [game, byDay, state.darts.k, state.today])
+  // the walk-on once per new leg on this device; `shown` keeps it gone once it went
+  const [gone, setGone] = useState<string | null>(null)
+  const leg = game?.current
+  const walkOn = !!leg && leg.start <= state.today && gone !== leg.start + leg.number && !walkOnSeen(leg)
+  const endWalkOn = () => {
+    if (!leg) return
+    markWalkOnSeen(leg)
+    setGone(leg.start + leg.number)
+    requestAnimationFrame(() => heading.current?.focus())
+  }
+
+  return (
+    <div className="dashboard">
+      <div className="darts-page">
+        <header className="challenges-head">
+          <h1 ref={heading} tabIndex={-1}>
+            🎯 Darts
+          </h1>
+          {/* real darts tonight (Hanna, 30 November): just a link out, nothing fetched */}
+          <a className="btn small darts-tonight-link" href={REAL_DARTS_SCHEDULE} target="_blank" rel="noopener noreferrer">
+            📺 Tonight's matches
+          </a>
+        </header>
+        {!game || !stats ? (
+          <Kickoff today={state.today} onGameOn={state.save} />
+        ) : (
+          <div className="darts-cards">
+            <Scoreboard
+              game={game}
+              nick={nick}
+              worm={worm}
+              caller={callerLine(game, nick, worm, state.today)}
+              banter={banterLine(game, byDay, nick, state.today)}
+            />
+            <ThisMatch match={game.matches.at(-1)!} nick={nick} worm={worm} books={byId} today={state.today} onShowBook={onShowBook} />
+            <LuckyDart book={lucky} onShowBook={onShowBook} />
+            <Stats stats={stats} />
+            <Trophies matches={game.matches} nick={nick} worm={worm} books={byId} onShowBook={onShowBook} />
+            <BoardSlot {...slot} />
+            <TournamentsSlot {...slot} />
+            <Settings {...slot} />
+          </div>
+        )}
+      </div>
+      {walkOn && leg && <WalkOn leg={leg} nick={nick} worm={worm} onDone={endWalkOn} />}
+    </div>
+  )
+}

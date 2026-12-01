@@ -20,7 +20,7 @@ const COLOURS: Array<[string, string]> = [
   ['--border-strong', 'Stronger lines, button outlines'],
   ['--text', 'Text (cream)'],
   ['--muted', 'Helper text'],
-  ['--accent', 'The one accent (warm gold)'],
+  ['--accent', 'Warm gold: buttons and medals'],
   ['--accent-soft', 'Gold wash: ticked, chosen'],
   ['--accent-line', 'Gold outline'],
   ['--warning', 'Behind, a reminder'],
@@ -30,6 +30,16 @@ const COLOURS: Array<[string, string]> = [
   ['--wall-floor', 'Wallpaper: deeper lilac at the floor (3D room)'],
   ['--header-ink', 'Text straight on the wallpaper'],
   ['--header-muted', 'Helper text straight on the wallpaper'],
+]
+
+/** Hanna's pastels (D-0112): for what is chosen, progress and highlights; lilac first */
+const PASTELS: Array<[string, string]> = [
+  ['lilac', 'Her favourite: chosen tabs and chips, progress'],
+  ['pink', 'Progress, in turn'],
+  ['mint', 'Progress, in turn'],
+  ['blue', 'Progress, in turn; silver medals'],
+  ['peach', 'Waiting for you; bronze medals'],
+  ['butter', 'Treats (cookies); gold medals'],
 ]
 
 const SIZES: Array<[string, string]> = [
@@ -66,6 +76,27 @@ function StylePage() {
               <small className="muted">{use}</small>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section>
+        <h2>Pastel accents</h2>
+        <p className="muted">Beside the gold, never on a spine, the wood or the wallpaper. Each has a soft wash for backgrounds; text on a pastel fill is --pastel-ink.</p>
+        <div className="style-swatches">
+          {PASTELS.map(([name, use]) => (
+            <div key={name} className="style-swatch">
+              <span style={{ background: `var(--pastel-${name})` }} />
+              <code>--pastel-{name}</code>
+              <span style={{ background: `var(--pastel-${name}-soft)` }} />
+              <code>--pastel-{name}-soft</code>
+              <small className="muted">{use}</small>
+            </div>
+          ))}
+          <div className="style-swatch">
+            <span style={{ background: 'var(--pastel-lilac)', color: 'var(--pastel-ink)', display: 'grid', placeItems: 'center', fontWeight: 600 }}>Aa</span>
+            <code>--pastel-ink</code>
+            <small className="muted">Text on a pastel fill</small>
+          </div>
         </div>
       </section>
 

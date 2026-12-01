@@ -2,6 +2,7 @@ import type { Book } from './library'
 import { localDay } from './library'
 import { listenOnly } from './listening'
 import { allFinishes, periodStats } from './stats'
+import { readingDays } from './keptDays'
 
 /**
  * The monthly wrap-up: the covers Hanna finished in a month, the numbers,
@@ -26,10 +27,10 @@ const WEEKDAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', '
 const pad = (n: number) => String(n).padStart(2, '0')
 const dayNumber = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86_400_000
 
-export function monthWrap(books: Book[], year: number, month: number): WrapUp {
+export function monthWrap(books: Book[], year: number, month: number, kept?: ReadonlySet<string>): WrapUp {
   const prefix = `${year}-${pad(month)}-`
   const s = periodStats(books, { kind: 'month', year, month })
-  const days = [...new Set(books.flatMap((b) => Object.entries(b.readingLog ?? {}).filter(([d, a]) => a > 0 && d.startsWith(prefix)).map(([d]) => d)))].sort()
+  const days = [...readingDays(books, kept)].filter((d) => d.startsWith(prefix)).sort()
   const rated = s.list.filter((b) => b.rating)
   const top = rated.length ? [...rated].sort((a, b) => b.rating! - a.rating!)[0] : undefined
   return { year, month, books: s.list, pages: s.pages, minutes: s.minutes, readingDays: days.length, top, fact: funFact(books, s.list, days, prefix) }

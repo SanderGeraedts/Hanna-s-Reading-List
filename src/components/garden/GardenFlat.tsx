@@ -8,6 +8,14 @@ import { isWet } from '#/lib/garden/weather'
 import type { SceneryId } from '#/lib/garden/scenery'
 import { BED_D, BED_W, gardenLayout, slotPoint, spotPoint } from '#/lib/garden/view'
 import type { GardenLayout } from '#/lib/garden/view'
+import type { GardenPath } from '#/lib/garden/path'
+import type { YearMusic } from '#/lib/garden/music'
+import { hasMusic } from '#/lib/garden/music'
+import { musicPlaces } from '#/lib/garden/musicView'
+import { MusicFlat } from './MusicFlat'
+import { hasMark, isGold, markOf } from '#/lib/garden/path'
+import { markAt, markScale, pathFit, pathPoint, stoneSize, yearLayout } from '#/lib/garden/pathView'
+import type { PathFit } from '#/lib/garden/pathView'
 import { PlantShape } from './plantSvg'
 
 /**
@@ -54,11 +62,24 @@ export interface GardenFlatProps {
   weather?: GardenWeather
   /** the scenery that has arrived with her reading (D-0083 §2) */
   scenery?: readonly SceneryId[]
+  /** the year's stepping-stone path (T-0135); left out: none (the dashboard block, one bed) */
+  path?: GardenPath | null
+  /** the bandstand and the orchestra (T-0156); left out: none (a closer look, the dashboard block) */
+  music?: YearMusic | null
+  /** a join concert is playing (Design B2) */
+  concert?: boolean
+  /** the bandstand rises into place, once (Design A6) */
+  rising?: boolean
+  /** the musicians who just joined: a tiny sparkle */
+  joined?: readonly string[]
 }
 
-export function GardenFlat({ year, season, night, columns = 1, compact, reduce, picked, found, weather, scenery = [] }: GardenFlatProps) {
+export function GardenFlat({ year, season, night, columns = 1, compact, reduce, picked, found, weather, scenery = [], path, music, concert, rising, joined }: GardenFlatProps) {
   const beds = compact ? Math.min(2, year.beds) : year.beds
-  const layout = gardenLayout(beds, compact ? 2 : columns, !compact)
+  const stones = !compact && path?.stones.length ? path : null
+  const tunes = !compact && hasMusic(music ?? undefined) ? music! : null
+  const layout = compact ? gardenLayout(beds, 2, false) : yearLayout(beds, columns, !!stones, true, !!tunes)
+  const places = tunes ? musicPlaces(layout, tunes) : null
   const ground = night ? NIGHT[season] : GROUND[season]
   const plants = [...year.plants]
     .filter((p) => p.bed < beds)
@@ -103,6 +124,10 @@ export function GardenFlat({ year, season, night, columns = 1, compact, reduce, 
             </g>
           )
         })}
+      {/* the stepping-stone path: over the grass, under the plants (T-0135) */}
+      {stones && <PathLayer fit={pathFit(beds, columns)} path={stones} season={season} night={night} />}
+      {/* the bandstand and the orchestra on the music lawn below the beds (T-0156) */}
+      {places && <MusicFlat places={places} concert={concert} rising={rising} reduce={reduce} joined={joined} />}
       {plants.map((p) => {
         const at = spotPoint(layout, p.bed, p.spot)
         return (
@@ -305,6 +330,137 @@ function SceneryLayer({
           <ellipse cx={0} cy={-0.56} rx={0.16} ry={0.08} fill="#c89a46" />
         </g>
       )}
+    </g>
+  )
+}
+
+/** A darker edge of a stone's own colour; a colour that isn't #rgb or #rrggbb gets a soft dark edge. */
+function edgeOf(colour: string): string {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour.trim())
+  if (!m) return 'rgba(0, 0, 0, 0.35)'
+  const hex = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1]
+  const dark = (i: number) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.62)
+  return `rgb(${dark(0)}, ${dark(2)}, ${dark(4)})`
+}
+
+/** A four-point sparkle, drawn on a gold stone (it doesn't move). */
+const sparkle = (x: number, y: number, r: number) => {
+  const q = r * 0.25
+  const f = (n: number) => n.toFixed(3)
+  return `M${f(x)} ${f(y - r)}L${f(x + q)} ${f(y - q)}L${f(x + r)} ${f(y)}L${f(x + q)} ${f(y + q)}L${f(x)} ${f(y + r)}L${f(x - q)} ${f(y + q)}L${f(x - r)} ${f(y)}L${f(x - q)} ${f(y - q)}Z`
+}
+
+/** A circle (or an ellipse) as a piece of a path, so many stones of one colour are one shape. */
+const disc = (cx: number, cy: number, rx: number, ry = rx) =>
+  `M${(cx - rx).toFixed(3)} ${cy.toFixed(3)}a${rx.toFixed(3)} ${ry.toFixed(3)} 0 1 0 ${(rx * 2).toFixed(3)} 0a${rx.toFixed(3)} ${ry.toFixed(3)} 0 1 0 ${(-rx * 2).toFixed(3)} 0Z`
+
+/**
+ * A golden note (♪) resting on a stone (T-0156 Design A5) as a piece of one path: a round head,
+ * a stem and a flag, beside the stone's middle so it never covers a gold stone's sparkle.
+ */
+/** A little shield, `s` across, centred on (cx, cy): a repaired day's stone (skip days). */
+export function shieldShape(cx: number, cy: number, s: number): string {
+  const h = s / 2
+  const f = (n: number) => n.toFixed(3)
+  return `M${f(cx - h)} ${f(cy - h * 0.9)}L${f(cx + h)} ${f(cy - h * 0.9)}L${f(cx + h)} ${f(cy)}Q${f(cx + h)} ${f(cy + h * 0.75)} ${f(cx)} ${f(cy + h * 1.1)}Q${f(cx - h)} ${f(cy + h * 0.75)} ${f(cx - h)} ${f(cy)}Z`
+}
+
+export function noteShape(cx: number, cy: number, s: number): string {
+  const hx = cx - s * 0.18
+  const hy = cy + s * 0.3
+  const head = disc(hx, hy, s * 0.24, s * 0.18)
+  const x0 = hx + s * 0.17
+  const stem = `M${x0.toFixed(3)} ${hy.toFixed(3)}V${(cy - s * 0.5).toFixed(3)}h${(s * 0.08).toFixed(3)}V${hy.toFixed(3)}Z`
+  const flag = `M${(x0 + s * 0.08).toFixed(3)} ${(cy - s * 0.5).toFixed(3)}q${(s * 0.32).toFixed(3)} ${(s * 0.12).toFixed(3)} ${(s * 0.2).toFixed(3)} ${(s * 0.42).toFixed(3)}q0 ${(-s * 0.2).toFixed(3)} ${(-s * 0.2).toFixed(3)} ${(-s * 0.24).toFixed(3)}Z`
+  return head + stem + flag
+}
+
+/**
+ * The stepping-stone path (T-0135 Design §2, §3): a soft round stone per reading day in the
+ * book's colour with a darker edge and a small shadow; gold stones a little bigger, with a light
+ * rim and a sparkle; a small lantern and a small bench beside a stone. In winter a pale cap of
+ * snow, after dark a soft glow on the gold and the lanterns. Nothing on it greys or wilts.
+ *
+ * Kept light (D-0051 §6): a plain stone is one circle (its own colour), and everything that shares
+ * a colour — the shadows, the gold stones, their sparkles, the snow caps — is one shape each.
+ */
+function PathLayer({ fit, path, season, night }: { fit: PathFit; path: GardenPath; season: Season; night?: boolean }) {
+  const snow = season === 'winter'
+  const shadows: string[] = []
+  const golds: string[] = []
+  const sparkles: string[] = []
+  const caps: string[] = []
+  const glows: string[] = []
+  const notes: string[] = []
+  const shields: string[] = []
+  const plain: Array<{ day: string; x: number; z: number; r: number; color: string }> = []
+  for (const s of path.stones) {
+    const p = pathPoint(fit, s.place)
+    const gold = isGold(s)
+    const r = stoneSize(fit, gold) / 2
+    shadows.push(disc(p.x, p.z + r * 0.3, r, r * 0.55))
+    if (gold) {
+      golds.push(disc(p.x, p.z, r))
+      sparkles.push(sparkle(p.x, p.z, r * 0.55))
+      if (night) glows.push(disc(p.x, p.z, r * 1.7))
+    } else plain.push({ day: s.day, x: p.x, z: p.z, r, color: s.color })
+    if (snow) caps.push(disc(p.x, p.z - r * 0.5, r * 0.72, r * 0.32))
+    // a golden note on a day she read and practised (T-0156, D-0126 §2)
+    if (hasMark(s, 'note')) notes.push(noteShape(p.x + r * 0.42, p.z - r * 0.15, r * 1.5))
+    // a repaired day (skip days): a little shield on its pale stone
+    if (hasMark(s, 'shield')) shields.push(shieldShape(p.x, p.z, r * 1.05))
+  }
+  const goldDays = path.stones.filter(isGold).map((s) => s.day)
+  return (
+    <g className="garden-path" aria-hidden="true" data-stones={path.stones.length}>
+      {glows.length > 0 && <path d={glows.join('')} fill="#f6d56b" opacity={0.28} />}
+      <path d={shadows.join('')} fill="#000" opacity={0.2} />
+      {plain.map((s) => (
+        <circle key={s.day} cx={s.x} cy={s.z} r={s.r} fill={s.color} stroke={edgeOf(s.color)} strokeWidth={s.r * 0.18} data-stone={s.day} />
+      ))}
+      {golds.length > 0 && (
+        <>
+          <path d={golds.join('')} fill="#e2b53c" stroke="#fff1b8" strokeWidth={fit.stone * 0.12} data-gold={goldDays.join(' ')} />
+          <path d={sparkles.join('')} fill="#fffbe6" />
+        </>
+      )}
+      {caps.length > 0 && <path d={caps.join('')} fill="#f1f4fa" opacity={0.85} />}
+      {shields.length > 0 && (
+        <path d={shields.join('')} fill="#a9bfe0" stroke="#6f86ad" strokeWidth={fit.stone * 0.04} className="garden-path-shields" data-shields={shields.length} />
+      )}
+      {notes.length > 0 && (
+        <path d={notes.join('')} fill="#f2c94c" stroke="#8a6414" strokeWidth={fit.stone * 0.04} className="garden-path-notes" data-notes={notes.length} />
+      )}
+      {path.stones.map((s) => {
+        const marks = []
+        // each mark in the place its stone keeps free for it: beside the stone, never on one (T-0135 review)
+        const k = markScale(fit)
+        const lantern = markOf(s, 'lantern')
+        const bench = markOf(s, 'bench')
+        if (lantern) {
+          const m = markAt(fit, s.place, lantern)
+          marks.push(
+            <g key={`${s.day}-lantern`} transform={`translate(${m.x} ${m.z}) scale(${k})`} className="garden-path-lantern">
+              <circle cx={0} cy={-0.03} r={0.12} fill="#f3c76a" opacity={night ? 0.4 : 0.22} />
+              <rect x={-0.018} y={0.01} width={0.036} height={0.13} fill="#5a4a3a" />
+              <circle cx={0} cy={-0.03} r={0.055} fill="#f3c76a" />
+            </g>,
+          )
+        }
+        if (bench) {
+          const m = markAt(fit, s.place, bench)
+          const lane = fit.lanes[pathPoint(fit, bench.place ?? s.place).lane]
+          const turn = lane.dir === 'down' ? 90 : 0
+          marks.push(
+            <g key={`${s.day}-bench`} transform={`translate(${m.x} ${m.z}) rotate(${turn}) scale(${k})`} className="garden-path-bench">
+              <rect x={-0.15} y={-0.05} width={0.3} height={0.07} rx={0.02} fill="#8a6440" />
+              <rect x={-0.15} y={0.03} width={0.3} height={0.035} rx={0.015} fill="#6f4f32" />
+              {snow && <rect x={-0.15} y={-0.07} width={0.3} height={0.03} rx={0.015} fill="#eef1f8" />}
+            </g>,
+          )
+        }
+        return marks
+      })}
     </g>
   )
 }

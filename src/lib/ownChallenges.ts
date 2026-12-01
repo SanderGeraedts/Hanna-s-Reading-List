@@ -8,6 +8,11 @@ import { seriesGroups } from './series'
 import { sleepReadIds } from './sleepSeries'
 import { allFinishes } from './stats'
 import { hasTrope, shelfTropes } from './tropes'
+import { EXTRAS_ID, cleanExtras, extrasEmpty, extrasEntry } from './extras'
+import type { Treat } from './extras'
+import type { Darts } from './darts/store'
+import type { Dog } from './dog/store'
+import type { Holiday } from './holidayStore'
 
 /**
  * Her own challenges: a name, a goal and a rule, for one year, e.g. "5 fantasy
@@ -59,7 +64,7 @@ export interface OwnChallenge {
    * Monthly challenge. The rule is a hint (books that fit come first when picking), the target
    * is always 12, and a month counts once its book is finished that year.
    */
-  kind?: 'monthly'
+  kind?: 'monthly' | 'extras'
   /** the books picked, by month: "01" … "12" → book id */
   months?: Record<string, string>
   /**
@@ -68,6 +73,25 @@ export interface OwnChallenge {
    * the year it started. Not for a book a month.
    */
   untilDone?: true
+  /**
+   * Only on the one extras entry (T-0139, D-0107), never on a challenge: a wishlist book every N
+   * first reads, the moment that was turned on, and her own treats. See `extras.ts`.
+   */
+  treatEvery?: number
+  treatsFrom?: number
+  treats?: Treat[]
+  /** only on the extras entry: reading days of books she removed (T-0143, D-0110) */
+  keptDays?: Record<string, string>
+  /** only on the extras entry: her darts settings (T-0150, D-0117) */
+  darts?: Darts
+  /** only on the extras entry: her dog (T-0154, D-0120) */
+  dog?: Dog
+  /** only on the extras entry: her music practice ticks (T-0156, D-0125) */
+  practice?: Record<string, string>
+  /** only on the extras entry: days repaired with a skip day (Skip days, 30 Nov 2026) */
+  repaired?: Record<string, string>
+  /** only on the extras entry: holiday mode (30 Nov 2026) */
+  holiday?: Holiday
 }
 
 export const RULE_LABELS: Record<RuleKind, string> = {
@@ -137,6 +161,19 @@ export function cleanChallenges(raw: unknown): OwnChallenge[] {
   const out: OwnChallenge[] = []
   for (const c of raw) {
     if (!c || typeof c !== 'object') continue
+    // the extras entry (D-0107): one, kept wherever it sits, with only the keys it knows
+    if ((c as Record<string, unknown>).kind === 'extras') {
+      const r = c as Record<string, unknown>
+      if (r.id !== EXTRAS_ID || seen.has(EXTRAS_ID)) continue
+      const y = r.year
+      const year = Number.isInteger(y) && (y as number) >= 1900 && (y as number) <= 3000 ? (y as number) : new Date().getFullYear()
+      const x = cleanExtras(r, year)
+      if (extrasEmpty(x)) continue
+      seen.add(EXTRAS_ID)
+      out.push(extrasEntry(x, year))
+      if (out.length >= MAX_CHALLENGES) break
+      continue
+    }
     const { id, name, target, year, rule, value, unit, and, andValue, kind, months } = c as Record<string, unknown>
     const monthly = kind === 'monthly'
     const untilDone = !monthly && (c as Record<string, unknown>).untilDone === true
@@ -324,8 +361,15 @@ export function challengeBooks(c: OwnChallenge, books: Book[]): Book[] {
  * How far along a challenge is, in its unit: books counted, pages added up
  * (a book she only listens to brings its minutes, D-0008) or listening hours.
  */
-export function challengeDone(c: OwnChallenge, counted: Book[]): number {
-  switch (unitOf(c)) {
+export function challengeDone(c: OwnChallenge, counted: Book[], books?: readonly Book[]): number {
+  const unit = unitOf(c)
+  // with the whole shelf: pages and hours count as she reads or listens, not only once a book is
+  // finished (Hanna, 30 November: "I listened to my pile today and yesterday")
+  if (books && (unit === 'pages' || unit === 'hours') && c.kind !== 'monthly' && c.rule !== 'finishseries') {
+    const amount = soFar(c, books, unit)
+    return unit === 'hours' ? Math.floor(amount / 60) : Math.round(amount)
+  }
+  switch (unit) {
     case 'pages':
       return counted.reduce((n, b) => n + (thicknessPages(b) ?? 0), 0)
     case 'hours':
@@ -333,6 +377,31 @@ export function challengeDone(c: OwnChallenge, counted: Book[]): number {
     default:
       return counted.length
   }
+}
+
+/**
+ * Pages (or minutes, for hours) read in the books that fit, in the challenge's time: each book's
+ * reading-log days in that time, or the whole book when it was finished then without log days.
+ * Sleep reads aside, as everywhere in the challenges.
+ */
+function soFar(c: OwnChallenge, books: readonly Book[], unit: 'pages' | 'hours'): number {
+  const sleep = sleepReadIds(books as Book[])
+  const series = seriesGroups(books as Book[])
+  const from = c.untilDone ? localDayOf(challengeStart(c)) : `${c.year}-01-01`
+  const to = c.untilDone ? '9999-12-31' : `${c.year}-12-31`
+  let total = 0
+  for (const b of books) {
+    if (sleep.has(b.id) || b.wish || !fits(c, b, series)) continue
+    const length = unit === 'hours' ? (b.minutes && b.minutes > 0 ? b.minutes : 0) : (thicknessPages(b) ?? 0)
+    if (!length) continue
+    let share = 0
+    for (const [day, amount] of Object.entries(b.readingLog ?? {})) if (day >= from && day <= to && amount > 0) share += amount
+    const finishedThen = (b.finished ?? []).some((d) => d >= from && d <= to)
+    if (finishedThen && share === 0) share = 1
+    // a re-read in the same time can bring a book more than once
+    total += share * length
+  }
+  return total
 }
 
 /** The values to pick from for a rule, from the books on her shelf. */

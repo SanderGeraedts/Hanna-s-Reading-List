@@ -1,6 +1,7 @@
 import type { Book } from './library'
 import { localDay } from './library'
 import type { Streak } from './insights'
+import { readingDays } from './keptDays'
 
 /**
  * The today dashboard (T-0124, D-0093): every card shows only its "today" part and hides on a
@@ -11,8 +12,6 @@ import type { Streak } from './insights'
 /** How long a book has to be lent before Lent out says something on the dashboard. */
 export const LONG_LENT_DAYS = 30
 
-/** Pick of the day shows while she is reading fewer books than this. */
-export const PICK_BELOW = 3
 
 const MS_DAY = 86_400_000
 const dayNumber = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / MS_DAY
@@ -28,9 +27,8 @@ export interface WeekDot {
 }
 
 /** This week, Monday to Sunday: which days she read on. */
-export function weekDots(books: readonly Book[], today = localDay()): WeekDot[] {
-  const read = new Set<string>()
-  for (const b of books) for (const [d, amount] of Object.entries(b.readingLog ?? {})) if (amount > 0) read.add(d)
+export function weekDots(books: readonly Book[], today = localDay(), kept?: ReadonlySet<string>): WeekDot[] {
+  const read = readingDays(books, kept)
   const n = dayNumber(today)
   const weekday = (new Date(n * MS_DAY).getUTCDay() + 6) % 7 // Monday 0
   return Array.from({ length: 7 }, (_, i) => {
@@ -55,26 +53,8 @@ export function longLent(books: readonly Book[], today = localDay()): Book[] {
   })
 }
 
-/** Books added to the shelf today. */
-export function addedToday(books: readonly Book[], now = new Date()): Book[] {
-  const today = localDay(now)
-  return books.filter((b) => b.addedAt > 0 && localDay(new Date(b.addedAt)) === today && !b.wish)
-}
-
 /** "Set in Japan" for a book with a place, or nothing. */
 export function placeLine(book: Book): string | null {
   const place = book.places?.find((p) => typeof p === 'string' && p.trim() !== '')
   return place ? `Set in ${place}` : null
 }
-
-export type PickKind = 'next' | 'again' | 'newforyou'
-export const PICK_KINDS: readonly PickKind[] = ['next', 'again', 'newforyou']
-
-/** The kind of pick for a day, taking turns; `another` steps on from it. */
-export function pickKind(today: string, another = 0): PickKind {
-  const start = Math.abs(Math.floor(dayNumber(today))) % PICK_KINDS.length
-  return PICK_KINDS[(start + another) % PICK_KINDS.length]
-}
-
-/** Pick of the day shows while she has room for another book. */
-export const showPick = (books: readonly Book[]) => books.filter((b) => b.status === 'reading').length < PICK_BELOW

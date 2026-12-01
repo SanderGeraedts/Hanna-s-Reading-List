@@ -280,18 +280,18 @@ describe('favourites follow the account (#182)', () => {
 
   it("the first time, a device's own favourites go up when the account has none", async () => {
     const laptop = new Device()
-    laptop.storage.set(LAYOUT_KEY, withFavourites(['pick', 'lent']))
+    laptop.storage.set(LAYOUT_KEY, withFavourites(['onthisday', 'lent']))
     laptop.open()
     await settle()
-    expect(server.record!.favourites).toEqual(['pick', 'lent'])
-    expect(laptop.favourites).toEqual(['pick', 'lent'])
+    expect(server.record!.favourites).toEqual(['onthisday', 'lent'])
+    expect(laptop.favourites).toEqual(['onthisday', 'lent'])
     laptop.close()
   })
 
   it("the first time, the account's win when it has any", async () => {
     server.record!.favourites = ['readingtoday']
     const laptop = new Device()
-    laptop.storage.set(LAYOUT_KEY, withFavourites(['pick', 'lent']))
+    laptop.storage.set(LAYOUT_KEY, withFavourites(['onthisday', 'lent']))
     laptop.open()
     await settle()
     expect(laptop.favourites).toEqual(['readingtoday'])
@@ -422,7 +422,7 @@ describe('favourites follow the account (#182)', () => {
   })
 
   describe('the order she drags them into (T-0020, D-0028)', () => {
-    const FOUR: BlockId[] = ['lent', 'readingtoday', 'challenge', 'pick']
+    const FOUR: BlockId[] = ['lent', 'readingtoday', 'challenge', 'onthisday']
 
     it('a reorder on one device is on the account in that order, and the other device shows it after its next pull', async () => {
       server.record!.favourites = [...FOUR]
@@ -430,12 +430,12 @@ describe('favourites follow the account (#182)', () => {
       const phone = new Device().open()
       await settle()
       expect(phone.favourites).toEqual(FOUR)
-      laptop.move('pick', 0)
-      expect(laptop.favourites).toEqual(['pick', 'lent', 'readingtoday', 'challenge'])
+      laptop.move('onthisday', 0)
+      expect(laptop.favourites).toEqual(['onthisday', 'lent', 'readingtoday', 'challenge'])
       await settle()
-      expect(server.record!.favourites).toEqual(['pick', 'lent', 'readingtoday', 'challenge'])
+      expect(server.record!.favourites).toEqual(['onthisday', 'lent', 'readingtoday', 'challenge'])
       await phone.comeBack()
-      expect(phone.favourites).toEqual(['pick', 'lent', 'readingtoday', 'challenge'])
+      expect(phone.favourites).toEqual(['onthisday', 'lent', 'readingtoday', 'challenge'])
     })
 
     it("is not undone by the device's own next pull", async () => {
@@ -444,15 +444,15 @@ describe('favourites follow the account (#182)', () => {
       await settle()
       laptop.move('lent', 2) // [reading, calendar, goal, pace]
       await laptop.comeBack()
-      expect(laptop.favourites).toEqual(['readingtoday', 'challenge', 'lent', 'pick'])
+      expect(laptop.favourites).toEqual(['readingtoday', 'challenge', 'lent', 'onthisday'])
       await laptop.comeBack()
-      expect(laptop.favourites).toEqual(['readingtoday', 'challenge', 'lent', 'pick'])
-      expect(server.record!.favourites).toEqual(['readingtoday', 'challenge', 'lent', 'pick'])
+      expect(laptop.favourites).toEqual(['readingtoday', 'challenge', 'lent', 'onthisday'])
+      expect(server.record!.favourites).toEqual(['readingtoday', 'challenge', 'lent', 'onthisday'])
       // and the dashboard opened again (a reload) shows it too
       laptop.close()
       laptop.open()
       await settle()
-      expect(laptop.favourites).toEqual(['readingtoday', 'challenge', 'lent', 'pick'])
+      expect(laptop.favourites).toEqual(['readingtoday', 'challenge', 'lent', 'onthisday'])
     })
 
     it('a reorder made offline goes up when the server is back', async () => {
@@ -462,12 +462,12 @@ describe('favourites follow the account (#182)', () => {
       server.online = false
       laptop.move('challenge', 0)
       await laptop.comeBack() // still offline
-      expect(laptop.favourites).toEqual(['challenge', 'lent', 'readingtoday', 'pick'])
+      expect(laptop.favourites).toEqual(['challenge', 'lent', 'readingtoday', 'onthisday'])
       expect(server.record!.favourites).toEqual(FOUR)
       server.online = true
       await laptop.comeBack()
-      expect(server.record!.favourites).toEqual(['challenge', 'lent', 'readingtoday', 'pick'])
-      expect(laptop.favourites).toEqual(['challenge', 'lent', 'readingtoday', 'pick'])
+      expect(server.record!.favourites).toEqual(['challenge', 'lent', 'readingtoday', 'onthisday'])
+      expect(laptop.favourites).toEqual(['challenge', 'lent', 'readingtoday', 'onthisday'])
     })
 
     it('a reorder made offline is still sent after the app was closed', async () => {
@@ -480,10 +480,10 @@ describe('favourites follow the account (#182)', () => {
       laptop.close()
       server.online = true
       laptop.open()
-      expect(laptop.favourites).toEqual(['lent', 'challenge', 'pick', 'readingtoday'])
+      expect(laptop.favourites).toEqual(['lent', 'challenge', 'onthisday', 'readingtoday'])
       await settle()
-      expect(server.record!.favourites).toEqual(['lent', 'challenge', 'pick', 'readingtoday'])
-      expect(laptop.favourites).toEqual(['lent', 'challenge', 'pick', 'readingtoday'])
+      expect(server.record!.favourites).toEqual(['lent', 'challenge', 'onthisday', 'readingtoday'])
+      expect(laptop.favourites).toEqual(['lent', 'challenge', 'onthisday', 'readingtoday'])
     })
 
     it('a block unstarred on the other device meanwhile stays unstarred, and the moved block lands where she put it', async () => {
@@ -492,16 +492,16 @@ describe('favourites follow the account (#182)', () => {
       const phone = new Device().open()
       await settle()
       server.online = false
-      laptop.move('pick', 0) // past goal, reading and calendar
+      laptop.move('onthisday', 0) // past goal, reading and calendar
       await settle()
       server.online = true
       await phone.star('readingtoday') // takes the star off
-      expect(server.record!.favourites).toEqual(['lent', 'challenge', 'pick'])
+      expect(server.record!.favourites).toEqual(['lent', 'challenge', 'onthisday'])
       await laptop.comeBack()
-      expect(server.record!.favourites).toEqual(['pick', 'lent', 'challenge'])
-      expect(laptop.favourites).toEqual(['pick', 'lent', 'challenge'])
+      expect(server.record!.favourites).toEqual(['onthisday', 'lent', 'challenge'])
+      expect(laptop.favourites).toEqual(['onthisday', 'lent', 'challenge'])
       await phone.comeBack()
-      expect(phone.favourites).toEqual(['pick', 'lent', 'challenge'])
+      expect(phone.favourites).toEqual(['onthisday', 'lent', 'challenge'])
     })
 
     it('a block starred on the other device at the same time stays, and no block is in the list twice', async () => {
@@ -509,16 +509,16 @@ describe('favourites follow the account (#182)', () => {
       const laptop = new Device().open()
       const phone = new Device().open()
       await settle()
-      laptop.move('pick', 0)
+      laptop.move('onthisday', 0)
       phone.tap('fact') // neither has gone up yet
       await settle()
       await laptop.comeBack()
       await phone.comeBack()
       const account = server.record!.favourites as BlockId[]
-      expect([...account].sort()).toEqual(['challenge', 'fact', 'lent', 'pick', 'readingtoday'])
+      expect([...account].sort()).toEqual(['challenge', 'fact', 'lent', 'onthisday', 'readingtoday'])
       expect(new Set(account).size).toBe(account.length)
-      expect(account[0]).toBe('pick')
-      expect(account.filter((id) => id !== 'fact')).toEqual(['pick', 'lent', 'readingtoday', 'challenge'])
+      expect(account[0]).toBe('onthisday')
+      expect(account.filter((id) => id !== 'fact')).toEqual(['onthisday', 'lent', 'readingtoday', 'challenge'])
       expect(laptop.favourites).toEqual(account)
       expect(phone.favourites).toEqual(account)
     })
@@ -527,12 +527,12 @@ describe('favourites follow the account (#182)', () => {
       server.record!.favourites = [...FOUR]
       const laptop = new Device().open()
       await settle()
-      laptop.move('pick', 0)
+      laptop.move('onthisday', 0)
       laptop.move('lent', 3) // before the first has gone up
       laptop.move('challenge', 1)
       await settle()
-      expect(laptop.favourites).toEqual(['pick', 'challenge', 'readingtoday', 'lent'])
-      expect(server.record!.favourites).toEqual(['pick', 'challenge', 'readingtoday', 'lent'])
+      expect(laptop.favourites).toEqual(['onthisday', 'challenge', 'readingtoday', 'lent'])
+      expect(server.record!.favourites).toEqual(['onthisday', 'challenge', 'readingtoday', 'lent'])
       expect(writes().length).toBeGreaterThan(0)
       for (const w of writes()) {
         expect(w.path).toBe('/api/collections/libraries/favourites')
@@ -560,12 +560,12 @@ describe('favourites follow the account (#182)', () => {
       guest.storage.set('hannas-reading-list:dashboard:local', withFavourites([...FOUR]))
       guest.open()
       await settle()
-      guest.move('pick', 0)
+      guest.move('onthisday', 0)
       await guest.comeBack()
-      expect(guest.favourites).toEqual(['pick', 'lent', 'readingtoday', 'challenge'])
+      expect(guest.favourites).toEqual(['onthisday', 'lent', 'readingtoday', 'challenge'])
       expect(server.requests).toEqual([])
       expect(JSON.parse(guest.storage.get('hannas-reading-list:dashboard:local')!).favourites).toEqual([
-        'pick',
+        'onthisday',
         'lent',
         'readingtoday',
         'challenge',
@@ -581,10 +581,10 @@ describe('favourites follow the account (#182)', () => {
         const laptop = new Device().open()
         await settle()
         server.dropAfterSaves = 1 // the unstar of the tail lands, then the connection is gone
-        laptop.move('pick', 0)
+        laptop.move('onthisday', 0)
         await settle()
-        expect(server.record!.favourites).toEqual(['pick']) // the partial state on the account
-        expect(laptop.favourites).toEqual(['pick', 'lent', 'readingtoday', 'challenge'])
+        expect(server.record!.favourites).toEqual(['onthisday']) // the partial state on the account
+        expect(laptop.favourites).toEqual(['onthisday', 'lent', 'readingtoday', 'challenge'])
         expect(JSON.parse(laptop.storage.get(UNSENT_KEY)!)).toEqual([
           { add: ['lent', 'readingtoday', 'challenge'], remove: [] },
         ])
@@ -592,8 +592,8 @@ describe('favourites follow the account (#182)', () => {
         server.online = true
         laptop.open()
         await settle()
-        expect(server.record!.favourites).toEqual(['pick', 'lent', 'readingtoday', 'challenge'])
-        expect(laptop.favourites).toEqual(['pick', 'lent', 'readingtoday', 'challenge'])
+        expect(server.record!.favourites).toEqual(['onthisday', 'lent', 'readingtoday', 'challenge'])
+        expect(laptop.favourites).toEqual(['onthisday', 'lent', 'readingtoday', 'challenge'])
         expect(laptop.storage.get(UNSENT_KEY) ?? '[]').toBe('[]')
       })
 
@@ -603,13 +603,13 @@ describe('favourites follow the account (#182)', () => {
         await settle()
         server.dropAfterSaves = 1
         server.loseAnswer = true
-        laptop.move('pick', 0)
+        laptop.move('onthisday', 0)
         await settle()
-        expect(server.record!.favourites).toEqual(['pick'])
+        expect(server.record!.favourites).toEqual(['onthisday'])
         server.online = true
         await laptop.comeBack()
-        expect(server.record!.favourites).toEqual(['pick', 'lent', 'readingtoday', 'challenge'])
-        expect(laptop.favourites).toEqual(['pick', 'lent', 'readingtoday', 'challenge'])
+        expect(server.record!.favourites).toEqual(['onthisday', 'lent', 'readingtoday', 'challenge'])
+        expect(laptop.favourites).toEqual(['onthisday', 'lent', 'readingtoday', 'challenge'])
       })
 
       it('another device that pulls between the two saves gets the whole list back after the re-star', async () => {
@@ -617,17 +617,17 @@ describe('favourites follow the account (#182)', () => {
         const laptop = new Device().open()
         await settle()
         server.dropAfterSaves = 1
-        laptop.move('pick', 0)
+        laptop.move('onthisday', 0)
         await settle()
         server.online = true
         // (comeBack wakes every open device, so the phone is opened here to see the partial state alone)
         const phone = new Device().open()
         await settle()
-        expect(phone.favourites).toEqual(['pick'])
+        expect(phone.favourites).toEqual(['onthisday'])
         await laptop.comeBack() // the re-star goes up (the phone pulls too)
         await phone.comeBack()
-        expect(phone.favourites).toEqual(['pick', 'lent', 'readingtoday', 'challenge'])
-        expect(server.record!.favourites).toEqual(['pick', 'lent', 'readingtoday', 'challenge'])
+        expect(phone.favourites).toEqual(['onthisday', 'lent', 'readingtoday', 'challenge'])
+        expect(server.record!.favourites).toEqual(['onthisday', 'lent', 'readingtoday', 'challenge'])
       })
 
       it('a star on another device between the two saves stays, once, with every block back', async () => {
@@ -636,16 +636,16 @@ describe('favourites follow the account (#182)', () => {
         const phone = new Device().open()
         await settle()
         server.dropAfterSaves = 1
-        laptop.move('pick', 0)
+        laptop.move('onthisday', 0)
         await settle()
         server.online = true
         await phone.star('fact')
         await laptop.comeBack()
         await phone.comeBack()
         const account = server.record!.favourites as BlockId[]
-        expect([...account].sort()).toEqual(['challenge', 'fact', 'lent', 'pick', 'readingtoday'])
+        expect([...account].sort()).toEqual(['challenge', 'fact', 'lent', 'onthisday', 'readingtoday'])
         expect(new Set(account).size).toBe(account.length)
-        expect(account.filter((id) => id !== 'fact')).toEqual(['pick', 'lent', 'readingtoday', 'challenge'])
+        expect(account.filter((id) => id !== 'fact')).toEqual(['onthisday', 'lent', 'readingtoday', 'challenge'])
         expect(laptop.favourites).toEqual(account)
         expect(phone.favourites).toEqual(account)
       })
@@ -656,15 +656,15 @@ describe('favourites follow the account (#182)', () => {
         const phone = new Device().open()
         await settle()
         server.online = false
-        laptop.move('pick', 0)
+        laptop.move('onthisday', 0)
         await settle()
         server.online = true
-        await phone.star('pick') // takes the star off pace on the phone
+        await phone.star('onthisday') // takes the star off pace on the phone
         await laptop.comeBack()
         expect(server.record!.favourites).toEqual(['lent', 'readingtoday', 'challenge'])
         expect(laptop.favourites).toEqual(['lent', 'readingtoday', 'challenge'])
-        expect(writes().filter((w) => JSON.stringify(w.body).includes('pick'))).toEqual([
-          expect.objectContaining({ body: { add: [], remove: ['pick'] } }),
+        expect(writes().filter((w) => JSON.stringify(w.body).includes('onthisday'))).toEqual([
+          expect.objectContaining({ body: { add: [], remove: ['onthisday'] } }),
         ])
       })
 
@@ -673,13 +673,13 @@ describe('favourites follow the account (#182)', () => {
         const laptop = new Device().open()
         await settle()
         server.online = false
-        laptop.move('pick', 0)
-        laptop.move('pick', 3)
+        laptop.move('onthisday', 0)
+        laptop.move('onthisday', 3)
         laptop.move('lent', 2)
         laptop.move('readingtoday', 0)
         await settle()
         const want = laptop.favourites
-        expect(want).toEqual(['readingtoday', 'challenge', 'lent', 'pick'])
+        expect(want).toEqual(['readingtoday', 'challenge', 'lent', 'onthisday'])
         laptop.close()
         server.online = true
         laptop.open()
@@ -730,9 +730,9 @@ describe('favourites follow the account (#182)', () => {
       laptop.storage.set(LAYOUT_KEY, withFavourites([...FOUR]))
       laptop.open()
       await settle()
-      laptop.move('pick', 0)
+      laptop.move('onthisday', 0)
       await laptop.comeBack()
-      expect(laptop.favourites).toEqual(['pick', 'lent', 'readingtoday', 'challenge'])
+      expect(laptop.favourites).toEqual(['onthisday', 'lent', 'readingtoday', 'challenge'])
       expect(writes()).toEqual([])
     })
   })
