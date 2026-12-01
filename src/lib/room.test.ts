@@ -111,7 +111,7 @@ describe('shelf nudges (T-0138, D-0106 §1)', () => {
 
   it('stand in their own Shelf nudges list, in the designed words', async () => {
     const { SHELF_NUDGES, ROOM_EXTRAS } = await import('./room')
-    expect(SHELF_NUDGES.map((n) => n.label)).toEqual(["Glow on books I'm reading", 'See-through series gaps', 'Now-reading stack'])
+    expect(SHELF_NUDGES.map((n) => n.label)).toEqual(["Glow on books I'm reading", 'See-through series gaps', 'Now-reading stack', 'Souvenirs in books'])
     expect(ROOM_EXTRAS.map((e) => e.key)).not.toContain('readingGlow')
   })
 })

@@ -84,9 +84,9 @@ describe('the Detailed books switch in the room panel (T-0034, D-0035)', () => {
 })
 
 describe('the Shelf nudges switches in the room panel (T-0138, D-0106)', () => {
-  const NUDGES = ["Glow on books I'm reading", 'See-through series gaps', 'Now-reading stack']
+  const NUDGES = ["Glow on books I'm reading", 'See-through series gaps', 'Now-reading stack', 'Souvenirs in books']
 
-  it('shows three switches under Shelf nudges, all ticked, between Your room and the decorations', () => {
+  it('shows four switches (Souvenirs in books since 1 Dec) under Shelf nudges, all ticked, between Your room and the decorations', () => {
     panel(DEFAULT_ROOM)
     const group = screen.getByRole('group', { name: 'Shelf nudges' })
     expect(within(group).getByText('Shelf nudges')).toBeTruthy()
@@ -96,11 +96,11 @@ describe('the Shelf nudges switches in the room panel (T-0138, D-0106)', () => {
     // after Your room, before the first decoration
     const labels = screen.getAllByRole('checkbox').map((b) => b.closest('label')?.textContent)
     expect(labels.indexOf(NUDGES[0])).toBeGreaterThan(labels.indexOf('Seasonal decorations'))
-    expect(labels.indexOf(NUDGES[2]) + 1).toBe(labels.indexOf('Koala'))
+    expect(labels.indexOf(NUDGES[3]) + 1).toBe(labels.indexOf('Koala'))
   })
 
   it('switches each one off on its own, leaving the rest of the room as it was', () => {
-    const keys = ['readingGlow', 'seriesGaps', 'readingSpot'] as const
+    const keys = ['readingGlow', 'seriesGaps', 'readingSpot', 'souvenirs'] as const
     NUDGES.forEach((name, i) => {
       const onRoom = panel(DEFAULT_ROOM)
       fireEvent.click(screen.getByRole('checkbox', { name }))

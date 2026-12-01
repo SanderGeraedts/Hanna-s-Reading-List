@@ -10,22 +10,26 @@ import { useEffect, useState } from 'react'
 const EVENT = 'hannas-reading-list:sparkle'
 
 /** A burst of sparkles, by default in the middle of the screen (where a taken-out book shows). */
-export function sparkle(at?: { x: number; y: number }) {
+export function sparkle(at?: { x: number; y: number } | null, kind: 'gold' | 'dust' = 'gold') {
   if (typeof window === 'undefined') return
-  window.dispatchEvent(new CustomEvent(EVENT, { detail: at ?? null }))
+  window.dispatchEvent(new CustomEvent(EVENT, { detail: { at: at ?? null, kind } }))
 }
+
+/** A little puff of dust, blown off a book that waited long on her pile (dust.ts). */
+export const puffDust = () => sparkle(null, 'dust')
 
 interface Burst {
   id: number
   x: number
   y: number
+  dust: boolean
   bits: Array<{ dx: number; dy: number; size: number; delay: number; star: boolean }>
 }
 
 const BITS = 26
 const LIFE_MS = 1400
 
-function makeBurst(id: number, x: number, y: number): Burst {
+function makeBurst(id: number, x: number, y: number, dust = false): Burst {
   const bits = Array.from({ length: BITS }, (_, i) => {
     const angle = (i / BITS) * Math.PI * 2 + Math.random() * 0.4
     const dist = 60 + Math.random() * 90
@@ -35,10 +39,10 @@ function makeBurst(id: number, x: number, y: number): Burst {
       dy: Math.sin(angle) * dist - 30,
       size: 6 + Math.random() * 10,
       delay: Math.random() * 180,
-      star: i % 3 === 0,
+      star: !dust && i % 3 === 0,
     }
   })
-  return { id, x, y, bits }
+  return { id, x, y, dust, bits }
 }
 
 export function SparkleLayer() {
@@ -46,9 +50,9 @@ export function SparkleLayer() {
   useEffect(() => {
     let next = 0
     const on = (e: Event) => {
-      const at = (e as CustomEvent<{ x: number; y: number } | null>).detail
+      const { at, kind } = (e as CustomEvent<{ at: { x: number; y: number } | null; kind: 'gold' | 'dust' }>).detail
       const id = next++
-      const b = makeBurst(id, at?.x ?? window.innerWidth / 2, at?.y ?? window.innerHeight * 0.45)
+      const b = makeBurst(id, at?.x ?? window.innerWidth / 2, at?.y ?? window.innerHeight * 0.45, kind === 'dust')
       setBursts((list) => [...list, b])
       window.setTimeout(() => setBursts((list) => list.filter((x) => x.id !== id)), LIFE_MS + 300)
     }
@@ -59,8 +63,8 @@ export function SparkleLayer() {
   return (
     <div className="sparkle-layer" aria-hidden>
       {bursts.map((b) => (
-        <div key={b.id} className="sparkle-burst" style={{ left: b.x, top: b.y }}>
-          <span className="sparkle-glow" />
+        <div key={b.id} className={b.dust ? 'sparkle-burst dust' : 'sparkle-burst'} style={{ left: b.x, top: b.y }}>
+          {!b.dust && <span className="sparkle-glow" />}
           {b.bits.map((s, i) => (
             <span
               key={i}

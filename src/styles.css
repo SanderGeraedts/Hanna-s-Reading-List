@@ -12285,3 +12285,263 @@ button.dog-tile:hover {
   flex-wrap: wrap;
   gap: var(--space-1);
 }
+
+/* ---- a bigger bookcase (Hanna, 1 Dec) --------------------------------
+   The bookcase switch and a Filters button share the toolbar's row on a computer, and the
+   filters open in a small panel over the shelf instead of a row of their own: two rows above
+   the bookcase instead of four, so the camera frames it bigger. */
+.shelf-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  position: relative;
+}
+.toolbar .shelf-bar {
+  flex: 0 1 auto;
+}
+.toolbar:has(.shelf-bar) {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+.topbar .btn.shelf-filter-toggle {
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+  border-color: var(--pill-border);
+  white-space: nowrap;
+}
+.topbar .btn.shelf-filter-toggle:hover {
+  background: var(--pill-hover);
+}
+.topbar .btn.shelf-filter-toggle.active {
+  background: var(--pastel-lilac);
+  color: var(--pastel-ink);
+}
+.shelf-bar > .shelf-filters {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  width: max-content;
+  max-width: min(44rem, calc(100vw - 2rem));
+  padding: 0.75rem 0.9rem;
+  overflow: visible;
+  background: var(--pill-bg);
+  border: 1px solid var(--pill-border);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.shelf-bar > .shelf-filters .muted,
+html[data-night='on'] .shelf-bar > .shelf-filters .muted,
+html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
+  color: var(--pill-ink);
+  text-shadow: none;
+}
+
+/* a puff of dust blown off a book that waited long on her pile (dust.ts): soft grey-beige
+   clouds drifting out and up, no glow and no stars */
+.sparkle-burst.dust .sparkle-bit {
+  background: radial-gradient(circle, rgba(226, 219, 204, 0.95) 0%, rgba(190, 181, 164, 0.6) 50%, rgba(190, 181, 164, 0) 75%);
+  width: calc(var(--size) * 2.2);
+  height: calc(var(--size) * 2.2);
+  animation-duration: 1.4s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+/* ---- Up next (Hanna, 29 November): five small covers in her order --------------------- */
+.up-next-row {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.up-next-row li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  cursor: grab;
+}
+.up-next-row li.dragging {
+  opacity: 0.45;
+}
+.up-next-row .cover-btn {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.up-next-row .dash-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+/* her place number on a little lilac ribbon tag */
+.up-next-place {
+  position: absolute;
+  top: -6px;
+  left: -4px;
+  z-index: 1;
+  min-width: 1.3rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--pastel-lilac);
+  color: var(--pastel-ink);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  text-align: center;
+}
+.up-next-moves {
+  display: flex;
+  gap: 0.6rem;
+}
+.up-next-moves .link-btn {
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0.1rem 0.3rem;
+}
+.up-next-moves .link-btn:disabled {
+  opacity: 0.25;
+}
+.btn.up-next-toggle {
+  justify-self: start;
+  margin-top: var(--space-2);
+}
+.btn.up-next-toggle.active {
+  background: var(--pastel-lilac);
+  color: var(--pastel-ink);
+}
+.up-next-swap-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.up-next-swap-list .btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: left;
+}
+.up-next-swap-list .dash-cover.small {
+  width: 2rem;
+  height: 3rem;
+  object-fit: cover;
+}
+
+/* ---- the pile tournament (Hanna, 29 November): calm and plain, two covers side by side ---- */
+.tournament-round {
+  margin: 0;
+}
+.tournament-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.tournament-book {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  padding: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.tournament-book:hover,
+.tournament-book:focus-visible {
+  border-color: var(--pastel-lilac);
+  background: color-mix(in srgb, var(--pastel-lilac) 22%, transparent);
+}
+.tournament-book .dash-cover {
+  width: 100%;
+  max-width: 9rem;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+}
+.tournament-winner {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+/* ---- more goals and personal records (1 Dec 2026) ------------------------------------- */
+.more-goals-rings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.more-goals-rings > div {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  text-align: center;
+}
+.more-goals-rings .goal-ring,
+.month-goal-card .goal-ring {
+  width: 5.5rem;
+  height: 5.5rem;
+}
+.more-goals-form {
+  display: grid;
+  gap: var(--space-2);
+}
+.more-goals-form label {
+  display: grid;
+  gap: 0.2rem;
+}
+.more-goals-hint {
+  font-style: italic;
+}
+.more-goals-buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+/* a new personal record: a short gold line in Waiting for you */
+.waiting-list.new-record li {
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(243, 207, 114, 0.35), rgba(255, 243, 196, 0.15));
+  padding: 0.4rem 0.6rem;
+}
+.new-record-medal {
+  font-size: 1.6rem;
+}
+
+/* ---- the year poster slide (1 Dec 2026) ------------------------------------------------ */
+.year-poster {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+.year-poster-img {
+  width: auto;
+  max-width: 100%;
+  max-height: 58vh;
+  aspect-ratio: 9 / 16;
+  border-radius: 12px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
+}
+.year-poster-buttons {
+  display: flex;
+  gap: var(--space-2);
+}

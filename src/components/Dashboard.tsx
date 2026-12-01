@@ -31,6 +31,10 @@ import type { OfferRow } from './WaitingCard'
 import { BooksWorldMapCard } from './PictureBlocks'
 import { WrapUpCard } from './WrapUpCard'
 import { wrapKey, wrapUpDue } from '#/lib/wrapup'
+import { UpNextCard } from './UpNext'
+import { MonthGoalCard } from './MoreGoals'
+import { marksOf, newRecords, personalRecords } from '#/lib/personalRecords'
+import type { RecordMarks } from '#/lib/personalRecords'
 import { cleanDustOff, dustOffDismiss, dustOffPick, dustOffSeen, waitedText, weekOf } from '#/lib/pile'
 import type { DustOffState } from '#/lib/pile'
 import { AgainCard } from './AgainCard'
@@ -105,6 +109,23 @@ import { WELCOME_LINE, welcomeBook, welcomeKind } from '#/lib/welcomeBack'
 import { denLine, goalLine, hasWeek, hatchedThisWeek, isYourWeekDay, lastGoalMet, mondayOf, shopLine, weekGoal, yourWeek } from '#/lib/yourWeek'
 
 const BADGES_SEEN = 'hannas-reading-list:badges-seen'
+/** the personal records this device last showed (1 Dec 2026), to spot a new one */
+const RECORDS_SEEN = 'hannas-reading-list:records-seen'
+function readRecordsSeen(): RecordMarks | null {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(RECORDS_SEEN) ?? 'null')
+    return v && typeof v === 'object' ? (v as RecordMarks) : null
+  } catch {
+    return null
+  }
+}
+function writeRecordsSeen(marks: RecordMarks) {
+  try {
+    localStorage.setItem(RECORDS_SEEN, JSON.stringify(marks))
+  } catch {
+    // private window: the moment simply shows again next time
+  }
+}
 /** the missed day whose repair she put away with Not now (skip days), on this device */
 const REPAIR_NOT_NOW = 'hannas-reading-list:repair-not-now'
 /** the month whose wrap-up was opened or put away under Waiting for you (yyyy-mm) */
@@ -440,6 +461,27 @@ export function Dashboard({
   const gardenWaiting = gardenLine && onOpenGarden ? { line: gardenLine, onVisit: onOpenGarden } : undefined
   // her challenges without the extras entry; the extras feed Treat yourself's lines (T-0139)
   const [ownChallenges, , extrasNotSent, treatExtras, saveTreatExtras, , , updateExtras] = useOwnChallenges(accountId)
+  // a new personal record (1 Dec 2026): a gold line in Waiting for you until she says Nice; what
+  // this device last showed is kept on this device only
+  const records = useMemo(() => marksOf(personalRecords(books, new Date(), kept)), [books, kept])
+  const [recordsSeen, setRecordsSeen] = useState<RecordMarks | null>(() => readRecordsSeen())
+  useEffect(() => {
+    // the first time on this device, everything she had before is just her records
+    if (loaded && recordsSeen === null && books.length > 0) {
+      writeRecordsSeen(records)
+      setRecordsSeen(records)
+    }
+  }, [loaded, recordsSeen, books.length, records])
+  const recordLines = useMemo(() => newRecords(personalRecords(books, new Date(), kept), recordsSeen), [books, kept, recordsSeen])
+  const newRecord = recordLines.length
+    ? {
+        lines: recordLines,
+        onNice: () => {
+          writeRecordsSeen(records)
+          setRecordsSeen(records)
+        },
+      }
+    : undefined
   // the one darts line in Reading today (T-0150), from the same extras
   const darts = useDartsFrom({ signedIn: !!accountId, notSent: extrasNotSent, extras: treatExtras, saveExtras: saveTreatExtras }, books)
   // her darts calendar (T-0152): darts days, and Monday's ticks in a week it leaves empty
@@ -549,6 +591,8 @@ export function Dashboard({
   const thisGoal = useMemo(() => (welcome === 'none' ? goalLine(books, today, kept) : null), [welcome, books, today, kept])
 
   const blocks: Record<BlockId, React.ReactNode> = {
+    monthgoal: <MonthGoalCard books={books} goals={treatExtras.goals} onOpen={open('goal')} />,
+    upnext: <UpNextCard books={books} onShowBook={onShowBook} onUpdate={onUpdate} />,
     waiting: (
       <WaitingCard
         toRate={toRate}
@@ -569,6 +613,7 @@ export function Dashboard({
         christmasBatch={christmasBatch}
         celebrationBatch={celebrationBatch}
         dustOff={dustOff}
+        newRecord={newRecord}
         creatureEgg={creatureEgg}
         creatureEggs={creatureEggs}
         seriesEgg={seriesEgg}

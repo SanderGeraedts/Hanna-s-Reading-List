@@ -22,6 +22,7 @@ import { TropesCard, tropesBlock } from './TropesCard'
 import { useOwnChallenges } from './OwnChallenges'
 import { useChallengeExtras } from './useChallengeExtras'
 import { useKeptDays } from './KeptDaysContext'
+import { MoreGoalsCard, PersonalBestsCard } from './MoreGoals'
 
 /**
  * The Stats page (T-0080, D-0060): everything about how much Hanna read, for
@@ -158,6 +159,7 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, focusMap =
         <div className="stats-grid">
           <div className="dash-column">
             {year !== 'all' && <GoalCard books={books} accountId={accountId} year={year} onOpen={onOpenGoal} readOnly />}
+            {year !== 'all' && <MoreGoalsCard books={books} goals={extras.goals} year={year} />}
             <HeatmapCard books={books} year={year === 'all' ? undefined : year} compareDays={other?.readingDays} compareYear={against} />
             {year !== 'all' && <MonthlyChart books={books} year={year} compare={against} />}
             <GenreFlowerCard books={books} year={year} compare={against} />
@@ -166,6 +168,7 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, focusMap =
             {year !== 'all' && <PagesPerMonthCard books={books} year={year} compare={against} />}
             <RhythmCard books={books} year={year} />
             <StatsBreakdown books={books} year={year} compare={against} />
+            <PersonalBestsCard books={books} kept={kept} onShowBook={onShowBook} />
             <RecordsCard books={books} period={statsPeriod(year)} label={year === 'all' ? 'all time' : `in ${year}`} onShowBook={onShowBook} />
             <WrappedCard
               books={books}

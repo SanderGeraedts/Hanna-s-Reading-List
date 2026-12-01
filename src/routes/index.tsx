@@ -3,6 +3,7 @@ import { ClientOnly, createFileRoute, useNavigate } from '@tanstack/react-router
 import { ZOOM_MAX, clampZoom } from '#/components/BookshelfScene'
 import type { FloorState } from '#/components/BookshelfScene'
 import { SafeBookshelf } from '#/components/SafeBookshelf'
+import { useNarrow } from '#/components/common'
 import { ShelfPanButtons } from '#/components/ShelfPanButtons'
 import type { PanDirection, PanEdges } from '#/lib/shelfPan'
 import { SHELF_CONTROLS_ATTR } from '#/lib/shelfPan'
@@ -34,7 +35,11 @@ import { readNextChoices } from '#/lib/readNext'
 const Dashboard = lazy(() => import('#/components/Dashboard').then((m) => ({ default: m.Dashboard })))
 import { BadgeToasts } from '#/components/NewBlocks'
 import { QuickUpdate } from '#/components/QuickUpdate'
-import { SparkleLayer, sparkle } from '#/components/Sparkles'
+import { SparkleLayer, puffDust, sparkle } from '#/components/Sparkles'
+import { blowDustPatch, dustLevel, openedPatch } from '#/lib/dust'
+import { addToUpNext, isUpNext, nextInSeries } from '#/lib/upNext'
+import type { AddResult } from '#/lib/upNext'
+import { UpNextSwap, saveOrder } from '#/components/UpNext'
 import { ConfettiLayer } from '#/components/Confetti'
 import { FinishParty, usePanelFinish } from '#/components/FinishParty'
 import { useChallengeExtras } from '#/components/useChallengeExtras'
@@ -57,6 +62,7 @@ import { useReducedMotion } from '#/components/creatures/pose'
 import { CalmSounds } from '#/components/music/CalmSounds'
 import { wishlistTreats } from '#/lib/treats'
 import { WishCard } from '#/components/WishCard'
+import { PileTournament } from '#/components/PileTournament'
 import { RoomPanel, useRoom } from '#/components/RoomPanel'
 import { useWeather } from '#/components/useWeather'
 const ChallengesPage = lazy(() => import('#/components/ChallengesPage').then((m) => ({ default: m.ChallengesPage })))
@@ -213,6 +219,9 @@ interface ShelfProps {
 }
 
 function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
+  // on a computer the bookcase switch and Filters sit in the toolbar's own row (Hanna, 1 Dec:
+  // a bigger bookcase); on a phone they keep their row under it
+  const narrow = useNarrow()
   const {
     books: allBooks,
     loaded,
@@ -422,6 +431,52 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
 
   // the whole library, so a wish opened from the Wishlist bookcase gets its panel too (D-0074)
   const selected = allBooks.find((b) => b.id === selectedId) ?? null
+  // dust (dust.ts): taking out a dusty book blows the dust off with a puff; opening one that
+  // waited a while starts its dust clock again. Once per time she takes it out.
+  const dustDone = useRef<string | null>(null)
+  useEffect(() => {
+    if (!selected) {
+      dustDone.current = null
+      return
+    }
+    if (dustDone.current === selected.id) return
+    dustDone.current = selected.id
+    if (dustLevel(selected) > 0) {
+      updateBook(selected.id, blowDustPatch(selected))
+      puffDust()
+      return
+    }
+    const opened = openedPatch(selected)
+    if (opened) updateBook(selected.id, opened)
+  }, [selected, updateBook])
+  // Up next (upNext.ts): wherever she finishes a series book (the panel, the dashboard, the quick
+  // update), the next one on her pile joins Up next; when it is full she picks which one goes
+  const statusWas = useRef<Map<string, string> | null>(null)
+  useEffect(() => {
+    const before = statusWas.current
+    statusWas.current = new Map(books.map((b) => [b.id, b.status]))
+    if (!before) return
+    for (const b of books) {
+      const was = before.get(b.id)
+      if (b.status !== 'read' || was === undefined || was === 'read') continue
+      const next = nextInSeries(books, b)
+      if (!next || isUpNext(next)) continue
+      const add = addToUpNext(books, next)
+      if (add.over > 0) setUpNextSwap(add)
+      else saveOrder(books, add.order, updateBook)
+      break
+    }
+  }, [books, updateBook])
+  // Up next (upNext.ts): adding a book, and when the queue is full, she picks which one goes
+  const [upNextSwap, setUpNextSwap] = useState<AddResult | null>(null)
+  const addUpNext = useCallback(
+    (book: Book, top = false) => {
+      const add = addToUpNext(books, book, top)
+      if (add.over > 0) setUpNextSwap(add)
+      else saveOrder(books, add.order, updateBook)
+    },
+    [books, updateBook],
+  )
   // marking it Read in the panel (T-0134): the next book of the series under Spice, and leaving
   // the panel counts the finish as asked
   const panelFinish = usePanelFinish(selected, books, wishes, updateBook)
@@ -727,6 +782,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   // make a wish (version 2): she wishes for a length, genre or language, and the star grants three books
   const [wishing, setWishing] = useState(false)
   const pickNext = () => setWishing(true)
+  // the pile tournament (Hanna, 29 November): its winner goes to the top of Up next
+  const [touring, setTouring] = useState(false)
   const sortSelect = (done?: () => void) => (
     <select
       className="input"
@@ -746,6 +803,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     </select>
   )
 
+  const shelfBar = <ShelfBar view={shelfView} options={filterChoices} onView={setShelfView} empty={shown.length === 0} />
   return (
     <CreaturesProvider value={creatures}>
     <KeptDaysContext.Provider value={keptDays}>
@@ -776,6 +834,15 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                       }}
                     >
                       <span aria-hidden>⭐</span> Make a wish
+                    </button>
+                    <button
+                      disabled={wishChoices.length < 4}
+                      onClick={() => {
+                        close()
+                        setTouring(true)
+                      }}
+                    >
+                      <span aria-hidden>🏆</span> Pile tournament
                     </button>
                     <button
                       onClick={() => {
@@ -820,10 +887,19 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               >
                 <span aria-hidden>⭐</span> Make a wish
               </button>
+              <button
+                className="btn header-pill desktop-only"
+                disabled={wishChoices.length < 4}
+                onClick={() => setTouring(true)}
+                title={wishChoices.length < 4 ? 'You need at least 4 books on your pile you could read next' : 'Two books at a time: pick the one you want more, until one wins'}
+              >
+                <span aria-hidden>🏆</span> Pile tournament
+              </button>
               {/* the books missing a back text, genres, tropes, characters or a country (T-0129) */}
               <button className="btn header-pill desktop-only" onClick={() => setMissingOpen(true)}>
                 <span aria-hidden>🔎</span> Missing details
               </button>
+              {!narrow && books.length > 0 && shelfBar}
             </>
           )}
           <button
@@ -844,7 +920,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         </div>
         {/* the bookcase switch and the filter row (D-0046): the header's own bottom row, so the
             header's measured height keeps the top shelf clear of the bar */}
-        {!offShelf && books.length > 0 && <ShelfBar view={shelfView} options={filterChoices} onView={setShelfView} empty={shown.length === 0} />}
+        {!offShelf && narrow && books.length > 0 && shelfBar}
       </header>
 
       <main className="stage">
@@ -1141,6 +1217,17 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           onClose={() => setWishing(false)}
         />
       )}
+      {touring && (
+        <PileTournament
+          choices={wishChoices}
+          onWinner={(winner) => addUpNext(winner, true)}
+          onOpen={(id) => {
+            setTouring(false)
+            select(id)
+          }}
+          onClose={() => setTouring(false)}
+        />
+      )}
       {missingOpen && (
         <MissingDetails
           books={books}
@@ -1186,6 +1273,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               },
             },
           })}
+          upNext={{
+            on: isUpNext(selected),
+            onToggle: () => (isUpNext(selected) ? updateBook(selected.id, { upNext: undefined }) : addUpNext(selected)),
+          }}
           onFace={showFace}
           // finishing a book counts as a read, finishing it again as one more (#53)
           onStatus={(status) => {
@@ -1237,6 +1328,19 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           onClose={() => select(null)}
           onSheet={onSheet}
           headerPx={headerPx}
+        />
+      )}
+
+      {upNextSwap && (
+        <UpNextSwap
+          add={upNextSwap}
+          onCancel={() => setUpNextSwap(null)}
+          onPick={(out) => {
+            const next = { ...upNextSwap, order: upNextSwap.order.filter((b) => b.id !== out), over: upNextSwap.over - 1 }
+            if (next.over > 0) return setUpNextSwap(next)
+            saveOrder(books, next.order, updateBook)
+            setUpNextSwap(null)
+          }}
         />
       )}
 

@@ -58,7 +58,8 @@ describe('the story under pressure', () => {
     open([book({ id: 'a', title: 'A', finished: ['2026-05-05'] })])
     expect(heading()).toBe('2026')
     toEnd()
-    expect(heading()).toBe('2026 in books')
+    // the year poster is the last slide (1 Dec 2026)
+    expect(heading()).toBe('Your 2026 poster')
   })
 
   it('a very long title does not break the slide', () => {
@@ -72,7 +73,7 @@ describe('the story under pressure', () => {
   it('holding the key down stops at the last slide and never past it', () => {
     open([book({ id: 'a', title: 'A', pages: 100, finished: ['2026-05-05'] })])
     for (let i = 0; i < 200; i++) fireEvent.keyDown(window, { key: 'ArrowRight' })
-    expect(heading()).toBe('2026 in books')
+    expect(heading()).toBe('Your 2026 poster')
     expect(document.querySelectorAll('.story-slide')).toHaveLength(1)
   })
 
@@ -82,6 +83,8 @@ describe('the story under pressure', () => {
       book({ id: 'b', title: 'B', authors: ['Ann'], pages: 200, rating: 4, genres: ['Fantasy'], finished: ['2026-06-06'] }),
     ])
     toEnd()
+    // the summary, one before the poster, keeps its share picture
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
     fireEvent.click(screen.getByRole('button', { name: 'Share a picture of your 2026 in books' }))
     await vi.waitFor(() => expect(shared).toHaveBeenCalled())
     const spec = shared.mock.calls[0]![0] as { title: string; subtitle: string; tiles: unknown[] }

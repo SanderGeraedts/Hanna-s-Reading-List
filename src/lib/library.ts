@@ -145,6 +145,13 @@ export interface Book {
   characters?: BookCharacter[]
   /** how this book stands on the shelf; left out = standing (D-0044); see pose.ts */
   pose?: 'faceout' | 'flat'
+  /**
+   * Dust on the pile (dust.ts): the day she last blew dust off this book or opened it after a long
+   * wait (the dust clock starts again), and how many times she blew dust off. Left out = never.
+   */
+  dust?: { off: string; blown?: number }
+  /** its place in Up next (upNext.ts), 1 first; left out = not in Up next. Only counts on the pile. */
+  upNext?: number
   /** a signed copy (BOOKS A): a small gold "Signed" sticker on its front cover; left out = not signed (D-0002) */
   signed?: boolean
   /** lent to a friend: to whom, and since when (yyyy-mm-dd) */

@@ -112,6 +112,8 @@ interface Props {
    * reading switches to it, Add to wishlist opens the search for it
    */
   next?: { offer: NextOffer; onStart: () => void; onAddWish: () => void }
+  /** Up next (upNext.ts), for a book on her pile: whether it is in it, and the button's action */
+  upNext?: { on: boolean; onToggle: () => void }
   /**
    * opened from the reminder's link (T-0133): focus goes to the Progress slider (or, without
    * one, to Status) and it is scrolled into view, so the next step is right there
@@ -257,6 +259,7 @@ export function BookPanel({
   headerPx = 0,
   focusStart = false,
   next,
+  upNext,
 }: Props) {
   /** Not now / OK on the next-book offer: only closes it, nothing is remembered */
   const [nextClosed, setNextClosed] = useState(false)
@@ -614,6 +617,11 @@ export function BookPanel({
         </select>
       </label>
       {newEgg && <p className="small-text new-series-egg">🥚 New series egg!</p>}
+      {upNext && book.status === 'want' && !book.wish && (
+        <button type="button" className={`btn small up-next-toggle${upNext.on ? ' active' : ''}`} aria-pressed={upNext.on} onClick={upNext.onToggle}>
+          {upNext.on ? '🎀 In Up next · remove' : '🎀 Add to Up next'}
+        </button>
+      )}
 
       {/* put aside (#187): how far she got; the progress is kept for when she tries again */}
       {book.status === 'dnf' && stoppedAtText(book, true) && (

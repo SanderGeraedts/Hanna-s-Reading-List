@@ -23,6 +23,7 @@ import type { OwnChallenge } from './ownChallenges'
 import type { Darts } from './darts/store'
 import type { EntryChoices } from './darts/tournaments'
 import { dartsBadges } from './darts/dartsBadges'
+import { dustingSteps } from './dust'
 import { celebrationBadges } from './celebrationExtras'
 
 /**
@@ -518,6 +519,16 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
     return b.addedAt > 0 && first && dayNumber(first) - b.addedAt / 86_400_000 > 365 ? [first] : []
   })
   secret('dusty', '🕸️', 'Dusty pile', 'Finish a book that waited on your shelf for over a year', once(dusty))
+
+  // Tidy shelf (dust.ts): blowing the dust off books, bronze, silver and gold
+  const dusted = dustingSteps(books)
+  for (const [n, icon, name] of [
+    [10, '🪶', 'Tidy shelf'],
+    [25, '🧹', 'Dust buster'],
+    [50, '✨', 'Spotless shelf'],
+  ] as const) {
+    add(`tidy-${n}`, icon, name, `Blow the dust off ${n} books`, reachedOn(dusted, n), n)
+  }
   secret('reread-3', '🔁', 'Old friend', 'Read one book 3 times', rereadOn(3))
 
   const spicy = books.filter((b) => b.spice === 5 && timesRead(b) > 0).map((b) => ({ day: [...(b.finished ?? [])].sort()[0], n: 1 }))

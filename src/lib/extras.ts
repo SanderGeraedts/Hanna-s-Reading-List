@@ -10,6 +10,8 @@ import type { Practice } from './practice'
 import { cleanRepaired } from './repair'
 import type { Repaired } from './repair'
 import { cleanHoliday } from './holidayStore'
+import { cleanMoreGoals } from './moreGoalsStore'
+import type { MoreGoals } from './moreGoalsStore'
 import type { Holiday } from './holidayStore'
 
 /**
@@ -54,6 +56,8 @@ export interface Treat {
   value?: string | number
   /** how many times she ticked "I had it"; left out = 0 */
   had?: number
+  /** a challenge treat: the challenge's name when she made it, so it still reads right after she removes the challenge */
+  label?: string
 }
 
 export interface Extras {
@@ -74,6 +78,8 @@ export interface Extras {
   repaired?: Repaired
   /** holiday mode: dates, goal, packed books, beach badges (Holiday mode, 30 Nov 2026), under 900 bytes */
   holiday?: Holiday
+  /** more goals: monthly, pages for the year, pile (Goals & stats, 1 Dec 2026), a few dozen bytes */
+  goals?: MoreGoals
 }
 
 /** at most 10 treats at a time (Hanna's cap, 29 November 2026; D-0120 §1, D-0125 §6): room for the dog and the practice tick */
@@ -105,13 +111,14 @@ export function extrasOf(list: readonly OwnChallenge[]): Extras {
     ...(e.practice !== undefined && { practice: e.practice }),
     ...(e.repaired !== undefined && { repaired: e.repaired }),
     ...(e.holiday !== undefined && { holiday: e.holiday }),
+    ...(e.goals !== undefined && { goals: e.goals }),
   }
 }
 
 export const extrasEmpty = (x: Extras) =>
   x.treatEvery === undefined && !x.treats?.length && !Object.keys(x.keptDays ?? {}).length && !Object.keys(x.darts ?? {}).length &&
   !Object.keys(x.dog ?? {}).length && !Object.keys(x.practice ?? {}).length && !Object.keys(x.repaired ?? {}).length &&
-  !Object.keys(x.holiday ?? {}).length
+  !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length
 
 /** The entry that carries the extras, with its filler fields (D-0107 §1). */
 export function extrasEntry(x: Extras, year: number): OwnChallenge {
@@ -130,6 +137,7 @@ export function extrasEntry(x: Extras, year: number): OwnChallenge {
     ...(x.practice && Object.keys(x.practice).length && { practice: x.practice }),
     ...(x.repaired && Object.keys(x.repaired).length && { repaired: x.repaired }),
     ...(x.holiday && Object.keys(x.holiday).length && { holiday: x.holiday }),
+    ...(x.goals && Object.keys(x.goals).length && { goals: x.goals }),
   }
 }
 
@@ -149,7 +157,7 @@ const upTo = (s: string, n: number) => Array.from(s).slice(0, n).join('')
 /** One treat made safe, or null. */
 export function cleanTreat(raw: unknown): Treat | null {
   if (!raw || typeof raw !== 'object') return null
-  const { id, text, on, value, had } = raw as Record<string, unknown>
+  const { id, text, on, value, had, label } = raw as Record<string, unknown>
   if (!isId(id) || typeof text !== 'string' || !text.trim()) return null
   if (!TREAT_KINDS.includes(on as TreatOn)) return null
   let v: string | number | undefined
@@ -182,6 +190,7 @@ export function cleanTreat(raw: unknown): Treat | null {
     on: on as TreatOn,
     ...(v !== undefined && { value: v }),
     ...(isInt(had, 1, 10_000) && { had }),
+    ...(on === 'challenge' && typeof label === 'string' && label.trim() && { label: upTo(label.trim(), MAX_TREAT_TEXT) }),
   }
 }
 
@@ -192,7 +201,7 @@ export function cleanTreat(raw: unknown): Treat | null {
  */
 export function cleanExtras(raw: Record<string, unknown>, year: number): Extras {
   const out: Extras = {}
-  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday } = raw
+  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals } = raw
   if (
     isInt(treatEvery, TREAT_EVERY_MIN, TREAT_EVERY_MAX) &&
     typeof treatsFrom === 'number' &&
@@ -220,6 +229,9 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
   // holiday mode: at most 900 bytes, kept before the treats
   const holidayClean = cleanHoliday(holiday)
   if (holidayClean) out.holiday = holidayClean
+  // more goals: a few dozen bytes, kept before the treats
+  const goalsClean = cleanMoreGoals(goals)
+  if (goalsClean) out.goals = goalsClean
   if (Array.isArray(treats)) {
     const seen = new Set<string>()
     const list: Treat[] = []

@@ -5,7 +5,7 @@ import type { NookThemeId } from './nookThemes'
 import { poseOf } from './pose'
 import { EREADER, bookKind, cdCaseDims } from './bookLooks'
 import type { BookPose } from './pose'
-import { BOOKEND, LEAN, PILE, PULLED_OUT, SLIM_CD, bookendMix, hasListenCopy, hash as lifeHash, jitterOf, leanAngle, leaned } from './shelfLife'
+import { BOOKEND, CD_LEAN_SHARE, LEAN, PILE, PULLED_OUT, SLIM_CD, bookendMix, hasListenCopy, hash as lifeHash, jitterOf, leanAngle, leaned } from './shelfLife'
 import type { BookendKind, EarnedBookend } from './shelfLife'
 
 /** World units: 1 unit ≈ 1 metre. */
@@ -714,7 +714,23 @@ export function computeLayout(
       const leanRoom = leaner ? dims.get(leaner)!.h * LEAN.max + 0.004 : 0
       const lastId = pile.length ? pile[pile.length - 1] : ids[ids.length - 1]
       const lastOk = pile.length > 0 || standing(lastId) || at.get(lastId)!.pose === 'faceout'
-      // 3. a bookend at the end of the row, when there is room for it
+      // 3. now and then a CD case or box set leans on the book standing before it (Hanna, 1 Dec),
+      // the same ones every time, one a row at most, while the row has room for its tip besides the
+      // leaning book above
+      for (let i = 1; i < ids.length; i++) {
+        const id = ids[i]
+        const prev = ids[i - 1]
+        const b = byId.get(id)!
+        if (id === leaner || plan.pileOf.has(id) || plan.pileOf.has(prev) || !standing(prev)) continue
+        if (bookKind(b) !== 'cd' || !standing(id) || poseOf(b) !== 'standing' || base.pulled.has(id) || separators.has(id) || id === life?.justRead) continue
+        if (lifeHash(`cd-lean:${id}`) >= CD_LEAN_SHARE) continue
+        const room = dims.get(id)!.h * LEAN.max + 0.004
+        if (free - leanRoom < room) break
+        plan.lean.set(id, leanAngle(id, 1))
+        free -= room
+        break
+      }
+      // 4. a bookend at the end of the row, when there is room for it
       if (lastOk && !base.companions.has(lastId) && free >= BOOKEND.w + BOOKEND.gap + SHELF.gap + leanRoom) {
         plan.bookendAfter.add(pile.length ? sorted(pile, reorder).at(-1)! : lastId)
         if (leaner) plan.lean.set(leaner, leanAngle(leaner, pile.length || leaner !== lastId ? 1 : -1))
