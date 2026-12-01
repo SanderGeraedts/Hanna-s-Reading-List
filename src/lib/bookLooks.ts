@@ -131,18 +131,18 @@ export function hasFoil(book: Pick<Book, 'genres'>): boolean {
 }
 
 /** World units (1 ≈ 1 m, books about 1.5× real size): a jewel case, near square. */
-export const CD_CASE = { w: 0.205, h: 0.195, single: 0.016, max: 0.06 }
+export const CD_CASE = { w: 0.205, h: 0.195, single: 0.016, max: 0.09 }
 
 /** Roughly one CD per 75 minutes of listening, at least one. */
 export const cdCount = (minutes: number | undefined) => Math.max(1, Math.ceil((minutes && minutes > 0 ? minutes : 0) / 75))
 
 /**
- * A CD case's size: thicker for a longer listen, like a multi-CD set (a single
- * case up to about 2 hours, a fat box for a long saga).
+ * A CD case's size: thicker for a longer listen, like a multi-CD set: it
+ * grows clearly with every CD of listening (Hanna, 1 Dec: "fatter, faster").
  */
 export function cdCaseDims(minutes: number | undefined) {
   const n = cdCount(minutes)
-  const t = Math.min(CD_CASE.max, CD_CASE.single + Math.max(0, n - 2) * 0.0028)
+  const t = Math.min(CD_CASE.max, CD_CASE.single + (n - 1) * 0.006)
   return { w: CD_CASE.w, h: CD_CASE.h, t }
 }
 
