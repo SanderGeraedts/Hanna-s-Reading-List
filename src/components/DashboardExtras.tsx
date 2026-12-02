@@ -2,7 +2,19 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { loadGoals, saveGoal } from '#/server/shelf'
 import type { Book } from '#/lib/library'
-import { CHECKOUT_OF_THE_DAY, dailyFact, isDartsFact, topicsSeenAll, unlockedFacts } from '#/lib/facts'
+import { CHECKOUT_OF_THE_DAY, FACTS, dailyFact, isDartsFact, topicsSeenAll, unlockedFacts } from '#/lib/facts'
+import {
+  MORE_FACT_LABEL,
+  authorFacts,
+  authorOfTheDay,
+  daySeed,
+  moreFacts,
+  onThisDayFacts,
+  readingFacts,
+  shelfBookFacts,
+  triviaForTaps,
+} from '#/lib/moreFacts'
+import type { AuthorInfo } from '#/lib/moreFacts'
 import { checkoutOfTheDay } from '#/lib/darts/checkout'
 import { CheckoutPuzzle } from './darts/CheckoutPuzzle'
 import { listenText } from '#/lib/listening'
@@ -30,7 +42,10 @@ import {
 } from '#/lib/insights'
 import { goalPace, goalPaceText } from '#/lib/insightsMore'
 import { localDay } from '#/lib/library'
-import { pileJars, pileMonths, pileSentence, signed } from '#/lib/pile'
+import { pileMonths, signed } from '#/lib/pile'
+import { SOMEDAY_FROM, isSomeday } from '#/lib/someday'
+import { PileBalance } from './Someday'
+import { PileMonster } from './PileMonster'
 import {
   audioLead,
   compareDuration,
@@ -48,7 +63,6 @@ import {
   timeText,
 } from '#/lib/pileHeight'
 import type { Pile as HeightPile, PileKind } from '#/lib/pileHeight'
-import { belowZero, buyingJarLabel, coinText } from '#/lib/price'
 import type { PileMonth } from '#/lib/pile'
 import { goalForecast } from '#/lib/finishEstimate'
 import type { BreakdownKind } from '#/lib/insights'
@@ -616,6 +630,7 @@ export function RecordsCard({ books, period, label, onShowBook }: Props & { peri
 
 export function PileCard({ books }: { books: Book[] }) {
   const pile = wantPile(books)
+  const someday = useMemo(() => books.filter(isSomeday).length, [books])
   const heights = useMemo(() => pileHeights(books), [books])
   const kinds = pileKinds(heights)
   // the switch's choice reaches the height line and the pace line (T-0024); not saved anywhere
@@ -630,6 +645,11 @@ export function PileCard({ books }: { books: Book[] }) {
       <p className="big-number">
         <strong>{pile.books}</strong> {pile.books === 1 ? 'book' : 'books'} <span className="muted">waiting</span>
       </p>
+      {someday > 0 && (
+        <p className="muted small-text">
+          🌙 {someday} more resting on Someday
+        </p>
+      )}
       {(pile.pages > 0 || pile.minutes > 0) && (
         <p className="muted small-text">
           {[
@@ -788,21 +808,24 @@ function PilePaceLine({ books, shown }: { books: Book[]; shown: PileChoice }) {
   )
 }
 
-/** In vs. out this month, the 6-month line and the two coin jars (T-0014). */
+/**
+ * This month's balance and the 6-month line (T-0014); the coin jars are gone (Hanna, 2 December
+ * 2026). Since the Someday shelf (D-0133) the pile starts fresh: the balance shows what joined the
+ * pile against what she read from it, with her add tokens, and the line only shows the months
+ * since then, once there are two of them.
+ */
 function PileMotivation({ books }: { books: Book[] }) {
   const today = localDay()
   const months = useMemo(() => pileMonths(books, today), [books, today])
-  const jars = useMemo(() => pileJars(books, today), [books, today])
-  const now = months[months.length - 1]
-  const nothing = now.added === 0 && now.read === 0
+  const since = months.filter((m) => `${m.year}-${String(m.month).padStart(2, '0')}` >= SOMEDAY_FROM.slice(0, 7))
   return (
     <div className="pile-motivation">
-      <p className={nothing ? 'muted small-text' : 'pile-sentence'}>{pileSentence(now)}</p>
-      <PileLine months={months} />
-      <div className="pile-jars">
-        <BuyingJar coins={jars.buying} />
-        <StorytelJar coins={jars.storytel} />
+      {/* the pile monster next to the running balance scale (Hanna, 2 December) */}
+      <div className="pile-monster-row">
+        <PileMonster books={books} today={today} />
+        <PileBalance books={books} today={today} />
       </div>
+      {since.length >= 2 && <PileLine months={since} />}
     </div>
   )
 }
@@ -821,7 +844,7 @@ function PileLine({ months }: { months: PileMonth[] }) {
   const points = months.map((m, i) => `${x(i)},${y(m.net)}`).join(' ')
   return (
     <div className="pile-line">
-      <p className="muted small-text">Last 6 months</p>
+      <p className="muted small-text">{months.length === 6 ? 'Last 6 months' : `Last ${months.length} months`}</p>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="pile-spark"
@@ -842,51 +865,6 @@ function PileLine({ months }: { months: PileMonth[] }) {
           </g>
         ))}
       </svg>
-    </div>
-  )
-}
-
-/** Coins as 🪙 per coin, "🪙 × 9" above 6, with empty slots up to `places`. */
-function Coins({ coins, places }: { coins: number; places: number }) {
-  return (
-    <p className="jar-coins" aria-hidden>
-      {coins > 6 ? (
-        <span>🪙 × {coins}</span>
-      ) : (
-        <>
-          {Array.from({ length: coins }, (_, i) => (
-            <span key={`c${i}`}>🪙</span>
-          ))}
-          {Array.from({ length: Math.max(0, places - coins) }, (_, i) => (
-            <span key={`e${i}`} className="jar-slot" />
-          ))}
-        </>
-      )}
-    </p>
-  )
-}
-
-/** The buying jar (T-0016, D-0024): just its count, "🪙 4.6 coins", in the warning colour below zero. */
-function BuyingJar({ coins }: { coins: number }) {
-  const below = belowZero(coins)
-  return (
-    <div className="jar" role="group" aria-label={buyingJarLabel(coins)}>
-      <p className="jar-name">📚 Buying jar</p>
-      {/* read through the group's label, so the 🪙 and the minus sign aren't read out */}
-      <p className={below ? 'jar-count below' : 'jar-count'} aria-hidden>
-        {coinText(coins)}
-      </p>
-    </div>
-  )
-}
-
-function StorytelJar({ coins }: { coins: number }) {
-  const label = `${coins} ${coins === 1 ? 'coin' : 'coins'}`
-  return (
-    <div className="jar" role="group" aria-label={`Storytel jar: ${label}`}>
-      <p className="jar-name">🎧 Storytel jar</p>
-      <Coins coins={coins} places={1} />
-      <p className="jar-status muted">{label}</p>
     </div>
   )
 }
@@ -940,14 +918,67 @@ export function FactCard({ books, seen = 0, dartsDays }: { books: Book[]; seen?:
   const fact = daily.fact === CHECKOUT_OF_THE_DAY ? (unlocked[0] ?? '') : daily.fact
   const q = query.trim().toLowerCase()
   const shown = q ? all.filter((f) => f.toLowerCase().includes(q)) : all
+  // tap it to see another (Hanna, 29 November 2026): her reading, her books and authors (Open
+  // Library, asked only on the first tap), book-world trivia, darts facts on darts days. Taps never
+  // move her facts on.
+  const [tap, setTap] = useState(-1)
+  const [author, setAuthor] = useState<AuthorInfo | null>(null)
+  const [asked, setAsked] = useState(false)
+  const seed = daySeed(day)
+  const tapping = tap >= 0
+  const more = useMemo(
+    () =>
+      !tapping
+        ? []
+        : moreFacts(
+            {
+              today: onThisDayFacts(books, day),
+              reading: readingFacts(books, day),
+              books: [...authorFacts(author, books), ...shelfBookFacts(books, day)],
+              trivia: triviaForTaps(FACTS, unlocked),
+              darts: isDartsDay ? unlocked.filter(isDartsFact) : [],
+            },
+            seed,
+            [fact],
+          ),
+    [tapping, books, day, author, unlocked, isDartsDay, seed, fact],
+  )
+  const another = () => {
+    setTap((t) => t + 1)
+    if (asked) return
+    setAsked(true)
+    const name = authorOfTheDay(books, seed)
+    if (name)
+      import('#/server/openLibrary')
+        .then((m) => m.getAuthorInfo({ data: { name } }))
+        .then((info) => setAuthor(info ?? null))
+        .catch(() => undefined) // Open Library didn't answer: the other kinds carry on
+  }
+  const tapped = tap >= 0 && more.length ? more[tap % more.length] : null
   return (
     <section className="dash-card fact-card" aria-labelledby="fact-title">
       <h2 id="fact-title">Fact of the day</h2>
-      {checkout ? (
+      {tapped ? (
+        <>
+          <p className="small-text fact-label">
+            <span aria-hidden>{MORE_FACT_LABEL[tapped.kind].icon}</span> {MORE_FACT_LABEL[tapped.kind].label}
+          </p>
+          <button type="button" className="fact-text fact-tap" onClick={another} aria-label={`${tapped.text} Tap for another fact.`}>
+            {tapped.text}
+          </button>
+          <FactActions fact={tapped.text} />
+          <button type="button" className="link-btn small-text" onClick={() => setTap(-1)}>
+            Back to today’s fact
+          </button>
+        </>
+      ) : checkout ? (
         <>
           {/* a puzzle now: the number only, she finds the darts (Hanna, 29 November) */}
           <CheckoutPuzzle today={day} compact />
           <p className="muted small-text">You’ve seen every darts fact!</p>
+          <button type="button" className="link-btn small-text" onClick={another}>
+            Another fact
+          </button>
         </>
       ) : (
         <>
@@ -956,8 +987,11 @@ export function FactCard({ books, seen = 0, dartsDays }: { books: Book[]; seen?:
               <span aria-hidden>🎯</span> Darts fact
             </p>
           )}
-          <p className="fact-text">{fact}</p>
+          <button type="button" className="fact-text fact-tap" onClick={another} aria-label={`${fact} Tap for another fact.`}>
+            {fact}
+          </button>
           <FactActions fact={fact} />
+          <p className="muted small-text fact-tap-hint">Tap the fact for another one.</p>
         </>
       )}
       <p className="muted small-text">

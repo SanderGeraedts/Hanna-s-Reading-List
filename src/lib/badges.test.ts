@@ -97,7 +97,8 @@ describe('riddles for the hidden badges', () => {
   it('every secret badge has a riddle, and the riddle never gives its name away', () => {
     const all = badges([read('a', '2026-01-02')], '2026-11-20')
     const secrets = all.filter((b) => b.secret)
-    expect(secrets.length).toBe(17)
+    // + five more secrets (Hanna, 2 Dec 2026)
+    expect(secrets.length).toBe(22)
     for (const b of secrets) {
       expect(b.riddle, b.id).toBeTruthy()
       expect(b.riddle!.toLowerCase()).not.toContain(b.name.toLowerCase())
@@ -139,8 +140,10 @@ describe('travel badges (T-0040, D-0037)', () => {
     for (const [id, icon, name] of table) expect(find(all, id), id).toMatchObject({ id, icon, name, earned: false })
     const ids = all.map((b) => b.id)
     // after the variety and author badges (T-0043), before the ratings; Home sweet home with the secrets, before Birthday book
-    expect(ids.indexOf('countries-5')).toBe(ids.indexOf('authors-50') + 1)
-    expect(ids.indexOf('rated-10')).toBe(ids.indexOf('lands-10') + 1)
+    expect(ids.indexOf('countries-5')).toBe(ids.indexOf('authors-100') + 1)
+    // Keeper of realms (lands-25) is the gold step after Realm hopper (2 Dec 2026)
+    expect(ids.indexOf('lands-25')).toBe(ids.indexOf('lands-10') + 1)
+    expect(ids.indexOf('rated-10')).toBe(ids.indexOf('lands-25') + 1)
     expect(ids[ids.indexOf('birthday') - 1]).toBe('home-sweet-home')
   })
 
@@ -342,13 +345,17 @@ describe('medal tiers by family (T-0042, D-0038)', () => {
     expect(tier('books-1')).toBe('bronze')
     for (const n of [5, 10, 25, 50, 100]) expect(tier(`books-${n}`)).toBe('silver')
     expect(tier('books-250')).toBe('gold')
-    expect([tier('genres-5'), tier('genres-10')]).toEqual(['bronze', 'gold'])
+    // a gold step on top (Hanna, 2 Dec 2026): Globetrotter is silver now
+    expect([tier('genres-5'), tier('genres-10'), tier('genres-15')]).toEqual(['bronze', 'silver', 'gold'])
     expect([tier('listen-10'), tier('listen-100'), tier('listen-1000')]).toEqual(['bronze', 'silver', 'gold'])
     expect([tier('series-1'), tier('series-10')]).toEqual(['bronze', 'gold'])
     expect([tier('streak-3'), tier('streak-100'), tier('streak-365')]).toEqual(['bronze', 'silver', 'gold'])
     expect(find(all, 'reread-3').secret).toBe(true)
     expect([tier('reread-3'), tier('reread-5')]).toEqual(['bronze', 'gold'])
-    for (const id of ['continent-europe', 'continents-6', 'bingo', 'home-sweet-home']) expect(tier(id), id).toBe('gold')
+    for (const id of ['continent-europe', 'continents-6', 'home-sweet-home']) expect(tier(id), id).toBe('gold')
+    // bingo cards in three steps, two alphabets (2 Dec 2026)
+    expect([tier('bingo-1'), tier('bingo-3'), tier('bingo-10')]).toEqual(['bronze', 'silver', 'gold'])
+    expect([tier('alphabet-1'), tier('alphabet-2')]).toEqual(['bronze', 'gold'])
   })
 })
 
@@ -361,7 +368,7 @@ describe('the twelve new badges (T-0043)', () => {
     })
   const logged = (list: string[]) => book('log', { status: 'reading', pages: 300, readingLog: Object.fromEntries(list.map((d) => [d, 0.01])) })
 
-  it('are all there with their ids, icons and names; 82 in all, 17 secret (with the four celebration badges)', () => {
+  it('are all there with their ids, icons and names; 109 in all, 22 secret (with the four celebration badges and five more)', () => {
     const all = badges([read('a', '2026-01-02')], '2026-11-20')
     const table: Array<[string, string, string]> = [
       ['streak-365', '🌞', '365-day streak'],
@@ -378,8 +385,11 @@ describe('the twelve new badges (T-0043)', () => {
       ['birthday', '🎂', 'Birthday book'],
     ]
     for (const [id, icon, name] of table) expect(find(all, id), id).toMatchObject({ id, icon, name, earned: false })
-    expect(all).toHaveLength(82)
-    expect(all.filter((b) => b.secret)).toHaveLength(17)
+    // + countries 20/30/40 and A year of months (2 Dec 2026)
+    // + 15 level steps (library, e-books, audiobooks ×2, genres, languages, authors, lands, rated,
+    //   journal, bingo ×2, alphabet) and 5 secrets (badges, 2 Dec 2026)
+    expect(all).toHaveLength(109)
+    expect(all.filter((b) => b.secret)).toHaveLength(22)
     const bday = find(all, 'birthday')
     expect(bday).toMatchObject({ secret: true, riddle: 'Turn the last page on the one day a year the candles are all for you.' })
     expect(bday.riddle!.toLowerCase()).not.toContain('birthday book')
@@ -387,14 +397,15 @@ describe('the twelve new badges (T-0043)', () => {
     const ids = all.map((b) => b.id)
     const after = (id: string, prev: string) => expect(ids.indexOf(id), id).toBe(ids.indexOf(prev) + 1)
     after('streak-365', 'streak-100')
-    after('author-10', 'languages-3')
+    after('author-10', 'languages-5')
     after('authors-25', 'author-10')
     after('authors-50', 'authors-25')
     after('kinds-3', 'listen-1000')
     after('library-10', 'kinds-3')
-    after('ebooks-10', 'library-10')
-    after('audiobooks-10', 'ebooks-10')
-    after('challenges-1', 'monthly')
+    after('ebooks-10', 'library-50')
+    after('audiobooks-10', 'ebooks-50')
+    after('month-stamps', 'monthly')
+    after('challenges-1', 'month-stamps')
     after('challenges-5', 'challenges-1')
     after('challenges-10', 'challenges-5')
     after('spooky-season', 'challenges-10')
@@ -552,8 +563,11 @@ describe('the twelve new badges (T-0043)', () => {
     const tier = (id: string) => find(all, id).tier
     expect([tier('streak-100'), tier('streak-365')]).toEqual(['silver', 'gold'])
     expect([tier('author-5'), tier('author-10')]).toEqual(['bronze', 'gold'])
-    expect([tier('authors-25'), tier('authors-50')]).toEqual(['bronze', 'gold'])
-    for (const id of ['summer-10', 'kinds-3', 'library-10', 'ebooks-10', 'audiobooks-10', 'spooky-season', 'winter-warmer', 'birthday'])
+    // a gold step on top (2 Dec 2026): Well-read is silver now, and the format badges are bronze
+    expect([tier('authors-25'), tier('authors-50'), tier('authors-100')]).toEqual(['bronze', 'silver', 'gold'])
+    for (const f of ['library', 'ebooks', 'audiobooks'])
+      expect([tier(`${f}-10`), tier(`${f}-25`), tier(`${f}-50`)], f).toEqual(['bronze', 'silver', 'gold'])
+    for (const id of ['summer-10', 'kinds-3', 'spooky-season', 'winter-warmer', 'birthday'])
       expect(tier(id), id).toBe('gold')
   })
 })

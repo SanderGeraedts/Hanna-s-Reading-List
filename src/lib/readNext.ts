@@ -3,6 +3,7 @@ import { localDay, sortBooks, timesRead } from './library'
 import { detectSeries } from './series'
 import { sleepReadIds } from './sleepSeries'
 import { notOutYet } from './upcoming'
+import { isSomeday } from './someday'
 
 /**
  * The books Hanna could read next (#58): ones she wants to read and has never
@@ -12,9 +13,22 @@ import { notOutYet } from './upcoming'
  * on the shelf counts as not read, by the series number, so a lone "Book 3"
  * isn't offered either. A series she is in the middle of (the next book is
  * being read or paused) has nothing to offer. Sleep reads are never offered
- * (D-0025): every suggestion from her pile comes from this list.
+ * (D-0025): every suggestion from her pile comes from this list. Books on Someday are never
+ * offered (D-0133): they wait on their own shelf.
  */
 export function readNextChoices(books: Book[], today = localDay()): Book[] {
+  return startable(books, today).filter((b) => !isSomeday(b))
+}
+
+/**
+ * The Someday books she could start, by the same rules (never book 3 before book 2), without
+ * the ones she let go: the mini tournament after a finish picks from these (D-0133).
+ */
+export function somedayChoices(books: Book[], today = localDay()): Book[] {
+  return startable(books, today).filter((b) => isSomeday(b) && !b.someday?.letGo)
+}
+
+function startable(books: Book[], today: string): Book[] {
   const series = detectSeries(books)
   const keyOf = (name: string) => name.toLowerCase().replace(/[\s…]+/g, ' ').trim()
   const bySeries = new Map<string, Book[]>()

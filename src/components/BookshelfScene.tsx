@@ -10,6 +10,9 @@ import type { Drop } from '#/lib/shelfDrop'
 import type { BookPose } from '#/lib/pose'
 import type { BookDims } from '#/lib/shelfLayout'
 import { FOV, aimCamera, cameraZ, frameCase, newAim, parallaxTarget, topShareFor } from './cameraAim'
+import { rowMiddleY, rowsToFill, shelfScrollY } from '#/lib/tallCase'
+import { LibraryLadder, ladderGrab } from './LibraryLadder'
+import { ladderShows, trayOrder } from '#/lib/libraryLadder'
 import type { PointerInput } from './cameraAim'
 import {
   DEFAULT_INSPECT,
@@ -45,9 +48,9 @@ import { SeriesDividers } from './SeriesDivider'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import type { InspectTarget } from './BookMesh'
 import { FLOOR_TILE_METRES, WALLPAPER_REPEAT_M, floorTexture, wallTexture, woodColour, woodTexture } from './textures'
-import { ROOM_LIGHTS, isNight, keyLightPosition, plantStage, roomLight, roomLightColours, seasonOf, shelfLightLevel } from '#/lib/roomExtras'
+import { ROOM_LIGHTS, isNight, keyLightPosition, roomLight, roomLightColours, seasonOf, shelfLightLevel } from '#/lib/roomExtras'
 import { ShelfLightStrips } from './ShelfLight'
-import { RoomExtras, plantSpot } from './RoomExtras'
+import { RoomExtras, lemonDecemberSpot, plantSpot } from './RoomExtras'
 import { DogInRoom, dogGrab } from './dog/DogInRoom'
 import { HolidaySuitcase } from './HolidaySuitcase'
 import { ReadingStack } from './ReadingStack'
@@ -58,9 +61,12 @@ import { currentBook, fireLit, framedFavourites, mugSpot, mugState, wreathShelfS
 import { windowView } from '#/lib/weather'
 import { christmasDays, christmasRoom, litCandles, openDoors, roomDecorations, windowSnow } from '#/lib/christmas'
 import { localDay } from '#/lib/library'
+import type { LemonStage } from '#/lib/lemonTree'
 import { justReadBook, neighbourTips } from '#/lib/shelfLife'
 import type { EarnedBookend } from '#/lib/shelfLife'
 import { Bookends, SlimCases } from './ShelfLife'
+import { ShelfTreasures } from './ShelfTreasures'
+import type { TreasurePlace } from '#/lib/shelfTreasures'
 import { ChristmasRoom, cabinetInFireplaceSpot } from './ChristmasRoom'
 import { CelebrationRoom } from './CelebrationRoom'
 import { useCelebrationSettings } from './useCelebrations'
@@ -84,6 +90,14 @@ export interface SceneDarts {
 
 export interface BookshelfSceneProps {
   books: Book[]
+  /**
+   * The digital look (Hanna, 2 Dec): on the Digital bookcase or a digital-only filter (digitalView),
+   * e-books stand as e-readers and audiobooks as CD cases; off, every book is a paper book.
+   * Left out: the digital look.
+   */
+  digital?: boolean
+  /** what the shelf is filtered to and which bookcase shows (any string that changes with them): on a computer a change scrolls to its first book's shelf (D-0134) */
+  viewKey?: string
   selectedId: string | null
   inspect: RefObject<InspectTarget>
   onSelect: (id: string | null) => void
@@ -116,8 +130,8 @@ export interface BookshelfSceneProps {
   shelfPet?: ShelfPetShows | null
   /** darts (T-0151): the darts look, and the wall board and trophy cabinet from the kick-off day */
   darts?: SceneDarts | null
-  /** the music corner (T-0156): when its note last floated up, and what a tap does */
-  music?: { note: number; onTap: () => void; reduce: boolean } | null
+  /** the lemon tree (D-0131): its stage and lemons, worked out from all her books, and what a tap does */
+  lemon?: { stage: LemonStage; lemons: number; onTap?: () => void } | null
   /** another page lies over the shelf: stop drawing it until it's shown again */
   paused?: boolean
   /** the browser dropped the 3D drawing (WebGL context lost), e.g. when a phone runs out of memory */
@@ -132,6 +146,8 @@ export interface BookshelfSceneProps {
   holdDrops?: boolean
   /** BOOKS B: the bookends she has earned (earnedBookends), mixed in with the animal ones */
   bookends?: EarnedBookend[]
+  /** her shelf treasures that stand on the shelf (shelfTreasures: the 12 newest), each after its book */
+  treasures?: readonly TreasurePlace[]
   /**
    * Whether the fire is lit, each time that changes: 'night' or 'cold' (a cold day, a weaker glow).
    * The page lays the fire's still amber glow over the room with it (T-0144 Design).
@@ -313,13 +329,16 @@ function Scene({
   floorControl,
   shelfPet = null,
   darts = null,
-  music = null,
+  lemon = null,
   lite = false,
   clock,
   weather = null,
   onFireGlow,
   bookends: earnedEnds,
+  treasures,
   holdDrops = false,
+  digital = true,
+  viewKey = '',
 }: BookshelfSceneProps & { lite?: boolean; clock: Date }) {
   const [hovered, setHoveredState] = useState<string | null>(null)
   // a mouse drag on the empty wall is moving the shelf (T-0025); books don't lift under it meanwhile
@@ -390,8 +409,6 @@ function Scene({
     )
   })
   const separators = useMemo(() => arrangementSeparators(ordered, arrangement), [arrangement, ordered])
-  // the case's width follows the screen, and widens on big screens so the books stay large (#39)
-  const fit = useMemo(() => fitShelf(ordered, aspect, separators), [ordered, aspect, separators])
   // on a darts day the darts corner takes the fireplace's place (Hanna, 29 November): the room is
   // drawn as if the fireplace were off, her setting stays as it is
   const dayRoom = !!darts?.room?.dayRoom
@@ -399,6 +416,18 @@ function Scene({
     const r = roomChoice ?? DEFAULT_ROOM
     return dayRoom && r.fireplace ? { ...r, fireplace: false } : r
   }, [roomChoice, dayRoom])
+  // in December the lemon tree stands left of her basket: the computer's view takes it in
+  const lemonLeft = !!room.plant && room.seasonal && christmasRoom(clock)
+  // the case's width: the phone's narrow case, or on a computer a fixed width where the spines read
+  // (25–30 books a shelf), with at least as many shelves as fill the view from the floor strip to
+  // the header; more books add shelves, never width (D-0134)
+  const fit = useMemo(() => {
+    const base = fitShelf(ordered, aspect, separators, digital, size.width)
+    if (portrait) return { ...base, digital }
+    const f = frameCase(base.innerWidth + SHELF.side * 2, 0, aspect, false, 1, topInset / Math.max(1, size.height), { stack: 0, widthPx: size.width, lemonLeft })
+    const minRows = rowsToFill({ floorY: f.floorY ?? 0, viewH: f.viewH, topShare: topShareFor(topInset / Math.max(1, size.height)), rowHeight: SHELF.rowHeight, board: SHELF.board, least: base.minRows })
+    return { ...base, minRows, digital }
+  }, [ordered, aspect, separators, digital, size.width, size.height, portrait, topInset, lemonLeft])
   // the decorations only (not the wood or Detailed books), so switching those moves nothing
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const decorKinds = useMemo(() => (shelfPet ? (['shelf-pet' as const, ...drawnDecor(room)]) : drawnDecor(room)), [room.decor, room.mug, shelfPet])
@@ -407,8 +436,9 @@ function Scene({
   const lifeDay = localDay(clock)
   const justRead = useMemo(() => justReadBook(books, lifeDay)?.id, [books, lifeDay])
   const earnedKey = (earnedEnds ?? []).join()
+  const treasureKey = (treasures ?? []).map((t) => `${t.kind}:${t.bookIds.join('+')}`).join()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const life = useMemo(() => ({ justRead, earned: earnedEnds ?? [] }), [justRead, earnedKey])
+  const life = useMemo(() => ({ justRead, earned: earnedEnds ?? [], treasures: treasures ?? [] }), [justRead, earnedKey, treasureKey])
   const layout = useMemo(() => computeLayout(ordered, fit, separators, decorKinds, life), [ordered, fit, separators, decorKinds, life])
   // taken out: its neighbours on the shelf tip slightly into the gap (BOOKS B)
   const tips = useMemo(() => {
@@ -450,8 +480,9 @@ function Scene({
   const detailed = room.detailedBooks
   // the cosy room extras (D-0045): the clock comes from BookshelfScene, shared with the evening glow
   const night = room.dayNight && isNight(clock)
-  const anyExtra = room.readingCorner || room.plant || room.seasonal || room.musicCorner
-  const stage = useMemo(() => plantStage(ordered, clock), [ordered, clock])
+  const anyExtra = room.readingCorner || room.plant || room.seasonal
+  // the lemon tree grows with the months her pile shrank (D-0131): a sprout until it is told otherwise
+  const tree = lemon ?? { stage: 'sprout' as const, lemons: 0 }
   // the shelf nudges (D-0106): worked out in one pure function, the scene only reads its answer
   const nudges = useMemo(
     () => shelfNudges(books, { readingGlow: room.readingGlow, seriesGaps: room.seriesGaps, readingSpot: room.readingSpot }),
@@ -459,7 +490,15 @@ function Scene({
   )
   // the stack's books, and the room the camera leaves above the crown while it shows (D-0106 §6)
   const stackDims = useMemo(() => nudges.stack.map((id) => layout.dims.get(id)).filter((d): d is BookDims => !!d), [nudges.stack, layout.dims])
-  const stackOffset = stackCameraOffset(room.readingSpot, stackDims)
+  // the rolling ladder (D-0134 §4): on a computer whose case is taller than the screen. Her
+  // Now-reading books then ride on its tray instead of lying on the crown, most recently read on top
+  // she can switch the ladder and its tray off together under 🎨 (Hanna, 2 December)
+  const ladderOn = room.ladder !== false && ladderShows(portrait, layout.rows, fit.minRows)
+  const trayIds = useMemo(() => (ladderOn ? trayOrder(books, nudges.stack) : []), [ladderOn, books, nudges.stack])
+  // the same switch takes her reading pile away too: no stack on top of the case (Hanna, 2 December)
+  const pileOff = room.ladder === false
+  const crownStack = ladderOn || pileOff ? [] : nudges.stack
+  const stackOffset = ladderOn || pileOff ? 0 : stackCameraOffset(room.readingSpot, stackDims)
   // the Now-reading stack draws each of its books with the shelf book's own materials
   const sharedMaterials = useMemo(() => new Map<string, THREE.Material[]>(), [])
   const season = useMemo(() => seasonOf(clock), [clock])
@@ -501,8 +540,10 @@ function Scene({
   const stableLayout = useRef<ShelfLayout>(layout)
   if (!drag) stableLayout.current = layout
   const caseLayout = drag ? stableLayout.current : layout
+  // on an upright phone in December the small lemon tree stands on top of the case: kept free there
+  const lemonTop = room.plant && xmas && portrait ? lemonDecemberSpot(caseLayout.caseWidth, caseLayout.caseHeight, true).at[0] : null
   // the Now-reading stack's edges on the crown: the mug and the Christmas pieces keep clear of it (T-0153)
-  const stackEdges = useMemo(() => (nudges.stack.length > 0 ? stackSpan(caseLayout.innerWidth, stackDims) : null), [nudges.stack.length, caseLayout.innerWidth, stackDims])
+  const stackEdges = useMemo(() => (crownStack.length > 0 ? stackSpan(caseLayout.innerWidth, stackDims) : null), [crownStack.length, caseLayout.innerWidth, stackDims])
   const mugAt = useMemo(() => (room.mug ? mugSpot(caseLayout, reading, stackEdges) : null), [room.mug, caseLayout, reading, stackEdges])
   // on an upright phone the Advent wreath lies on a shelf, clear of the books and the mug (Hanna, 29 November)
   const wreathShelf = useMemo(() => (portrait && candles !== null ? wreathShelfSpot(caseLayout, mugAt && mugAt.kind !== 'top' ? mugAt : null) : null), [portrait, candles, caseLayout, mugAt])
@@ -531,7 +572,7 @@ function Scene({
     // and the cosy room's (window or frame above the case), never their sum
     stackOffset: cameraLift(stackOffset, aboveCase),
     // on a computer the view also takes in her basket's corner and the floor in front of the case (Hanna, 30 Nov)
-    musicCorner: !!room.musicCorner,
+    lemonLeft: !!room.plant && xmas,
   })
   // the zoom as the input handlers see it, without re-adding them on every change
   const zoomRef = useRef(zoom)
@@ -547,11 +588,40 @@ function Scene({
     const dims = first && layout.dims.get(first.id)
     const s = scroll.current
     if (!slot || !dims) return
-    if (s.max > s.min) s.y = THREE.MathUtils.clamp(slot.y + dims.h / 2, s.min, s.max)
+    // a computer shows the book's whole shelf (D-0134); an upright phone its top, as before
+    if (s.max > s.min) {
+      s.y = portrait ? THREE.MathUtils.clamp(slot.y + dims.h / 2, s.min, s.max) : shelfScrollY(rowMiddleY(slot.row, layout.rows), s.min, s.max)
+      s.moved = true
+    }
     if (s.xMax > 0) s.x = THREE.MathUtils.clamp(slot.x, -s.xMax, s.xMax)
     // only when the search changes, not when the shelf moves under it
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [highlight])
+  // on a computer (D-0134): opening a book scrolls the view to its shelf, and a new filter or
+  // bookcase to the shelf of its first book; an upright phone keeps its own scroll
+  const toShelfOf = useCallback(
+    (id: string | undefined) => {
+      const slot = id ? layout.slots.get(id) : undefined
+      const s = scroll.current
+      if (portrait || !slot || !(s.max > s.min)) return
+      s.y = shelfScrollY(rowMiddleY(slot.row, layout.rows), s.min, s.max)
+      s.moved = true
+    },
+    [layout, portrait],
+  )
+  useEffect(() => {
+    if (selectedId) toShelfOf(selectedId)
+    // only when a book is opened, not when the shelf moves under it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId])
+  const firstView = useRef(viewKey)
+  useEffect(() => {
+    if (firstView.current === viewKey) return
+    firstView.current = viewKey
+    toShelfOf(ordered.find((b) => layout.slots.has(b.id))?.id)
+    // only when the filters or the bookcase change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewKey])
 
   // ---- moving along the zoomed-in shelf (T-0025) -----------------------------
   // `scroll.current.x` is the one source of the pan; the page hears when "can pan" or an end changes
@@ -585,7 +655,10 @@ function Scene({
     if (!floorControl) return
     floorControl.current = (to) => {
       const s = scroll.current
-      if (s.max > s.min) s.y = to === 'floor' ? s.min : s.max
+      if (s.max > s.min) {
+        s.y = to === 'floor' ? s.min : s.max
+        s.moved = true
+      }
     }
     return () => {
       floorControl.current = null
@@ -644,10 +717,10 @@ function Scene({
   const insertionOrder = useCallback(
     (id: string, x: number, y: number): Drop => {
       const others = books.filter((b) => b.id !== id)
-      const layout = computeLayout(others, { innerWidth: fit.innerWidth, minRows: caseLayout.rows }, undefined, decorKinds)
+      const layout = computeLayout(others, { innerWidth: fit.innerWidth, minRows: caseLayout.rows, digital }, undefined, decorKinds)
       return dropOrder(others, layout, id, x, y)
     },
-    [books, caseLayout.rows, fit.innerWidth, decorKinds],
+    [books, caseLayout.rows, fit.innerWidth, decorKinds, digital],
   )
 
   const onPointerDown = useCallback(
@@ -727,6 +800,7 @@ function Scene({
       const s = scroll.current
       if (s.y === null || s.max <= s.min) return
       s.y = THREE.MathUtils.clamp(s.y + px * s.worldPerPx, s.min, s.max)
+      if (px !== 0) s.moved = true
     }
     // zoomed in: move sideways along the shelf
     const panBy = (px: number) => {
@@ -766,13 +840,14 @@ function Scene({
     const mouseMove = (e: PointerEvent) => {
       if (!press || e.pointerId !== press.id) return
       // stroking her dog moves neither the room nor the page (T-0154)
-      if (dogGrab.active) return
+      if (dogGrab.active || ladderGrab.active) return
       if (!press.wall) {
         const decided = mousePress({
           moved: Math.hypot(e.clientX - press.x, e.clientY - press.y),
           pending: !!pending.current || !!dragRef.current,
           button: press.button,
-          canPan: panEdges(scroll.current.x, scroll.current.xMax).canPan,
+          // on a computer the wall drag also moves the view up and down a case taller than the screen (D-0134)
+          canPan: panEdges(scroll.current.x, scroll.current.xMax).canPan || (!portrait && scroll.current.max > scroll.current.min),
           bookOpen: false,
         })
         if (decided === 'undecided') return
@@ -812,7 +887,7 @@ function Scene({
     }
     const move = (e: PointerEvent) => {
       if (e.pointerType === 'mouse') return mouseMove(e)
-      if (dogGrab.active) return
+      if (dogGrab.active || ladderGrab.active) return
       if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (pinch && touches.size === 2) {
         zoomTo(pinch.zoom * (gap() / Math.max(1, pinch.dist)))
@@ -857,7 +932,7 @@ function Scene({
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
     }
-  }, [selectedId, gl, setHovered, setWallPanning])
+  }, [selectedId, gl, setHovered, setWallPanning, portrait])
 
   // ---- inspecting: drag anywhere to turn the book -------------------------
   useEffect(() => {
@@ -903,13 +978,13 @@ function Scene({
           room={room}
           caseWidth={caseLayout.caseWidth}
           night={night}
-          stage={stage}
           season={season}
           lite={lite}
           corner={!portrait}
           christmas={xmas}
-          music={music}
-          plantAt={plantSpot(caseLayout.caseWidth, { fireplace: !!room.fireplace, dartsCorner: !!darts?.room, dayRoom })}
+          tree={tree}
+          // in December the Christmas tree has its spot: the lemon tree moves aside and stays in view (Hanna, 2 Dec)
+          plantAt={xmas ? lemonDecemberSpot(caseLayout.caseWidth, caseLayout.caseHeight, portrait) : plantSpot(caseLayout.caseWidth, { fireplace: !!room.fireplace, dartsCorner: !!darts?.room, dayRoom })}
         />
       )}
       {(xmas || candles !== null) && (
@@ -928,6 +1003,7 @@ function Scene({
           dartsDay={dayRoom || cabinetAtFire}
           wreathShelf={wreathShelf}
           stack={stackEdges}
+          lemonTop={lemonTop}
         />
       )}
       {touches.length > 0 && (
@@ -941,6 +1017,7 @@ function Scene({
           dartsDay={dayRoom || cabinetAtFire}
           cabinetTop={cabinetTopAt}
           stack={stackEdges}
+          lemonTop={lemonTop}
           mugX={mugAt && mugAt.kind === 'top' ? mugAt.x : null}
           wreath={candles !== null}
           wreathShelf={!!wreathShelf}
@@ -996,13 +1073,14 @@ function Scene({
       </StillDecorations.Provider>
       <SeriesDividers items={layout.dividers} />
       {layout.bookends && <Bookends items={layout.bookends} />}
+      {layout.treasures && <ShelfTreasures items={layout.treasures} />}
       {layout.companions && layout.companions.length > 0 && <SlimCases items={layout.companions} books={byId} onOpen={selectedId || drag ? null : onSelect} />}
         <FairyLights width={caseLayout.innerWidth} top={caseLayout.caseHeight} night={night} />
       </StillDecorations.Provider>
 
-      {nudges.stack.length > 0 && (
+      {crownStack.length > 0 && (
         <ReadingStack
-          ids={nudges.stack}
+          ids={crownStack}
           dims={layout.dims}
           caseHeight={caseLayout.caseHeight}
           innerWidth={caseLayout.innerWidth}
@@ -1011,6 +1089,34 @@ function Scene({
           hovered={hovered}
           onHover={setHovered}
           onOpen={selectedId || drag ? null : onSelect}
+        />
+      )}
+      {/* the rolling ladder on the tall computer case (D-0134 §4), her Now-reading books on its tray */}
+      {ladderOn && (
+        <LibraryLadder
+          caseHeight={caseLayout.caseHeight}
+          innerWidth={caseLayout.innerWidth}
+          wood={woodColour(room.wood)}
+          scroll={scroll}
+          openX={selectedId ? (layout.slots.get(selectedId)?.x ?? null) : null}
+          zoomed={zoom > 1}
+          reduced={reducedMotion}
+          tray={
+            trayIds.length > 0 ? (
+              <ReadingStack
+                ids={trayIds}
+                base={{ x: 0, y: 0 }}
+                dims={layout.dims}
+                caseHeight={caseLayout.caseHeight}
+                innerWidth={caseLayout.innerWidth}
+                detailed={detailed}
+                shared={sharedMaterials}
+                hovered={hovered}
+                onHover={setHovered}
+                onOpen={selectedId || drag ? null : onSelect}
+              />
+            ) : undefined
+          }
         />
       )}
 
@@ -1031,6 +1137,8 @@ function Scene({
             sleep={sleepIds.has(book.id)}
             series={layout.series?.get(book.id)}
             shelfLight={shelfLightLevel(night)}
+            souvenirs={room.souvenirs}
+            digital={digital}
             dims={dims}
             slot={slot}
             selected={book.id === selectedId}
@@ -1076,6 +1184,8 @@ interface ScrollState {
   xMax: number
   /** width of the view at the bookcase, in world units (a ‹ › press moves 3/4 of it) */
   viewW: number
+  /** she (or a search, a filter, an opened book) moved the view: until then a computer stays at the floor strip (D-0134) */
+  moved?: boolean
 }
 
 const LONG_PRESS_MS = 350
@@ -1105,8 +1215,8 @@ function useCameraRig(
     flyingHome: Set<string>
     /** the Now-reading stack's room above the crown (D-0106 §6): 0 whenever the stack doesn't show */
     stackOffset: number
-    /** the music corner stands left of her basket: the computer's view takes it in */
-    musicCorner?: boolean
+    /** in December the lemon tree stands left of her basket: the computer's view takes it in */
+    lemonLeft?: boolean
   },
 ) {
   const camera = useThree((s) => s.camera)
@@ -1130,10 +1240,10 @@ function useCameraRig(
   const aspect = size.width / Math.max(1, size.height)
   // how much of the view the header takes; on a phone the scrolling case uses topGap instead
   const headerShare = opts.portrait ? 0 : opts.topInset / Math.max(1, size.height)
-  // on a computer the room round the case is in view too: her basket and the music corner on the
+  // on a computer the room round the case is in view too: her basket (and in December the lemon tree) on the
   // left, the bowl, toys and suitcase on the floor, with the Now-reading stack's lift (Hanna, 30 Nov)
-  const roomView = opts.portrait ? undefined : { stack: opts.stackOffset, widthPx: size.width, musicCorner: !!opts.musicCorner }
-  const { toCase, viewH, xMax, fitsH, x: roomX } = frameCase(caseWidth, caseHeight, aspect, opts.portrait, opts.zoom, headerShare, roomView)
+  const roomView = opts.portrait ? undefined : { stack: opts.stackOffset, widthPx: size.width, lemonLeft: !!opts.lemonLeft }
+  const { toCase, viewH, xMax, fitsH, x: roomX, scroll: tallRange } = frameCase(caseWidth, caseHeight, aspect, opts.portrait, opts.zoom, headerShare, roomView)
   // the camera at her zoom; while a book is out it may step back from here (T-0026)
   const zoomZ = cameraZ(toCase)
   base.z = zoomZ
@@ -1158,7 +1268,12 @@ function useCameraRig(
   const oldMax = s.max
   const oldOffset = lastStackOffset.current
   lastStackOffset.current = stackOffset
-  if (fitsH) {
+  if (tallRange) {
+    // a computer (D-0134): from the floor strip, every floor piece in view, up to the case's top
+    // under the header (raised by the Now-reading stack); one height when it all fits
+    s.min = tallRange.min
+    s.max = tallRange.max
+  } else if (fitsH) {
     // everything fits: the case sits with the header's own margin above it, so the bar above
     // the shelf (T-0051) never covers the top shelf. With a short header this is the 14% the
     // room has always had, and the case lands where it always did.
@@ -1178,6 +1293,10 @@ function useCameraRig(
   // the book at (T-0044, F8): the landscape in between could have left `s.y` at the middle
   s.y = scrollYOnTurn({ currentY: s.y, wasPortrait: lastPortrait.current, portrait: opts.portrait, open: !!opts.open, top: s.max })
   lastPortrait.current = opts.portrait
+  // the first view: an upright phone at the top shelf; a computer at the bottom shelves, with her
+  // basket and the room on the floor in view (D-0134), kept there while the shelf loads and grows
+  // until she moves the view herself
+  if (tallRange && !s.moved) s.y = s.min
   s.y = s.y === null ? s.max : THREE.MathUtils.clamp(s.y, s.min, s.max)
   base.set(s.x + roomX, s.y, base.z)
 
@@ -1190,6 +1309,7 @@ function useCameraRig(
       const edge = state.pointer.y
       const speed = edge > 0.7 ? (edge - 0.7) / 0.3 : edge < -0.7 ? (edge + 0.7) / 0.3 : 0
       sc.y = THREE.MathUtils.clamp(sc.y + speed * 1.2 * d, sc.min, sc.max)
+      if (speed !== 0) sc.moved = true
     }
     // zoomed in, dragging a book near the left or right edge pans, so it can go anywhere (T-0025)
     if (opts.dragging && panEdges(sc.x, sc.xMax).canPan) {
@@ -1306,7 +1426,8 @@ function Lights({
         <>
           {/* the reading lamp: warm, from the top left, without shadows of its own */}
           <pointLight
-            position={[-caseWidth / 2 - 0.25, caseHeight + 0.35, 1.1]}
+            // never higher than over a five-shelf case: the tall computer case (D-0134) keeps its lower shelves lit
+            position={[-caseWidth / 2 - 0.25, Math.min(caseHeight, 2.25) + 0.35, 1.1]}
             intensity={2.2 * key}
             distance={5}
             decay={1.6}

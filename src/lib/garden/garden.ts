@@ -41,6 +41,8 @@ import type { GardenPath } from './path'
 import { comboDays, yearMusic } from './music'
 import type { YearMusic } from './music'
 import { readingDays } from '../keptDays'
+import { yearCorner } from './corner'
+import type { YearCorner } from './corner'
 
 /**
  * The reading garden, worked out from her shelf and her reading log (T-0060,
@@ -100,6 +102,8 @@ export interface YearGarden {
   path?: GardenPath
   /** golden notes, the bandstand and the orchestra (T-0156, D-0126, D-0127); none without a bandstand or musician */
   music?: YearMusic
+  /** the reading tree, the series pond and the reading bench (Garden part 1); none for "Earlier" */
+  corner?: YearCorner
 }
 
 export interface NextUnlock {
@@ -308,6 +312,8 @@ export function deriveGarden(books: readonly Book[], log: readonly ChoiceEvent[]
     if (y.year === EARLIER_YEAR) continue
     const music = yearMusic(books, y.year, opts.practice ?? new Set(), combo, today)
     if (music.bandstand !== null || music.musicians.length > 0 || music.practiceDays > 0) y.music = music
+    // the reading corner (Garden part 1): every reading year keeps its own tree; worked out, never saved
+    y.corner = yearCorner(books, y.year, season, today)
   }
   // newest year first, "Earlier" last
   years.sort((a, b) => (a.year === EARLIER_YEAR ? 1 : b.year === EARLIER_YEAR ? -1 : b.year - a.year))

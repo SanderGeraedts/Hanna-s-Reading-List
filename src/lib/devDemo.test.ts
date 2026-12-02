@@ -11,10 +11,24 @@ const TODAY = '2026-11-29'
 const books = demoShelf(TODAY)
 const inYear = (d: string) => d.startsWith('2026')
 
+describe('the demo shows the Someday shelf (D-0133)', () => {
+  it('has a Storytel save asking "Still want it?", books on the pile and on Someday, and a mini tournament after today’s finish', async () => {
+    const { isSomeday, onThePile, stillWantIt } = await import('./someday')
+    const { miniTournamentDue } = await import('./miniTournament')
+    const today = '2026-12-10'
+    const shelf = demoShelf(today).filter((b) => !b.wish)
+    expect(stillWantIt(shelf, today).map((b) => b.title)).toEqual(['The Saltwater Letters'])
+    expect(shelf.filter(isSomeday).length).toBeGreaterThanOrEqual(4)
+    expect(shelf.filter(onThePile).map((b) => b.title)).toEqual(expect.arrayContaining(['The Velvet Harbour', 'Paper Stars']))
+    expect(miniTournamentDue(shelf, null, today)?.book.title).toBe('Dragon Saga 1')
+  })
+})
+
 describe('the demo shelf', () => {
   it('has 60 to 80 books, about 40 finished this year, a few re-reads, wishes, a lent and a Storytel-only book', () => {
     expect(books.length).toBeGreaterThanOrEqual(60)
-    expect(books.length).toBeLessThanOrEqual(80)
+    // 80 more since 2 December (Hanna: a fuller bookcase to test with)
+    expect(books.length).toBeLessThanOrEqual(170)
     expect(new Set(books.map((b) => b.id)).size).toBe(books.length)
     const finishes = books.flatMap((b) => (b.finished ?? []).filter(inYear))
     expect(finishes.length).toBeGreaterThanOrEqual(35)
@@ -76,11 +90,11 @@ describe('the demo loader', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  it('in dev it writes only the signed-out shelf and the local creatures, and reloads without demo', async () => {
+  it('in dev it writes only the signed-out shelf, the local creatures and a demo dog, and reloads without demo', async () => {
     const storage = { setItem: vi.fn() }
     const reload = vi.fn()
     expect(await loadDemoIfAsked({ dev: true, search: '?demo=1&view=garden', storage, today: TODAY, reload })).toBe(true)
-    expect(new Set(storage.setItem.mock.calls.map((c) => c[0]))).toEqual(new Set([SIGNED_OUT_SHELF_KEY, 'hannas-reading-list:creatures:local']))
+    expect(new Set(storage.setItem.mock.calls.map((c) => c[0]))).toEqual(new Set([SIGNED_OUT_SHELF_KEY, 'hannas-reading-list:creatures:local', 'hannas-reading-list:own-challenges:local', 'hannas-reading-list:own-challenges:local:extras']))
     expect(reload).toHaveBeenCalledWith('?view=garden')
   })
 })

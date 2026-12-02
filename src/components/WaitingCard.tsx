@@ -12,6 +12,7 @@ import { eggReason, eggsWaitingLine, speciesWord } from '#/lib/creatures/words'
 import { deviceKeepsBooks, troubleLine } from '#/lib/trouble'
 import type { TroubleKind } from '#/lib/trouble'
 import { StarRating } from './StarRating'
+import { ReactionStickers } from './ReactionStickers'
 import { NextOfferView } from './NextOffer'
 import type { NextOffer } from '#/lib/nextInSeries'
 import { Cover } from './common'
@@ -51,6 +52,8 @@ interface Props {
   celebrationBatch?: { emoji: string; line: string; onDismiss: () => void }
   /** once a week: the want-to-read book that has waited longest (T-0014), until Not now */
   dustOff?: { book: Book; waited: string; onDismiss: () => void }
+  /** new personal records (1 Dec 2026): a gold line until she says Nice */
+  newRecord?: { lines: string[]; onNice: () => void }
   /** the welcome egg, until she hatches it (T-0029): Hatch goes to the Creatures tab */
   creatureEgg?: { onHatch: () => void }
   /** milestone eggs waiting, oldest first (T-0030): one line, Hatch hatches the oldest in the Creatures tab */
@@ -82,6 +85,10 @@ interface Props {
   treats?: TreatLine[]
   /** Monday ticks (T-0152): "Darts this week?" in a week her darts calendar leaves empty, until she answers */
   dartsWeek?: React.ReactNode
+  /** Year awards (2 December 2026): "Award night is open!" from 20 December to 31 January */
+  awardNight?: React.ReactNode
+  /** Year awards: the optional "Nominate for an award?" step under a finished book's rating */
+  nominate?: (book: Book) => React.ReactNode
   /**
    * Skip days (30 November 2026): a missed day she can repair with a skip day, on the 3 days
    * after it. "Repair Tuesday? 🛡️ · 3 left". No guilt: Not now hides it, and it goes by itself.
@@ -89,6 +96,8 @@ interface Props {
   repair?: { line: string; note: string; onRepair: () => void; onNotNow: () => void }
   /** Holiday mode (30 November 2026): while it is on, her goal and her holiday reads */
   holiday?: { line: string; note: string; reads: Book[] }
+  /** the Someday shelf (D-0133): "Still want it?" and the mini tournament after a finish */
+  someday?: React.ReactNode
 }
 
 export interface TreatLine {
@@ -123,6 +132,7 @@ export function WaitingCard({
   christmasBatch,
   celebrationBatch,
   dustOff,
+  newRecord,
   creatureEgg,
   creatureEggs,
   seriesEgg,
@@ -133,8 +143,11 @@ export function WaitingCard({
   trouble,
   treats = [],
   dartsWeek,
+  awardNight,
+  nominate,
   repair,
   holiday,
+  someday,
 }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
   const rateList = useRef<HTMLUListElement>(null)
@@ -168,6 +181,7 @@ export function WaitingCard({
         !christmasBatch &&
         !celebrationBatch &&
         !dustOff &&
+        !newRecord &&
         !creatureEgg &&
         !creatureEggs &&
         !seriesEgg &&
@@ -176,10 +190,33 @@ export function WaitingCard({
         !trouble &&
         treats.length === 0 &&
         !dartsWeek &&
+        !awardNight &&
         !repair &&
         !holiday &&
+        !someday &&
         !wishDone && <p className="muted small-text">Nothing waiting.</p>}
       {dartsWeek}
+      {awardNight}
+      {someday}
+      {newRecord && (
+        <ul className="waiting-list new-record">
+          <li>
+            <span className="new-record-medal" aria-hidden>
+              🏅
+            </span>
+            <div className="waiting-info">
+              {newRecord.lines.map((l) => (
+                <p key={l} className="waiting-title">
+                  <strong>New record:</strong> {l}
+                </p>
+              ))}
+            </div>
+            <button type="button" className="btn small" onClick={newRecord.onNice}>
+              Nice!
+            </button>
+          </li>
+        </ul>
+      )}
       {repair && (
         <ul className="waiting-list">
           <li className="repair-row">
@@ -625,6 +662,8 @@ export function WaitingCard({
                     </button>
                     <span className="muted small-text">{spiceText(b.spice)}</span>
                   </div>
+                  <ReactionStickers book={b} onUpdate={(patch) => onUpdate(b.id, patch)} />
+                  {nominate?.(b)}
                   <div className="chips">
                     <button type="button" className="btn small" onClick={() => answer(b)}>
                       {again && (b.rating || b.spice !== undefined) ? 'Still the same' : 'Done'}

@@ -26,14 +26,33 @@ const shelf = [
 function bar(view: ShelfView = START_VIEW, books: Book[] = shelf, empty = false) {
   const onView = vi.fn()
   render(<ShelfBar view={view} options={filterOptions(books)} onView={onView} empty={empty} />)
+  // the filters fold behind one button (Hanna, 1 Dec): open them, as she would
+  const toggle = screen.queryByRole('button', { name: /Filters/ })
+  if (toggle) fireEvent.click(toggle)
   return onView
 }
 
+describe('the filters behind one button (Hanna, 1 Dec: a bigger bookcase)', () => {
+  it('starts folded, opens and closes, and counts the filters that are on', () => {
+    render(<ShelfBar view={{ ...START_VIEW, filters: { ...START_VIEW.filters, rating: 4, language: 'en' } }} options={filterOptions(shelf)} onView={vi.fn()} empty={false} />)
+    const toggle = screen.getByRole('button', { name: /Filters · 2/ })
+    expect(screen.queryByLabelText('Rating')).toBeNull()
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByLabelText('Rating')).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByLabelText('Rating')).toBeNull()
+    fireEvent.click(toggle)
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByLabelText('Rating')).toBeNull()
+  })
+})
+
 describe('the bar above the shelf (T-0051, D-0046)', () => {
-  it('shows the five bookcases with All chosen', () => {
+  it('shows the six bookcases with All chosen', () => {
     bar()
     const group = screen.getByRole('group', { name: 'Bookcase' })
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['All', 'Read', 'To read', 'Digital', 'Wishlist'])
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['All', 'Read', 'To read', 'Someday', 'Digital', 'Wishlist'])
     expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: 'Read' }).getAttribute('aria-pressed')).toBe('false')
   })

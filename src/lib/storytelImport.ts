@@ -3,6 +3,7 @@ import type { SearchResult } from '#/server/openLibrary'
 import type { StorytelBook } from '#/server/storytel'
 import type { Book, NewBook, ReadingStatus } from './library'
 import { formatsOf, localDay, statusPatch, withFormats } from './library'
+import { storytelSavePatch } from './someday'
 import { progressPatch } from './readingLog'
 import { analyzeCover, colorFromString, coverUrlForId, remoteCoverUrl, spineFromCover } from './cover'
 import { genresFromSubjects } from './genres'
@@ -208,7 +209,8 @@ export async function importStorytelBooks(
   const worker = async () => {
     for (let item = queue.shift(); item; item = queue.shift()) {
       try {
-        cb.addBook(await toNewBook(item))
+        // a new Storytel save she wants to read starts on Someday, and is asked about after 2 weeks (D-0133)
+        cb.addBook({ ...(await toNewBook(item)), ...(item.status === 'want' && storytelSavePatch(today)) })
         summary.added++
       } catch {
         cb.addBook({
@@ -220,6 +222,7 @@ export async function importStorytelBooks(
           language: item.language ?? guessLanguage(item.title),
           color: colorFromString(item.title),
           ...(item.releaseDate && item.releaseDate > today && { releaseDate: item.releaseDate }),
+          ...(item.status === 'want' && storytelSavePatch(today)),
         })
         summary.added++
       }

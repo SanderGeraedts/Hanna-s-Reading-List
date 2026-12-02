@@ -11,10 +11,35 @@ import type { Instrument } from '#/lib/music/instruments'
  */
 
 const BOW_TIE = '#3a3350'
-const WOOD = '#a8693a'
-const DARK_WOOD = '#3b2a20'
-const BRASS = '#d9b24a'
-const SILVER = '#d6d9de'
+
+// richer instrument colours, each drawn with a deep ink outline so it stands out against the
+// pastel musician holding it (Hanna, 2 December: "the flute is hardly visible")
+const INK = '#2a1a12'
+const WOOD = '#9a5528'
+const DARK_WOOD = '#2f221a'
+const OBOE_WOOD = '#5a3b28'
+const BASSOON_WOOD = '#7a3b2a'
+const BRASS = '#e2a923'
+const SILVER = '#c3cad3'
+const SILVER_EDGE = '#3f4752'
+const KEY = '#e9edf2'
+const STRING = '#f3e2b3'
+const COPPER = '#c0702f'
+/** the outline: this much wider than the line it edges, in a musician's units (about 1.5 px) */
+const EDGE = 0.07
+
+/** A rod of an instrument (a flute, a clarinet, a bow): its colour over a darker outline. */
+function Rod({ d, colour, w, edge = INK, cap = 'round' }: { d: string; colour: string; w: number; edge?: string; cap?: 'round' | 'butt' }) {
+  return (
+    <g fill="none" strokeLinecap={cap} strokeLinejoin="round">
+      <path d={d} stroke={edge} strokeWidth={w + EDGE} />
+      <path d={d} stroke={colour} strokeWidth={w} />
+    </g>
+  )
+}
+
+/** The outline for a filled part. */
+const edged = { stroke: INK, strokeWidth: EDGE / 2, strokeLinejoin: 'round' as const }
 
 /** The instrument held in front, drawn flat, in a musician's own units (1 = its height). */
 export function InstrumentShape({ instrument }: { instrument: Instrument }) {
@@ -22,67 +47,105 @@ export function InstrumentShape({ instrument }: { instrument: Instrument }) {
     case 'harp':
       return (
         <g>
-          <path d="M0.42 0.42 L0.42 -0.4 Q0.62 -0.3 0.66 0.42 Z" fill="none" stroke={WOOD} strokeWidth={0.07} strokeLinejoin="round" />
-          <path d="M0.48 -0.25V0.4M0.54 -0.2V0.4M0.6 -0.05V0.4" stroke="#f7efe0" strokeWidth={0.02} />
+          <path d="M0.48 -0.25V0.4M0.54 -0.2V0.4M0.6 -0.05V0.4" stroke={STRING} strokeWidth={0.025} />
+          <Rod d="M0.42 0.42 L0.42 -0.4 Q0.62 -0.3 0.66 0.42 Z" colour={WOOD} w={0.08} />
         </g>
       )
     case 'violin':
-      return <ellipse cx={0.28} cy={-0.1} rx={0.09} ry={0.14} fill={WOOD} transform="rotate(-35 0.28 -0.1)" />
+      return (
+        <g>
+          <g transform="rotate(-35 0.28 -0.1)">
+            <Rod d="M0.28 -0.22 V-0.42" colour={DARK_WOOD} w={0.045} />
+            <ellipse cx={0.28} cy={-0.08} rx={0.11} ry={0.16} fill={WOOD} {...edged} />
+            <path d="M0.24 -0.12 v0.08 M0.32 -0.12 v0.08" stroke={INK} strokeWidth={0.018} strokeLinecap="round" />
+          </g>
+          {/* the bow, across the strings */}
+          <Rod d="M0.02 -0.3 L0.56 0.06" colour={STRING} w={0.035} />
+        </g>
+      )
     case 'cello':
       return (
         <g>
-          <ellipse cx={0.3} cy={0.12} rx={0.14} ry={0.22} fill={WOOD} />
-          <path d="M0.3 -0.1V-0.4" stroke={DARK_WOOD} strokeWidth={0.04} />
+          <Rod d="M0.3 -0.1V-0.42" colour={DARK_WOOD} w={0.05} />
+          <ellipse cx={0.3} cy={0.12} rx={0.15} ry={0.23} fill={WOOD} {...edged} />
+          <path d="M0.25 0.06 v0.1 M0.35 0.06 v0.1" stroke={INK} strokeWidth={0.02} strokeLinecap="round" />
         </g>
       )
     case 'doubleBass':
       return (
         <g>
-          <ellipse cx={0.36} cy={0.08} rx={0.17} ry={0.3} fill={WOOD} />
-          <path d="M0.36 -0.2V-0.62" stroke={DARK_WOOD} strokeWidth={0.05} />
+          <Rod d="M0.36 -0.2V-0.62" colour={DARK_WOOD} w={0.06} />
+          <ellipse cx={0.36} cy={0.08} rx={0.18} ry={0.31} fill={WOOD} {...edged} />
+          <path d="M0.3 0.02 v0.12 M0.42 0.02 v0.12" stroke={INK} strokeWidth={0.022} strokeLinecap="round" />
         </g>
       )
     case 'flute':
-      return <path d="M-0.35 -0.08 L0.45 -0.2" stroke={SILVER} strokeWidth={0.05} strokeLinecap="round" />
-    case 'clarinet':
-    case 'oboe':
+      // thicker, silver with a dark edge and keys, held below the eyes so the face stays clear
       return (
         <g>
-          <path d="M0 -0.05 L0.08 0.42" stroke={DARK_WOOD} strokeWidth={instrument === 'oboe' ? 0.045 : 0.06} strokeLinecap="round" />
-          <path d="M0.04 0.4 L0.12 0.4 L0.08 0.47 Z" fill={DARK_WOOD} transform={instrument === 'oboe' ? 'scale(0.9)' : undefined} />
+          <Rod d="M-0.44 0.06 L0.52 -0.08" colour={SILVER} w={0.08} edge={SILVER_EDGE} />
+          {[-0.2, -0.04, 0.12, 0.28, 0.42].map((x) => (
+            <circle key={x} cx={x} cy={0.06 - ((x + 0.44) / 0.96) * 0.14} r={0.022} fill={KEY} stroke={SILVER_EDGE} strokeWidth={0.015} />
+          ))}
         </g>
       )
+    case 'clarinet':
+    case 'oboe': {
+      const oboe = instrument === 'oboe'
+      const wood = oboe ? OBOE_WOOD : DARK_WOOD
+      return (
+        <g>
+          <Rod d="M0 -0.08 L0.08 0.4" colour={wood} w={oboe ? 0.07 : 0.085} />
+          {/* silver keys */}
+          {[0.04, 0.14, 0.24].map((y) => (
+            <circle key={y} cx={(y + 0.08) / 6} cy={y} r={0.02} fill={KEY} stroke={SILVER_EDGE} strokeWidth={0.012} />
+          ))}
+          {/* the bell */}
+          <path d={oboe ? 'M0.04 0.38 L0.13 0.38 L0.09 0.47 Z' : 'M0.01 0.38 L0.16 0.38 L0.12 0.5 L0.05 0.5 Z'} fill={wood} {...edged} />
+        </g>
+      )
+    }
     case 'bassoon':
-      return <path d="M-0.18 0.4 L0.3 -0.5" stroke={DARK_WOOD} strokeWidth={0.08} strokeLinecap="round" />
+      return <Rod d="M-0.18 0.4 L0.3 -0.5" colour={BASSOON_WOOD} w={0.1} />
     case 'trumpet':
       return (
         <g>
-          <path d="M0.05 -0.05 L0.45 -0.12" stroke={BRASS} strokeWidth={0.05} />
-          <path d="M0.42 -0.2 L0.55 -0.12 L0.42 -0.04 Z" fill={BRASS} />
+          <Rod d="M0.05 -0.05 L0.45 -0.12" colour={BRASS} w={0.06} />
+          <path d="M0.42 -0.22 L0.58 -0.12 L0.42 -0.02 Z" fill={BRASS} {...edged} />
+          {[0.18, 0.25, 0.32].map((x) => (
+            <rect key={x} x={x - 0.018} y={-0.17} width={0.036} height={0.06} rx={0.01} fill={BRASS} {...edged} />
+          ))}
         </g>
       )
     case 'frenchHorn':
-      return <circle cx={0.34} cy={0.05} r={0.15} fill="none" stroke={BRASS} strokeWidth={0.06} />
+      return (
+        <g>
+          <circle cx={0.34} cy={0.05} r={0.15} fill="none" stroke={INK} strokeWidth={0.07 + EDGE} />
+          <circle cx={0.34} cy={0.05} r={0.15} fill="none" stroke={BRASS} strokeWidth={0.07} />
+          <path d="M0.42 0.16 L0.56 0.3 L0.44 0.32 Z" fill={BRASS} {...edged} />
+        </g>
+      )
     case 'tuba':
       return (
         <g>
-          <ellipse cx={0} cy={0.2} rx={0.18} ry={0.22} fill="none" stroke={BRASS} strokeWidth={0.07} />
-          <path d="M-0.12 -0.15 L0.12 -0.15 L0.06 0.0 L-0.06 0.0 Z" fill={BRASS} />
+          <ellipse cx={0} cy={0.2} rx={0.18} ry={0.22} fill="none" stroke={INK} strokeWidth={0.08 + EDGE} />
+          <ellipse cx={0} cy={0.2} rx={0.18} ry={0.22} fill="none" stroke={BRASS} strokeWidth={0.08} />
+          <path d="M-0.13 -0.16 L0.13 -0.16 L0.06 0.0 L-0.06 0.0 Z" fill={BRASS} {...edged} />
         </g>
       )
     case 'glockenspiel':
       return (
         <g>
-          {['#f2b8c6', '#f6e3a1', '#a8dcc4', '#a9cdea', '#b9a3d8'].map((c, i) => (
-            <rect key={c} x={-0.3 + i * 0.12} y={0.22 - i * 0.015} width={0.1} height={0.18 - i * 0.02} rx={0.02} fill={c} />
+          {['#e88aa4', '#efc94c', '#5fbf94', '#5fa4dc', '#9a7ad0'].map((c, i) => (
+            <rect key={c} x={-0.3 + i * 0.12} y={0.22 - i * 0.015} width={0.1} height={0.18 - i * 0.02} rx={0.02} fill={c} {...edged} />
           ))}
         </g>
       )
     case 'timpani':
       return (
         <g>
-          <ellipse cx={0} cy={0.32} rx={0.3} ry={0.14} fill="#c07a45" />
-          <ellipse cx={0} cy={0.26} rx={0.3} ry={0.1} fill="#f7efe0" />
+          <ellipse cx={0} cy={0.32} rx={0.3} ry={0.14} fill={COPPER} {...edged} />
+          <ellipse cx={0} cy={0.26} rx={0.3} ry={0.1} fill="#f7efe0" {...edged} />
         </g>
       )
   }

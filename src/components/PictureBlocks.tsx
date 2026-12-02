@@ -9,6 +9,8 @@ import type { StatsYear } from '#/lib/yearCompare'
 import { CompareNote } from './CompareNote'
 import { monthName } from './common'
 import { byBooks, worldMap } from '#/lib/places'
+import { localDay } from '#/lib/library'
+import { countLine, mapCount, pilePins, worldChallenge } from '#/lib/worldChallenge'
 import { coverAtSize } from '#/lib/cover'
 import { LAT_TOP, polygonsToPath } from '#/lib/worldPath'
 import { MAP_ZOOM_MAX, MAP_ZOOM_STEP, between, panView, wholeMap, zoomAround, zoomOf } from '#/lib/mapZoom'
@@ -187,7 +189,7 @@ export interface CountryShape {
   x: number
   y: number
   /** its largest piece (its main landmass) and that piece's size in map units: decides its tap zone */
-  main: { d: string; w: number; h: number }
+  main: { d: string; w: number; h: number; cx?: number; cy?: number }
 }
 
 /** One cover tile on the map, in map units (2:3, a book's shape; T-0018). */
@@ -304,7 +306,18 @@ export function loadWorld(): Promise<CountryShape[]> {
           mx2 = Math.max(mx2, lon + 180)
           my2 = Math.max(my2, LAT_TOP - lat)
         }
-        return { name: f.properties.name, d: polygonsToPath(polys), x, y, main: { d: polygonsToPath([main]), w: mx2 - mx, h: my2 - my } }
+        // the middle of its main landmass, where a pile pin goes; one across the date line is unwrapped first
+        const wide = mx2 - mx > 180
+        let sx = 0
+        let sy = 0
+        for (const [lon, lat] of main[0]) {
+          sx += wide && lon < 0 ? lon + 360 : lon
+          sy += lat
+        }
+        const n = Math.max(1, main[0].length)
+        const cx = (((sx / n + 180) % 360) + 360) % 360
+        const cy = LAT_TOP - sy / n
+        return { name: f.properties.name, d: polygonsToPath(polys), x, y, main: { d: polygonsToPath([main]), w: mx2 - mx, h: my2 - my, cx, cy } }
       })
   })
   return worldShapes
@@ -377,6 +390,13 @@ export function BooksWorldMapCard({ books, onShowBook }: { books: Book[]; onShow
   const lit = useMemo(() => byBooks(map.countries), [map])
   const top = lit.slice(0, 6)
   const lands = useMemo(() => byBooks(map.imaginary), [map])
+  // the world challenge lives on the map (Hanna, 29 November 2026): the count line, this year's
+  // countries outlined in pastel, and pins for the books on her pile
+  const count = useMemo(() => mapCount(books), [books])
+  const tripYear = Number(localDay().slice(0, 4))
+  const trip = useMemo(() => worldChallenge(books, tripYear), [books, tripYear])
+  const tripSet = useMemo(() => new Set(trip.countries.map((c) => c.country)), [trip])
+  const pins = useMemo(() => pilePins(books), [books])
   const uid = 'world' + useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const cardId = `${uid}-card`
   // covers that failed to load: Chrome draws a broken-image sign for them, so they're left out and the spine colour shows
@@ -748,6 +768,22 @@ export function BooksWorldMapCard({ books, onShowBook }: { books: Book[]; onShow
           Where your books are set
         </h2>
       </div>
+      {count.countries > 0 && (
+        <p className="world-count">
+          <strong>{countLine(count)}</strong>
+          {count.nextBadge && <span className="muted small-text">{` · ${count.nextBadge - count.countries} more to the next badge`}</span>}
+        </p>
+      )}
+      <p className="small-text world-trip">
+        <span className="world-trip-swatch" aria-hidden />
+        {`Around the world ${tripYear}: ${trip.done} of ${trip.goal} countries${trip.complete ? ' · Done! 🎉' : ''}`}
+      </p>
+      {pins.size > 0 && (
+        <p className="muted small-text world-next">
+          <span aria-hidden>📍 </span>
+          {`Next trips from your pile: ${[...pins.keys()].sort((a, b) => a.localeCompare(b)).join(', ')}`}
+        </p>
+      )}
       {failed ? (
         <p className="muted small-text">The map couldn't be loaded right now.</p>
       ) : !shapes ? (
@@ -801,6 +837,25 @@ export function BooksWorldMapCard({ books, onShowBook }: { books: Book[]; onShow
                     <path d={s.d} className="world-outline" />
                   </Fragment>
                 ))}
+              </g>
+              {/* this year's countries light up in pastel: the world challenge, on the map */}
+              <g className="world-year-glow" aria-hidden>
+                {litShapes
+                  .filter((s) => tripSet.has(s.name))
+                  .map((s) => (
+                    <path key={s.name} d={s.d} className="world-year" />
+                  ))}
+              </g>
+              {/* small pins where the books on her pile are set: her next trips */}
+              <g className="world-pins" aria-hidden>
+                {(shapes ?? [])
+                  .filter((s) => pins.has(s.name) && s.main.cx !== undefined && s.main.cy !== undefined)
+                  .map((s) => (
+                    <g key={s.name} transform={`translate(${s.main.cx!.toFixed(1)} ${s.main.cy!.toFixed(1)}) scale(${(view.w / MAP_W).toFixed(3)})`}>
+                      <path className="world-pin" d="M0,0 L-1.6,-3.4 A2.2,2.2 0 1 1 1.6,-3.4 Z" />
+                      <circle className="world-pin-dot" cx="0" cy="-4.9" r="0.8" />
+                    </g>
+                  ))}
               </g>
               {/* tap zones: tiny lit countries reach 22 px beyond their edge on screen */}
               <g className="world-zones" aria-hidden>

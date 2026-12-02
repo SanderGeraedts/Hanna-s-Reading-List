@@ -11,7 +11,7 @@ import { addDaysIso } from './ical'
 /** The match programme on a darts day (Hanna, 29 November). Made-up books only. */
 
 const book = (id: string, over: Partial<Book> = {}): Book =>
-  ({ id, title: `Book ${id}`, authors: ['A'], status: 'want', addedAt: Date.parse('2026-01-01T12:00:00Z'), color: '#888888', ...over }) as Book
+  ({ id, title: `Book ${id}`, authors: ['A'], status: 'want', addedAt: Date.parse('2026-01-01T12:00:00Z'), pileFrom: '2026-12-01', color: '#888888', ...over }) as Book
 const log = (from: string, n: number, per: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [addDaysIso(from, i), per]))
 
 describe('the walk-on book', () => {

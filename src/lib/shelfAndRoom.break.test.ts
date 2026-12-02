@@ -5,7 +5,7 @@ import { NO_GENRE } from './genreFilter'
 import { SHELF, computeLayout, footprint, rowFloorY, stackRoom } from './shelfLayout'
 import { arrangementSeparators } from './separators'
 import { poseOf, posePatch } from './pose'
-import { finishesInYear, isNight, plantStage, seasonOf } from './roomExtras'
+import { finishesInYear, isNight, seasonOf } from './roomExtras'
 import { DEFAULT_ROOM, cleanRoom, shownDecor } from './room'
 
 /**
@@ -19,7 +19,7 @@ const book = (over: Partial<Book> = {}): Book => ({
   authors: ['A. Author'],
   color: '#334455',
   status: 'want',
-  addedAt: 1,
+  addedAt: 1, pileFrom: '2026-12-01',
   ...over,
 })
 
@@ -269,20 +269,7 @@ describe('the clock across the hours that matter', () => {
   })
 })
 
-describe('the plant with nothing, and across a new year', () => {
-  const finished = (day: string) => book({ id: day, status: 'read', finished: [day] })
-
-  it('is a sprout with no books finished this year, even with a full shelf', () => {
-    const shelf = Array.from({ length: 200 }, (_, i) => book({ id: `b${i}`, status: 'want' }))
-    expect(plantStage(shelf, new Date(2026, 5, 1))).toBe('sprout')
-  })
-
-  it('is a sprout again on 1 January, however much she read last year', () => {
-    const shelf = Array.from({ length: 40 }, (_, i) => finished(`2026-0${(i % 9) + 1}-1${i % 9}`))
-    expect(plantStage(shelf, new Date(2026, 11, 31, 23, 59))).toBe('flowering')
-    expect(plantStage(shelf, new Date(2027, 0, 1, 0, 0))).toBe('sprout')
-  })
-
+describe('the finishes in a year', () => {
   it('counts two finishes of one book on the same day as two', () => {
     expect(finishesInYear([book({ id: 'x', status: 'read', finished: ['2026-05-05', '2026-05-05'] })], 2026)).toBe(2)
   })

@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { SHELF } from '#/lib/shelfLayout'
+import { CROWN_HEIGHT, SHELF } from '#/lib/shelfLayout'
 import type { Room } from '#/lib/room'
 import { lampLightOn } from '#/lib/roomExtras'
-import type { PlantStage, Season } from '#/lib/roomExtras'
-import { MusicCorner } from './music/MusicCorner'
+import type { Season } from '#/lib/roomExtras'
+import type { LemonStage } from '#/lib/lemonTree'
+import { LemonTreeModel } from './LemonTree'
 
 /**
  * The cosy room extras (D-0045): a reading corner, a plant that grows with her
@@ -105,17 +106,6 @@ export const LAMP_AT = (side: number, front: number): [number, number, number] =
 export const LAMP_SCALE = 0.88
 /** the lamp disc's radius on the floor, as drawn */
 export const LAMP_FOOT = 0.1 * LAMP_SCALE
-/**
- * Where the music corner stands (T-0156): beside her dog's basket, which stands where the
- * armchair stood (Hanna, 30 Nov): to its left and a little behind it, between the basket and
- * the wall, so the stand, the clarinet and the oboe rise beside her and never stand in the basket.
- * Mirrored, so both stands face into view. musicCorner.test.ts checks it against the basket, the
- * lamp, the case and the wall.
- */
-export const MUSIC_AT = (side: number, front: number): [number, number, number] => [-side - 0.84, 0, front - 0.15]
-/** its turn towards the room and its size (mirrored in x) */
-export const MUSIC_TURN = 0.2
-export const MUSIC_SCALE = 0.7
 
 // ---------------------------------------------------------------------------
 // The plant that grows with the books she finished this year
@@ -134,76 +124,23 @@ export function plantSpot(caseWidth: number, o: { fireplace: boolean; dartsCorne
   return { at: [side + 0.14, 0, front + 0.04], scale: 1 }
 }
 
-/** The growing plant steps aside while December's Christmas room shows (its tree stands there), and comes back in January (Hanna, 29 November). */
-export const plantShown = (room: Pick<Room, 'plant'>, christmas = false) => room.plant && !christmas
-// ---------------------------------------------------------------------------
-
-const PLANT_SIZE: Record<PlantStage, number> = { sprout: 0.22, small: 0.45, medium: 0.7, full: 1, flowering: 1 }
-const PLANT_LEAVES: Record<PlantStage, number> = { sprout: 2, small: 5, medium: 9, full: 14, flowering: 14 }
-
-function GrowingPlant({ stage, room }: { stage: PlantStage; room: Room }) {
-  const g = useMemo(() => {
-    const pot = merge([
-      { geometry: new THREE.CylinderGeometry(0.08, 0.055, 0.11, 14), position: [0, 0.055, 0] },
-      { geometry: cyl(0.084, 0.018, 14), position: [0, 0.112, 0] },
-    ])
-    const size = PLANT_SIZE[stage]
-    const n = PLANT_LEAVES[stage]
-    const stemH = 0.06 + 0.2 * size
-    // a tuft of leaves fanning out of a short stem, in two or three tiers, not a spiral
-    const leaves: Piece[] = [{ geometry: cyl(0.008, stemH, 6), position: [0, 0.12 + stemH / 2, 0] }]
-    const tiers = Math.min(3, Math.max(1, Math.round(n / 5)))
-    let made = 0
-    for (let t = 0; t < tiers && made < n; t++) {
-      const per = Math.ceil((n - made) / (tiers - t))
-      const up = 0.12 + stemH * (0.45 + (0.55 * t) / Math.max(1, tiers - 1))
-      const reach = (0.05 + 0.1 * size) * (1 - t * 0.22)
-      for (let i = 0; i < per && made < n; i++, made++) {
-        const a = (i / per) * Math.PI * 2 + t * 0.7
-        leaves.push({
-          geometry: ball(0.028 + 0.022 * size, 8),
-          position: [Math.cos(a) * reach, up, Math.sin(a) * reach],
-          scale: [1.9, 0.4, 0.9],
-          rotation: [0, -a, 0.45],
-        })
-      }
-    }
-    const foliage = merge(leaves)
-    const blooms =
-      stage === 'flowering'
-        ? merge(
-            Array.from({ length: 6 }, (_, i) => {
-              const a = i * 1.047 + 0.4
-              return { geometry: ball(0.016, 7), position: [Math.cos(a) * 0.085, 0.26 + (i % 3) * 0.05, Math.sin(a) * 0.085] as [number, number, number] }
-            }),
-          )
-        : null
-    return { pot, foliage, blooms }
-  }, [stage])
-  useEffect(
-    () => () => {
-      g.pot.dispose()
-      g.foliage.dispose()
-      g.blooms?.dispose()
-    },
-    [g],
-  )
-  const m = useMemo(
-    () => ({
-      pot: new THREE.MeshStandardMaterial({ color: '#c8724c', roughness: 0.9 }),
-      leaf: new THREE.MeshStandardMaterial({ color: '#6f9c6b', roughness: 0.8 }),
-      bloom: new THREE.MeshStandardMaterial({ color: accentFor(room), roughness: 0.7 }),
-    }),
-    [room.wallpaper], // eslint-disable-line react-hooks/exhaustive-deps
-  )
-  useEffect(() => () => Object.values(m).forEach((x) => x.dispose()), [m])
-  return (
-    <group>
-      <mesh castShadow receiveShadow geometry={g.pot} material={m.pot} />
-      <mesh castShadow receiveShadow geometry={g.foliage} material={m.leaf} />
-      {g.blooms && <mesh castShadow receiveShadow geometry={g.blooms} material={m.bloom} />}
-    </group>
-  )
+/**
+ * Where the lemon tree stands in December, while the Christmas room shows (Hanna, 2 December: it
+ * stays in view). The Christmas tree has the plant's spot then, the wreath and the stockings the
+ * mantel, the darts corner the fireplace's place. On a computer it stands on the floor left of her
+ * dog's basket, where the music corner stood (D-0133); on an upright phone, where that floor is out
+ * of view, a small one on top of the case at the left, opposite the little tabletop tree.
+ * lemonTreeSpot.test.ts checks it against all of them.
+ */
+export const LEMON_DECEMBER_FLOOR = (side: number, front: number): [number, number, number] => [-side - 0.94, 0, front - 0.13]
+export const LEMON_DECEMBER_FLOOR_SCALE = 0.9
+export const LEMON_DECEMBER_TOP_SCALE = 0.32
+/** the small tree's half width on top of the case and a little air: nothing else stands there */
+export const LEMON_TOP_ROOM = 0.05
+export function lemonDecemberSpot(caseWidth: number, caseHeight: number, portrait: boolean): { at: [number, number, number]; scale: number } {
+  const side = caseWidth / 2
+  if (portrait) return { at: [-side + 0.05, caseHeight + CROWN_HEIGHT, 0.06], scale: LEMON_DECEMBER_TOP_SCALE }
+  return { at: LEMON_DECEMBER_FLOOR(side, SHELF.depth / 2), scale: LEMON_DECEMBER_FLOOR_SCALE }
 }
 
 // ---------------------------------------------------------------------------
@@ -316,13 +253,12 @@ export function RoomExtras({
   room,
   caseWidth,
   night,
-  stage,
+  tree,
   season,
   /** a phone: one extra light is never added (D-0045 §3) */
   lite,
   /** the reading corner fits beside the case: false on an upright phone, where only slivers of it showed (T-0120) */
   corner = true,
-  music = null,
   christmas = false,
   plantAt = null,
 }: {
@@ -333,12 +269,11 @@ export function RoomExtras({
   room: Room
   caseWidth: number
   night: boolean
-  stage: PlantStage
+  /** the lemon tree (D-0131): its stage, its lemons and what a tap on it does */
+  tree: { stage: LemonStage; lemons: number; onTap?: () => void }
   season: Season
   lite: boolean
   corner?: boolean
-  /** the music corner's note and tap (T-0156) */
-  music?: { note: number; onTap: () => void; reduce: boolean } | null
 }) {
   const side = caseWidth / 2
   const front = SHELF.depth / 2
@@ -353,17 +288,10 @@ export function RoomExtras({
           {lampLightOn({ night, readingCorner: true, lite }) && <pointLight position={[0, 1.14, 0]} intensity={0.9} distance={2.2} decay={2} color="#ffd79a" />}
         </group>
       )}
-      {/* the music corner (T-0156, Hanna 29 Nov): beside her dog's basket on the left, under the
-          weather window, a practice-and-reading corner; clear of the lamp and the basket; shown
-          where the reading corner is, never on an upright phone */}
-      {room.musicCorner && corner && music && (
-        <group position={MUSIC_AT(side, front)} rotation={[0, MUSIC_TURN, 0]} scale={[-MUSIC_SCALE, MUSIC_SCALE, MUSIC_SCALE]}>
-          <MusicCorner note={music.note} onTap={music.onTap} lite={lite} reduce={music.reduce} />
-        </group>
-      )}
-      {plantShown(room, christmas) && (
+      {/* the lemon tree in the plant's pot (D-0131); in December plantAt moves it aside for the Christmas tree */}
+      {room.plant && (
         <group position={plantAt?.at ?? [side + 0.14, 0, front + 0.04]} scale={plantAt?.scale ?? 1}>
-          <GrowingPlant stage={stage} room={room} />
+          <LemonTreeModel stage={tree.stage} lemons={tree.lemons} onTap={tree.onTap} lite={lite} />
         </group>
       )}
       {/* the season's pieces are low and stand on the strip of floor in front of the case's

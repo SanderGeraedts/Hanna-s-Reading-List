@@ -107,6 +107,30 @@ export const ORDER_TIP = 25
  */
 export const UNSERVED_CUSTOMERS_LEAVE = true
 
+// ---- the bookshop extras (Hanna's choices of 29 November, built 2 December) ---------------
+
+/**
+ * The day the extras start: regulars, her dog's visits, shop events and her favourites selling
+ * faster. Days before it trade and read exactly as they always did, so nothing she has already
+ * seen on the board or in the till changes.
+ */
+export const EXTRAS_START = '2026-12-02'
+
+/** A finished book she rated at least this many stars gets a "Staff pick" card and sells faster. */
+export const FAVOURITE_RATING = 4.5
+
+/** How much faster a favourite sells: its copies count this many times when a day's sales are shared out. */
+export const FAVOURITE_WEIGHT = 2
+
+/** Staff pick cards in the window at once. */
+export const MAX_FAVOURITES = 3
+
+/** Customers on a shop event day, as a share of a normal day's (more people come in). */
+export const EVENT_CUSTOMERS = 1.5
+
+/** Her dog visits the shop about one day in this many. */
+export const DOG_VISIT_EVERY = 3
+
 /** Days of trade the block and the shop remember day by day, for "while you were away". */
 export const RECENT_DAYS = 30
 
@@ -123,7 +147,9 @@ export type UpgradeId =
   | 'sign'
   | 'till'
   | 'shelf'
+  | 'plants'
   | 'chair'
+  | 'chalkboard'
   | 'window'
   | 'cat'
   | 'lamp'
@@ -160,7 +186,10 @@ export const UPGRADES: readonly Upgrade[] = [
   { id: 'sign', name: 'A sign over the door', price: 30, customers: 2, coins: 0, says: 'People walking past can finally tell it is a bookshop.' },
   { id: 'till', name: 'A proper till', price: 60, customers: 0, coins: 1, says: 'No more counting coins into a biscuit tin.' },
   { id: 'shelf', name: 'A second shelf', price: 120, customers: 2, coins: 0, says: 'Twice as much to browse, so more people come in.' },
+  // two decorations Hanna asked for (29 November), bought with coins like the rest, in fixed spots
+  { id: 'plants', name: 'Plants', price: 200, customers: 1, coins: 0, says: 'Green on top of the shelves. The shop feels alive.' },
   { id: 'chair', name: 'A reading chair', price: 260, customers: 2, coins: 0, says: 'People sit down, read a chapter, and then buy the book.' },
+  { id: 'chalkboard', name: 'A chalkboard sign', price: 330, customers: 1, coins: 0, says: 'A hand-written quote on the wall. People stop to read it.' },
   { id: 'window', name: 'A window display', price: 400, customers: 0, coins: 1, says: 'The good ones face the street, and nobody haggles.' },
   { id: 'cat', name: 'A shop cat', price: 600, customers: 3, coins: 0, says: 'Half the town comes in for the cat. They leave with a book.' },
   { id: 'lamp', name: 'A warm lamp', price: 850, customers: 0, coins: 1, says: 'The shop glows, and people linger instead of leaving.' },

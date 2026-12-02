@@ -84,15 +84,19 @@ describe('the story on its own', () => {
     expect(heading()).toBe('2026')
   })
 
-  it('ends on the summary, where a tap does nothing and Share is offered', () => {
+  it('ends on the year poster, after the summary with its Share; a tap on the last slide does nothing', () => {
     open()
     for (let i = 0; i < 20; i++) fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(heading()).toBe('Your 2026 poster')
+    expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Save picture' })).toBeTruthy()
+    // a tap on the last slide must not take her out of the story
+    fireEvent.click(document.querySelector('.story-backdrop')!)
+    expect(heading()).toBe('Your 2026 poster')
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
     expect(heading()).toBe('2026 in books')
     expect(screen.getByText('…and the story continues.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Share a picture of your 2026 in books' })).toBeTruthy()
-    // a tap on the last slide must not take her out of the story
-    fireEvent.click(document.querySelector('.story-backdrop')!)
-    expect(heading()).toBe('2026 in books')
   })
 
   it('a past year ends with its own line', () => {
@@ -101,6 +105,7 @@ describe('the story on its own', () => {
       2024,
     )
     for (let i = 0; i < 20; i++) fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
     expect(screen.getByText('…and she read happily ever after.')).toBeTruthy()
   })
 

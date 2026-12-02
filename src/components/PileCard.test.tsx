@@ -18,7 +18,7 @@ const book = (id: string, extra: Partial<Book> = {}): Book => ({
   authors: ['A'],
   color: '#888888',
   status: 'want',
-  addedAt: 0,
+  addedAt: 0, pileFrom: '2026-12-01',
   ...extra,
 })
 
@@ -150,7 +150,7 @@ describe('PileCard: the switch and the lines (T-0023)', () => {
     expect(container.querySelector('.big-number')?.textContent).toBe('0 books waiting')
     expect(heightLine(container)).toBeUndefined()
     expect(theSwitch()).toBeNull()
-    expect(screen.getByText('Last 6 months')).toBeTruthy()
+    expect(screen.getByText('This month')).toBeTruthy()
   })
 
   it('starts on All again after the card is rendered again', () => {
@@ -230,7 +230,7 @@ describe('PileCard: the switch and the lines (T-0023)', () => {
     expect(container.textContent).toContain('6 books waiting')
     expect(screen.getByText(/pages · .* to listen/)).toBeTruthy()
     expect(screen.getByText(/At your pace of/)).toBeTruthy()
-    expect(screen.getByText('Last 6 months')).toBeTruthy()
+    expect(screen.getByText('This month')).toBeTruthy()
     const before = rest(container)
     const paces = new Set<string>()
     for (const name of ['Paper', 'E-book', 'Audiobook', 'All']) {

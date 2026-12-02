@@ -2,12 +2,12 @@
 id: D-0026
 title: "Where your books are set shows her covers, never numbers"
 description: "The world map block fills each country with the covers of the finished books set there and shows imaginary lands as rows of tiny covers; no counts appear anywhere in the block (map, tooltip, list, lands, screen-reader label or waiting line)."
-status: Accepted
+status: Replaced
 date: 2026-11-22
 decided_by: requester
 overrules: []
 replaces: []
-replaced_by: []
+replaced_by: [D-0130]
 resolves: []
 tags: [dashboard, world-map, covers]
 ---

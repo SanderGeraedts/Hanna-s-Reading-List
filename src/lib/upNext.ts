@@ -1,0 +1,96 @@
+import type { Book } from './library'
+import { localDay, timesRead } from './library'
+import { detectSeries } from './series'
+import { isSomeday, leaveUpNextPatch, toPilePatch } from './someday'
+
+/**
+ * Up next (Hanna, 29 November 2026): her queue of up to five pile books, in her order, on the
+ * dashboard with a pastel ribbon round each on the shelf. Saved on each book as `upNext`, its place
+ * in the queue (an optional Book field, D-0002), so it syncs like the rest of the book and needs
+ * nothing from the server. A book leaves the queue when she starts it: only unread pile books count.
+ */
+
+export const UP_NEXT_MAX = 5
+
+const onPile = (b: Book) => b.status === 'want' && !b.wish && timesRead(b) === 0
+
+/** Her queue, in her order. */
+export function upNextList(books: readonly Book[]): Book[] {
+  return books.filter((b) => typeof b.upNext === 'number' && onPile(b)).sort((a, b) => a.upNext! - b.upNext! || a.id.localeCompare(b.id))
+}
+
+export const isUpNext = (book: Book) => typeof book.upNext === 'number' && onPile(book)
+
+const keyOf = (name: string) => name.toLowerCase().replace(/[\s…]+/g, ' ').trim()
+
+/**
+ * The unread pile books of the same series numbered before this one, in series order: strict,
+ * like Make a wish, so adding book 3 while book 2 is unread brings book 2 along in front of it.
+ */
+export function earlierInSeries(books: readonly Book[], book: Book): Book[] {
+  const series = detectSeries(books as Book[])
+  const info = series.get(book.id)
+  if (!info || info.index === undefined) return []
+  return books
+    .filter((b) => {
+      const s = series.get(b.id)
+      return b.id !== book.id && s && keyOf(s.name) === keyOf(info.name) && s.index !== undefined && s.index < info.index! && onPile(b)
+    })
+    .sort((a, b) => series.get(a.id)!.index! - series.get(b.id)!.index!)
+}
+
+/** The next unread book of the series on her pile, after finishing `book`: it joins Up next. */
+export function nextInSeries(books: readonly Book[], book: Book): Book | undefined {
+  const series = detectSeries(books as Book[])
+  const info = series.get(book.id)
+  if (!info || info.index === undefined) return undefined
+  return books
+    .filter((b) => {
+      const s = series.get(b.id)
+      return b.id !== book.id && s && keyOf(s.name) === keyOf(info.name) && s.index !== undefined && s.index > info.index! && onPile(b)
+    })
+    .sort((a, b) => series.get(a.id)!.index! - series.get(b.id)!.index!)[0]
+}
+
+/** A new queue order as patches: each book's new place, and `undefined` for the ones that left. */
+export function orderPatches(books: readonly Book[], order: readonly Book[]): Array<[string, Pick<Book, 'upNext' | 'dust' | 'pileFrom' | 'someday'>]> {
+  const out: Array<[string, Pick<Book, 'upNext' | 'dust' | 'pileFrom' | 'someday'>]> = []
+  const today = localDay()
+  order.forEach((b, i) => {
+    const was = isUpNext(b)
+    // moving a book to Up next starts its dust clock again (dust.ts)
+    // a book from Someday joins the pile with it (D-0133): that uses an add token
+    if (b.upNext !== i + 1 || !was) out.push([b.id, { upNext: i + 1, ...(!was && { dust: { ...b.dust, off: today } }), ...(isSomeday(b) && toPilePatch(today)) }])
+  })
+  const kept = new Set(order.map((b) => b.id))
+  // a book that only stood on the pile because it was in Up next at the big move stays on the pile
+  for (const b of books) if (typeof b.upNext === 'number' && !kept.has(b.id)) out.push([b.id, { upNext: undefined, ...leaveUpNextPatch(b) }])
+  return out
+}
+
+export interface AddResult {
+  /** the queue with the book (and the series books before it) added, maybe longer than the max */
+  order: Book[]
+  /** how many books must go before it fits: she picks which (never one just added) */
+  over: number
+  /** the books this adds */
+  added: Book[]
+}
+
+/** Adding a book (at the end, or `top` for the pile tournament's winner). */
+export function addToUpNext(books: readonly Book[], book: Book, top = false): AddResult {
+  const list = upNextList(books)
+  const added = [...earlierInSeries(books, book), book].filter((b) => !list.some((l) => l.id === b.id))
+  const rest = list.filter((b) => !added.some((a) => a.id === b.id))
+  const order = top ? [...added, ...rest] : [...rest, ...added]
+  return { order, over: Math.max(0, order.length - UP_NEXT_MAX), added }
+}
+
+/** Moving one book a place earlier (-1) or later (+1), or to a given place. */
+export function moveInUpNext(list: readonly Book[], id: string, to: number): Book[] {
+  const from = list.findIndex((b) => b.id === id)
+  if (from < 0) return [...list]
+  const out = list.filter((b) => b.id !== id)
+  out.splice(Math.max(0, Math.min(out.length, to)), 0, list[from])
+  return out
+}

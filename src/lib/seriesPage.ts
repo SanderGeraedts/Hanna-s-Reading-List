@@ -87,3 +87,31 @@ export function sortSeries(rows: readonly SeriesRow[], by: SeriesSort): SeriesRo
   if (by === 'author') return out.sort((a, b) => a.author.localeCompare(b.author) || az(a, b))
   return out.sort((a, b) => b.lastRead.localeCompare(a.lastRead) || az(a, b))
 }
+
+/**
+ * What comes next in a series (Hanna, 29 Nov 2026), for the Series page:
+ * - `reading`: she is reading (or paused) a book of it, nothing to offer;
+ * - `book`: the first unread book in series order, `canPile` when the read-next rules allow it
+ *   (readNext.ts: never book 3 before book 2, out already, not a sleep read);
+ * - `missing`: the next number isn't on her shelf;
+ * - `done`: every book read.
+ */
+export type SeriesNext =
+  | { kind: 'done' }
+  | { kind: 'reading'; book: Book }
+  | { kind: 'book'; book: Book; canPile: boolean }
+  | { kind: 'missing'; index?: number }
+
+export function seriesNext(row: SeriesRow, choiceIds: ReadonlySet<string>): SeriesNext {
+  if (row.read === row.total) return { kind: 'done' }
+  const reading = row.slots.find((s) => s.book && !isRead(s.book) && (s.book.status === 'reading' || s.book.status === 'paused'))
+  if (reading?.book) return { kind: 'reading', book: reading.book }
+  const next = row.slots.find((s) => !s.book || !isRead(s.book))
+  if (!next?.book) return { kind: 'missing', index: next?.index }
+  return { kind: 'book', book: next.book, canPile: choiceIds.has(next.book.id) }
+}
+
+/** Unfinished series first, then the ones she finished (the Completed shelf), each keeping the sort. */
+export function splitCompleted(rows: readonly SeriesRow[]): { open: SeriesRow[]; completed: SeriesRow[] } {
+  return { open: rows.filter((r) => r.read < r.total), completed: rows.filter((r) => r.read === r.total) }
+}

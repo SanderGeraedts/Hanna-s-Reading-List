@@ -20,6 +20,13 @@ import { buildPath } from './pathModel'
 import { buildMusic } from './musicModel'
 import { yearLayout } from '#/lib/garden/pathView'
 import { musicPlaces } from '#/lib/garden/musicView'
+import { buildCorner } from './cornerModel'
+import { cornerPlaces } from '#/lib/garden/cornerView'
+import { LEAF_CAP, POND_MAX, TREE_LOOK, TREE_MAX_HEIGHT, treeGrowth } from '#/lib/garden/corner'
+import type { YearCorner } from '#/lib/garden/corner'
+import { SURPRISES, VISITORS } from '#/lib/garden/gardenDay'
+import type { GardenDay } from '#/lib/garden/gardenDay'
+import { dayPlaces, walkStops } from '#/lib/garden/dayView'
 import type { YearMusic } from '#/lib/garden/music'
 import { FAMILY_OF, GENRE_INSTRUMENT } from '#/lib/music/instruments'
 import type { Instrument } from '#/lib/music/instruments'
@@ -353,5 +360,197 @@ describe('a full orchestra in the fullest garden (T-0156)', () => {
     // eslint-disable-next-line no-console
     console.log(`with 366 golden notes: ${before.calls} / ${Math.round(before.triangles)}; with the bandstand and a full orchestra: ${after.calls} / ${Math.round(after.triangles)}`)
     expect(after.calls).toBeLessThanOrEqual(CALLS)
+  })
+})
+
+/**
+ * The reading corner (Garden part 1): the fullest garden with a full year of stones and notes, the
+ * bandstand and a full orchestra, PLUS the fullest reading tree (every leaf, lights), the biggest
+ * pond with every guest, the bench with her things and her dog — still at or under 60 draw calls
+ * and 20,000 triangles in every season and weather, counted honestly.
+ */
+describe('the reading corner in the fullest garden (Garden part 1)', () => {
+  const noted = fullYearPath()
+  for (const s of noted.stones) s.marks.push({ kind: 'note' })
+  const musicians = Array.from({ length: 24 }, (_, i) => ({
+    id: `s${i}`,
+    series: `Series ${i}`,
+    day: addDays('2026-02-01', i * 5),
+    genre: null,
+    instrument: INSTRUMENTS_USED[i % INSTRUMENTS_USED.length],
+    family: FAMILY_OF[INSTRUMENTS_USED[i % INSTRUMENTS_USED.length]],
+  }))
+  const music: YearMusic = { bandstand: '2026-06-07', musicians, herSeat: true, practiceDays: 300, notes: 366 }
+  const fullest = (season: (typeof SEASONS)[number]): YearCorner => ({
+    tree: {
+      books: 200,
+      growth: treeGrowth(200),
+      height: TREE_MAX_HEIGHT,
+      look: TREE_LOOK[season],
+      snow: season === 'winter',
+      lights: true,
+      leaves: Array.from({ length: LEAF_CAP }, (_, i) => ['#7a3b2e', '#2e5a7a', '#d9c36a'][i % 3]),
+    },
+    pond: {
+      series: 24,
+      radius: POND_MAX,
+      frozen: season === 'winter',
+      guests: season === 'winter' ? { lilies: 0, frogs: 0, ducks: 0 } : { lilies: 5, frogs: 2, ducks: 3 },
+    },
+    bench: { book: { title: 'Now', color: '#7a3b2e' }, mug: true, blanket: true },
+  })
+  const DOG = ['#f6eee2', '#fbf7f0', '#8a5a4e']
+
+  it('draws the whole corner in three draw calls at most and under 1,000 triangles', () => {
+    for (const season of SEASONS) {
+      const layout = yearLayout(10, sceneColumns(10), true, true, true, true)
+      const corner = buildCorner(fullest(season), cornerPlaces(layout, true), season, false, DOG)!
+      const cost = drawCost(corner, false)
+      expect(cost.calls, season).toBeLessThanOrEqual(3)
+      expect(cost.triangles, season).toBeLessThanOrEqual(1000)
+    }
+    // no corner, nothing drawn
+    expect(buildCorner(null, cornerPlaces(yearLayout(1, 1, true, true, false, true)), 'summer')).toBeNull()
+  })
+
+  for (const season of SEASONS) {
+    it(`keeps everything plus the reading corner within budget in ${season}`, () => {
+      const year = gardenOf(100, '2026-10-15').years[0]
+      for (const weather of WEATHERS) {
+        const { root } = build(year.plants, year.beds, season, GARDEN_ITEMS.length, 6, 'low', weather)
+        root.add(buildPath(pathFit(year.beds, sceneColumns(year.beds)), noted, season, season === 'winter')!)
+        const layout = yearLayout(year.beds, sceneColumns(year.beds), true, true, true, true)
+        root.add(buildMusic(musicPlaces(layout, music))!)
+        root.add(buildCorner(fullest(season), cornerPlaces(layout, true), season, false, DOG)!)
+        const cost = honestCost(root)
+        expect(cost.calls, `${season} ${weather} draw calls`).toBeLessThanOrEqual(CALLS)
+        expect(cost.triangles, `${season} ${weather} triangles`).toBeLessThanOrEqual(TRIANGLES)
+      }
+    })
+  }
+
+  it('prints what the corner costs, for the record', () => {
+    const rows: string[] = []
+    for (const season of SEASONS) {
+      const year = gardenOf(100, '2026-10-15').years[0]
+      const { root } = build(year.plants, year.beds, season, GARDEN_ITEMS.length, 6, 'low', season === 'winter' ? 'snow' : 'rain')
+      root.add(buildPath(pathFit(year.beds, sceneColumns(year.beds)), noted, season, season === 'winter')!)
+      const layout = yearLayout(year.beds, sceneColumns(year.beds), true, true, true, true)
+      root.add(buildMusic(musicPlaces(layout, music))!)
+      const before = honestCost(root)
+      const corner = buildCorner(fullest(season), cornerPlaces(layout, true), season, false, DOG)!
+      root.add(corner)
+      const after = honestCost(root)
+      rows.push(`${season}: ${before.calls} / ${Math.round(before.triangles)} -> with the corner ${after.calls} / ${Math.round(after.triangles)} (corner ${Math.round(drawCost(corner, false).triangles)})`)
+    }
+    // eslint-disable-next-line no-console
+    console.log(`the fullest garden, stones, notes, orchestra and the reading corner:\n  ${rows.join('\n  ')}`)
+    expect(rows).toHaveLength(4)
+  })
+})
+
+/**
+ * Garden part 2 (2 Dec 2026): today's surprise, a visitor, her dog's doings, a treasure and a
+ * butterfly, on top of the fullest garden, a full year of stones and the fullest reading corner —
+ * every surprise with every visitor (or a dig, or butterflies), in every season and weather. The
+ * bandstand and the orchestra left the garden for their own tab the same day; they are still added
+ * here once, so the garden would hold them too.
+ */
+describe('today in the fullest garden (Garden part 2)', () => {
+  const noted = fullYearPath()
+  for (const s of noted.stones) s.marks.push({ kind: 'note' })
+  const musicians = Array.from({ length: 24 }, (_, i) => ({
+    id: `s${i}`,
+    series: `Series ${i}`,
+    day: addDays('2026-02-01', i * 5),
+    genre: null,
+    instrument: INSTRUMENTS_USED[i % INSTRUMENTS_USED.length],
+    family: FAMILY_OF[INSTRUMENTS_USED[i % INSTRUMENTS_USED.length]],
+  }))
+  const music: YearMusic = { bandstand: '2026-06-07', musicians, herSeat: true, practiceDays: 300, notes: 366 }
+  const DOG = ['#f6eee2', '#fbf7f0', '#8a5a4e']
+  const fullest = (season: (typeof SEASONS)[number]): YearCorner => ({
+    tree: {
+      books: 200,
+      growth: treeGrowth(200),
+      height: TREE_MAX_HEIGHT,
+      look: TREE_LOOK[season],
+      snow: season === 'winter',
+      lights: true,
+      leaves: Array.from({ length: LEAF_CAP }, (_, i) => ['#7a3b2e', '#2e5a7a', '#d9c36a'][i % 3]),
+    },
+    pond: {
+      series: 24,
+      radius: POND_MAX,
+      frozen: season === 'winter',
+      guests: season === 'winter' ? { lilies: 0, frogs: 0, ducks: 0 } : { lilies: 5, frogs: 2, ducks: 3 },
+    },
+    bench: null,
+  })
+  const days: GardenDay[] = []
+  for (const surprise of [null, ...SURPRISES])
+    days.push(
+      ...VISITORS.map((visitor) => ({ surprise, visitor, dog: 'greet' as const, treasure: null })),
+      { surprise, visitor: null, dog: 'dig', treasure: 'bone' },
+      { surprise, visitor: null, dog: 'butterflies', treasure: null },
+    )
+  const year = gardenOf(100, '2026-10-15').years[0]
+
+  function scene(season: (typeof SEASONS)[number], weather: GardenWeather, day: GardenDay, withMusic: boolean) {
+    const { root } = build(year.plants, year.beds, season, GARDEN_ITEMS.length, 6, 'low', weather)
+    const fit = pathFit(year.beds, sceneColumns(year.beds))
+    root.add(buildPath(fit, noted, season, season === 'winter')!)
+    const layout = yearLayout(year.beds, sceneColumns(year.beds), true, true, withMusic, true)
+    if (withMusic) root.add(buildMusic(musicPlaces(layout, music))!)
+    const places = cornerPlaces(layout, withMusic)
+    const at = dayPlaces(day, places, walkStops(noted, fit), true)
+    root.add(buildCorner(fullest(season), places, season, false, DOG, { day, at })!)
+    return root
+  }
+
+  it('keeps today’s things to at most one extra draw call (the butterfly) and under 250 triangles', () => {
+    const layout = yearLayout(year.beds, sceneColumns(year.beds), true, true, false, true)
+    const places = cornerPlaces(layout, false)
+    const plain = drawCost(buildCorner(fullest('summer'), places, 'summer', false, DOG)!, false)
+    for (const day of days) {
+      const at = dayPlaces(day, places, [], true)
+      const withDay = drawCost(buildCorner(fullest('summer'), places, 'summer', false, DOG, { day, at })!, false)
+      expect(withDay.calls - plain.calls, JSON.stringify(day)).toBeLessThanOrEqual(1)
+      expect(withDay.triangles - plain.triangles, JSON.stringify(day)).toBeLessThanOrEqual(250)
+    }
+  })
+
+  for (const season of SEASONS)
+    it(`keeps everything plus today within budget in ${season}, with or without the orchestra`, () => {
+      // every day in the two heaviest skies, and the busiest days in every sky
+      const busiest = days.filter((d) => d.surprise === 'rainbow' && (d.visitor === 'deer' || d.dog === 'dig'))
+      const runs = [...days.flatMap((d) => (['rain', 'snow'] as const).map((w) => [w, d] as const)), ...WEATHERS.flatMap((w) => busiest.map((d) => [w, d] as const))]
+      for (const [weather, day] of runs)
+        for (const withMusic of [false, true]) {
+          const cost = honestCost(scene(season, weather, day, withMusic))
+          const what = `${season} ${weather} ${JSON.stringify(day)} music ${withMusic}`
+          expect(cost.calls, what).toBeLessThanOrEqual(CALLS)
+          expect(cost.triangles, what).toBeLessThanOrEqual(TRIANGLES)
+        }
+    })
+
+  it('prints what today costs, for the record', () => {
+    const worst = { calls: 0, triangles: 0 }
+    const worstMusic = { calls: 0, triangles: 0 }
+    for (const season of SEASONS)
+      for (const day of days)
+        for (const [into, withMusic] of [
+          [worst, false],
+          [worstMusic, true],
+        ] as const) {
+          const c = honestCost(scene(season, season === 'winter' ? 'snow' : 'rain', day, withMusic))
+          into.calls = Math.max(into.calls, c.calls)
+          into.triangles = Math.max(into.triangles, c.triangles)
+        }
+    // eslint-disable-next-line no-console
+    console.log(
+      `the fullest garden, a full year of stones, the reading corner and the busiest day: ${worst.calls} draw calls / ${Math.round(worst.triangles)} triangles (with the orchestra, which left the garden: ${worstMusic.calls} / ${Math.round(worstMusic.triangles)})`,
+    )
+    expect(worst.calls).toBeLessThanOrEqual(CALLS)
   })
 })

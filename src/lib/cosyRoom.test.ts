@@ -112,9 +112,22 @@ describe('frames', () => {
   })
 })
 
+/**
+ * A bookcase with no free space on any shelf. Since the computer's case keeps its width and grows
+ * a shelf when one is needed (D-0134), a fixed 150 books no longer fill every shelf: the shelf
+ * count is the one where every shelf is full.
+ */
+function fullCase() {
+  for (let n = 150; n < 260; n++) {
+    const books = Array.from({ length: n }, (_, i) => book(`f${i}`, { pages: 120 + ((i * 53) % 600) } as Partial<Book>))
+    const layout = computeLayout(books, fitShelf(books, 1.6), new Map(), ['koala', 'cat', 'ivy'])
+    if (mugSpot(layout, 'f3').kind === 'top') return { books, layout }
+  }
+  throw new Error('no full case')
+}
+
 it('a full bookcase: the mug goes on top of the case, not behind a decoration', () => {
-  const books = Array.from({ length: 150 }, (_, i) => book(`f${i}`, { pages: 120 + ((i * 53) % 600) } as Partial<Book>))
-  const layout = computeLayout(books, fitShelf(books, 1.6), new Map(), ['koala', 'cat', 'ivy'])
+  const { layout } = fullCase()
   expect(mugSpot(layout, undefined)).toMatchObject({ kind: 'fallback', x: 0, y: layout.caseHeight + 0.08 })
   expect(mugSpot(layout, 'f3')).toMatchObject({ kind: 'top', x: 0 })
 })
@@ -160,8 +173,7 @@ describe('mug: never hidden by a decoration, never in front of a spine (T-0144 r
 })
 
 describe('the mug on the case top beside the Now-reading stack (T-0153: T-0144 with T-0138)', () => {
-  const books = Array.from({ length: 150 }, (_, i) => book(`f${i}`, { pages: 120 + ((i * 53) % 600) } as Partial<Book>))
-  const layout = computeLayout(books, fitShelf(books, 1.6), new Map(), ['koala', 'cat', 'ivy'])
+  const { layout } = fullCase()
   it('stands left of the stack, clear of it, when the stack reaches the middle', () => {
     const stack = { left: -0.35, right: 0.02 }
     const spot = mugSpot(layout, 'f3', stack)

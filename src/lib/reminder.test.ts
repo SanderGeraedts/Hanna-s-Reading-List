@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { HOLIDAY_REMINDER, REMINDER_MESSAGE, amsterdamDay, amsterdamHour, readOn, reminderMessage, shorten, streakBefore, streakBook } from './reminder'
+import { HOLIDAY_REMINDER, REMINDER_MESSAGE, amsterdamDay, amsterdamHour, dayVariant, readOn, reminderMessage as wordsOfTheDay, shorten, streakBefore, streakBook } from './reminder'
+import type { ReminderExtras } from './reminder'
 
-const book = (extra: Partial<Book>): Book => ({ id: 'b', title: 'B', authors: [], color: '#888', status: 'reading', addedAt: 0, ...extra })
+/** The first wording of each kind (the words from before 2 December 2026); the daily change is tested at the end. */
+const reminderMessage = (library: Book[] | null, day: string, extra: ReminderExtras = {}) => wordsOfTheDay(library, day, { variant: 0, ...extra })
+
+const book = (extra: Partial<Book>): Book => ({ id: 'b', title: 'B', authors: [], color: '#888', status: 'reading', addedAt: 0, pileFrom: '2026-12-01', ...extra })
 
 describe('reading reminder (#163)', () => {
   it('uses the day and hour in Amsterdam, summer and winter', () => {
@@ -279,5 +283,66 @@ describe('kept days in the reminder (T-0149, D-0115)', () => {
 
   it('a kept day on today counts as read', () => {
     expect(readOn([], TODAY, new Set([TODAY]))).toBe(true)
+  })
+})
+
+// ---- warmer words that change day to day (Hanna, 29 November 2026) ----------------------
+
+describe('the reminder in warmer, varied words', () => {
+  const reading = (extra: Partial<Book> = {}) => book({ id: 'hob', title: 'The Hobbit', pages: 190, progress: 0.3, ...extra })
+
+  it('moves on by one wording every day, and the same day always says the same', () => {
+    expect(dayVariant('2026-12-03') - dayVariant('2026-12-02')).toBe(1)
+    expect(dayVariant('2027-01-01') - dayVariant('2026-12-31')).toBe(1)
+    const shelf = [reading({ readingLog: { '2026-11-30': 0.05 } })]
+    expect(wordsOfTheDay(shelf, '2026-12-02')).toEqual(wordsOfTheDay(shelf, '2026-12-02'))
+    const week = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'].map((d) => wordsOfTheDay(shelf, d).body)
+    expect(new Set(week).size).toBeGreaterThanOrEqual(3)
+  })
+
+  it('a book nearly done: always how much is left and the title, in different words', () => {
+    const bodies = [0, 1, 2].map((variant) => wordsOfTheDay([reading({ progress: 0.8 })], TODAY, { variant }).body)
+    expect(new Set(bodies).size).toBe(3)
+    for (const b of bodies) expect(b).toMatch(/38 pages.*The Hobbit/)
+    expect(bodies[1]).toBe('Only 38 pages to go in The Hobbit. Tonight could be the night!')
+  })
+
+  it('a streak: says what the next day makes it, never that something is lost', () => {
+    const books = [reading({ readingLog: LOG3 })]
+    const all = [0, 1, 2].map((variant) => wordsOfTheDay(books, TODAY, { variant }))
+    for (const m of all) {
+      expect(m.title).toContain('3')
+      expect(m.body).toMatch(/4/)
+      expect(m.body).not.toMatch(/lose|lost|break|danger|miss/i)
+      expect(m.url).toBe('/?book=hob')
+    }
+    expect(all[1].body).toBe('Keep the run going: a few pages of The Hobbit makes it 4.')
+    expect(all[2]).toEqual({ title: '✨ 3 days and counting', body: 'Day 4 is waiting for you. A few pages of The Hobbit, maybe?', url: '/?book=hob' })
+  })
+
+  it('her dog only when she has one: the name she typed, or "your dog"', () => {
+    const plain = [0, 1, 2, 3, 4, 5, 6, 7].map((variant) => wordsOfTheDay([reading({ readingLog: LOG3 })], TODAY, { variant }).body)
+    expect(plain.some((b) => /dog|basket/i.test(b))).toBe(false)
+    const named = wordsOfTheDay([reading({ readingLog: LOG3 })], TODAY, { variant: 3, dog: 'Biscuit' })
+    expect(named.body).toBe('Biscuit is waiting in the basket. A few pages of The Hobbit makes it 4.')
+    expect(wordsOfTheDay([], TODAY, { variant: 3, dog: true }).body).toBe('Your dog is already curled up in the basket. Time for a few pages?')
+    expect(wordsOfTheDay([reading({ progress: 0.8 })], TODAY, { variant: 3, dog: true }).body).toBe(
+      '38 pages left in The Hobbit, and your dog is already waiting in the basket. Finish it together tonight?',
+    )
+  })
+
+  it('the friendly words: the book she is reading, a short streak, a darts day; holiday stays gentle', () => {
+    const yesterday = [reading({ readingLog: { '2026-11-27': 0.05 } })]
+    const friendly = [0, 1, 2, 3, 4].map((variant) => wordsOfTheDay(yesterday, TODAY, { variant }))
+    expect(friendly[0]).toEqual(REMINDER_MESSAGE)
+    expect(friendly[3]).toEqual({ title: '📖 A little reading?', body: 'The Hobbit is right where you left it. A few pages tonight?', url: '/?book=hob' })
+    expect(friendly[4]).toEqual({ title: '✨ 1 day in a row', body: 'A few pages tonight makes it 2.', url: '/?book=hob' })
+    expect(wordsOfTheDay([], TODAY, { variant: 3, checkout: '121' }).body).toBe('A few pages, then today’s checkout: 121. Can you find it?')
+    for (const variant of [0, 1, 2, 3]) expect(wordsOfTheDay([], TODAY, { variant, holiday: true })).toEqual(HOLIDAY_REMINDER)
+  })
+
+  it('a series: always how many are read and which one is next', () => {
+    const bodies = [0, 1, 2].map((variant) => wordsOfTheDay(wheel(), TODAY, { variant }).body)
+    expect(bodies).toEqual(['3 of 5 read. Book 4 is waiting.', '3 of 5 read. Ready for Book 4?', '3 of 5 read. Book 4 is next on your shelf.'])
   })
 })

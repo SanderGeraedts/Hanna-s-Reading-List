@@ -453,6 +453,8 @@ export function TreatForm({
           on,
           ...(value !== undefined && { value }),
           ...(same && start?.had && { had: start.had }),
+          // the challenge's name, kept so the treat still reads right if the challenge is removed
+          ...(on === 'challenge' && { label: challengeList.find((c) => c.id === challengeId)?.name }),
         })
       }}
     >

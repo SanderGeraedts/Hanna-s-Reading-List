@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { WORLD_GOAL, worldChallenge, worldCountries } from './worldChallenge'
+import { WORLD_GOAL, countLine, mapCount, pilePins, worldChallenge, worldCountries } from './worldChallenge'
 
 /** Around the world (T-0091, D-0065 §1). */
 
@@ -11,7 +11,7 @@ const book = (id: string, extra: Partial<Book> = {}): Book => ({
   color: '#888888',
   status: 'read',
   readCount: 1,
-  addedAt: 0,
+  addedAt: 0, pileFrom: '2026-12-01',
   ...extra,
 })
 
@@ -78,5 +78,26 @@ describe('around the world', () => {
 
   it('an empty shelf is 0 of 12, not a crash', () => {
     expect(worldChallenge([], 2026)).toEqual({ countries: [], done: 0, goal: 12, complete: false })
+  })
+})
+
+describe('the world map count and pile pins (Hanna, 29 November 2026)', () => {
+  it('counts countries and continents over every finished book, with the next badge', () => {
+    const shelf = [set('a', '2025-03-01', ['France', 'Japan']), set('b', '2026-01-01', ['Kenya', 'France']), book('w', { status: 'want', readCount: 0, places: ['Peru'] })]
+    const n = mapCount(shelf)
+    expect(n).toEqual({ countries: 3, continents: 3, nextBadge: 5 })
+    expect(countLine(n)).toBe('3 countries · 3 continents')
+    expect(countLine({ countries: 1, continents: 1 })).toBe('1 country · 1 continent')
+  })
+
+  it('pins pile books, not wishes, read books or books without a place', () => {
+    const pins = pilePins([
+      book('p', { status: 'want', readCount: 0, places: ['Peru', 'Narnia'] }),
+      book('w', { status: 'want', readCount: 0, wish: true, places: ['Chile'] }),
+      book('r', { status: 'read', places: ['Chile'] }),
+      book('n', { status: 'want', readCount: 0 }),
+    ])
+    expect([...pins.keys()]).toEqual(['Peru'])
+    expect(pins.get('Peru')!.map((b) => b.id)).toEqual(['p'])
   })
 })

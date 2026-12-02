@@ -14,6 +14,12 @@ import type { YearMusic } from '#/lib/garden/music'
 import { hasMusic } from '#/lib/garden/music'
 import { musicPlaces, seats3d, MUSICIAN_SIZE } from '#/lib/garden/musicView'
 import { buildMusic } from './musicModel'
+import type { YearCorner } from '#/lib/garden/corner'
+import { cornerPlaces } from '#/lib/garden/cornerView'
+import { buildCorner } from './cornerModel'
+import type { Today } from './cornerModel'
+import { walkAt } from '#/lib/garden/dayView'
+import type { WalkStop } from '#/lib/garden/dayView'
 import { itemSlotsFor } from '#/lib/garden/numbers'
 import { usePageVisible } from '../creatures/pose'
 import { buildBeds, buildGround, buildItem, buildPlant, buildPlantField, buildScenery, buildShadows, buildVisitors, buildWeather, lookOf } from './plantModel'
@@ -50,6 +56,12 @@ export interface GardenSceneProps {
   concert?: boolean
   /** the bandstand rises into place, once (Design A6) */
   rising?: boolean
+  /** the reading tree, the pond and the bench (Garden part 1); left out: none (a closer look at one bed) */
+  corner?: YearCorner | null
+  /** her dog's colours when she is in the garden, lying by the bench; left out: no dog */
+  dog?: readonly string[] | null
+  /** today's surprise, visitor and what her dog is up to (Garden part 2); left out: none */
+  today?: Today | null
 }
 
 /**
@@ -64,10 +76,10 @@ export const GARDEN_GL = {
   preserveDrawingBuffer: true,
 } as const
 
-export function GardenScene({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising }: GardenSceneProps) {
+export function GardenScene({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising, corner, dog, today }: GardenSceneProps) {
   const columns = sceneColumns(year.beds)
   const lawn = hasMusic(music ?? undefined)
-  const layout = useMemo(() => yearLayout(year.beds, columns, !!path?.stones.length, true, lawn), [year.beds, columns, path, lawn])
+  const layout = useMemo(() => yearLayout(year.beds, columns, !!path?.stones.length, true, lawn, !!corner), [year.beds, columns, path, lawn, corner])
   const view = useMemo(() => sceneView(layout), [layout])
   const target = useMemo(() => new THREE.Vector3(layout.width / 2, 0, layout.depth / 2), [layout])
   // how much of the sun gets through: a bright day is a bright day, rain is grey
@@ -102,7 +114,7 @@ export function GardenScene({ year, season, night, reduce, paused, weather, scen
           <directionalLight position={[3, 4, -5]} intensity={0.4} color="#e8e4ff" />
         </>
       )}
-      <Garden year={year} season={season} night={night} reduce={reduce} paused={paused} weather={weather} scenery={scenery} path={path} music={music} concert={concert} rising={rising} />
+      <Garden year={year} season={season} night={night} reduce={reduce} paused={paused} weather={weather} scenery={scenery} path={path} music={music} concert={concert} rising={rising} corner={corner} dog={dog} today={today} />
     </Canvas>
   )
 }
@@ -124,11 +136,17 @@ function Rig({ target, scale }: { target: THREE.Vector3; scale: number }) {
   return null
 }
 
-function Garden({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising }: GardenSceneProps) {
+function Garden({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising, corner, dog, today }: GardenSceneProps) {
   const visible = usePageVisible()
   const columns = sceneColumns(year.beds)
   const lawn = hasMusic(music ?? undefined)
-  const layout = useMemo(() => yearLayout(year.beds, columns, !!path?.stones.length, true, lawn), [year.beds, columns, path, lawn])
+  const layout = useMemo(() => yearLayout(year.beds, columns, !!path?.stones.length, true, lawn, !!corner), [year.beds, columns, path, lawn, corner])
+  // the reading corner (Garden part 1): built apart from the garden, so her dog's colours never rebuild the beds
+  const dogKey = dog ? dog.join() : ''
+  const nook = useMemo(
+    () => buildCorner(corner, cornerPlaces(layout, lawn), season, night, dogKey ? dogKey.split(',') : null, today ?? null),
+    [corner, layout, lawn, season, night, dogKey, today],
+  )
   // the bandstand and the orchestra (T-0156): built apart from the garden, so a concert never rebuilds it
   const tunes = useMemo(() => {
     const places = lawn ? musicPlaces(layout, music!) : null
@@ -209,6 +227,7 @@ function Garden({ year, season, night, reduce, paused, weather, scenery, path, m
     g.clear()
     g.add(built.root)
     if (tunes.group) g.add(tunes.group)
+    if (nook) g.add(nook)
     visitors.current = built.flyers
     skyRef.current = built.sky
     sway.current = built.swaying
@@ -216,7 +235,7 @@ function Garden({ year, season, night, reduce, paused, weather, scenery, path, m
     return () => {
       g.clear()
     }
-  }, [built, tunes, invalidate, scene])
+  }, [built, tunes, nook, invalidate, scene])
 
   // a concert or the bandstand rising starts its clock; with reduce motion the orchestra bows, still
   useLayoutEffect(() => {
@@ -257,6 +276,9 @@ function Garden({ year, season, night, reduce, paused, weather, scenery, path, m
       if (stand && rising && c >= 0) stand.scale.y = Math.min(1, 0.2 + (c / 1.6) * 0.8)
     }
     for (const [i, mesh] of sway.current.entries()) mesh.rotation.z = Math.sin(t * 0.7 + i) * 0.02
+    // her dog (Garden part 2): walks, plays, digs, wags or breathes; held still with less motion
+    const pup = nook?.getObjectByName('garden-dog')
+    if (pup) moveDog(pup, nook!.getObjectByName('garden-butterfly') ?? null, t)
     const flyers = visitors.current
     if (flyers) {
       const pos = flyers.geometry.attributes.position as THREE.BufferAttribute
@@ -279,6 +301,33 @@ function Garden({ year, season, night, reduce, paused, weather, scenery, path, m
   })
 
   return <group ref={group} />
+}
+
+/** One frame of her dog's day; `userData` comes from `poseDog`. */
+function moveDog(d: THREE.Object3D, butterfly: THREE.Object3D | null, t: number) {
+  const { doing, walk, home, turn } = d.userData as { doing: string; walk: WalkStop[]; home: { x: number; y: number; z: number }; turn: number }
+  if (!home) return
+  if (doing === 'walk' && walk.length) {
+    const w = walkAt(walk, t)
+    d.position.set(w.x, home.y + (w.moving ? Math.abs(Math.sin(t * 9)) * 0.015 : 0), w.z)
+    d.rotation.y = w.turn
+    // on all fours while she walks, sitting up when she stops at a gold stone or today's
+    d.rotation.x = w.moving ? 0 : -0.45
+  } else if (doing === 'butterflies') {
+    const a = t * 1.1
+    d.position.set(home.x + Math.cos(a) * 0.3, home.y + Math.abs(Math.sin(t * 7)) * 0.02, home.z + Math.sin(a) * 0.16)
+    d.rotation.set(0, Math.atan2(-Math.sin(a) * 0.3, Math.cos(a) * 0.16), 0)
+    if (butterfly) {
+      const b = a + 0.7
+      butterfly.position.set(home.x + Math.cos(b) * 0.34, 0.3 + Math.sin(t * 2.3) * 0.06, home.z + Math.sin(b) * 0.2)
+      butterfly.scale.x = 0.4 + Math.abs(Math.sin(t * 14)) * 0.6
+    }
+  } else if (doing === 'roll') d.rotation.z = 2.6 + Math.sin(t * 1.8) * 0.4
+  else if (doing === 'greet') d.rotation.y = turn + Math.sin(t * 9) * 0.07
+  else if (doing === 'dig') {
+    d.rotation.x = 0.25 + Math.sin(t * 7) * 0.1
+    d.position.y = home.y + Math.abs(Math.sin(t * 7)) * 0.015
+  } else d.scale.y = 1 + Math.sin(t * 1.4) * 0.025
 }
 
 /** A ♪ (or her "A") as a small sprite above a musician, for a concert; without a canvas, none. */

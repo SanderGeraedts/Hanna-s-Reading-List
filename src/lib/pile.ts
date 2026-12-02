@@ -3,6 +3,7 @@ import { formatsOf, localDay } from './library'
 import { onStorytel } from './listening'
 import { COIN_CENTS, ownsCopy, priceCents } from './price'
 import { readNextChoices } from './readNext'
+import { pileFinishDays, pileJoins } from './someday'
 
 /**
  * Motivation to read from the pile (T-0014), all worked out from the books on
@@ -48,15 +49,20 @@ export interface PileMonth {
   net: number
 }
 
-/** The last `count` calendar months, this month last, with what went onto the pile and what came off. */
+/**
+ * The last `count` calendar months, this month last, with what went onto the pile and what came
+ * off. Since the Someday shelf (D-0133) the pile starts fresh on SOMEDAY_FROM: `added` counts books
+ * that joined the pile (added by hand, or moved there from Someday), `read` the finishes of books
+ * that were on the pile; the big move itself counts nowhere, and months before it are 0.
+ */
 export function pileMonths(books: Book[], today = localDay(), count = 6): PileMonth[] {
   const added = new Map<string, number>()
-  for (const b of books) {
-    const m = addedDay(b).slice(0, 7)
+  for (const j of pileJoins(books, today)) {
+    const m = j.day.slice(0, 7)
     added.set(m, (added.get(m) ?? 0) + 1)
   }
   const read = new Map<string, number>()
-  for (const f of pileFinishes(books)) {
+  for (const f of pileFinishDays(books, today)) {
     const m = f.day.slice(0, 7)
     read.set(m, (read.get(m) ?? 0) + 1)
   }

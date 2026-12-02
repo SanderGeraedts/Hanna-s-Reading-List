@@ -36,9 +36,11 @@ const COUNTS = [1, 12, 60, 200]
 
 function framing(width: number, height: number, books: Book[], zoom: number) {
   const aspect = width / height
-  const fit = fitShelf(books, aspect)
+  // as the scene frames it: on a computer (and a phone on its side) the case's width and the room
+  // beside it, at this screen's width (D-0134)
+  const fit = fitShelf(books, aspect, new Map(), true, width)
   const layout = computeLayout(books, fit)
-  return frameCase(layout.caseWidth, layout.caseHeight, aspect, aspect < 0.8, zoom)
+  return frameCase(layout.caseWidth, layout.caseHeight, aspect, aspect < 0.8, zoom, 0, aspect < 0.8 ? undefined : { stack: 0, widthPx: width, lemonLeft: false })
 }
 
 describe('‹ › and ← → follow the zoom on every screen', () => {

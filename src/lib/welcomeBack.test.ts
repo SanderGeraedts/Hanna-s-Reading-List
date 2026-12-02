@@ -8,7 +8,7 @@ const TODAY = '2026-11-28'
 
 let n = 0
 const book = (over: Partial<Book>): Book =>
-  ({ id: `b${++n}`, title: `Book ${n}`, authors: ['A'], color: '#123', status: 'reading', addedAt: 1, ...over }) as Book
+  ({ id: `b${++n}`, title: `Book ${n}`, authors: ['A'], color: '#123', status: 'reading', addedAt: 1, pileFrom: '2026-12-01', ...over }) as Book
 const readOn = (day: string, over: Partial<Book> = {}) => book({ readingLog: { [day]: 0.05 }, ...over })
 
 describe('the welcome', () => {

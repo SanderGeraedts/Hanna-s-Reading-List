@@ -3,6 +3,9 @@ import type { FormEvent, KeyboardEvent } from 'react'
 import type { Book } from '#/lib/library'
 import { badges } from '#/lib/badges'
 import type { Badge, BadgeOptions, Tier } from '#/lib/badges'
+import { almostThere } from '#/lib/almostThere'
+import { badgePartyKey, badgePartyNow, bigParty, partyLine } from '#/lib/badgeParty'
+import { confetti } from './Confetti'
 import { birthdayOf, clearBirthday, daysInMonth, readBirthday, subscribeBirthday, writeBirthday } from '#/lib/birthday'
 import { rhythm, WEEKDAY_NAMES } from '#/lib/rhythm'
 import type { StatsYear } from '#/lib/yearCompare'
@@ -37,6 +40,25 @@ export function BadgesCard({ books, extras }: { books: Book[]; extras?: BadgeOpt
   const gridRef = useRef<HTMLUListElement>(null)
   const cardRef = useRef<HTMLElement>(null)
   const percent = Math.round((earned.length / Math.max(1, all.length)) * 100)
+  // the three closest badges, with what's left (Hanna, 2 Dec 2026)
+  const next = useMemo(() => almostThere(all), [all])
+  // a medal that just flew in glows here for a moment (the badge party's landing spot)
+  const [settled, setSettled] = useState<string | null>(null)
+  useEffect(() => {
+    let t = 0
+    const on = (e: Event) => {
+      const id = (e as CustomEvent<{ id?: string } | null>).detail?.id
+      if (!id) return
+      setSettled(id)
+      window.clearTimeout(t)
+      t = window.setTimeout(() => setSettled(null), 4000)
+    }
+    window.addEventListener(BADGE_SETTLED, on)
+    return () => {
+      window.removeEventListener(BADGE_SETTLED, on)
+      window.clearTimeout(t)
+    }
+  }, [])
 
   // the card follows its badge by id; a badge that is gone closes it
   const chosen = order.find((b) => b.id === chosenId) ?? null
@@ -141,6 +163,29 @@ export function BadgesCard({ books, extras }: { books: Book[]; extras?: BadgeOpt
         <span style={{ width: `${percent}%` }} />
       </div>
       <div id="badges-list" className="badges-body" hidden={folded}>
+        {next.length > 0 && (
+          <div className="almost-there">
+            <h3 className="small-text">Almost there</h3>
+            <ul>
+              {next.map((a) => (
+                <li key={a.badge.id}>
+                  <button type="button" className="almost-there-item" onClick={() => setChosenId(a.badge.id)}>
+                    <span className="almost-there-icon" aria-hidden>
+                      {a.badge.icon}
+                    </span>
+                    <span className="almost-there-text">
+                      <strong>{a.badge.name}</strong>
+                      <span className="muted small-text">{a.text}</span>
+                    </span>
+                    <span className="progress-bar" aria-hidden>
+                      <span style={{ width: `${(a.badge.progress!.done / a.badge.progress!.goal) * 100}%` }} />
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <ul
           className="medals"
           aria-label="Badges"
@@ -164,7 +209,9 @@ export function BadgesCard({ books, extras }: { books: Book[]; extras?: BadgeOpt
                   data-id={b.id}
                   data-state={state}
                   data-tier={b.earned ? b.tier : undefined}
-                  className={`medal ${state}${b.earned ? ` ${b.tier}` : ''}${open ? ' chosen' : ''}`}
+                  className={`medal ${state}${b.earned ? ` ${b.tier}` : ''}${open ? ' chosen' : ''}${b.id === settled ? ' just-earned' : ''}`}
+                  style={b.earned && b.colour ? ({ '--own-colour': b.colour } as React.CSSProperties) : undefined}
+                  data-own={b.colour ? '' : undefined}
                   title={state === 'hidden' ? 'Hidden badge' : b.name}
                   aria-label={medalName(b)}
                   aria-expanded={open}
@@ -449,58 +496,105 @@ function useFolded(id: string) {
 /** How close a locked badge is to done, 0 to 1. */
 const share = (b: Badge) => (b.progress ? b.progress.done / b.progress.goal : 0)
 
+/** Sent when a party's medal lands, so the Badges block can make that medal glow. */
+export const BADGE_SETTLED = 'hannas-reading-list:badge-settled'
+/** how long a medal stays in the middle of the screen, and how long it takes to settle */
+export const PARTY_MS = 2800
+export const SETTLE_MS = 700
+
 /**
- * "Badge unlocked": a small Steam-like toast in the corner when a badge is
- * earned, a few seconds each, at most three in a row. Each device remembers
- * which badges it has already shown; the very first time it shows none (so
- * the badges she already had don't all pop up at once).
+ * The badge party (Hanna, 2 Dec 2026): a newly earned badge flies onto the screen with a little
+ * confetti (silver and gold: the bigger gold burst), stays a moment, then shrinks away towards the
+ * Badges block, where its medal glows. At most three in a row; a tap skips ahead. Each device
+ * remembers what it has partied for, and its first look (also the first after this update)
+ * only records what is earned already. With reduced motion: no flying and no confetti, the card
+ * just shows and goes. One element, transforms only, so it stays light on a phone.
  */
 export function BadgeToasts({ books, accountId, ready, extras }: { books: Book[]; accountId: string | null; ready: boolean; extras?: BadgeOptions }) {
-  const key = `hannas-reading-list:badges-shown:${accountId ?? 'local'}`
+  const key = badgePartyKey(accountId)
   const [queue, setQueue] = useState<Badge[]>([])
+  const [phase, setPhase] = useState<'in' | 'settle'>('in')
+  const [to, setTo] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const birthday = useBirthday()
   const kept = useKeptDays()
-  const earnedIds = useMemo(
+  const earned = useMemo(
     () => (ready ? badges(books, undefined, { birthday, ...extras, kept }).filter((b) => b.earned) : null),
     [books, ready, birthday, extras, kept],
   )
 
   useEffect(() => {
-    if (!earnedIds) return
-    let shown: string[] | null = null
+    if (!earned) return
+    let seen: string[] | null = null
     try {
       const raw = localStorage.getItem(key)
-      shown = raw ? (JSON.parse(raw) as string[]) : null
+      const parsed = raw ? (JSON.parse(raw) as unknown) : null
+      seen = Array.isArray(parsed) ? (parsed as string[]) : null
     } catch {
-      shown = null
+      seen = null
     }
-    const fresh = shown ? earnedIds.filter((b) => !shown!.includes(b.id)) : []
+    const now = badgePartyNow(earned, seen)
     try {
-      // shown badges stay shown, so clearing and setting the birthday again doesn't toast twice
-      localStorage.setItem(key, JSON.stringify([...new Set([...(shown ?? []), ...earnedIds.map((b) => b.id)])]))
+      // partied badges stay remembered, so clearing and setting the birthday again doesn't party twice
+      localStorage.setItem(key, JSON.stringify(now.remember))
     } catch {
-      /* storage blocked: then no toasts, rather than the same ones every visit */
+      /* storage blocked: then no party, rather than the same one every visit */
       return
     }
-    if (fresh.length) setQueue((q) => [...q, ...fresh].slice(0, 3))
-  }, [earnedIds, key])
-
-  // each toast stays a few seconds, then the next one
-  useEffect(() => {
-    if (!queue.length) return
-    const t = window.setTimeout(() => setQueue((q) => q.slice(1)), 5000)
-    return () => window.clearTimeout(t)
-  }, [queue])
+    if (now.show.length) setQueue((q) => [...q, ...now.show.filter((b) => !q.some((o) => o.id === b.id))].slice(0, 3))
+  }, [earned, key])
 
   const b = queue[0]
+  // a new medal: confetti, bigger for silver and gold (Confetti draws nothing with reduced motion)
+  useEffect(() => {
+    if (!b) return
+    setPhase('in')
+    confetti({ gold: bigParty(b) })
+  }, [b])
+
+  // a moment in the middle, then it settles towards the Badges block, then the next one
+  useEffect(() => {
+    if (!b) return
+    if (phase === 'in') {
+      const t = window.setTimeout(() => settle(), PARTY_MS)
+      return () => window.clearTimeout(t)
+    }
+    const t = window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent(BADGE_SETTLED, { detail: { id: b.id } }))
+      setQueue((q) => q.slice(1))
+    }, SETTLE_MS)
+    return () => window.clearTimeout(t)
+  }, [b, phase])
+
+  const settle = () => {
+    // towards the Badges block when it is on the page, else up into the corner
+    const target = typeof document !== 'undefined' ? document.getElementById('badges-title')?.getBoundingClientRect() : undefined
+    const w = typeof window !== 'undefined' ? window.innerWidth : 0
+    const h = typeof window !== 'undefined' ? window.innerHeight : 0
+    const x = target && target.bottom > 0 && target.top < h ? target.left + target.width / 2 : w - 40
+    const y = target && target.bottom > 0 && target.top < h ? target.top + target.height / 2 : 40
+    setTo({ x: x - w / 2, y: y - h / 2 })
+    setPhase('settle')
+  }
+
   if (!b) return null
   return (
-    <div className="badge-toast" role="status" key={b.id} onClick={() => setQueue((q) => q.slice(1))}>
-      <span className="badge-toast-icon" aria-hidden>
-        {b.icon}
+    <div
+      className={`badge-party ${phase}${bigParty(b) ? ' big' : ''}`}
+      role="status"
+      key={b.id}
+      style={{ '--to-x': `${to.x}px`, '--to-y': `${to.y}px` } as React.CSSProperties}
+      onClick={() => (phase === 'in' ? settle() : undefined)}
+    >
+      <span
+        className={`badge-party-medal medal earned ${b.tier}`}
+        data-own={b.colour ? '' : undefined}
+        style={b.colour ? ({ '--own-colour': b.colour } as React.CSSProperties) : undefined}
+        aria-hidden
+      >
+        <span className="medal-icon">{b.icon}</span>
       </span>
-      <span className="badge-toast-text">
-        <span className="small-text">{b.secret ? 'Secret badge unlocked!' : 'Badge unlocked'}</span>
+      <span className="badge-party-text">
+        <span className="small-text">{partyLine(b)}</span>
         <strong>{b.name}</strong>
         <span className="small-text muted">{b.how}</span>
       </span>

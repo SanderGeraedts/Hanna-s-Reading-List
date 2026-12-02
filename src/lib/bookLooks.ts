@@ -1,6 +1,6 @@
 import type { Book } from './library'
 import { formatsOf, PHYSICAL_FORMATS, timesRead } from './library'
-import { AUDIO_FORMATS, EBOOK_FORMATS } from './listening'
+import { AUDIO_FORMATS, EBOOK_FORMATS, listenOnly, pagesFromMinutes, thicknessPages } from './listening'
 
 /**
  * How a book looks on the shelf (BOOKS A, Hanna's choices of 29 November 2026,
@@ -24,6 +24,28 @@ export function bookKind(book: Pick<Book, 'formats' | 'format' | 'storytelId'>):
   if (formats.some((f) => EBOOK_FORMATS.includes(f))) return 'ereader'
   if (formats.some((f) => AUDIO_FORMATS.includes(f))) return 'cd'
   return 'paper'
+}
+
+/**
+ * What stands on this bookcase for a book (CD/E-READER TAKE 2, Hanna, 2 Dec): its own kind on the
+ * Digital bookcase and when the filter shows only digital formats (`digital`, see digitalView in
+ * shelfFilter.ts); everywhere else every book is a paper book, e-books and audiobooks too.
+ */
+export function shelfKind(book: Pick<Book, 'formats' | 'format' | 'storytelId'>, digital = true): BookKind {
+  return digital ? bookKind(book) : 'paper'
+}
+
+/**
+ * The pages a book stands as. An audiobook she only listens to, drawn as a paper book, is as thick
+ * as its estimated pages (1.75 minutes a page, listening.ts): a 10-hour listen is a ~340-page book.
+ * A CD case goes by its minutes (thicknessPages), every other book by its pages.
+ */
+export function shelfPages(book: Book, digital = true): number | undefined {
+  if (shelfKind(book, digital) === 'paper' && listenOnly(book)) {
+    const minutes = book.minutes && book.minutes > 0 ? book.minutes : book.pages && book.pages > 0 ? book.pages : undefined
+    return minutes ? pagesFromMinutes(minutes) : undefined
+  }
+  return thicknessPages(book)
 }
 
 /** First published before this year: a classic, bound in leather. */
@@ -54,19 +76,20 @@ export function bookFinish(book: Book): Finish {
 }
 
 /** How shiny each finish is (a three.js roughness: low is glossy). */
-export const FINISH_ROUGHNESS: Record<Finish | 'cd' | 'fabric', number> = {
+export const FINISH_ROUGHNESS: Record<Finish | 'cd' | 'cardboard' | 'fabric', number> = {
   gloss: 0.32,
   jacket: 0.38,
   leather: 0.6,
   library: 0.16,
-  cd: 0.14,
+  cd: 0.08,
+  cardboard: 0.85,
   fabric: 0.95,
 }
 
 /** The roughness of a book's spine and cover. */
-export function coverRoughness(book: Book): number {
-  const kind = bookKind(book)
-  if (kind === 'cd') return FINISH_ROUGHNESS.cd
+export function coverRoughness(book: Book, digital = true): number {
+  const kind = shelfKind(book, digital)
+  if (kind === 'cd') return cdLook(book) === 'boxset' ? FINISH_ROUGHNESS.cardboard : FINISH_ROUGHNESS.cd
   if (kind === 'ereader') return FINISH_ROUGHNESS.fabric
   return FINISH_ROUGHNESS[bookFinish(book)]
 }
@@ -114,8 +137,10 @@ export function wearLevel(book: Book): number {
 /** A very thin book: the spine only has room for a coloured strip and an initial. */
 export const THIN_PAGES = 120
 
-export function isThin(book: Pick<Book, 'pages' | 'formats' | 'format' | 'storytelId'>): boolean {
-  return bookKind(book) === 'paper' && typeof book.pages === 'number' && book.pages > 0 && book.pages < THIN_PAGES
+export function isThin(book: Book, digital = true): boolean {
+  if (shelfKind(book, digital) !== 'paper') return false
+  const pages = listenOnly(book) ? shelfPages(book, digital) : book.pages
+  return typeof pages === 'number' && pages > 0 && pages < THIN_PAGES
 }
 
 /** The initial on a thin book's spine: the first letter of the title, skipping "The", "A" and "An". */
@@ -130,19 +155,52 @@ export function hasFoil(book: Pick<Book, 'genres'>): boolean {
   return !!book.genres?.some((g) => /fantas|romance|romantasy/i.test(g))
 }
 
-/** World units (1 ≈ 1 m, books about 1.5× real size): a jewel case, near square. */
-export const CD_CASE = { w: 0.205, h: 0.195, single: 0.016, max: 0.06 }
+/**
+ * World units (1 ≈ 1 m, books about 1.5× real size): one thin clear jewel case in a real case's
+ * proportions (142 × 125 × 10 mm; CD/E-READER TAKE 2, Hanna, 2 Dec), a bit shorter than the books.
+ */
+export const CD_CASE = { w: 0.213, h: 0.1875, t: 0.015 }
 
-/** Roughly one CD per 75 minutes of listening, at least one. */
-export const cdCount = (minutes: number | undefined) => Math.max(1, Math.ceil((minutes && minutes > 0 ? minutes : 0) / 75))
+/** About one thin case for every 3 hours of listening (Hanna, 2 Dec). */
+export const MINUTES_PER_CASE = 180
+
+/** At most this many cases (in a box set, about 48 hours), so even an endless listen fits a shelf. */
+export const MAX_CASES = 16
 
 /**
- * A CD case's size: thicker for a longer listen, like a multi-CD set (a single
- * case up to about 2 hours, a fat box for a long saga).
+ * Over 10 hours, a cardboard box-set sleeve round the cases instead (Hanna, 1 and 2 Dec): a little
+ * bigger than a case, still shorter than the books, as wide as the cases inside plus its card.
+ */
+export const BOX_SET = { w: 0.222, h: 0.196, from: 600, card: 0.004 }
+
+/** Roughly one CD per 75 minutes of listening, at least one (the "4 CD" on a box set's spine). */
+export const cdCount = (minutes: number | undefined) => Math.max(1, Math.ceil((minutes && minutes > 0 ? minutes : 0) / 75))
+
+/** How many thin cases a listen is: one per 3 hours, rounded up, at least one. */
+export const caseCount = (minutes: number | undefined) =>
+  Math.min(MAX_CASES, Math.max(1, Math.ceil((minutes && minutes > 0 ? minutes : 0) / MINUTES_PER_CASE)))
+
+/** A listen of more than 10 hours: a box set. */
+export const isBoxSet = (minutes: number | undefined) => typeof minutes === 'number' && minutes > BOX_SET.from
+
+/** What an audiobook stands on the shelf in: thin clear CD cases, or a box set for a long listen. */
+export type CdLook = 'case' | 'boxset'
+
+export function cdLook(book: Book): CdLook {
+  return isBoxSet(thicknessPages(book)) ? 'boxset' : 'case'
+}
+
+/** How many thin cases stand together for this audiobook (or sit in its box set). */
+export const casesOf = (book: Book) => caseCount(thicknessPages(book))
+
+/**
+ * The size of what an audiobook stands in (Hanna, 2 Dec, replacing 1 Dec's one case that grew
+ * fatter): up to 10 hours several thin real cases standing together, one per 3 hours, drawn as one
+ * block; over 10 hours a box set as wide as the cases that would be inside, so it keeps growing.
  */
 export function cdCaseDims(minutes: number | undefined) {
-  const n = cdCount(minutes)
-  const t = Math.min(CD_CASE.max, CD_CASE.single + Math.max(0, n - 2) * 0.0028)
+  const t = caseCount(minutes) * CD_CASE.t
+  if (isBoxSet(minutes)) return { w: BOX_SET.w, h: BOX_SET.h, t: t + BOX_SET.card }
   return { w: CD_CASE.w, h: CD_CASE.h, t }
 }
 
@@ -189,7 +247,7 @@ const HEX = /^#[0-9a-f]{6}$/i
 /** A colour that's safe to paint, or undefined. */
 export const cleanAccent = (c: unknown): string | undefined => (typeof c === 'string' && HEX.test(c) ? c.toLowerCase() : undefined)
 
-export function spineParts(book: Book, series?: { key: string; index?: number }): SpineParts {
+export function spineParts(book: Book, series?: { key: string; index?: number }, digital = true): SpineParts {
   const finish = bookFinish(book)
   const wear = wearLevel(book)
   const inSeries = !!series?.key
@@ -199,7 +257,7 @@ export function spineParts(book: Book, series?: { key: string; index?: number })
   return {
     finish,
     foil: hasFoil(book),
-    thin: isThin(book),
+    thin: isThin(book, digital),
     initial: spineInitial(book.title),
     ...(inSeries && typeof index === 'number' && index > 0 && Number.isFinite(index) && { seriesNumber: index }),
     bands: inSeries ? ((hash(series!.key) % 3) as BandStyle) : 0,
@@ -212,8 +270,8 @@ export function spineParts(book: Book, series?: { key: string; index?: number })
 }
 
 /** A paperback (or a library paperback): a soft card cover, flush with the pages, not hard boards. */
-export function isSoftcover(book: Book): boolean {
-  if (bookKind(book) !== 'paper') return false
+export function isSoftcover(book: Book, digital = true): boolean {
+  if (shelfKind(book, digital) !== 'paper') return false
   const finish = bookFinish(book)
   if (finish === 'gloss') return true
   return finish === 'library' && !formatsOf(book).includes('hardcover')

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
 import { SAG, SHELF, computeLayout, fitShelf, footprint, rowFloorY, sagAt, shelfSag, stackRoom } from './shelfLayout'
 import type { ShelfLayout, ShelfLife } from './shelfLayout'
-import { BOOKEND, PILE, PULLED_OUT, SLIM_CD } from './shelfLife'
+import { BOOKEND, CD_LEAN_SHARE, PILE, PULLED_OUT, SLIM_CD } from './shelfLife'
 
 /**
  * BOOKS B, life on the shelf, as the layout draws it: gap piles, leaning books, bookends, the slim
@@ -190,6 +190,28 @@ describe('leaning books and bookends', () => {
     const books = shelf(14)
     const l = layoutOf(books, 1.4, { earned: ['dog'] })
     expect(l.bookends!.map((b) => b.kind)).toEqual(['dog'])
+  })
+})
+
+describe('CD cases and box sets lean now and then (Hanna, 1 Dec)', () => {
+  // every third book an audiobook, short and long listens mixed, on a shelf with room left (a full row has none to tip into)
+  const books = shelf(16, (i) => (i % 3 === 1 ? { formats: ['storytel'], minutes: 120 + ((i * 131) % 1100) } : { pages: 150 + ((i * 37) % 300) }))
+  it('some of them lean on the book before them, and they stay in shelf order', () => {
+    const l = layoutOf(books, 1.6)
+    const cds = books.filter((b) => b.formats?.includes('storytel'))
+    const leaning = cds.filter((b) => (l.slots.get(b.id)!.lean ?? 0) > 0.05)
+    expect(leaning.length).toBeGreaterThan(0)
+    expect(leaning.length).toBeLessThan(cds.length * (CD_LEAN_SHARE + 0.25))
+    const plain = layoutOf(books, 1.6, null)
+    for (const b of books) expect(l.slots.get(b.id)!.row).toBeGreaterThanOrEqual(0)
+    expect(l.rows).toBeLessThanOrEqual(plain.rows + 1)
+    expectTidy(l)
+  })
+  it('stays tidy on a phone-narrow shelf too, and is the same every time', () => {
+    const narrow = layoutOf(books, 0.5)
+    expectTidy(narrow)
+    const again = layoutOf(books, 0.5)
+    for (const b of books) expect(again.slots.get(b.id)!.lean ?? 0).toBe(narrow.slots.get(b.id)!.lean ?? 0)
   })
 })
 

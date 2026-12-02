@@ -5,6 +5,7 @@ import { CROWN_HEIGHT, SHELF } from '#/lib/shelfLayout'
 import type { ChristmasDecoration, DecorShape } from '#/lib/christmasBatches'
 import { DOORS } from '#/lib/christmas'
 import { WINDOW, weatherWindowSpot } from './CosyExtras'
+import { LEMON_TOP_ROOM } from './RoomExtras'
 
 /**
  * The Christmas room (D-0113 §3–5, T-0146 Design): a fir with one pastel bulb per open door and
@@ -217,6 +218,8 @@ export interface ChristmasRoomProps {
   wreathShelf?: { x: number; y: number; z: number } | null
   /** the Now-reading stack's edges on the crown when it shows (T-0138): nothing stands in it (T-0153) */
   stack?: { left: number; right: number } | null
+  /** on an upright phone in December: where the small lemon tree stands on top of the case (D-0131), kept free */
+  lemonTop?: number | null
 }
 
 /** Where the fireplace stands (CosyExtras): its centre's x from the case's side, and its mantel. */
@@ -386,6 +389,7 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
     Math.abs(x) > 0.15 &&
     !inStack(x, 0.05) &&
     (!p.weatherWindow || !win.aboveCase || Math.abs(x - win.x) > WINDOW.w / 2 + 0.04) &&
+    (p.lemonTop == null || Math.abs(x - p.lemonTop) > LEMON_TOP_ROOM + 0.03) &&
     (!p.portrait || (Math.abs(x + aboveX) > WINDOW.w / 2 + 0.04 && Math.abs(x - tx) > 0.08))
   const slots: number[] = []
   for (let x = -side + 0.07; x <= side - 0.07; x += 0.085) if (clearOf(x)) slots.push(x)
@@ -448,7 +452,7 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
 }
 
 export function ChristmasRoom(props: ChristmasRoomProps) {
-  const key = `${props.caseWidth}|${props.caseHeight}|${props.christmas}|${props.doorsOpen}|${props.decorations.map((d) => d.id).join(',')}|${props.candles}|${props.fireplace}|${props.weatherWindow}|${props.portrait}|${props.corner}|${props.dartsDay}|${props.cabinetTop?.join(',')}|${props.wreathShelf?.x}|${props.wreathShelf?.y}|${props.stack?.left}|${props.stack?.right}`
+  const key = `${props.caseWidth}|${props.caseHeight}|${props.christmas}|${props.doorsOpen}|${props.decorations.map((d) => d.id).join(',')}|${props.candles}|${props.fireplace}|${props.weatherWindow}|${props.portrait}|${props.corner}|${props.dartsDay}|${props.cabinetTop?.join(',')}|${props.wreathShelf?.x}|${props.wreathShelf?.y}|${props.stack?.left}|${props.stack?.right}|${props.lemonTop}`
   const g = useMemo(() => {
     const { solid, glow } = christmasPieces(props)
     return { solid: paint(solid), glow: paint(glow) }

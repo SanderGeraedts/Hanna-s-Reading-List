@@ -265,9 +265,12 @@ describe('the flat garden stays light (D-0051 §6)', () => {
       finished(`2026-${String((i % 9) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`, {
         genres: [['Fantasy', 'Romance', 'Thriller', 'Poetry', 'Non-fiction'][i % 5]],
         pages: 90 + (i % 5) * 150,
+        // every book its own colour, as on her shelf: the reading tree's leaves too (Garden part 1)
+        color: `#${(0x200000 + i * 0x0a1f3).toString(16).slice(-6)}`,
       }),
     )
     const { container } = tab(books)
+    expect(container.querySelector('.garden-corner')).not.toBeNull()
     const shapes = container.querySelectorAll('svg.garden-svg *').length
     const buttons = container.querySelectorAll('.garden-spot').length
     // eslint-disable-next-line no-console

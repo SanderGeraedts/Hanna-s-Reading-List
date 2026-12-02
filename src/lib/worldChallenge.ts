@@ -1,6 +1,9 @@
 import type { Book } from './library'
 import { MAP_COUNTRY_SET } from './mapCountries'
-import { placesOf } from './places'
+import { finished, placesOf } from './places'
+import { continentsOf } from './continents'
+import { timesRead } from './library'
+import { isSomeday } from './someday'
 import { sleepReadIds } from './sleepSeries'
 
 /**
@@ -46,6 +49,40 @@ export interface WorldProgress {
   done: number
   goal: number
   complete: boolean
+}
+
+/**
+ * The world map's count line (Hanna, 29 November 2026): "14 countries · 4 continents", over every
+ * finished book the map shows, and the next country badge (one at every 10, plus 5 and 25).
+ */
+export const COUNTRY_BADGES = [5, 10, 20, 25, 30, 40, 50] as const
+
+export function mapCount(books: Book[]): { countries: number; continents: number; nextBadge?: number } {
+  const countries = new Set<string>()
+  for (const b of books) {
+    if (b.places === undefined || !finished(b)) continue
+    for (const c of placesOf(b.places, MAP_COUNTRY_SET).countries) countries.add(c)
+  }
+  const continents = new Set([...countries].flatMap(continentsOf))
+  const nextBadge = COUNTRY_BADGES.find((n) => n > countries.size)
+  return { countries: countries.size, continents: continents.size, ...(nextBadge && { nextBadge }) }
+}
+
+/** "14 countries · 4 continents" */
+export const countLine = (n: { countries: number; continents: number }) =>
+  `${n.countries} ${n.countries === 1 ? 'country' : 'countries'} · ${n.continents} ${n.continents === 1 ? 'continent' : 'continents'}`
+
+/**
+ * Pins for her next trips (Hanna, 29 November 2026): the books on her want-to-read pile (not
+ * wishes, not read yet), by the map country they are set in.
+ */
+export function pilePins(books: Book[]): Map<string, Book[]> {
+  const out = new Map<string, Book[]>()
+  for (const b of books) {
+    if (b.status !== 'want' || b.wish || timesRead(b) > 0 || isSomeday(b) || b.places === undefined) continue
+    for (const c of placesOf(b.places, MAP_COUNTRY_SET).countries) out.set(c, [...(out.get(c) ?? []), b])
+  }
+  return out
 }
 
 export function worldChallenge(books: Book[], year: number, goal = WORLD_GOAL): WorldProgress {

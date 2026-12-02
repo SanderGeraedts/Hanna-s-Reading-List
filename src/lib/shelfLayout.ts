@@ -3,10 +3,13 @@ import { seriesGroups } from './series'
 import { thicknessPages } from './listening'
 import type { NookThemeId } from './nookThemes'
 import { poseOf } from './pose'
-import { EREADER, bookKind, cdCaseDims } from './bookLooks'
+import { EREADER, cdCaseDims, shelfKind, shelfPages } from './bookLooks'
 import type { BookPose } from './pose'
-import { BOOKEND, LEAN, PILE, PULLED_OUT, SLIM_CD, bookendMix, hasListenCopy, hash as lifeHash, jitterOf, leanAngle, leaned } from './shelfLife'
+import { BOOKEND, CD_LEAN_SHARE, LEAN, PILE, PULLED_OUT, SLIM_CD, bookendMix, hasListenCopy, hash as lifeHash, jitterOf, leanAngle, leaned } from './shelfLife'
 import type { BookendKind, EarnedBookend } from './shelfLife'
+import { treasureAnchors } from './shelfTreasures'
+import { tallCaseInnerWidth } from './tallCase'
+import type { TreasureKind, TreasurePlace } from './shelfTreasures'
 
 /** World units: 1 unit ≈ 1 metre. */
 export const SHELF = {
@@ -48,10 +51,12 @@ export const BOOK_ASPECT = { min: 0.6, max: 0.74 }
  * same every time; books in the same series (`seriesKey`, see seriesGroups) all
  * share one height, a neat matching row. The width follows the cover's shape
  * when it is known, so the cover is never stretched. Thickness follows the pages.
- * An audiobook is a CD case and an e-book an e-reader (bookKind), in their own sizes.
+ * On the Digital bookcase (`digital`) an audiobook is CD cases and an e-book an e-reader
+ * (bookKind), in their own sizes; elsewhere they are paper books (shelfKind, Hanna, 2 Dec), an
+ * audiobook as thick as its estimated pages (shelfPages).
  */
-export function bookDims(book: Book, seriesKey?: string): BookDims {
-  const kind = bookKind(book)
+export function bookDims(book: Book, seriesKey?: string, digital = true): BookDims {
+  const kind = shelfKind(book, digital)
   if (kind === 'cd') return cdCaseDims(thicknessPages(book))
   if (kind === 'ereader') return { ...EREADER }
   const key = seriesKey ? `series:${seriesKey}` : book.id
@@ -60,8 +65,8 @@ export function bookDims(book: Book, seriesKey?: string): BookDims {
   const aspect = book.coverAspect
     ? Math.min(0.82, Math.max(0.58, book.coverAspect))
     : BOOK_ASPECT.min + hash(`width:${key}`) * (BOOK_ASPECT.max - BOOK_ASPECT.min)
-  // an audiobook she only listens to: a minute counts as a page (#48)
-  const pages = thicknessPages(book) ?? 280
+  // an audiobook she only listens to: by its estimated pages (shelfPages)
+  const pages = shelfPages(book, digital) ?? 280
   const t = Math.min(0.075, Math.max(0.018, 0.012 + pages * 0.000075))
   return { w: h * aspect, h, t }
 }
@@ -84,6 +89,22 @@ export interface Slot {
 /** A bookend at the end of a row (BOOKS B): its centre x, the floor it stands on and its depth. */
 export interface BookendSlot {
   kind: BookendKind
+  x: number
+  floorY: number
+  z: number
+  row: number
+}
+
+/**
+ * A shelf treasure (shelfTreasures): a small earned object standing just after a book, in a
+ * footprint of its own so it never overlaps a book, a CD case, a bookend or a decoration.
+ */
+export const TREASURE = { w: 0.05, h: 0.1, d: 0.05, gap: 0.005 }
+
+/** Where a shelf treasure stands: its centre x, the floor it stands on and its depth. `id` is the book it stands after. */
+export interface TreasureSlot {
+  kind: TreasureKind
+  id: string
   x: number
   floorY: number
   z: number
@@ -214,6 +235,8 @@ export interface ShelfLayout {
   bookends?: BookendSlot[]
   /** BOOKS B: the slim CD cases next to paper books she also listens to (only with ShelfLife) */
   companions?: CompanionSlot[]
+  /** her shelf treasures (only with ShelfLife and treasures to show) */
+  treasures?: TreasureSlot[]
   /** BOOKS B: how far each row's board sags in the middle (metres, by row), 0 for most (only with ShelfLife) */
   sag?: number[]
   innerWidth: number
@@ -230,6 +253,12 @@ export function rowFloorY(row: number, rows: number) {
 export interface ShelfFit {
   innerWidth: number
   minRows: number
+  /**
+   * The digital look (Hanna, 2 Dec): e-books and audiobooks as e-readers and CD cases, on the
+   * Digital bookcase or a digital-only filter (digitalView). Off, every book is a paper book.
+   * Left out, the digital look, as the shelf always drew them before.
+   */
+  digital?: boolean
 }
 
 /** Header room and side margin the camera keeps around the bookcase. */
@@ -291,6 +320,8 @@ export interface ShelfLife {
   justRead?: string
   /** her earned bookends (earnedBookends), mixed in with the animals */
   earned?: EarnedBookend[]
+  /** the shelf treasures that stand on the shelf (shelfTreasures, the 12 newest) */
+  treasures?: readonly TreasurePlace[]
 }
 
 /** What one packing pass is told to do (all of it drawn only, never written to a book, D-0044). */
@@ -307,11 +338,13 @@ interface Plan {
   companions: Set<string>
   /** books she is reading now, pulled out a little */
   pulled: Set<string>
+  /** books with shelf treasures standing after them */
+  treasures: Map<string, TreasureKind[]>
   /** every other standing book pushed in a little and a hair off upright */
   jitter: boolean
 }
 
-const noPlan = (): Plan => ({ drawnPose: new Map(), pileOf: new Map(), lean: new Map(), bookendAfter: new Set(), companions: new Set(), pulled: new Set(), jitter: false })
+const noPlan = (): Plan => ({ drawnPose: new Map(), pileOf: new Map(), lean: new Map(), bookendAfter: new Set(), companions: new Set(), pulled: new Set(), treasures: new Map(), jitter: false })
 
 interface Placed {
   id: string
@@ -347,7 +380,7 @@ interface SepPlaced {
 /** Packs books left-to-right, top shelf first, wrapping to the next shelf. */
 export function computeLayout(
   books: Book[],
-  { innerWidth = SHELF.innerWidth, minRows = SHELF.minRows }: Partial<ShelfFit> = {},
+  { innerWidth = SHELF.innerWidth, minRows = SHELF.minRows, digital = true }: Partial<ShelfFit> = {},
   /** book id -> what stands just before that book */
   separators: Map<string, Separator> = new Map(),
   /** the decorations she picked, in shelf order (Make the room yours); all of them (except the optional shelf-pet) by default */
@@ -358,7 +391,8 @@ export function computeLayout(
   const decorList = decorKinds.map((k) => ALL_DECOR.find((d) => d.kind === k)!).filter(Boolean)
   const dims = new Map<string, BookDims>()
   const series = seriesGroups(books)
-  for (const b of books) dims.set(b.id, bookDims(b, series.get(b.id)?.key || undefined))
+  for (const b of books) dims.set(b.id, bookDims(b, series.get(b.id)?.key || undefined, digital))
+  const bookKind = (b: Book) => shelfKind(b, digital)
   // every shelf keeps a spot at its right end for its decoration (one per
   // shelf, in DECOR order), so full shelves still get their cat, mug or ivy
   const roomFor = (r: number) => innerWidth - (r < decorList.length ? decorList[r].width + DECOR_MARGIN * 2 : 0)
@@ -389,6 +423,7 @@ export function computeLayout(
     const sepPlaced: SepPlaced[] = []
     const ends: Array<{ row: number; x: number }> = []
     const comps: Array<{ id: string; row: number; x: number; yUp: number; z: number; lean: number; right: number }> = []
+    const gems: Array<{ kind: TreasureKind; id: string; row: number; x: number }> = []
     let row = 0
     let x = 0
     // how tall the thing just left of `x` stands, for a book leaning on it
@@ -451,11 +486,13 @@ export function computeLayout(
         const f = footprint(d, item.pose)
         const comp = plan.companions.has(first.id)
         const compRoom = comp ? leaned(SLIM_CD.t, SLIM_CD.h, SLIM_CD.lean, f.up).end + 0.003 : 0
+        const gemKinds = plan.treasures.get(first.id) ?? []
+        const gemRoom = gemKinds.length * (TREASURE.gap + TREASURE.w + SHELF.gap)
         const want = item.pose === 'standing' ? (plan.lean.get(first.id) ?? 0) : 0
         // leaning right only ever onto a bookend
         const angle = want < 0 && !plan.bookendAfter.has(first.id) ? 0 : want
         // a leaning book was planned into room this shelf has (planRows): it may use the decoration's end
-        fit(f.along + compRoom + Math.abs(angle) * f.up, item.pose === 'faceout' || angle !== 0)
+        fit(f.along + compRoom + gemRoom + Math.abs(angle) * f.up, item.pose === 'faceout' || angle !== 0)
         const z = depthZ(f.deep)
         if (angle > 0 && x > 0) {
           // leaning on its left neighbour (what stood just before it on this shelf)
@@ -496,6 +533,12 @@ export function computeLayout(
           comps.push({ id: first.id, row, x: start + l.cx, yUp: l.cy, z: depthZ(SLIM_CD.w), lean: SLIM_CD.lean, right: start + l.end })
           x = start + l.end + SHELF.gap
           prevTop = SLIM_CD.h * Math.cos(SLIM_CD.lean)
+        }
+        for (const kind of gemKinds) {
+          // a shelf treasure, a little clear of what it stands next to
+          gems.push({ kind, id: first.id, row, x: x + TREASURE.gap + TREASURE.w / 2 })
+          x += TREASURE.gap + TREASURE.w + SHELF.gap
+          prevTop = TREASURE.h
         }
         bookendAfter(first.id, angle < 0)
         continue
@@ -544,6 +587,7 @@ export function computeLayout(
       let end = 0
       for (const p of placed) if (p.row === r) end = Math.max(end, p.right)
       for (const c of comps) if (c.row === r) end = Math.max(end, c.right)
+      for (const g of gems) if (g.row === r) end = Math.max(end, g.x + TREASURE.w / 2)
       for (const e of ends) if (e.row === r) end = Math.max(end, e.x + BOOKEND.w / 2)
       for (const n of sepPlaced) {
         const width = n.kind === 'nook' ? NOOK.width : DIVIDER.width
@@ -551,7 +595,7 @@ export function computeLayout(
       }
       return end
     }
-    return { placed, sepPlaced, ends, comps, row, usedEnd }
+    return { placed, sepPlaced, ends, comps, gems, row, usedEnd }
   }
 
   const base = noPlan()
@@ -562,16 +606,34 @@ export function computeLayout(
       if (hasListenCopy(b)) base.companions.add(b.id)
     }
     if (life.justRead && dims.has(life.justRead)) base.drawnPose.set(life.justRead, 'faceout')
+    // her shelf treasures; never next to a book she laid flat herself (a stack has no "next to")
+    const byId = new Map(books.map((b) => [b.id, b]))
+    for (const [id, kinds] of treasureAnchors(books, life.treasures ?? [])) if (poseOf(byId.get(id)!) !== 'flat') base.treasures.set(id, kinds)
   }
   let pass = pack(books, base)
-  if (life && (base.companions.size > 0 || base.drawnPose.size > 0)) {
+  if (life && (base.companions.size > 0 || base.drawnPose.size > 0 || base.treasures.size > 0)) {
     // The just-read face-out and the slim CD cases take extra width. They never add a shelf by
     // themselves (tester, 1 December: a taller case makes the camera back off and every book look
     // up to 25% smaller, undoing #39). The case is fitted to the screen (fitShelf) without them, so
     // when they would need a shelf more: keep the face-out and as many CD cases as fit, in shelf
     // order; if not even the face-out fits, keep only the CD cases that do.
-    const shelvesWithout = rowsNeeded(pack(books, { ...base, companions: new Set(), drawnPose: new Map() }))
+    const shelvesWithout = rowsNeeded(pack(books, { ...base, companions: new Set(), drawnPose: new Map(), treasures: new Map() }))
     if (rowsNeeded(pass) > shelvesWithout) {
+      // the treasures first: as many as fit (in shelf order) without a shelf more; then the face-out
+      // and the CD cases in the room that is left, as before
+      const anchors = books.filter((b) => base.treasures.has(b.id)).map((b) => b.id)
+      const someTreasures = (keep: number) => new Map(anchors.slice(0, keep).map((id) => [id, base.treasures.get(id)!]))
+      const treasuresFit = (keep: number) => rowsNeeded(pack(books, { ...base, companions: new Set(), drawnPose: new Map(), treasures: someTreasures(keep) })) <= shelvesWithout
+      if (!treasuresFit(anchors.length)) {
+        let lo = 0
+        let hi = anchors.length
+        while (lo < hi) {
+          const mid = Math.ceil((lo + hi) / 2)
+          if (treasuresFit(mid)) lo = mid
+          else hi = mid - 1
+        }
+        base.treasures = someTreasures(lo)
+      }
       const cds = books.filter((b) => base.companions.has(b.id)).map((b) => b.id)
       const fits = (drawnPose: Map<string, BookPose>, keep: number) => {
         const tried = pack(books, { ...base, drawnPose, companions: new Set(cds.slice(0, keep)) })
@@ -674,7 +736,7 @@ export function computeLayout(
       for (let i = ids.length - 1; i >= 0 && candidates.length < PILE.max; i--) {
         const id = ids[i]
         const b = byId.get(id)!
-        const ok = standing(id) && poseOf(b) === 'standing' && bookKind(b) === 'paper' && !base.pulled.has(id) && !base.companions.has(id) && !separators.has(id) && id !== life?.justRead
+        const ok = standing(id) && poseOf(b) === 'standing' && bookKind(b) === 'paper' && !base.pulled.has(id) && !base.companions.has(id) && !base.treasures.has(id) && !separators.has(id) && id !== life?.justRead
         if (!ok) break
         candidates.unshift(id)
       }
@@ -710,11 +772,31 @@ export function computeLayout(
       // 2. the book that leans: next to the pile, or the last one next to the empty space
       const leanAt = ids.length - pile.length - 1
       const leanId = leanAt >= 0 ? ids[leanAt] : undefined
-      const leaner = leanId && standing(leanId) && !base.pulled.has(leanId) && !base.companions.has(leanId) && (leanAt > 0 || separators.has(leanId)) ? leanId : undefined
+      // never one with a treasure after it, nor one that would lean over a treasure
+      const leaner =
+        leanId && standing(leanId) && !base.pulled.has(leanId) && !base.companions.has(leanId) && !base.treasures.has(leanId) && !(leanAt > 0 && base.treasures.has(ids[leanAt - 1])) && (leanAt > 0 || separators.has(leanId))
+          ? leanId
+          : undefined
       const leanRoom = leaner ? dims.get(leaner)!.h * LEAN.max + 0.004 : 0
       const lastId = pile.length ? pile[pile.length - 1] : ids[ids.length - 1]
       const lastOk = pile.length > 0 || standing(lastId) || at.get(lastId)!.pose === 'faceout'
-      // 3. a bookend at the end of the row, when there is room for it
+      // 3. now and then a CD case or box set leans on the book standing before it (Hanna, 1 Dec),
+      // the same ones every time, one a row at most, while the row has room for its tip besides the
+      // leaning book above
+      for (let i = 1; i < ids.length; i++) {
+        const id = ids[i]
+        const prev = ids[i - 1]
+        const b = byId.get(id)!
+        if (id === leaner || plan.pileOf.has(id) || plan.pileOf.has(prev) || !standing(prev) || base.treasures.has(prev)) continue
+        if (bookKind(b) !== 'cd' || !standing(id) || poseOf(b) !== 'standing' || base.pulled.has(id) || separators.has(id) || id === life?.justRead) continue
+        if (lifeHash(`cd-lean:${id}`) >= CD_LEAN_SHARE) continue
+        const room = dims.get(id)!.h * LEAN.max + 0.004
+        if (free - leanRoom < room) break
+        plan.lean.set(id, leanAngle(id, 1))
+        free -= room
+        break
+      }
+      // 4. a bookend at the end of the row, when there is room for it
       if (lastOk && !base.companions.has(lastId) && free >= BOOKEND.w + BOOKEND.gap + SHELF.gap + leanRoom) {
         plan.bookendAfter.add(pile.length ? sorted(pile, reorder).at(-1)! : lastId)
         if (leaner) plan.lean.set(leaner, leanAngle(leaner, pile.length || leaner !== lastId ? 1 : -1))
@@ -740,7 +822,7 @@ export function computeLayout(
     return { order, plan }
   }
 
-  const { placed, sepPlaced, ends, comps, row, usedEnd } = pass
+  const { placed, sepPlaced, ends, comps, gems, row, usedEnd } = pass
 
   let rows = Math.max(minRows, row + 1)
   let decor = placeDecor(rows, usedEnd)
@@ -788,6 +870,9 @@ export function computeLayout(
     ...(life && {
       bookends: ends.map((e, i) => ({ kind: kinds[i], row: e.row, x: -innerWidth / 2 + e.x, floorY: rowFloorY(e.row, rows) - dip(e.row, -innerWidth / 2 + e.x), z: depthZ(BOOKEND.d) })),
       companions: comps.map((c) => ({ id: c.id, row: c.row, x: -innerWidth / 2 + c.x, y: rowFloorY(c.row, rows) + c.yUp - dip(c.row, -innerWidth / 2 + c.x), z: c.z, lean: c.lean })),
+      ...(gems.length > 0 && {
+        treasures: gems.map((g) => ({ kind: g.kind, id: g.id, row: g.row, x: -innerWidth / 2 + g.x, floorY: rowFloorY(g.row, rows) - dip(g.row, -innerWidth / 2 + g.x), z: depthZ(TREASURE.d) })),
+      }),
       sag: sag!,
     }),
     innerWidth,
@@ -826,36 +911,15 @@ export const sagAt = (sag: number, x: number, innerWidth: number) => {
   return sag * (1 - u * u)
 }
 
-/** The widest a desktop bookcase may grow to fill a large, wide screen. */
-export const MAX_INNER_WIDTH = 4
-
 /**
- * The bookcase for this screen and these books (#39). Phones keep the narrow,
- * scrolling case. On a desktop the whole case is always in view, so a full
- * shelf used to grow taller and taller and the books got small, with empty
- * space left and right. Here the case also tries wider widths and keeps the
- * one that shows the books largest on this screen: the case's shape follows
- * the screen's.
+ * The bookcase for this screen. Phones held upright keep the narrow, scrolling case (#39). On a
+ * computer (D-0134, Hanna, 2 December 2026) the case keeps a fixed width where the spines are
+ * readable, about 25 to 30 average books a shelf for a screen `widthPx` wide (tallCase), and grows
+ * taller with more books instead of wider; the view scrolls up and down it. This replaces the case
+ * that widened on big screens (#39's desktop part). `minRows` here is the least; BookshelfScene
+ * raises it so the case fills the view (rowsToFill). The books no longer change the width.
  */
-export function fitShelf(books: Book[], aspect: number, separators: Map<string, Separator> = new Map()): ShelfFit {
-  const base = shelfFitFor(aspect)
-  if (aspect < 0.8) return base
-  const sides = SHELF.side * 2
-  // how far the camera has to be to show the whole case (the same sums as the camera rig)
-  const distance = (innerWidth: number) => {
-    const { caseHeight } = computeLayout(books, { innerWidth, minRows: base.minRows }, separators)
-    return Math.max(((innerWidth + sides) * FRAME.horizontal) / aspect, caseHeight * FRAME.vertical)
-  }
-  let best = base
-  let bestDistance = distance(base.innerWidth)
-  for (let w = base.innerWidth + 0.1; w <= MAX_INNER_WIDTH + 1e-9; w += 0.1) {
-    const innerWidth = Math.round(w * 10) / 10
-    const d = distance(innerWidth)
-    // only take a wider case when the books come out clearly bigger
-    if (d < bestDistance * 0.98) {
-      best = { innerWidth, minRows: base.minRows }
-      bestDistance = d
-    }
-  }
-  return best
+export function fitShelf(_books: Book[], aspect: number, _separators: Map<string, Separator> = new Map(), _digital = true, widthPx = 1920): ShelfFit {
+  if (aspect < 0.8) return shelfFitFor(aspect)
+  return { innerWidth: tallCaseInnerWidth(widthPx), minRows: SHELF.minRows }
 }

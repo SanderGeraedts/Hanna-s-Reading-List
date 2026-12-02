@@ -12,7 +12,7 @@ const { HolidaySetting } = await import('./HolidaySetting')
 afterEach(cleanup)
 
 const TODAY = '2026-12-01'
-const book = (id: string, extra: Partial<Book> = {}): Book => ({ id, title: `Book ${id}`, authors: [], color: '#888', status: 'want', addedAt: 0, ...extra })
+const book = (id: string, extra: Partial<Book> = {}): Book => ({ id, title: `Book ${id}`, authors: [], color: '#888', status: 'want', addedAt: 0, pileFrom: '2026-12-01', ...extra })
 
 /** the setting with a holiday kept in this test, as the extras would keep it */
 function setup(start?: Holiday, books: Book[] = [book('light', { pages: 200 }), book('heavy', { pages: 800 })]) {

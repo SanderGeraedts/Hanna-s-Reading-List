@@ -17,6 +17,11 @@ import { hasMark, isGold, markOf } from '#/lib/garden/path'
 import { markAt, markScale, pathFit, pathPoint, stoneSize, yearLayout } from '#/lib/garden/pathView'
 import type { PathFit } from '#/lib/garden/pathView'
 import { PlantShape } from './plantSvg'
+import type { YearCorner } from '#/lib/garden/corner'
+import { cornerPlaces } from '#/lib/garden/cornerView'
+import { CornerFlat } from './CornerFlat'
+import type { GardenDay } from '#/lib/garden/gardenDay'
+import type { DayPlaces } from '#/lib/garden/dayView'
 
 /**
  * The flat drawn garden (T-0061 §3, D-0051 §2): the year's ground, its beds and
@@ -72,13 +77,20 @@ export interface GardenFlatProps {
   rising?: boolean
   /** the musicians who just joined: a tiny sparkle */
   joined?: readonly string[]
+  /** the reading tree, the pond and the bench (Garden part 1); left out: none (a closer look, the dashboard block) */
+  corner?: YearCorner | null
+  /** her dog's colours when she is in the garden, lying by the bench; left out: no dog */
+  dog?: readonly string[] | null
+  /** today's surprise, visitor and what her dog is up to (Garden part 2) */
+  today?: { day: GardenDay; at: DayPlaces } | null
 }
 
-export function GardenFlat({ year, season, night, columns = 1, compact, reduce, picked, found, weather, scenery = [], path, music, concert, rising, joined }: GardenFlatProps) {
+export function GardenFlat({ year, season, night, columns = 1, compact, reduce, picked, found, weather, scenery = [], path, music, concert, rising, joined, corner, dog, today }: GardenFlatProps) {
   const beds = compact ? Math.min(2, year.beds) : year.beds
   const stones = !compact && path?.stones.length ? path : null
   const tunes = !compact && hasMusic(music ?? undefined) ? music! : null
-  const layout = compact ? gardenLayout(beds, 2, false) : yearLayout(beds, columns, !!stones, true, !!tunes)
+  const nook = !compact && corner ? corner : null
+  const layout = compact ? gardenLayout(beds, 2, false) : yearLayout(beds, columns, !!stones, true, !!tunes, !!nook)
   const places = tunes ? musicPlaces(layout, tunes) : null
   const ground = night ? NIGHT[season] : GROUND[season]
   const plants = [...year.plants]
@@ -128,6 +140,8 @@ export function GardenFlat({ year, season, night, columns = 1, compact, reduce, 
       {stones && <PathLayer fit={pathFit(beds, columns)} path={stones} season={season} night={night} />}
       {/* the bandstand and the orchestra on the music lawn below the beds (T-0156) */}
       {places && <MusicFlat places={places} concert={concert} rising={rising} reduce={reduce} joined={joined} />}
+      {/* the reading tree, the pond and the bench on their own lawn above the music (Garden part 1) */}
+      {nook && <CornerFlat corner={nook} places={cornerPlaces(layout, !!tunes)} dog={dog} today={today} />}
       {plants.map((p) => {
         const at = spotPoint(layout, p.bed, p.spot)
         return (

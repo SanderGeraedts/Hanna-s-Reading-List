@@ -6,11 +6,16 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { Book } from '#/lib/library'
-import { hasMedal, timesRead } from '#/lib/library'
+import { hasMedal, localDay, timesRead } from '#/lib/library'
 import type { BookDims, Slot } from '#/lib/shelfLayout'
-import { METALS, PLASTIC, fabricTexture, shade, medalFaceTexture, medalLayout, medalTier, pageTextures, paintBack, paintEdges, paintFallbackCover, paintSpine, plainTexture, toTexture } from './textures'
+import { METALS, caseEdgeTexture, fabricTexture, shade, medalFaceTexture, medalLayout, medalTier, pageTextures, paintBack, paintEdges, paintFallbackCover, paintSpine, plainTexture, toTexture } from './textures'
 import { EREADER_STRAP_Y } from './textures'
-import { bookKind, coverRoughness, isSoftcover, paperAge, paperTint } from '#/lib/bookLooks'
+import { casesOf, cdLook, coverRoughness, isSoftcover, paperAge, paperTint, shelfKind } from '#/lib/bookLooks'
+import { dustLevel } from '#/lib/dust'
+import { isUpNext } from '#/lib/upNext'
+import { bowColor, bowSize, ribbonColor } from '#/lib/ribbonLook'
+import { souvenirOf } from '#/lib/souvenirs'
+import type { SouvenirKind } from '#/lib/souvenirs'
 import { cleanEdges } from '#/lib/edges'
 import { bookCheckout } from '#/lib/darts/bookmark'
 import { inspectDistance } from './inspectPlacement'
@@ -65,6 +70,10 @@ export interface BookMeshProps {
    * costs nothing per pixel on a phone.
    */
   shelfLight?: number
+  /** souvenirs tucked in books (souvenirs.ts), from the 🎨 panel's switch */
+  souvenirs?: boolean
+  /** the digital look (Hanna, 2 Dec): an e-book as an e-reader, an audiobook as CD cases; off, a paper book */
+  digital?: boolean
   /**
    * BOOKS B: taken out, its neighbours tip slightly into the gap (radians, positive: its top to
    * the left) and straighten when it goes back; 0 for none.
@@ -238,11 +247,19 @@ function signedMaterial() {
 }
 
 /** Shift `angle` by whole turns so it is as close as possible to `ref`. */
+/** The colour the pages' top edges take under dust. */
+const DUST_GREY = new THREE.Color('#9e988c')
+
 export function nearestTurn(angle: number, ref: number) {
   return angle + Math.round((ref - angle) / TAU) * TAU
 }
 
-function useCoverTexture(url: string | undefined, bookAspect: number, max = COVER_MAX_PX) {
+/**
+ * `fill`: for a CD case or box set (Hanna, 1 Dec: no stretched covers), a cover narrower than the
+ * case is set whole in the middle of the insert, the sides printed in this colour, instead of being
+ * stretched to the case's near-square shape.
+ */
+function useCoverTexture(url: string | undefined, bookAspect: number, max = COVER_MAX_PX, fill?: string) {
   // url is only set once the book has been taken out (see facesToPaint)
   const [tex, setTex] = useState<THREE.Texture | null>(null)
   // the url whose image could not be loaded (then the painted stand-in shows)
@@ -273,6 +290,17 @@ function useCoverTexture(url: string | undefined, bookAspect: number, max = COVE
         if (imgAspect > bookAspect * 1.04) {
           t.repeat.x = bookAspect / imgAspect
           t.offset.x = (1 - t.repeat.x) / 2
+        } else if (fill && imgAspect < bookAspect * 0.96 && typeof document !== 'undefined') {
+          const c = document.createElement('canvas')
+          c.height = img.height
+          c.width = Math.round(img.height * bookAspect)
+          const ctx = c.getContext('2d')
+          if (ctx) {
+            ctx.fillStyle = fill
+            ctx.fillRect(0, 0, c.width, c.height)
+            ctx.drawImage(t.image as CanvasImageSource, (c.width - img.width) / 2, 0, img.width, img.height)
+            t.image = c as unknown as HTMLImageElement
+          }
         }
         if (disposed) return t.dispose()
         loaded = t
@@ -290,7 +318,7 @@ function useCoverTexture(url: string | undefined, bookAspect: number, max = COVE
       loaded?.dispose()
       setTex(null)
     }
-  }, [url, bookAspect, max])
+  }, [url, bookAspect, max, fill])
   return { tex, failed: !!url && failedUrl === url }
 }
 
@@ -320,15 +348,25 @@ export function BookMesh(props: BookMeshProps) {
     shared,
     series,
     shelfLight = 0,
+    souvenirs = false,
+    digital = true,
     tip = 0,
     drop,
     dropSkip,
     dropHold,
   } = props
   // what stands there: a paper book, an audiobook's CD case or an e-reader in its case (BOOKS A)
-  const kind = bookKind(book)
+  const kind = shelfKind(book, digital)
   const cased = kind !== 'paper'
-  const soft = isSoftcover(book)
+  // the Up next ribbon: drawn while the book is in Up next, and while it unties after (only then)
+  const upNext = isUpNext(book)
+  const [ribbon, setRibbon] = useState(upNext)
+  // a souvenir tucked between the pages (souvenirs.ts), when the switch is on
+  const souvenir = useMemo(() => (souvenirs ? souvenirOf(book, digital) : undefined), [souvenirs, book, digital])
+  if (upNext && !ribbon) setRibbon(true)
+  // a long listen (over 10 hours) stands in a cardboard box set, not a clear case (Hanna, 1 Dec)
+  const box = kind === 'cd' && cdLook(book) === 'boxset'
+  const soft = isSoftcover(book, digital)
   const group = useRef<THREE.Group>(null)
 
   // ---- textures ---------------------------------------------------------
@@ -343,16 +381,21 @@ export function BookMesh(props: BookMeshProps) {
   // face-out (D-0044): the cover is wanted while the book is on the shelf, not only when out
   const faceOut = slot.pose === 'faceout'
   const coverAspect = kind === 'ereader' ? (dims.w * SCREEN.w) / (dims.h * SCREEN.h) : dims.w / dims.h
-  const { tex: shelfCover, failed: coverFailed } = useCoverTexture(takenOut || faceOut ? book.coverUrl : undefined, coverAspect)
+  const { tex: shelfCover, failed: coverFailed } = useCoverTexture(takenOut || faceOut ? book.coverUrl : undefined, coverAspect, undefined, kind === 'cd' ? book.color : undefined)
   // sharper covers (BOOKS A): while she holds the book, the cover again at up to SHARP_COVER_PX, freed
   // when it goes back; until it has loaded, or when it can't be loaded, the usual one shows
-  const { tex: sharpCover } = useCoverTexture(selected && !coverFailed ? book.coverUrl : undefined, coverAspect, SHARP_COVER_PX)
+  const { tex: sharpCover } = useCoverTexture(selected && !coverFailed ? book.coverUrl : undefined, coverAspect, SHARP_COVER_PX, kind === 'cd' ? book.color : undefined)
   const cover = (selected && sharpCover) || shelfCover
   const paint = facesToPaint({ coverUrl: book.coverUrl, coverFailed, takenOut, faceOut })
   // repaint only when something visible changes
   const looks = [book.title, book.authors.join(), book.color, book.accent, book.status, book.readCount, book.language, book.description, book.isbn, book.pages, book.minutes, book.formats?.join(), book.format, book.genres?.join(), book.year, book.wish, book.price, book.storytelId, dims.w, dims.h, dims.t]
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const spineTex = useMemo(() => paintSpine(book, dims, sleep, series), [...looks, sleep, series?.key, series?.index])
+  // dust on a book that waited long on her pile (dust.ts): on its spine and on its top
+  const today = localDay()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const dust = useMemo(() => dustLevel(book, today), [book, today])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const spineTex = useMemo(() => paintSpine(book, dims, sleep, series, dust, digital), [...looks, sleep, series?.key, series?.index, dust, digital])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const backTex = useMemo(() => (paint.back ? paintBack(book, dims) : null), [...looks, paint.back])
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -378,17 +421,19 @@ export function BookMesh(props: BookMeshProps) {
   )
 
   // old paper (BOOKS A): the page edges yellow by the year published and how long she has had it
-  const tint = useMemo(() => new THREE.Color(paperTint(paperAge(book, Date.now()))), [book.year, book.addedAt, book.wish])
-  const roughness = coverRoughness(book)
+  const tint = useMemo(() => new THREE.Color(paperTint(paperAge(book, Date.now()))).lerp(DUST_GREY, dust * 0.22), [book.year, book.addedAt, book.wish, dust])
+  const roughness = coverRoughness(book, digital)
   const materials = useMemo(() => {
     // a CD case's clear plastic edges, an e-reader case's fabric, or the book's pages
     const pages =
-      kind === 'cd'
-        ? { fore: plainTexture(PLASTIC), topBottom: plainTexture(PLASTIC) }
+      box
+        ? { fore: plainTexture(shade(book.color, -0.12)), topBottom: plainTexture(shade(book.color, -0.12)) }
+        : kind === 'cd'
+        ? { fore: caseEdgeTexture(casesOf(book), true), topBottom: caseEdgeTexture(casesOf(book), false) }
         : kind === 'ereader'
           ? { fore: fabricTexture(book.color), topBottom: fabricTexture(book.color) }
           : (edges ?? pageTextures())
-    const paper = kind === 'cd' ? { roughness: 0.1, metalness: 0.05 } : kind === 'ereader' ? { roughness: 0.95, metalness: 0 } : { roughness: 0.95, metalness: 0 }
+    const paper = box ? { roughness: 0.85, metalness: 0 } : kind === 'cd' ? { roughness: 0.05, metalness: 0.08 } : kind === 'ereader' ? { roughness: 0.95, metalness: 0 } : { roughness: 0.95, metalness: 0 }
     // by format: glossy card, a glossy dust jacket, leather, a library's plastic cover, a CD's plastic, fabric
     const coverMat = { roughness, metalness: 0.02 }
     // BoxGeometry face order: +x, -x, +y, -y, +z, -z
@@ -414,7 +459,7 @@ export function BookMesh(props: BookMeshProps) {
     const screen = kind === 'ereader' ? face(cover ?? painted.fallback, { roughness: 0.45, metalness: 0 }) : null
     const strap = kind === 'ereader' ? face(plainTexture(shade(book.color, -0.45)), paper) : null
     // the e-reader's dark bezel round its screen; the CD case's dark hinge down the front's spine side
-    const trim = cased ? face(plainTexture(kind === 'cd' ? '#262b31' : '#1c1d20'), { roughness: kind === 'cd' ? 0.2 : 0.5, metalness: 0 }) : null
+    const trim = cased && !box ? face(plainTexture(kind === 'cd' ? '#262b31' : '#1c1d20'), { roughness: kind === 'cd' ? 0.2 : 0.5, metalness: 0 }) : null
     // the boards' thin edges, in the cloth of the spine
     const edge = face(painted.spine, coverMat)
     return {
@@ -435,7 +480,7 @@ export function BookMesh(props: BookMeshProps) {
     }
     // painted is a new object every render: depend on the textures in it
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spineTex, backTex, fallbackTex, plain, cover, edges, kind, tint, roughness, book.color])
+  }, [spineTex, backTex, fallbackTex, plain, cover, edges, kind, box, tint, roughness, book.color])
   useEffect(() => () => materials.all.forEach((m) => m.dispose()), [materials])
   // the Now-reading stack draws this book with these very materials: same spine, same glow, no new textures
   useEffect(() => {
@@ -731,6 +776,8 @@ export function BookMesh(props: BookMeshProps) {
       )}
       {/* BOOKS B: a book she didn't finish keeps an old bookmark sticking out where she stopped */}
       {book.status === 'dnf' && kind === 'paper' && <OldBookmark dims={dims} progress={book.progress ?? 0} />}
+      {souvenir && <TuckedSouvenir dims={dims} kind={souvenir.kind} country={souvenir.country} seed={book.id} />}
+      {ribbon && <UpNextRibbon dims={dims} color={book.color} on={upNext} onGone={() => setRibbon(false)} />}
       {hasClip(book) && (
         <Bookmark dims={dims} progress={book.progress ?? 0} color={props.clipColor ?? RAINBOW[0]} flight={darts?.flight} checkout={bookCheckout(book)} />
       )}
@@ -926,6 +973,344 @@ let oldBookmark: { geometry: THREE.BoxGeometry; material: THREE.MeshStandardMate
  * top of the pages where she stopped. One geometry and material shared by every such book, never
  * disposed; one draw per book.
  */
+/** The size of each souvenir, and how far it sticks out above the pages (metres). */
+const SOUVENIR: Record<SouvenirKind, { w: number; h: number; out: number }> = {
+  postcard: { w: 0.075, h: 0.05, out: 0.03 },
+  map: { w: 0.06, h: 0.06, out: 0.028 },
+  flower: { w: 0.035, h: 0.06, out: 0.03 },
+  receipt: { w: 0.025, h: 0.06, out: 0.022 },
+}
+const souvenirMats = new Map<string, THREE.MeshStandardMaterial>()
+
+/** One small picture per kind (and per country for a postcard), shared and never disposed. */
+function souvenirMaterial(kind: SouvenirKind, country?: string) {
+  const key = kind === 'postcard' ? `postcard:${country ?? ''}` : kind
+  const have = souvenirMats.get(key)
+  if (have) return have
+  const c = document.createElement('canvas')
+  c.width = 128
+  c.height = 128
+  const g = c.getContext('2d')
+  if (g) paintSouvenir(g, kind, country)
+  const mat = new THREE.MeshStandardMaterial({ map: toTexture(c), roughness: 0.9, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide })
+  souvenirMats.set(key, mat)
+  return mat
+}
+
+function paintSouvenir(g: CanvasRenderingContext2D, kind: SouvenirKind, country?: string) {
+  const S = 128
+  if (kind === 'postcard') {
+    // a picture side (a sky in one of five colours by country, a sun, hills), a white border, a stamp
+    let h = 0
+    for (const ch of country ?? '') h = (h * 31 + ch.charCodeAt(0)) >>> 0
+    const skies = ['#a9d4f0', '#f6c9a8', '#c7b8ee', '#b5e3c8', '#f3b7c8']
+    g.fillStyle = '#fbf7ee'
+    g.fillRect(0, 0, S, S)
+    g.fillStyle = skies[h % skies.length]
+    g.fillRect(8, 8, S - 16, S - 16)
+    g.fillStyle = '#ffe9a6'
+    g.beginPath()
+    g.arc(S * 0.3, S * 0.38, 12, 0, Math.PI * 2)
+    g.fill()
+    g.fillStyle = '#7fb38d'
+    g.beginPath()
+    g.moveTo(8, S - 8)
+    g.quadraticCurveTo(S * 0.35, S * 0.45, S * 0.6, S * 0.75)
+    g.quadraticCurveTo(S * 0.8, S * 0.55, S - 8, S * 0.7)
+    g.lineTo(S - 8, S - 8)
+    g.fill()
+    g.fillStyle = '#e88a8a'
+    g.fillRect(S - 34, 14, 20, 24)
+    g.strokeStyle = '#ffffff'
+    g.setLineDash([2, 2])
+    g.strokeRect(S - 34, 14, 20, 24)
+    return
+  }
+  if (kind === 'map') {
+    // old parchment with torn edges, a dotted route and a red cross
+    g.fillStyle = '#e8d3a2'
+    g.beginPath()
+    g.moveTo(4, 10)
+    for (let x = 4; x <= S - 4; x += 12) g.lineTo(x, 4 + ((x * 7) % 11))
+    g.lineTo(S - 6, S - 6)
+    for (let x = S - 6; x >= 4; x -= 10) g.lineTo(x, S - 4 - ((x * 5) % 9))
+    g.closePath()
+    g.fill()
+    g.strokeStyle = '#8a6a3a'
+    g.lineWidth = 3
+    g.setLineDash([5, 5])
+    g.beginPath()
+    g.moveTo(20, 100)
+    g.bezierCurveTo(50, 40, 80, 110, 108, 30)
+    g.stroke()
+    g.setLineDash([])
+    g.strokeStyle = '#a33f3f'
+    g.beginPath()
+    g.moveTo(100, 22)
+    g.lineTo(116, 38)
+    g.moveTo(116, 22)
+    g.lineTo(100, 38)
+    g.stroke()
+    return
+  }
+  if (kind === 'flower') {
+    // a pressed flower on nothing (see-through): a thin stem, two leaves, lilac petals
+    g.strokeStyle = '#7fa36b'
+    g.lineWidth = 4
+    g.beginPath()
+    g.moveTo(S / 2, S)
+    g.quadraticCurveTo(S * 0.45, S * 0.6, S / 2, S * 0.32)
+    g.stroke()
+    g.fillStyle = '#93b97c'
+    g.beginPath()
+    g.ellipse(S * 0.38, S * 0.7, 14, 6, -0.6, 0, Math.PI * 2)
+    g.ellipse(S * 0.6, S * 0.6, 14, 6, 0.6, 0, Math.PI * 2)
+    g.fill()
+    g.fillStyle = '#d9b8f0'
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2
+      g.beginPath()
+      g.ellipse(S / 2 + Math.cos(a) * 14, S * 0.26 + Math.sin(a) * 14, 13, 8, a, 0, Math.PI * 2)
+      g.fill()
+    }
+    g.fillStyle = '#f6d77a'
+    g.beginPath()
+    g.arc(S / 2, S * 0.26, 7, 0, Math.PI * 2)
+    g.fill()
+    return
+  }
+  // a tiny bookshop receipt: white paper, printed lines and a total
+  g.fillStyle = '#fdfcf7'
+  g.fillRect(0, 0, S, S)
+  g.fillStyle = '#9a9a9a'
+  for (let y = 18; y < S - 20; y += 14) g.fillRect(14, y, y % 28 ? S - 50 : S - 28, 5)
+  g.fillStyle = '#555'
+  g.fillRect(14, S - 18, S - 28, 7)
+}
+
+/**
+ * A souvenir tucked between the pages (souvenirs.ts), sticking out above them so it shows over
+ * the row, a little crooked and in its own spot for each book.
+ */
+function TuckedSouvenir({ dims, kind, country, seed }: { dims: BookDims; kind: SouvenirKind; country?: string; seed: string }) {
+  const s = SOUVENIR[kind]
+  let h = 0
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  const r = (h % 1000) / 1000
+  const span = Math.max(0, dims.t / 2 - 0.004)
+  const z = THREE.MathUtils.lerp(span, -span, 0.3 + r * 0.4)
+  const x = THREE.MathUtils.clamp(dims.w * (0.05 + r * 0.25), -dims.w / 2 + s.w / 2, dims.w / 2 - s.w / 2)
+  return (
+    <mesh material={souvenirMaterial(kind, country)} position={[x, dims.h / 2 - s.h / 2 + s.out, z]} rotation={[0, Math.PI / 2, (r - 0.5) * 0.25]} raycast={() => null}>
+      <planeGeometry args={[s.w, s.h]} />
+    </mesh>
+  )
+}
+
+/** How long the Up next ribbon takes to untie when she starts the book (seconds). */
+const UNTIE_S = 0.9
+
+const noRay = () => null
+
+/** A strip of ribbon from rows of three points (left edge, middle, right edge), as a mesh. */
+function stripGeometry(rows: readonly (readonly [number, number, number])[][]) {
+  const pos: number[] = []
+  for (const row of rows) for (const p of row) pos.push(p[0], p[1], p[2])
+  const index: number[] = []
+  for (let i = 0; i < rows.length - 1; i++) {
+    for (let j = 0; j < 2; j++) {
+      const a = i * 3 + j
+      const b = a + 3
+      index.push(a, b, a + 1, a + 1, b, b + 1)
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  return g
+}
+
+/**
+ * A bow loop (Hanna's gift-bow picture, 2 December): a flat ribbon folded into a loop, reaching
+ * `l` out along +x from the knot and back, `depth` deep (front to back, z from 0 to 2 depth). The
+ * ribbon's width runs up and down; it widens towards the loop's outer end (`flare`) and its edges
+ * curl outwards there (`cup`), so the loop looks broad and slightly cupped.
+ */
+function bowLoopGeometry(l: number, depth: number, w: number, flare: number, cup: number) {
+  const n = 18
+  const rows: [number, number, number][][] = []
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2
+    const x = (l * (1 - Math.cos(a))) / 2
+    const z = depth * (1 + Math.sin(a))
+    // outward from the loop's middle, in the x-z plane: the way the edges curl
+    const tx = (l * Math.sin(a)) / 2
+    const tz = depth * Math.cos(a)
+    const tl = Math.hypot(tx, tz) || 1
+    let nx = tz / tl
+    let nz = -tx / tl
+    if (nx * (x - l / 2) + nz * (z - depth) < 0) {
+      nx = -nx
+      nz = -nz
+    }
+    const f = x / l
+    const half = (w * (1 + (flare - 1) * f)) / 2
+    rows.push(
+      [-1, 0, 1].map((v) => {
+        const c = cup * v * v * f
+        return [x + nx * c, v * half, z + nz * c] as [number, number, number]
+      }),
+    )
+  }
+  return stripGeometry(rows)
+}
+
+/**
+ * A ribbon tail: a flat strip hanging `l` down from the knot, widening a touch, curving back from
+ * `zTop` (in front, under the knot) to lie against the spine, its end cut in a V (swallowtail).
+ */
+function tailGeometry(w: number, l: number, notch: number, zTop: number) {
+  const n = 8
+  const rows: [number, number, number][][] = []
+  for (let i = 0; i <= n; i++) {
+    const u = i / n
+    const half = (w * (1 + 0.15 * u)) / 2
+    const z = zTop * (1 - u) * (1 - u) + w * 0.12 * Math.sin(Math.PI * 2 * u)
+    rows.push([
+      [-half, -l * u, z],
+      [0, -(l - notch) * u, z],
+      [half, -l * u, z],
+    ])
+  }
+  return stripGeometry(rows)
+}
+
+/** The knot: a short, wide band wrapped round the bow's middle, rounded at the front. */
+function knotGeometry(w: number, h: number) {
+  const g = new THREE.CylinderGeometry(h / 2, h / 2, w, 12, 1, true, -Math.PI * 0.62, Math.PI * 1.24)
+  // its axis across the spine (x), its rounded side facing out
+  g.rotateZ(Math.PI / 2)
+  g.scale(1, 1, 0.7)
+  return g
+}
+
+/**
+ * The Up next ribbon (Hanna, 29 November; bow redone 2 December): a satin ribbon tied round the
+ * book like a present, in a pastel that stands out from the spine (`ribbonColor`), with a proper
+ * bow on the spine: two flattened loops, a small knot and two tails with notched ends. When the
+ * book leaves Up next (she starts it), the ribbon unties: the bow loosens and the band slides off
+ * and fades, then it is gone.
+ */
+function UpNextRibbon({ dims, color, on, onGone }: { dims: BookDims; color: string; on: boolean; onGone: () => void }) {
+  const group = useRef<THREE.Group>(null)
+  const bowGroup = useRef<THREE.Group>(null)
+  const t = useRef(0)
+  const material = useMemo(() => {
+    const c = ribbonColor(color)
+    // satin: smooth and a little glossy, with a soft sheen along the folds
+    return new THREE.MeshPhysicalMaterial({
+      color: c,
+      roughness: 0.34,
+      metalness: 0,
+      sheen: 1,
+      sheenRoughness: 0.35,
+      sheenColor: new THREE.Color(c).lerp(new THREE.Color('#ffffff'), 0.6),
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.4,
+      side: THREE.DoubleSide,
+      transparent: true,
+    })
+  }, [color])
+  // the bow in its own, deeper pastel so it shows against the band (Hanna, 2 December)
+  const bowMaterial = useMemo(() => {
+    const m = material.clone()
+    m.color = new THREE.Color(bowColor(color))
+    m.sheenColor = new THREE.Color(bowColor(color)).lerp(new THREE.Color('#ffffff'), 0.5)
+    return m
+  }, [material, color])
+  useEffect(() => () => bowMaterial.dispose(), [bowMaterial])
+  // the inner folds a shade deeper still, so the second loop layer shows
+  const foldMaterial = useMemo(() => {
+    const m = bowMaterial.clone()
+    m.color = bowMaterial.color.clone().multiplyScalar(0.86)
+    return m
+  }, [bowMaterial])
+  useEffect(() => () => foldMaterial.dispose(), [foldMaterial])
+  const b = bowSize(dims.t)
+  const geo = useMemo(() => {
+    const loop = bowLoopGeometry(b.loopL, b.loopDepth, b.ribbonW, b.loopFlare, b.cup)
+    const inner = bowLoopGeometry(b.loopL * b.inner, b.loopDepth * 0.6, b.ribbonW * b.inner, b.loopFlare, b.cup * b.inner)
+    const knot = knotGeometry(b.knotW, b.knotH)
+    const tail = tailGeometry(b.tailW, b.tailL, b.notch, b.loopDepth * 1.3)
+    return { loop, inner, knot, tail }
+  }, [b.loopL, b.loopDepth, b.ribbonW, b.loopFlare, b.cup, b.inner, b.knotW, b.knotH, b.tailW, b.tailL, b.notch])
+  useEffect(() => () => material.dispose(), [material])
+  useEffect(() => () => Object.values(geo).forEach((g) => g.dispose()), [geo])
+  useFrame((_, dt) => {
+    const g = group.current
+    const bw = bowGroup.current
+    if (!g || on) {
+      t.current = 0
+      if (g) {
+        g.scale.set(1, 1, 1)
+        g.position.y = 0
+        material.opacity = 1
+        bowMaterial.opacity = 1
+        foldMaterial.opacity = 1
+      }
+      if (bw) {
+        bw.scale.setScalar(1)
+        bw.rotation.z = 0
+      }
+      return
+    }
+    t.current = Math.min(UNTIE_S, t.current + dt)
+    const k = t.current / UNTIE_S
+    // the bow loosens (grows a little and tips), the band slides down and fades
+    if (bw) {
+      bw.scale.setScalar(1 + k * 0.35)
+      bw.rotation.z = k * 0.5
+    }
+    g.scale.set(1 + k * 0.25, 1 - k * 0.6, 1 + k * 0.25)
+    g.position.y = -k * dims.h * 0.25
+    material.opacity = 1 - k
+    bowMaterial.opacity = 1 - k
+    foldMaterial.opacity = 1 - k
+    if (k >= 1) onGone()
+  })
+  const y = -dims.h * 0.14
+  const band = Math.min(0.016, dims.h * 0.06)
+  const d = b.loopDepth
+  return (
+    <group ref={group}>
+      <mesh material={material} position={[0, y, 0]} raycast={noRay}>
+        <boxGeometry args={[dims.w + 0.004, band, dims.t + 0.004]} />
+      </mesh>
+      {/* the bow on the spine, in its own space: x across the spine, y up, z out of it */}
+      <group position={[-dims.w / 2 - 0.004, y, 0]} rotation={[0, -Math.PI / 2, 0]}>
+        <group ref={bowGroup}>
+          {[-1, 1].map((s) => (
+            <group key={s}>
+              {/* a loop: a flat ribbon folded out sideways and a little up, broad and cupped at its end,
+                  with a smaller loop folded in front of it (mirrored on the left) */}
+              <group position={[s * b.loopStart, 0, 0]} rotation={[0, 0, s * b.loopTilt]} scale={[s, 1, 1]}>
+                <mesh geometry={geo.loop} material={bowMaterial} raycast={noRay} />
+                <mesh geometry={geo.inner} material={foldMaterial} position={[0, b.ribbonW * 0.04, d * 0.95]} rotation={[0, 0, 0.1]} raycast={noRay} />
+              </group>
+              {/* a long tail, swinging out (an inverted V), its swallowtail end at the bottom */}
+              <mesh geometry={geo.tail} material={bowMaterial} position={[s * b.knotW * 0.2, -b.knotH * 0.15, 0]} rotation={[0, 0, s * b.tailSwing]} raycast={noRay} />
+            </group>
+          ))}
+          {/* the knot: ribbon wrapped round the middle, in front of the loops */}
+          <mesh geometry={geo.knot} material={bowMaterial} position={[0, 0, d * 1.7]} raycast={noRay} />
+
+        </group>
+      </group>
+    </group>
+  )
+}
+
 function OldBookmark({ dims, progress }: { dims: BookDims; progress: number }) {
   oldBookmark ??= {
     geometry: new THREE.BoxGeometry(0.02, 0.07, 0.0007),

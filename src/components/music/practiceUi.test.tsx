@@ -19,8 +19,6 @@ const { YourWeekCard } = await import('../YourWeekCard')
 const { CalendarPage } = await import('../CalendarPage')
 const { yourWeek } = await import('#/lib/yourWeek')
 const { DEFAULT_ROOM, ROOM_EXTRAS, cleanRoom } = await import('#/lib/room')
-const { buildMusicCorner } = await import('./MusicCorner')
-const { drawCost } = await import('../creatures/shopModels')
 
 /** Music practice on screen (T-0156 Done when 1, 6, 7, 8, 9). */
 
@@ -111,20 +109,12 @@ describe('the Calendar (Design A3)', () => {
   })
 })
 
-describe('the music corner (Design A4)', () => {
-  it('is on by default under Your room, after Seasonal decorations; an older room counts as on', () => {
-    expect(DEFAULT_ROOM.musicCorner).toBe(true)
-    expect(cleanRoom({}).musicCorner).toBe(true)
-    expect(cleanRoom({ musicCorner: false }).musicCorner).toBe(false)
-    const keys = ROOM_EXTRAS.map((e) => e.key)
-    expect(keys.indexOf('musicCorner')).toBe(keys.indexOf('seasonal') + 1)
-    expect(ROOM_EXTRAS.find((e) => e.key === 'musicCorner')!.label).toBe('Music corner')
-  })
-  it('stays inside 3 draw calls and 3,000 triangles, with its note showing', () => {
-    const { group, note } = buildMusicCorner()
-    note.visible = true
-    const cost = drawCost(group, false)
-    expect(cost.calls).toBeLessThanOrEqual(3)
-    expect(cost.triangles).toBeLessThanOrEqual(3000)
+describe('the music corner left the book room (Hanna, 2 December 2026, D-0133)', () => {
+  it('is no longer a room switch; practice is still ticked on the dashboard', () => {
+    expect(ROOM_EXTRAS.map((e) => e.key as string)).not.toContain('musicCorner')
+    expect(ROOM_EXTRAS.map((e) => e.label)).not.toContain('Music corner')
+    expect(Object.keys(DEFAULT_ROOM)).not.toContain('musicCorner')
+    // a room saved with the corner on loads without it
+    expect(Object.keys(cleanRoom({ musicCorner: true }))).not.toContain('musicCorner')
   })
 })

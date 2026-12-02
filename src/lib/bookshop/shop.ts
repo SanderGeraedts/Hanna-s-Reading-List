@@ -2,7 +2,8 @@ import type { Book } from '../library'
 import { localDay } from '../library'
 import type { ChoiceEvent } from '../creatures/choices'
 import { addDays, daysBetween } from '../creatures/days'
-import { MAX_PICKS, MAX_TRADING_DAYS, PICK_BONUS, RECENT_DAYS, SHOP_START, WEEK_DAYS } from './numbers'
+import { EVENT_CUSTOMERS, EXTRAS_START, FAVOURITE_WEIGHT, MAX_PICKS, MAX_TRADING_DAYS, PICK_BONUS, RECENT_DAYS, SHOP_START, WEEK_DAYS } from './numbers'
+import { isFavourite, shopEventOn } from './extras'
 import { currentPicks, pickedOn, picksFrom } from './picks'
 import type { Pick } from './picks'
 import type { UpgradeId } from './numbers'
@@ -170,11 +171,13 @@ const empty = (start: string, today: string, bought: Bought[], spent: number): B
  * whoever was closest to one more. Deterministic to the last copy, so two
  * devices showing the same shop show the same sale.
  */
-function shareOut(sold: number, entries: Array<{ id: string; copies: number }>, total: number): Map<string, number> {
+function shareOut(sold: number, entries: Array<{ id: string; copies: number; weight?: number }>, total: number): Map<string, number> {
   const out = new Map<string, number>()
   if (sold <= 0) return out
+  // a favourite of hers counts for more (FAVOURITE_WEIGHT): it sells faster, never past its copies
+  const weighed = entries.some((e) => (e.weight ?? 1) !== 1) ? entries.reduce((n, e) => n + e.copies * (e.weight ?? 1), 0) : total
   const parts = entries.map((e) => {
-    const exact = (sold * e.copies) / total
+    const exact = (sold * e.copies * (e.weight ?? 1)) / weighed
     const whole = Math.min(e.copies, Math.floor(exact))
     return { id: e.id, copies: e.copies, whole, rest: exact - whole }
   })
@@ -232,6 +235,8 @@ export function deriveBookshop(
     else byDay.set(p.day, [p])
   }
   const titleOf = new Map<string, Title>(plan.titles.map((t) => [t.id, t]))
+  // her favourites sell faster from EXTRAS_START on (Hanna, 29 November)
+  const favourite = new Set(plan.titles.filter((t) => isFavourite(t.book)).map((t) => t.id))
   // a book she had left lying and finished brings a bonus on its finish day (T-0134, D-0102 §5)
   const rescued = rescuedFinishes(books, start).filter((r) => r.day <= today)
   const rescuedOn = new Map<string, Rescue[]>()
@@ -273,7 +278,9 @@ export function deriveBookshop(
       trading = tradingWith(live)
     }
 
-    carry += trading.customers * (day === today ? todayShare : 1)
+    // a shop event draws more customers that day (none before EXTRAS_START)
+    const busy = shopEventOn(day) ? EVENT_CUSTOMERS : 1
+    carry += trading.customers * busy * (day === today ? todayShare : 1)
     const want = Math.floor(carry + 1e-9)
     carry -= want
     const took = Math.min(want, total)
@@ -287,7 +294,7 @@ export function deriveBookshop(
     if (took > 0) {
       const entries = [...stock]
         .filter(([, copies]) => copies > 0)
-        .map(([id, copies]) => ({ id, copies }))
+        .map(([id, copies]) => ({ id, copies, weight: day >= EXTRAS_START && favourite.has(id) ? FAVOURITE_WEIGHT : 1 }))
         // most copies first, then the title that opened first: a settled order
         .sort((a, b) => b.copies - a.copies || cmpTitle(titleOf, a.id, b.id))
       const part = shareOut(took, entries, total)

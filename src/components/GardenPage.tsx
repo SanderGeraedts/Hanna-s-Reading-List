@@ -18,10 +18,14 @@ import { newsLine } from '#/lib/garden/seen'
 import { pathFit, yearLayout } from '#/lib/garden/pathView'
 import { pathSentence } from '#/lib/garden/words'
 import { PathButtons } from './garden/PathButtons'
-import { hasMusic, musicSentence } from '#/lib/garden/music'
-import { musicPlaces, seats3d } from '#/lib/garden/musicView'
-import { BANDSTAND_LINE, bandstandIsNew, joinLine, markMusicSeen, newMusicians } from '#/lib/garden/musicSeen'
-import { MusicButtons } from './garden/MusicButtons'
+import { cornerSentence } from '#/lib/garden/corner'
+import { cornerPlaces } from '#/lib/garden/cornerView'
+import { SKY_WEATHER, dayLine, gardenDay } from '#/lib/garden/gardenDay'
+import { dayPlaces, walkStops } from '#/lib/garden/dayView'
+import { gardenPreview } from '#/lib/devPreview'
+import type { Sky } from '#/lib/weather'
+import { GardenAlbum } from './garden/GardenAlbum'
+import { useDog } from './dog/DogContext'
 import { useSay } from './creatures/parts'
 import { usePhone, useReducedMotion, webglAvailable } from './creatures/pose'
 import { SceneBoundary } from './creatures/SceneBoundary'
@@ -55,6 +59,8 @@ interface Props {
   onOpenDay?: (day: string) => void
   /** the hour of the day, for tests; the device's clock otherwise */
   hour?: number
+  /** her town's sky when the room's weather window has fresh weather (D-0135); else the garden's own */
+  townSky?: Sky | null
 }
 
 /** One bed on its own, as a year garden of its own, so either view draws it unchanged. */
@@ -87,7 +93,7 @@ function useStageSize(ref: React.RefObject<HTMLDivElement | null>, aspect: numbe
   return { width: w, height: w / aspect }
 }
 
-export function GardenPage({ books, paused, onShowBook, onOpenDay, hour }: Props) {
+export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky }: Props) {
   const phone = usePhone()
   const reduce = useReducedMotion()
   const [gl, setGl] = useState(false)
@@ -108,7 +114,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour }: Props
     place: placeItem,
     takeAway,
     beKind,
-  } = useGarden(books, { phone, season: look ?? undefined, weather: sky ?? undefined })
+  } = useGarden(books, { phone, season: look ?? undefined, weather: sky ?? (townSky ? SKY_WEATHER[townSky] : undefined) })
   const night = dark ?? isNight(hour ?? new Date().getHours())
   const looking = look !== null || dark !== null || sky !== null
   const seen = useSeen(garden, true)
@@ -123,33 +129,26 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour }: Props
   const columns = flat ? 1 : sceneColumns(drawn?.beds ?? 1)
   // the stepping-stone path (T-0135): the whole year's, never in a closer look at one bed
   const path = !inBed && current?.path?.stones.length ? current.path : null
-  // the bandstand and the orchestra (T-0156): the whole year's, never in a closer look at one bed
-  const music = !inBed && hasMusic(current?.music) ? current!.music! : null
-  const layout = useMemo(() => yearLayout(drawn?.beds ?? 1, columns, !!path, true, !!music), [drawn?.beds, columns, path, music])
-  const places = useMemo(() => {
-    const p = music ? musicPlaces(layout, music) : null
-    // the 3D view draws the bandstand's 16; the flat view all of them (D-0127 §5)
-    return p && !flat ? { ...p, seats: seats3d(p) } : p
-  }, [layout, music, flat])
-  // the bandstand rising and a join concert, once per device (Design A6, B2); a tap ends it early
-  const [show, setShow] = useState<{ year: number; concert: boolean; rising: boolean; joined: string[]; line: string } | null>(null)
-  const showTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const musicYear = music ? current!.year : null
-  useEffect(() => {
-    if (musicYear === null || !music) return
-    const fresh = newMusicians(musicYear, music)
-    const rise = bandstandIsNew(musicYear, music)
-    if (!fresh.length && !rise) return
-    markMusicSeen(musicYear, rise, fresh)
-    const line = [rise ? BANDSTAND_LINE : '', fresh.length ? joinLine(fresh) : ''].filter(Boolean).join(' ')
-    setShow({ year: musicYear, concert: fresh.length > 0, rising: rise, joined: fresh.map((m) => m.id), line })
-    say(line)
-    clearTimeout(showTimer.current)
-    showTimer.current = setTimeout(() => setShow((s) => s && { ...s, concert: false, rising: false }), 6000)
-  }, [musicYear, music]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => clearTimeout(showTimer.current), [])
-  const playing = show && show.year === musicYear ? show : null
+  // the reading tree, the pond and the bench (Garden part 1): the whole year's, never in a closer look at one bed
+  const corner = !inBed && current?.corner ? current.corner : null
+  // her dog followed her out: she lies by the bench while the garden is open (the room behind is covered,
+  // so she is never in two places on one screen)
+  const dogApi = useDog()
+  const dog = corner && dogApi?.met ? dogApi.colours : null
+  // the bandstand and the orchestra left the garden for their own Orchestra tab (Hanna, 2 Dec 2026):
+  // no music lawn here any more; the music logic itself (music.ts, musicSeen.ts) is kept for that tab
+  const layout = useMemo(() => yearLayout(drawn?.beds ?? 1, columns, !!path, true, false, !!corner), [drawn?.beds, columns, path, corner])
   const fit = useMemo(() => pathFit(drawn?.beds ?? 1, columns), [drawn?.beds, columns])
+  // something new each day (Garden part 2): only in today's own year garden, worked out, never saved
+  const thisYear = !!corner && current?.year === Number(garden.today.slice(0, 4))
+  const today = useMemo(() => {
+    if (!thisYear || !corner) return null
+    const worked = gardenDay({ day: garden.today, weather: garden.weather, season: garden.season, night, dog: !!dog, path: !!path })
+    // a dev-only look at a surprise, a visitor or what her dog does (?garden=rainbow, ?garden=off)
+    const day = import.meta.env.DEV ? gardenPreview(worked, !!dog) : worked
+    return { day, at: dayPlaces(day, cornerPlaces(layout, false), walkStops(path, fit), !corner.bench) }
+  }, [thisYear, corner, garden.today, garden.weather, garden.season, night, dog, path, layout, fit])
+  const todayLine = today ? dayLine(today.day) : ''
   const peeked = drawn?.plants.find((p) => p.id === peekId) ?? null
   const hits = useMemo(() => findPlants(garden, query), [garden, query])
   const stage = useRef<HTMLDivElement>(null)
@@ -240,7 +239,6 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour }: Props
               <div
                 ref={stage}
                 className={`garden-stage ${flat ? 'flat' : 'scene'}${night ? ' night' : ''}`}
-                onPointerDown={playing?.concert ? () => setShow((s) => s && { ...s, concert: false, rising: false }) : undefined}
                 style={
                   {
                     aspectRatio: flat ? `${layout.width} / ${layout.depth}` : `${sceneAspect(layout)}`,
@@ -259,10 +257,9 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour }: Props
                     weather={garden.weather}
                     scenery={garden.scenery}
                     path={path}
-                    music={music}
-                    concert={!!playing?.concert}
-                    rising={!!playing?.rising}
-                    joined={playing?.joined}
+                    corner={corner}
+                    dog={dog}
+                    today={today}
                   />
                 ) : (
                   <SceneBoundary onFail={() => setGl(false)}>
@@ -275,9 +272,9 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour }: Props
                       weather={garden.weather}
                       scenery={garden.scenery}
                       path={path}
-                      music={music}
-                      concert={!!playing?.concert}
-                      rising={!!playing?.rising}
+                      corner={corner}
+                      dog={dog}
+                      today={today}
                     />
                   </SceneBoundary>
                 )}
@@ -304,26 +301,26 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour }: Props
                     onOpen={(day) => onOpenDay?.(day)}
                   />
                 )}
-                {places && <MusicButtons places={places} point={point} px={phone ? 44 : 36} />}
                 {peeked && (
                   <PlantPeek plant={peeked} at={place(peeked.bed, peeked.spot)} onClose={() => setPeek(null)} onShowBook={onShowBook} />
                 )}
               </div>
               <p className="visually-hidden">
-                {[gardenSentence(drawn, garden.season, garden.weather, garden.scenery), pathSentence(path), musicSentence(music)].filter(Boolean).join(' ')}
+                {[gardenSentence(drawn, garden.season, garden.weather, garden.scenery), pathSentence(path), cornerSentence(corner, !!dog), todayLine].filter(Boolean).join(' ')}
               </p>
               <div className="garden-tools">
                 <p className="garden-counts">{countLine(drawn)}</p>
                 <GardenShareButton stage={stage} label={`${current.label} garden`} line={countLine(drawn)} />
               </div>
+              {/* today's surprise, visitor or what her dog is up to: one quiet line (Garden part 2) */}
+              {todayLine && <p className="small-text garden-arrived garden-today-line">{todayLine}</p>}
               {/* a piece of scenery that has arrived says so here, once, quietly: no pop-up (D-0013) */}
               {arrived && <p className="small-text garden-arrived">{arrived}</p>}
-              {/* the bandstand's and a new musician's one line, quietly: no pop-up (D-0013) */}
-              {playing?.line && <p className="small-text garden-arrived garden-music-line">{playing.line}</p>}
               <p className="small-text garden-coming">{nextSceneryLine(garden)}</p>
             </>
           )}
         </section>
+        <GardenAlbum books={books} garden={garden} year={current.year} />
         <Look
           season={garden.season}
           weather={garden.weather}

@@ -1,0 +1,196 @@
+import { useMemo, useState } from 'react'
+import type { Book } from '#/lib/library'
+import { localDay } from '#/lib/library'
+import { somedayChoices } from '#/lib/readNext'
+import { addTokens, letGoPatch, monthBalance, balanceLine, scaleTilt, stillWantIt, totalBalance, toPilePatch, tokensText } from '#/lib/someday'
+import type { PileBalance as Balance } from '#/lib/someday'
+import { MINI_SIZE, miniTournamentDue, readMiniAnswer, writeMiniAnswer } from '#/lib/miniTournament'
+import { PileTournament } from './PileTournament'
+import { Cover } from './common'
+
+type Update = (id: string, patch: Partial<Book>) => void
+
+/** How long ago a day was, in plain words: "3 weeks ago", "2 months ago". */
+function agoText(day: string, today: string): string {
+  const days = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${day}T12:00:00Z`)) / 86_400_000)
+  if (days >= 60) return `${Math.floor(days / 30)} months ago`
+  if (days >= 14) return `${Math.floor(days / 7)} weeks ago`
+  return days === 1 ? 'yesterday' : `${days} days ago`
+}
+
+/**
+ * The Someday shelf in Waiting for you (D-0133): "Still want it?" for Storytel saves that have
+ * waited 2 weeks, and the mini tournament after a finish. `node` is undefined when nothing waits,
+ * so the dashboard knows whether Waiting for you has anything.
+ */
+export function useSomedayWaiting(books: Book[], onUpdate: Update, onShowBook: (id: string) => void, today = localDay()) {
+  const [answered, setAnswered] = useState<string | null>(readMiniAnswer)
+  const asks = useMemo(() => stillWantIt(books, today).slice(0, 3), [books, today])
+  const due = useMemo(() => miniTournamentDue(books, answered, today), [books, answered, today])
+  const tokens = useMemo(() => addTokens(books, today), [books, today])
+  /** the tournament being played: its books and tokens are fixed when it starts */
+  const [playing, setPlaying] = useState<{ key: string; choices: Book[]; tokens: number } | null>(null)
+
+  const answer = (key: string) => {
+    writeMiniAnswer(key)
+    setAnswered(key)
+  }
+
+  const node =
+    asks.length > 0 || due || playing ? (
+      <>
+        {asks.length > 0 && (
+          <ul className="waiting-list still-want">
+            {asks.map((b) => (
+              <li key={b.id}>
+                <button className="cover-btn" aria-label={`Open ${b.title}`} onClick={() => onShowBook(b.id)}>
+                  <Cover book={b} small />
+                </button>
+                <div className="waiting-info">
+                  <p className="waiting-title">
+                    <strong>Still want it?</strong> {b.title}
+                    {b.authors.length > 0 && <span className="muted small-text"> · {b.authors.join(', ')}</span>}
+                  </p>
+                  <p className="muted small-text">
+                    You saved it on Storytel {agoText(b.someday!.since, today)}. It’s waiting on Someday.
+                  </p>
+                  <div className="chips">
+                    <button type="button" className="btn small primary tall" aria-label={`Yes, put ${b.title} on my pile`} onClick={() => onUpdate(b.id, toPilePatch(today))}>
+                      Yes, to my pile
+                    </button>
+                    <button type="button" className="btn small tall" aria-label={`No, let ${b.title} go`} onClick={() => onUpdate(b.id, letGoPatch(b, today))}>
+                      No, let it go
+                    </button>
+                  </div>
+                  <p className="muted small-text">Yes uses a token · {tokensText(tokens)}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {due && (
+          <ul className="waiting-list someday-mini">
+            <li>
+              <span className="new-record-medal" aria-hidden>
+                🏆
+              </span>
+              <div className="waiting-info">
+                <p className="waiting-title">
+                  You finished <strong>{due.book.title}</strong>! Pick a book from Someday for your pile?
+                </p>
+                <p className="muted small-text">A mini tournament of {MINI_SIZE} · the winner uses a token · {tokensText(tokens)}</p>
+                <div className="chips">
+                  <button
+                    type="button"
+                    className="btn small primary tall"
+                    onClick={() => setPlaying({ key: due.key, choices: somedayChoices(books, today), tokens })}
+                  >
+                    Play
+                  </button>
+                  <button type="button" className="btn small tall" aria-label="Not now: the Someday tournament" onClick={() => answer(due.key)}>
+                    Not now
+                  </button>
+                </div>
+              </div>
+            </li>
+          </ul>
+        )}
+        {playing && (
+          <PileTournament
+            choices={playing.choices}
+            mini={{ size: MINI_SIZE, tokens: playing.tokens }}
+            onWinner={(winner) => {
+              onUpdate(winner.id, toPilePatch(today))
+              answer(playing.key)
+            }}
+            onOpen={(id) => {
+              setPlaying(null)
+              onShowBook(id)
+            }}
+            onClose={() => setPlaying(null)}
+          />
+        )}
+      </>
+    ) : undefined
+  return { node }
+}
+
+/**
+ * This month's balance under the pile (D-0133): books that joined the pile against books read
+ * from it, the add tokens, and a little lemon when the pile shrank.
+ */
+export function PileBalance({ books, today = localDay() }: { books: Book[]; today?: string }) {
+  const balance = useMemo(() => monthBalance(books, today), [books, today])
+  const total = useMemo(() => totalBalance(books, today), [books, today])
+  const tokens = useMemo(() => addTokens(books, today), [books, today])
+  return (
+    <div className="pile-balance">
+      {/* the scale keeps running since 2 December, it never starts over (Hanna, 2 December) */}
+      <BalanceScale balance={total} />
+      <p className="muted small-text">This month</p>
+      <div className="pile-balance-numbers">
+        <p>
+          <strong>{balance.added}</strong> <span className="muted small-text">added to your pile</span>
+        </p>
+        <p>
+          <strong>{balance.read}</strong> <span className="muted small-text">read from your pile</span>
+        </p>
+      </div>
+      <p className="small-text">{balanceLine(balance)}</p>
+      {balance.read > balance.added && <p className="small-text">🍋 Your lemon tree grew this month</p>}
+      <p className={tokens < 0 ? 'small-text pile-tokens in-red' : 'small-text pile-tokens'}>
+        {tokensText(tokens)}
+      </p>
+    </div>
+  )
+}
+
+/** "Move to my pile" / "Move to Someday" in the book panel (D-0133). */
+export function SomedayMove({ book, onSomeday, tokens, onMove }: { book: Book; onSomeday: boolean; tokens: number; onMove: () => void }) {
+  return (
+    <div className="someday-move">
+      <button type="button" className="btn small" onClick={onMove} aria-label={onSomeday ? `Move ${book.title} to my pile` : `Move ${book.title} to Someday`}>
+        {onSomeday ? '📚 Move to my pile' : '🌙 Move to Someday'}
+      </button>
+      {onSomeday && <span className="muted small-text"> uses a token · {tokensText(tokens)}</span>}
+    </div>
+  )
+}
+
+/**
+ * A balance scale for this month (Hanna, 2 December 2026): books added to the pile in the left
+ * pan, books read from it in the right, drawn as little stacked books; the heavier side goes down.
+ */
+function BalanceScale({ balance }: { balance: Balance }) {
+  const tilt = scaleTilt(balance)
+  const rad = (tilt * Math.PI) / 180
+  const half = 62
+  const cx = 90
+  const cy = 30
+  const ends = [-1, 1].map((s) => ({ x: cx + s * half * Math.cos(rad), y: cy + s * half * Math.sin(rad) }))
+  const pan = (x: number, y: number, n: number, colour: string, key: string) => {
+    const shown = Math.min(n, 6)
+    return (
+      <g key={key}>
+        <line x1={x} y1={y} x2={x - 18} y2={y + 34} className="scale-string" />
+        <line x1={x} y1={y} x2={x + 18} y2={y + 34} className="scale-string" />
+        {Array.from({ length: shown }, (_, i) => (
+          <rect key={i} x={x - 12 + (i % 2) * 2} y={y + 30 - (i + 1) * 5} width={22} height={4.5} rx={1} fill={colour} opacity={0.9} />
+        ))}
+        <path d={`M ${x - 22} ${y + 34} Q ${x} ${y + 46} ${x + 22} ${y + 34} Z`} className="scale-pan" />
+        <text x={x} y={y + 60} textAnchor="middle" className="scale-count">
+          {n > 6 ? `${n}` : n}
+        </text>
+      </g>
+    )
+  }
+  return (
+    <svg className="balance-scale" viewBox="0 0 180 100" role="img" aria-label={`Balance: ${balance.added} added, ${balance.read} read from your pile this month`}>
+      <path d={`M ${cx - 20} 96 L ${cx + 20} 96 L ${cx + 4} 88 L ${cx + 3} ${cy} L ${cx - 3} ${cy} L ${cx - 4} 88 Z`} className="scale-stand" />
+      <line x1={ends[0].x} y1={ends[0].y} x2={ends[1].x} y2={ends[1].y} className="scale-beam" />
+      <circle cx={cx} cy={cy} r={4} className="scale-pivot" />
+      {pan(ends[0].x, ends[0].y, balance.added, '#f4a6c0', 'added')}
+      {pan(ends[1].x, ends[1].y, balance.read, '#9fd8b8', 'read')}
+    </svg>
+  )
+}

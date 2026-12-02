@@ -21,7 +21,7 @@ const stateOf = (darts: Darts, today: string): DartsState => ({
   today,
 })
 const book = (id: string, over: Partial<Book> = {}): Book =>
-  ({ id, title: `Title ${id}`, authors: ['A'], status: 'want', addedAt: '2026-01-01', ...over }) as Book
+  ({ id, title: `Title ${id}`, authors: ['A'], status: 'want', addedAt: '2026-01-01', pileFrom: '2026-12-01', ...over }) as Book
 const log = (from: string, n: number, per: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [addDaysIso(from, i), per]))
 
 beforeEach(() => localStorage.clear())

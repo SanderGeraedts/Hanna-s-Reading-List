@@ -7,7 +7,7 @@ import { TREE_REACH, treeSpot } from './ChristmasRoom'
 import { seasonGeometry } from './RoomExtras'
 import { buildBasket, buildBowl, buildToys } from './dog/dogProps'
 import { BASKET_TURN, DESK_PROPS, basketHome } from './dog/DogInRoom'
-import { cameraZ, frameCase, topShareFor } from './cameraAim'
+import { cameraZ, frameCase } from './cameraAim'
 
 /**
  * The holiday suitcase's spot (UX review, 30 November 2026): it stood against the Christmas tree's
@@ -45,14 +45,15 @@ function corners(caseWidth: number): THREE.Vector3[] {
   return out
 }
 
-const WIDTHS = [1.4, 1.68, 2.2, 2.8]
+// the tall computer case (D-0134) is 1.03–1.18 wide; the wider ones are the cases before it
+const WIDTHS = [1.03, 1.18, 1.4, 1.68, 2.2, 2.8]
 
 describe('the holiday suitcase (UX review)', () => {
   // the room's framing on a computer (roomFraming): every header height up to the tall filter rows,
   // with and without the Now-reading stack, at the four desktop sizes
   it('is fully in view at every desktop size, with and without the Now-reading stack', () => {
     for (const caseWidth of WIDTHS)
-      for (const caseHeight of [1.35, 1.6, 2.0, 2.4])
+      for (const caseHeight of [1.35, 1.6, 2.0, 2.4, 3.55])
         for (const [w, h] of [
           [1024, 700],
           [1280, 800],
@@ -61,9 +62,10 @@ describe('the holiday suitcase (UX review)', () => {
         ])
           for (const headerShare of [0, 0.12, 0.25, 0.37])
             for (const stack of [0, 0.12, 0.25]) {
-              const f = frameCase(caseWidth, caseHeight, w / h, false, 1, headerShare, { stack, widthPx: w, musicCorner: true })
+              const f = frameCase(caseWidth, caseHeight, w / h, false, 1, headerShare, { stack, widthPx: w, lemonLeft: true })
               const cam = new THREE.PerspectiveCamera(35, w / h, 0.05, 60)
-              const y = caseHeight - f.viewH * (0.5 - topShareFor(headerShare)) + stack
+              // scrolled down to the floor strip, where the view starts (D-0134)
+              const y = f.scroll!.min
               cam.position.set(f.x, y, cameraZ(f.toCase))
               cam.lookAt(f.x, y, 0)
               cam.updateMatrixWorld()

@@ -27,7 +27,7 @@ const book = (id: string, over: Partial<Book> = {}): Book => ({
   authors: ['Someone'],
   color: '#333',
   status: 'reading',
-  addedAt: 0,
+  addedAt: 0, pileFrom: '2026-12-01',
   pages: 400,
   ...over,
 })

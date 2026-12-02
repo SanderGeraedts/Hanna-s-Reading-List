@@ -6,7 +6,7 @@ import type { BookDims } from '#/lib/shelfLayout'
 import { listenOnly, listenPages } from '#/lib/listening'
 import type { PageEdges } from '#/lib/edges'
 import { pictureScale } from '#/lib/roomPictures'
-import { bookKind, cdCount, coverOrnament, spineParts } from '#/lib/bookLooks'
+import { casesOf, cdCount, cdLook, coverOrnament, shelfKind, spineParts } from '#/lib/bookLooks'
 import type { Ornament } from '#/lib/bookLooks'
 import type { SpineParts } from '#/lib/bookLooks'
 
@@ -222,12 +222,25 @@ function letterSpine(ctx: CanvasRenderingContext2D, W: number, H: number, book: 
   ctx.rotate(Math.PI / 2)
   ctx.fillStyle = l.ink
   ctx.textBaseline = 'middle'
-  const authorSpace = Math.min(H * 0.22, (l.end - l.start) * 0.3)
-  const titleSpace = Math.min(H * 0.56, l.end - l.start - authorSpace - H * 0.03)
-  const titleSize = fitFont(ctx, book.title, titleSpace, Math.round(l.maxFont), 10)
-  ctx.font = `600 ${titleSize}px ${SERIF}`
+  // bigger, bolder titles (Hanna, 2 December: on the big bookcase even thick books were hard to
+  // read): the title may fill most of the spine's width, and a slim spine drops the author so the
+  // title gets the whole length
+  const room = l.end - l.start
+  const slim = W < H * 0.075
+  const authorSpace = slim ? 0 : Math.min(H * 0.18, room * 0.24)
+  const titleSpace = Math.min(H * 0.8, room - authorSpace - (slim ? 0 : H * 0.025))
+  const big = Math.round(Math.min(l.maxFont * 1.45, W * 0.78))
+  const titleSize = fitFont(ctx, book.title, titleSpace, big, 12, '700')
+  ctx.font = `700 ${titleSize}px ${SERIF}`
   ctx.textAlign = 'left'
   const title = ellipsize(ctx, book.title, titleSpace)
+  // a fine halo in the spine's opposite tone, so the letters stand out from a busy or mid-tone spine
+  ctx.save()
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = Math.max(1.5, titleSize * 0.1)
+  ctx.strokeStyle = l.ink === DARK_INK ? 'rgba(255, 255, 255, 0.35)' : 'rgba(0, 0, 0, 0.45)'
+  ctx.strokeText(title, l.start, 0)
+  ctx.restore()
   if (l.foil) {
     // foil: the gold catches the light along the letters, never closer to the spine than the gold that reads
     const away = l.ink === DARK_INK ? '#000000' : '#ffffff'
@@ -242,7 +255,7 @@ function letterSpine(ctx: CanvasRenderingContext2D, W: number, H: number, book: 
   ctx.fillText(title, l.start, 0)
   ctx.fillStyle = l.ink
   const author = (book.authors[0]?.split(' ').slice(-1)[0] ?? '').toUpperCase()
-  if (author) {
+  if (author && authorSpace > 0) {
     const authorSize = fitFont(ctx, author, authorSpace, Math.round(Math.min(l.maxFont * 0.7, titleSize)), 8, '400')
     ctx.font = `400 ${authorSize}px ${SERIF}`
     ctx.textAlign = 'right'
@@ -263,17 +276,91 @@ export function clothFor(bg: string) {
   return shade(mix(bg, '#2e2c33', 0.45), -0.15)
 }
 
-export function paintSpine(book: Book, dims: BookDims, sleep = false, series?: { key: string; index?: number }) {
-  const kind = bookKind(book)
-  if (kind === 'cd') return paintCdSpine(book, dims)
-  if (kind === 'ereader') return paintEreaderSpine(book, dims)
+/**
+ * A spine, with a layer of dust on top when the book waited long on her pile (dust.ts, 0–2):
+ * a soft grey-beige haze, thickest at the top where dust settles, and fine flecks.
+ */
+export function paintSpine(book: Book, dims: BookDims, sleep = false, series?: { key: string; index?: number }, dust = 0, digital = true) {
+  const t = paintSpineBase(book, dims, sleep, series, digital)
+  if (dust > 0) {
+    const c = t.image as HTMLCanvasElement
+    const ctx = c.getContext?.('2d')
+    if (ctx) {
+      paintDust(ctx, c.width, c.height, dust, book.id)
+      t.needsUpdate = true
+    }
+  }
+  return t
+}
+
+function paintDust(ctx: CanvasRenderingContext2D, W: number, H: number, level: number, id: string) {
+  const a = level >= 2 ? 0.42 : 0.26
+  ctx.save()
+  const g = ctx.createLinearGradient(0, 0, 0, H)
+  g.addColorStop(0, `rgba(196, 188, 172, ${a})`)
+  g.addColorStop(0.35, `rgba(196, 188, 172, ${a * 0.55})`)
+  g.addColorStop(1, `rgba(196, 188, 172, ${a * 0.3})`)
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, W, H)
+  let seed = 7
+  for (let i = 0; i < id.length; i++) seed = (seed * 31 + id.charCodeAt(i)) >>> 0
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  const flecks = Math.round(((W * H) / 90) * level)
+  for (let i = 0; i < flecks; i++) {
+    ctx.fillStyle = `rgba(230, 224, 210, ${0.25 + rand() * 0.3})`
+    const y = Math.pow(rand(), 1.6) * H
+    ctx.fillRect(rand() * W, y, 1 + rand() * 1.5, 1 + rand())
+  }
+  ctx.restore()
+}
+
+/** A spine's series number, when it has one. */
+const seriesNo = (s?: { index?: number }) => (typeof s?.index === 'number' && s.index > 0 && Number.isFinite(s.index) ? s.index : undefined)
+
+/** How big a spine's series label is: as wide as the spine allows, never huge on a tall book. */
+const seriesBadgeSize = (W: number, H: number) => Math.round(Math.min(W * 0.58, H * 0.05))
+
+/**
+ * The series number in a small round label (Hanna, 2 December): a pale disc (dark on a light
+ * spine) with a fine ring and the number in bold, so it reads from across the room.
+ */
+function paintSeriesBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, n: number, bg: string, ink: string) {
+  const r = size * 0.62
+  const light = ink === DARK_INK
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(cx, cy, r, 0, Math.PI * 2)
+  ctx.fillStyle = light ? shade(bg, 0.35) : shade(bg, -0.35)
+  ctx.fill()
+  ctx.lineWidth = Math.max(1, size * 0.07)
+  ctx.strokeStyle = ink
+  ctx.globalAlpha = 0.7
+  ctx.stroke()
+  ctx.globalAlpha = 1
+  const text = String(n)
+  ctx.font = `700 ${Math.round(size * (text.length > 2 ? 0.55 : text.length > 1 ? 0.7 : 0.85))}px ${SERIF}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = ink
+  ctx.fillText(text, cx, cy + size * 0.04)
+  ctx.restore()
+}
+
+function paintSpineBase(book: Book, dims: BookDims, sleep = false, series?: { key: string; index?: number }, digital = true) {
+  // the digital look: CD cases and e-readers; elsewhere every book is a paper book (Hanna, 2 Dec)
+  const kind = shelfKind(book, digital)
+  if (kind === 'cd') return paintCdSpine(book, dims, sleep, seriesNo(series))
+  if (kind === 'ereader') return paintEreaderSpine(book, dims, seriesNo(series))
   // spines stay sharp on phones too: painting them at half the sharpness made the titles blurry (T-0003)
   const H = Math.min(1024, Math.round(dims.h * PX_PER_UNIT * 1.3))
   const W = Math.max(40, Math.round((H * dims.t) / dims.h))
   const c = canvas(W, H)
   const ctx = c.getContext('2d', { willReadFrequently: true })!
   const bg = book.color
-  const parts = spineParts(book, series)
+  const parts = spineParts(book, series, digital)
   // every book has gold bands and plain lettering
   const { ink, bands: accent } = spineColours(bg)
 
@@ -326,15 +413,10 @@ export function paintSpine(book: Book, dims: BookDims, sleep = false, series?: {
   // from the bottom up: the medal (or the bands), the series number, a wish's price tag
   let bottom = read ? H * (1 - medalLayout(dims).top / dims.h) - H * 0.02 : H * 0.87
   if (parts.seriesNumber !== undefined) {
-    const size = Math.round(Math.min(W * 0.46, H * 0.032))
-    ctx.save()
-    ctx.font = `700 ${size}px ${SERIF}`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillStyle = ink
-    ctx.fillText(String(parts.seriesNumber), W / 2, bottom - size * 0.6)
-    ctx.restore()
-    bottom -= size * 1.5
+    // bigger and clearer, in a small round label (Hanna, 2 December)
+    const size = seriesBadgeSize(W, H)
+    paintSeriesBadge(ctx, W / 2, bottom - size * 0.75, size, parts.seriesNumber, bg, ink)
+    bottom -= size * 1.7
   }
   if (parts.priceTag) {
     paintPriceTag(ctx, W, H, bottom, parts.priceTag)
@@ -491,51 +573,195 @@ function paintThinStrip(ctx: CanvasRenderingContext2D, W: number, H: number, top
 }
 
 /**
- * An audiobook's CD case, spine out: the inlay's spine strip in the book's colour
- * behind clear plastic, between the case's two dark hinges, with the title.
+ * An audiobook's CD cases, spines out: up to 10 hours several thin jewel cases standing together
+ * (one per 3 hours, Hanna, 2 Dec), drawn side by side on one picture so they stay one light block
+ * on the shelf; over 10 hours the box set's spine.
  */
-function paintCdSpine(book: Book, dims: BookDims) {
+function paintCdSpine(book: Book, dims: BookDims, sleep = false, no?: number) {
   const H = Math.min(1024, Math.round(dims.h * PX_PER_UNIT * 1.3))
-  const W = Math.max(40, Math.round((H * dims.t) / dims.h))
+  const box = cdLook(book) === 'boxset'
+  const n = box ? 1 : casesOf(book)
+  const W = Math.max(40 * n, Math.round((H * dims.t) / dims.h))
   const c = canvas(W, H)
   const ctx = c.getContext('2d', { willReadFrequently: true })!
+  if (box) paintBoxSetSpine(ctx, W, H, book, sleep, no)
+  else {
+    const w = W / n
+    for (let i = 0; i < n; i++) {
+      ctx.save()
+      ctx.translate(Math.round(i * w), 0)
+      ctx.beginPath()
+      ctx.rect(0, 0, Math.ceil(w), H)
+      ctx.clip()
+      paintCaseSpine(ctx, Math.round(w), H, book, sleep, no)
+      ctx.restore()
+    }
+  }
+  return bookTexture(c)
+}
+
+/** A jewel case's black tray, seen through the clear plastic at the case's top, bottom and open side. */
+export const TRAY = '#15171a'
+
+const caseEdgeCache = new Map<string, THREE.Texture>()
+
+/**
+ * The top, bottom and open side of thin CD cases standing together (Hanna, 2 Dec): for each case a
+ * clear lid, the black tray behind it and the clear back, with a fine dark seam between the cases.
+ * `across`: the cases run along the picture's width (the open side), else along its height (the
+ * top and bottom). Shared and never disposed, one per count.
+ */
+export function caseEdgeTexture(cases: number, across: boolean) {
+  const n = Math.max(1, Math.round(cases))
+  const key = `${n}:${across ? 'x' : 'y'}`
+  const cached = caseEdgeCache.get(key)
+  if (cached) return cached
+  const per = 32
+  const c = canvas(across ? per * n : 8, across ? 8 : per * n)
+  const ctx = c.getContext('2d')
+  if (ctx) {
+    const band = (from: number, size: number, colour: string) => {
+      ctx.fillStyle = colour
+      if (across) ctx.fillRect(from, 0, size, 8)
+      else ctx.fillRect(0, from, 8, size)
+    }
+    for (let i = 0; i < n; i++) {
+      const o = i * per
+      band(o, per, PLASTIC)
+      band(o + per * 0.22, per * 0.62, TRAY)
+      band(o + per * 0.26, 1, 'rgba(255, 255, 255, 0.25)')
+      band(o, 1, 'rgba(40, 55, 70, 0.45)')
+    }
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  caseEdgeCache.set(key, t)
+  return t
+}
+
+/** "4 CD", small at the top of a multi-CD spine; returns where the title may start. */
+function paintDiscCount(ctx: CanvasRenderingContext2D, W: number, H: number, book: Book, ink: string, top: number) {
+  const n = cdCount(book.minutes)
+  if (n < 2 || W < 48) return top
+  ctx.save()
+  ctx.fillStyle = ink
+  ctx.globalAlpha = 0.85
+  ctx.font = `700 ${Math.round(Math.min(W * 0.24, H * 0.028))}px ${SANS}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(`${n} CD`, W / 2, top + H * 0.02)
+  ctx.restore()
+  return top + H * 0.05
+}
+
+/**
+ * A clear plastic jewel case, its spine out (Hanna, 1 Dec): the printed paper strip in the book's
+ * colour with the title and author, seen through clear plastic: pale, glassy rails down both
+ * edges, clear ends top and bottom, and a bright shine across.
+ */
+function paintCaseSpine(ctx: CanvasRenderingContext2D, W: number, H: number, book: Book, sleep: boolean, no?: number) {
   const bg = book.color
   const ink = inkFor(bg)
-  const g = ctx.createLinearGradient(0, 0, W, 0)
-  g.addColorStop(0, shade(bg, -0.12))
+  const rail = Math.max(3, Math.round(W * 0.1))
+  const end = Math.max(3, Math.round(H * 0.025))
+  // the clear plastic itself: pale, a touch blue
+  ctx.fillStyle = '#dce6ec'
+  ctx.fillRect(0, 0, W, H)
+  // the black tray, showing through the clear ends at the top and bottom (Hanna, 2 Dec)
+  ctx.fillStyle = TRAY
+  ctx.fillRect(rail, 0, W - 2 * rail, end)
+  ctx.fillRect(rail, H - end, W - 2 * rail, end)
+  // the paper strip behind it, flat printed colour
+  const g = ctx.createLinearGradient(rail, 0, W - rail, 0)
+  g.addColorStop(0, shade(bg, -0.08))
   g.addColorStop(0.5, bg)
-  g.addColorStop(1, shade(bg, -0.18))
+  g.addColorStop(1, shade(bg, -0.1))
+  ctx.fillStyle = g
+  ctx.fillRect(rail, end, W - 2 * rail, H - 2 * end)
+  // a sleep read: the small crescent moon at the top of the strip, like on the paper books
+  let top = end + H * 0.02
+  if (sleep) {
+    paintMoon(ctx, W / 2, top + H * 0.02, Math.min((W - rail * 2) * 0.28, H * 0.018))
+    top += H * 0.05
+  }
+  const start = top
+  // the series number in its round label, at the bottom of the strip (Hanna, 2 December)
+  const badge = no === undefined ? 0 : seriesBadgeSize(W - rail * 2, H)
+  if (no !== undefined) paintSeriesBadge(ctx, W / 2, H - end - H * 0.02 - badge * 0.7, badge, no, bg, ink)
+  letterSpine(ctx, W, H, book, { ink, start, end: H - end - H * 0.03 - badge * 1.5, maxFont: (W - rail * 2) * 0.55 })
+  // the rails: clear plastic over the strip's edge, a bright line where the light catches them
+  ctx.fillStyle = 'rgba(225, 236, 242, 0.55)'
+  ctx.fillRect(0, 0, rail, H)
+  ctx.fillRect(W - rail, 0, rail, H)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
+  ctx.fillRect(Math.round(rail * 0.35), 0, 1, H)
+  ctx.fillRect(W - Math.round(rail * 0.35) - 1, 0, 1, H)
+  ctx.fillStyle = 'rgba(40, 55, 70, 0.28)'
+  ctx.fillRect(rail, 0, 1, H)
+  ctx.fillRect(W - rail - 1, 0, 1, H)
+  // the clear ends, each with a hair of shadow where the strip starts
+  ctx.fillStyle = 'rgba(40, 55, 70, 0.22)'
+  ctx.fillRect(0, end, W, 1)
+  ctx.fillRect(0, H - end - 1, W, 1)
+  // the plastic's gloss: a broad glare and a fine bright streak
+  paintShine(ctx, W, H, 0.32)
+  ctx.save()
+  const s = ctx.createLinearGradient(0, 0, W, 0)
+  s.addColorStop(0.68, 'rgba(255, 255, 255, 0)')
+  s.addColorStop(0.72, 'rgba(255, 255, 255, 0.4)')
+  s.addColorStop(0.76, 'rgba(255, 255, 255, 0)')
+  ctx.fillStyle = s
+  ctx.fillRect(0, 0, W, H)
+  ctx.restore()
+}
+
+/**
+ * A long listen's box set (over 10 hours, Hanna, 1 Dec): a matte cardboard sleeve in the book's
+ * colour with the title on its spine, a little fibre in the card and softly rounded, worn edges.
+ */
+function paintBoxSetSpine(ctx: CanvasRenderingContext2D, W: number, H: number, book: Book, sleep: boolean, no?: number) {
+  const bg = book.color
+  const ink = inkFor(bg)
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, W, H)
+  // the card's fibre: fine light and dark flecks, the same for this book every time
+  let seed = 0
+  for (let i = 0; i < book.id.length; i++) seed = (seed * 31 + book.id.charCodeAt(i)) >>> 0
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  const flecks = Math.round((W * H) / 60)
+  for (let i = 0; i < flecks; i++) {
+    ctx.fillStyle = rand() < 0.5 ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.07)'
+    ctx.fillRect(rand() * W, rand() * H, 1 + rand() * 2, 1)
+  }
+  // the sleeve's rounded folds down both edges
+  const g = ctx.createLinearGradient(0, 0, W, 0)
+  g.addColorStop(0, 'rgba(0, 0, 0, 0.3)')
+  g.addColorStop(0.07, 'rgba(0, 0, 0, 0)')
+  g.addColorStop(0.93, 'rgba(0, 0, 0, 0)')
+  g.addColorStop(1, 'rgba(0, 0, 0, 0.32)')
   ctx.fillStyle = g
   ctx.fillRect(0, 0, W, H)
-  const n = cdCount(book.minutes)
-  // a multi-CD set: the number of discs, small at the top
-  let start = H * 0.05
-  if (n > 1 && W >= 48) {
-    ctx.save()
-    ctx.fillStyle = ink
-    ctx.globalAlpha = 0.85
-    ctx.font = `700 ${Math.round(Math.min(W * 0.26, H * 0.03))}px ${SANS}`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(`${n} CD`, W / 2, H * 0.05)
-    ctx.restore()
-    start = H * 0.09
+  // a band at the top and bottom, printed a shade deeper
+  const band = Math.round(H * 0.06)
+  ctx.fillStyle = shade(bg, -0.18)
+  ctx.fillRect(0, 0, W, band)
+  ctx.fillRect(0, H - band, W, band)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.18)'
+  ctx.fillRect(0, band, W, 1)
+  ctx.fillRect(0, H - band - 1, W, 1)
+  let top = band + H * 0.015
+  if (sleep) {
+    paintMoon(ctx, W / 2, top + H * 0.02, Math.min(W * 0.22, H * 0.018))
+    top += H * 0.05
   }
-  const hinge = Math.max(3, Math.round(W * 0.13))
-  letterSpine(ctx, W, H, book, { ink, start, end: H * 0.94, maxFont: (W - hinge * 2) * 0.55 })
-  // the case's hinges: dark, glossy plastic down both edges
-  ctx.fillStyle = 'rgba(22, 26, 32, 0.72)'
-  ctx.fillRect(0, 0, hinge, H)
-  ctx.fillRect(W - hinge, 0, hinge, H)
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
-  ctx.fillRect(hinge - 1, 0, 1, H)
-  ctx.fillRect(W - hinge, 0, 1, H)
-  // clear plastic: pale, slightly blue ends and a glare across
-  ctx.fillStyle = 'rgba(220, 232, 240, 0.7)'
-  ctx.fillRect(0, 0, W, Math.max(2, H * 0.01))
-  ctx.fillRect(0, H - Math.max(2, H * 0.01), W, Math.max(2, H * 0.01))
-  paintShine(ctx, W, H, 0.22)
-  return bookTexture(c)
+  const start = paintDiscCount(ctx, W, H, book, ink, top)
+  // the series number in its round label, at the bottom of the sleeve (Hanna, 2 December)
+  const badge = no === undefined ? 0 : seriesBadgeSize(W * 0.9, H)
+  if (no !== undefined) paintSeriesBadge(ctx, W / 2, H - band - H * 0.02 - badge * 0.7, badge, no, bg, ink)
+  letterSpine(ctx, W, H, book, { ink, start, end: H - band - H * 0.03 - badge * 1.5, maxFont: W * 0.5 })
 }
 
 /** Where the e-reader case's strap runs, from the top, as a share of the height. */
@@ -545,7 +771,7 @@ export const EREADER_STRAP_Y = 0.8
  * An e-reader in a fabric case in the book's colour, its edge out: the weave,
  * the title on the edge, and the elastic strap across it.
  */
-function paintEreaderSpine(book: Book, dims: BookDims) {
+function paintEreaderSpine(book: Book, dims: BookDims, no?: number) {
   const H = Math.min(1024, Math.round(dims.h * PX_PER_UNIT * 1.3))
   const W = Math.max(40, Math.round((H * dims.t) / dims.h))
   const c = canvas(W, H)
@@ -564,7 +790,10 @@ function paintEreaderSpine(book: Book, dims: BookDims) {
   ctx.fillStyle = g
   ctx.fillRect(0, 0, W, H)
   const strapY = H * EREADER_STRAP_Y
-  letterSpine(ctx, W, H, book, { ink, start: H * 0.07, end: strapY - H * 0.03, maxFont: W * 0.45 })
+  // the series number in its round label, just above the strap (Hanna, 2 December)
+  const badge = no === undefined ? 0 : seriesBadgeSize(W * 0.9, H)
+  if (no !== undefined) paintSeriesBadge(ctx, W / 2, strapY - H * 0.02 - badge * 0.7, badge, no, bg, ink)
+  letterSpine(ctx, W, H, book, { ink, start: H * 0.07, end: strapY - H * 0.03 - badge * 1.5, maxFont: W * 0.45 })
   paintStrap(ctx, W, H, strapY, bg)
   return bookTexture(c)
 }
@@ -1729,10 +1958,10 @@ export function paintEdges(edges: PageEdges, dims: BookDims, seed: string) {
  * picture for the whole case, so it stays one draw. Left to right, as shares of the width:
  * - `SLIM_CD_ATLAS.cover`: a side of the case, clear glossy plastic over the cover insert (the
  *   book's colour, lighter), set in from a pale raised rim, with the lid's highlight streaks;
- * - `SLIM_CD_ATLAS.spine`: the thin spine she sees, like BOOKS A's audiobook cases: dark glossy
- *   hinges down both edges, pale clear plastic, "CD" at the top and the title running down;
+ * - `SLIM_CD_ATLAS.spine`: the thin spine she sees, like the audiobook cases: the printed paper
+ *   strip in the book's colour behind clear plastic rails, "CD" at the top and the title running down;
  * - `SLIM_CD_ATLAS.plastic`: plain clear plastic, for the top, bottom and back edges.
- * Nothing here is the paper book's own spine colour: the case is pale plastic round a lighter insert.
+ * No disc shows (Hanna, 1 Dec): only the case, its insert and its printed spine strip.
  */
 export const SLIM_CD_ATLAS = { cover: [0, 0.7] as const, spine: [0.72, 0.94] as const, plastic: [0.96, 1] as const }
 
@@ -1755,30 +1984,6 @@ export function paintSlimCd(book: Book) {
   ig.addColorStop(1, shade(insert, -0.1))
   ctx.fillStyle = ig
   ctx.fillRect(x(c0) + rim, rim, cw - rim * 2, H - rim * 2)
-  // the silver disc behind the clear tray, its rainbow sheen and the hole in the middle: what
-  // makes it a CD case at a glance
-  const dx = x(c0) + cw * 0.55
-  const dr = H * 0.36
-  const disc = ctx.createRadialGradient(dx, H / 2, dr * 0.18, dx, H / 2, dr)
-  disc.addColorStop(0, '#f4f6f8')
-  disc.addColorStop(0.35, '#c9d1d8')
-  disc.addColorStop(0.55, '#e9d7f2')
-  disc.addColorStop(0.7, '#cfe8f3')
-  disc.addColorStop(0.85, '#f2ead0')
-  disc.addColorStop(1, '#aeb7bf')
-  ctx.fillStyle = disc
-  ctx.beginPath()
-  ctx.arc(dx, H / 2, dr, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = 'rgba(60, 70, 80, 0.55)'
-  ctx.beginPath()
-  ctx.arc(dx, H / 2, dr * 0.12, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)'
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  ctx.arc(dx, H / 2, dr * 0.3, 0, Math.PI * 2)
-  ctx.stroke()
   // the raised rim: a bright outer line and a hair of shadow inside
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)'
   ctx.lineWidth = 3
@@ -1805,41 +2010,31 @@ export function paintSlimCd(book: Book) {
     ctx.fillRect(sx, -H * 2, sw, H * 4)
   }
   ctx.restore()
-  // --- the spine: pale clear plastic with dark hinges, "CD" and the title
+  // --- the spine (Hanna, 1 Dec): the printed paper strip in the book's colour behind clear
+  // plastic rails, "CD" at the top and the title running down
   const [s0, s1] = SLIM_CD_ATLAS.spine
   const sw = x(s1) - x(s0)
   ctx.save()
   ctx.translate(x(s0), 0)
-  ctx.fillStyle = '#eef3f6'
+  ctx.fillStyle = '#dce6ec'
   ctx.fillRect(0, 0, sw, H)
   const hinge = Math.round(sw * 0.11)
-  ctx.fillStyle = '#262b31'
-  ctx.fillRect(0, 0, hinge, H)
-  ctx.fillRect(sw - hinge, 0, hinge, H)
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'
+  const ink = inkFor(book.color)
+  ctx.fillStyle = book.color
+  ctx.fillRect(hinge, Math.round(H * 0.02), sw - hinge * 2, H - Math.round(H * 0.04))
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
+  ctx.fillRect(Math.round(hinge * 0.35), 0, 1, H)
+  ctx.fillRect(sw - Math.round(hinge * 0.35) - 1, 0, 1, H)
+  ctx.fillStyle = 'rgba(40, 55, 70, 0.28)'
   ctx.fillRect(hinge, 0, 1, H)
   ctx.fillRect(sw - hinge - 1, 0, 1, H)
-  // a small silver disc and "CD" at the top, then the title running down
-  const ir = (sw - hinge * 2) * 0.42
-  const icon = ctx.createRadialGradient(sw / 2, H * 0.08, ir * 0.1, sw / 2, H * 0.08, ir)
-  icon.addColorStop(0, '#ffffff')
-  icon.addColorStop(0.6, '#cfd6dd')
-  icon.addColorStop(1, '#8e98a2')
-  ctx.fillStyle = icon
-  ctx.beginPath()
-  ctx.arc(sw / 2, H * 0.08, ir, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = '#262b31'
-  ctx.beginPath()
-  ctx.arc(sw / 2, H * 0.08, ir * 0.22, 0, Math.PI * 2)
-  ctx.fill()
+  ctx.fillStyle = ink
   ctx.font = `900 ${Math.round(Math.min((sw - hinge * 2) * 0.78, H * 0.1))}px ${SANS}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText('CD', sw / 2, H * 0.19)
   ctx.translate(sw / 2, H * 0.26)
   ctx.rotate(Math.PI / 2)
-  ctx.fillStyle = '#2b2230'
   ctx.textAlign = 'left'
   const room = H * 0.7
   let size = Math.round((sw - hinge * 2) * 0.62)

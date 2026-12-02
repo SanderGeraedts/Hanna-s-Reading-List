@@ -52,7 +52,31 @@ export interface ReminderExtras {
   streakDays?: ReadonlySet<string>
   /** she is on holiday today: gentler words, nothing in danger */
   holiday?: boolean
+  /**
+   * Her dog (Hanna, 29 November 2026): the name she typed in her settings, or `true` for a dog
+   * without a name ("your dog"). Left out, no line mentions a dog. Never write the name here.
+   */
+  dog?: string | true
+  /** a darts day: today's checkout number, for the darts-day line */
+  checkout?: string
+  /**
+   * Which wording to use (Hanna, 29 November 2026: warmer words that change day to day). Left
+   * out, it moves on by one every day; 0 is the first wording of each kind (the words from before).
+   */
+  variant?: number
 }
+
+/** A number that goes up by one every day (from the yyyy-mm-dd day): the wording of the day. */
+export function dayVariant(day: string): number {
+  const ms = Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)))
+  return Number.isFinite(ms) ? Math.floor(ms / 86_400_000) : 0
+}
+
+/** The wording at `variant` from a list, round and round. */
+const pick = <T,>(list: readonly T[], variant: number): T => list[((variant % list.length) + list.length) % list.length]
+
+/** Her dog's name as she typed it, or "your dog". */
+const dogWords = (dog: string | true, start = false) => (typeof dog === 'string' && dog.trim()) || (start ? 'Your dog' : 'your dog')
 
 /** The friendly text on holiday days. */
 export const HOLIDAY_REMINDER: ReminderMessage = {
@@ -148,28 +172,46 @@ export function reminderMessage(library: Book[] | null | undefined, today: strin
   const books = shelfBooks(library ?? [])
   const sleep = sleepReadIds(books)
 
+  const v = extra.variant ?? dayVariant(today)
+
   // 1. a book nearly done: the one with the least left
   const nearly = books
     .filter((b) => b.status === 'reading' && !sleep.has(b.id) && progressOf(b) >= NEARLY_DONE && progressOf(b) < 1)
     .sort((x, y) => progressOf(y) - progressOf(x) || x.title.localeCompare(y.title))[0]
-  if (nearly)
-    return {
-      title: '📖 Almost done',
-      body: `${endSentence(`${leftText(nearly)} left in ${titleOf(nearly)}`)} Finish it tonight?`,
-      url: bookUrl(nearly),
-    }
+  if (nearly) {
+    const left = leftText(nearly)
+    const t = titleOf(nearly)
+    const bodies = [
+      `${endSentence(`${left} left in ${t}`)} Finish it tonight?`,
+      `${endSentence(`Only ${left} to go in ${t}`)} Tonight could be the night!`,
+      `${endSentence(`Just ${left} left in ${t}`)} A cosy finish tonight?`,
+      ...(extra.dog ? [`${endSentence(`${left} left in ${t}, and ${dogWords(extra.dog)} is already waiting in the basket`)} Finish it together tonight?`] : []),
+    ]
+    return { title: pick(['📖 Almost done', '📖 So close', '📖 Nearly there'], v), body: pick(bodies, v), url: bookUrl(nearly) }
+  }
 
-  // 2. a streak in danger
+  // 2. a streak in danger (never guilt: what she gains, not what she loses)
   const streak = streakBefore(books, today, extra.streakDays)
+  const current = streakBook(books, today, sleep)
   if (streak >= STREAK_DAYS) {
-    const book = streakBook(books, today, sleep)
+    const book = current
+    if (extra.holiday)
+      return {
+        title: `🏖️ ${streak} days in a row`,
+        body: `No rush on holiday: a few pages${book ? ` of ${titleOf(book)}` : ''} makes it ${streak + 1}, whenever you like.`,
+        url: book ? bookUrl(book) : '/',
+      }
+    const some = book ? `a few pages of ${titleOf(book)}` : 'a few pages'
+    const Some = `A${some.slice(1)}`
+    const bodies = [
+      book ? `Read a little of ${titleOf(book)} to make it ${streak + 1}.` : `Read a little today to make it ${streak + 1}.`,
+      `Keep the run going: ${some} makes it ${streak + 1}.`,
+      `Day ${streak + 1} is waiting for you. ${Some}, maybe?`,
+      ...(extra.dog ? [`${dogWords(extra.dog, true)} is waiting in the basket. ${Some} makes it ${streak + 1}.`] : []),
+    ]
     return {
-      title: extra.holiday ? `🏖️ ${streak} days in a row` : `🔥 ${streak} days in a row`,
-      body: extra.holiday
-        ? `No rush on holiday: a few pages${book ? ` of ${titleOf(book)}` : ''} makes it ${streak + 1}, whenever you like.`
-        : book
-          ? `Read a little of ${titleOf(book)} to make it ${streak + 1}.`
-          : `Read a little today to make it ${streak + 1}.`,
+      title: pick([`🔥 ${streak} days in a row`, `🔥 A ${streak}-day streak`, `✨ ${streak} days and counting`], v),
+      body: pick(bodies, v),
       url: book ? bookUrl(book) : '/',
     }
   }
@@ -187,13 +229,34 @@ export function reminderMessage(library: Book[] | null | undefined, today: strin
         (x.index ?? 999) - (y.index ?? 999) ||
         x.b.title.localeCompare(y.b.title),
     )[0]
-  if (next)
+  if (next) {
+    const which = next.index !== undefined ? `Book ${next.index}` : titleOf(next.b)
+    const done = `${next.row.read} of ${next.row.total} read.`
     return {
       title: `📚 ${shorten(next.row.name, 30)}`,
-      body: `${next.row.read} of ${next.row.total} read. ${next.index !== undefined ? `Book ${next.index}` : titleOf(next.b)} is waiting.`,
+      body: pick([`${done} ${which} is waiting.`, `${done} Ready for ${which}?`, `${done} ${which} is next on your shelf.`], v),
       url: bookUrl(next.b),
     }
+  }
 
-  // 4. otherwise the friendly text
-  return extra.holiday ? { ...HOLIDAY_REMINDER } : { ...REMINDER_MESSAGE }
+  // 4. otherwise the friendly text, in a different way each day
+  if (extra.holiday) return { ...HOLIDAY_REMINDER }
+  const friendly: ReminderMessage[] = [
+    { ...REMINDER_MESSAGE },
+    { title: '🌙 Cosy reading time?', body: 'A few pages before bed? Even one counts.', url: '/' },
+    { title: '☕ A quiet moment?', body: 'Your reading spot is ready, whenever you like.', url: '/' },
+  ]
+  if (current)
+    friendly.push({ title: '📖 A little reading?', body: `${endSentence(`${titleOf(current)} is right where you left it`)} A few pages tonight?`, url: bookUrl(current) })
+  if (streak > 0)
+    friendly.push({
+      title: `✨ ${streak === 1 ? '1 day' : `${streak} days`} in a row`,
+      body: `A few pages tonight makes it ${streak + 1}.`,
+      url: current ? bookUrl(current) : '/',
+    })
+  if (extra.dog)
+    friendly.push({ title: '🐾 Basket time?', body: `${dogWords(extra.dog, true)} is already curled up in the basket. Time for a few pages?`, url: '/' })
+  if (extra.checkout?.trim())
+    friendly.push({ title: '🎯 Darts day', body: `A few pages, then today’s checkout: ${extra.checkout.trim()}. Can you find it?`, url: '/' })
+  return pick(friendly, v)
 }

@@ -21,6 +21,9 @@ import { pickReadNext, readNextChoices } from '#/lib/readNext'
 import { pendingRatings } from '#/lib/ratingAsk'
 import { seriesQuestions } from '#/lib/sleepSeries'
 import { WaitingCard } from './WaitingCard'
+import { useSomedayWaiting } from './Someday'
+import { AwardNightCard, AwardNominate, hasAwardNight } from './Awards'
+import { awardNightYear } from '#/lib/awards'
 import { AdventCard } from './AdventCard'
 import { CelebrationCard } from './CelebrationCard'
 import { useCelebrationSettings } from './useCelebrations'
@@ -31,6 +34,10 @@ import type { OfferRow } from './WaitingCard'
 import { BooksWorldMapCard } from './PictureBlocks'
 import { WrapUpCard } from './WrapUpCard'
 import { wrapKey, wrapUpDue } from '#/lib/wrapup'
+import { UpNextCard } from './UpNext'
+import { MonthGoalCard } from './MoreGoals'
+import { marksOf, newRecords, personalRecords } from '#/lib/personalRecords'
+import type { RecordMarks } from '#/lib/personalRecords'
 import { cleanDustOff, dustOffDismiss, dustOffPick, dustOffSeen, waitedText, weekOf } from '#/lib/pile'
 import type { DustOffState } from '#/lib/pile'
 import { AgainCard } from './AgainCard'
@@ -65,6 +72,8 @@ import {
 } from '#/lib/dashboardLayout'
 import type { ArrowKey, BlockId, SectionId } from '#/lib/dashboardLayout'
 import { ReadingTodayCard } from './ReadingTodayCard'
+import { DayStrip, useDayPart } from './DayStrip'
+import { timeOfDayColumns } from '#/lib/dayPart'
 import { useDartsFrom } from './darts/useDarts'
 import { useDartsCalendar } from './darts/useDartsCalendar'
 import { DartsWeekCard, answeredNone } from './darts/DartsWeekCard'
@@ -105,6 +114,24 @@ import { WELCOME_LINE, welcomeBook, welcomeKind } from '#/lib/welcomeBack'
 import { denLine, goalLine, hasWeek, hatchedThisWeek, isYourWeekDay, lastGoalMet, mondayOf, shopLine, weekGoal, yourWeek } from '#/lib/yourWeek'
 
 const BADGES_SEEN = 'hannas-reading-list:badges-seen'
+/** the personal records this device last showed (1 Dec 2026), to spot a new one */
+// "-2": records restarted on 2 December 2026 (RECORDS_FROM), so this device takes a fresh baseline
+const RECORDS_SEEN = 'hannas-reading-list:records-seen-2'
+function readRecordsSeen(): RecordMarks | null {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(RECORDS_SEEN) ?? 'null')
+    return v && typeof v === 'object' ? (v as RecordMarks) : null
+  } catch {
+    return null
+  }
+}
+function writeRecordsSeen(marks: RecordMarks) {
+  try {
+    localStorage.setItem(RECORDS_SEEN, JSON.stringify(marks))
+  } catch {
+    // private window: the moment simply shows again next time
+  }
+}
 /** the missed day whose repair she put away with Not now (skip days), on this device */
 const REPAIR_NOT_NOW = 'hannas-reading-list:repair-not-now'
 /** the month whose wrap-up was opened or put away under Waiting for you (yyyy-mm) */
@@ -380,6 +407,8 @@ export function Dashboard({
     }
   })
   const today = localDay()
+  // the Someday shelf (D-0133): "Still want it?" and the mini tournament after a finish
+  const somedayWaiting = useSomedayWaiting(books, onUpdate, onShowBook, today).node
   const dustBook = useMemo(() => dustOffPick(books, dustState, today), [books, dustState, today])
   const keepDust = (next: DustOffState) => {
     setDustState(next)
@@ -440,6 +469,27 @@ export function Dashboard({
   const gardenWaiting = gardenLine && onOpenGarden ? { line: gardenLine, onVisit: onOpenGarden } : undefined
   // her challenges without the extras entry; the extras feed Treat yourself's lines (T-0139)
   const [ownChallenges, , extrasNotSent, treatExtras, saveTreatExtras, , , updateExtras] = useOwnChallenges(accountId)
+  // a new personal record (1 Dec 2026): a gold line in Waiting for you until she says Nice; what
+  // this device last showed is kept on this device only
+  const records = useMemo(() => marksOf(personalRecords(books, new Date(), kept)), [books, kept])
+  const [recordsSeen, setRecordsSeen] = useState<RecordMarks | null>(() => readRecordsSeen())
+  useEffect(() => {
+    // the first time on this device, everything she had before is just her records
+    if (loaded && recordsSeen === null && books.length > 0) {
+      writeRecordsSeen(records)
+      setRecordsSeen(records)
+    }
+  }, [loaded, recordsSeen, books.length, records])
+  const recordLines = useMemo(() => newRecords(personalRecords(books, new Date(), kept), recordsSeen), [books, kept, recordsSeen])
+  const newRecord = recordLines.length
+    ? {
+        lines: recordLines,
+        onNice: () => {
+          writeRecordsSeen(records)
+          setRecordsSeen(records)
+        },
+      }
+    : undefined
   // the one darts line in Reading today (T-0150), from the same extras
   const darts = useDartsFrom({ signedIn: !!accountId, notSent: extrasNotSent, extras: treatExtras, saveExtras: saveTreatExtras }, books)
   // her darts calendar (T-0152): darts days, and Monday's ticks in a week it leaves empty
@@ -531,6 +581,7 @@ export function Dashboard({
     treatLines.length === 0 &&
     !repair &&
     !holiday &&
+    !somedayWaiting &&
     !dartsWeek
 
   // nothing noted anywhere yet: the Tropes & characters block keeps out of the way
@@ -549,6 +600,8 @@ export function Dashboard({
   const thisGoal = useMemo(() => (welcome === 'none' ? goalLine(books, today, kept) : null), [welcome, books, today, kept])
 
   const blocks: Record<BlockId, React.ReactNode> = {
+    monthgoal: <MonthGoalCard books={books} goals={treatExtras.goals} onOpen={open('goal')} />,
+    upnext: <UpNextCard books={books} onShowBook={onShowBook} onUpdate={onUpdate} />,
     waiting: (
       <WaitingCard
         toRate={toRate}
@@ -569,6 +622,7 @@ export function Dashboard({
         christmasBatch={christmasBatch}
         celebrationBatch={celebrationBatch}
         dustOff={dustOff}
+        newRecord={newRecord}
         creatureEgg={creatureEgg}
         creatureEggs={creatureEggs}
         seriesEgg={seriesEgg}
@@ -580,6 +634,12 @@ export function Dashboard({
         treats={treatLines}
         repair={repair}
         holiday={holiday}
+        someday={somedayWaiting}
+        awardNight={(() => {
+          const y = awardNightYear(today)
+          return hasAwardNight(books, y) ? <AwardNightCard books={books} year={y} accountId={accountId} onShowBook={onShowBook} /> : undefined
+        })()}
+        nominate={(b) => <AwardNominate book={b} accountId={accountId} prompt />}
         dartsWeek={
           dartsWeek || dartsSize ? (
             <>
@@ -693,8 +753,12 @@ export function Dashboard({
     (id === 'celebration' && celebrationQuiet)
   /** shown: always while arranging, else unless quiet */
   const showing = (id: BlockId) => arranging || !quiet(id)
-  const columnsOf = (section: SectionId): BlockId[][] =>
-    narrow ? [singleColumn(layout.sections[section])] : layout.sections[section]
+  // morning or evening (Hanna, 29 Nov 2026): only the default order changes, never one she
+  // arranged herself, and Arrange always shows her real order
+  const part = useDayPart()
+  const sectionCols = (section: SectionId) =>
+    arranging || section !== 'today' ? layout.sections[section] : timeOfDayColumns(layout.sections[section], part)
+  const columnsOf = (section: SectionId): BlockId[][] => (narrow ? [singleColumn(sectionCols(section))] : sectionCols(section))
   const scroller = () => root.current
 
   /** The drop place under the pointer: the section it is over, then before the first block whose middle is below it. */
@@ -898,7 +962,7 @@ export function Dashboard({
         <WrapUpCard books={books} year={wrapOpen.year} month={wrapOpen.month} onShowBook={onShowBook} onClose={() => setWrapOpen(null)} />
       )}
       {storyYear !== null && (
-        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} darts={darts.darts} />
+        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} darts={darts.darts} awards={treatExtras.awards} />
       )}
       {/* the shop over the dashboard, for More › Bookshop and the bookshop line (T-0124) */}
       <BookshopHost books={books} log={creatures.api.choices.log} record={creatures.api.choices.record} accountId={accountId} />
@@ -946,6 +1010,10 @@ export function Dashboard({
           </button>
         )}
       </div>
+      {/* the top: this part of the day and the challenge rings; not a block, so not in Arrange */}
+      {!arranging && (
+        <DayStrip part={part} books={books} own={ownChallenges} swaps={badgeExtras.swaps} onOpenChallenges={onOpenChallenges} />
+      )}
       {!shown && <p className="muted dashboard-empty">Every block is hidden. Press Arrange to add some back.</p>}
       {(layout.favourites.length > 0 || arranging) && (
         <section className="dash-section dash-favourites" aria-labelledby="section-favourites">

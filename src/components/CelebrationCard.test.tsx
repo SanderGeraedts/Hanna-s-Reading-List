@@ -8,7 +8,7 @@ const { CelebrationCard } = await import('./CelebrationCard')
 const { confetti } = await import('./Confetti')
 
 const at = (day: string, hour = 10) => new Date(`${day}T${String(hour).padStart(2, '0')}:00:00`)
-const book = (over: Partial<Book>): Book => ({ id: 'b', title: 'A book', authors: [], color: '#333', status: 'read', addedAt: 0, pages: 100, ...over }) as Book
+const book = (over: Partial<Book>): Book => ({ id: 'b', title: 'A book', authors: [], color: '#333', status: 'read', addedAt: 0, pileFrom: '2026-12-01', pages: 100, ...over }) as Book
 
 afterEach(() => {
   cleanup()

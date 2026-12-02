@@ -356,12 +356,12 @@ describe('a calmer dashboard (T-0141, D-0109)', () => {
     const loaded = cleanLayout(JSON.parse(JSON.stringify(saved)))
     const everywhere = [...everyBlock(loaded), ...loaded.favourites]
     for (const id of GONE) expect(everywhere).not.toContain(id)
-    // Your week (T-0137) joins an old layout straight after Reading today
+    // Your week (T-0137) joins an old layout straight after Reading today, after Up next (1 Dec 2026)
     expect(loaded.sections.today).toEqual([
-      ['readingtoday', 'yourweek', 'challenge', 'onthisday'],
+      ['readingtoday', 'upnext', 'yourweek', 'challenge', 'onthisday'],
       // the Advent calendar (T-0146) joins a saved layout after Waiting for you
-      // …and the celebration days card too
-      ['waiting', 'celebration', 'advent', 'fact'],
+      // …and the celebration days card too, and the pile block (back on 2 December 2026)
+      ['waiting', 'monthgoal', 'pile', 'celebration', 'advent', 'fact'],
     ])
     expect(loaded.hidden).toEqual(['lent'])
     expect(loaded.favourites).toEqual(['fact', 'challenge'])

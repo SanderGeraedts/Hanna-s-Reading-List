@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { CROWN_HEIGHT, SHELF } from '#/lib/shelfLayout'
 import type { RoomTouch } from '#/lib/celebrations'
 import { WREATH_ROOM, paint, treeSpot, wreathPlaceOf, wreathTopX } from './ChristmasRoom'
+import { LEMON_TOP_ROOM } from './RoomExtras'
 import type { Piece, V3 } from './ChristmasRoom'
 
 /**
@@ -28,6 +29,8 @@ export interface CelebrationRoomProps {
   stack?: { left: number; right: number } | null
   /** the mug, when it stands on top of the case: nothing stands on it */
   mugX?: number | null
+  /** on an upright phone in December: the small lemon tree on top of the case (D-0131) */
+  lemonTop?: number | null
   /** the Advent wreath shows (29 November to 31 December), and whether it found a shelf on the phone */
   wreath?: boolean
   wreathShelf?: boolean
@@ -105,6 +108,7 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
     const wx = wreathTopX({ caseWidth: p.caseWidth, stack })
     blocked.push([wx - WREATH_ROOM, wx + WREATH_ROOM])
   }
+  if (p.lemonTop != null) blocked.push([p.lemonTop - LEMON_TOP_ROOM, p.lemonTop + LEMON_TOP_ROOM])
   if (p.christmas && p.portrait) {
     const tree = treeSpot(p.caseWidth, p.caseHeight, true)
     blocked.push([tree.x - PHONE_TREE_ROOM, tree.x + PHONE_TREE_ROOM])
@@ -406,7 +410,7 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
 }
 
 export function CelebrationRoom(props: CelebrationRoomProps) {
-  const key = `${props.touches.join(',')}|${props.caseWidth}|${props.caseHeight}|${props.portrait}|${props.fireplace}|${props.christmas}|${props.dartsDay}|${props.cabinetTop?.join(',')}|${props.stack?.left}|${props.stack?.right}|${props.mugX}|${props.wreath}|${props.wreathShelf}|${props.stackTop}`
+  const key = `${props.touches.join(',')}|${props.caseWidth}|${props.caseHeight}|${props.portrait}|${props.fireplace}|${props.christmas}|${props.dartsDay}|${props.cabinetTop?.join(',')}|${props.stack?.left}|${props.stack?.right}|${props.mugX}|${props.lemonTop}|${props.wreath}|${props.wreathShelf}|${props.stackTop}`
   const g = useMemo(() => {
     const { solid, glow } = celebrationPieces(props)
     return { solid: paint(solid), glow: paint(glow) }
