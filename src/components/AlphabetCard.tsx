@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { drawSuggestion } from '#/lib/bingoSuggest'
 import { letterPool } from '#/lib/alphabetSuggest'
 import type { Book } from '#/lib/library'
-import { LETTERS, alphabetYear, pickLetter, type AlphabetKind } from '#/lib/alphabet'
+import { LETTERS, alphabetRounds, pickLetter, type AlphabetKind, type AlphabetYear } from '#/lib/alphabet'
 import type { ShareSpec } from '#/lib/shareImage'
 import { Cover } from './common'
 import { ShareButton } from './ShareButton'
@@ -37,9 +37,12 @@ export function AlphabetCard({ books, onShowBook, onUpdate, kind: firstKind = 't
   const year = forYear ?? new Date().getFullYear()
   // the titles and the authors challenge in one block, with a switch
   const [kind, setKind] = useState<AlphabetKind>(firstKind)
-  const a = useMemo(() => alphabetYear(books, year, undefined, kind), [books, year, kind])
+  // the alphabet being played; finished ones are kept to look back on (29 Nov 2026)
+  const rounds = useMemo(() => alphabetRounds(books, year, undefined, kind), [books, year, kind])
+  const a = rounds.current
+  const [showKept, setShowKept] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
-  const title = `${TITLES[kind]} ${year}`
+  const title = `${TITLES[kind]} ${year}${a.round > 1 ? ` · round ${a.round}` : ''}`
   const id = `alphabet-${kind}-title`
   const choosing = open ? a.done.get(open) : undefined
   // a letter she has not read yet suggests a book from her pile, as a bingo square does (D-0070)
@@ -87,6 +90,7 @@ export function AlphabetCard({ books, onShowBook, onUpdate, kind: firstKind = 't
     if (pool && pool.length && !suggested) setShown((old) => drawSuggestion(pool, old)?.shown ?? [])
   }, [asking, a, pool, suggested])
   const options = open ? (a.options.get(open) ?? []) : []
+  const lastDone = rounds.finished.at(-1)?.completedOn
 
   const share = (): ShareSpec => ({
     title,
@@ -185,6 +189,11 @@ export function AlphabetCard({ books, onShowBook, onUpdate, kind: firstKind = 't
           )
         })}
       </div>
+      {a.round > 1 && a.done.size === 0 && (
+        <p className="small-text bingo-full">
+          🎉 You finished the whole alphabet{lastDone ? ` on ${shortDay(lastDone)}` : ''}! A fresh round has started.
+        </p>
+      )}
       {asking && (
         <section className="bingo-suggest alphabet-suggest" id={suggestId} aria-labelledby={`${suggestId}-title`}>
           <div className="bingo-suggest-top">
@@ -245,7 +254,7 @@ export function AlphabetCard({ books, onShowBook, onUpdate, kind: firstKind = 't
                       className={`alphabet-option${on ? ' on' : ''}`}
                       aria-pressed={on}
                       onClick={() => {
-                        for (const [bookId, patch] of pickLetter(books, kind, year, open, b.id)) onUpdate(bookId, patch)
+                        for (const [bookId, patch] of pickLetter(books, kind, year, open, b.id, a.round)) onUpdate(bookId, patch)
                       }}
                     >
                       <Cover book={b} small />
@@ -261,11 +270,57 @@ export function AlphabetCard({ books, onShowBook, onUpdate, kind: firstKind = 't
           </button>
         </div>
       )}
+      {!compact && rounds.finished.length > 0 && (
+        <div className="alphabet-kept">
+          <button type="button" className="link-btn small-text" aria-expanded={showKept} onClick={() => setShowKept(!showKept)}>
+            <span aria-hidden>📒</span> Finished alphabets ({rounds.finished.length})
+          </button>
+          {showKept && rounds.finished.map((r) => <KeptAlphabet key={r.round} round={r} onShowBook={onShowBook} />)}
+        </div>
+      )}
       {!compact && (
         <div className="challenge-actions">
           <ShareButton spec={share} label={title} />
         </div>
       )}
     </section>
+  )
+}
+
+const shortDay = (day: string) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+/** A finished alphabet, to look back on: each letter with the cover of its book. */
+function KeptAlphabet({ round, onShowBook }: { round: AlphabetYear; onShowBook: (id: string) => void }) {
+  const label = `Round ${round.round}${round.completedOn ? ` · done ${shortDay(round.completedOn)}` : ''}`
+  return (
+    <div className="alphabet-kept-round">
+      <p className="small-text muted">{label} ✓</p>
+      <div className="alphabet" role="list" aria-label={label}>
+        {LETTERS.map((l) => {
+          const hit = round.done.get(l)
+          return hit ? (
+            <button
+              key={l}
+              type="button"
+              role="listitem"
+              className="alphabet-letter on"
+              title={`${l}: ${hit.book.title}`}
+              aria-label={`${l}: ${hit.book.title}, open the book`}
+              onClick={() => onShowBook(hit.book.id)}
+            >
+              <span className="alphabet-cover" aria-hidden>
+                <Cover book={hit.book} small />
+              </span>
+              <span className="alphabet-badge">{l}</span>
+            </button>
+          ) : (
+            <span key={l} role="listitem" className="alphabet-letter">
+              {l}
+            </span>
+          )
+        })}
+      </div>
+    </div>
   )
 }

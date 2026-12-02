@@ -42,14 +42,14 @@ describe('the switch', () => {
     expect(fetched).not.toHaveBeenCalled()
   })
 
-  it('shows Music corner (on) under Your room and Calm reading sounds (off) under Sounds, with the iPhone hint', () => {
+  it('shows no Music corner under Your room (it left the room, D-0133) and Calm reading sounds (off) under Sounds, with the iPhone hint', () => {
     function Panel() {
       const [room, setRoom] = useState<Room>(DEFAULT_ROOM)
       return <RoomPanel room={room} onRoom={setRoom} onClose={() => {}} />
     }
     render(<Panel />)
     const yours = screen.getByRole('group', { name: 'Your room' })
-    expect((within(yours).getByRole('checkbox', { name: 'Music corner' }) as HTMLInputElement).checked).toBe(true)
+    expect(within(yours).queryByRole('checkbox', { name: 'Music corner' })).toBeNull()
     const sounds = screen.getByRole('group', { name: 'Sounds' })
     const box = within(sounds).getByRole('checkbox', { name: 'Calm reading sounds' }) as HTMLInputElement
     expect(box.checked).toBe(false)

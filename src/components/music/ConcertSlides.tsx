@@ -1,60 +1,104 @@
 import type { YearMusic } from '#/lib/garden/music'
-import { yearLayout } from '#/lib/garden/pathView'
-import { MUSICIAN_SIZE, musicPlaces } from '#/lib/garden/musicView'
 import { concertFrom, concertName, programmeOrchestra, programmePieces, programmeShare } from '#/lib/music/concert'
+import { concertStage, fitName, INSTRUMENT_BOX, orchestraWords } from '#/lib/music/concertStage'
 import { practiceDaysLine } from '#/lib/practice'
-import { BandstandShape, MusicianShape, seatTint } from '../garden/MusicFlat'
 import { ShareButton } from '../ShareButton'
+import { ConcertInstrument, Ribbon, ribbonAt } from './ConcertInstruments'
 
 /**
- * The year's concert and its programme in the wrap-up story (T-0156 Design B4, B5): a 2D night
- * scene with the orchestra in the bandstand by lantern light (on the grass without one), then the
- * programme as a cream leaflet that saves as a picture. Silent; still with reduce motion.
+ * The year's concert and its programme (T-0156 Design B4, B5), in the wrap-up story and on the
+ * Orchestra tab: a 2D night scene by lantern light, under the bandstand's lilac roof once she has
+ * one. Since 2 December 2026 (Hanna) no figures: big, recognisable instruments stand in a row on
+ * the stage, each with its musician's colour as a satin ribbon and the name underneath; her own
+ * oboe in the middle, a little bigger, with a star. They sway gently and notes rise from them
+ * (from every one while ▶ Play plays); still with reduce motion. Silent.
  */
 
-export function ConcertSlide({ music }: { music: YearMusic }) {
-  const layout = yearLayout(1, 1, false, true, true)
-  const places = musicPlaces(layout, music)
+const WOOD_FLOOR = '#9a6844'
+const WOOD_LIP = '#c8925c'
+const GRASS = '#2e4a3e'
+const GRASS_LIP = '#3f6352'
+
+export function ConcertSlide({ music, playing = false }: { music: YearMusic; playing?: boolean }) {
   const days = practiceDaysLine(music.practiceDays)
-  if (!places) return null
-  const { x0, x1, z0, z1 } = places.lawn
-  const top = z0 - 1.5
-  const w = x1 - x0 + 0.6
-  const h = z1 - top + 0.3
-  const lanterns = [x0, x1, (x0 + x1) / 2 - 1.1, (x0 + x1) / 2 + 1.1]
+  if (music.bandstand === null && music.musicians.length === 0) return null
+  const stage = concertStage(music.musicians)
+  const { width: W, height: H, font } = stage
+  const roof = music.bandstand !== null
+  const floor = roof ? WOOD_FLOOR : GRASS
+  const lip = roof ? WOOD_LIP : GRASS_LIP
+  // the rows' risers, from the back one down to the front
+  const risers = [...stage.rows].reverse()
+  const her = stage.places.find((p) => p.her)
+  const scallop = (W - 8) / 12
   return (
-    <div className="concert-slide">
-      <svg className="concert-scene" viewBox={`${x0 - 0.3} ${top} ${w} ${h}`} role="img" aria-label={concertName(music)}>
-        <rect x={x0 - 0.3} y={top} width={w} height={h} fill="#3b3566" />
-        <rect x={x0 - 0.3} y={z0 - 0.2} width={w} height={h} fill="#2e4a3e" />
-        {Array.from({ length: 18 }, (_, i) => (
-          <circle key={i} cx={x0 - 0.2 + ((i * 0.37) % 1) * w} cy={top + 0.1 + ((i * 0.53) % 1) * 1.1} r={0.025} fill="#fff7d6" opacity={0.8} />
+    <div className={`concert-slide${playing ? ' playing' : ''}`}>
+      <svg className="concert-scene" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${concertName(music)}. ${orchestraWords(music.musicians)}`}>
+        <rect x={0} y={0} width={W} height={H} fill="#3b3566" />
+        {Array.from({ length: 24 }, (_, i) => (
+          <circle key={i} cx={8 + ((i * 0.37) % 1) * (W - 16)} cy={6 + ((i * 0.53) % 1) * 46} r={0.9 + (i % 3) * 0.35} fill="#fff7d6" opacity={0.75} />
         ))}
-        {lanterns.map((x, i) => (
-          <g key={i} transform={`translate(${x} ${z1 - 0.1})`}>
-            <circle r={0.32} cy={-0.36} fill="#f3c76a" opacity={0.18} />
-            <rect x={-0.02} y={-0.3} width={0.04} height={0.3} fill="#5a4a3a" />
-            <circle cy={-0.36} r={0.07} fill="#f3c76a" />
+        {!roof && <circle cx={W - 34} cy={22} r={10} fill="#fff3c4" opacity={0.9} />}
+        {risers.map((y, i) => (
+          <g key={y}>
+            <rect x={0} y={y} width={W} height={H - y} fill={floor} />
+            <rect x={0} y={y} width={W} height={2.5} fill={lip} />
+            {i > 0 && <rect x={0} y={y - 1.2} width={W} height={1.2} fill="#000" opacity={0.18} />}
           </g>
         ))}
-        {places.bandstand && (
-          <g transform={`translate(${places.bandstand.x} ${places.bandstand.z})`}>
-            <circle r={places.bandstand.r * 1.6} fill="#f3c76a" opacity={0.12} />
-            <BandstandShape r={places.bandstand.r} />
+        {her && <ellipse cx={her.x} cy={her.y} rx={her.slot * 0.9} ry={8} fill="#f3c76a" opacity={0.22} />}
+        {roof && (
+          <g>
+            {[10, W - 10].map((x) => (
+              <rect key={x} x={x - 3} y={24} width={6} height={stage.rows[0] - 24} rx={2} fill="#f7efe0" stroke="#d9c9a8" strokeWidth={1} />
+            ))}
+            <path
+              d={`M4 24 Q${W / 2} -14 ${W - 4} 24 ${Array.from({ length: 12 }, (_, i) => `Q${W - 4 - (i + 0.5) * scallop} 32 ${W - 4 - (i + 1) * scallop} 24`).join(' ')} Z`}
+              fill="#b9a3d8"
+              stroke="#9d84c6"
+              strokeWidth={1.2}
+            />
+            <text x={W / 2} y={13} fontSize={12} textAnchor="middle" fill="#e2b53c" stroke="#8a6414" strokeWidth={0.4}>
+              ♪
+            </text>
           </g>
         )}
-        {[...places.seats]
-          .sort((a, b) => a.z - b.z)
-          .map((s) => (
-            <g key={s.id} transform={`translate(${s.x} ${s.z - MUSICIAN_SIZE * 0.5}) scale(${MUSICIAN_SIZE})`}>
-              <MusicianShape seat={s} tint={seatTint(s)} cushion={s.id === 'her'} />
-            </g>
-          ))}
-        {[0, 1, 2, 3].map((i) => (
-          <text key={i} className="concert-drift" x={x0 + 0.6 + i * 1.0} y={z0 - 0.4 - (i % 2) * 0.3} fontSize={0.3} fill="#e8dcff" style={{ animationDelay: `${i * 0.6}s` }}>
-            ♪
-          </text>
+        {(roof ? [26, W - 26] : [12, W - 12]).map((x) => (
+          <g key={x} transform={`translate(${x} ${H - 3})`}>
+            <circle r={14} cy={-22} fill="#f3c76a" opacity={0.18} />
+            <rect x={-1} y={-20} width={2} height={20} fill="#5a4a3a" />
+            <circle cy={-22} r={3.6} fill="#f3c76a" />
+          </g>
         ))}
+        {stage.places.map((p, i) => {
+          const box = INSTRUMENT_BOX[p.instrument]
+          const [rx, ry] = ribbonAt[p.instrument]
+          return (
+            <g key={p.id} data-instrument={p.instrument} data-place={p.id} transform={`translate(${p.x} ${p.y})`}>
+              <g className="concert-instrument" style={{ animationDelay: `${(i % 5) * 0.45}s` }}>
+                <g transform={`scale(${p.scale})`}>
+                  <ConcertInstrument instrument={p.instrument} />
+                  <g transform={`translate(${rx} ${ry})`}>
+                    <Ribbon colour={p.colour} size={p.her ? 0.75 : 0.68} />
+                  </g>
+                  {p.her && (
+                    <text className="concert-star" x={0} y={-box.h - 4} fontSize={14} textAnchor="middle" fill="#f7d774" stroke="#8a6414" strokeWidth={0.6}>
+                      ★
+                    </text>
+                  )}
+                </g>
+              </g>
+              {(playing || i % 2 === 0) && (
+                <text className="concert-rise" x={p.slot * 0.25} y={-box.h * p.scale * 0.72} fontSize={font * 1.3} fill={p.colour} style={{ animationDelay: `${0.4 + (i % 4) * 0.7}s` }}>
+                  {p.her ? '♫' : '♪'}
+                </text>
+              )}
+              <text className="concert-name" x={0} y={11} fontSize={font} textAnchor="middle" fill="#fff7d6" fontWeight={p.her ? 700 : 500}>
+                {fitName(p.name, p.slot + 4, font)}
+              </text>
+            </g>
+          )
+        })}
       </svg>
       <p className="story-label">{concertFrom(music.musicians)}</p>
       {days && <p className="story-label">{days}</p>}

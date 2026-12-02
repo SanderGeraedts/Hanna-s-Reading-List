@@ -7,6 +7,7 @@ import { breakdown, records } from './insights'
 import { monthlyCounts } from './insights'
 import { periodStats } from './stats'
 import { cleanRating } from './ratings'
+import { topReaction } from './reactions'
 
 /**
  * The year wrap-up story (T-0081, D-0061): her year as a handful of slides she
@@ -213,6 +214,18 @@ export function yearStory(
     const listened = `~${number(pagesFromMinutes(stats.minutes))}`
     slides.push({ id: 'hours', kind: 'number', title: 'Listened', value: listened, label: `pages listened (${number(hours)} h)` })
     facts.push(['Listened', `${listened} pages (${number(hours)} h)`])
+  }
+
+  // her most-used reaction sticker of the year (Hanna, 29 November): "Your year in tears: 7 😭 books"
+  const sticker = topReaction(list)
+  if (sticker) {
+    slides.push({
+      id: 'sticker',
+      kind: 'number',
+      title: sticker.reaction.year,
+      value: `${number(sticker.count)} ${sticker.reaction.emoji}`,
+      label: `${plural(sticker.count, 'book')} that ${sticker.reaction.made}`,
+    })
   }
 
   // authors new to her

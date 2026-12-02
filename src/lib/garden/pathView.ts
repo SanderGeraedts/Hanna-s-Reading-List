@@ -66,15 +66,18 @@ export interface PathFit {
 
 /** The music lawn below the beds (T-0156): room for the bandstand and the orchestra, clear of the path and the beds. */
 export const MUSIC_LAWN = 2.2
+/** The reading corner's lawn below the beds (Garden part 1): the reading tree, its bench and the pond. */
+export const CORNER_LAWN = 2.3
 
 /**
- * The garden with room for its path: `gardenLayout` plus the extra grass the path may need, and
- * the music lawn when the year has a bandstand or a musician (T-0156). Grass added at the bottom
- * never moves a bed or a stone.
+ * The garden with room for its path: `gardenLayout` plus the extra grass the path may need, the
+ * reading corner's lawn (Garden part 1) and below it the music lawn when the year has a bandstand
+ * or a musician (T-0156). Grass added at the bottom never moves a bed or a stone.
  */
-export function yearLayout(beds: number, columns = 1, path = false, strip = true, lawn = false): GardenLayout {
+export function yearLayout(beds: number, columns = 1, path = false, strip = true, lawn = false, corner = false): GardenLayout {
   const base = path ? withExtra(gardenLayout(beds, columns, strip), pathFit(beds, columns).extra) : gardenLayout(beds, columns, strip)
-  return lawn ? withExtra(base, MUSIC_LAWN) : base
+  const withCorner = corner ? withExtra(base, CORNER_LAWN) : base
+  return lawn ? withExtra(withCorner, MUSIC_LAWN) : withCorner
 }
 
 function withExtra(layout: GardenLayout, extra: number): GardenLayout {

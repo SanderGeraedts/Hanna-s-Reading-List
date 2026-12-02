@@ -29,7 +29,7 @@ describe('the Detailed books switch in the room panel (T-0034, D-0035)', () => {
     expect(boxes[0]).toBe('Detailed books')
     const groups = screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))
     // "Your room" holds the cosy extras, between Books and the decorations (T-0053, D-0045)
-    expect(groups).toEqual(['Wood', 'Wallpaper', 'Books', 'Night mode', 'Your room', 'Mug colour', 'Celebrations', 'Celebration switches', 'Sounds', 'Shelf nudges'])
+    expect(groups).toEqual(['Wood', 'Wallpaper', 'Books', 'Colours', 'Font', 'Night mode', 'Your room', 'Mug colour', 'Celebrations', 'Celebration switches', 'Sounds', 'Shelf nudges'])
   })
 
   it('switches it off, leaving the rest of the room as it was', () => {

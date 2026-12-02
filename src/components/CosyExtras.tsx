@@ -9,6 +9,7 @@ import type { WindowView } from '#/lib/weather'
 import type { Drink, MugSpot } from '#/lib/cosyRoom'
 import { MUG } from '#/lib/cosyRoom'
 import { coverAtSize } from '#/lib/cover'
+import { tallWindow } from '#/lib/tallCase'
 
 /**
  * The cosy book room (D-0111, T-0144 Design): a weather window above the bookcase, a mug by
@@ -90,6 +91,9 @@ export const WINDOW = { w: 0.2, h: 0.26, glassW: 0.16, glassH: 0.22, sillGap: 0.
  */
 export const ABOVE_CASE = WINDOW.h + WINDOW.sillGap
 
+/** A window's size: the small square one, or the tall one beside the computer's case (tallWindow); `panes` from bottom to top. */
+export type WindowDims = { w: number; h: number; glassW: number; glassH: number; panes?: number }
+
 /**
  * Where the weather window hangs (its middle along the wall and its sill's height). With the
  * reading corner in view (a computer, Reading corner on) it hangs above it, over the lamp and her
@@ -133,8 +137,10 @@ const scatter = (n: number, seed: number) =>
     return [a - Math.floor(a), b - Math.floor(b)] as [number, number]
   })
 
-function glassGeometry(view: WindowView, flakes = view.sky === 'snow', sillSnow = view.sky === 'snow'): THREE.BufferGeometry {
-  const { glassW: W, glassH: H } = WINDOW
+function glassGeometry(view: WindowView, flakes = view.sky === 'snow', sillSnow = view.sky === 'snow', dims: WindowDims = WINDOW): THREE.BufferGeometry {
+  const { glassW: W, glassH: H } = dims
+  // a taller window gets as many drops and flakes for its size as the small one
+  const more = Math.min(6, Math.max(1, (W * H) / (WINDOW.glassW * WINDOW.glassH)))
   const [top, bottom] = skyColours(view)
   // the sky: a plane, its top and bottom halves painted separately for a soft gradient
   const pieces: Piece[] = [
@@ -169,7 +175,7 @@ function glassGeometry(view: WindowView, flakes = view.sky === 'snow', sillSnow 
   if (view.sky === 'rain') {
     // drops and streaks running down the glass, catching a little light at night
     const drop = view.night ? '#8b97b3' : '#eef3fa'
-    for (const [u, v] of scatter(16, 7)) {
+    for (const [u, v] of scatter(Math.round(16 * more), 7)) {
       const long = u > 0.55
       pieces.push({ geometry: plane(0.0022, long ? 0.02 : 0.008), color: drop, position: at(u * 0.94 + 0.03, v * 0.86 + 0.07, 0.002), fall: true })
     }
@@ -177,14 +183,14 @@ function glassGeometry(view: WindowView, flakes = view.sky === 'snow', sillSnow 
   if (sillSnow) {
     // snow on the sill: a drift on the sill in the room, and the outer sill's snow at the foot of the
     // glass; in the glass's own geometry (it sits 0.004 behind the frame), unlit, so white by day and night
-    const { w: W, h: H } = WINDOW
+    const { w: W, h: H } = dims
     pieces.push(
       { geometry: box(W + 0.03, 0.012, 0.045), color: '#ffffff', position: [0, -H / 2 + 0.006, 0.034] },
-      { geometry: box(WINDOW.glassW, 0.016, 0.003), color: '#ffffff', position: [0, -H / 2 + 0.008 + (H - WINDOW.glassH) / 2, 0.002] },
+      { geometry: box(dims.glassW, 0.016, 0.003), color: '#ffffff', position: [0, -H / 2 + 0.008 + (H - dims.glassH) / 2, 0.002] },
     )
   }
   if (flakes) {
-    for (const [u, v] of scatter(18, 11)) pieces.push({ geometry: disc(0.0034, 6), color: '#ffffff', position: at(u * 0.94 + 0.03, v * 0.86 + 0.07, 0.002), fall: true })
+    for (const [u, v] of scatter(Math.round(18 * more), 11)) pieces.push({ geometry: disc(0.0034, 6), color: '#ffffff', position: at(u * 0.94 + 0.03, v * 0.86 + 0.07, 0.002), fall: true })
   }
   if (view.sky === 'fog') {
     // milky bands over the pale glass
@@ -193,31 +199,36 @@ function glassGeometry(view: WindowView, flakes = view.sky === 'snow', sillSnow 
   return mergePainted(pieces, true)
 }
 
-function frameGeometry(view: WindowView, sillSnow = view.sky === 'snow'): THREE.BufferGeometry {
-  const { w: W, h: H, glassW, glassH } = WINDOW
+function frameGeometry(view: WindowView, sillSnow = view.sky === 'snow', dims: WindowDims = WINDOW): THREE.BufferGeometry {
+  const { w: W, h: H, glassW, glassH } = dims
   const bar = (W - glassW) / 2
   const d = 0.02
   const pieces: Piece[] = [
-    // the cream-white wooden frame with a cross bar
+    // the cream-white wooden frame
     { geometry: box(W, bar, d), color: CREAM, position: [0, H / 2 - bar / 2, 0] },
     { geometry: box(W, bar, d), color: CREAM, position: [0, -H / 2 + bar / 2, 0] },
     { geometry: box(bar, glassH, d), color: CREAM, position: [-W / 2 + bar / 2, 0, 0] },
     { geometry: box(bar, glassH, d), color: CREAM, position: [W / 2 - bar / 2, 0, 0] },
     { geometry: box(0.01, glassH, d * 0.7), color: CREAM, position: [0, 0, 0] },
-    { geometry: box(glassW, 0.01, d * 0.7), color: CREAM, position: [0, 0.02, 0] },
     // a narrow sill
     { geometry: box(W + 0.04, 0.014, 0.05), color: CREAM, position: [0, -H / 2 - 0.007, 0.015] },
     // the curtain rod
     { geometry: cyl(0.005, W + 0.1, 8), color: CREAM, position: [0, H / 2 + 0.018, 0.02], rotation: [0, 0, Math.PI / 2] },
   ]
-  // lilac curtains, tied back at both sides
+  // the cross bar: one on the small window; on the tall one (tallWindow) a bar between every two panes
+  if (!dims.panes) pieces.push({ geometry: box(glassW, 0.01, d * 0.7), color: CREAM, position: [0, 0.02, 0] })
+  else for (let i = 1; i < dims.panes; i++) pieces.push({ geometry: box(glassW, 0.01, d * 0.7), color: CREAM, position: [0, -glassH / 2 + (glassH * i) / dims.panes, 0] })
+  // lilac curtains, tied back at both sides; on a taller, wider window they grow with it (the small
+  // window's sizes times its own)
+  const sx = W / WINDOW.w
+  const sy = H / WINDOW.h
   for (const s of [-1, 1]) {
-    const x = s * (W / 2 + 0.012)
+    const x = s * (W / 2 + 0.012 * sx)
     pieces.push(
-      { geometry: box(0.05, 0.12, 0.012), color: LILAC, position: [x, H / 2 - 0.045, 0.024] },
-      { geometry: box(0.026, 0.05, 0.014), color: LILAC, position: [x + s * 0.008, H / 2 - 0.13, 0.024] },
-      { geometry: box(0.046, 0.12, 0.012), color: LILAC, position: [x + s * 0.004, -H / 2 + 0.07, 0.024], rotation: [0, 0, s * 0.06] },
-      { geometry: box(0.03, 0.008, 0.018), color: CREAM, position: [x + s * 0.008, H / 2 - 0.13, 0.026] },
+      { geometry: box(0.05 * sx, 0.12 * sy, 0.012), color: LILAC, position: [x, H / 2 - 0.045 * sy, 0.024] },
+      { geometry: box(0.026 * sx, 0.05 * sy, 0.014), color: LILAC, position: [x + s * 0.008 * sx, H / 2 - 0.13 * sy, 0.024] },
+      { geometry: box(0.046 * sx, 0.12 * sy, 0.012), color: LILAC, position: [x + s * 0.004 * sx, -H / 2 + 0.07 * sy, 0.024], rotation: [0, 0, s * 0.06] },
+      { geometry: box(0.03 * sx, 0.008 * Math.min(sy, 2), 0.018), color: CREAM, position: [x + s * 0.008 * sx, H / 2 - 0.13 * sy, 0.026] },
     )
   }
   // the sill's snow is drawn with the glass (glassGeometry), which is never dimmed, so it stays white at night
@@ -226,7 +237,7 @@ function frameGeometry(view: WindowView, sillSnow = view.sky === 'snow'): THREE.
 }
 
 /** The glass's material: unlit (it shows a picture of the sky, it adds no light), rain falling on a computer. */
-function useGlassMaterial() {
+function useGlassMaterial(glassH: number = WINDOW.glassH) {
   return useMemo(() => {
     const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
     const time = { value: 0 }
@@ -239,14 +250,14 @@ function useGlassMaterial() {
           '#include <begin_vertex>',
           `#include <begin_vertex>
           if (drop.x > 0.5) {
-            float h = ${WINDOW.glassH.toFixed(3)} * 0.86;
+            float h = ${glassH.toFixed(3)} * 0.86;
             float y = mod(drop.y + h * 0.5 - uFall, h) - h * 0.5;
             transformed.y += y - drop.y;
           }`,
         )
     }
     return m
-  }, [])
+  }, [glassH])
 }
 
 /**
@@ -256,17 +267,18 @@ function useGlassMaterial() {
  */
 export const windowTint = (night: boolean) => (night ? '#8f8a9c' : '#ffffff')
 
-function WeatherWindow({ view, still, night, snow }: { view: WindowView; still: boolean; night: boolean; snow?: { sill: boolean; flakes: boolean } }) {
+function WeatherWindow({ view, still, night, snow, dims = WINDOW }: { view: WindowView; still: boolean; night: boolean; snow?: { sill: boolean; flakes: boolean }; dims?: WindowDims }) {
   // the Christmas room's snow (D-0113 §3): on the sill always, falling flakes in grey weather
   const sill = snow?.sill ?? view.sky === 'snow'
   const flakes = snow?.flakes ?? view.sky === 'snow'
-  const frame = useMemo(() => frameGeometry(view, sill), [view.sky, sill]) // eslint-disable-line react-hooks/exhaustive-deps
-  const glass = useMemo(() => glassGeometry(view, flakes, sill), [view.sky, view.night, flakes, sill]) // eslint-disable-line react-hooks/exhaustive-deps
+  const dimsKey = `${dims.w}|${dims.h}|${dims.panes ?? 0}`
+  const frame = useMemo(() => frameGeometry(view, sill, dims), [view.sky, sill, dimsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const glass = useMemo(() => glassGeometry(view, flakes, sill, dims), [view.sky, view.night, flakes, sill, dimsKey]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => frame.dispose(), [frame])
   useEffect(() => () => glass.dispose(), [glass])
   const frameMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), [])
   frameMat.color.set(windowTint(night))
-  const glassMat = useGlassMaterial()
+  const glassMat = useGlassMaterial(dims.glassH)
   useEffect(
     () => () => {
       frameMat.dispose()
@@ -586,6 +598,8 @@ export function CosyExtras({
   // the window above the reading corner while it is in view (Hanna, 29 November)
   const besideCase = corner && room.readingCorner
   const win = weatherWindowSpot(caseWidth, caseHeight, besideCase)
+  // beside the computer's case it is a tall window that grows with the shelf (Hanna, 2 December, D-0134)
+  const winDims: WindowDims = besideCase ? tallWindow(caseHeight + CROWN_HEIGHT) : WINDOW
   const framesAt = framesSpot(caseWidth, caseHeight, besideCase && room.weatherWindow)
   // with no current book the mug stands at the end of the top shelf's free space: the armchair
   // whose arm it stood on went (Hanna, 30 November)
@@ -593,8 +607,8 @@ export function CosyExtras({
   return (
     <>
       {room.weatherWindow && (
-        <group position={[win.x, win.sill + WINDOW.h / 2, WALL_Z + 0.012]}>
-          <WeatherWindow view={view} still={still} night={night} snow={snow} />
+        <group position={[win.x, win.sill + winDims.h / 2, WALL_Z + 0.012]}>
+          <WeatherWindow view={view} still={still} night={night} snow={snow} dims={winDims} />
         </group>
       )}
       {room.frames && covers.length > 0 &&

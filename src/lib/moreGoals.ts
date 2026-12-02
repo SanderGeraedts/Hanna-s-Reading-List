@@ -3,6 +3,7 @@ import { localDay } from './library'
 import { MINUTES_PER_PAGE } from './listening'
 import { amountUnit } from './readingLog'
 import { periodStats } from './stats'
+import { SOMEDAY_FROM, onThePile, pileStateAt } from './someday'
 
 /**
  * More goals (Hanna, 29 November 2026), next to the books goal for the year:
@@ -67,6 +68,8 @@ export const yearPages = (books: readonly Book[], year: number) => pagesRead(boo
 function onPileAt(b: Book, day: string): boolean {
   if (b.wish) return false
   if (localDay(new Date(b.addedAt)) >= day) return false
+  // the big move to Someday (D-0133) doesn't count: the pile's start is the new, smaller pile
+  if (pileStateAt(b, day) !== 'pile') return false
   const began = [...(b.started ?? []), ...(b.finished ?? []), ...Object.keys(b.readingLog ?? {})].sort()[0]
   if (began) return began >= day
   // nothing noted: on the pile while she still wants to read it
@@ -75,7 +78,9 @@ function onPileAt(b: Book, day: string): boolean {
 
 /** The pile goal's progress: how many books smaller the pile is now than on 1 January. */
 export function pileProgress(books: Book[], year: number, today = localDay()) {
-  const start = books.filter((b) => onPileAt(b, `${year}-01-01`)).length
-  const now = books.filter((b) => !b.wish && b.status === 'want').length
+  // a year that began before the Someday shelf starts counting on the day it began (D-0133)
+  const from = `${year}-01-01` < SOMEDAY_FROM && today >= SOMEDAY_FROM ? SOMEDAY_FROM : `${year}-01-01`
+  const start = books.filter((b) => onPileAt(b, from)).length
+  const now = books.filter(onThePile).length
   return { start, now, shrunk: Math.max(0, start - now), past: today.slice(0, 4) !== String(year) }
 }

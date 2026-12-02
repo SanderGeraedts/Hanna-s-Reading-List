@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { BOOKCASES, clearFilters, isFiltered } from '#/lib/shelfFilter'
+import { BOOKCASES, clearFilters, formatList, isFiltered, toggleFormat } from '#/lib/shelfFilter'
+import type { BookFormat } from '#/lib/library'
 import type { BookcaseId, FilterOptions, ShelfFilters, ShelfView } from '#/lib/shelfFilter'
 
 /**
@@ -21,6 +22,8 @@ const FILTER_FIELDS: Array<{ key: FilterKey; label: string; numeric?: boolean }>
   { key: 'year', label: 'Year read', numeric: true },
   { key: 'language', label: 'Language' },
   { key: 'trope', label: 'Trope' },
+  // only e-books, audiobooks or Storytel: the shelf shows them as e-readers and CD cases (digitalView)
+  { key: 'format', label: 'Format' },
 ]
 
 export function ShelfBar({
@@ -60,7 +63,7 @@ export function ShelfBar({
     }
   }, [open])
   const fields = FILTER_FIELDS.filter(({ key }) => options[key].length > 0)
-  const on = FILTER_FIELDS.filter(({ key }) => view.filters[key] !== null).length
+  const on = FILTER_FIELDS.filter(({ key }) => (view.filters[key] ?? null) !== null).length
   return (
     <div className="shelf-bar" ref={bar}>
       <div className="segmented shelf-cases" role="group" aria-label="Bookcase">
@@ -108,7 +111,31 @@ export function ShelfBar({
         <div className="shelf-filters" id="shelf-filters" role="group" aria-label="Filters">
           {fields.map(({ key, label, numeric }) => {
             const list = options[key]
-            const value = view.filters[key]
+            const value = view.filters[key] ?? null
+            // the format: tick several at once (Hanna, 2 December)
+            if (key === 'format') {
+              const on = formatList(value === null ? null : String(value))
+              return (
+                <div key={key} className={`sort shelf-filter shelf-formats${on.length ? ' active' : ''}`} role="group" aria-label={label}>
+                  <span className="muted">{label}</span>
+                  <span className="chips">
+                    {list
+                      .filter((o) => o.value !== '')
+                      .map((o) => (
+                        <button
+                          key={o.value}
+                          type="button"
+                          className="format-chip"
+                          aria-pressed={on.includes(o.value as BookFormat)}
+                          onClick={() => onView({ ...view, filters: { ...view.filters, format: toggleFormat(view.filters.format, o.value as BookFormat) } })}
+                        >
+                          {o.label}
+                        </button>
+                      ))}
+                  </span>
+                </div>
+              )
+            }
             return (
               <label key={key} className={`sort shelf-filter${value !== null ? ' active' : ''}`}>
                 <span className="muted">{label}</span>

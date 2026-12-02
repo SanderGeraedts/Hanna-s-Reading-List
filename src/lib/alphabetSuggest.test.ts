@@ -14,7 +14,7 @@ const book = (over: Partial<Book> = {}): Book =>
     authors: ['Nora Writer'],
     color: '#333',
     status: 'want',
-    addedAt: n,
+    addedAt: n, pileFrom: '2026-12-01',
     ...over,
   }) as Book
 

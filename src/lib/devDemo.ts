@@ -44,6 +44,90 @@ interface Plan {
  * The demo books for `today` (yyyy-mm-dd, at least 1 December of the year before is fine):
  * reading on most days of the year, finishes spread through it, series in every state.
  */
+/**
+ * 80 more demo books (Hanna, 2 December: "add more demo books to test better"): read books from
+ * the last three years, a long pile (most of it resting on Someday by rule), a 6-book series half
+ * read, e-books, audiobooks and Storytel listens, a few hardcovers and classics, in every genre.
+ * From their own random numbers, so the books before them never change.
+ */
+/** how many books moreDemoBooks adds, at the end of the demo shelf */
+export const MORE_DEMO_BOOKS = 80
+
+function moreDemoBooks(
+  make: (over: Partial<Book> & { title: string }) => Book,
+  year: string,
+  addDays: (day: string, n: number) => string,
+  daysAgo: (k: number) => number,
+): Book[] {
+  const rnd = seeded(20261202)
+  const pick = <T>(list: readonly T[]) => list[Math.floor(rnd() * list.length)]
+  const name = () => `${pick(['The', 'A', 'Of', 'Under the', 'Beyond the'])} ${pick(WORDS)} ${pick(WORDS)}`
+  const format = (): Partial<Book> => {
+    const r = rnd()
+    if (r < 0.55) return { formats: ['paperback'] }
+    if (r < 0.68) return { formats: ['hardcover'] }
+    if (r < 0.8) return { formats: ['ebook'] }
+    if (r < 0.92) return { formats: ['storytel'], minutes: 240 + Math.floor(rnd() * 900), pages: undefined }
+    return { formats: ['audiobook'], minutes: 300 + Math.floor(rnd() * 700), pages: undefined }
+  }
+  const day = (y: number, i: number) => `${y}-${String(1 + (i % 12)).padStart(2, '0')}-${String(3 + ((i * 7) % 24)).padStart(2, '0')}`
+  const out: Book[] = []
+  // 36 read books over the last three years
+  for (let i = 0; i < 36; i++) {
+    const y = +year - 1 - (i % 3)
+    const end = day(y, i)
+    out.push(
+      make({
+        title: name(),
+        authors: [pick(AUTHORS)],
+        genres: [pick(GENRES)],
+        pages: 150 + Math.floor(rnd() * 500),
+        ...format(),
+        ...(i % 9 === 4 && { year: 1850 + i, genres: ['Classics'] }),
+        status: 'read',
+        readCount: 1,
+        progress: 1,
+        started: [addDays(end, -(4 + Math.floor(rnd() * 20)))],
+        finished: [end],
+        rating: 2 + Math.floor(rnd() * 4),
+        ratingAsked: end,
+        addedAt: daysAgo(900 - i * 10),
+      }),
+    )
+  }
+  // a 6-book series: three read, the fourth on the pile, two resting on Someday
+  for (let i = 0; i < 6; i++) {
+    const end = day(+year - 1, i + 2)
+    out.push(
+      make({
+        title: `The Willow Court ${i + 1}`,
+        series: 'The Willow Court',
+        seriesIndex: i + 1,
+        genres: ['Fantasy'],
+        pages: 340 + i * 30,
+        addedAt: daysAgo(500),
+        ...(i < 3 ? { status: 'read', readCount: 1, progress: 1, started: [addDays(end, -12)], finished: [end], rating: 5, ratingAsked: end } : { status: 'want' }),
+        ...(i === 3 && { pileFrom: addDays(`${year}-12-02`, -1) }),
+      }),
+    )
+  }
+  // 38 books waiting: old ones rest on Someday by rule, a few kept on the pile
+  for (let i = 0; i < 38; i++)
+    out.push(
+      make({
+        title: name(),
+        authors: [pick(AUTHORS)],
+        genres: [pick(GENRES)],
+        pages: 180 + Math.floor(rnd() * 450),
+        ...format(),
+        status: 'want',
+        addedAt: daysAgo(30 + i * 9),
+        ...(i % 6 === 0 && { pileFrom: addDays(`${year}-12-02`, -1) }),
+      }),
+    )
+  return out
+}
+
 export function demoShelf(today: string): Book[] {
   const rnd = seeded(20261129)
   const pick = <T>(list: readonly T[]) => list[Math.floor(rnd() * list.length)]
@@ -214,7 +298,32 @@ export function demoShelf(today: string): Book[] {
   Object.assign(early[0], { formats: ['paperback', 'storytel'] })
   Object.assign(unread[3], { status: 'dnf', progress: 0.4 })
 
-  return [...queue, ...short, ...sleep, thick, crown[2], crown[3], saga[0], saga[1], saga[2], ...before, lent, ...wishes, ...unread].filter((b, i, all) => all.indexOf(b) === i)
+  // ---- the Someday shelf (D-0133): everything above waits on Someday by the rule; made last, so the
+  // books above stay as they were. Two Storytel saves (one asks "Still want it?"), two books added
+  // by hand on the pile, one of them in Up next. Dragon Saga 1, finished and rated today, brings
+  // the mini tournament.
+  const daysAgo = (k: number) => toUtc(addDays(today, -k)) + 10 * 3_600_000
+  const someday = [
+    make({ title: 'The Saltwater Letters', formats: ['storytel'], storytelId: 'demo-storytel-save-1', minutes: 540, pages: undefined, addedAt: daysAgo(21), editedAt: daysAgo(21), someday: { since: addDays(today, -21), storytel: true } }),
+    make({ title: 'A Fox in the Orchard', formats: ['storytel'], storytelId: 'demo-storytel-save-2', minutes: 410, pages: undefined, addedAt: daysAgo(3), editedAt: daysAgo(3), someday: { since: addDays(today, -3), storytel: true } }),
+    make({ title: 'The Velvet Harbour', pages: 320, addedAt: daysAgo(2), editedAt: daysAgo(2), upNext: 1 }),
+    make({ title: 'Paper Stars', pages: 260, addedAt: daysAgo(1), editedAt: daysAgo(1) }),
+  ]
+
+  // ---- more books to test with (Hanna, 2 December): a fuller bookcase ----
+  // made last, from their own random numbers, so every demo book above stays as it was
+  const more = moreDemoBooks(make, year, addDays, daysAgo)
+
+  const all = [...queue, ...short, ...sleep, thick, crown[2], crown[3], saga[0], saga[1], saga[2], ...before, lent, ...wishes, ...unread, ...someday, ...more].filter((b, i, all) => all.indexOf(b) === i)
+  // drawn covers, so the year poster and taken-out books show something (Hanna, 2 December)
+  all.forEach((b, i) => {
+    b.coverUrl ??= demoCover(b, i)
+  })
+  // a few stickers, so the year story's sticker slide shows
+  all.filter((b) => b.status === 'read').slice(0, 4).forEach((b, i) => {
+    b.reactions = i % 2 ? ['cosy'] : ['cried', 'twist']
+  })
+  return all
 }
 
 /**
@@ -230,4 +339,38 @@ export function demoCreatureLog(today: string): ChoiceEvent[] {
     { id: 'demo-current', at: at + 3000, kind: 'current', key: 'pet', pet: 'welcome' },
     { id: 'demo-hatch-books-5', at: toUtc(today) + 9 * 3_600_000, kind: 'hatch', egg: 'm:books-5' },
   ]
+}
+
+/**
+ * A drawn cover for a demo book (Hanna, 2 December: "make the demo able to show the poster"):
+ * demo books have no real covers, so each gets a small picture of its own, made from its colour,
+ * title and author, as an SVG data address. Nothing is fetched.
+ */
+export function demoCover(b: Pick<Book, 'title' | 'authors' | 'color'>, n: number): string {
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const lines: string[] = []
+  for (const word of b.title.split(' ')) {
+    const last = lines.at(-1)
+    if (last && (last + ' ' + word).length <= 12) lines[lines.length - 1] = `${last} ${word}`
+    else lines.push(word)
+  }
+  const shapes = [
+    '<circle cx="200" cy="420" r="120" fill="#fff" fill-opacity="0.18"/>',
+    '<path d="M0 470 Q150 380 300 470 V600 H0Z" fill="#fff" fill-opacity="0.2"/>',
+    '<rect x="40" y="360" width="220" height="150" rx="16" fill="#fff" fill-opacity="0.16"/>',
+    '<path d="M150 340 L230 500 H70Z" fill="#fff" fill-opacity="0.2"/>',
+  ]
+  const title = lines
+    .slice(0, 4)
+    .map((l, i) => `<text x="150" y="${120 + i * 46}" font-size="38" font-weight="700" text-anchor="middle" fill="#fff" font-family="Georgia, serif">${esc(l)}</text>`)
+    .join('')
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450">` +
+    `<rect width="300" height="450" fill="${esc(b.color || '#7a6a92')}"/>` +
+    `<rect x="14" y="14" width="272" height="422" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="3"/>` +
+    shapes[n % shapes.length] +
+    title +
+    `<text x="150" y="410" font-size="20" text-anchor="middle" fill="#fff" fill-opacity="0.9" font-family="Georgia, serif">${esc(b.authors[0] ?? '')}</text>` +
+    `</svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }

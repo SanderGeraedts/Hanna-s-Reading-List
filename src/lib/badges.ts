@@ -1,9 +1,8 @@
 import type { Book } from './library'
 import { ROUTE_BADGES, routeName } from './dog/routes'
 import { formatsOf, hexToHsl, localDay, timesRead } from './library'
-import { LETTERS, alphabetYear } from './alphabet'
-import { bingoYear } from './bingo'
-import { challengeCalendar } from './monthChallenge'
+import { challengeCalendar, challengeFor, ownMonthPicks } from './monthChallenge'
+import { stampsDone, yearOfMonths } from './monthThemes'
 import { amountUnit } from './readingLog'
 import { readingDays } from './keptDays'
 import { streakDaySet } from './repair'
@@ -20,6 +19,9 @@ import { bookKinds } from './pileHeight'
 import { foldTrope, tropesOf } from './tropes'
 import { completedChallenges } from './challengeRings'
 import type { OwnChallenge } from './ownChallenges'
+import { DEFAULT_BADGE, badgeColourHex, ruleText } from './ownChallenges'
+import { bingoAlbum } from './bingoAlbum'
+import { alphabetRounds } from './alphabet'
 import type { Darts } from './darts/store'
 import type { EntryChoices } from './darts/tournaments'
 import { dartsBadges } from './darts/dartsBadges'
@@ -50,6 +52,8 @@ export interface Badge {
   riddle?: string
   /** the rim of its medal once earned, by its step in its family (D-0038) */
   tier: Tier
+  /** her own challenge's badge colour (Hanna, 2 Dec 2026): the medal is filled with it */
+  colour?: string
 }
 
 export type Tier = 'bronze' | 'silver' | 'gold'
@@ -62,6 +66,8 @@ export type Tier = 'bronze' | 'silver' | 'gold'
  */
 function withTiers(list: Array<Omit<Badge, 'tier'>>): Badge[] {
   const step = (id: string) => {
+    // her own challenges' badges each stand alone, whatever their id ends in
+    if (id.startsWith('own:')) return { family: id, n: 0 }
     const m = id.match(/^(.*)-(\d+)$/)
     return m ? { family: m[1], n: Number(m[2]) } : { family: id, n: 0 }
   }
@@ -148,6 +154,12 @@ export const RIDDLES: Record<string, string> = {
   rainbow: 'Red, orange, yellow, green, blue, indigo, violet: finish them all.',
   'home-sweet-home': 'No passport needed: a story set among the tulips, windmills and canals.',
   birthday: 'Turn the last page on the one day a year the candles are all for you.',
+  // more secrets (Hanna, 2 Dec 2026)
+  'double-feature': 'Two endings before one bedtime.',
+  'leap-day': 'A day that only comes once every four years.',
+  'tiny-tale': 'A story you could finish before your tea gets cold.',
+  'month-10': 'Ten stories before the calendar turns its page.',
+  'one-word': 'A title that says it all in a single word.',
 }
 
 /** The travel badges for each continent (T-0040). */
@@ -258,16 +270,28 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
   const kindSteps = firstsOf(finishes.map((f) => ({ day: f.day, values: bookKinds(f.book) })))
   add('kinds-3', '🔀', 'Mix it up', 'Finish a paper book, an e-book and an audiobook', reachedOn(kindSteps, 3), 3)
   const booksWith = (has: (b: Book) => boolean) => finishedBooks.filter((f) => has(f.book)).map((f) => ({ day: f.day, n: 1 }))
-  add('library-10', '🪪', 'Library lover', 'Finish 10 books from the library', reachedOn(booksWith((b) => formatsOf(b).includes('library')), 10), 10)
-  add('ebooks-10', '📱', 'E-reader', 'Finish 10 e-books', reachedOn(booksWith(hasEbook), 10), 10)
-  add(
-    'audiobooks-10',
-    '👂',
-    'All ears',
-    'Finish 10 audiobooks',
-    reachedOn(booksWith((b) => formatsOf(b).some((f) => AUDIO_FORMATS.includes(f))), 10),
-    10,
-  )
+  // bronze, silver and gold steps (Hanna, 2 Dec 2026: "always a next step")
+  const library = booksWith((b) => formatsOf(b).includes('library'))
+  for (const [n, icon, name] of [
+    [10, '🪪', 'Library lover'],
+    [25, '🏫', 'Library regular'],
+    [50, '🗝️', 'Library legend'],
+  ] as const)
+    add(`library-${n}`, icon, name, `Finish ${n} books from the library`, reachedOn(library, n), n)
+  const ebooks = booksWith(hasEbook)
+  for (const [n, icon, name] of [
+    [10, '📱', 'E-reader'],
+    [25, '🔋', 'Screen turner'],
+    [50, '💡', 'E-ink expert'],
+  ] as const)
+    add(`ebooks-${n}`, icon, name, `Finish ${n} e-books`, reachedOn(ebooks, n), n)
+  const audiobooks = booksWith((b) => formatsOf(b).some((f) => AUDIO_FORMATS.includes(f)))
+  for (const [n, icon, name] of [
+    [10, '👂', 'All ears'],
+    [25, '📻', 'Story listener'],
+    [50, '🎙️', 'Audiobook addict'],
+  ] as const)
+    add(`audiobooks-${n}`, icon, name, `Finish ${n} audiobooks`, reachedOn(audiobooks, n), n)
 
   // series finished: the day the last book of it was first finished
   const groups = seriesGroups(books)
@@ -295,9 +319,11 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
   const genreSteps = firstsOf(finishes.map((f) => ({ day: f.day, values: f.book.genres ?? [] })))
   add('genres-5', '🧭', 'Explorer', 'Finish books in 5 different genres', reachedOn(genreSteps, 5), 5)
   add('genres-10', '🗺️', 'Globetrotter', 'Finish books in 10 different genres', reachedOn(genreSteps, 10), 10)
+  add('genres-15', '🎨', 'Genre hopper', 'Finish books in 15 different genres', reachedOn(genreSteps, 15), 15)
   const languageSteps = firstsOf(finishes.map((f) => ({ day: f.day, values: f.book.language ? [f.book.language] : [] })))
   add('languages-2', '🗣️', 'Bilingual', 'Finish books in 2 languages', reachedOn(languageSteps, 2), 2)
   add('languages-3', '🌍', 'Polyglot', 'Finish books in 3 languages', reachedOn(languageSteps, 3), 3)
+  add('languages-5', '🈴', 'Word wanderer', 'Finish books in 5 languages', reachedOn(languageSteps, 5), 5)
 
   // authors: different books by one author (first author, trimmed, lower case), and different authors
   const byAuthor = new Map<string, Array<string | undefined>>()
@@ -314,6 +340,7 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
   const authorSteps = firstsOf(finishes.map((f) => ({ day: f.day, values: [authorOf(f.book)].filter((a): a is string => !!a) })))
   add('authors-25', '👥', 'Wide reader', 'Finish books by 25 different authors', reachedOn(authorSteps, 25), 25)
   add('authors-50', '🦉', 'Well-read', 'Finish books by 50 different authors', reachedOn(authorSteps, 50), 50)
+  add('authors-100', '🏰', 'Book club of one', 'Finish books by 100 different authors', reachedOn(authorSteps, 100), 100)
 
   // travel (D-0037): the finished books the world map counts, each once, on its first finish day
   const trips = books
@@ -331,7 +358,11 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
   for (const [n, icon, name] of [
     [5, '🛂', 'Passport stamped'],
     [10, '✈️', 'Frequent flyer'],
+    // a badge at every 10 countries (Hanna, 29 November 2026)
+    [20, '📍', 'Map collector'],
     [25, '🧳', 'World traveller'],
+    [30, '🚂', 'Far and wide'],
+    [40, '🎒', 'Backpacker'],
     [50, '🌐', 'Around the world'],
   ] as const) {
     add(`countries-${n}`, icon, name, `Finish books set in ${n} countries`, reachedOn(countrySteps, n), n)
@@ -345,42 +376,64 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
   const landSteps = firstsOf(trips.map((t) => ({ day: t.day, values: t.lands })))
   add('lands-3', '🦄', 'Dreamwalker', 'Finish books set in 3 imaginary lands', reachedOn(landSteps, 3), 3)
   add('lands-10', '🐉', 'Realm hopper', 'Finish books set in 10 imaginary lands', reachedOn(landSteps, 10), 10)
+  add('lands-25', '🧚', 'Keeper of realms', 'Finish books set in 25 imaginary lands', reachedOn(landSteps, 25), 25)
 
   // ratings and the journal
   const rated = books.filter((b) => b.rating).map((b) => ({ day: [...(b.finished ?? [])].sort().at(-1), n: 1 }))
   add('rated-10', '⭐', 'Critic', 'Rate 10 books', reachedOn(rated, 10), 10)
   add('rated-50', '🌟', 'Head critic', 'Rate 50 books', reachedOn(rated, 50), 50)
+  add('rated-100', '💫', 'Star giver', 'Rate 100 books', reachedOn(rated, 100), 100)
   const notes = books.flatMap((b) => Object.entries(b.journal ?? {}).filter(([, t]) => t.trim()).map(([day]) => ({ day, n: 1 })))
   add('journal-10', '✏️', 'Diarist', 'Write 10 journal notes', reachedOn(notes, 10), 10)
   add('journal-50', '📓', 'Storyteller', 'Write 50 journal notes', reachedOn(notes, 50), 50)
+  add('journal-100', '🖋️', 'Memoirist', 'Write 100 journal notes', reachedOn(notes, 100), 100)
 
   // challenges, over every year with finishes
   const years = [...new Set(finishes.map((f) => f.day?.slice(0, 4)).filter(Boolean))].map(Number).sort()
-  const bingoDays: string[] = []
-  const alphabetDays: string[] = []
+  const alphabetSteps: Array<{ day?: string; n: number }> = []
   const monthlyDays: string[] = []
   for (const y of years) {
-    for (const c of bingoYear(books, y, today).finished) bingoDays.push(c.endsAt.slice(0, 10))
-    const a = alphabetYear(books, y, today, 'title')
-    if (a.done.size === LETTERS.length) alphabetDays.push([...a.done.values()].map((d) => d.day).sort().at(-1)!)
+    // every finished alphabet counts, a second round in the same year too (Hanna, 2 Dec 2026)
+    for (const a of alphabetRounds(books, y, today, 'title').finished)
+      alphabetSteps.push({ day: [...a.done.values()].map((d) => d.day).sort().at(-1), n: 1 })
     const months = challengeCalendar(books, y, today).filter((m) => m.item)
     if (months.length === 12 && months.every((m) => m.item?.doneOn)) {
       monthlyDays.push(months.map((m) => m.item!.doneOn!).sort().at(-1)!)
     }
   }
-  add('bingo', '🎯', 'Full bingo card', 'Fill a whole book bingo card', once(bingoDays))
-  add('alphabet', '🔤', 'A to Z', 'Finish a book for every letter in one year', once(alphabetDays))
+  // full bingo cards, as the album keeps them (her swaps too): 1, 3 and 10 cards (Hanna, 2 Dec 2026)
+  const cards = bingoAlbum(books, today, options.swaps).map((c) => ({ day: c.day, n: 1 }))
+  for (const [n, icon, name, how] of [
+    [1, '🎯', 'Full bingo card', 'Fill a whole book bingo card'],
+    [3, '🎲', 'Bingo hat-trick', 'Fill 3 book bingo cards'],
+    [10, '🎰', 'Bingo champion', 'Fill 10 book bingo cards'],
+  ] as const)
+    add(`bingo-${n}`, icon, name, how, reachedOn(cards, n), n === 1 ? undefined : n)
+  add('alphabet-1', '🔤', 'A to Z', 'Finish a book for every letter of the alphabet', reachedOn(alphabetSteps, 1))
+  add('alphabet-2', '🔠', 'A to Z twice', 'Finish two whole alphabets', reachedOn(alphabetSteps, 2), 2)
   add('monthly', '🗓️', 'Twelve months', 'Finish all 12 monthly challenge books of a year', once(monthlyDays))
+  // the year of months (Hanna, 29 November 2026): all twelve month stamps in one year
+  const stampPicks = [
+    (y: number) => challengeFor(books, y),
+    ...(options.challenges ?? []).filter((c) => c.kind === 'monthly').map((c) => ownMonthPicks(c, books)),
+  ]
+  const stampDays: string[] = []
+  for (const y of years) {
+    const months = yearOfMonths(books, y, stampPicks, today)
+    if (stampsDone(months) === 12) stampDays.push(months.map((m) => m.on!).sort().at(-1)!)
+  }
+  add('month-stamps', '📮', 'A year of months', 'Earn all 12 month stamps in one year', once(stampDays))
 
   // challenges completed (D-0064 §6): one family, not one medal per challenge.
   // A completed challenge has no day of its own, so these medals carry none.
-  const completed = completedChallenges({
+  const completedList = completedChallenges({
     books,
     own: options.challenges ?? [],
     swaps: options.swaps,
     goals: options.goals ?? {},
     today,
-  }).length
+  })
+  const completed = completedList.length
   for (const [n, icon, name, how] of [
     [1, '🎖️', 'First challenge', 'Finish a challenge'],
     [5, '🏵️', 'Five challenges', 'Finish 5 challenges'],
@@ -562,6 +615,26 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
   )
   secret('rainbow', '🌈', 'Rainbow', 'Finish books with spines in all 7 colours of the rainbow', reachedOn(colourSteps, 7))
 
+  // more secrets (Hanna, 2 Dec 2026)
+  const perDay = new Map<string, number>()
+  const perMonth = new Map<string, string[]>()
+  for (const f of ordered) {
+    perDay.set(f.day!, (perDay.get(f.day!) ?? 0) + 1)
+    const m = f.day!.slice(0, 7)
+    perMonth.set(m, [...(perMonth.get(m) ?? []), f.day!])
+  }
+  secret('double-feature', '🎬', 'Double feature', 'Finish 2 books on the same day', once([...perDay].filter(([, n]) => n >= 2).map(([d]) => d)))
+  secret('leap-day', '🐸', 'Leap reader', 'Finish a book on 29 February', once(ordered.filter((f) => f.day!.endsWith('-02-29')).map((f) => f.day)))
+  secret(
+    'tiny-tale',
+    '🐭',
+    'Tiny tale',
+    'Finish a book of under 100 pages',
+    once(finishes.filter((f) => !listenOnly(f.book) && (f.book.pages ?? 0) > 0 && f.book.pages! < 100).map((f) => f.day)),
+  )
+  secret('month-10', '📆', 'Bookworm month', 'Finish 10 books in one month', once([...perMonth.values()].filter((d) => d.length >= 10).map((d) => d[9])))
+  secret('one-word', '☝️', 'One word', 'Finish a book with a one-word title', once(finishes.filter((f) => /^[\p{L}\p{N}'’-]+$/u.test(f.book.title.trim())).map((f) => f.day)))
+
   // a story set at home
   secret('home-sweet-home', '🌷', 'Home sweet home', 'Finish a book set in the Netherlands', once(trips.filter((t) => t.countries.includes('Netherlands')).map((t) => t.day)))
 
@@ -578,6 +651,20 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
 
   // the celebration days (Hanna, 29 November 2026): four secret badges for the right book in the right week
   out.push(...celebrationBadges(books))
+
+  // her own challenges' badges (Hanna, 2 Dec 2026): her picture in her colour, once she finishes it
+  const ownDone = new Set(completedList.map((k) => k.slice(k.indexOf(':') + 1)).filter((k) => k.startsWith('own:')))
+  for (const c of options.challenges ?? []) {
+    if (c.kind === 'extras' || !ownDone.has(`own:${c.id}`)) continue
+    out.push({
+      id: `own:${c.id}`,
+      icon: c.badge ?? DEFAULT_BADGE,
+      name: c.name,
+      how: `Your own challenge: ${ruleText(c, books)}`,
+      earned: true,
+      ...(c.colour && { colour: badgeColourHex(c.colour) }),
+    })
+  }
 
   return withTiers(out)
 }

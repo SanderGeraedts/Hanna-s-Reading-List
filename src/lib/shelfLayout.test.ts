@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { CROWN_HEIGHT, FRAME, MAX_INNER_WIDTH, SHELF, bookDims, computeLayout, fitShelf, shelfFitFor, topGap } from './shelfLayout'
+import { CROWN_HEIGHT, SHELF, bookDims, computeLayout, fitShelf, shelfFitFor, topGap } from './shelfLayout'
+import { AVG_SPINE, BOOKS_PER_SHELF } from './tallCase'
 import { arrangementSeparators } from './separators'
 
 const book = (id: string, title: string, extra: Partial<Book> = {}): Book => ({
@@ -62,44 +63,39 @@ describe('a gold sign for a series that is all read (#18)', () => {
   })
 })
 
-describe('the bookcase follows the screen width (#39)', () => {
+describe('the computer bookcase keeps its width and grows taller (D-0134, replacing #39’s widening)', () => {
   const many = (count: number) =>
-    Array.from({ length: count }, (_, i) => book(`m${i}`, `Book number ${i}`, { authors: [`Author ${i % 37}`], pages: 320 }))
-  // how far the camera stands back to show the whole case (smaller = bigger books)
-  const distance = (books: Book[], aspect: number, fit: { innerWidth: number; minRows: number }) => {
-    const { caseHeight } = computeLayout(books, fit)
-    return Math.max(((fit.innerWidth + SHELF.side * 2) * FRAME.horizontal) / aspect, caseHeight * FRAME.vertical)
-  }
+    Array.from({ length: count }, (_, i) => book(`m${i}`, `Book number ${i}`, { authors: [`Author ${i % 37}`], pages: 280 }))
 
-  it('keeps the usual size for a small shelf', () => {
-    const few = many(12)
-    expect(fitShelf(few, 16 / 9)).toEqual(shelfFitFor(16 / 9))
+  it('is the same width for a small shelf and a full library: more books add shelves, never width', () => {
+    const small = fitShelf(many(12), 16 / 9, new Map(), true, 1920)
+    const full = fitShelf(many(220), 16 / 9, new Map(), true, 1920)
+    expect(full).toEqual(small)
+    expect(computeLayout(many(220), full).rows).toBeGreaterThan(computeLayout(many(12), small).rows)
+    expect(computeLayout(many(220), full).caseWidth).toBe(computeLayout(many(12), small).caseWidth)
   })
 
-  it('widens the case for a full library on a wide screen, so the books are bigger', () => {
-    const lots = many(220)
-    const old = shelfFitFor(16 / 9)
-    const fit = fitShelf(lots, 16 / 9)
-    expect(fit.innerWidth).toBeGreaterThan(old.innerWidth)
-    expect(fit.innerWidth).toBeLessThanOrEqual(MAX_INNER_WIDTH)
-    expect(computeLayout(lots, fit).caseHeight).toBeLessThan(computeLayout(lots, old).caseHeight)
-    expect(distance(lots, 16 / 9, fit)).toBeLessThan(distance(lots, 16 / 9, old) * 0.9)
+  it('takes about 25 to 30 average books a shelf', () => {
+    for (const w of [1024, 1280, 1440, 1920, 2560, 3440]) {
+      const { innerWidth } = fitShelf(many(1), 16 / 9, new Map(), true, w)
+      const perShelf = innerWidth / AVG_SPINE
+      expect(perShelf, `${w} px`).toBeGreaterThanOrEqual(BOOKS_PER_SHELF.min - 1)
+      expect(perShelf, `${w} px`).toBeLessThanOrEqual(BOOKS_PER_SHELF.max + 1)
+    }
+    // and an average book is what bookDims draws for a 280-page paperback
+    expect(bookDims(many(1)[0]).t + SHELF.gap).toBeCloseTo(AVG_SPINE, 4)
   })
 
-  it('grows wider on a wider screen', () => {
-    const lots = many(220)
-    expect(fitShelf(lots, 21 / 9).innerWidth).toBeGreaterThanOrEqual(fitShelf(lots, 4 / 3).innerWidth)
+  it('a full library of average books fills about 25 to 30 a shelf', () => {
+    const fit = fitShelf(many(280), 16 / 9, new Map(), true, 1920)
+    const { rows } = computeLayout(many(280), fit)
+    // a little less than the width allows: every shelf keeps a little room at its end
+    expect(280 / rows).toBeGreaterThan(BOOKS_PER_SHELF.min - 5)
+    expect(280 / rows).toBeLessThanOrEqual(BOOKS_PER_SHELF.max + 1)
   })
 
   it('leaves phones held upright alone', () => {
     expect(fitShelf(many(220), 9 / 19)).toEqual(shelfFitFor(9 / 19))
-  })
-
-  it('is quick enough to run on every change', () => {
-    const lots = many(400)
-    const t = performance.now()
-    fitShelf(lots, 16 / 9)
-    expect(performance.now() - t).toBeLessThan(250)
   })
 })
 

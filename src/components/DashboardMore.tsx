@@ -24,6 +24,7 @@ import { OpenLink } from './OpenLink'
 import { BookLine } from './DashboardExtras'
 import { PeriodSelect, PeriodTabs, periodLabel, toPeriod } from './Dashboard'
 import { Cover, monthName } from './common'
+import { BingoAlbum } from './BingoAlbum'
 import type { PeriodPick, Props } from './Dashboard'
 import { useKeptDays } from './KeptDaysContext'
 
@@ -432,7 +433,6 @@ export function BingoCard({
     if (year !== thisYear) return
     for (const { bookId, card } of b.toRemember) onUpdate(bookId, (book) => rememberCard(book, card))
   }, [b.toRemember, onUpdate, year, thisYear])
-  const byId = useMemo(() => new Map(books.map((x) => [x.id, x])), [books])
   const ticked = b.squares.map((s) => s.ticked)
   const done = ticked.filter(Boolean).length
   const lines = bingoLines(ticked)
@@ -614,43 +614,8 @@ export function BingoCard({
           </button>
         </section>
       )}
-      {!compact && b.finished.length > 0 && (
-        <div className="bingo-history">
-          <h3 className="waiting-subtitle">Full cards in {year}</h3>
-          <div className="bingo-history-cards">
-            {b.finished.map((card) => (
-              <div key={card.card} className="bingo-mini" role="group" aria-label={`Card ${card.card}, full`}>
-                <p className="small-text muted">Card {card.card} ✓</p>
-                <div className="bingo">
-                  {card.squares.map((id) => {
-                    const book = card.ticks[id] ? byId.get(card.ticks[id]) : undefined
-                    const label = SQUARES[id]?.label ?? id
-                    return (
-                      <div
-                        key={id}
-                        className="bingo-square on auto"
-                        role="img"
-                        title={book ? `${label}: ${book.title}` : label}
-                        aria-label={book ? `${label}: ${book.title}` : label}
-                      >
-                        {book ? (
-                          <span className="bingo-cover" aria-hidden>
-                            <Cover book={book} small />
-                          </span>
-                        ) : (
-                          <span className="bingo-tick" aria-hidden>
-                            ✓
-                          </span>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* every full card, to flip through (Hanna, 29 Nov 2026) */}
+      {!compact && <BingoAlbum books={books} year={year} swaps={swaps} onShowBook={onShowBook} />}
       {!compact && (
         <div className="challenge-actions">
           <ShareButton spec={share} label={title} />

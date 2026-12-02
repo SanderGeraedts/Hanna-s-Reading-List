@@ -207,6 +207,168 @@ html[data-night='on'] .topbar .btn.search-clear:hover:not(:disabled) {
   background: var(--pill-hover);
 }
 
+/* ---- themes and fonts (2 Dec 2026, look.ts) ---------------------------
+   Hanna's colour themes for the pages, picked under "Colours" in the 🎨 panel and kept
+   on this device. Each one is only a set of the design tokens above, on
+   <html data-theme>: the cards, text, accents, buttons and chips follow; the wallpaper,
+   night mode (which changes only the wallpaper and the round header buttons), the 3D room
+   and the book spines (D-0027) keep their own colours. Classic is :root itself.
+   Seasonal puts one of winter / spring / summer / autumn here by the date.
+   Every block stays dark-carded with light text, so night mode reads the same with any of
+   them. look.test.ts checks every text pair in every block (WCAG AA). */
+html[data-theme='lilac'] {
+  --bg: #231a2e;
+  --surface: rgba(46, 35, 64, 0.96);
+  --surface-solid: #2e2340;
+  --surface-raised: rgba(240, 225, 255, 0.07);
+  --surface-hover: rgba(240, 225, 255, 0.13);
+  --border: rgba(220, 200, 245, 0.16);
+  --border-strong: rgba(220, 200, 245, 0.3);
+  --text: #f7f0fd;
+  --muted: #cdc0e2;
+  --accent: #c8b1ee;
+  --accent-hover: #d7c5f4;
+  --accent-soft: rgba(244, 182, 207, 0.2);
+  --accent-line: rgba(244, 182, 207, 0.65);
+  --accent-ink: #2d2038;
+}
+html[data-theme='wood'] {
+  --bg: #2b1c11;
+  --surface: rgba(58, 38, 24, 0.96);
+  --surface-solid: #3a2618;
+  --surface-raised: rgba(255, 235, 205, 0.07);
+  --surface-hover: rgba(255, 235, 205, 0.13);
+  --border: rgba(245, 220, 185, 0.16);
+  --border-strong: rgba(245, 220, 185, 0.3);
+  --text: #f9eed9;
+  --muted: #d4bc9a;
+  --accent: #e3a476;
+  --accent-hover: #ecb68d;
+  --accent-soft: rgba(227, 164, 118, 0.2);
+  --accent-line: rgba(227, 164, 118, 0.6);
+  --accent-ink: #2a1608;
+}
+html[data-theme='library'] {
+  --bg: #0f211b;
+  --surface: rgba(22, 48, 42, 0.96);
+  --surface-solid: #16302a;
+  --surface-raised: rgba(235, 225, 190, 0.07);
+  --surface-hover: rgba(235, 225, 190, 0.13);
+  --border: rgba(220, 200, 140, 0.18);
+  --border-strong: rgba(220, 200, 140, 0.32);
+  --text: #f1ead6;
+  --muted: #bcc6ad;
+  --accent: #dcb75e;
+  --accent-hover: #e8c672;
+  --accent-soft: rgba(220, 183, 94, 0.2);
+  --accent-line: rgba(220, 183, 94, 0.6);
+  --accent-ink: #1d1606;
+}
+/* Seasonal: winter (December to February) */
+html[data-theme='winter'] {
+  --bg: #141b2a;
+  --surface: rgba(30, 40, 60, 0.96);
+  --surface-solid: #1e283c;
+  --surface-raised: rgba(225, 235, 255, 0.07);
+  --surface-hover: rgba(225, 235, 255, 0.13);
+  --border: rgba(200, 215, 245, 0.16);
+  --border-strong: rgba(200, 215, 245, 0.3);
+  --text: #eef3fb;
+  --muted: #b6c3d9;
+  --accent: #a8cbf2;
+  --accent-hover: #bcd8f6;
+  --accent-soft: rgba(168, 203, 242, 0.2);
+  --accent-line: rgba(168, 203, 242, 0.6);
+  --accent-ink: #14233a;
+}
+/* Seasonal: spring (March to May) */
+html[data-theme='spring'] {
+  --bg: #1b2520;
+  --surface: rgba(34, 50, 44, 0.96);
+  --surface-solid: #22322c;
+  --surface-raised: rgba(230, 250, 238, 0.07);
+  --surface-hover: rgba(230, 250, 238, 0.13);
+  --border: rgba(200, 235, 215, 0.16);
+  --border-strong: rgba(200, 235, 215, 0.3);
+  --text: #f4f8f1;
+  --muted: #bfd0c3;
+  --accent: #f4b6cf;
+  --accent-hover: #f8c8db;
+  --accent-soft: rgba(244, 182, 207, 0.2);
+  --accent-line: rgba(244, 182, 207, 0.6);
+  --accent-ink: #3a1828;
+}
+/* Seasonal: summer (June to August) */
+html[data-theme='summer'] {
+  --bg: #2a1d1a;
+  --surface: rgba(56, 38, 33, 0.96);
+  --surface-solid: #382621;
+  --surface-raised: rgba(255, 238, 225, 0.07);
+  --surface-hover: rgba(255, 238, 225, 0.13);
+  --border: rgba(250, 220, 200, 0.16);
+  --border-strong: rgba(250, 220, 200, 0.3);
+  --text: #fff4ea;
+  --muted: #dbc0ad;
+  --accent: #f7c09c;
+  --accent-hover: #f9cfb2;
+  --accent-soft: rgba(247, 192, 156, 0.2);
+  --accent-line: rgba(247, 192, 156, 0.6);
+  --accent-ink: #3a1e0c;
+}
+/* Seasonal: autumn (September to November) */
+html[data-theme='autumn'] {
+  --bg: #29190f;
+  --surface: rgba(54, 33, 18, 0.96);
+  --surface-solid: #362112;
+  --surface-raised: rgba(255, 232, 205, 0.07);
+  --surface-hover: rgba(255, 232, 205, 0.13);
+  --border: rgba(245, 210, 170, 0.16);
+  --border-strong: rgba(245, 210, 170, 0.3);
+  --text: #fbefdd;
+  --muted: #d7b892;
+  --accent: #e3925a;
+  --accent-hover: #eba373;
+  --accent-soft: rgba(227, 146, 90, 0.2);
+  --accent-line: rgba(227, 146, 90, 0.68);
+  --accent-ink: #2a1406;
+}
+
+/* Fonts, on <html data-font>: Clean & simple is :root's Fraunces and Inter. Only the
+   chosen font's stylesheet is fetched (useRoom); the fallbacks carry it until it lands. */
+html[data-font='bookish'] {
+  --serif: 'Literata', Georgia, 'Times New Roman', serif;
+  --sans: 'Literata', Georgia, 'Times New Roman', serif;
+}
+html[data-font='round'] {
+  --serif: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sans: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+/* handwritten titles and headings only: the body stays in Inter, so longer text stays easy to read */
+html[data-font='handwritten'] {
+  --serif: 'Patrick Hand', 'Segoe Print', 'Comic Sans MS', cursive;
+}
+html[data-font='handwritten'] :is(h1, h2, h3) {
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+/* the pickers in the 🎨 panel */
+.look-swatch {
+  display: inline-flex;
+  width: 1.6rem;
+  height: 1.1rem;
+  border-radius: var(--radius-small);
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  flex: none;
+}
+.look-swatch > span {
+  flex: 1;
+}
+.look-font-choice span {
+  font-size: var(--fs-body);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -2088,6 +2250,44 @@ html[data-wallpaper='midnight'] .shelf-none {
 }
 
 /* arranging the blocks (#85) */
+/* the top of the dashboard: morning or evening line, and the challenge rings (Hanna, 29 Nov) */
+.day-strip {
+  max-width: 68rem;
+  margin: 0 auto 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.day-strip.morning {
+  border-left: 4px solid var(--pastel-butter);
+}
+.day-strip.evening {
+  border-left: 4px solid var(--pastel-lilac);
+}
+.day-strip-text {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+.day-strip-text p {
+  margin: 0;
+}
+.day-strip-hello {
+  font-weight: 600;
+}
+/* the rings sit inside the strip: no second card round them */
+.day-strip .challenge-rings {
+  padding: 0;
+  border: 0;
+  background: none;
+}
 .dashboard-bar {
   max-width: 68rem;
   margin: 0 auto 0.75rem;
@@ -2815,6 +3015,17 @@ html[data-wallpaper='midnight'] .shelf-none {
   font-size: var(--fs-large);
   line-height: 1.5;
   margin: 0.25rem 0 0.5rem;
+}
+/* tap the fact to see another (2 December 2026): looks like the text, not like a button */
+.fact-tap {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 /* all unlocked facts, with copy and share (#145) */
 .fact-actions {
@@ -4188,6 +4399,148 @@ button.alphabet-letter:focus-visible {
     animation: none;
   }
 }
+/* her own challenge's badge (Hanna, 2 Dec 2026): filled with the colour she picked */
+.medal.earned[data-own] {
+  background: var(--own-colour);
+}
+/* the badge party (Hanna, 2 Dec 2026): the medal flies in, waits, then settles towards Badges */
+.badge-party {
+  position: fixed;
+  z-index: 61;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  width: min(18rem, calc(100vw - 2rem));
+  padding: var(--space-4) var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--surface-solid);
+  border: 1px solid var(--accent-line);
+  color: var(--text);
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  animation: badge-fly-in 0.7s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.badge-party.big {
+  border-color: var(--medal-gold);
+  animation-duration: 0.9s;
+}
+.badge-party .badge-party-medal {
+  width: calc(var(--tap) * 1.6);
+  height: calc(var(--tap) * 1.6);
+  cursor: inherit;
+}
+.badge-party .badge-party-medal .medal-icon {
+  font-size: calc(var(--fs-heading) * 1.6);
+}
+.badge-party.big .badge-party-medal {
+  animation: badge-shine 1.2s ease-in-out 0.6s 2;
+}
+.badge-party-text {
+  display: grid;
+  min-width: 0;
+}
+.badge-party-text > .small-text:first-child {
+  color: var(--accent);
+  font-weight: 600;
+}
+/* settling: shrinks away towards the Badges block (its centre as --to-x/--to-y from the middle) */
+.badge-party.settle {
+  animation: none;
+  transition:
+    transform 0.7s ease-in,
+    opacity 0.7s ease-in;
+  transform: translate(calc(-50% + var(--to-x, 0px)), calc(-50% + var(--to-y, 0px))) scale(0.15);
+  opacity: 0;
+}
+@keyframes badge-fly-in {
+  0% {
+    transform: translate(-50%, -160%) scale(0.3) rotate(-25deg);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+@keyframes badge-shine {
+  50% {
+    transform: scale(1.12);
+    box-shadow: 0 0 18px var(--medal-gold);
+  }
+}
+/* where it lands: the medal in the grid glows a moment */
+.medal.just-earned {
+  animation: badge-landed 1.2s ease-out 2;
+}
+@keyframes badge-landed {
+  50% {
+    transform: scale(1.18);
+    box-shadow: 0 0 14px var(--accent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge-party,
+  .badge-party.big .badge-party-medal,
+  .medal.just-earned {
+    animation: none;
+  }
+  /* no flying: it just fades away where it is */
+  .badge-party.settle {
+    transform: translate(-50%, -50%);
+    transition: opacity 0.3s linear;
+  }
+}
+/* "Almost there": the three closest badges, with what's left */
+.almost-there {
+  margin-bottom: var(--space-3);
+}
+.almost-there h3 {
+  margin: 0 0 var(--space-1);
+  font-weight: 600;
+}
+.almost-there ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.almost-there-item {
+  display: grid;
+  grid-template-columns: auto 1fr 4.5rem;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface-sunken);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.almost-there-icon {
+  font-size: var(--fs-large);
+  line-height: 1;
+}
+.almost-there-text {
+  display: grid;
+  min-width: 0;
+}
+.almost-there-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .badge-icon {
   font-size: var(--fs-heading);
   line-height: 1;
@@ -4306,6 +4659,46 @@ button.alphabet-letter:focus-visible {
 }
 .bingo-mini .bingo-square {
   padding: 0;
+}
+
+/* the bingo album and kept alphabets (29 Nov 2026) */
+.bingo-album {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.bingo-album-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.bingo-album p {
+  margin: 0;
+}
+.bingo-album-square {
+  cursor: pointer;
+}
+.alphabet-kept {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.alphabet-kept-round p {
+  margin: 0 0 0.2rem;
+}
+.challenge-party {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+}
+.challenge-party p {
+  margin: 0;
 }
 
 /* ---- Treat yourself (T-0139) ------------------------------------------ */
@@ -5318,6 +5711,97 @@ button.alphabet-letter:focus-visible {
 .world-outline {
   stroke: var(--accent);
   stroke-width: 1.25px;
+}
+/* the world challenge on the map (Hanna, 29 Nov 2026): this year's countries glow pastel, pile pins */
+.world-year-glow path,
+.world-pins {
+  pointer-events: none;
+}
+.world-year {
+  fill: rgba(246, 184, 209, 0.28);
+  stroke: #f6b8d1;
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+.world-pin {
+  fill: #b8a6e6;
+  stroke: #fff;
+  stroke-width: 0.6;
+}
+.world-pin-dot {
+  fill: #fff;
+}
+.world-count {
+  margin: 0 0 0.2rem;
+}
+.world-trip,
+.world-next {
+  margin: 0 0 0.3rem;
+}
+.world-trip-swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  background: #f6b8d1;
+  margin-right: 0.35em;
+  vertical-align: -0.05em;
+}
+/* the month's theme and the year of months */
+.theme-now {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.theme-now .goal-ring {
+  width: 64px;
+  height: 64px;
+  flex: none;
+}
+.theme-now strong {
+  display: block;
+}
+.theme-now p {
+  margin: 0.15rem 0 0;
+}
+.month-stamps {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.4rem;
+}
+.month-stamp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.3rem 0.1rem;
+  border: 2px dashed var(--line, rgba(127, 127, 127, 0.4));
+  border-radius: 10px;
+  opacity: 0.55;
+  filter: grayscale(0.8);
+}
+.month-stamp.current {
+  opacity: 0.85;
+  border-style: solid;
+}
+.month-stamp.stamped {
+  opacity: 1;
+  filter: none;
+  border-style: solid;
+  border-color: #e8a0b4;
+  background: rgba(232, 160, 180, 0.15);
+  transform: rotate(-4deg);
+}
+.month-stamp-icon {
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+.month-stamp-name {
+  font-size: 0.75rem;
 }
 .world-top {
   list-style: none;
@@ -8641,6 +9125,31 @@ button.today-item:hover {
     transform: rotate(8deg);
   }
 }
+.shop-extras {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+/* the napping shop cat's little "z" (bookshop extras, 2 Dec) */
+.shop-zz {
+  animation: shop-zz 3.2s ease-in-out infinite;
+}
+@keyframes shop-zz {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop-zz {
+    animation: none;
+  }
+}
 .shop-dog {
   transform-origin: center bottom;
   animation: shop-breathe 5s ease-in-out infinite alternate;
@@ -9260,6 +9769,63 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
 }
 .series-tools .input::placeholder {
   color: var(--pill-muted);
+}
+/* "3 of 7" as a row of little spines (Hanna, 29 Nov) */
+.series-spines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: flex-end;
+}
+.series-spines .spine {
+  /* the series number on each spine (Hanna, 2 December) */
+  min-width: 1.45rem;
+  height: 2rem;
+  padding: 0 2px;
+  border-radius: 2px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  /* a soft halo so the number reads on the gold fill and on the dark part alike (Hanna, 2 December) */
+  text-shadow: 0 0 2px var(--surface, #1e1814), 0 0 3px var(--surface, #1e1814);
+  line-height: 1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.series-spines .spine.read {
+  color: #2b2233;
+  text-shadow: none;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.series-spines .spine.reading {
+  /* the fill follows her real progress (Hanna, 2 December) */
+  background: linear-gradient(to top, var(--accent) var(--fill, 50%), var(--surface-sunken) var(--fill, 50%));
+  color: var(--text);
+}
+.series-spines .spine.gap {
+  background: transparent;
+  border-style: dashed;
+}
+.series-next {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+/* the Completed shelf: every series she finished, under its own heading */
+.series-completed {
+  display: grid;
+  gap: var(--space-3, 1rem);
+}
+.series-completed > h2 {
+  margin: 0.5rem 0 0;
+  color: var(--header-ink);
 }
 
 /* ---- the finishing party (T-0134, D-0102) ------------------------------------------------ */
@@ -10603,6 +11169,11 @@ button.xmas-tile[aria-pressed='true'] {
 .xmas-fact p {
   margin: 0.15rem 0;
 }
+/* Shelf treasures (Hanna, 29 November 2026): the Christmas collection tiles, with the day earned */
+.treasure-day {
+  font-size: 0.72rem;
+  line-height: 1.2;
+}
 .xmas-link {
   display: block;
   margin: 0.15rem 0 0.3rem 1.8rem;
@@ -11829,25 +12400,57 @@ button.dog-tile:hover {
     display: none;
   }
 }
-/* the year's concert and its programme (Design B4, B5) */
+/* the year's concert and its programme (Design B4, B5); since 2 Dec (Hanna) instruments, no figures */
 .concert-scene {
   display: block;
   width: 100%;
   max-height: 46vh;
   border-radius: 0.75rem;
 }
-.concert-drift {
-  animation: concert-drift 4s ease-in-out infinite;
+.concert-instrument {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: concert-sway 5s ease-in-out infinite;
 }
-@keyframes concert-drift {
+@keyframes concert-sway {
+  0%,
+  100% {
+    transform: rotate(-1.2deg);
+  }
   50% {
-    transform: translateY(-0.2px);
-    opacity: 0.6;
+    transform: rotate(1.2deg);
+  }
+}
+.concert-slide.playing .concert-instrument {
+  animation-duration: 1.6s;
+}
+.concert-rise {
+  opacity: 0;
+  animation: concert-rise 3.6s ease-out infinite;
+}
+.concert-slide.playing .concert-rise {
+  animation-duration: 2s;
+}
+@keyframes concert-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-18px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .concert-drift {
+  .concert-instrument,
+  .concert-slide.playing .concert-instrument {
     animation: none;
+  }
+  .concert-rise {
+    display: none;
   }
 }
 .programme {
@@ -12417,6 +13020,28 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   justify-self: start;
   margin-top: var(--space-2);
 }
+/* the Someday shelf (D-0133): Move to my pile / Move to Someday, and the balance under the pile */
+.someday-move {
+  margin-top: var(--space-2);
+}
+.pile-balance {
+  display: grid;
+  gap: var(--space-1);
+}
+.pile-balance p {
+  margin: 0;
+}
+.pile-balance-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.pile-balance-numbers strong {
+  font-size: 1.4em;
+}
+.pile-tokens.in-red {
+  color: var(--danger, #b4415a);
+}
 .btn.up-next-toggle.active {
   background: var(--pastel-lilac);
   color: var(--pastel-ink);
@@ -12541,7 +13166,749 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   border-radius: 12px;
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
 }
+.year-poster-img.wide {
+  width: 100%;
+  max-height: none;
+  aspect-ratio: 16 / 9;
+}
+.year-poster-styles,
 .year-poster-buttons {
   display: flex;
   gap: var(--space-2);
+}
+
+/* reaction stickers (Hanna, 29 November): ten emoji, tap on/off */
+.reaction-stickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.reaction-sticker {
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.55;
+  filter: grayscale(0.6);
+  transition: transform 0.15s ease, opacity 0.15s ease, filter 0.15s ease;
+}
+.reaction-sticker:hover {
+  opacity: 0.85;
+}
+.reaction-sticker.on {
+  opacity: 1;
+  filter: none;
+  background: var(--accent-soft, rgba(200, 170, 240, 0.25));
+  border-color: var(--accent, #b79ce8);
+  transform: scale(1.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reaction-sticker {
+    transition: none;
+  }
+}
+
+/* year awards (Hanna, 29 November) */
+.award-nominate {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+.award-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+}
+.award-chips .format-chip[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.award-won {
+  margin: 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+.award-night-icon {
+  font-size: 2rem;
+  line-height: 1;
+}
+.award-list {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.award-row h4 {
+  margin: 0 0 var(--space-1);
+}
+.award-row p {
+  margin: var(--space-1) 0 0;
+}
+.award-nominees {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.award-nominee {
+  position: relative;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  flex: none;
+}
+.award-nominee.won {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.award-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  font-size: 1.1rem;
+}
+/* her own challenge's badge: picture and colour (Hanna, 2 Dec 2026) */
+.own-badge-pick {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: var(--space-2) 0;
+  border: 0;
+}
+.own-badge-pick legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+.own-badge-preview {
+  grid-row: span 2;
+  cursor: default;
+}
+.own-badge-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.own-badge-option,
+.own-badge-colour {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.own-badge-option.active,
+.own-badge-colour.active {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--surface-solid);
+}
+.medal.own-badge-mini {
+  display: inline-grid;
+  width: 1.9rem;
+  height: 1.9rem;
+  vertical-align: middle;
+  cursor: default;
+}
+.medal.own-badge-mini .medal-icon {
+  font-size: 1rem;
+}
+
+/* the pile's balance scale (Hanna, 2 December) */
+.balance-scale {
+  display: block;
+  width: 100%;
+  max-width: 220px;
+  margin: var(--space-1) auto;
+}
+.balance-scale .scale-stand,
+.balance-scale .scale-pivot {
+  fill: var(--accent);
+}
+.balance-scale .scale-beam {
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.balance-scale .scale-string {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+.balance-scale .scale-pan {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.balance-scale .scale-count {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+}
+.balance-scale line.scale-beam,
+.balance-scale g {
+  transition: transform 0.6s ease;
+}
+
+
+/* ---- the pile monster (Hanna, 2 Dec 2026) -----------------------------------
+   A cute monster made of her pile books' spines, beside the balance scale; its
+   size is her pile. Munch (shrink) after a finish, gulp (grow) on a join, sleepy
+   on days without reading, wiggle + page burp on tap, confetti when empty. */
+.pile-monster-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+.pile-monster-row > .pile-balance {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.pile-monster {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+.pile-monster p {
+  margin: 0;
+}
+.pile-monster-stage {
+  position: relative;
+  width: 160px;
+  height: 150px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.pile-monster-btn {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  min-height: 44px;
+  transition: width 0.9s cubic-bezier(0.34, 1.4, 0.64, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.pile-monster-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 1rem;
+}
+.pm-inner {
+  display: block;
+  transform-origin: 50% 100%;
+}
+.pm-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.pile-monster-line {
+  font-weight: 600;
+}
+.pm-shadow {
+  fill: rgba(60, 40, 80, 0.12);
+}
+.pm-edge,
+.pm-outline {
+  stroke: rgba(90, 70, 110, 0.35);
+  stroke-width: 1.5;
+}
+.pm-outline {
+  fill: none;
+  stroke-width: 2;
+}
+.pm-arm {
+  fill: none;
+  stroke: rgba(90, 70, 110, 0.45);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.pm-band {
+  fill: rgba(255, 255, 255, 0.55);
+}
+.pm-seam {
+  stroke: rgba(90, 70, 110, 0.18);
+  stroke-width: 0.8;
+}
+.pm-shine {
+  fill: rgba(255, 255, 255, 0.35);
+}
+.pm-eye-white {
+  fill: #fff;
+  stroke: rgba(90, 70, 110, 0.35);
+  stroke-width: 1.2;
+}
+.pm-pupil {
+  fill: #3b2f4a;
+}
+.pm-sparkle {
+  fill: #fff;
+}
+.pm-lid {
+  stroke: rgba(90, 70, 110, 0.4);
+  stroke-width: 1.2;
+}
+.pm-cheek {
+  fill: #f7a8c4;
+  opacity: 0.65;
+}
+.pm-smile {
+  fill: none;
+  stroke: #3b2f4a;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pm-smile-big {
+  fill: #e9789c;
+}
+.pm-mouth {
+  fill: #5a3550;
+}
+.pm-tongue {
+  fill: #f59ab8;
+}
+.pm-mouth-open,
+.pm-snack,
+.pm-pages {
+  opacity: 0;
+}
+.pm-page {
+  fill: #fffaf0;
+  stroke: rgba(90, 70, 110, 0.4);
+  stroke-width: 0.8;
+}
+.pm-hat {
+  fill: #ffd98a;
+  stroke: #f4a6c0;
+  stroke-width: 1.5;
+}
+.pm-zzz text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.pm-bubble {
+  position: absolute;
+  top: -0.4rem;
+  right: -1.2rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--surface-solid, #fff);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: pm-bubble 1.1s ease both;
+}
+.pm-confetti {
+  position: absolute;
+  inset: -0.5rem -1rem 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.pm-confetti span {
+  position: absolute;
+  top: -10px;
+  width: 6px;
+  height: 9px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: pm-confetti 2.2s ease-in both;
+}
+
+/* idle: a soft breathing bob; sleepy breathes slower, zzz drift up */
+.pm-body {
+  transform-origin: 70px 118px;
+  transform-box: view-box;
+  animation: pm-breathe 3.2s ease-in-out infinite;
+}
+.mood-sleepy .pm-body,
+.mood-drowsy .pm-body {
+  animation-duration: 5s;
+}
+.pm-zzz text {
+  animation: pm-zzz 3s ease-in-out infinite;
+}
+.pm-zzz text:nth-child(2) {
+  animation-delay: 0.5s;
+}
+.pm-zzz text:nth-child(3) {
+  animation-delay: 1s;
+}
+
+/* munch: the book flies into its open mouth, it chomps and squashes, then shrinks */
+.pm-munch .pm-snack {
+  animation: pm-snack 0.7s ease-in both;
+}
+.pm-munch .pm-mouth-open {
+  animation: pm-chomp 0.9s steps(1) both;
+}
+.pm-munch {
+  animation: pm-squash 0.9s ease 0.5s both;
+}
+/* gulp: a swell */
+.pm-gulp {
+  animation: pm-gulp 0.7s ease both;
+}
+.pm-gulp .pm-mouth-open {
+  animation: pm-open 0.5s steps(1) both;
+}
+/* tap: a wiggle and a burp of pages */
+.pm-tap {
+  animation: pm-wiggle 0.6s ease both;
+}
+.pm-tap .pm-mouth-open {
+  animation: pm-open 0.7s steps(1) both;
+}
+.pm-tap .pm-pages {
+  opacity: 1;
+}
+.pm-tap .pm-page {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.pm-tap .pm-page-1 {
+  animation: pm-page-1 0.9s ease-out both;
+}
+.pm-tap .pm-page-2 {
+  animation: pm-page-2 0.9s ease-out 0.05s both;
+}
+.pm-tap .pm-page-3 {
+  animation: pm-page-3 0.9s ease-out 0.1s both;
+}
+
+@keyframes pm-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.02, 0.98);
+  }
+}
+@keyframes pm-zzz {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(2px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+@keyframes pm-snack {
+  0% {
+    opacity: 1;
+    transform: translate(18px, -14px) rotate(20deg);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-36px, 10px) rotate(-10deg) scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-40px, 12px) scale(0.2);
+  }
+}
+@keyframes pm-chomp {
+  0%,
+  40%,
+  60% {
+    opacity: 1;
+  }
+  50%,
+  75%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pm-open {
+  0% {
+    opacity: 1;
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pm-squash {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  25% {
+    transform: scale(1.08, 0.9);
+  }
+  50% {
+    transform: scale(0.95, 1.06);
+  }
+  75% {
+    transform: scale(1.03, 0.97);
+  }
+}
+@keyframes pm-gulp {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.1, 1.06);
+  }
+}
+@keyframes pm-wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-7deg);
+  }
+  40% {
+    transform: rotate(6deg);
+  }
+  60% {
+    transform: rotate(-4deg);
+  }
+  80% {
+    transform: rotate(2deg);
+  }
+}
+@keyframes pm-page-1 {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-22px, -46px) rotate(-40deg);
+  }
+}
+@keyframes pm-page-2 {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(2px, -56px) rotate(15deg);
+  }
+}
+@keyframes pm-page-3 {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(26px, -42px) rotate(50deg);
+  }
+}
+@keyframes pm-bubble {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.8);
+  }
+  20%,
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pm-confetti {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(150px) rotate(540deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pile-monster-btn {
+    transition: none;
+  }
+  .pm-inner,
+  .pm-body,
+  .pm-zzz text,
+  .pm-bubble,
+  .pm-inner * {
+    animation: none !important;
+  }
+  .pm-pages,
+  .pm-snack,
+  .pm-confetti {
+    display: none;
+  }
+}
+
+/* ---- the 🎻 Orchestra tab (Hanna, 2 Dec 2026) ------------------------------ */
+.orchestra-page {
+  max-width: 72rem;
+  margin: 0 auto;
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.orchestra-play {
+  min-height: var(--tap, 44px);
+}
+.orchestra-stage {
+  position: relative;
+  width: 100%;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  /* the concert's night sky, round the drawing when it is letterboxed */
+  background: #3b3566;
+}
+/* the names stand under the instruments here; the year story keeps its lines */
+.orchestra-stage .story-label {
+  display: none;
+}
+.orchestra-stage .orchestra-canvas,
+.orchestra-flat,
+.orchestra-flat svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.orchestra-news {
+  color: #6f5a99;
+  font-weight: 600;
+}
+.orchestra-cards {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .orchestra-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.orchestra-cards > .dash-card,
+.orchestra-concert {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  align-content: start;
+}
+.orchestra-who {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+.orchestra-who li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+.orchestra-dot {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.2rem;
+  border-radius: 50%;
+  border: 1px solid rgb(0 0 0 / 0.15);
+}
+.orchestra-next {
+  margin-top: var(--space-3);
+}
+.orchestra-month-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.orchestra-month {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: center;
+}
+.orchestra-month td {
+  position: relative;
+  height: 2.4rem;
+  font-size: var(--fs-small);
+  border-radius: 0.4rem;
+}
+.orchestra-month td.practised {
+  background: #efe7fb;
+  color: #3a3350;
+}
+.orchestra-month td.today {
+  outline: 2px solid #b9a3d8;
+  outline-offset: -2px;
+}
+.orchestra-month td.future {
+  opacity: 0.45;
+}
+.orchestra-month-note {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+.orchestra-concert-body {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 900px) {
+  .orchestra-concert-body {
+    grid-template-columns: 3fr 2fr;
+    align-items: start;
+  }
+}
+.orchestra-concert .programme-card {
+  max-height: none;
+  overflow: visible;
+}
+.orchestra-earlier h3 {
+  margin: var(--space-3) 0 var(--space-1);
+}
+@media (max-width: 860px) {
+  .orchestra-page {
+    padding-bottom: 5rem;
+  }
+}
+
+/* the Format filter: tick several formats at once (Hanna, 2 December) */
+.shelf-formats .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.shelf-formats .format-chip[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }

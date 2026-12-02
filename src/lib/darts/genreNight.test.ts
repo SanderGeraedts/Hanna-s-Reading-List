@@ -6,7 +6,7 @@ import { dartsPagesByDay } from './pages'
 /** The genre of the night (Hanna, 29 November): from her want-to-read pile, ×1.25 in darts. */
 
 const book = (id: string, over: Partial<Book> = {}): Book =>
-  ({ id, title: `Book ${id}`, authors: ['A'], status: 'want', addedAt: Date.parse('2026-01-01T12:00:00Z'), color: '#888888', ...over }) as Book
+  ({ id, title: `Book ${id}`, authors: ['A'], status: 'want', addedAt: Date.parse('2026-01-01T12:00:00Z'), pileFrom: '2026-12-01', color: '#888888', ...over }) as Book
 
 const none = new Set<string>()
 

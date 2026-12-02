@@ -32,31 +32,44 @@ describe('more goals (Hanna, 29 November)', () => {
   })
   it('the pile goal counts how much smaller the pile is than on 1 January', () => {
     const books = [
-      book('w1', { status: 'want' }),
+      book('w1', { status: 'want', pileFrom: '2026-12-01' }),
       book('w2', { status: 'read', started: ['2026-03-01'], finished: ['2026-03-09'] }),
       book('w3', { status: 'reading', started: ['2026-05-01'] }),
-      book('new', { status: 'want', addedAt: day('2026-06-01') }),
+      book('new', { status: 'want', addedAt: day('2026-06-01'), pileFrom: '2026-12-01' }),
       book('wish', { status: 'want', wish: true } as Partial<Book>),
     ]
     expect(pileProgress(books, 2026, '2026-12-01')).toMatchObject({ start: 3, now: 2, shrunk: 1 })
+  })
+
+  it('the big move to Someday (D-0133) is no shrinking: the pile goal starts on the new pile', () => {
+    const books = [
+      // on Someday by the rule: not on the pile at the start, nor now
+      book('s1', { status: 'want' }),
+      book('s2', { status: 'want' }),
+      // in Up next at the big move: on the pile, then finished
+      book('u', { status: 'read', upNext: 1, started: ['2026-12-05'], finished: ['2026-12-09'] }),
+      // in Up next, still waiting
+      book('u2', { status: 'want', upNext: 2 }),
+    ]
+    expect(pileProgress(books, 2026, '2026-12-10')).toMatchObject({ start: 2, now: 1, shrunk: 1 })
   })
 })
 
 describe('personal records', () => {
   const books = [
-    book('a', { started: ['2026-03-01'], finished: ['2026-03-01'], readingLog: { '2026-03-01': 1 } }),
-    book('b', { pages: 800, started: ['2026-04-01'], finished: ['2026-04-20'], readingLog: { '2026-04-02': 0.25 } }),
+    book('a', { started: ['2027-03-01'], finished: ['2027-03-01'], readingLog: { '2027-03-01': 1 } }),
+    book('b', { pages: 800, started: ['2027-04-01'], finished: ['2027-04-20'], readingLog: { '2027-04-02': 0.25 } }),
   ]
   it('finds the best day, month, fastest and longest book', () => {
-    const r = personalRecords(books, new Date('2026-12-01T12:00:00'))
-    expect(r.pagesDay).toEqual({ day: '2026-03-01', pages: 300 })
+    const r = personalRecords(books, new Date('2027-12-01T12:00:00'))
+    expect(r.pagesDay).toEqual({ day: '2027-03-01', pages: 300 })
     expect(r.fastest).toMatchObject({ days: 1 })
     expect(r.fastest!.book.id).toBe('a')
     expect(r.longest!.book.id).toBe('b')
-    expect(r.booksMonth).toEqual({ month: '2026-03', books: 1 })
+    expect(r.booksMonth).toEqual({ month: '2027-03', books: 1 })
   })
   it('says nothing new the first time, then names what went up', () => {
-    const r = personalRecords(books, new Date('2026-12-01T12:00:00'))
+    const r = personalRecords(books, new Date('2027-12-01T12:00:00'))
     expect(newRecords(r, null)).toEqual([])
     expect(newRecords(r, marksOf(r))).toEqual([])
     expect(newRecords(r, { ...marksOf(r), pagesDay: 100 })).toEqual(['300 pages in one day!'])

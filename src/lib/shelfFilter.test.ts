@@ -7,6 +7,7 @@ import {
   applyView,
   clearFilters,
   cleanFilters,
+  digitalView,
   filterOptions,
   inBookcase,
   isFiltered,
@@ -22,16 +23,16 @@ const book = (over: Partial<Book> = {}): Book => ({
   authors: ['A. Author'],
   color: '#334455',
   status: 'want',
-  addedAt: 1,
+  addedAt: 1, pileFrom: '2026-12-01',
   ...over,
 })
 
 const filters = (over: Partial<(typeof START_VIEW)['filters']> = {}) => ({ ...START_VIEW.filters, ...over })
 
 describe('the bookcases (D-0046 §2, D-0074)', () => {
-  it('is All, Read, To read, Digital, Wishlist, in that order, with her words', () => {
-    expect(BOOKCASES.map((b) => b.id)).toEqual(['all', 'read', 'want', 'digital', 'wish'])
-    expect(BOOKCASES.map((b) => b.label)).toEqual(['All', 'Read', 'To read', 'Digital', 'Wishlist'])
+  it('is All, Read, To read, Someday, Digital, Wishlist, in that order, with her words', () => {
+    expect(BOOKCASES.map((b) => b.id)).toEqual(['all', 'read', 'want', 'someday', 'digital', 'wish'])
+    expect(BOOKCASES.map((b) => b.label)).toEqual(['All', 'Read', 'To read', 'Someday', 'Digital', 'Wishlist'])
   })
 
   it('puts a finished book in All and Read, and a want-to-read book in All and To read', () => {
@@ -225,7 +226,7 @@ describe('the Wishlist bookcase', () => {
   const owned = book({ id: 'o', status: 'read', formats: ['ebook'] })
 
   it('is the last bookcase on the switch', () => {
-    expect(BOOKCASES.map((b) => b.id)).toEqual(['all', 'read', 'want', 'digital', 'wish'])
+    expect(BOOKCASES.map((b) => b.id)).toEqual(['all', 'read', 'want', 'someday', 'digital', 'wish'])
     expect(BOOKCASES.at(-1)!.label).toBe('Wishlist')
   })
 
@@ -255,5 +256,45 @@ describe('the Wishlist bookcase', () => {
     const list = [wish, cheap]
     const view = { bookcase: 'wish' as const, filters: filters({ genre: 'Fantasy' }) }
     expect(applyView(list, view).map((b) => b.id)).toEqual(['c'])
+  })
+})
+
+describe('the format filter and the digital look (Hanna, 2 Dec)', () => {
+  const shelf = [
+    book({ id: 'p', formats: ['paperback'] }),
+    book({ id: 'e', formats: ['ebook'] }),
+    book({ id: 'a', formats: ['audiobook'] }),
+    book({ id: 's', formats: ['paperback', 'storytel'] }),
+  ]
+  it('offers the formats on the shelf, with counts, and narrows to one', () => {
+    const o = filterOptions(shelf)
+    expect(o.format.map((f) => f.label)).toEqual(['Any format', 'Paperback (2)', 'E-book (1)', 'Audiobook (1)', 'Storytel 🎧 listen (1)'])
+    expect(applyView(shelf, { bookcase: 'all', filters: filters({ format: 'storytel' }) }).map((b) => b.id)).toEqual(['s'])
+    expect(viewSummary({ bookcase: 'all', filters: filters({ format: 'ebook' }) }, o)).toEqual(['E-book'])
+    expect(filterOptions([book({ formats: ['paperback'] })]).format).toEqual([])
+  })
+  it('is in the digital look on the Digital bookcase and with a digital-only format filter', () => {
+    expect(digitalView({ bookcase: 'digital', filters: filters() })).toBe(true)
+    for (const format of ['ebook', 'audiobook', 'storytel', 'storytel-read'] as const) {
+      expect(digitalView({ bookcase: 'all', filters: filters({ format }) })).toBe(true)
+      expect(digitalView({ bookcase: 'wish', filters: filters({ format }) })).toBe(true)
+    }
+  })
+  it('is in the book look everywhere else', () => {
+    for (const bookcase of ['all', 'read', 'want', 'wish'] as const) expect(digitalView({ bookcase, filters: filters() })).toBe(false)
+    expect(digitalView({ bookcase: 'all', filters: filters({ format: 'paperback' }) })).toBe(false)
+    expect(digitalView({ bookcase: 'read', filters: filters({ genre: 'Fantasy' }) })).toBe(false)
+  })
+})
+
+describe('the Format filter, several at once (Hanna, 2 December)', () => {
+  it('toggles formats in and out, and turns the digital look on only when every chosen one is digital', async () => {
+    const { toggleFormat, formatList, digitalView } = await import('./shelfFilter')
+    let f = toggleFormat(null, 'ebook')
+    f = toggleFormat(f, 'storytel')
+    expect(formatList(f)).toEqual(['ebook', 'storytel'])
+    expect(digitalView({ bookcase: 'all', filters: { format: f } } as never)).toBe(true)
+    expect(digitalView({ bookcase: 'all', filters: { format: toggleFormat(f, 'paperback') } } as never)).toBe(false)
+    expect(toggleFormat(toggleFormat(f, 'ebook'), 'storytel')).toBeNull()
   })
 })

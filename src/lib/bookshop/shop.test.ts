@@ -3,6 +3,8 @@ import type { Book } from '../library'
 import type { ChoiceEvent } from '../creatures/choices'
 import { addDays } from '../creatures/days'
 import { BASE_CUSTOMERS, BASE_PRICE, FINISH_COPIES, SHOP_START, UPGRADES } from './numbers'
+import { EVENT_CUSTOMERS } from './numbers'
+import { shopEventOn } from './extras'
 import { deriveBookshop, tradeSince } from './shop'
 import { buyUpgradeEvent } from './upgrades'
 import { awaySentence } from './words'
@@ -36,6 +38,10 @@ const fresh = (title: string, pages = 60, on = 0) =>
   book({ title, status: 'read', pages, finished: [day(on)], readingLog: { [day(on)]: 1 } })
 
 const shopAt = (books: Book[], n: number, log: ChoiceEvent[] = []) => deriveBookshop(books, log, midnight(n))
+
+/** The extra customers the shop events between day `from` and day `to` (not included) drew. */
+const eventExtra = (from: number, to: number) =>
+  Array.from({ length: to - from }, (_, i) => day(from + i)).filter((d) => shopEventOn(d)).length * Math.floor(BASE_CUSTOMERS * (EVENT_CUSTOMERS - 1))
 
 describe('the shop opens', () => {
   it('has not opened before its first day', () => {
@@ -72,7 +78,8 @@ describe('it trades while she is away', () => {
   it('caps nothing: a month away is a month of trade, as far as the stock lasted', () => {
     const books = [fresh('Babel', 4000)] // 6000 minutes = 1000 copies + 20
     const month = shopAt(books, 30)
-    expect(month.sold).toBe(BASE_CUSTOMERS * 30)
+    // one shop event day in the month (Christmas story evening, 19 December) draws half again
+    expect(month.sold).toBe(BASE_CUSTOMERS * 30 + eventExtra(0, 30))
   })
 
   it('never asks her to collect anything: opening the app changes nothing', () => {
@@ -146,7 +153,7 @@ describe('what sold while she was away', () => {
     const shop = shopAt([fresh('Babel', 4000)], 60)
     const away = tradeSince(shop, day(1))
     expect(away.capped).toBe(true)
-    expect(shop.earned).toBe(BASE_CUSTOMERS * 60 * BASE_PRICE)
+    expect(shop.earned).toBe((BASE_CUSTOMERS * 60 + eventExtra(0, 60)) * BASE_PRICE)
   })
 })
 

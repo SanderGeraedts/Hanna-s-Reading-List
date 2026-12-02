@@ -15,6 +15,9 @@ export function suitcaseSpot(caseWidth: number, front: number): { x: number; z: 
   const side = caseWidth / 2
   // midway between the toys' right end (about 0.76 from the case's left side) and the season's
   // piece's left end (about 0.3 from its right side), never past either
+  // the tall computer case (D-0134) is narrow: no room for it lying lengthways between them, so it
+  // stands further forward, right of the toys and in front of the season's piece (still in the view's floor reach)
+  if (side - 0.45 < -side + 0.9) return { x: -side + 0.905, z: front + 0.488, turn: 0 }
   const x = Math.min(side - 0.45, Math.max(-side + 0.9, 0.23))
   return { x, z: front + 0.05, turn: 0 }
 }

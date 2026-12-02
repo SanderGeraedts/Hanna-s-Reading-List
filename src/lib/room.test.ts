@@ -1,7 +1,48 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_ROOM, NIGHT_MODES, cleanRoom, decorLabel, drawnDecor, isNightNow, moveDecor, shownDecor, toggleDecor } from './room'
+import { DECOR_VERSION, DEFAULT_ROOM, NIGHT_MODES, cleanRoom, decorLabel, drawnDecor, isNightNow, moveDecor, shownDecor, toggleDecor } from './room'
 import { computeLayout } from './shelfLayout'
 import type { Book } from './library'
+
+/** the room with every free decoration switched on, as it was before D-0133 */
+const ALL_ON = { ...DEFAULT_ROOM, decor: DEFAULT_ROOM.decor.map((d) => ({ ...d, on: true })) }
+
+describe('only the koala on the shelves by default (Hanna, 2 December 2026, D-0133)', () => {
+  it('a fresh device shows the koala and nothing else of the free decorations; the rest are listed, off', () => {
+    expect(shownDecor(DEFAULT_ROOM)).toEqual(['koala'])
+    expect(DEFAULT_ROOM.decor.map((d) => d.kind)).toEqual(['koala', 'cat', 'mug', 'ivy', 'candle', 'succulent', 'frame', 'vase'])
+    expect(shownDecor(cleanRoom(null))).toEqual(['koala'])
+  })
+
+  it('a device that saved its decorations before switches them off once, keeping the koala and her order', () => {
+    const saved = { decor: [{ kind: 'cat', on: true }, { kind: 'koala', on: true }, { kind: 'ivy', on: true }, { kind: 'vase', on: false }] }
+    const r = cleanRoom(JSON.parse(JSON.stringify(saved)))
+    expect(r.decor.slice(0, 4)).toEqual([
+      { kind: 'cat', on: false },
+      { kind: 'koala', on: true },
+      { kind: 'ivy', on: false },
+      { kind: 'vase', on: false },
+    ])
+    expect(r.decorVersion).toBe(DECOR_VERSION)
+  })
+
+  it('a koala she had switched off stays off', () => {
+    expect(shownDecor(cleanRoom({ decor: [{ kind: 'koala', on: false }] }))).toEqual([])
+  })
+
+  it('what she switches back on afterwards stays on', () => {
+    const once = cleanRoom({ decor: [{ kind: 'cat', on: true }] })
+    const cat = toggleDecor(once, 'cat')
+    const again = cleanRoom(JSON.parse(JSON.stringify(cat)))
+    expect(shownDecor(again)).toEqual(['cat', 'koala'])
+  })
+
+  it('bought decorations keep what she chose, and a new purchase still joins at the top, on', () => {
+    const saved = { decor: [{ kind: 'dragon-plush', on: true }, { kind: 'snow-globe', on: false }, { kind: 'cat', on: true }] }
+    const r = cleanRoom(saved, ['dragon-plush', 'snow-globe', 'pennant'])
+    expect(shownDecor(r)).toEqual(['pennant', 'dragon-plush', 'koala'])
+    expect(r.decor.find((d) => d.kind === 'snow-globe')?.on).toBe(false)
+  })
+})
 
 describe('make the room yours', () => {
   it('starts as the room was: walnut, lavender, every decoration in the usual order', () => {
@@ -38,16 +79,16 @@ describe('make the room yours', () => {
   })
 
   it('switches decorations off and moves them up or down', () => {
-    let r = toggleDecor(DEFAULT_ROOM, 'koala')
+    let r = toggleDecor(ALL_ON, 'koala')
     expect(shownDecor(r)[0]).toBe('cat')
-    r = moveDecor(DEFAULT_ROOM, 'mug', -1)
+    r = moveDecor(ALL_ON, 'mug', -1)
     expect(shownDecor(r).slice(0, 3)).toEqual(['koala', 'mug', 'cat'])
     expect(moveDecor(DEFAULT_ROOM, 'koala', -1)).toBe(DEFAULT_ROOM)
   })
 
   it('puts the chosen decorations on the shelves in her order, and none when all are off', () => {
     const books: Book[] = Array.from({ length: 200 }, (_, i) => ({ id: `b${i}`, title: `B ${i}`, authors: [], color: '#888888', status: 'want', addedAt: 0 }))
-    const order = shownDecor(moveDecor(toggleDecor(DEFAULT_ROOM, 'koala'), 'ivy', -1))
+    const order = shownDecor(moveDecor(toggleDecor(ALL_ON, 'koala'), 'ivy', -1))
     const { decor } = computeLayout(books, {}, new Map(), order)
     expect(decor.slice(0, 3).map((d) => d.kind)).toEqual(order.slice(0, 3))
     expect(decor.some((d) => d.kind === 'koala')).toBe(false)
@@ -147,15 +188,24 @@ describe('room: the cosy book room (T-0144, D-0111 §1)', () => {
 
 describe('room: one mug (T-0144 review)', () => {
   it('the old Mug of tea is not drawn while Mug is on, and comes back when Mug is off; her choice is kept', () => {
-    expect(drawnDecor(DEFAULT_ROOM)).not.toContain('mug')
-    expect(shownDecor(DEFAULT_ROOM)).toContain('mug')
-    expect(drawnDecor({ ...DEFAULT_ROOM, mug: false })).toContain('mug')
-    expect(DEFAULT_ROOM.decor.find((d) => d.kind === 'mug')?.on).toBe(true)
+    expect(drawnDecor(ALL_ON)).not.toContain('mug')
+    expect(shownDecor(ALL_ON)).toContain('mug')
+    expect(drawnDecor({ ...ALL_ON, mug: false })).toContain('mug')
+    // off by default since D-0133
+    expect(DEFAULT_ROOM.decor.find((d) => d.kind === 'mug')?.on).toBe(false)
   })
 
   it('its line in Decorations says so', () => {
     expect(decorLabel(DEFAULT_ROOM, 'mug')).toBe('Mug of tea (hidden while Mug is on)')
     expect(decorLabel({ ...DEFAULT_ROOM, mug: false }, 'mug')).toBe('Mug of tea')
     expect(decorLabel(DEFAULT_ROOM, 'koala')).toBe('Koala')
+  })
+})
+
+describe('the ladder switch (Hanna, 2 December)', () => {
+  it('is on by default and can be switched off, the ladder and its tray together', async () => {
+    const { DEFAULT_ROOM, cleanRoom } = await import('./room')
+    expect(DEFAULT_ROOM.ladder).toBe(true)
+    expect(cleanRoom({ ...DEFAULT_ROOM, ladder: false }).ladder).toBe(false)
   })
 })

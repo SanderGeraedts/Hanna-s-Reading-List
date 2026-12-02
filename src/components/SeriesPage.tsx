@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import type { Book } from '#/lib/library'
-import { SORT_LABELS, allSeries, isRead, sortSeries } from '#/lib/seriesPage'
-import type { SeriesSort } from '#/lib/seriesPage'
+import { SORT_LABELS, allSeries, isRead, seriesNext, sortSeries, splitCompleted } from '#/lib/seriesPage'
+import type { SeriesNext, SeriesRow, SeriesSort } from '#/lib/seriesPage'
+import { readNextChoices } from '#/lib/readNext'
+import { isUpNext } from '#/lib/upNext'
 import { Cover } from './common'
 
 /**
@@ -22,7 +24,16 @@ function readSort(): SeriesSort {
   }
 }
 
-export function SeriesPage({ books, onShowBook }: { books: Book[]; onShowBook: (id: string) => void }) {
+export function SeriesPage({
+  books,
+  onShowBook,
+  onAddUpNext,
+}: {
+  books: Book[]
+  onShowBook: (id: string) => void
+  /** Put on Up next (upNext.ts): the series books before it come along */
+  onAddUpNext?: (book: Book) => void
+}) {
   const [sort, setSort] = useState<SeriesSort>(readSort)
   const [query, setQuery] = useState('')
   const all = useMemo(() => allSeries(books), [books])
@@ -31,6 +42,10 @@ export function SeriesPage({ books, onShowBook }: { books: Book[]; onShowBook: (
     () => sortSeries(q ? all.filter((r) => r.name.toLowerCase().includes(q) || r.author.toLowerCase().includes(q)) : all, sort),
     [all, sort, q],
   )
+  // the next book up follows the read-next rules (readNext.ts): never book 3 before book 2
+  const choiceIds = useMemo(() => new Set(readNextChoices(books).map((b) => b.id)), [books])
+  const { open, completed } = splitCompleted(rows)
+  const card = (r: SeriesRow) => <SeriesCard key={r.key} row={r} choiceIds={choiceIds} onShowBook={onShowBook} onAddUpNext={onAddUpNext} />
   const pick = (next: SeriesSort) => {
     setSort(next)
     try {
@@ -64,37 +79,98 @@ export function SeriesPage({ books, onShowBook }: { books: Book[]; onShowBook: (
         ) : rows.length === 0 ? (
           <p className="muted">No series matches “{query}”.</p>
         ) : (
-          <ul className="series-rows-page">
-            {rows.map((r) => (
-              <li key={r.key} className="dash-card series-page-row">
-                <div className="series-row-head">
-                  <h2>
-                    {r.read === r.total && <span aria-label="finished">★ </span>}
-                    {r.name}
-                  </h2>
-                  <span className="muted small-text">
-                    {r.author && `${r.author} · `}
-                    {r.read} of {r.total} read
-                  </span>
-                </div>
-                <ol className="series-covers">
-                  {r.slots.map((s, i) =>
-                    s.book ? (
-                      <SeriesCover key={s.book.id} book={s.book} index={s.index} onShowBook={onShowBook} />
-                    ) : (
-                      <li key={`gap-${i}`} className="series-gap" aria-label={`Number ${s.index}: not on your shelf`}>
-                        <span>#{s.index}</span>
-                        <span className="small-text">not on your shelf</span>
-                      </li>
-                    ),
-                  )}
-                </ol>
-              </li>
-            ))}
-          </ul>
+          <>
+            {open.length > 0 && <ul className="series-rows-page">{open.map(card)}</ul>}
+            {/* a whole series finished moves to its own shelf (Hanna, 29 Nov) */}
+            {completed.length > 0 && (
+              <section className="series-completed" aria-label="Completed series">
+                <h2>★ Completed</h2>
+                <ul className="series-rows-page">{completed.map(card)}</ul>
+              </section>
+            )}
+          </>
         )}
       </div>
     </div>
+  )
+}
+
+function SeriesCard({
+  row: r,
+  choiceIds,
+  onShowBook,
+  onAddUpNext,
+}: {
+  row: SeriesRow
+  choiceIds: ReadonlySet<string>
+  onShowBook: (id: string) => void
+  onAddUpNext?: (book: Book) => void
+}) {
+  const next = seriesNext(r, choiceIds)
+  return (
+    <li className={next.kind === 'done' ? 'dash-card series-page-row done' : 'dash-card series-page-row'}>
+      <div className="series-row-head">
+        <h2>
+          {next.kind === 'done' && <span aria-label="finished">★ </span>}
+          {r.name}
+        </h2>
+        <span className="muted small-text">
+          {r.author && `${r.author} · `}
+          {r.read} of {r.total} read
+        </span>
+      </div>
+      {/* "3 of 7" as a row of little spines: read ones filled, the one she reads half, gaps dashed */}
+      <div className="series-spines" role="img" aria-label={`${r.read} of ${r.total} read`}>
+        {r.slots.map((s, i) => (
+          <span
+            key={s.book?.id ?? `gap-${i}`}
+            className={!s.book ? 'spine gap' : isRead(s.book) ? 'spine read' : s.book.status === 'reading' ? 'spine reading' : 'spine'}
+            {...(s.book?.status === 'reading' && !isRead(s.book) && { style: { '--fill': `${Math.round((s.book.progress ?? 0) * 100)}%` } as React.CSSProperties })}
+          >
+            {s.index}
+          </span>
+        ))}
+      </div>
+      <ol className="series-covers">
+        {r.slots.map((s, i) =>
+          s.book ? (
+            <SeriesCover key={s.book.id} book={s.book} index={s.index} onShowBook={onShowBook} />
+          ) : (
+            <li key={`gap-${i}`} className="series-gap" aria-label={`Number ${s.index}: not on your shelf`}>
+              <span>#{s.index}</span>
+              <span className="small-text">not on your shelf</span>
+            </li>
+          ),
+        )}
+      </ol>
+      <NextUp next={next} onShowBook={onShowBook} onAddUpNext={onAddUpNext} />
+    </li>
+  )
+}
+
+/** The next book up in an unfinished series, with a button to put it on Up next. */
+function NextUp({ next, onShowBook, onAddUpNext }: { next: SeriesNext; onShowBook: (id: string) => void; onAddUpNext?: (book: Book) => void }) {
+  if (next.kind === 'done') return null
+  if (next.kind === 'missing')
+    return <p className="series-next muted small-text">Next up: {next.index !== undefined ? `#${next.index}, ` : ''}not on your shelf yet</p>
+  const book = next.book
+  const title = (
+    <button type="button" className="link-btn small-text" onClick={() => onShowBook(book.id)}>
+      {book.title}
+    </button>
+  )
+  if (next.kind === 'reading') return <p className="series-next small-text">Reading now: {title}</p>
+  return (
+    <p className="series-next small-text">
+      <span>Next up: {title}</span>
+      {isUpNext(book) ? (
+        <span className="muted">On Up next ✓</span>
+      ) : next.canPile && onAddUpNext ? (
+        <button type="button" className="btn small primary" onClick={() => onAddUpNext(book)}>
+          Put on Up next
+        </button>
+      ) : null}
+    </p>
   )
 }
 

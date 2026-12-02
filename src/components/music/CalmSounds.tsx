@@ -103,7 +103,7 @@ async function moodSource(ctx: Ctx, mood: Mood): Promise<AudioNode | null> {
   }
 }
 
-export function useCalmSounds({ on, mix, volume }: { on: boolean; mix: SoundMix; volume: number }) {
+export function useCalmSounds({ on, mix, volume, mood }: { on: boolean; mix: SoundMix; volume: number; mood?: Mood }) {
   const engine = useRef<Engine | null>(null)
   const level = volume * 0.6
 
@@ -183,7 +183,7 @@ export function useCalmSounds({ on, mix, volume }: { on: boolean; mix: SoundMix;
         e.mood = null
       }
       if (mix !== 'woodwinds')
-        void moodSource(e.ctx, moodOf()).then((node) => {
+        void moodSource(e.ctx, mood ?? moodOf()).then((node) => {
           if (gone || engine.current !== e || !node) return node?.disconnect()
           node.connect(e.moodGain)
           e.mood = node
@@ -202,7 +202,7 @@ export function useCalmSounds({ on, mix, volume }: { on: boolean; mix: SoundMix;
         e.mood = null
       }
     }
-  }, [on, mix])
+  }, [on, mix, mood])
 
   // a hidden tab or a locked phone: fade out; back: fade in
   useEffect(() => {
@@ -221,8 +221,11 @@ export function useCalmSounds({ on, mix, volume }: { on: boolean; mix: SoundMix;
   }, [on, level])
 }
 
-/** Mounted once on the shelf page: plays nothing until her switch is on. */
-export function CalmSounds({ on, mix, volume }: { on: boolean; mix: SoundMix; volume: number }) {
-  useCalmSounds({ on, mix, volume })
+/**
+ * Mounted once on the shelf page: plays nothing until her switch is on. `mood` sets the mood loop
+ * instead of the room's (the garden's own sounds, Garden part 2); left out: the room's.
+ */
+export function CalmSounds({ on, mix, volume, mood }: { on: boolean; mix: SoundMix; volume: number; mood?: Mood }) {
+  useCalmSounds({ on, mix, volume, mood })
   return null
 }

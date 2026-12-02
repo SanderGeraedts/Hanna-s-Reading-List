@@ -52,7 +52,7 @@ function setup(initial: Book[] = [BABEL]) {
             book={open}
             onBought={() => {
               state.bought++
-              update(open.id, boughtPatch(Date.parse('2026-11-23T10:00:00Z')))
+              update(open.id, boughtPatch(Date.parse('2026-12-05T10:00:00Z')))
               setBought(open.id)
             }}
             onRemove={() =>
@@ -89,7 +89,7 @@ describe('"I bought it ›" moves a wish to the shelf (T-0072, D-0053, D-0074 §
     fireEvent.click(buy())
     const book = state.library[0]
     expect(book.wish).toBeUndefined()
-    expect(book.addedAt).toBe(Date.parse('2026-11-23T10:00:00Z'))
+    expect(book.addedAt).toBe(Date.parse('2026-12-05T10:00:00Z'))
     expect(book.price).toBe(22.49)
     // the follow-up, with the formats still to pick
     expect(screen.getByRole('status').textContent).toBe('Added “Babel”.')
@@ -105,7 +105,7 @@ describe('"I bought it ›" moves a wish to the shelf (T-0072, D-0053, D-0074 §
     fireEvent.click(buy())
     expect(wishBooks(state.library)).toEqual([])
     expect(shelfBooks(state.library).map((b) => b.id)).toEqual(['w1'])
-    const pile = wantPile(shelfBooks(state.library), new Date('2026-11-23T12:00:00Z'))
+    const pile = wantPile(shelfBooks(state.library), new Date('2026-12-05T12:00:00Z'))
     expect(pile.books).toBe(1)
     expect(pile.pages).toBe(560)
     // the wish row has gone with the wish

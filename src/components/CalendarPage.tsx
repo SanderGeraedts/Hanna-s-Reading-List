@@ -19,7 +19,9 @@ import { puzzleDayLine, readLog } from '#/lib/darts/puzzleStats'
 import { AddBookForDay, ChangeButton, DayChangeEditor } from './DayEditor'
 import { useOwnChallenges } from './OwnChallenges'
 import { dartsDays as dartsDaysOf } from '#/lib/darts/store'
-import { monthMarks } from '#/lib/celebrations'
+import { calendarMarks, dayCelebrations, marksKey } from '#/lib/calendarCelebrations'
+import type { DayCelebration } from '#/lib/calendarCelebrations'
+import { christmasDays } from '#/lib/christmas'
 import { useCelebrationSettings } from './useCelebrations'
 import { decodeWindows, tournamentOf } from '#/lib/darts/tournaments'
 import type { Window } from '#/lib/darts/tournaments'
@@ -175,7 +177,10 @@ function MonthView({
   const practice = usePractice().days
   // the celebration days (Hanna, 29 November 2026): a small mark on the day, no calendar of their own
   const celebrationSettings = useCelebrationSettings()
-  const marks = useMemo(() => monthMarks(year, month, celebrationSettings), [year, month, celebrationSettings])
+  // and Christmas Day (Hanna, 2 December 2026), with a key of this month's icons under the calendar
+  const marks = useMemo(() => calendarMarks(year, month, celebrationSettings), [year, month, celebrationSettings])
+  const partyKey = useMemo(() => marksKey(marks), [marks])
+  const readingDays = useMemo(() => christmasDays(books, kept), [books, kept])
   const summary = useMemo(() => monthSummary(books, year, month, kept), [books, year, month, kept])
   const weeks = monthWeeks(year, month)
   const name = monthName(month)
@@ -330,8 +335,19 @@ function MonthView({
             )}
           </p>
         )}
+        {partyKey.length > 0 && (
+          <p className="small-text calendar-legend calendar-celebration-key" aria-label="Celebration days this month">
+            {partyKey.map((c, i) => (
+              <span key={c.name}>
+                {i > 0 && ' · '}
+                <span aria-hidden>{c.emoji}</span> {c.name}
+              </span>
+            ))}
+          </p>
+        )}
         </div>
         <CalendarDayAside
+          celebrations={picked === null ? [] : dayCelebrations(dayKey(picked), celebrationSettings, readingDays, today)}
           books={books}
           picked={picked}
           name={name}
@@ -358,10 +374,13 @@ function CalendarDayAside({
   pickedReleases,
   sleep,
   practised = false,
+  celebrations = [],
   onShowBook,
   onUpdate,
   isFuture,
 }: {
+  /** the celebration days on the picked day, with their keepsake line (Hanna, 2 December 2026) */
+  celebrations?: DayCelebration[]
   books: Book[]
   picked: number | null
   name: string
@@ -396,6 +415,12 @@ function CalendarDayAside({
       <h3 className="waiting-subtitle">
         {picked} {name}
       </h3>
+      {celebrations.map((c) => (
+        <p key={c.name} className="small-text calendar-celebration">
+          <span aria-hidden>{c.emoji}</span> <strong>{c.name}</strong>
+          {c.keepsake && <span className="muted"> · {c.keepsake}</span>}
+        </p>
+      ))}
       {pickedEntries.length === 0 && pickedReleases.length === 0 && !future && !practised && (
         <p className="muted small-text">Nothing on {picked} {name} yet.</p>
       )}

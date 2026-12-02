@@ -20,7 +20,7 @@ import { cleanCelebrations, setCelebrationOn } from './celebrationSettings'
 
 let n = 0
 const book = (over: Partial<Book> = {}): Book =>
-  ({ id: `b${n++}`, title: `Book ${n}`, authors: ['A'], color: '#c9b1ea', addedAt: Date.UTC(2020, 0, 1), status: 'want', ...over }) as Book
+  ({ id: `b${n++}`, title: `Book ${n}`, authors: ['A'], color: '#c9b1ea', addedAt: Date.UTC(2020, 0, 1), pileFrom: '2026-12-01', status: 'want', ...over }) as Book
 
 describe('keepsakes', () => {
   it('are found by reading on one of the days, never before they start', () => {

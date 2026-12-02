@@ -16,27 +16,48 @@ const book = (id: string, added: string, extra: Partial<Book> = {}): Book => ({
   color: '#888888',
   status: 'want',
   addedAt: at(added),
+  // on the pile from before the Someday shelf (D-0133), unless a test says otherwise
+  pileFrom: '2026-12-01',
   ...extra,
 })
 
 const TODAY = '2026-11-21'
 
-describe('pile in vs. out per month', () => {
-  it('counts a finish as out only after 14 days on the shelf', () => {
+describe('pile in vs. out per month (fresh from the Someday shelf, D-0133)', () => {
+  const legacy = { pileFrom: undefined }
+  it('counts nothing before SOMEDAY_FROM: the big move and the old months are 0', () => {
     const shelf = [
-      book('13', '2026-11-01', { status: 'read', finished: ['2026-11-14'] }),
-      book('14', '2026-10-31', { status: 'read', finished: ['2026-11-14'] }),
+      book('13', '2026-11-01', { ...legacy, status: 'read', finished: ['2026-11-30'] }),
+      book('old', '2025-01-01', legacy),
+      book('older', '2024-01-01', legacy),
     ]
-    const now = pileMonths(shelf, TODAY).at(-1)!
-    expect(now).toMatchObject({ year: 2026, month: 11, added: 1, read: 1, net: 0 })
+    expect(pileMonths(shelf, '2026-12-20').map((m) => m.net)).toEqual([0, 0, 0, 0, 0, 0])
   })
 
-  it('counts a re-read again by the same rule, and skips books with no finish day', () => {
+  it('counts books joining the pile and finishes from the pile since then', () => {
     const shelf = [
-      book('again', '2025-01-01', { status: 'read', finished: ['2026-11-02', '2026-11-20'] }),
+      // added by hand: straight to the pile
+      book('hand', '2026-12-05', legacy),
+      // moved from Someday to the pile
+      book('moved', '2025-03-01', { pileFrom: '2026-12-10' }),
+      // a Storytel save: on Someday, not added to the pile
+      book('save', '2026-12-04', { ...legacy, storytelId: 's', someday: { since: '2026-12-04', storytel: true } }),
+      // in Up next at the big move, finished since: read from the pile
+      book('upnext', '2025-02-01', { ...legacy, upNext: 1, status: 'read', started: ['2026-12-03'], finished: ['2026-12-08'] }),
+      // started straight from Someday: it joins the pile that day and its finish counts (Hanna, 2 Dec)
+      book('someday', '2025-02-01', { ...legacy, status: 'read', started: ['2026-12-03'], finished: ['2026-12-09'] }),
+      // already reading it at the big move: it came from the pile
+      book('reading', '2025-02-01', { ...legacy, status: 'read', started: ['2026-11-20'], finished: ['2026-12-11'] }),
+    ]
+    expect(pileMonths(shelf, '2026-12-20').at(-1)).toMatchObject({ year: 2026, month: 12, added: 3, read: 3, net: 0 })
+  })
+
+  it('counts a re-read from the pile again, and skips finishes with no day', () => {
+    const shelf = [
+      book('again', '2025-01-01', { pileFrom: '2026-12-03', status: 'read', readCount: 2, finished: ['2026-12-10', '2026-12-18'] }),
       book('noday', '2025-01-01', { status: 'read', readCount: 1 }),
     ]
-    expect(pileMonths(shelf, TODAY).at(-1)).toMatchObject({ added: 0, read: 2, net: -2 })
+    expect(pileMonths(shelf, '2026-12-20').at(-1)).toMatchObject({ added: 1, read: 2, net: -1 })
   })
 
   it('says shrank, grew, stayed the same or nothing', () => {
@@ -49,14 +70,14 @@ describe('pile in vs. out per month', () => {
 
   it('gives the net change for the last 6 months, this month last, across a new year', () => {
     const shelf = [
-      book('a', '2025-08-10'),
-      book('b', '2025-08-11'),
-      book('c', '2025-06-01', { status: 'read', finished: ['2025-09-02'] }),
-      book('d', '2026-01-05'),
+      book('a', '2026-12-10', { pileFrom: undefined }),
+      book('b', '2026-12-11', { pileFrom: undefined }),
+      book('c', '2026-06-01', { pileFrom: '2026-12-02', status: 'read', finished: ['2027-01-02'] }),
+      book('d', '2027-01-05', { pileFrom: undefined }),
     ]
-    const months = pileMonths(shelf, '2026-01-15')
-    expect(months.map((m) => `${m.year}-${m.month}`)).toEqual(['2025-8', '2025-9', '2025-10', '2025-11', '2025-12', '2026-1'])
-    expect(months.map((m) => m.net)).toEqual([2, -1, 0, 0, 0, 1])
+    const months = pileMonths(shelf, '2027-01-15')
+    expect(months.map((m) => `${m.year}-${m.month}`)).toEqual(['2026-8', '2026-9', '2026-10', '2026-11', '2026-12', '2027-1'])
+    expect(months.map((m) => m.net)).toEqual([0, 0, 0, 0, 3, 0])
     expect(pileMonths([], TODAY).map((m) => m.net)).toEqual([0, 0, 0, 0, 0, 0])
   })
 

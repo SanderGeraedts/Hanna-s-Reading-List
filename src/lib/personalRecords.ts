@@ -1,7 +1,7 @@
 import type { Book } from './library'
 import { MINUTES_PER_PAGE, listenOnly } from './listening'
 import { amountUnit } from './readingLog'
-import { readingStreak } from './insights'
+import { readingDays } from './keptDays'
 import { allFinishes } from './stats'
 
 /**
@@ -9,6 +9,10 @@ import { allFinishes } from './stats'
  * month, fastest book and longest book, of all time. Listening counts as pages by the estimate.
  * A record that goes up gets a small "New record!" moment; what this device last saw is kept on
  * this device only (newRecords), never synced.
+ *
+ * They count from RECORDS_FROM (Hanna, 2 December 2026): the day she started the app filled in
+ * a whole backlog at once, so records before it were not real. Reading days, finishes, starts and
+ * the longest book all count from that day on.
  */
 
 export interface PersonalRecords {
@@ -19,6 +23,10 @@ export interface PersonalRecords {
   fastest?: { book: Book; days: number }
   longest?: { book: Book; pages: number }
 }
+
+/** records count from this day on (Hanna, 2 December 2026) */
+export const RECORDS_FROM = '2026-12-02'
+const localKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 const dayNumber = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86_400_000
 
@@ -31,7 +39,7 @@ export function personalRecords(books: Book[], now = new Date(), kept?: Readonly
   const perDay = new Map<string, number>()
   for (const b of books)
     for (const [day, amount] of Object.entries(b.readingLog ?? {})) {
-      if (!(amount > 0)) continue
+      if (!(amount > 0) || day < RECORDS_FROM) continue
       const unit = amountUnit(b)
       const p = unit === 'time' ? (amount * b.minutes!) / MINUTES_PER_PAGE : unit === 'pages' ? amount * b.pages! : 0
       if (p > 0) perDay.set(day, (perDay.get(day) ?? 0) + p)
@@ -40,11 +48,19 @@ export function personalRecords(books: Book[], now = new Date(), kept?: Readonly
     const pages = Math.round(p)
     if (!out.pagesDay || pages > out.pagesDay.pages || (pages === out.pagesDay.pages && day < out.pagesDay.day)) out.pagesDay = { day, pages }
   }
-  const best = readingStreak(books, now, kept).best
+  // the longest run of reading days since RECORDS_FROM (kept days count too, T-0143)
+  let best = 0
+  let run = 0
+  let prev: number | null = null
+  for (const n of [...readingDays(books, kept)].filter((d) => d >= RECORDS_FROM && d <= localKey(now)).map(dayNumber).sort((a, b) => a - b)) {
+    run = prev !== null && n === prev + 1 ? run + 1 : n === prev ? run : 1
+    best = Math.max(best, run)
+    prev = n
+  }
   if (best > 0) out.streak = best
   // books per month
   const perMonth = new Map<string, Set<string>>()
-  for (const f of allFinishes(books)) if (f.day) perMonth.set(f.day.slice(0, 7), (perMonth.get(f.day.slice(0, 7)) ?? new Set()).add(f.book.id))
+  for (const f of allFinishes(books)) if (f.day && f.day >= RECORDS_FROM) perMonth.set(f.day.slice(0, 7), (perMonth.get(f.day.slice(0, 7)) ?? new Set()).add(f.book.id))
   for (const [month, ids] of perMonth)
     if (!out.booksMonth || ids.size > out.booksMonth.books || (ids.size === out.booksMonth.books && month < out.booksMonth.month)) out.booksMonth = { month, books: ids.size }
   // fastest and longest
@@ -52,11 +68,11 @@ export function personalRecords(books: Book[], now = new Date(), kept?: Readonly
     const starts = [...(b.started ?? [])].sort()
     for (const end of b.finished ?? []) {
       const start = starts.filter((s) => s <= end).at(-1)
-      if (!start) continue
+      if (!start || start < RECORDS_FROM) continue
       const days = Math.round(dayNumber(end) - dayNumber(start)) + 1
       if (!out.fastest || days < out.fastest.days) out.fastest = { book: b, days }
     }
-    if ((b.finished?.length ?? 0) > 0 || b.status === 'read') {
+    if ((b.finished ?? []).some((d) => d >= RECORDS_FROM)) {
       const pages = bookPages(b)
       if (pages > 0 && (!out.longest || pages > out.longest.pages)) out.longest = { book: b, pages }
     }

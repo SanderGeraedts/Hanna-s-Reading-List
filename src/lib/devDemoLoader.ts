@@ -5,8 +5,11 @@
  * It writes only this browser's own signed-out storage, never an account or a server.
  */
 import { creaturesKey } from '#/components/useCreatureChoices'
+import { extrasEntry } from './extras'
 
 export const SIGNED_OUT_SHELF_KEY = 'hannas-reading-list:v1'
+/** her signed-out own challenges, where the extras entry (her dog among them) rides (D-0107) */
+const OWN_LOCAL = 'hannas-reading-list:own-challenges:local'
 
 /** Whether this page load asks for the demo shelf: only on the dev server, only with ?demo=1. */
 export const demoRequested = (dev: boolean, search: string) => dev && new URLSearchParams(search).get('demo') === '1'
@@ -24,6 +27,11 @@ export async function loadDemoIfAsked(opts: {
   const write = () => {
     opts.storage.setItem(SIGNED_OUT_SHELF_KEY, JSON.stringify(demoShelf(opts.today)))
     opts.storage.setItem(creaturesKey(null), JSON.stringify(demoCreatureLog(opts.today)))
+    // a demo dog (Hanna, 2 December: "there is no dog in the demo"): a made-up name, never hers.
+    // Her dog lives in the signed-out extras; the demo device has met a dog called Biscuit.
+    const dogExtras = { dog: { n: 'Biscuit' } }
+    opts.storage.setItem(`${OWN_LOCAL}:extras`, JSON.stringify(dogExtras))
+    opts.storage.setItem(OWN_LOCAL, JSON.stringify([extrasEntry(dogExtras, Number(opts.today.slice(0, 4)))]))
   }
   write()
   // the page may still save the shelf it loaded once more; write again just before leaving

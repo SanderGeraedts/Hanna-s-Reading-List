@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
 import { UP_NEXT_MAX, addToUpNext, earlierInSeries, isUpNext, moveInUpNext, nextInSeries, orderPatches, upNextList } from './upNext'
 
-const book = (id: string, extra: Partial<Book> = {}): Book => ({ id, title: `Book ${id}`, authors: ['A'], color: '#335577', status: 'want', addedAt: 1, ...extra })
+const book = (id: string, extra: Partial<Book> = {}): Book => ({ id, title: `Book ${id}`, authors: ['A'], color: '#335577', status: 'want', addedAt: 1, pileFrom: '2026-12-01', ...extra })
 const saga = (n: number, extra: Partial<Book> = {}) => book(`s${n}`, { title: `Saga, #${n}`, series: 'Saga', seriesIndex: n, ...extra } as Partial<Book>)
 
 describe('Up next (Hanna, 29 November)', () => {

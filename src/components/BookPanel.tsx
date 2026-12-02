@@ -24,6 +24,8 @@ import type { BookPose } from '#/lib/pose'
 import type { SeriesInfo } from '#/lib/series'
 import type { SeriesChoice } from '#/lib/sleepSeries'
 import { StarRating } from './StarRating'
+import { ReactionStickers } from './ReactionStickers'
+import { AwardNominate } from './Awards'
 import { NO_SPICE, ratingText, spiceText } from '#/lib/ratings'
 import { backText } from './textures'
 import { MergeSection } from './MergeSection'
@@ -43,6 +45,7 @@ import { SHEET_MAX, SHEET_MAX_WIDTH, SHEET_MIN_PX, clampSheetPx, headerShareOf, 
 import { Suggestions } from './Suggestions'
 import { CharactersField, TropesField } from './TropesField'
 import { NextOfferView } from './NextOffer'
+import { SomedayMove } from './Someday'
 import type { NextOffer } from '#/lib/nextInSeries'
 
 export type Face = 'front' | 'spine' | 'back'
@@ -72,6 +75,8 @@ function takeWantedTab(): TabId | null {
 }
 
 interface Props {
+  /** her account, for the year awards' nominations (2 Dec 2026); left out = this device only */
+  accountId?: string | null
   book: Book
   onFace: (face: Face) => void
   onStatus: (status: ReadingStatus) => void
@@ -114,6 +119,8 @@ interface Props {
   next?: { offer: NextOffer; onStart: () => void; onAddWish: () => void }
   /** Up next (upNext.ts), for a book on her pile: whether it is in it, and the button's action */
   upNext?: { on: boolean; onToggle: () => void }
+  /** the Someday shelf (D-0133), for an unread want-to-read book: which side it is on, the tokens, and the move */
+  someday?: { on: boolean; tokens: number; onMove: () => void }
   /**
    * opened from the reminder's link (T-0133): focus goes to the Progress slider (or, without
    * one, to Status) and it is scrolled into view, so the next step is right there
@@ -236,6 +243,7 @@ function useSheet(onSheet?: (share: number) => void, headerPx = 0) {
 }
 
 export function BookPanel({
+  accountId = null,
   book,
   onFace,
   onStatus,
@@ -260,6 +268,7 @@ export function BookPanel({
   focusStart = false,
   next,
   upNext,
+  someday,
 }: Props) {
   /** Not now / OK on the next-book offer: only closes it, nothing is remembered */
   const [nextClosed, setNextClosed] = useState(false)
@@ -617,11 +626,12 @@ export function BookPanel({
         </select>
       </label>
       {newEgg && <p className="small-text new-series-egg">🥚 New series egg!</p>}
-      {upNext && book.status === 'want' && !book.wish && (
+      {upNext && book.status === 'want' && !book.wish && !someday?.on && (
         <button type="button" className={`btn small up-next-toggle${upNext.on ? ' active' : ''}`} aria-pressed={upNext.on} onClick={upNext.onToggle}>
           {upNext.on ? '🎀 In Up next · remove' : '🎀 Add to Up next'}
         </button>
       )}
+      {someday && book.status === 'want' && !book.wish && <SomedayMove book={book} onSomeday={someday.on} tokens={someday.tokens} onMove={someday.onMove} />}
 
       {/* put aside (#187): how far she got; the progress is kept for when she tries again */}
       {book.status === 'dnf' && stoppedAtText(book, true) && (
@@ -706,6 +716,14 @@ export function BookPanel({
             </button>
             <span className="muted small-text">{spiceText(book.spice)}</span>
           </div>
+        </div>
+      )}
+
+      {(book.status === 'read' || reads > 0) && (
+        <div className="field">
+          <span>Stickers</span>
+          <ReactionStickers book={book} onUpdate={onUpdate} />
+          <AwardNominate book={book} accountId={accountId} />
         </div>
       )}
 

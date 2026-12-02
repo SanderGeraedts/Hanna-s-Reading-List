@@ -53,11 +53,17 @@ export function lettersOf(book: Book, kind: AlphabetKind): string[] {
   return [...new Set(book.authors.flatMap(authorLetters))].sort()
 }
 
-const pickKey = (kind: AlphabetKind, year: number, letter: string) => `${kind}:${year}:${letter}`
+/** A pick's key: round 1 keeps the old form ("title:2026:T"), a later round adds its number ("title:2026-2:T"). */
+const pickKey = (kind: AlphabetKind, year: number, letter: string, round = 1) =>
+  `${kind}:${year}${round > 1 ? `-${round}` : ''}:${letter}`
 
 export interface AlphabetYear {
   kind: AlphabetKind
   year: number
+  /** 1 for the year's first alphabet; a fresh round starts when all 26 are done (Hanna, 29 Nov 2026) */
+  round: number
+  /** the day this round's last letter was done, once all 26 are */
+  completedOn?: string
   /** letter → the book that stands for it this year (picked, or the first finished) */
   done: Map<string, { book: Book; day: string; picked: boolean }>
   /** letter → every book finished this year that counts for it, first finished first */
@@ -74,22 +80,67 @@ const dayOfYear = (day: string) => {
   return Math.floor((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000) + 1
 }
 
-export function alphabetYear(
-  books: Book[],
-  year: number,
-  today = localDay(),
-  kind: AlphabetKind = 'title',
-): AlphabetYear {
+type Finish = { book: Book; day: string; letters: string[] }
+
+/**
+ * The year's finishes split into rounds (Hanna, 29 Nov 2026): a round ends
+ * with the finish that does its last letter, and the next round counts only
+ * the books finished after it. A book counts once a year, on its first finish
+ * that year, so no finish counts in two rounds.
+ */
+function roundsOf(books: Book[], year: number, kind: AlphabetKind): Finish[][] {
   const sleep = sleepReadIds(books)
-  const finishes: Array<{ book: Book; day: string; letter: string }> = []
+  const finishes: Finish[] = []
   for (const b of books) {
     if (sleep.has(b.id)) continue
     const letters = lettersOf(b, kind)
     if (letters.length === 0) continue
     const first = (b.finished ?? []).filter((d) => d.startsWith(`${year}-`)).sort()[0]
-    if (first) for (const letter of letters) finishes.push({ book: b, day: first, letter })
+    if (first) finishes.push({ book: b, day: first, letters })
   }
-  finishes.sort((a, b) => a.day.localeCompare(b.day) || a.book.title.localeCompare(b.book.title))
+  finishes.sort(
+    (a, b) => a.day.localeCompare(b.day) || a.book.title.localeCompare(b.book.title) || a.book.id.localeCompare(b.book.id),
+  )
+  const rounds: Finish[][] = [[]]
+  let seen = new Set<string>()
+  for (const f of finishes) {
+    rounds[rounds.length - 1].push(f)
+    for (const l of f.letters) seen.add(l)
+    if (seen.size === LETTERS.length) {
+      rounds.push([])
+      seen = new Set()
+    }
+  }
+  return rounds
+}
+
+/**
+ * Every alphabet of a year: the rounds she finished, kept to look back on,
+ * and the one being played now (a fresh one once all 26 are done).
+ */
+export function alphabetRounds(
+  books: Book[],
+  year: number,
+  today = localDay(),
+  kind: AlphabetKind = 'title',
+): { finished: AlphabetYear[]; current: AlphabetYear } {
+  const n = roundsOf(books, year, kind).length
+  const all = Array.from({ length: n }, (_, i) => alphabetYear(books, year, today, kind, i + 1))
+  return { finished: all.slice(0, -1), current: all[n - 1] }
+}
+
+export function alphabetYear(
+  books: Book[],
+  year: number,
+  today = localDay(),
+  kind: AlphabetKind = 'title',
+  /** which alphabet of the year: round 2 starts after round 1's last letter */
+  round = 1,
+): AlphabetYear {
+  const sleep = sleepReadIds(books)
+  const finishes = (roundsOf(books, year, kind)[round - 1] ?? []).flatMap((f) =>
+    f.letters.map((letter) => ({ book: f.book, day: f.day, letter })),
+  )
 
   const options = new Map<string, Book[]>()
   const firstDay = new Map<string, string>()
@@ -101,7 +152,7 @@ export function alphabetYear(
   for (const letter of LETTERS) {
     const books = options.get(letter)
     if (!books) continue
-    const picked = books.find((b) => b.alphabetPicks?.includes(pickKey(kind, year, letter)))
+    const picked = books.find((b) => b.alphabetPicks?.includes(pickKey(kind, year, letter, round)))
     const book = picked ?? books[0]
     done.set(letter, { book, day: firstDay.get(book.id)!, picked: !!picked })
   }
@@ -113,11 +164,14 @@ export function alphabetYear(
   const n = done.size
   const left = LETTERS.length - n
   const monthsLeft = Math.max(1, 12 - Number(today.slice(5, 7)) + 1)
-  const onTrack = n >= Math.floor(expected)
+  // a later round is a bonus: no pace against the year
+  const onTrack = round > 1 || n >= Math.floor(expected)
   const pace =
     left === 0
       ? 'All 26 letters! 🎉'
-      : onTrack
+      : round > 1
+        ? `Round ${round} · ${n} of 26`
+        : onTrack
         ? `${n} of 26 · on track`
         : `${n} of 26 · behind: ${perMonth(left / monthsLeft)} a month to go`
 
@@ -135,7 +189,8 @@ export function alphabetYear(
     const book = pile.find((b) => lettersOf(b, kind).includes(letter))
     if (book) tips.push({ letter, book })
   }
-  return { kind, year, done, options, pace, onTrack, tips }
+  const completedOn = left === 0 ? finishes.at(-1)?.day : undefined
+  return { kind, year, round, ...(completedOn && { completedOn }), done, options, pace, onTrack, tips }
 }
 
 /**
@@ -148,8 +203,10 @@ export function pickLetter(
   year: number,
   letter: string,
   bookId: string,
+  /** the round the letter is in (a later alphabet of the same year) */
+  round = 1,
 ): Map<string, Partial<Book>> {
-  const key = pickKey(kind, year, letter)
+  const key = pickKey(kind, year, letter, round)
   const out = new Map<string, Partial<Book>>()
   for (const b of books) {
     const had = b.alphabetPicks ?? []

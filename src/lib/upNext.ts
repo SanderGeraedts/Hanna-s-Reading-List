@@ -1,6 +1,7 @@
 import type { Book } from './library'
 import { localDay, timesRead } from './library'
 import { detectSeries } from './series'
+import { isSomeday, leaveUpNextPatch, toPilePatch } from './someday'
 
 /**
  * Up next (Hanna, 29 November 2026): her queue of up to five pile books, in her order, on the
@@ -52,16 +53,18 @@ export function nextInSeries(books: readonly Book[], book: Book): Book | undefin
 }
 
 /** A new queue order as patches: each book's new place, and `undefined` for the ones that left. */
-export function orderPatches(books: readonly Book[], order: readonly Book[]): Array<[string, Pick<Book, 'upNext' | 'dust'>]> {
-  const out: Array<[string, Pick<Book, 'upNext' | 'dust'>]> = []
+export function orderPatches(books: readonly Book[], order: readonly Book[]): Array<[string, Pick<Book, 'upNext' | 'dust' | 'pileFrom' | 'someday'>]> {
+  const out: Array<[string, Pick<Book, 'upNext' | 'dust' | 'pileFrom' | 'someday'>]> = []
   const today = localDay()
   order.forEach((b, i) => {
     const was = isUpNext(b)
     // moving a book to Up next starts its dust clock again (dust.ts)
-    if (b.upNext !== i + 1 || !was) out.push([b.id, { upNext: i + 1, ...(!was && { dust: { ...b.dust, off: today } }) }])
+    // a book from Someday joins the pile with it (D-0133): that uses an add token
+    if (b.upNext !== i + 1 || !was) out.push([b.id, { upNext: i + 1, ...(!was && { dust: { ...b.dust, off: today } }), ...(isSomeday(b) && toPilePatch(today)) }])
   })
   const kept = new Set(order.map((b) => b.id))
-  for (const b of books) if (typeof b.upNext === 'number' && !kept.has(b.id)) out.push([b.id, { upNext: undefined }])
+  // a book that only stood on the pile because it was in Up next at the big move stays on the pile
+  for (const b of books) if (typeof b.upNext === 'number' && !kept.has(b.id)) out.push([b.id, { upNext: undefined, ...leaveUpNextPatch(b) }])
   return out
 }
 

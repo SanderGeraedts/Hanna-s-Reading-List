@@ -104,7 +104,7 @@ export const OFF_DASHBOARD: readonly BlockId[] = [
   'myyear',
   'authors',
   'series',
-  'pile',
+  // 'pile' came back on 2 December 2026 (Hanna): it holds the pile monster, the balance scale and her tokens
   'top',
   'badges',
   'tropes',
@@ -123,7 +123,7 @@ export const DEFAULT_LAYOUT: DashboardLayout = {
     // Your week straight after Reading today, so on a phone it comes under Waiting for you (T-0137)
     today: [
       ['readingtoday', 'upnext', 'yourweek', 'challenge', 'onthisday'],
-      ['waiting', 'monthgoal', 'celebration', 'advent', 'fact', 'lent'],
+      ['waiting', 'monthgoal', 'pile', 'celebration', 'advent', 'fact', 'lent'],
     ],
     challenges: [[], []],
     stats: [[], []],

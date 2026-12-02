@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { POSTER, posterData, posterGrid } from './yearPoster'
+import { POSTER, digitLayout, posterData, posterGrid } from './yearPoster'
 
 const book = (id: string, extra: Partial<Book> = {}): Book => ({ id, title: id, authors: ['A'], color: '#335577', status: 'read', addedAt: 1, pages: 300, ...extra })
 
@@ -28,5 +28,22 @@ describe('the year poster (Hanna, 29 November)', () => {
       if (n <= 120) expect(rows * g.cell.h + (rows - 1) * g.gap).toBeLessThanOrEqual(box.h + 1e-6)
     }
     expect(posterGrid(12, box).cell.w).toBeGreaterThan(posterGrid(120, box).cell.w)
+  })
+  it('covers only: the year on one row of digits, finer when there are more books than spots', () => {
+    const few = digitLayout(2026, 5)
+    // "2026" on one row: four digits of 5 columns with one between, 7 rows
+    expect(few).toMatchObject({ cols: 23, rows: 7 })
+    // the digit 1 in the top-left corner of "2" (row 0: 01110) is a spot, the corner is not
+    expect(few.slots).toContainEqual({ col: 1, row: 0 })
+    expect(few.slots).not.toContainEqual({ col: 0, row: 0 })
+    // nothing in the gap columns
+    expect(few.slots.some((s) => s.col % 6 === 5)).toBe(false)
+    // reading order: row by row
+    const order = few.slots.map((s) => s.row * 100 + s.col)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    const many = digitLayout(2026, few.slots.length + 1)
+    expect(many.cols).toBe(46)
+    expect(many.slots.length).toBe(few.slots.length * 4)
+    expect(digitLayout(2026, 100000).cols).toBe(69)
   })
 })

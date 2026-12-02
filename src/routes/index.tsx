@@ -17,7 +17,7 @@ import { joinSeries, markSleepSeries, notInSeries, seriesQuestions, sleepSeriesK
 import type { Face } from '#/components/BookPanel'
 import { nearestTurn } from '#/components/BookMesh'
 import type { InspectTarget } from '#/components/BookMesh'
-import { SORT_LABELS, inStatusOrder, localDay, statusPatch, useLibrary } from '#/lib/library'
+import { SORT_LABELS, inStatusOrder, localDay, statusPatch, timesRead, useLibrary } from '#/lib/library'
 import { progressPatch } from '#/lib/readingLog'
 import type { SortKey, SyncStatus } from '#/lib/library'
 import { useSession } from '#/lib/session'
@@ -38,12 +38,14 @@ import { QuickUpdate } from '#/components/QuickUpdate'
 import { SparkleLayer, puffDust, sparkle } from '#/components/Sparkles'
 import { blowDustPatch, dustLevel, openedPatch } from '#/lib/dust'
 import { addToUpNext, isUpNext, nextInSeries } from '#/lib/upNext'
+import { addTokens, isSomeday, leaveUpNextPatch, toPilePatch, toSomedayPatch } from '#/lib/someday'
 import type { AddResult } from '#/lib/upNext'
 import { UpNextSwap, saveOrder } from '#/components/UpNext'
 import { ConfettiLayer } from '#/components/Confetti'
 import { FinishParty, usePanelFinish } from '#/components/FinishParty'
 import { useChallengeExtras } from '#/components/useChallengeExtras'
 import { earnedBookends, seriesFinishedCount } from '#/lib/shelfLife'
+import { shelfTreasures, splitTreasures, treasurePlaces } from '#/lib/shelfTreasures'
 import { deriveCreatures } from '#/lib/creatures/creature'
 import { useOwnChallenges } from '#/components/OwnChallenges'
 import { KeptDaysContext } from '#/components/KeptDaysContext'
@@ -57,14 +59,17 @@ import { daysToKeep, keptDaySet } from '#/lib/keptDays'
 import { PracticeContext } from '#/components/PracticeContext'
 import type { PracticeState } from '#/components/PracticeContext'
 import { practiceDays, setPractised } from '#/lib/practice'
-import { practiceStatus } from '#/components/music/PracticeLine'
-import { useReducedMotion } from '#/components/creatures/pose'
+import { lemonTree } from '#/lib/lemonTree'
 import { CalmSounds } from '#/components/music/CalmSounds'
 import { wishlistTreats } from '#/lib/treats'
 import { WishCard } from '#/components/WishCard'
 import { PileTournament } from '#/components/PileTournament'
 import { RoomPanel, useRoom } from '#/components/RoomPanel'
 import { useWeather } from '#/components/useWeather'
+import { windowView } from '#/lib/weather'
+import { gardenMood } from '#/lib/garden/gardenSounds'
+import { todaysWeather } from '#/lib/garden/gardenDay'
+import { isNight as gardenNight, seasonOf as gardenSeason } from '#/lib/garden/seasons'
 const ChallengesPage = lazy(() => import('#/components/ChallengesPage').then((m) => ({ default: m.ChallengesPage })))
 import { ReminderToggle } from '#/components/ReminderToggle'
 const StatsPage = lazy(() => import('#/components/StatsPage').then((m) => ({ default: m.StatsPage })))
@@ -72,6 +77,7 @@ const CalendarPage = lazy(() => import('#/components/CalendarPage').then((m) => 
 const CreaturesPage = lazy(() => import('#/components/CreaturesPage').then((m) => ({ default: m.CreaturesPage })))
 const GardenPage = lazy(() => import('#/components/GardenPage').then((m) => ({ default: m.GardenPage })))
 const DartsPage = lazy(() => import('#/components/darts/DartsPage').then((m) => ({ default: m.DartsPage })))
+const OrchestraPage = lazy(() => import('#/components/music/OrchestraPage').then((m) => ({ default: m.OrchestraPage })))
 import { CreaturesProvider, useCreaturesValue } from '#/components/creatures/CreaturesContext'
 import { useFactMark } from '#/components/useFactMark'
 import { PageWhileLoading, usePrefetchPages } from '#/components/PageWhileLoading'
@@ -80,7 +86,7 @@ import { canKeepApp, keepAppOnThisDevice } from '#/lib/offline'
 import { troubleFromSync, troubleSentence } from '#/lib/trouble'
 import { askText, keepWishEvent, keptWishes, wishToAsk } from '#/lib/wishFulfilled'
 import { useShelfPet } from '#/components/creatures/useShelfPet'
-import { PageTabs, VIEWS, openBookshop } from '#/components/PageTabs'
+import { AFTER_BOOKSHOP, PageTabs, VIEWS, openBookshop } from '#/components/PageTabs'
 import type { View } from '#/components/PageTabs'
 import { shelfLine } from '#/lib/shelfHeader'
 import { MissingDetails } from '#/components/MissingDetails'
@@ -96,7 +102,7 @@ import { genreSuggestions } from '#/lib/genres'
 import { useBookDetails } from '#/lib/useBookDetails'
 import type { Book } from '#/lib/library'
 import { NO_GENRE, reorderShown } from '#/lib/genreFilter'
-import { START_VIEW, applyView, cleanFilters, filterOptions, viewSummary } from '#/lib/shelfFilter'
+import { START_VIEW, applyView, cleanFilters, digitalView, filterOptions, viewSummary } from '#/lib/shelfFilter'
 import type { ShelfView } from '#/lib/shelfFilter'
 import { ShelfBar } from '#/components/ShelfBar'
 import { boughtPatch, boughtText, boughtThisMonth, shelfBooks, wishBooks, wishCountText } from '#/lib/wishlist'
@@ -129,7 +135,7 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'darts'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'darts' | 'orchestra'
     focus?: ChallengeSection
     month?: string
     day?: string
@@ -145,7 +151,8 @@ export const Route = createFileRoute('/')({
       search.view === 'calendar' ||
       search.view === 'creatures' ||
       search.view === 'garden' ||
-      search.view === 'darts'
+      search.view === 'darts' ||
+      search.view === 'orchestra'
         ? search.view
         : undefined
     const focus = FOCUS.find((f) => f === search.focus)
@@ -460,7 +467,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       const was = before.get(b.id)
       if (b.status !== 'read' || was === undefined || was === 'read') continue
       const next = nextInSeries(books, b)
-      if (!next || isUpNext(next)) continue
+      if (!next) continue
+      // the next book of the series on Someday moves to the pile by itself, with a token (D-0133)
+      if (isSomeday(next)) updateBook(next.id, toPilePatch())
+      if (isUpNext(next)) continue
       const add = addToUpNext(books, next)
       if (add.over > 0) setUpNextSwap(add)
       else saveOrder(books, add.order, updateBook)
@@ -577,6 +587,9 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     () => earnedBookends({ dogPoints: badgeExtras.dogPoints, dartsTitle, seriesFinished: seriesDone, creatureGrown }),
     [badgeExtras.dogPoints, dartsTitle, seriesDone, creatureGrown],
   )
+  // her shelf treasures (Hanna, 29 November): earned from her books, the 12 newest on the shelf
+  const treasures = useMemo(() => shelfTreasures(books), [books])
+  const treasuresOnShelf = useMemo(() => treasurePlaces(splitTreasures(treasures).shelf), [treasures])
   // her room: wood, wallpaper and decorations (Make the room yours), on this device
   const [room, setRoom] = useRoom(owned)
   // the darts look (D-0119): the Christmas look (T-0146) is the room's seasonal decorations in its season
@@ -584,19 +597,18 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const dartsLook =
     !!dartsGame && dartsLookOn({ switchOn: dartsState.darts.l === 1, now: dartsNow, isDartsDay: (d) => dartsDaySet.has(d), christmasOn, tournament: dartsTournament })
   const [roomOpen, setRoomOpen] = useState(false)
-  // the music corner (T-0156 Design A4): a tap ticks today (only ticks) and floats a note up
-  const [musicNote, setMusicNote] = useState(0)
-  const [musicSaid, setMusicSaid] = useState('')
-  const reduceMotion = useReducedMotion()
-  const practisedToday = practice.days.has(localDay())
-  const tapMusicCorner = useCallback(() => {
-    if (!practice.ready) return
-    if (!practice.days.has(localDay())) practice.tick(true)
-    setMusicNote(Date.now())
-    setMusicSaid(practiceStatus(true))
-  }, [practice])
+  // the lemon tree in the plant's pot (D-0131): it grows with every month her pile shrank, from
+  // all her books (not the filtered shelf); a tap says how far it is
+  const lemonDay = localDay()
+  const lemon = useMemo(() => lemonTree(books, lemonDay), [books, lemonDay])
+  const tapLemon = useCallback(() => setNotice({ text: lemon.label, ok: true }), [lemon.label])
   // the weather window's weather in her town (D-0111), and whether the fire's glow shows
   const { weather, failed: weatherFailed } = useWeather(room.weatherTown, room.weatherWindow)
+  // her town's sky for the garden (Garden part 2, D-0135): only while fresh; else the garden's own weather
+  const townSky = useMemo(() => {
+    const v = windowView({ town: room.weatherTown, weather, now: new Date() })
+    return v.live ? v.sky : null
+  }, [room.weatherTown, weather])
   const [fireGlow, setFireGlow] = useState<'off' | 'night' | 'cold'>('off')
 
   const select = useCallback((id: string | null) => {
@@ -927,6 +939,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         <ClientOnly fallback={<div className="stage-loading">Building the shelf…</div>}>
           <SafeBookshelf
             books={shown}
+            // the Digital bookcase or a digital-only filter: e-readers and CD cases, else paper books (Hanna, 2 Dec)
+            digital={digitalView(shelfView)}
+            // a new filter or bookcase: on a computer the view goes to its first book's shelf (D-0134)
+            viewKey={JSON.stringify(shelfView)}
             selectedId={selectedId}
             inspect={inspect}
             onSelect={select}
@@ -951,6 +967,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             shelfPet={shelfPet}
             weather={weather}
             bookends={earnedEnds}
+            treasures={treasuresOnShelf}
             // a book added in the Add or scan dialog drops in once she closes it (BOOKS B)
             holdDrops={adding !== null}
             onFireGlow={setFireGlow}
@@ -970,7 +987,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 onTrophy: (t) => setDartsTrophy(t ? (dartsMore.trophies.find((x) => x.id === t.id) ?? null) : null),
               }
             }
-            music={{ note: musicNote, onTap: tapMusicCorner, reduce: reduceMotion }}
+            lemon={{ stage: lemon.stage, lemons: lemon.lemons, onTap: tapLemon }}
           />
         </ClientOnly>
         {/* the lit fire's still amber warmth at the lower right of the room: no light, no draw call */}
@@ -1004,20 +1021,28 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             </button>
           </div>
         )}
-        {/* the music corner from the keyboard (T-0156 Design A4): seen when it has focus */}
-        {!offShelf && !selected && room.musicCorner && (
-          <button type="button" className="room-thing-button" onClick={tapMusicCorner} disabled={!practice.ready}>
-            {practisedToday ? 'Music corner: practised today' : "Music corner: tick today's practice"}
+        {/* the lemon tree from the keyboard (D-0131): seen when it has focus */}
+        {!offShelf && !selected && room.plant && (
+          <button type="button" className="room-thing-button" onClick={tapLemon}>
+            Lemon tree
           </button>
         )}
-        <span className="visually-hidden" role="status" aria-live="polite">
-          {musicSaid}
-        </span>
-        {/* calm reading sounds (T-0156 Design C2): nothing at all until her switch is on */}
-        <CalmSounds on={room.calmSounds} mix={room.soundMix} volume={room.soundVolume} />
+        {/* calm reading sounds (T-0156 Design C2): nothing at all until her switch is on; in the garden
+            the mood follows the garden: rain, crickets at night, birds by day (Garden part 2) */}
+        <CalmSounds
+          on={room.calmSounds}
+          mix={room.soundMix}
+          volume={room.soundVolume}
+          mood={
+            view === 'garden'
+              ? gardenMood({ weather: todaysWeather(localDay(), townSky), night: gardenNight(new Date().getHours()), season: gardenSeason(localDay()) ?? 'winter' })
+              : undefined
+          }
+        />
         {roomOpen && !offShelf && (
           <RoomPanel
             books={books}
+            treasures={{ all: treasures, dogPoints: badgeExtras.dogPoints }}
             room={room}
             onRoom={setRoom}
             onClose={() => setRoomOpen(false)}
@@ -1123,7 +1148,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         )}
         {view === 'series' && (
           <PageWhileLoading>
-            <SeriesPage books={books} onShowBook={showBook} />
+            <SeriesPage books={books} onShowBook={showBook} onAddUpNext={addUpNext} />
           </PageWhileLoading>
         )}
         {view === 'stats' && (
@@ -1164,7 +1189,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         {view === 'garden' && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
-              <GardenPage books={books} paused={!!selected || adding !== null || wishing} onShowBook={showBook} onOpenDay={openCalendarDay} />
+              <GardenPage books={books} paused={!!selected || adding !== null || wishing} onShowBook={showBook} onOpenDay={openCalendarDay} townSky={townSky} />
             </PageWhileLoading>
           </ClientOnly>
         )}
@@ -1172,6 +1197,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           <ClientOnly fallback={null}>
             <PageWhileLoading>
               <DartsPage books={books} accountId={account?.id ?? null} onShowBook={showBook} />
+            </PageWhileLoading>
+          </ClientOnly>
+        )}
+        {/* the bandstand and her musicians on their own stage (Hanna, 2 Dec 2026) */}
+        {view === 'orchestra' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <OrchestraPage books={books} />
             </PageWhileLoading>
           </ClientOnly>
         )}
@@ -1255,6 +1288,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       {selected && (
         <BookPanel
           key={selected.id}
+          accountId={account?.id ?? null}
           book={selected}
           focusStart={fromLink === selected.id}
           {...(panelFinish.next && {
@@ -1275,8 +1309,17 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           })}
           upNext={{
             on: isUpNext(selected),
-            onToggle: () => (isUpNext(selected) ? updateBook(selected.id, { upNext: undefined }) : addUpNext(selected)),
+            onToggle: () => (isUpNext(selected) ? updateBook(selected.id, { upNext: undefined, ...leaveUpNextPatch(selected) }) : addUpNext(selected)),
           }}
+          {...(selected.status === 'want' &&
+            !selected.wish &&
+            timesRead(selected) === 0 && {
+              someday: {
+                on: isSomeday(selected),
+                tokens: addTokens(books),
+                onMove: () => updateBook(selected.id, isSomeday(selected) ? toPilePatch() : toSomedayPatch()),
+              },
+            })}
           onFace={showFace}
           // finishing a book counts as a read, finishing it again as one more (#53)
           onStatus={(status) => {
@@ -1461,7 +1504,7 @@ function useHeaderHeight() {
  * More for the rest. On a computer the tabs at the top stay; this bar is only shown on a phone.
  */
 const BAR: readonly View[] = ['shelf', 'dashboard', 'calendar', 'challenges']
-const MORE: readonly View[] = ['series', 'stats', 'creatures', 'garden', 'darts']
+const MORE: readonly View[] = ['series', 'stats', 'creatures', 'garden', 'darts', 'orchestra']
 
 function BottomBar({ view, onView, onBookshop }: { view: View; onView: (view: View) => void; onBookshop: () => void }) {
   const [more, setMore] = useState(false)
@@ -1482,7 +1525,7 @@ function BottomBar({ view, onView, onBookshop }: { view: View; onView: (view: Vi
       <nav className="bottom-bar" aria-label="Pages">
         {more && (
           <div className="bottom-more" role="menu" aria-label="More pages">
-            {VIEWS.filter((v) => MORE.includes(v.view)).map((v) => (
+            {VIEWS.filter((v) => MORE.includes(v.view) && !AFTER_BOOKSHOP.includes(v.view)).map((v) => (
               <button key={v.view} type="button" role="menuitem" aria-current={v.view === view ? 'page' : undefined} onClick={() => go(v.view)}>
                 <span aria-hidden>{v.icon}</span> {v.label}
               </button>
@@ -1497,6 +1540,12 @@ function BottomBar({ view, onView, onBookshop }: { view: View; onView: (view: Vi
             >
               <span aria-hidden>🪙</span> Bookshop
             </button>
+            {/* the Orchestra after the Bookshop, as on the computer's tabs (Hanna, 2 Dec 2026) */}
+            {VIEWS.filter((v) => AFTER_BOOKSHOP.includes(v.view)).map((v) => (
+              <button key={v.view} type="button" role="menuitem" aria-current={v.view === view ? 'page' : undefined} onClick={() => go(v.view)}>
+                <span aria-hidden>{v.icon}</span> {v.label}
+              </button>
+            ))}
           </div>
         )}
         {BAR.map((id) => VIEWS.find((v) => v.view === id)!).map((v) => (

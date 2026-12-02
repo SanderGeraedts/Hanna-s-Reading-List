@@ -11,6 +11,8 @@ const pb = vi.fn()
 vi.mock('./pocketbase', () => ({ pb: (...a: unknown[]) => pb(...a), pocketbaseUrl: () => 'http://fake.invalid' }))
 
 const { runReadingReminders } = await import('./reminders')
+const { reminderMessage } = await import('#/lib/reminder')
+type Book = import('#/lib/library').Book
 
 const KEYS = { p256dh: 'p', auth: 'a' }
 const reading = { id: 'hob', title: 'The Hobbit', authors: [], color: '#888', status: 'reading', addedAt: 0, pages: 190, progress: 0.8 }
@@ -37,11 +39,11 @@ describe('sending the reminder (T-0133)', () => {
     // 19:00 UTC on 28 November is 20:00 in Amsterdam
     const result = await runReadingReminders('secret', new Date(Date.UTC(2026, 10, 28, 19, 0)))
     expect(result.sent).toBe(2)
-    expect(JSON.parse(sendNotification.mock.calls[0][1])).toEqual({
-      title: '📖 Almost done',
-      body: '38 pages left in The Hobbit. Finish it tonight?',
-      url: '/?book=hob',
-    })
-    expect(JSON.parse(sendNotification.mock.calls[1][1]).title).toBe('📖 A little reading?')
+    // the words of that day (they change day to day, 2 December 2026)
+    const sent = JSON.parse(sendNotification.mock.calls[0][1])
+    expect(sent).toEqual(reminderMessage([reading as Book], '2026-11-28'))
+    expect(sent.url).toBe('/?book=hob')
+    expect(sent.body).toMatch(/38 pages.*The Hobbit/)
+    expect(JSON.parse(sendNotification.mock.calls[1][1])).toEqual(reminderMessage([], '2026-11-28'))
   })
 })

@@ -2,6 +2,8 @@ import { createServerFn } from '@tanstack/react-start'
 import { genresFromSubjects } from '#/lib/genres'
 import { toLanguageCode } from '#/lib/languages'
 import { parsePublished, publishedYear } from '#/lib/bookFacts'
+import { toAuthorInfo } from '#/lib/moreFacts'
+import type { AuthorInfo, AuthorSearch } from '#/lib/moreFacts'
 
 /**
  * Server functions talking to the Open Library API (https://openlibrary.org/developers/api).
@@ -270,4 +272,23 @@ export const getCoverChoices = createServerFn({ method: 'GET' })
     // no work of our own: also look through the editions of the best search match
     if (!data.workKey && docs[0]?.key) await editions(docs[0].key)
     return ids.slice(0, 36)
+  })
+
+/**
+ * What Open Library knows about one author, for "About your books" in the Fact of the day (Hanna,
+ * 29 November 2026). Fetched only when she taps for another fact; null when the author isn't found,
+ * Open Library names someone else, or it doesn't answer: the card then quietly goes without.
+ */
+export const getAuthorInfo = createServerFn({ method: 'GET' })
+  .validator((input: { name: string }) => ({ name: String(input?.name ?? '').trim().slice(0, 100) }))
+  .handler(async ({ data }): Promise<AuthorInfo | null> => {
+    if (!data.name) return null
+    try {
+      const url = new URL('/search/authors.json', OL)
+      url.searchParams.set('q', data.name)
+      url.searchParams.set('limit', '1')
+      return toAuthorInfo(data.name, await getJson<AuthorSearch>(url.toString()))
+    } catch {
+      return null
+    }
   })

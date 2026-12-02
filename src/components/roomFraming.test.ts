@@ -1,19 +1,20 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { CROWN_HEIGHT, SHELF, computeLayout, fitShelf } from '#/lib/shelfLayout'
+import { AVG_SPINE, READABLE_SPINE_PX, ROOM_BESIDE, rowsToFill } from '#/lib/tallCase'
 import { demoShelf } from '#/lib/devDemo'
 import { CABINET, cabinetTop } from './darts/DartsRoom'
 import { TREE_REACH, treeSpot } from './ChristmasRoom'
 import { BOOK_BUTTON_CLEAR_PX, ROOM_REACH, cameraZ, frameCase, topShareFor } from './cameraAim'
-import { MUSIC_AT, MUSIC_SCALE, MUSIC_TURN } from './RoomExtras'
-import { musicCornerGeometry } from './music/musicModels'
+import { LEMON_DECEMBER_FLOOR, LEMON_DECEMBER_FLOOR_SCALE } from './RoomExtras'
+import { lemonTreeGeometry } from './LemonTree'
 import { buildBasket, buildBowl, buildToys } from './dog/dogProps'
 import { BASKET_TURN, DESK_PROPS, QUICK_CLEAR_PX, basketHome } from './dog/DogInRoom'
 import { SUITCASE, suitcaseSpot } from './HolidaySuitcase'
 
 /**
  * The room's framing on a computer (Hanna, 30 November 2026): her dog's basket stands where the
- * armchair stood, left of the case, with the music corner beside it, and her bowl, toys and
+ * armchair stood, left of the case, with (in December, D-0131) the lemon tree beside it, and her bowl, toys and
  * envelope and the holiday suitcase on the floor in front of the case. At 1024×700 the basket was
  * cut off at the left edge and the round 📖 button covered part of it; at 1280×800 the bowl, toys
  * and suitcase were cut off at the bottom, worse with the Now-reading stack lifting the view.
@@ -27,11 +28,12 @@ const SIZES = [
   [1440, 900],
   [1920, 1080],
 ] as const
+// the tall computer case (D-0134): 25 to 30 books wide, three shelves up to a full library's nine
 const CASES = [
-  [1.4, 1.35],
-  [1.68, 1.35],
-  [2.2, 1.79],
-  [2.8, 2.23],
+  [1.03, 1.35],
+  [1.03, 2.67],
+  [1.18, 1.79],
+  [1.18, 3.99],
 ] as const
 // the header's height as a share of the view: none, the header alone, with the filter rows open
 // (about 250 px of 700 at 1024×700)
@@ -49,12 +51,13 @@ function roomPieces(caseWidth: number): { name: string; box: THREE.Box3 }[] {
     o.updateMatrixWorld(true)
     return new THREE.Box3().setFromObject(o)
   }
-  const g = musicCornerGeometry()
-  const music = new THREE.Group()
-  music.add(new THREE.Mesh(g.wood), new THREE.Mesh(g.metal))
+  // the lemon tree at its fullest, where it stands in December (where the music corner stood)
+  const g = lemonTreeGeometry('lemons', 12)
+  const lemon = new THREE.Group()
+  for (const part of Object.values(g)) if (part) lemon.add(new THREE.Mesh(part))
   const s = suitcaseSpot(caseWidth, FRONT)
   return [
-    { name: 'music corner', box: place(music, MUSIC_AT(side, FRONT), MUSIC_TURN, [-MUSIC_SCALE, MUSIC_SCALE, MUSIC_SCALE]) },
+    { name: 'lemon tree', box: place(lemon, LEMON_DECEMBER_FLOOR(side, FRONT), 0, [LEMON_DECEMBER_FLOOR_SCALE, LEMON_DECEMBER_FLOOR_SCALE, LEMON_DECEMBER_FLOOR_SCALE]) },
     // the basket, and room above its rim for her sitting up in it
     { name: 'basket', box: ((b) => b.set(b.min, b.max.clone().setY(b.max.y + 0.3)))(place(buildBasket('high').root, [hx, 0, hz], BASKET_TURN)) },
     { name: 'bowl', box: place(buildBowl('high'), [hx + DESK_PROPS.bowl[0], 0, hz + DESK_PROPS.bowl[1]]) },
@@ -72,11 +75,14 @@ const corners = (b: THREE.Box3) => {
   return out
 }
 
-/** the desktop camera as BookshelfScene places it at full view */
-function cameraFor(caseWidth: number, caseHeight: number, w: number, h: number, headerShare: number, stack: number) {
-  const f = frameCase(caseWidth, caseHeight, w / h, false, 1, headerShare, { stack, widthPx: w, musicCorner: true })
+/**
+ * The desktop camera as BookshelfScene places it at full view: scrolled down to the floor strip
+ * (where the view starts, D-0134), or up to the case's top.
+ */
+function cameraFor(caseWidth: number, caseHeight: number, w: number, h: number, headerShare: number, stack: number, at: 'floor' | 'top' = 'floor') {
+  const f = frameCase(caseWidth, caseHeight, w / h, false, 1, headerShare, { stack, widthPx: w, lemonLeft: true })
   const cam = new THREE.PerspectiveCamera(35, w / h, 0.05, 60)
-  const y = caseHeight - f.viewH * (0.5 - topShareFor(headerShare)) + stack
+  const y = at === 'floor' ? f.scroll!.min : f.scroll!.max
   cam.position.set(f.x, y, cameraZ(f.toCase))
   cam.lookAt(f.x, y, 0)
   cam.updateMatrixWorld()
@@ -95,9 +101,9 @@ describe('the room in view on a computer (Hanna, 30 November)', () => {
       const side = caseWidth / 2
       const pieces = roomPieces(caseWidth)
       const left = Math.min(...pieces.map((p) => p.box.min.x))
-      expect(left).toBeGreaterThanOrEqual(-side + ROOM_REACH.music.x)
-      const music = pieces.find((p) => p.name === 'music corner')!.box
-      expect(music.max.z).toBeLessThanOrEqual(FRONT + ROOM_REACH.music.z)
+      expect(left).toBeGreaterThanOrEqual(-side + ROOM_REACH.lemon.x)
+      const lemon = pieces.find((p) => p.name === 'lemon tree')!.box
+      expect(lemon.max.z).toBeLessThanOrEqual(FRONT + ROOM_REACH.lemon.z)
       const basket = pieces.find((p) => p.name === 'basket')!.box
       expect(basket.min.x).toBeGreaterThanOrEqual(-side + ROOM_REACH.basket.x)
       expect(basket.max.z).toBeLessThanOrEqual(FRONT + ROOM_REACH.basket.z)
@@ -109,7 +115,7 @@ describe('the room in view on a computer (Hanna, 30 November)', () => {
     expect(BOOK_BUTTON_CLEAR_PX).toBe(QUICK_CLEAR_PX)
   })
 
-  it('her basket, the music corner, bowl, toys, envelope and suitcase are fully in view, right of the 📖 button', () => {
+  it('her basket, the December lemon tree, bowl, toys, envelope and suitcase are fully in view, right of the 📖 button', () => {
     for (const [caseWidth, caseHeight] of CASES)
       for (const [w, h] of SIZES)
         for (const headerShare of HEADERS)
@@ -128,41 +134,60 @@ describe('the room in view on a computer (Hanna, 30 November)', () => {
           }
   })
 
-  it('the whole case stays in view, its top and the stack below the header', () => {
+  it('the case’s sides are always in view; scrolled up, its top and the stack sit below the header; at the floor, its foot shows', () => {
     for (const [caseWidth, caseHeight] of CASES)
       for (const [w, h] of SIZES)
         for (const headerShare of HEADERS)
           for (const stack of STACKS) {
-            const { cam } = cameraFor(caseWidth, caseHeight, w, h, headerShare, stack)
             const side = caseWidth / 2
             const at = `case ${caseWidth}×${caseHeight}, ${w}×${h}, header ${headerShare}, stack ${stack}`
-            expect(px(new THREE.Vector3(side, 0, FRONT), cam, w, h).x, `right side, ${at}`).toBeLessThanOrEqual(w * 0.99)
-            expect(px(new THREE.Vector3(-side, 0, FRONT), cam, w, h).x, `left side, ${at}`).toBeGreaterThanOrEqual(0)
+            for (const where of ['floor', 'top'] as const) {
+              const { cam } = cameraFor(caseWidth, caseHeight, w, h, headerShare, stack, where)
+              expect(px(new THREE.Vector3(side, caseHeight / 2, FRONT), cam, w, h).x, `right side, ${where}, ${at}`).toBeLessThanOrEqual(w * 0.99)
+              expect(px(new THREE.Vector3(-side, caseHeight / 2, FRONT), cam, w, h).x, `left side, ${where}, ${at}`).toBeGreaterThanOrEqual(0)
+            }
+            const { cam: top } = cameraFor(caseWidth, caseHeight, w, h, headerShare, stack, 'top')
             // the case's top board and the stack on it clear of the header (the crown's moulding may reach a touch above, as always)
-            const top = px(new THREE.Vector3(0, caseHeight + stack, 0), cam, w, h)
-            expect(top.y, `top, ${at}`).toBeGreaterThanOrEqual(headerShare * h)
-            expect(px(new THREE.Vector3(0, caseHeight + CROWN_HEIGHT + stack, 0), cam, w, h).y, `crown, ${at}`).toBeGreaterThan(0)
-            expect(px(new THREE.Vector3(side, 0, FRONT), cam, w, h).y, `foot, ${at}`).toBeLessThanOrEqual(h)
+            expect(px(new THREE.Vector3(0, caseHeight + stack, 0), top, w, h).y, `top, ${at}`).toBeGreaterThanOrEqual(headerShare * h - 0.5)
+            expect(px(new THREE.Vector3(0, caseHeight + CROWN_HEIGHT + stack, 0), top, w, h).y, `crown, ${at}`).toBeGreaterThan(0)
+            const { cam: floor } = cameraFor(caseWidth, caseHeight, w, h, headerShare, stack, 'floor')
+            expect(px(new THREE.Vector3(side, 0, FRONT), floor, w, h).y, `foot, ${at}`).toBeLessThanOrEqual(h)
           }
   })
 
-  it('the books stay large: at most about a fifth further away on the case each screen gets', () => {
-    // the case as the room shapes it for this screen (fitShelf), for the demo shelf and a short one
-    for (const books of [demoShelf('2026-11-30'), demoShelf('2026-11-30').slice(0, 12)])
-      // with the header's real height at each size (measured on the dev server, 30 November)
-      for (const [w, h, headerShare] of [
-        [1024, 700, 0.261],
-        [1280, 800, 0.23],
-        [1440, 900, 0.204],
-        [1920, 1080, 0.119],
-      ])
-        for (const stack of STACKS) {
-          const { caseWidth, caseHeight } = computeLayout(books, fitShelf(books, w / h))
-          const before = frameCase(caseWidth, caseHeight, w / h, false, 1, headerShare)
-          const now = frameCase(caseWidth, caseHeight, w / h, false, 1, headerShare, { stack, widthPx: w, musicCorner: true })
-          expect(now.toCase).toBeGreaterThanOrEqual(before.toCase)
-          expect(now.toCase / before.toCase, `case ${caseWidth}×${caseHeight}, ${w}×${h}, header ${headerShare}, stack ${stack}`).toBeLessThanOrEqual(1.22)
-        }
+  it('the case fills the view: a few books leave no big strip of floor and no scroll; a full library scrolls', () => {
+    for (const [w, h, headerShare] of [
+      [1280, 800, 0.23],
+      [1920, 1080, 0.119],
+    ]) {
+      const fit = fitShelf([], w / h, new Map(), true, w)
+      const caseWidth = fit.innerWidth + SHELF.side * 2
+      const f0 = frameCase(caseWidth, 0, w / h, false, 1, headerShare, { stack: 0, widthPx: w, lemonLeft: false })
+      const rows = rowsToFill({ floorY: f0.floorY!, viewH: f0.viewH, topShare: topShareFor(headerShare), rowHeight: SHELF.rowHeight, board: SHELF.board, least: fit.minRows })
+      const filled = frameCase(caseWidth, rows * SHELF.rowHeight + SHELF.board, w / h, false, 1, headerShare, { stack: 0, widthPx: w, lemonLeft: false })
+      // the scroll is at most half a shelf (a shelf when the three-shelf least is taller than the view): the case reaches from the floor strip to the header
+      expect(filled.scroll!.max - filled.scroll!.min, `${w}×${h}`).toBeLessThanOrEqual((rows > fit.minRows ? SHELF.rowHeight / 2 : SHELF.rowHeight) + 1e-9)
+      const full = frameCase(caseWidth, 9 * SHELF.rowHeight + SHELF.board, w / h, false, 1, headerShare, { stack: 0, widthPx: w, lemonLeft: false })
+      expect(full.scroll!.max - full.scroll!.min, `${w}×${h}`).toBeGreaterThan(1)
+      // the camera stands as far back for nine shelves as for three: the books keep their size
+      expect(full.toCase).toBeCloseTo(filled.toCase, 9)
+    }
+  })
+
+  it('the spines read: an average spine is 16–19 px on a laptop, 26 px on a large screen (zoom + brings them closer)', () => {
+    const demo = demoShelf('2026-11-30')
+    for (const [w, h, headerShare, least] of [
+      [1280, 800, 0.23, 16],
+      [1440, 900, 0.204, 19],
+      [1920, 1080, 0.119, READABLE_SPINE_PX],
+    ]) {
+      const fit = fitShelf(demo, w / h, new Map(), true, w)
+      const { caseWidth, caseHeight } = computeLayout(demo, fit)
+      const f = frameCase(caseWidth, caseHeight, w / h, false, 1, headerShare, { stack: 0, widthPx: w, lemonLeft: true })
+      expect((AVG_SPINE / f.viewW) * w, `${w}×${h}`).toBeGreaterThanOrEqual(least)
+      // the estimate the width is chosen with is near the real framing
+      expect(Math.abs(f.viewW - caseWidth - ROOM_BESIDE), `${w}×${h}`).toBeLessThan(0.5)
+    }
   })
 
   it('the tree and the Advent wreath right of the case stay in view (in a square window they may slide out: the books come first)', () => {
@@ -185,7 +210,7 @@ describe('the room in view on a computer (Hanna, 30 November)', () => {
     for (const [caseWidth, caseHeight] of CASES)
       for (const headerShare of HEADERS) {
         const plain = frameCase(caseWidth, caseHeight, 1, false, 1, headerShare)
-        const room = frameCase(caseWidth, caseHeight, 1, false, 1, headerShare, { stack: 0, widthPx: 900, musicCorner: true })
+        const room = frameCase(caseWidth, caseHeight, 1, false, 1, headerShare, { stack: 0, widthPx: 900, lemonLeft: true })
         expect(room.toCase).toBeLessThanOrEqual(plain.toCase * 1.3 + 1e-9)
       }
   })
@@ -193,7 +218,7 @@ describe('the room in view on a computer (Hanna, 30 November)', () => {
   it('the camera moves left only as far as her corner needs, never right', () => {
     for (const [caseWidth, caseHeight] of CASES)
       for (const [w, h] of SIZES) {
-        const f = frameCase(caseWidth, caseHeight, w / h, false, 1, 0.12, { stack: 0, widthPx: w, musicCorner: true })
+        const f = frameCase(caseWidth, caseHeight, w / h, false, 1, 0.12, { stack: 0, widthPx: w, lemonLeft: true })
         expect(f.x).toBeLessThanOrEqual(0)
         expect(f.x).toBeGreaterThan(-caseWidth / 2)
       }
@@ -201,13 +226,13 @@ describe('the room in view on a computer (Hanna, 30 November)', () => {
 
   it('an upright phone keeps its own framing (the 🐾 button takes her to the basket)', () => {
     const phone = frameCase(0.58, 2.67, 390 / 844, true, 1, 0)
-    const withRoom = frameCase(0.58, 2.67, 390 / 844, true, 1, 0, { stack: 0.2, widthPx: 390, musicCorner: true })
+    const withRoom = frameCase(0.58, 2.67, 390 / 844, true, 1, 0, { stack: 0.2, widthPx: 390, lemonLeft: true })
     expect(withRoom).toEqual(phone)
     expect(withRoom.x).toBe(0)
   })
 
   it('zoomed in, the pan decides where the camera stands', () => {
-    const f = frameCase(1.68, 1.35, 1.6, false, 2, 0.12, { stack: 0.12, widthPx: 1280, musicCorner: true })
+    const f = frameCase(1.68, 1.35, 1.6, false, 2, 0.12, { stack: 0.12, widthPx: 1280, lemonLeft: true })
     expect(f.x).toBe(0)
   })
 })

@@ -23,7 +23,8 @@ const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 describe('celebration previews', () => {
   it('each dated preview lands on its own celebration', () => {
     for (const [name, p] of Object.entries(CELEBRATION_PREVIEWS)) {
-      if (!p.at) continue
+      // award night (year awards) is a date preview, not a celebration
+      if (!p.at || name === 'award-night') continue
       const day = `${p.at[0]}-${String(p.at[1]).padStart(2, '0')}-${String(p.at[2]).padStart(2, '0')}`
       const id = (name.startsWith('sinterklaas') ? 'sinterklaas' : name === 'new-years-eve' ? 'new-year' : name) as CelebrationId
       expect(celebrationsOn(day).map((o) => o.id), name).toContain(id)
@@ -45,6 +46,15 @@ describe('celebration previews', () => {
     const today = new RealDate()
     expect((window as unknown as Record<string, unknown>).__hrlPreviewBirthday).toBe(ymd(today).slice(5))
     expect(localStorage.getItem('hannas-reading-list:birthday')).toBeNull()
+  })
+  it('?preview=evening keeps today but sets the clock to 20:00 (the evening dashboard)', () => {
+    const today = ymd(new RealDate())
+    run('?preview=evening')
+    expect(ymd(new Date())).toBe(today)
+    expect(new Date().getHours()).toBe(20)
+    window.Date = RealDate
+    run('?preview=morning')
+    expect(new Date().getHours()).toBe(8)
   })
   it('still knows the darts night', () => {
     run('?preview=darts-night')

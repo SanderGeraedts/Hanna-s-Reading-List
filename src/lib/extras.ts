@@ -12,6 +12,8 @@ import type { Repaired } from './repair'
 import { cleanHoliday } from './holidayStore'
 import { cleanMoreGoals } from './moreGoalsStore'
 import type { MoreGoals } from './moreGoalsStore'
+import { cleanAwards } from './awardsStore'
+import type { Awards } from './awardsStore'
 import type { Holiday } from './holidayStore'
 
 /**
@@ -80,6 +82,8 @@ export interface Extras {
   holiday?: Holiday
   /** more goals: monthly, pages for the year, pile (Goals & stats, 1 Dec 2026), a few dozen bytes */
   goals?: MoreGoals
+  /** her year awards: nominations and winners (Year awards, 2 Dec 2026), well under 3 kB */
+  awards?: Awards
 }
 
 /** at most 10 treats at a time (Hanna's cap, 29 November 2026; D-0120 §1, D-0125 §6): room for the dog and the practice tick */
@@ -112,13 +116,14 @@ export function extrasOf(list: readonly OwnChallenge[]): Extras {
     ...(e.repaired !== undefined && { repaired: e.repaired }),
     ...(e.holiday !== undefined && { holiday: e.holiday }),
     ...(e.goals !== undefined && { goals: e.goals }),
+    ...(e.awards !== undefined && { awards: e.awards }),
   }
 }
 
 export const extrasEmpty = (x: Extras) =>
   x.treatEvery === undefined && !x.treats?.length && !Object.keys(x.keptDays ?? {}).length && !Object.keys(x.darts ?? {}).length &&
   !Object.keys(x.dog ?? {}).length && !Object.keys(x.practice ?? {}).length && !Object.keys(x.repaired ?? {}).length &&
-  !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length
+  !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length && !Object.keys(x.awards ?? {}).length
 
 /** The entry that carries the extras, with its filler fields (D-0107 §1). */
 export function extrasEntry(x: Extras, year: number): OwnChallenge {
@@ -138,6 +143,7 @@ export function extrasEntry(x: Extras, year: number): OwnChallenge {
     ...(x.repaired && Object.keys(x.repaired).length && { repaired: x.repaired }),
     ...(x.holiday && Object.keys(x.holiday).length && { holiday: x.holiday }),
     ...(x.goals && Object.keys(x.goals).length && { goals: x.goals }),
+    ...(x.awards && Object.keys(x.awards).length && { awards: x.awards }),
   }
 }
 
@@ -201,7 +207,7 @@ export function cleanTreat(raw: unknown): Treat | null {
  */
 export function cleanExtras(raw: Record<string, unknown>, year: number): Extras {
   const out: Extras = {}
-  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals } = raw
+  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards } = raw
   if (
     isInt(treatEvery, TREAT_EVERY_MIN, TREAT_EVERY_MAX) &&
     typeof treatsFrom === 'number' &&
@@ -232,6 +238,9 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
   // more goals: a few dozen bytes, kept before the treats
   const goalsClean = cleanMoreGoals(goals)
   if (goalsClean) out.goals = goalsClean
+  // year awards: kept before the treats
+  const awardsClean = cleanAwards(awards)
+  if (awardsClean) out.awards = awardsClean
   if (Array.isArray(treats)) {
     const seen = new Set<string>()
     const list: Treat[] = []

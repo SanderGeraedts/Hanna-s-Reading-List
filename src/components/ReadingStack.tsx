@@ -24,7 +24,10 @@ export function ReadingStack({
   hovered,
   onHover,
   onOpen,
+  base,
 }: {
+  /** on the tall computer case's ladder tray (D-0134): where the stack's bottom lies, in the tray's own space */
+  base?: { x: number; y: number }
   /** nearest the end first: the first lies on top */
   ids: string[]
   dims: Map<string, BookDims>
@@ -39,10 +42,10 @@ export function ReadingStack({
 }) {
   const books = ids.map((id) => ({ id, d: dims.get(id) })).filter((b): b is { id: string; d: BookDims } => !!b.d)
   if (books.length === 0) return null
-  // left of the middle, but never past the crown's left end
-  const { x } = stackSpan(innerWidth, books.map((b) => b.d))!
+  // left of the middle, but never past the crown's left end; on the ladder's tray, where the tray says
+  const x = base ? base.x : stackSpan(innerWidth, books.map((b) => b.d))!.x
   // from the bottom up: the last one lies at the bottom
-  let y = caseHeight + CROWN_HEIGHT
+  let y = base ? base.y : caseHeight + CROWN_HEIGHT
   const placed = [...books].reverse().map((b, i) => {
     const at = { ...b, x: x + JITTER[i % JITTER.length], y: y + b.d.t / 2, yaw: YAW[i % YAW.length] }
     y += b.d.t

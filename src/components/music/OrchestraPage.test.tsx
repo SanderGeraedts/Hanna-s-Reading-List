@@ -1,0 +1,114 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type { Book } from '#/lib/library'
+import { PracticeContext } from '../PracticeContext'
+
+vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async () => ({ updated: 't' }) }))
+
+const { OrchestraPage } = await import('./OrchestraPage')
+
+/** The 🎻 Orchestra tab (Hanna, 2 Dec 2026): stage, practice, concerts, who's in it, ▶ Play. */
+
+const TODAY = '2026-12-02'
+let n = 0
+const series = (name: string, last: string, genres: string[]): Book[] =>
+  [1, 2].map((i) => ({ id: `q${n++}`, title: `${name} ${i}`, authors: [], color: '#333', addedAt: n, series: name, seriesIndex: i, status: 'read' as const, finished: [i === 2 ? last : '2025-01-02'], genres }))
+const started: Book[] = [
+  { id: 'h1', title: 'Hobbit 1', authors: [], color: '#333', addedAt: 1, series: 'Hobbit', seriesIndex: 1, status: 'read', finished: ['2026-10-01'] },
+  { id: 'h2', title: 'Hobbit 2', authors: [], color: '#333', addedAt: 2, series: 'Hobbit', seriesIndex: 2, status: 'want' },
+]
+const books = [...series('Dune', '2026-03-01', ['Science fiction']), ...series('Emma', '2026-04-01', ['Classics']), ...series('Old', '2025-05-01', ['Fantasy']), ...started]
+
+const practice = (days: string[]) => ({ days: new Set(days), tick: vi.fn(), ready: true })
+
+let made = 0
+class FakeAudio {
+  currentTime = 0
+  state = 'running'
+  destination = {}
+  constructor() {
+    made++
+  }
+  private node = () => ({ connect: (x: unknown) => x ?? this.node(), gain: { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} } })
+  createGain = () => this.node()
+  createBiquadFilter = () => ({ ...this.node(), type: '', frequency: { value: 0 } })
+  createOscillator = () => ({ ...this.node(), type: '', frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, start() {}, stop() {} })
+  resume = async () => {}
+  close = async () => {}
+}
+
+beforeEach(() => {
+  made = 0
+  localStorage.clear()
+  ;(window as unknown as { AudioContext: unknown }).AudioContext = FakeAudio
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+const show = (days: string[] = ['2026-12-01']) =>
+  render(
+    <PracticeContext.Provider value={practice(days)}>
+      <OrchestraPage books={books} today={TODAY} />
+    </PracticeContext.Provider>,
+  )
+
+describe('the Orchestra tab', () => {
+  it("shows the stage with her oboe and this year's musicians, who brought them and what brings the next", () => {
+    const { container } = show()
+    expect(screen.getByRole('heading', { name: '🎻 Orchestra' })).toBeTruthy()
+    expect(screen.getByText('You and 2 musicians')).toBeTruthy()
+    // the stage is the concert view from the year story (Hanna, 2 December), not a plain 3D stage
+    expect(container.querySelector('.orchestra-stage [role="img"]')).toBeTruthy()
+    expect(screen.getAllByText('Oboe · you').length).toBeGreaterThan(0)
+    expect(screen.getByText('Glockenspiel · Dune')).toBeTruthy()
+    expect(screen.getByText(/Brought by finishing the Emma series on 1 April/)).toBeTruthy()
+    expect(screen.getByText('Finish Hobbit (1 book to go) and a violin joins.')).toBeTruthy()
+  })
+
+  it('has the practice tick and a month of practice days', () => {
+    show(['2026-12-01', '2026-12-02'])
+    expect(screen.getByRole('button', { name: 'Practised today' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByLabelText('1, practised')).toBeTruthy()
+    expect(screen.getByText('2 practice days in December')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Month before' }))
+    expect(screen.getByText('November 2026')).toBeTruthy()
+  })
+
+  it("has this year's concert and programme, and earlier years to look back on", () => {
+    show()
+    expect(screen.getByRole('heading', { name: "This year's concert" })).toBeTruthy()
+    expect(screen.getByRole('img', { name: /The year's concert: 2 musicians, from Dune, Emma.*\. Your orchestra: oboe \(you\), glockenspiel \(Dune\), violin \(Emma\)/ })).toBeTruthy()
+    // the stage shows instruments, not figures (Hanna, 2 December)
+    expect(document.querySelector('.orchestra-stage [data-place="her"][data-instrument="oboe"]')).not.toBeNull()
+    expect(document.querySelector('.orchestra-stage .garden-musician')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '🎼 2025 · 1 musician' }))
+    expect(screen.getByRole('heading', { name: 'The 2025 concert' })).toBeTruthy()
+    expect(screen.getByText('Harp · Old')).toBeTruthy()
+  })
+
+  it('a new musician gets their concert once on this device, silently', () => {
+    show()
+    expect(screen.getByText('2 new musicians joined 🎵')).toBeTruthy()
+    expect(made).toBe(0)
+    cleanup()
+    show()
+    expect(screen.queryByText('2 new musicians joined 🎵')).toBeNull()
+  })
+
+  it('plays nothing by itself; ▶ Play plays a short piece and then stops', () => {
+    vi.useFakeTimers()
+    show()
+    expect(made).toBe(0)
+    const play = screen.getByRole('button', { name: '▶ Play' })
+    fireEvent.click(play)
+    expect(made).toBe(1)
+    expect(screen.getByRole('button', { name: '■ Stop' }).getAttribute('aria-pressed')).toBe('true')
+    act(() => {
+      vi.advanceTimersByTime(12_000)
+    })
+    expect(screen.getByRole('button', { name: '▶ Play' })).toBeTruthy()
+    expect(made).toBe(1)
+  })
+})

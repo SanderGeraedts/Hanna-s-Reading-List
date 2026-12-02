@@ -1,16 +1,16 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { SHELF } from '#/lib/shelfLayout'
-import { LAMP_AT, LAMP_FOOT, MUSIC_AT, MUSIC_SCALE, MUSIC_TURN } from '../RoomExtras'
+import { LAMP_AT, LAMP_FOOT, LEMON_DECEMBER_FLOOR, LEMON_DECEMBER_FLOOR_SCALE } from '../RoomExtras'
 import { SHOE_PLAIN } from '../CelebrationRoom'
-import { musicCornerGeometry } from '../music/musicModels'
+import { lemonTreeGeometry } from '../LemonTree'
 import { BASKET_RX, BASKET_RZ, BASKET_TURN, DESK_PROPS, LOGGED_FACING, basketHome, loggedFrame } from './DogInRoom'
 import { ENVELOPE_SIZE, buildToys } from './dogProps'
 
 /**
  * The armchair went (Hanna, 30 November): her dog's basket stands where it stood, left of the
  * case, with her bowl, toys and the postcard envelope beside it; the lamp keeps its place and the
- * music corner stands beside the basket. Nothing stands in anything else, in the case or in the wall.
+ * December lemon tree (D-0131, where the music corner stood) stands beside the basket. Nothing stands in anything else, in the case or in the wall.
  */
 
 const front = SHELF.depth / 2
@@ -52,16 +52,14 @@ for (const side of [0.55, 0.9, 1.4]) {
     const [ex, ez] = DESK_PROPS.envelope
     return { x: toysAt[0] + ex, z: toysAt[1] + ez }
   })()
+  /** every vertex of the lemon tree at its fullest, on the floor where it stands in December */
   const music = (() => {
-    const g = musicCornerGeometry()
-    const [cx, , cz] = MUSIC_AT(side, front)
+    const [cx, , cz] = LEMON_DECEMBER_FLOOR(side, front)
     const out: [number, number][] = []
-    for (const geo of [g.wood, g.metal]) {
+    for (const geo of Object.values(lemonTreeGeometry('lemons', 12))) {
+      if (!geo) continue
       const p = geo.attributes.position
-      for (let i = 0; i < p.count; i++) {
-        const [x, z] = turn(-MUSIC_SCALE * p.getX(i), MUSIC_SCALE * p.getZ(i), MUSIC_TURN)
-        out.push([cx + x, cz + z])
-      }
+      for (let i = 0; i < p.count; i++) out.push([cx + LEMON_DECEMBER_FLOOR_SCALE * p.getX(i), cz + LEMON_DECEMBER_FLOOR_SCALE * p.getZ(i)])
     }
     return out
   })()
@@ -84,7 +82,7 @@ for (const side of [0.55, 0.9, 1.4]) {
       expect(inBasket(lx, lz, LAMP_FOOT + GAP)).toBe(false)
     })
 
-    it('the music corner stands beside it, clear of the basket, the lamp, the case and the wall', () => {
+    it('the lemon tree in December stands beside it, clear of the basket, the lamp, the case and the wall', () => {
       for (const [x, z] of music) {
         expect(inBasket(x, z, 0.03)).toBe(false)
         expect(nearLamp(x, z)).toBe(false)
@@ -96,7 +94,7 @@ for (const side of [0.55, 0.9, 1.4]) {
       expect(Math.max(...music.map(([, z]) => z))).toBeLessThan(hz + BASKET_RZ)
     })
 
-    it('her bowl stands outside the basket and in front of the case, clear of the lamp and the music corner', () => {
+    it('her bowl stands outside the basket and in front of the case, clear of the lamp and the December lemon tree', () => {
       for (let i = 0; i < 36; i++) {
         const x = bowl[0] + Math.cos((i / 36) * Math.PI * 2) * BOWL_R
         const z = bowl[1] + Math.sin((i / 36) * Math.PI * 2) * BOWL_R
