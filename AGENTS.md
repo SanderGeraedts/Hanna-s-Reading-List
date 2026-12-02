@@ -54,7 +54,7 @@ Rules that hold only for this project. Each one points at the decision behind it
   the auto-merge workflow (`waits-for-engineer`) and Sander merges it. `.github/CODEOWNERS`
   only requests his review.
 - **Commands:** `pnpm install`, `pnpm run dev` (http://localhost:3000), `pnpm test`,
-  `pnpm run build`. A merge to `main` deploys the site on Netlify within minutes; every pull
-  request that changes the app gets a Netlify deploy preview. A change that touches only
-  `docs/` or Markdown at the root gets no preview and no redeploy (D-0078,
-  `scripts/netlify-ignore.mjs`).
+  `pnpm run build`. A merge to `main` deploys the site on Netlify within minutes. Pull requests
+  get no deploy preview (D-0129): check a change in the local app instead, and on Hanna's
+  instance let her try it there before the pull request. A merge that touches only `docs/` or
+  Markdown at the root doesn't redeploy (D-0078, `scripts/netlify-ignore.mjs`).
