@@ -1138,6 +1138,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             onAddWish={addWishFor}
             loaded={loaded}
             onOpenWishlist={openWishlist}
+            onAddUpNext={addUpNext}
             trouble={
               troubleFromSync(sync)
                 ? { kind: troubleFromSync(sync)!, onRetry: refreshAll, busy: syncing }
@@ -1165,7 +1166,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         )}
         {view === 'calendar' && (
           <PageWhileLoading>
-            <CalendarPage books={books} onShowBook={showBook} onUpdate={updateBook} startMonth={search.month} startDay={search.day} accountId={account?.id ?? null} />
+            <CalendarPage books={books} onShowBook={showBook} onUpdate={updateBook} onAddUpNext={addUpNext} startMonth={search.month} startDay={search.day} accountId={account?.id ?? null} />
           </PageWhileLoading>
         )}
         {view === 'creatures' && (

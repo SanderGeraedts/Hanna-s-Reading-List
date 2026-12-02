@@ -152,6 +152,10 @@ export interface Book {
   dust?: { off: string; blown?: number }
   /** its place in Up next (upNext.ts), 1 first; left out = not in Up next. Only counts on the pile. */
   upNext?: number
+  /** the day (yyyy-mm-dd) she planned to start this pile book, from the Calendar (plannedDays.ts); left out = none */
+  planned?: string
+  /** the day she last said "Keep it on my pile" after a year on it (someday.ts, stillOnPile); left out = never asked */
+  pileAsked?: string
   /**
    * The Someday shelf (someday.ts, D-0133): the day (yyyy-mm-dd) this book last joined her pile.
    * Left out = worked out by rule. Only books she moves get it; nothing is set in bulk.

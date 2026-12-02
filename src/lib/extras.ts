@@ -30,7 +30,7 @@ import type { Holiday } from './holidayStore'
  *
  * And her darts settings (T-0150, D-0117): one compact `darts` key, under 800 bytes.
  *
- * And her dog (T-0154, D-0120): one compact `dog` key, under 400 bytes; and her music practice
+ * And her dog (T-0154, D-0120): one compact `dog` key, under 600 bytes (About her added 3 Dec 2026); and her music practice
  * (T-0156, D-0125): one `practice` key, a bitmap per year, under 400 bytes. Her own treats are
  * capped at 10 to make room.
  *
@@ -72,7 +72,7 @@ export interface Extras {
   keptDays?: KeptDays
   /** her darts settings (D-0117), at most 800 bytes */
   darts?: Darts
-  /** her dog (D-0120), at most 400 bytes */
+  /** her dog (D-0120), at most 600 bytes (with About her, 3 December 2026) */
   dog?: Dog
   /** her music practice ticks, one bitmap per year, newest 5 (D-0125) */
   practice?: Practice
@@ -223,7 +223,7 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
   // darts settings too (D-0117 §3): at most 800 bytes of their own, kept before the treats
   const dartsClean = cleanDarts(darts)
   if (dartsClean) out.darts = dartsClean
-  // her dog too (D-0120): at most 400 bytes, kept before the treats
+  // her dog too (D-0120): at most 600 bytes, kept before the treats
   const dogClean = cleanDog(dog)
   if (dogClean) out.dog = dogClean
   // music practice too (D-0125 §2): at most 400 bytes, kept before the treats

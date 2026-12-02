@@ -92,3 +92,27 @@ export const GENRE_INSTRUMENT: Record<string, Instrument> = {
 export const NO_GENRE_INSTRUMENT: Instrument = 'violin'
 
 export const instrumentFor = (genre: string | null | undefined): Instrument => (genre && GENRE_INSTRUMENT[genre]) || NO_GENRE_INSTRUMENT
+
+/** Every instrument a series can play: all but the oboe, which is her own seat. */
+export const SERIES_POOL: Instrument[] = (Object.keys(INSTRUMENT_NAMES) as Instrument[]).filter((i) => i !== 'oboe')
+
+const hash = (s: string) => {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
+  return h >>> 0
+}
+
+/**
+ * Hanna, 3 December 2026: a series gets a random instrument, not one by its genre (so a shelf of
+ * fantasy isn't a hundred harps). Random but fixed: worked out from the series' key, so it never
+ * changes. `taken` (the instruments already in that year's orchestra) is skipped while there is
+ * still a new one, so a year's orchestra stays as mixed as it can be.
+ */
+export function instrumentForSeries(key: string, taken: ReadonlySet<Instrument> = new Set()): Instrument {
+  const start = hash(key.toLowerCase()) % SERIES_POOL.length
+  for (let i = 0; i < SERIES_POOL.length; i++) {
+    const pick = SERIES_POOL[(start + i) % SERIES_POOL.length]
+    if (!taken.has(pick)) return pick
+  }
+  return SERIES_POOL[start]
+}

@@ -5,7 +5,8 @@ import { seriesGenre } from '../creatures/seriesEggs'
 import { sleepReadIds } from '../sleepSeries'
 import { allFinishes } from '../stats'
 import { shelfBooks } from '../wishlist'
-import { FAMILY_OF, instrumentFor } from '../music/instruments'
+import { FAMILY_OF, instrumentForSeries } from '../music/instruments'
+import type { Instrument as SeriesInstrument } from '../music/instruments'
 import type { Family, Instrument } from '../music/instruments'
 import { seriesFinishes } from './path'
 
@@ -72,11 +73,14 @@ export interface Musician {
  * rule (the same function, `seriesFinishes`), in finishing order.
  */
 export function orchestra(all: readonly Book[], year: number, today = localDay()): Musician[] {
+  // a random, fixed instrument per series, as mixed as can be within the year (Hanna, 3 December 2026)
+  const taken = new Set<SeriesInstrument>()
   return seriesFinishes(all, today)
     .filter((f) => f.day.startsWith(`${year}-`))
     .map(({ row, day }) => {
       const genre = seriesGenre(row.slots.flatMap((s) => (s.book ? [s.book] : [])))
-      const instrument = instrumentFor(genre)
+      const instrument = instrumentForSeries(row.key, taken)
+      taken.add(instrument)
       return { id: row.key, series: row.name, day, genre, instrument, family: FAMILY_OF[instrument] }
     })
 }

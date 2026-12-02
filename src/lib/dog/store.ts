@@ -4,8 +4,13 @@
  * T-0155), so part 2 changes no stored shape. The dog's name is her content: it lives only in
  * her saved extras, never in the repository.
  *
- * No imports at run time, so `extras.ts` can use it without a cycle.
+ * Its only run-time import is `about.ts` (no imports), so `extras.ts` can use it without a cycle.
  */
+import { cleanAbout } from './about'
+import type { About } from './about'
+
+/** the toy letters of TOYS in walks.ts (kept here so this file imports nothing heavier) */
+const TOY_LETTERS = [...'abcdefghijkl']
 export interface Dog {
   /** her dog's name, typed by her: trimmed, at most 20 characters (an emoji counts as one) */
   n?: string
@@ -31,9 +36,11 @@ export interface Dog {
   d?: string
   /** that day's care counts: 6 digits (walk, petting, washing, brushing, treats, fetch) */
   a?: string
+  /** About her (3 December 2026): favourite toy, treat, spot, habits, age and quirks (about.ts) */
+  h?: About
 }
 
-export const DOG_BUDGET = 400
+export const DOG_BUDGET = 600
 export const DOG_NAME_MAX = 20
 export const POINTS_MAX = 99_999
 /** the daily caps per care action, in the order of `a` (D-0122 §2) */
@@ -96,7 +103,14 @@ export function cleanDog(raw: unknown): Dog | undefined {
     out.d = r.d
     if (a) out.a = a
   }
-  // every other key is bounded (about 200 bytes at most); only a name of 20 long joined emoji
+  const h = cleanAbout(r.h, TOY_LETTERS)
+  if (h) out.h = h
+  // quirks go first when it doesn't fit (long emoji), one at a time
+  while (out.h?.q && byteSize(out) > DOG_BUDGET) {
+    out.h.q = out.h.q.slice(0, -1)
+    if (!out.h.q.length) delete out.h.q
+  }
+  // every other key is bounded (about 300 bytes at most); only a name of 20 long joined emoji
   // could pass the budget, and then it loses its last characters until it fits
   while (out.n && byteSize(out) > DOG_BUDGET) {
     const shorter = cleanDogName(upTo(out.n, Math.max(0, splitCount(out.n) - 1)))
@@ -109,14 +123,14 @@ export function cleanDog(raw: unknown): Dog | undefined {
 /**
  * Two copies of her dog meeting (D-0120 §3): nothing that only grows ever goes down. `p` takes
  * the larger; `w` and `s` for the same route the larger; `f` and `y` the longer; `a` for the same
- * day the larger digit each (else the later day's). Name, colours and companion come from `b`,
+ * day the larger digit each (else the later day's). Name, colours, companion and About her come from `b`,
  * the newer copy (the one being saved).
  */
 export function mergeDog(a: Dog | undefined, b: Dog | undefined): Dog | undefined {
   if (!a) return cleanDog(b)
   if (!b) return cleanDog(a)
   const out: Dog = { ...a, ...b }
-  for (const k of ['n', 'c', 'm', 'r', 'b'] as const) if (b[k] === undefined) delete out[k]
+  for (const k of ['n', 'c', 'm', 'r', 'b', 'h'] as const) if (b[k] === undefined) delete out[k]
   const p = Math.max(a.p ?? 0, b.p ?? 0)
   if (p) out.p = p
   if (a.r && a.r === b.r) {

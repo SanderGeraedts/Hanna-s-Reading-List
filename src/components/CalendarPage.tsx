@@ -25,6 +25,8 @@ import { christmasDays } from '#/lib/christmas'
 import { useCelebrationSettings } from './useCelebrations'
 import { decodeWindows, tournamentOf } from '#/lib/darts/tournaments'
 import type { Window } from '#/lib/darts/tournaments'
+import { inHoliday, planChoices, plannedDay } from '#/lib/plannedDays'
+import type { Holiday } from '#/lib/holidayStore'
 
 interface Props {
   books: Book[]
@@ -37,6 +39,8 @@ interface Props {
   startDay?: string
   /** signed in: her darts days and tournaments come from her settings (T-0152) */
   accountId?: string | null
+  /** planning a book on a day also puts it in Up next (asks which to swap out when full) */
+  onAddUpNext?: (book: Book) => void
 }
 
 /**
@@ -45,7 +49,7 @@ interface Props {
  * reading-day dots with each month's finished covers. Only for looking:
  * dates are changed in the book panel.
  */
-export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay, accountId = null }: Props) {
+export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay, accountId = null, onAddUpNext }: Props) {
   // darts days (✓) and tournament days (a lilac band) on the month (T-0152 Design §3)
   const [, , , extras] = useOwnChallenges(accountId)
   const dartsDays = useMemo(() => dartsDaysOf(extras.darts), [extras.darts])
@@ -125,6 +129,8 @@ export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay
             onUpdate={onUpdate}
             dartsDays={dartsDays}
             windows={windows}
+            holiday={extras.holiday}
+            onAddUpNext={onAddUpNext}
           />
         ) : (
           <YearView
@@ -155,7 +161,11 @@ function MonthView({
   onUpdate,
   dartsDays,
   windows,
+  holiday,
+  onAddUpNext,
 }: {
+  holiday?: Holiday
+  onAddUpNext?: (book: Book) => void
   dartsDays: Set<string>
   windows: Window[]
   books: Book[]
@@ -189,6 +199,16 @@ function MonthView({
   const prefix = `${year}-${String(month).padStart(2, '0')}-`
   const monthDarts = [...dartsDays].some((d) => d.startsWith(prefix))
   const monthTour = windows.some((w) => w.start <= `${prefix}31` && w.end >= `${prefix}01`)
+  // planned books (Hanna, 29 November 2026) and her holiday dates, as small marks with a key
+  const plannedByDay = useMemo(() => {
+    const m = new Map<string, Book[]>()
+    for (const b of books) {
+      const d = plannedDay(b)
+      if (d?.startsWith(prefix)) m.set(d, [...(m.get(d) ?? []), b])
+    }
+    return m
+  }, [books, prefix])
+  const monthHoliday = weeks.flat().some((d) => !!d && inHoliday(holiday, dayKey(d)))
   const pickedEntries = picked ? (byDay.get(picked) ?? []) : []
   const pickedReleases = picked ? (releases.byDay.get(picked) ?? []) : []
 
@@ -241,6 +261,8 @@ function MonthView({
                   const practisedDay = practice.has(dayKey(d))
                   const darts = dartsDays.has(dayKey(d))
                   const party = marks.get(dayKey(d)) ?? []
+                  const planned = plannedByDay.get(dayKey(d)) ?? []
+                  const away = inHoliday(holiday, dayKey(d))
                   const tour = windows.find((w) => w.start <= dayKey(d) && dayKey(d) <= w.end)
                   const tourName = tour && tournamentOf(tour.code)!.short
                   const story = [
@@ -250,6 +272,8 @@ function MonthView({
                     ...coming.map((b) => `${b.title} comes out`),
                     ...(darts ? ['darts day'] : []),
                     ...party.map((c) => c.name),
+                    ...planned.map((b) => `you planned to start ${b.title}`),
+                    ...(away ? ['holiday'] : []),
                     ...(tourName ? [tourName] : []),
                   ].join('; ')
                   return (
@@ -277,8 +301,10 @@ function MonthView({
                               {party.map((c) => c.emoji).join('')}
                             </span>
                           )}
-                          {(moon || noted || keptOnly || shield || practisedDay) && (
+                          {(moon || noted || keptOnly || shield || practisedDay || planned.length > 0 || away) && (
                             <span className="day-marks" aria-hidden>
+                              {away && '🧳'}
+                              {planned.length > 0 && '📅'}
                               {keptOnly && '✓'}
                               {shield && '🛡️'}
                               {noted && '✎'}
@@ -291,6 +317,11 @@ function MonthView({
                         {entries.length === 0 && coming.length > 0 && (
                           <span className="day-cover release">
                             <Cover book={coming[0]} small />
+                          </span>
+                        )}
+                        {entries.length === 0 && coming.length === 0 && planned.length > 0 && (
+                          <span className="day-cover planned">
+                            <Cover book={planned[0]} small />
                           </span>
                         )}
                         {darts && (
@@ -316,6 +347,21 @@ function MonthView({
             ))}
           </tbody>
         </table>
+        {(monthHoliday || plannedByDay.size > 0) && (
+          <p className="small-text calendar-legend">
+            {plannedByDay.size > 0 && (
+              <span>
+                <span aria-hidden>📅</span> planned to start
+              </span>
+            )}
+            {plannedByDay.size > 0 && monthHoliday && ' · '}
+            {monthHoliday && (
+              <span>
+                <span aria-hidden>🧳</span> holiday
+              </span>
+            )}
+          </p>
+        )}
         {(monthDarts || monthTour) && (
           <p className="small-text calendar-legend">
             {monthDarts && (
@@ -356,6 +402,9 @@ function MonthView({
           pickedReleases={pickedReleases}
           sleep={sleep}
           practised={picked !== null && practice.has(dayKey(picked))}
+          planned={picked === null ? [] : (plannedByDay.get(dayKey(picked)) ?? [])}
+          canPlan={picked !== null && dayKey(picked) >= today}
+          onAddUpNext={onAddUpNext}
           onShowBook={onShowBook}
           onUpdate={onUpdate}
           isFuture={(d) => new Date(year, month - 1, d) > new Date()}
@@ -378,7 +427,15 @@ function CalendarDayAside({
   onShowBook,
   onUpdate,
   isFuture,
+  planned = [],
+  canPlan = false,
+  onAddUpNext,
 }: {
+  /** pile books she planned to start that day */
+  planned?: Book[]
+  /** today or a day to come: she can plan a book on it */
+  canPlan?: boolean
+  onAddUpNext?: (book: Book) => void
   /** the celebration days on the picked day, with their keepsake line (Hanna, 2 December 2026) */
   celebrations?: DayCelebration[]
   books: Book[]
@@ -421,7 +478,28 @@ function CalendarDayAside({
           {c.keepsake && <span className="muted"> · {c.keepsake}</span>}
         </p>
       ))}
-      {pickedEntries.length === 0 && pickedReleases.length === 0 && !future && !practised && (
+      {planned.length > 0 && (
+        <ul className="waiting-list calendar-planned">
+          {planned.map((b) => (
+            <li key={`plan-${b.id}`}>
+              <button className="cover-btn" aria-label={`Open ${b.title}`} onClick={() => onShowBook(b.id)}>
+                <Cover book={b} small />
+              </button>
+              <div className="waiting-info">
+                <p className="waiting-title">
+                  <strong>{b.title}</strong>
+                </p>
+                <p className="muted small-text">📅 You planned to start it</p>
+                <button type="button" className="link-btn small-text" onClick={() => onUpdate(b.id, { planned: undefined })}>
+                  Not this day
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canPlan && <PlanABook books={books} day={day} onUpdate={onUpdate} onAddUpNext={onAddUpNext} />}
+      {pickedEntries.length === 0 && pickedReleases.length === 0 && planned.length === 0 && !future && !practised && (
         <p className="muted small-text">Nothing on {picked} {name} yet.</p>
       )}
       {practised && <p className="small-text calendar-practised">🎵 Practised</p>}
@@ -590,5 +668,70 @@ function YearView({
         )
       })}
     </ol>
+  )
+}
+
+/**
+ * Plan ahead (Hanna, 29 November 2026): put any pile book on today or a day to come. Planning it
+ * also puts it in Up next (asks which to swap out when that is full).
+ */
+function PlanABook({
+  books,
+  day,
+  onUpdate,
+  onAddUpNext,
+}: {
+  books: Book[]
+  day: string
+  onUpdate: (id: string, patch: Partial<Book>) => void
+  onAddUpNext?: (book: Book) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [pick, setPick] = useState('')
+  const choices = useMemo(() => planChoices(books).filter((b) => b.planned !== day), [books, day])
+  useEffect(() => {
+    setOpen(false)
+    setPick('')
+  }, [day])
+  if (choices.length === 0) return null
+  if (!open) {
+    return (
+      <button type="button" className="btn small day-plan-btn" onClick={() => setOpen(true)}>
+        📅 Plan a book
+      </button>
+    )
+  }
+  const plan = () => {
+    const b = choices.find((c) => c.id === pick)
+    if (!b) return
+    onUpdate(b.id, { planned: day })
+    onAddUpNext?.({ ...b, planned: day })
+    setOpen(false)
+    setPick('')
+  }
+  return (
+    <div className="day-plan">
+      <label className="small-text">
+        Start this day:{' '}
+        <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Pick a book from your pile">
+          <option value="">Pick a book from your pile…</option>
+          {choices.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.title}
+              {b.planned ? ` (planned ${b.planned.slice(8, 10)}-${b.planned.slice(5, 7)})` : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="chips">
+        <button type="button" className="btn small primary" disabled={!pick} onClick={plan}>
+          Plan it
+        </button>
+        <button type="button" className="btn small" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+      <p className="muted small-text">It also goes in Up next.</p>
+    </div>
   )
 }

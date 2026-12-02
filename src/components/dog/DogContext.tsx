@@ -5,6 +5,8 @@ import { localDay } from '#/lib/library'
 import type { Extras } from '#/lib/extras'
 import { cleanDog, coloursKey, dogColours, hasMet } from '#/lib/dog/store'
 import type { Dog } from '#/lib/dog/store'
+import { aboutLine, greetingFor, lifeStage } from '#/lib/dog/about'
+import type { About } from '#/lib/dog/about'
 import { companionOf, withCompanion } from '#/lib/dog/companion'
 import type { Companion } from '#/lib/dog/companion'
 import {
@@ -94,6 +96,12 @@ export interface DogApi {
   setName: (name: string) => boolean
   setColours: (colours: Array<string | undefined>) => boolean
   setCompanion: (who: Companion) => boolean
+  /** About her (3 December 2026): what Hanna told the app; saved in the dog key */
+  setAbout: (about: About | undefined) => boolean
+  /** the day's line about her: a habit, a quirk, or how she reacts to the book's genre */
+  dayLine: string | undefined
+  /** a puppy plays more, a senior is calmer (from her age in About her) */
+  stage: ReturnType<typeof lifeStage>
   /** a care action: saves, plays it in the room, and says whether friendship grew */
   care: (action: Exclude<CareAction, 'walk'>) => CareResult | null
   /** petting by stroking in the room: one second counts as one petting (within the cap) */
@@ -116,6 +124,7 @@ const LEVEL_SEEN = 'hannas-reading-list:dog-level-seen'
 const CARDS_SEEN = 'hannas-reading-list:dog-postcards-seen'
 const FINISH_SEEN = 'hannas-reading-list:dog-finish-seen'
 const STARTED = 'hannas-reading-list:dog-walk-started'
+const LAST_SEEN = 'hannas-reading-list:dog-last-seen'
 const read = <T,>(key: string, fallback: T): T => {
   try {
     const v = localStorage.getItem(key)
@@ -226,6 +235,28 @@ export function useDogState({
     if (met && seen === 0) seenLevel()
   }, [met, seen, seenLevel])
 
+  // her greeting when Hanna comes back (3 December 2026): by the time away, kept on this device only
+  useEffect(() => {
+    if (!met) return
+    let away = 0
+    try {
+      const last = Number(localStorage.getItem(LAST_SEEN) ?? '')
+      if (last > 0) away = (Date.now() - last) / 3_600_000
+      localStorage.setItem(LAST_SEEN, String(Date.now()))
+    } catch {
+      /* storage blocked: no greeting */
+    }
+    const kind = greetingFor(away)
+    if (kind === 'none') return
+    // after the room has its dog: a wag (a wave of the paw), a trot over, or jumps, spins and a dance
+    const steps: DogPlay[] =
+      kind === 'wag' ? [{ kind: 'trick', trick: 'wave' }] : kind === 'trot' ? [{ kind: 'arrive' }] : [{ kind: 'arrive' }, { kind: 'trick', trick: 'spin' }, { kind: 'trick', trick: 'dance' }]
+    const timers = steps.map((p, i) => window.setTimeout(() => play(p), 2500 + i * 2200))
+    return () => timers.forEach((t) => window.clearTimeout(t))
+    // once per visit, when her dog is known
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [met])
+
   const latest = useRef({ extras, dog })
   latest.current = { extras, dog }
   const save = useCallback(
@@ -278,6 +309,21 @@ export function useDogState({
         return save(next)
       },
       setCompanion: (who) => save(withCompanion(latest.current.dog, who)),
+      setAbout: (about) => {
+        const next = { ...latest.current.dog }
+        if (about && Object.keys(about).length) next.h = about
+        else delete next.h
+        return save(next)
+      },
+      dayLine: met
+        ? aboutLine(
+            dog.h,
+            dog.n ?? '',
+            books.filter((b) => b.status === 'reading').flatMap((b) => b.genres ?? []),
+            today,
+          )
+        : undefined,
+      stage: lifeStage(dog.h),
       care: (action) => {
         const r = careFor(latest.current.dog, action, days, today)
         play({ kind: 'care', action })

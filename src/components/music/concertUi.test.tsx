@@ -3,6 +3,11 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { Book } from '#/lib/library'
 
 vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async () => ({ updated: 't' }) }))
+// each series has its own random instrument (Hanna, 3 December 2026): fixed here so the screens can be checked
+vi.mock('#/lib/music/instruments', async (orig) => ({
+  ...(await orig<typeof import('#/lib/music/instruments')>()),
+  instrumentForSeries: (key: string) => (/dune/i.test(key) ? 'glockenspiel' : 'violin'),
+}))
 
 const { YearStory } = await import('../YearStory')
 const { GardenFlat } = await import('../garden/GardenFlat')

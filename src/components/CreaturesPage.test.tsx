@@ -350,7 +350,7 @@ describe('Waiting for you and the dashboard block', () => {
     )
     // growth 60 + 3 × 3 reading days since the hatch = 69: level 3 (20 + 25 = 45, next 30)
     const waiting = screen.getByRole('region', { name: 'Waiting for you' })
-    const lines = within(waiting).getAllByText(/Biscuit/)
+    const lines = within(waiting).getAllByText(/Biscuit reached/)
     expect(lines.map((l) => l.textContent)).toEqual(['Biscuit reached level 3!'])
     fireEvent.click(within(within(waiting).getByText('Biscuit reached level 3!').closest('li')!).getByRole('button', { name: 'Nice!' }))
     expect(screen.queryByText('Biscuit reached level 3!')).toBeNull()

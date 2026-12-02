@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { somedayChoices } from '#/lib/readNext'
-import { addTokens, letGoPatch, monthBalance, balanceLine, scaleTilt, stillWantIt, totalBalance, toPilePatch, tokensText } from '#/lib/someday'
+import { addTokens, keepOnPilePatch, letGoPatch, monthBalance, balanceLine, onPileSince, scaleTilt, stillOnPile, stillWantIt, toSomedayPatch, totalBalance, toPilePatch, tokensText } from '#/lib/someday'
 import type { PileBalance as Balance } from '#/lib/someday'
 import { MINI_SIZE, miniTournamentDue, readMiniAnswer, writeMiniAnswer } from '#/lib/miniTournament'
 import { PileTournament } from './PileTournament'
@@ -18,6 +18,14 @@ function agoText(day: string, today: string): string {
   return days === 1 ? 'yesterday' : `${days} days ago`
 }
 
+/** "a year", "14 months", "2 years" */
+function waitedFor(day: string, today: string): string {
+  const months = Math.floor((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${day}T12:00:00Z`)) / 86_400_000 / 30.44)
+  if (months < 13) return 'a year'
+  if (months < 24) return `${months} months`
+  return `${Math.floor(months / 12)} years`
+}
+
 /**
  * The Someday shelf in Waiting for you (D-0133): "Still want it?" for Storytel saves that have
  * waited 2 weeks, and the mini tournament after a finish. `node` is undefined when nothing waits,
@@ -26,6 +34,8 @@ function agoText(day: string, today: string): string {
 export function useSomedayWaiting(books: Book[], onUpdate: Update, onShowBook: (id: string) => void, today = localDay()) {
   const [answered, setAnswered] = useState<string | null>(readMiniAnswer)
   const asks = useMemo(() => stillWantIt(books, today).slice(0, 3), [books, today])
+  // a year on the pile (Hanna, 3 December 2026): stay on the pile, or back to Someday?
+  const long = useMemo(() => stillOnPile(books, today).slice(0, 3), [books, today])
   const due = useMemo(() => miniTournamentDue(books, answered, today), [books, answered, today])
   const tokens = useMemo(() => addTokens(books, today), [books, today])
   /** the tournament being played: its books and tokens are fixed when it starts */
@@ -37,8 +47,34 @@ export function useSomedayWaiting(books: Book[], onUpdate: Update, onShowBook: (
   }
 
   const node =
-    asks.length > 0 || due || playing ? (
+    asks.length > 0 || long.length > 0 || due || playing ? (
       <>
+        {long.length > 0 && (
+          <ul className="waiting-list still-on-pile">
+            {long.map((b) => (
+              <li key={b.id}>
+                <button className="cover-btn" aria-label={`Open ${b.title}`} onClick={() => onShowBook(b.id)}>
+                  <Cover book={b} small />
+                </button>
+                <div className="waiting-info">
+                  <p className="waiting-title">
+                    <strong>Still on your pile?</strong> {b.title}
+                    {b.authors.length > 0 && <span className="muted small-text"> · {b.authors.join(', ')}</span>}
+                  </p>
+                  <p className="muted small-text">It has waited on your pile for {waitedFor(onPileSince(b), today)}.</p>
+                  <div className="chips">
+                    <button type="button" className="btn small primary tall" aria-label={`Keep ${b.title} on my pile`} onClick={() => onUpdate(b.id, keepOnPilePatch(today))}>
+                      Keep it on my pile
+                    </button>
+                    <button type="button" className="btn small tall" aria-label={`Move ${b.title} back to Someday`} onClick={() => onUpdate(b.id, toSomedayPatch(today))}>
+                      Back to Someday
+                    </button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
         {asks.length > 0 && (
           <ul className="waiting-list still-want">
             {asks.map((b) => (

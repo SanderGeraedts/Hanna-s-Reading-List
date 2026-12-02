@@ -3,17 +3,35 @@ import type { DartsState } from './useDarts'
 import { lineBitsCalendar } from './lineCalendar'
 import { checkoutOfTheDay } from '#/lib/darts/checkout'
 import { useCheckoutSolved } from './CheckoutPuzzle'
+import { useMemo } from 'react'
+import type { Book } from '#/lib/library'
+import { season } from '#/lib/darts/season'
+import { liveScore, newsOfTheDay, roundResult } from '#/lib/darts/news'
+import { useEntries } from './useEntries'
+import { useRepairedDays } from '../StreakContext'
 
 /**
  * The one darts line inside Reading today (T-0150 Design §6, D-0093): "🎯 132 left · The Bookworm
  * 210", or "🎯 Darts: walk on!" before the kick-off; the whole line opens the Darts tab. Parts 2
  * and 3 add bits after " · " (`lineBoard.ts`, `lineCalendar.ts`); never a block.
  */
-export function DartsLine({ state, onOpen }: { state: DartsState; onOpen?: () => void }) {
+export function DartsLine({ state, onOpen, books }: { state: DartsState; onOpen?: () => void; books?: Book[] }) {
   const worm = opponentOf(state.darts)
+  // darts extras (Hanna, 3 December 2026): the live match score, yesterday's round, or the day's news
+  const [entries] = useEntries()
+  const repaired = useRepairedDays()
+  const news = useMemo(() => {
+    if (!books || !state.darts.k) return null
+    try {
+      const s = season(books, state.darts, state.today, [], entries, repaired)
+      return liveScore(s) ?? roundResult(s, state.today)?.line ?? newsOfTheDay(s, state.today)
+    } catch {
+      return null
+    }
+  }, [books, state.darts, state.today, entries, repaired])
   // the checkout puzzle (Hanna, 29 November): "Checkout 121" until solved, then "Checkout ✓"
   const checkoutSolved = useCheckoutSolved(state.today)
-  const extra = [...lineBitsCalendar(state), checkoutSolved ? 'Checkout ✓' : `Checkout ${checkoutOfTheDay(state.today).score}`]
+  const extra = [...lineBitsCalendar(state), ...(news ? [news] : []), checkoutSolved ? 'Checkout ✓' : `Checkout ${checkoutOfTheDay(state.today).score}`]
   const leg = state.game?.current
   const playing = leg && leg.start <= state.today ? leg : state.game?.legs.filter((l) => l.start <= state.today).at(-1)
   let text: string

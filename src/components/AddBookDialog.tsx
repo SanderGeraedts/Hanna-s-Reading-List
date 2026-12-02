@@ -1,3 +1,4 @@
+import { addTokens, tokensText } from '#/lib/someday'
 import { guessLanguage } from '#/lib/languages'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
@@ -108,6 +109,8 @@ export function AddBookDialog({
             ×
           </button>
         </header>
+        {/* the Someday shelf's tokens (D-0133): a book added to read goes on the pile and uses one */}
+        <p className="muted small-text add-tokens">A book you still want to read goes on your pile and uses a token · {tokensText(addTokens(existing))}</p>
         {followUp &&
           followUpBook &&
           (followUp.from === 'wish' ? (
