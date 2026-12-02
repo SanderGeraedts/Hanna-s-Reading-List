@@ -157,7 +157,10 @@ export function TournamentCard({
   nick,
   today,
   revenge,
+  bookOf,
 }: {
+  /** the Book of the tournament (Hanna, 3 December 2026): the book with the most pages in it */
+  bookOf?: (r: TournamentResult) => string | null
   results: TournamentResult[]
   windows: Window[]
   nick: string
@@ -190,6 +193,7 @@ export function TournamentCard({
       <h2 id="darts-tournament-title">Tournaments</h2>
       {countdown && <p className="darts-countdown">{countdown}</p>}
       {ended && <p className="muted">{resultText(ended.tournament, year(ended), ended)}</p>}
+      {ended && bookOf?.(ended) && <p className="small-text darts-book-of">📖 Book of the tournament: {bookOf(ended)}</p>}
       {revenge && <p className="darts-revenge small-text">{revenge}</p>}
     </section>
   )

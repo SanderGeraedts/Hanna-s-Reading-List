@@ -12,6 +12,8 @@ import type { Darts } from '#/lib/darts/store'
 import type { Extras } from '#/lib/extras'
 import { useOwnChallenges } from '../OwnChallenges'
 import { repairedDaySet } from '#/lib/repair'
+import { worldsEnds } from '#/lib/darts/season'
+import { decodeWindows } from '#/lib/darts/tournaments'
 
 export interface DartsState {
   /** her darts settings (D-0117); `{}` before anything is saved */
@@ -58,8 +60,11 @@ export function useDartsFrom(
     return dartsPagesByDay(books, { ...(genres.size && { boost: genreBoost(genres) }), sleep: true })
   }, [books, days, today, byDay])
   const game = useMemo(
-    () => (darts.k && darts.k <= today ? play501(gameByDay, finishes, { from: darts.k, today, isDartsNight: nights, repaired }) : null),
-    [gameByDay, finishes, darts.k, today, nights, repaired],
+    () =>
+      darts.k && darts.k <= today
+        ? play501(gameByDay, finishes, { from: darts.k, today, isDartsNight: nights, repaired, seasonEnds: worldsEnds(decodeWindows(darts.t, days)) })
+        : null,
+    [gameByDay, finishes, darts.k, today, nights, repaired, darts.t, days],
   )
   const save = (next: Darts) => {
     if (signedIn && !online()) return false

@@ -64,7 +64,7 @@ export function season(
   const gameByDay = dartsPagesByDay(books, { boost, sleep: true })
   const byDay = dartsPagesByDay(books, { double: night, boost })
   const finishes = dartsFinishes(books)
-  const game = d.k && d.k <= today ? play501(gameByDay, finishes, { from: d.k, today, isDartsNight: night, repaired }) : null
+  const game = d.k && d.k <= today ? play501(gameByDay, finishes, { from: d.k, today, isDartsNight: night, repaired, seasonEnds: worldsEnds(windows) }) : null
   // seeding (`seeding.ts`): the Order of Merit the day before a window starts, from what had ended by then
   const rank: RankAt = (w, before) =>
     meritOf(
@@ -119,4 +119,9 @@ export function yearInDarts(books: readonly Book[], d: Darts, year: number, toda
   if (trophies) rows.push(['Trophies', String(trophies)])
   if (s.merit.points > 0) rows.push(['Order of Merit', `#${s.merit.place}`])
   return { rows }
+}
+
+/** The last day of every Worlds: each ends a darts season, and a Bookworm match still going (Hanna, 3 December 2026). */
+export function worldsEnds(windows: readonly Window[]): Set<string> {
+  return new Set(windows.filter((w) => w.code === 'w').map((w) => w.end))
 }

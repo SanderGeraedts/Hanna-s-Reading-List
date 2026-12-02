@@ -6,6 +6,7 @@ import { askWindow } from '#/lib/darts/entries'
 import { pileBookFor } from '#/lib/darts/genreNight'
 import { headToHeads, revengeLine, rivalProfile, rivalTitles, tournamentGames } from '#/lib/darts/rivals'
 import { matchProgramme } from '#/lib/darts/programme'
+import { bookOfTournament } from '#/lib/darts/news'
 import { career, reviewSpan, seasonReview, seasonsOf } from '#/lib/darts/career'
 import type { DartsSlotProps } from './slots'
 import { useDartsCalendar } from './useDartsCalendar'
@@ -95,7 +96,14 @@ export function TournamentsSlot({ books, state, nick, worm, onShowBook }: DartsS
         </section>
       )}
       {ask && <FieldSizeCard window={ask} today={today} entries={entries} onChange={setEntries} />}
-      <TournamentCard results={s.tournaments} windows={s.windows} nick={nick} today={today} revenge={revenge} />
+      <TournamentCard
+        results={s.tournaments}
+        windows={s.windows}
+        nick={nick}
+        today={today}
+        revenge={revenge}
+        bookOf={(r) => bookOfTournament(r, s.byDay, books)?.title ?? null}
+      />
       {!weekFromCalendar(today, calendarDays) && (
         <section className="dash-card" aria-labelledby="darts-week-title">
           <h2 id="darts-week-title">This week</h2>

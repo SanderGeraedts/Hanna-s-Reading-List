@@ -24,18 +24,24 @@ export interface CalendarAnswer {
 export function mergeCalendar(d: Darts, answer: CalendarAnswer, today: string, before: readonly string[] = []): Darts {
   const cal = new Set(answer.days)
   let next: Darts = { ...d }
-  for (const day of before) if (day >= today && !cal.has(day) && dartsDays(next).has(day)) next = setDartsDay(next, day, false, today)
+  // a tournament that has started keeps its dates and darts days (Hanna, 3 December 2026): its
+  // rounds are spread over those days, so a calendar change mid-way never changes a round she played
+  const running = decodeWindows(d.t, dartsDays(d)).filter((w) => w.start < today && w.end >= today)
+  const frozen = (day: string) => running.some((w) => w.start <= day && day <= w.end)
+  for (const day of before) if (day >= today && !frozen(day) && !cal.has(day) && dartsDays(next).has(day)) next = setDartsDay(next, day, false, today)
   const weeks = new Set<string>()
   for (const day of cal) if (day >= today) weeks.add(weekOf(day)[0])
   const have = dartsDays(next)
   for (const monday of weeks)
     for (const day of weekOf(monday)) {
-      if (day < today) continue
+      if (day < today || frozen(day)) continue
       const on = cal.has(day)
       if (have.has(day) !== on) next = setDartsDay(next, day, on, today)
     }
-  const fixed = decodeWindows(d.t, dartsDays(next)).filter((w) => w.end < today)
-  const fresh = answer.windows.filter((w) => w.end >= today && !fixed.some((f) => f.code === w.code && f.start === w.start))
+  const fixed = decodeWindows(d.t, dartsDays(next)).filter((w) => w.end < today || (w.start < today && w.end >= today))
+  const fresh = answer.windows.filter(
+    (w) => w.end >= today && !fixed.some((f) => f.code === w.code && (f.start === w.start || (f.start <= w.end && w.start <= f.end))),
+  )
   const t = encodeWindows([...fixed, ...fresh].sort((a, b) => a.start.localeCompare(b.start)))
   if (Object.keys(t).length) next.t = t
   else delete next.t

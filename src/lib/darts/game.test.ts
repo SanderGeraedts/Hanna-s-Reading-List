@@ -276,3 +276,36 @@ describe('the rules agreed on 30 November 2026 (from RULES_FROM)', () => {
     expect(h.legs[0].moments.map((m) => m.kind)).not.toContain('nine-darter')
   })
 })
+
+describe('501: the season ends with a match still going (Hanna, 3 December 2026)', () => {
+  const K = '2027-01-01'
+  const d = (n: number) => addDays(K, n)
+  function hist(per: number): DartsPages {
+    const out: DartsPages = {}
+    for (let i = 1; i <= 28; i++) out[addDays(K, -i)] = { pages: per, books: { old: per } }
+    return out
+  }
+  it('whoever won more legs wins the match there; a new match starts at 501 the next day', () => {
+    const by = hist(10)
+    for (let i = 0; i < 4; i++) by[d(i)] = { pages: 200, books: { a: 200 } }
+    const fin = { day: d(3), bookId: 'a', title: 'A', pages: 300, lastOfSeries: false }
+    // she wins leg 1 on day 3; the season ends on day 5
+    const g = play501(by, [fin], { from: K, today: d(8), seasonEnds: new Set([d(5)]) })
+    const m = g.matches[0]
+    expect(m.winner).toBe('her')
+    expect(m.end).toBe(d(5))
+    expect(m.seasonEnd).toBe(true)
+    expect(g.matches[1].start).toBe(d(6))
+    expect(g.matches[1].rematch).toBe(false)
+    expect(g.current.startAt).toBe(501)
+  })
+  it('level on legs: fewer pages left in the leg wins; nothing changes without a season end', () => {
+    const by = hist(10)
+    by[d(0)] = { pages: 300, books: { a: 300 } }
+    const g = play501(by, [], { from: K, today: d(4), seasonEnds: new Set([d(2)]) })
+    expect(g.matches[0].winner).toBe('her')
+    expect(g.legs[0].seasonEnd).toBe(true)
+    const plain = play501(by, [], { from: K, today: d(4) })
+    expect(plain.matches[0].winner).toBeUndefined()
+  })
+})

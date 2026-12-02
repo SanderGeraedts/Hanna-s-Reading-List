@@ -93,7 +93,7 @@ export function ReadingTodayCard({
       {goalLine && <p className="muted small-text reading-goal">{goalLine}</p>}
       {/* music practice (T-0156 Design A1): one toggle line under the streak, above darts */}
       <PracticeLine today={today} />
-      {darts && <DartsLine state={darts} onOpen={onOpenDarts} />}
+      {darts && <DartsLine state={darts} onOpen={onOpenDarts} books={books} />}
       <DogLine />
 
       {reading.length === 0 ? (

@@ -81,6 +81,8 @@ export interface Leg {
   /** her darts pages per reading day; null with no reading day */
   average: number | null
   rematch: boolean
+  /** the season ended while it was playing (Hanna, 3 December 2026): no winner, its match was decided */
+  seasonEnd?: true
 }
 
 export interface DartsSet {
@@ -108,6 +110,8 @@ export interface Match {
   factor: number
   /** the book that scored the most darts pages in the match (finished matches) */
   bookOfMatch?: { bookId: string; pages: number }
+  /** decided at the end of the season (the Worlds' last day): whoever was ahead won */
+  seasonEnd?: true
 }
 
 export type DartsEventKind =
@@ -151,7 +155,16 @@ export interface PlayOptions {
   isDartsNight?: (day: string) => boolean
   /** days she repaired with a skip day (skip days): they count as read for a nine-darter, never for pages */
   repaired?: ReadonlySet<string>
+  /**
+   * The last day of each darts season (the Worlds' last day). A match still going at the end of that
+   * day is decided there (Hanna, 3 December 2026): more legs won wins; level on legs, fewer pages
+   * left in the leg being played wins; still level, she does. The next match starts at 501.
+   */
+  seasonEnds?: ReadonlySet<string>
 }
+
+/** Season ends before this day never decide a match (they were played under the old rule). */
+export const SEASON_END_FROM = '2026-12-03'
 
 const clampFactor = (f: number) => Math.round(Math.min(FACTOR_MAX, Math.max(FACTOR_MIN, f)) * 10_000) / 10_000
 
@@ -264,14 +277,22 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
         events.push({ ...at, kind })
       }
     } else if (leg.wormLeft <= 0) winner = 'worm'
-    if (!winner) continue
+    if (!winner) {
+      if (day < today && day >= SEASON_END_FROM && opts.seasonEnds?.has(day)) endOfSeason(day, true)
+      continue
+    }
 
     leg.winner = winner
     leg.end = day
     set[winner]++
     events.push({ ...at, kind: winner === 'her' ? 'leg-her' : 'leg-worm' })
     const next = addDays(day, 1)
+    const lastDay = day < today && day >= SEASON_END_FROM && !!opts.seasonEnds?.has(day)
     if (set[winner] < LEGS_PER_SET) {
+      if (lastDay) {
+        endOfSeason(day, false)
+        continue
+      }
       leg = newLeg(match, set, next)
       continue
     }
@@ -288,6 +309,10 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
     match[winner]++
     if (match[winner] < SETS_PER_MATCH) {
       events.push({ ...at, kind: winner === 'her' ? 'set-her' : 'set-worm' })
+      if (lastDay) {
+        endOfSeason(day, false)
+        continue
+      }
       set = newSet(match)
       leg = newLeg(match, set, next)
       continue
@@ -300,6 +325,33 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
     if (best) match.bookOfMatch = best
     factor = clampFactor(factor * (winner === 'her' ? 1 + FACTOR_STEP : 1 - FACTOR_STEP))
     match = newMatch(next, winner === 'worm')
+    set = newSet(match)
+    leg = newLeg(match, set, next)
+    // a match that ended on the season's last day: the next one simply starts the new season
+  }
+
+  /** the season ends with a match still going: whoever is ahead wins it, a new one starts tomorrow */
+  function endOfSeason(day: string, legOpen: boolean) {
+    const legsOf = (side: Side) => match.sets.reduce((n, s) => n + s[side], 0)
+    const her = legsOf('her')
+    const worm = legsOf('worm')
+    const winner: Side = her !== worm ? (her > worm ? 'her' : 'worm') : legOpen && leg.wormLeft < Math.max(0, leg.herLeft) ? 'worm' : 'her'
+    const at = { day, match: match.number, set: set.set, leg: leg.leg }
+    if (legOpen) {
+      leg.end = day
+      leg.seasonEnd = true
+    }
+    match.winner = winner
+    match.end = day
+    match.seasonEnd = true
+    events.push({ ...at, kind: winner === 'her' ? 'match-her' : 'match-worm' })
+    let best: { bookId: string; pages: number } | undefined
+    for (const [bookId, p] of bookPages) if (!best || p > best.pages) best = { bookId, pages: Math.round(p) }
+    if (best) match.bookOfMatch = best
+    factor = clampFactor(factor * (winner === 'her' ? 1 + FACTOR_STEP : 1 - FACTOR_STEP))
+    const next = addDays(day, 1)
+    // a fresh start for the new season: 501, never a 451 rematch
+    match = newMatch(next, false)
     set = newSet(match)
     leg = newLeg(match, set, next)
   }
