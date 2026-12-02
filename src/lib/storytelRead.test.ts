@@ -22,7 +22,7 @@ const { storytelOnly } = await import('./pile')
 const { importStorytelBooks } = await import('./storytelImport')
 
 const book = (id: string, extra: Partial<Book> = {}): Book =>
-  ({ id, title: 'Tintenherz', authors: ['Cornelia Funke'], color: '#888888', status: 'want', addedAt: 0, ...extra }) as Book
+  ({ id, title: 'Tintenherz', authors: ['Cornelia Funke'], color: '#888888', status: 'want', addedAt: 0, pileFrom: '2026-12-01', ...extra }) as Book
 
 const listen = (x: Partial<Book> = {}) => book('listen', { formats: ['storytel'], minutes: 600, pages: 600, ...x })
 const read = (x: Partial<Book> = {}) => book('read', { formats: ['storytel-read'], pages: 320, ...x })
@@ -134,6 +134,20 @@ describe('the Storytel import', () => {
     const { added } = await run([{ storytelId: 'n', title: 'Neu', authors: ['A'], status: 'want', durationMs: 300 * 60_000 }], [])
     expect(formatsOf(added[0] as Book)).toEqual(['storytel'])
     expect(listenOnly(added[0] as Book)).toBe(true)
+  })
+
+  it('puts a new want-to-read save on Someday first, to be asked about later (D-0133); a book she reads does not', async () => {
+    const { added } = await run(
+      [
+        { storytelId: 'w', title: 'Saved', authors: ['A'], status: 'want' },
+        { storytelId: 'r', title: 'Reading', authors: ['B'], status: 'reading' },
+      ],
+      [],
+    )
+    const saved = added.find((b) => b.storytelId === 'w')!
+    expect(saved.someday).toMatchObject({ storytel: true })
+    expect(saved.someday!.since).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(added.find((b) => b.storytelId === 'r')!.someday).toBeUndefined()
   })
 
   it('adds 🎧 listen to a paper book it matches for the first time', async () => {

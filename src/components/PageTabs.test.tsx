@@ -12,11 +12,12 @@ afterEach(() => {
 })
 
 describe('the page tabs on a computer (T-0141, D-0109)', () => {
-  it('hold a Bookshop button after the last page (Darts since T-0153) that is never the current page', () => {
+  it('hold a Bookshop button after Darts (T-0153) that is never the current page, and Orchestra after it at the end (Hanna, 2 Dec)', () => {
     render(<PageTabs view="garden" onView={() => {}} onBookshop={() => {}} />)
     const tabs = within(screen.getByRole('navigation', { name: 'Pages' })).getAllByRole('button')
     const names = tabs.map((t) => t.getAttribute('aria-label'))
-    expect(names.at(-1)).toBe('Bookshop')
+    expect(names.at(-1)).toBe('Orchestra')
+    expect(names.at(-2)).toBe('Bookshop')
     // after the last page: Garden, then Darts since T-0150 (merged with T-0152)
     expect(names.indexOf('Bookshop')).toBe(names.indexOf('Darts') + 1)
     expect(names.indexOf('Darts')).toBe(names.indexOf('Garden') + 1)
@@ -32,5 +33,15 @@ describe('the page tabs on a computer (T-0141, D-0109)', () => {
     expect(requestBookshop).toHaveBeenCalledTimes(1)
     expect(onView).toHaveBeenCalledWith('dashboard')
     expect(onView).toHaveBeenCalledTimes(1)
+  })
+
+  it('the Orchestra tab is a page: it opens the orchestra view and shows as current there', () => {
+    const onView = vi.fn()
+    render(<PageTabs view="orchestra" onView={onView} onBookshop={() => {}} />)
+    const tab = screen.getByRole('button', { name: 'Orchestra' })
+    expect(tab.getAttribute('aria-current')).toBe('page')
+    expect(tab.textContent).toContain('🎻')
+    fireEvent.click(tab)
+    expect(onView).toHaveBeenCalledWith('orchestra')
   })
 })

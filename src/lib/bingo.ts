@@ -223,6 +223,43 @@ const FIRST_CARD: Array<string | null> = [
 ]
 const NEW_SQUARES = SQUARE_IDS.filter((id) => !FIRST_CARD.includes(id))
 
+/**
+ * How hard each square is (Hanna, 29 Nov 2026: "each new card gets slightly
+ * harder squares"): 1 easy, 2 medium, 3 hard. A square not listed is medium.
+ */
+export const SQUARE_LEVEL: Record<string, 1 | 2 | 3> = {
+  audio: 1, author: 1, short: 1, five: 1, three: 1, week: 1, firstinseries: 1, longseries: 1, romance: 1, spicy: 1,
+  long: 2, reread: 2, series: 2, genre: 2, dutch: 2, library: 2, borrowed: 2, hardcover: 2, brandnew: 2,
+  mystery: 2, fast: 2, sameauthor: 2, longlisten: 2,
+  huge: 3, classic: 3, fivemonth: 3, nonfiction: 3, scifi: 3,
+}
+export const levelOf = (id: string) => SQUARE_LEVEL[id] ?? 2
+/**
+ * Cards that start on or after this day get harder with every card of the
+ * year; a card already being played keeps its squares (like `SWAPS_FROM`).
+ */
+export const HARDER_FROM = '2026-12-03'
+
+/**
+ * A later card of the year that is a little harder than the one before: card
+ * 2 has one hard square and about half easy ones, and every card after it
+ * trades easy squares for harder ones, until a card is all medium and hard.
+ * Which squares, and where, is random but fixed for the year and card number.
+ */
+function harderCard(year: number, card: number): { squares: string[]; spare: string[] } {
+  const all = shuffled(SQUARE_IDS, year * 1000 + card)
+  const of = (level: number) => all.filter((id) => levelOf(id) === level)
+  const [easy, medium, hard] = [of(1), of(2), of(3)]
+  const nHard = Math.min(hard.length, Math.max(0, card - 1))
+  const nMedium = Math.min(medium.length, CARD_SIZE - nHard, 5 + card)
+  const nEasy = Math.min(easy.length, CARD_SIZE - nHard - nMedium)
+  const chosen = [...hard.slice(0, nHard), ...medium.slice(0, nMedium), ...easy.slice(0, nEasy)]
+  // too few of a level: fill up from what is left, hardest first
+  for (const id of [...hard, ...medium, ...easy]) if (chosen.length < CARD_SIZE && !chosen.includes(id)) chosen.push(id)
+  const squares = shuffled(chosen, year * 1000 + card + 500)
+  return { squares, spare: all.filter((id) => !squares.includes(id)) }
+}
+
 export function shelfFacts(books: Book[], year: number): Shelf {
   const firstByAuthor = new Map<string, string>()
   for (const f of allFinishes(books))
@@ -277,8 +314,15 @@ function shuffled<T>(list: T[], seed: number): T[] {
  * card, so no square is ever on a card twice. Without `picked` this is exactly
  * what it always was.
  */
-export function cardSquares(year: number, card: number, picked?: ReadonlyMap<number, string>): { squares: string[]; spare: string[] } {
+export function cardSquares(
+  year: number,
+  card: number,
+  picked?: ReadonlyMap<number, string>,
+  /** the day the card started: from `HARDER_FROM` on, later cards get harder */
+  startDay?: string,
+): { squares: string[]; spare: string[] } {
   const start = (() => {
+    if (card > 1 && startDay && startDay >= HARDER_FROM) return harderCard(year, card)
     if (card === 1) {
       const fresh = shuffled(NEW_SQUARES, year * 1000 + 1)
       let next = 0
@@ -437,7 +481,7 @@ export function bingoYear(books: Book[], year: number, today = localDay(), picke
     const played = playCard(
       { ...shelf, before: finishes.filter((f) => f.key <= after) },
       finishes.filter((f) => f.key > after),
-      cardSquares(year, card, forCard(picked, year, card)),
+      cardSquares(year, card, forCard(picked, year, card), startDay),
       startDay,
       until,
     )

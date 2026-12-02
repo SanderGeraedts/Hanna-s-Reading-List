@@ -26,7 +26,14 @@ import { findTown } from '#/server/weather'
 import type { TownMatch } from '#/server/weather'
 import type { Book } from '#/lib/library'
 import { ChristmasCollection } from './ChristmasCollection'
+import { ShelfTreasuresCollection } from './ShelfTreasuresCollection'
+import { splitTreasures } from '#/lib/shelfTreasures'
+import type { Treasure } from '#/lib/shelfTreasures'
 import { CelebrationsSettings } from './CelebrationsSettings'
+import { lemonTree } from '#/lib/lemonTree'
+import { FONTS, SEASON_LOOK, THEMES, fontHref, paletteFor } from '#/lib/look'
+import { localDay } from '#/lib/library'
+import { seasonOf } from '#/lib/garden/seasons'
 
 const KEY = 'hannas-reading-list:room'
 const NONE: readonly ShopDecorKind[] = []
@@ -77,6 +84,24 @@ export function useRoom(owned: readonly ShopDecorKind[] = NONE) {
   useEffect(() => {
     document.documentElement.dataset.night = isNightNow(room.night, deviceDark) ? 'on' : 'off'
   }, [room.night, deviceDark])
+  /**
+   * The pages' theme and font (look.ts) go on <html data-theme> and <html data-font>, so every
+   * page's CSS follows them. Seasonal is worked out from today's date when the app opens. Only
+   * the chosen font's stylesheet is fetched; Clean & simple needs none.
+   */
+  useEffect(() => {
+    document.documentElement.dataset.theme = paletteFor(room.theme, localDay())
+  }, [room.theme])
+  useEffect(() => {
+    document.documentElement.dataset.font = room.font
+    const href = fontHref(room.font)
+    if (!href || document.querySelector(`link[data-look-font="${room.font}"]`)) return
+    const link = document.createElement('link')
+    link.rel = 'stylesheet'
+    link.href = href
+    link.dataset.lookFont = room.font
+    document.head.appendChild(link)
+  }, [room.font])
   const setRoom = (raw: Room) => {
     const next = cleanRoom(raw, owned)
     setState(next)
@@ -114,6 +139,7 @@ export function RoomPanel({
   weather = null,
   weatherFailed = false,
   books,
+  treasures,
   darts,
   companion,
   holiday,
@@ -123,6 +149,8 @@ export function RoomPanel({
   onRecolour?: (patches: RecolourPatch[]) => void
   /** her books, for the Christmas collection link (T-0146) */
   books?: Book[]
+  /** her shelf treasures (shelfTreasures) and her dog's friendship points, for the Shelf treasures collection */
+  treasures?: { all: readonly Treasure[]; dogPoints?: number }
   room: Room
   onRoom: (room: Room) => void
   onClose: () => void
@@ -142,6 +170,7 @@ export function RoomPanel({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   const [xmasOpen, setXmasOpen] = useState(false)
+  const [treasuresOpen, setTreasuresOpen] = useState(false)
   return (
     // no dark backdrop: she sees the shelf change behind the panel
     <section className="quick-sheet room-sheet" role="dialog" aria-label="Make the room yours">
@@ -186,6 +215,37 @@ export function RoomPanel({
           <span>Detailed books</span>
         </label>
         {books && onRecolour && <RecolourBooks books={books} onRecolour={onRecolour} />}
+      </div>
+
+      {/* the pages' colours and font (look.ts, 2 Dec 2026): the 3D room keeps its own wood and wallpaper */}
+      <div className="room-row" role="group" aria-label="Colours">
+        <span className="muted small-text">Colours (every page)</span>
+        <div className="room-choices">
+          {THEMES.map(({ id, label, swatch }) => (
+            <button key={id} type="button" className={`room-choice${room.theme === id ? ' active' : ''}`} aria-pressed={room.theme === id} onClick={() => onRoom({ ...room, theme: id })}>
+              <span className="look-swatch" aria-hidden>
+                {swatch.map((c, i) => (
+                  <span key={i} style={{ background: c }} />
+                ))}
+              </span>
+              {label}
+            </button>
+          ))}
+        </div>
+        {room.theme === 'seasonal' && (
+          <span className="muted small-text">Changes by itself with the season. Now: {SEASON_LOOK[seasonOf(localDay()) ?? 'winter']}</span>
+        )}
+      </div>
+
+      <div className="room-row" role="group" aria-label="Font">
+        <span className="muted small-text">Font</span>
+        <div className="room-choices">
+          {FONTS.map(({ id, label, sample }) => (
+            <button key={id} type="button" className={`room-choice look-font-choice${room.font === id ? ' active' : ''}`} aria-pressed={room.font === id} onClick={() => onRoom({ ...room, font: id })}>
+              <span style={{ fontFamily: sample }}>{label}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {companion && (
@@ -260,6 +320,8 @@ export function RoomPanel({
             {/* a setting shows only while its switch is on, so the panel stays short (T-0144 Design) */}
             {key === 'weatherWindow' && room.weatherWindow && <TownField room={room} onRoom={onRoom} weather={weather} failed={weatherFailed} />}
             {key === 'mug' && room.mug && <MugColours room={room} onRoom={onRoom} />}
+            {/* how far her lemon tree is (D-0131), from all her books */}
+            {key === 'plant' && room.plant && books && <span className="muted small-text lemon-line">{lemonTree(books).label}</span>}
             {key === 'seasonal' && books && (
               <button type="button" className="link-btn small-text xmas-link" onClick={() => setXmasOpen(true)}>
                 Christmas collection ›
@@ -268,6 +330,10 @@ export function RoomPanel({
           </div>
         ))}
       </div>
+
+      {/* her shelf treasures (Hanna, 29 November 2026): the 12 newest on the shelf, all of them here */}
+      {treasures && <TreasuresRow all={treasures.all} onOpen={() => setTreasuresOpen(true)} />}
+      {treasuresOpen && treasures && <ShelfTreasuresCollection treasures={treasures.all} dogPoints={treasures.dogPoints} onClose={() => setTreasuresOpen(false)} />}
 
       {/* the celebration days (Hanna, 29 November 2026): a switch for each, her birthdays, the collection */}
       <CelebrationsSettings books={books} />
@@ -503,6 +569,22 @@ function MugColours({ room, onRoom }: { room: Room; onRoom: (room: Room) => void
           </button>
         ))}
       </div>
+    </div>
+  )
+}
+
+/** The Shelf treasures line in the room panel: how many she has and the way to the collection. */
+function TreasuresRow({ all, onOpen }: { all: readonly Treasure[]; onOpen: () => void }) {
+  const { shelf, collection } = splitTreasures(all)
+  return (
+    <div className="room-row" role="group" aria-label="Shelf treasures">
+      <span className="muted small-text">Shelf treasures</span>
+      <p className="small-text room-hint">
+        {all.length === 0 ? 'Earn little treasures for your shelf: a keepsake from every 5-star book, a trophy for a finished series, and more.' : `${shelf.length} on your shelf${collection.length ? `, ${collection.length} more in the collection` : ''}.`}
+      </p>
+      <button type="button" className="link-btn small-text xmas-link" onClick={onOpen}>
+        Shelf treasures ›
+      </button>
     </div>
   )
 }

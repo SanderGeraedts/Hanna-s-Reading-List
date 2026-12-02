@@ -4,6 +4,47 @@ import type { Bookshop, Line } from '#/lib/bookshop/shop'
 import type { UpgradeId } from '#/lib/bookshop/numbers'
 import type { GardenWeather } from '#/lib/garden/weather'
 import type { ShopDecoration } from '#/lib/bookshop/season'
+import { catSpot, dogVisits, shopEventOn, shopGrowth, staffPickCards } from '#/lib/bookshop/extras'
+
+/** The shop cat, curled up asleep at (x, y) (the bottom of her), with a little "z" while things move. */
+function NappingCat({ x, y, still }: { x: number; y: number; still: boolean }) {
+  const fur = '#5b4636'
+  return (
+    <g className="shop-nap">
+      <ellipse cx={x} cy={y - 1.5} rx={3.4} ry={1.7} fill={fur} />
+      <circle cx={x + 2.6} cy={y - 1.9} r={1.45} fill={fur} />
+      <path d={`M${x + 1.7} ${y - 2.9} L${x + 2} ${y - 4.1} L${x + 2.7} ${y - 3.2} Z`} fill={fur} />
+      <path d={`M${x + 3} ${y - 3.2} L${x + 3.6} ${y - 4.1} L${x + 3.8} ${y - 2.9} Z`} fill={fur} />
+      <path d={`M${x - 3.2} ${y - 1} Q${x - 1} ${y + 0.4} ${x + 1.6} ${y - 0.4}`} stroke={fur} strokeWidth={0.8} fill="none" strokeLinecap="round" />
+      <path d={`M${x + 2.1} ${y - 1.9} q0.4 0.3 0.8 0`} stroke="#e8d7a8" strokeWidth={0.25} fill="none" />
+      {!still && (
+        <text className="shop-zz" x={x + 4.2} y={y - 4.6} fontSize={2} fill="#6b5a44" fontFamily="Georgia, serif">
+          z
+        </text>
+      )}
+    </g>
+  )
+}
+
+/** Her dog, visiting: a white-gold retriever lying by the door with her lilac collar. Never named. */
+function VisitingDog({ still }: { still: boolean }) {
+  const coat = '#f3e6cf'
+  const gold = '#e6cf9f'
+  return (
+    <g className="shop-visit-dog">
+      <ellipse cx={136} cy={66.4} rx={6.4} ry={0.9} fill="#000" opacity={0.12} />
+      <ellipse cx={135.5} cy={64} rx={5.6} ry={2.3} fill={coat} />
+      <ellipse cx={140.2} cy={65.6} rx={2.2} ry={0.8} fill={coat} />
+      <circle cx={141.2} cy={62.2} r={2.1} fill={coat} />
+      <ellipse cx={143} cy={62.9} rx={1.2} ry={0.9} fill={coat} />
+      <circle cx={144} cy={62.7} r={0.35} fill="#4a3a35" />
+      <ellipse cx={140.2} cy={62.6} rx={0.8} ry={1.7} fill={gold} />
+      <circle cx={141.8} cy={61.6} r={0.28} fill="#4a3a35" />
+      <path d="M139.6 63.6 Q140.6 64.6 142 63.9" stroke="#c8b1ee" strokeWidth={0.6} fill="none" />
+      <path className={still ? undefined : 'shop-wag'} d="M130.2 63.4 Q128 62.6 128.4 61" stroke={gold} strokeWidth={1.1} fill="none" strokeLinecap="round" />
+    </g>
+  )
+}
 
 /**
  * The bookshop, drawn flat (T-0113, D-0084 §7; made cosier in T-0123, D-0091): one inline SVG of
@@ -197,7 +238,8 @@ export interface ShopFlatProps {
 }
 
 export function ShopFlat({ shop, compact, reduce, night = false, weather = 'cloud', decorations = [], onShelf }: ShopFlatProps) {
-  const has = (id: UpgradeId) => shop.owned.has(id)
+  // the shop cat lives in the shop from the start (Hanna, 2 December 2026); buying her is no longer needed
+  const has = (id: UpgradeId) => id === 'cat' || shop.owned.has(id)
   const dressed = (d: ShopDecoration) => decorations.includes(d)
   const still = !!compact || !!reduce
   const slots = (compact ? 16 : 26) * (has('shelf') ? 2 : 1)
@@ -206,9 +248,17 @@ export function ShopFlat({ shop, compact, reduce, night = false, weather = 'clou
   const lower = has('shelf') ? spines.slice(upper.length) : []
   const ribbons = new Set(shop.bestsellers.map((l) => l.id))
   // a few of the customers the shop draws, never a crowd; one or two night owls in the evening
-  const drawn = shop.stock > 0 ? Math.max(1, Math.min(4, Math.round(shop.trading.customers / 5))) : 0
+  // (a shop event day brings a few more)
+  const busy = shopEventOn(shop.today) ? 1.5 : 1
+  const drawn = shop.stock > 0 ? Math.max(1, Math.min(4, Math.round((shop.trading.customers * busy) / 5))) : 0
   const customers = night ? Math.min(drawn, 2) : drawn
   const glow = night ? 0.5 : 0.18
+  // the extras (Hanna, 29 November): all worked out from the shop and the day, nothing saved
+  const nap = catSpot(shop.today)
+  const dogHere = dogVisits(shop.today)
+  const event = shopEventOn(shop.today)
+  const stage = shopGrowth(shop).stage.id
+  const cards = staffPickCards(shop).length > 0
 
   return (
     <svg className="shop-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
@@ -311,6 +361,55 @@ export function ShopFlat({ shop, compact, reduce, night = false, weather = 'clou
       <rect x={51.7} y={6.7} width={4.6} height={6.1} fill="#d9b9a0" />
       <circle cx={54} cy={9.2} r={1.4} fill="#9d6b52" />
 
+      {/* the chalkboard sign she bought, over the magnetic board */}
+      {has('chalkboard') && (
+        <g>
+          <rect x={37} y={3} width={12} height={9} rx={0.4} fill="#2f3a36" stroke={C.wood} strokeWidth={0.7} />
+          <text x={43} y={7} textAnchor="middle" fontSize={2.2} fill="#f2efe6" fontFamily="Georgia, serif">
+            Read
+          </text>
+          <text x={43} y={10.2} textAnchor="middle" fontSize={2} fill="#f6c6d0" fontFamily="Georgia, serif">
+            ♥ more
+          </text>
+        </g>
+      )}
+      {/* her favourites: a staff pick card hanging in the window */}
+      {cards && (
+        <g>
+          <path d="M11 12 L12 13.6 M19 12 L18 13.6" stroke="#6b5a44" strokeWidth={0.2} />
+          <rect x={9} y={13.6} width={12} height={3.6} rx={0.3} fill={C.cream} stroke="#d9a85b" strokeWidth={0.25} />
+          <text x={15} y={16.1} textAnchor="middle" fontSize={1.8} fill="#8a4f4f" fontFamily="Georgia, serif">
+            ★ Staff pick
+          </text>
+        </g>
+      )}
+      {/* a shop event today: a banner over the shelves */}
+      {event && (
+        <g>
+          <path d="M58 1.2 L84 1.2" stroke="#6b5a44" strokeWidth={0.25} />
+          <rect x={59} y={1.4} width={24} height={4.2} rx={0.5} fill="#f6e3b4" stroke="#c9a35a" strokeWidth={0.3} />
+          <text x={71} y={4.4} textAnchor="middle" fontSize={2.1} fill="#7a4e2a" fontFamily="Georgia, serif" {...(event.name.length > 16 && { textLength: 22, lengthAdjust: 'spacingAndGlyphs' })}>
+            {event.name}
+          </text>
+        </g>
+      )}
+      {/* the shop has grown: a plaque over the door, and stairs up once there is an upstairs */}
+      {stage !== 'corner' && (
+        <g>
+          <rect x={131} y={13.2} width={12} height={4.2} rx={0.5} fill={C.brass} />
+          <text x={137} y={16.1} textAnchor="middle" fontSize={1.9} fill="#3d2f1f" fontFamily="Georgia, serif">
+            {stage === 'room' ? '2 rooms' : stage === 'cafe' ? 'Café ↑' : "Kids' room ↑"}
+          </text>
+        </g>
+      )}
+      {(stage === 'cafe' || stage === 'children') && (
+        <g fill={C.woodLight} stroke={C.woodDark} strokeWidth={0.2}>
+          {Array.from({ length: 6 }, (_, i) => (
+            <rect key={i} x={144.6 + i * 0.9} y={FLOOR_Y - 4 - i * 6} width={5.4 - i * 0.9} height={4} />
+          ))}
+        </g>
+      )}
+
       {/* the hanging light, and the warm lamp she bought */}
       <path d="M86 0 L86 6" stroke="#6b5a44" strokeWidth={0.4} />
       <path d="M83 9 L89 9 L87.5 6 L84.5 6 Z" fill="#b08d57" />
@@ -337,6 +436,23 @@ export function ShopFlat({ shop, compact, reduce, night = false, weather = 'clou
             const ly = 17 + Math.abs(Math.sin(((lx - 52) / 28) * Math.PI)) * 3.4
             return <circle key={i} className={still ? undefined : `shop-twinkle t${i % 3}`} cx={lx} cy={ly} r={0.6} fill={['#ffd36b', '#ff9f9f', '#9fd0ff'][i % 3]} />
           })}
+        </g>
+      )}
+      {/* plants she bought, on top of the shelves, one trailing down */}
+      {has('plants') && (
+        <g>
+          <rect x={54} y={11.6} width={4} height={3.4} rx={0.4} fill={C.pot} />
+          {[-1.4, 0, 1.4].map((dx, i) => (
+            <ellipse key={i} cx={56 + dx} cy={10.2 - (i % 2)} rx={0.9} ry={2.2} fill={i % 2 ? C.leaf : C.leafDark} transform={`rotate(${dx * 12} ${56 + dx} 11.5)`} />
+          ))}
+          <path d="M57.6 15 Q59 20 58 25" stroke={C.leafDark} strokeWidth={0.4} fill="none" />
+          {[17.5, 20.5, 23.5].map((y, i) => (
+            <ellipse key={`v${i}`} cx={58.6 - (i % 2) * 0.9} cy={y} rx={0.7} ry={0.45} fill={C.leaf} />
+          ))}
+          <rect x={64} y={12.4} width={3.4} height={2.6} rx={0.4} fill="#d9c2a0" />
+          {[-1, 0, 1].map((dx, i) => (
+            <circle key={`s${i}`} cx={65.7 + dx * 0.9} cy={11.4 - (i % 2) * 0.6} r={0.9} fill={C.leaf} />
+          ))}
         </g>
       )}
       <Board x={52} y={34} width={56} />
@@ -453,8 +569,11 @@ export function ShopFlat({ shop, compact, reduce, night = false, weather = 'clou
         </g>
       )}
 
-      {/* the shop cat, on the counter: she stretches, wanders a little and settles again */}
-      {has('cat') && (
+      {/* the shop cat naps on the stacks most days, sometimes on top of the shelves */}
+      {has('cat') && nap === 'stacks' && <NappingCat x={48.6} y={FLOOR_Y - 4.8} still={still} />}
+      {has('cat') && nap === 'shelf' && <NappingCat x={76} y={15} still={still} />}
+      {/* or on the counter: she stretches, wanders a little and settles again */}
+      {has('cat') && nap === 'counter' && (
         <g className={still ? undefined : 'shop-cat'}>
           <ellipse cx={28} cy={43.4} rx={4.6} ry={2.4} fill="#5b4636" />
           <circle cx={31.6} cy={41.8} r={2.2} fill="#5b4636" />
@@ -528,6 +647,9 @@ export function ShopFlat({ shop, compact, reduce, night = false, weather = 'clou
           <path className={still ? undefined : 'shop-wag'} d="M74 69.6 Q72 68 72.6 66.6" stroke="#c08a52" strokeWidth={1} fill="none" strokeLinecap="round" />
         </g>
       )}
+
+      {/* her dog, visiting today: lying by the door like a shop dog */}
+      {dogHere && <VisitingDog still={still} />}
 
       {/* the customers the shop draws; in the evening a night owl reads in the chair */}
       {Array.from({ length: customers }, (_, i) =>

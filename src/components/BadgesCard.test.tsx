@@ -61,7 +61,7 @@ describe('the medal grid (T-0042)', () => {
     const all = badges(shelf)
     const m = medals()
     expect(m).toHaveLength(all.length)
-    expect(screen.getByText(`3 of ${all.length} unlocked (4%)`)).toBeTruthy()
+    expect(screen.getByText(`3 of ${all.length} unlocked (${Math.round((3 / all.length) * 100)}%)`)).toBeTruthy()
     const names = m.map((b) => b.getAttribute('aria-label'))
     expect(names.slice(0, 4)).toEqual([
       'Dusty pile, gold, unlocked, secret badge',
@@ -70,7 +70,8 @@ describe('the medal grid (T-0042)', () => {
       '5 books, locked, 4 of 5',
     ])
     const hiddenCount = all.filter((b) => b.secret && !b.earned).length
-    expect(hiddenCount).toBe(16)
+    // five more secrets (2 Dec 2026)
+    expect(hiddenCount).toBe(21)
     expect(names.slice(-hiddenCount)).toEqual(Array(hiddenCount).fill('Hidden badge'))
     expect(names.slice(0, -hiddenCount)).not.toContain('Hidden badge')
     // a locked one-off says just "locked"
@@ -202,7 +203,7 @@ describe('the medal grid (T-0042)', () => {
     expect(bar.getAttribute('aria-valuenow')).toBe('3')
     expect(bar.getAttribute('aria-valuemax')).toBe(String(total))
     fireEvent.click(screen.getByRole('button', { name: /^Badges/ }))
-    expect(screen.getByText(`3 of ${total} unlocked (4%)`)).toBeTruthy()
+    expect(screen.getByText(`3 of ${total} unlocked (${Math.round((3 / total) * 100)}%)`)).toBeTruthy()
     expect(screen.getByRole('progressbar', { name: 'Badges unlocked' })).toBeTruthy()
   })
 

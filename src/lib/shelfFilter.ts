@@ -1,32 +1,35 @@
 import type { Book } from './library'
-import { formatsOf } from './library'
+import { FORMAT_LABELS, formatsOf } from './library'
+import type { BookFormat } from './library'
 import { languageName } from './languages'
 import { allFinishes } from './stats'
 import { foldTrope, hasTrope, tropeCounts } from './tropes'
 import { NO_GENRE, filterByGenre, genreOptions } from './genreFilter'
+import { isSomeday } from './someday'
 
 /**
- * The five bookcases and the filter row above the shelf (D-0046, D-0074).
+ * The six bookcases and the filter row above the shelf (D-0046, D-0074, D-0133: Someday).
  *
  * One pure module owns which books the shelf shows: the bookcase switch
- * (All · Read · To read · Digital · Wishlist), the six filters (genre, a minimum rating, a
- * minimum spice, the year read, the language and a trope), which options each
+ * (All · Read · To read · Someday · Digital · Wishlist), the seven filters (genre, a minimum rating, a
+ * minimum spice, the year read, the language, a trope and the format), which options each
  * filter offers for a shelf, and the line that says what is on. Nothing here is
  * saved: the page holds the state and a reload starts fresh.
  */
 
-export type BookcaseId = 'all' | 'read' | 'want' | 'digital' | 'wish'
+export type BookcaseId = 'all' | 'read' | 'want' | 'someday' | 'digital' | 'wish'
 
 export const BOOKCASES: Array<{ id: BookcaseId; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'read', label: 'Read' },
   { id: 'want', label: 'To read' },
+  { id: 'someday', label: 'Someday' },
   { id: 'digital', label: 'Digital' },
   { id: 'wish', label: 'Wishlist' },
 ]
 
 /** The formats that make a book digital: an e-book or an audiobook, however she has it. */
-const DIGITAL_FORMATS = ['ebook', 'audiobook', 'storytel', 'storytel-read'] as const
+export const DIGITAL_FORMATS: readonly BookFormat[] = ['ebook', 'audiobook', 'storytel', 'storytel-read']
 
 /**
  * Is this book in that bookcase? A book can be in two (Digital and one of the others).
@@ -38,6 +41,9 @@ const DIGITAL_FORMATS = ['ebook', 'audiobook', 'storytel', 'storytel-read'] as c
 export function inBookcase(book: Book, bookcase: BookcaseId): boolean {
   if (bookcase === 'wish') return !!book.wish
   if (book.wish) return false
+  // a book on Someday (D-0133) is on the Someday bookcase and in no other
+  if (bookcase === 'someday') return isSomeday(book)
+  if (isSomeday(book)) return false
   switch (bookcase) {
     case 'all':
       return true
@@ -68,6 +74,8 @@ export interface ShelfFilters {
   language: string | null
   /** a trope, compared folded (D-0042) */
   trope: string | null
+  /** only books she has in one of these formats (Hanna, 2 Dec): one or several, joined by commas */
+  format?: string | null
 }
 
 export const NO_FILTERS: ShelfFilters = {
@@ -77,6 +85,7 @@ export const NO_FILTERS: ShelfFilters = {
   year: null,
   language: null,
   trope: null,
+  format: null,
 }
 
 export interface ShelfView {
@@ -111,6 +120,7 @@ export interface FilterOptions {
   year: FilterOption[]
   language: FilterOption[]
   trope: FilterOption[]
+  format: FilterOption[]
 }
 
 const stars = (n: number) => (Number.isInteger(n) ? `★${n}` : `★${Math.floor(n)}½`)
@@ -168,7 +178,20 @@ export function filterOptions(books: Book[]): FilterOptions {
   const tropes = tropeCounts(books)
   const trope = tropes.length ? [{ value: '', label: 'Any trope' }, ...tropes.map((t) => ({ value: t.name, label: `${t.name} (${t.count})` }))] : []
 
-  return { genre, rating, spice, year, language, trope }
+  // the formats on the shelf, in the usual order; a shelf with one format or none has nothing to narrow
+  const formatCounts = new Map<BookFormat, number>()
+  for (const b of books) for (const f of formatsOf(b)) formatCounts.set(f, (formatCounts.get(f) ?? 0) + 1)
+  const format =
+    formatCounts.size > 1
+      ? [
+          { value: '', label: 'Any format' },
+          ...(Object.keys(FORMAT_LABELS) as BookFormat[])
+            .filter((f) => formatCounts.has(f))
+            .map((f) => ({ value: f, label: `${FORMAT_LABELS[f]} (${formatCounts.get(f)})` })),
+        ]
+      : []
+
+  return { genre, rating, spice, year, language, trope, format }
 }
 
 /** A filter whose value the shelf no longer offers counts as "any" (D-0046 §9). */
@@ -182,6 +205,7 @@ export function cleanFilters(filters: ShelfFilters, options: FilterOptions): She
     year: keep(filters.year, options.year),
     language: keep(filters.language, options.language),
     trope: keep(filters.trope, options.trope),
+    format: keepFormats(filters.format ?? null, options.format),
   }
 }
 
@@ -201,6 +225,10 @@ export function passesFilters(book: Book, filters: ShelfFilters): boolean {
     } else if (book.language !== filters.language) return false
   }
   if (filters.trope && !hasTrope(book, filters.trope)) return false
+  if (filters.format) {
+    const want = formatList(filters.format)
+    if (want.length && !formatsOf(book).some((f) => want.includes(f))) return false
+  }
   return true
 }
 
@@ -210,12 +238,12 @@ export function passesFilters(book: Book, filters: ShelfFilters): boolean {
  * so the short cut below only holds while there is no wish to keep out.
  */
 export function applyView(books: Book[], view: ShelfView): Book[] {
-  if (view.bookcase === 'all' && !isFiltered(view.filters) && !books.some((b) => b.wish)) return books
+  if (view.bookcase === 'all' && !isFiltered(view.filters) && !books.some((b) => b.wish || isSomeday(b))) return books
   return books.filter((b) => inBookcase(b, view.bookcase) && passesFilters(b, view.filters))
 }
 
 /** Is at least one filter set? (The bookcase is not a filter: Clear leaves it alone.) */
-export const isFiltered = (filters: ShelfFilters): boolean => Object.values(filters).some((v) => v !== null)
+export const isFiltered = (filters: ShelfFilters): boolean => Object.values(filters).some((v) => v !== null && v !== undefined)
 
 /** Clears the filters and keeps the bookcase (D-0046 §5). */
 export const clearFilters = (view: ShelfView): ShelfView => ({ bookcase: view.bookcase, filters: NO_FILTERS })
@@ -237,6 +265,10 @@ export function viewSummary(view: ShelfView, options: FilterOptions): string[] {
   pick(view.filters.spice, options.spice)
   pick(view.filters.year, options.year)
   pick(view.filters.language, options.language)
+  if (view.filters.format) {
+    const labels = formatList(view.filters.format).map((f) => options.format.find((o) => o.value === f)?.label.replace(/ \(\d+\)$/, '')).filter(Boolean)
+    if (labels.length) out.push(labels.join(' + '))
+  }
   // a trope is stored in its shelf spelling, which is the option's own value
   if (view.filters.trope) {
     const want = foldTrope(view.filters.trope)
@@ -246,5 +278,37 @@ export function viewSummary(view: ShelfView, options: FilterOptions): string[] {
   return out
 }
 
+/**
+ * Is the shelf in its digital look (CD/E-READER TAKE 2, Hanna, 2 Dec)? On the Digital bookcase, and
+ * whenever the filter shows only digital formats (an e-book, an audiobook or Storytel), e-books
+ * stand as e-readers and audiobooks as CD cases; everywhere else they are drawn as paper books.
+ */
+export function digitalView(view: ShelfView): boolean {
+  if (view.bookcase === 'digital') return true
+  const format = view.filters.format
+  const list = format ? formatList(format) : []
+  return list.length > 0 && list.every((f) => DIGITAL_FORMATS.includes(f))
+}
+
 // re-exported so everything that narrows the shelf comes from one module
 export { NO_GENRE, filterByGenre }
+
+/** The formats in a format filter ("ebook,storytel"), known ones only, each once. */
+export function formatList(value: string | null | undefined): BookFormat[] {
+  if (!value) return []
+  const known = new Set(Object.keys(FORMAT_LABELS))
+  return [...new Set(value.split(','))].filter((f): f is BookFormat => known.has(f))
+}
+
+/** Toggles one format in a format filter; null when none is left (Hanna, 2 Dec: several at once). */
+export function toggleFormat(value: string | null | undefined, f: BookFormat): string | null {
+  const now = formatList(value)
+  const next = now.includes(f) ? now.filter((x) => x !== f) : [...now, f]
+  return next.length ? next.join(',') : null
+}
+
+/** A format filter with only the formats the shelf still offers (D-0046 §9). */
+function keepFormats(value: string | null, list: FilterOption[]): string | null {
+  const kept = formatList(value).filter((f) => list.some((o) => o.value === f))
+  return kept.length ? kept.join(',') : null
+}

@@ -41,7 +41,7 @@ const wot = (n: number, over: Partial<Book> = {}): Book => ({
   authors: ['Robert Jordan'],
   color: '#335',
   status: 'want',
-  addedAt: 0,
+  addedAt: 0, pileFrom: '2026-12-01',
   ...over,
 })
 const readWot = (n: number) => wot(n, { status: 'read', readCount: 1, finished: ['2026-11-20'], ratingAsked: '2026-11-20' })

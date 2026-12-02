@@ -4,7 +4,8 @@ import type { UpgradeId } from '#/lib/bookshop/numbers'
 import type { Away, Bookshop, Line } from '#/lib/bookshop/shop'
 import { buyUpgrade } from '#/lib/bookshop/upgrades'
 import { currentPicks, pickBook, unpickEvent } from '#/lib/bookshop/picks'
-import { awaySentence, coinsWord, copiesWord, lastsSentence, lineText, noteBoard, orderLine, savingSentence, stockSentence, tradeSentence, upgradeEffect, weekBestSentence } from '#/lib/bookshop/words'
+import { awaySentence, coinsWord, copiesWord, eventSentence, growthSentence, lastsSentence, lineText, noteBoard, orderBySentence, orderLine, savingSentence, stockSentence, tradeSentence, upgradeEffect, weekBestSentence } from '#/lib/bookshop/words'
+import { dogVisits, staffPickCards } from '#/lib/bookshop/extras'
 import { Cover } from '../common'
 import { ShopFlat } from './ShopFlat'
 import { useShopScene } from './useShopScene'
@@ -141,6 +142,20 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
         <p className="small-text">
           {stockSentence(shop)} {lastsSentence(shop)}
         </p>
+        {/* the extras (Hanna, 29 November): events, her dog's visits, how big the shop has grown */}
+        <ul className="shop-extras small-text">
+          <li>
+            <span aria-hidden>🎉</span> {eventSentence(shop.today)}
+          </li>
+          {dogVisits(shop.today) && (
+            <li>
+              <span aria-hidden>🐾</span> Your dog is visiting the shop today. She's lying by the door.
+            </li>
+          )}
+          <li>
+            <span aria-hidden>🏠</span> {growthSentence(shop)}
+          </li>
+        </ul>
 
         {/* customer orders (T-0136 Design §1): the open one, then the 5 newest filled, newest first */}
         {shop.orders.some((o) => o.filled || o === shop.order) && (
@@ -150,7 +165,7 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
               {shop.order && (
                 <li>
                   <span aria-hidden>📦</span> <span className="shop-order-title">{shop.order.book.title}</span>{' '}
-                  <span className="small-text">{orderLine(shop.order, shop.today)}</span>
+                  <span className="small-text">{orderLine(shop.order, shop.today)}</span> <span className="small-text muted">{orderBySentence(shop.order)}</span>
                 </li>
               )}
               {shop.orders
@@ -188,6 +203,11 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
           <p className="small-text muted">
             {shop.window.length === 0 ? `Pick up to ${MAX_PICKS} books from the shelves below for the window. ` : ''}A pick earns 1 coin more each time it sells.
           </p>
+          {staffPickCards(shop).length > 0 && (
+            <p className="small-text">
+              <span aria-hidden>★</span> Staff pick cards for the books you loved most, which sell faster: {staffPickCards(shop).map((l) => l.book.title).join(', ')}.
+            </p>
+          )}
         </section>
 
         <section aria-labelledby="shop-best-title">
@@ -305,7 +325,8 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
           <h3 id="shop-buy-title">The shop</h3>
           <p className="small-text">{savingSentence(shop)}</p>
           <ul className="shop-things">
-            {UPGRADES.map((u) => {
+            {/* the shop cat lives in the shop from the start (Hanna, 2 Dec): not for sale, unless she already bought her */}
+            {UPGRADES.filter((u) => u.id !== 'cat' || shop.owned.has('cat')).map((u) => {
               const owned = shop.owned.has(u.id)
               return (
                 <li key={u.id} className={owned ? 'owned' : undefined}>

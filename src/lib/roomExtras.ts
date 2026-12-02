@@ -126,28 +126,11 @@ export function spineLightFactor(night: boolean, lite: boolean, shadowed = false
  */
 export const lampLightOn = (o: { night: boolean; readingCorner: boolean; lite: boolean }) => o.night && o.readingCorner && !o.lite
 
-export type PlantStage = 'sprout' | 'small' | 'medium' | 'full' | 'flowering'
-
-/** The five steps and the number of finishes each needs (D-0045 §4). */
-export const PLANT_STEPS: Array<{ stage: PlantStage; from: number }> = [
-  { stage: 'flowering', from: 30 },
-  { stage: 'full', from: 15 },
-  { stage: 'medium', from: 5 },
-  { stage: 'small', from: 1 },
-  { stage: 'sprout', from: 0 },
-]
-
 /** How many books she finished in that calendar year, counting every finish, as the dashboard does. */
 export function finishesInYear(books: Book[], year: number): number {
   let n = 0
   for (const f of allFinishes(books)) if (f.day && Number(f.day.slice(0, 4)) === year) n++
   return n
-}
-
-/** How big the plant is: it grows with the books she finished this year, and is never nothing. */
-export function plantStage(books: Book[], now: Date = new Date()): PlantStage {
-  const finished = finishesInYear(books, now.getFullYear())
-  return PLANT_STEPS.find((s) => finished >= s.from)!.stage
 }
 
 export type Season = 'pumpkins' | 'tree' | 'flowers' | 'sunflowers'

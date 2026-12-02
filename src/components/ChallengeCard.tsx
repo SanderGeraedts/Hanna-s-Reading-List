@@ -21,6 +21,7 @@ import type { ShareSpec } from '#/lib/shareImage'
 import { Cover, monthName } from './common'
 import { ShareButton } from './ShareButton'
 import { OpenLink } from './OpenLink'
+import { ThemeNowRow } from './MonthStamps'
 
 interface Props {
   books: Book[]
@@ -78,7 +79,7 @@ export function ChallengeCard({
   const hint = useMemo(() => {
     if (!own || own.rule === 'any') return undefined
     const series = seriesGroups(books)
-    return (b: Book) => fits(own, b, series)
+    return (b: Book) => fits(own, b, series, books)
   }, [own, books])
   const setPick = (month: string, bookId: string | null) => {
     if (own) {
@@ -393,6 +394,8 @@ export function ThisMonthChallenges({
         <h2 id={titleId}>This month’s challenge{rows.length > 1 ? 's' : ''}</h2>
         <OpenLink onOpen={onOpen} label="Monthly challenge" />
       </div>
+      {/* this month's theme, with its ring (Hanna, 29 November 2026) */}
+      <ThemeNowRow books={books} own={own} />
       <ul className="challenge-today-rows">
         {rows.map((r) => (
           <li key={r.key} className="challenge-now">

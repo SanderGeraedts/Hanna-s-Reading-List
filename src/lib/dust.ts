@@ -1,5 +1,6 @@
 import type { Book } from './library'
 import { localDay, timesRead } from './library'
+import { isSomeday } from './someday'
 
 /**
  * Dust on the pile (BOOKS B, Hanna, 29 November 2026): a fun cleaning moment, never a penalty.
@@ -40,7 +41,8 @@ export function untouchedDays(book: Book, today = localDay()): number {
 
 /** Only unread books on her pile gather dust: never a book she read, a wish, or one she's reading. */
 export function canGatherDust(book: Book): boolean {
-  return book.status === 'want' && !book.wish && timesRead(book) === 0
+  // books on Someday rest on their own shelf: no dust there (D-0133)
+  return book.status === 'want' && !book.wish && timesRead(book) === 0 && !isSomeday(book)
 }
 
 export function dustLevel(book: Book, today = localDay()): DustLevel {

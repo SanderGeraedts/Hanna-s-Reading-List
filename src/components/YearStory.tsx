@@ -16,6 +16,8 @@ import { usePractice } from './PracticeContext'
 import { comboDays, yearMusic } from '#/lib/garden/music'
 import { ConcertSlide, ProgrammeSlide } from './music/ConcertSlides'
 import { YearPosterSlide } from './YearPoster'
+import { winners } from '#/lib/awards'
+import type { Awards } from '#/lib/awards'
 
 /** The year's concert and its programme (T-0156 Design B4, B5), before the closing slide. */
 type Slide = StorySlide | (Omit<StorySlide, 'id' | 'kind'> & { id: 'concert' | 'programme' | 'poster'; kind: 'concert' | 'programme' | 'poster' })
@@ -34,6 +36,7 @@ export function YearStory({
   onShowBook,
   onClose,
   darts,
+  awards,
 }: {
   books: Book[]
   year: number
@@ -41,6 +44,8 @@ export function YearStory({
   onClose: () => void
   /** her darts settings: a Darts page when the kick-off was in or before that year (T-0152) */
   darts?: Darts
+  /** her year awards (2 Dec 2026): each winner is a slide before the closing one */
+  awards?: Awards
 }) {
   const [entries] = useEntries()
   const dartsYear = useMemo(() => {
@@ -61,7 +66,9 @@ export function YearStory({
     : []
   // the year poster (1 Dec 2026): the very last slide, shared or saved as a picture
   const poster: Slide[] = base.empty ? [] : [{ id: 'poster', kind: 'poster', title: `Your ${year} poster` }]
-  const slides: Slide[] = [...base.slides.slice(0, -1), ...concert, ...base.slides.slice(-1), ...poster]
+  // her award winners (Year awards, Hanna 29 Nov): one book slide each, after the concert
+  const won: Slide[] = winners(books, awards, year).map(({ award, book }) => ({ id: `award-${award.id}`, kind: 'book', title: `${award.emoji} ${award.name}`, book, stars: book.rating }))
+  const slides: Slide[] = [...base.slides.slice(0, -1), ...concert, ...won, ...base.slides.slice(-1), ...poster]
   const story = { ...base, slides }
   const [at, setAt] = useState(0)
   const slide: Slide = story.slides[Math.min(at, story.slides.length - 1)]

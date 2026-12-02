@@ -2,7 +2,7 @@ import type { Book } from './library'
 import { MAP_COUNTRY_SET } from './mapCountries'
 import { finished, placesOf } from './places'
 import { isUpNext } from './upNext'
-import { bookKind } from './bookLooks'
+import { shelfKind } from './bookLooks'
 
 /**
  * Souvenirs tucked in books (BOOKS B, Hanna, 29 November 2026), drawn only, nothing saved:
@@ -26,8 +26,9 @@ export interface Souvenir {
 const HOME = 'Netherlands'
 const COSY = /romance|romantasy|cosy|cozy|feel[- ]?good/i
 
-export function souvenirOf(book: Book): Souvenir | undefined {
-  if (book.wish || bookKind(book) !== 'paper') return undefined
+/** `digital`: the shelf's digital look (an e-reader or CD case has none); off, every book is paper (Hanna, 2 Dec). */
+export function souvenirOf(book: Book, digital = true): Souvenir | undefined {
+  if (book.wish || shelfKind(book, digital) !== 'paper') return undefined
   // the bookmark and the ribbon come first
   if (book.status === 'reading' || book.status === 'paused' || book.status === 'dnf' || isUpNext(book)) return undefined
   if (finished(book) && book.places?.length) {

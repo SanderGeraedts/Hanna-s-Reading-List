@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '#/lib/library'
 
@@ -61,9 +61,9 @@ describe('the birthday reaches "Waiting for you" and the toast (T-0043)', () => 
     expect(screen.getByText('New badge: Birthday book!')).toBeTruthy()
   })
 
-  it('queues the Birthday book toast once, even after a clear and a new save', () => {
-    // this device has shown First book before, so only the new one toasts
-    localStorage.setItem('hannas-reading-list:badges-shown:local', JSON.stringify(['books-1']))
+  it('queues the Birthday book toast once, even after a clear and a new save', async () => {
+    // this device has partied for First book (and One word: Circe) before, so only the new one shows (2 Dec 2026)
+    localStorage.setItem('hannas-reading-list:badge-party:local', JSON.stringify(['books-1', 'one-word']))
     render(<BadgeToasts books={finishedOnBirthday} accountId={null} ready />)
     expect(screen.queryByRole('status')).toBeNull()
     act(() => {
@@ -72,10 +72,11 @@ describe('the birthday reaches "Waiting for you" and the toast (T-0043)', () => 
     const toast = screen.getByRole('status')
     expect(toast.textContent).toContain('Secret badge unlocked!')
     expect(toast.textContent).toContain('Birthday book')
-    expect(JSON.parse(localStorage.getItem('hannas-reading-list:badges-shown:local')!)).toContain('birthday')
+    expect(JSON.parse(localStorage.getItem('hannas-reading-list:badge-party:local')!)).toContain('birthday')
     expect(localStorage.getItem(BIRTHDAY)).toBe('11-20')
-    // dismiss it, clear and save again: no second toast
+    // dismiss it (it settles away), clear and save again: no second toast
     act(() => toast.click())
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
     act(() => {
       writeBirthday(undefined)
     })

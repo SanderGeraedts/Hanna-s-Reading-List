@@ -3,6 +3,7 @@ import { localDay } from '../library'
 import { addedDay } from '../pile'
 import { readNextChoices } from '../readNext'
 import { sleepReadIds } from '../sleepSeries'
+import { pileStateAt } from '../someday'
 import { seeded } from './players'
 
 /**
@@ -26,6 +27,8 @@ export function onPileOn(book: Book, day: string, sleep: ReadonlySet<string>): b
   if (book.wish || sleep.has(book.id) || !book.genres?.length) return false
   if (addedDay(book) > day) return false
   const begun = [firstOf(book.started), firstOf(Object.keys(book.readingLog ?? {})), firstOf(book.finished)].filter((d): d is string => !!d).sort()[0]
+  // a book on Someday that day (D-0133) wasn't on the pile
+  if (pileStateAt(book, day) === 'someday') return false
   if (begun) return begun > day
   return book.status === 'want'
 }

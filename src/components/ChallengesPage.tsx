@@ -14,7 +14,9 @@ import { AlphabetCard } from './AlphabetCard'
 import { ChallengeCard } from './ChallengeCard'
 import { ChallengeRings } from './ChallengeRings'
 import { confetti } from './Confetti'
-import { MinutesChallengeCard, SeasonChallengeCard, SeriesChallengeCard, WorldChallengeCard } from './ReadyChallenges'
+import { ChallengeParty } from './ChallengeParty'
+import { MinutesChallengeCard, SeriesChallengeCard } from './ReadyChallenges'
+import { YearOfMonthsCard } from './MonthStamps'
 import { ArrangeGrid } from './ArrangeGrid'
 import { useArrangeBarHeight } from './useArrangeBarHeight'
 import { useNarrow } from './common'
@@ -36,7 +38,10 @@ import { useAllGoals } from './useYearGoal'
 
 export type ChallengeSection = 'goal' | 'monthly' | 'bingo' | 'alphabet' | 'world' | 'season' | 'minutes' | 'series'
 
-const CHALLENGE_IDS: readonly ChallengeSection[] = ['goal', 'monthly', 'bingo', 'alphabet', 'world', 'season', 'minutes', 'series']
+// the seasons are folded into the monthly themes and the world lives on the world map (Hanna, 29 Nov 2026)
+const CHALLENGE_IDS: readonly ChallengeSection[] = ['goal', 'monthly', 'bingo', 'alphabet', 'minutes', 'series']
+/** rings kept for the badges and the confetti, but no longer shown on this page */
+const RINGS_OFF_PAGE: readonly string[] = ['world', 'season']
 /**
  * a block on the page: one of the fixed challenges, one of her own ("own:<id>"), or Treat
  * yourself (T-0139), which is a block but not a challenge: no ring, no confetti
@@ -54,8 +59,8 @@ const CHALLENGE_NAMES: Record<ChallengeSection, string> = {
 }
 const DEFAULT_ORDER: TwoColumns<ChallengeId> = {
   columns: [
-    ['goal', 'bingo', 'world', 'minutes', 'treats'],
-    ['monthly', 'alphabet', 'season', 'series'],
+    ['goal', 'bingo', 'minutes', 'treats'],
+    ['monthly', 'alphabet', 'series'],
   ],
   hidden: [],
 }
@@ -167,7 +172,10 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
     return dartsPack({ books, sleep, year, from: k, upTo: darts.today, pagesOn: pagesOn(darts.byDay), usualOn: usualOn(darts.byDay), checkouts: dartsCheckouts(darts.game) })
   }, [books, year, darts.darts.k, darts.today, darts.byDay, darts.game])
   const goal = useYearGoal(accountId, year)
-  const rings = useMemo(() => challengeRings({ books, year, goal, own, swaps }), [books, year, goal, own, swaps])
+  const rings = useMemo(
+    () => challengeRings({ books, year, goal, own, swaps }).filter((r) => !RINGS_OFF_PAGE.includes(r.id)),
+    [books, year, goal, own, swaps],
+  )
   const fullCards = useMemo(() => fullCardsLine(books, year, undefined, swaps), [books, year, swaps])
   // the card being played, so a swap is saved under the right card number (D-0067 §2)
   const cardNow = useMemo(() => bingoYear(books, year, undefined, swaps).card, [books, year, swaps])
@@ -260,6 +268,8 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
       <ChallengeRings rings={rings} year={year} />
       {rings.length === 0 && <p className="muted small-text">No challenges in {year} yet.</p>}
       {fullCards && <p className="small-text bingo-full">{fullCards} 🎉</p>}
+      {/* a full bingo card or a finished alphabet: a party (29 Nov 2026) */}
+      <ChallengeParty books={books} accountId={accountId} swaps={swaps} />
 
       <div className={`dashboard-bar${arranging ? ' arranging' : ''}`} ref={arrangeBar}>
         {arranging ? (
@@ -372,6 +382,7 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
               ) : c ? (
                 <OwnChallengeCard
                   challenge={c}
+                  year={year}
                   books={books}
                   onShowBook={onShowBook}
                   editable={year >= thisYear}
@@ -400,6 +411,9 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
               />
             </>
           ) : id === 'monthly' ? (
+            <>
+            {/* the month's theme and its stamps (Hanna, 29 Nov 2026) */}
+            <YearOfMonthsCard key={`months-${year}`} books={books} own={ownThisYear} year={year} />
             <ChallengeCard
               key={`monthly-${year}`}
               books={books}
@@ -410,6 +424,7 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
               year={year}
               others={othersThan('monthly')}
             />
+            </>
           ) : id === 'bingo' ? (
             <BingoCard
               key={`bingo-${year}`}
@@ -420,10 +435,6 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
               swaps={swaps}
               onSwap={(slot, square) => choices.record(swapEvent(year, cardNow, slot, square))}
             />
-          ) : id === 'world' ? (
-            <WorldChallengeCard key={`world-${year}`} books={books} year={year} onShowBook={onShowBook} />
-          ) : id === 'season' ? (
-            <SeasonChallengeCard key={`season-${year}`} books={books} year={year} onShowBook={onShowBook} />
           ) : id === 'minutes' ? (
             <MinutesChallengeCard key={`minutes-${year}`} books={books} year={year} />
           ) : id === 'series' ? (

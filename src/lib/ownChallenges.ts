@@ -2,18 +2,23 @@ import type { Book, BookFormat } from './library'
 import { FORMAT_LABELS, formatsOf, timesRead } from './library'
 import { authorKey, pubYear } from './bingo'
 import { languageName } from './languages'
-import { thicknessPages } from './listening'
+import { listenOnly, pagesFromMinutes, thicknessPages } from './listening'
+import { colourName } from './colourName'
 import { cleanRating } from './ratings'
 import { seriesGroups } from './series'
 import { sleepReadIds } from './sleepSeries'
 import { allFinishes } from './stats'
 import { hasTrope, shelfTropes } from './tropes'
+import { placesOf } from './places'
+import { MAP_COUNTRY_SET } from './mapCountries'
+import { pileStateAt, somedayStartDay } from './someday'
 import { EXTRAS_ID, cleanExtras, extrasEmpty, extrasEntry } from './extras'
 import type { Treat } from './extras'
 import type { Darts } from './darts/store'
 import type { Dog } from './dog/store'
 import type { Holiday } from './holidayStore'
 import type { MoreGoals } from './moreGoalsStore'
+import type { Awards } from './awardsStore'
 
 /**
  * Her own challenges: a name, a goal and a rule, for one year, e.g. "5 fantasy
@@ -41,6 +46,18 @@ export type RuleKind =
   | 'format'
   | 'series'
   | 'finishseries'
+  // ready-made ideas (Hanna, 29 November 2026): the cover's colour, shorter or longer than N pages
+  | 'colour'
+  | 'short'
+  | 'long'
+  // challenge ideas v2 (Hanna, 2 Dec 2026): only things the app can check by itself
+  | 'newauthor'
+  | 'newcountry'
+  | 'someday'
+  | 'quick'
+  | 'before'
+  | 'titleword'
+  | 'spooky'
 
 /** What a goal counts; `books` is the default and is never written. */
 export type GoalUnit = 'books' | 'pages' | 'hours'
@@ -75,6 +92,20 @@ export interface OwnChallenge {
    */
   untilDone?: true
   /**
+   * Comes back every year (Hanna, 29 November 2026): from `year` on, the same challenge shows in
+   * every year with a fresh count, as if made for that year. Not for a book a month or until the goal.
+   */
+  repeat?: true
+  /**
+   * Only in one month of the year (Hanna, 2 Dec 2026): "01" … "12". Only finishes (and reading)
+   * in that month count, e.g. "a winter word in December". Not for a book a month or until the goal.
+   */
+  month?: string
+  /** the picture on the badge she earns by finishing it (Hanna, 2 Dec 2026), one of BADGE_PICTURES */
+  badge?: string
+  /** that badge's colour, one of BADGE_COLOURS' keys */
+  colour?: string
+  /**
    * Only on the one extras entry (T-0139, D-0107), never on a challenge: a wishlist book every N
    * first reads, the moment that was turned on, and her own treats. See `extras.ts`.
    */
@@ -95,6 +126,8 @@ export interface OwnChallenge {
   holiday?: Holiday
   /** only on the extras entry: more goals (1 Dec 2026) */
   goals?: MoreGoals
+  /** only on the extras entry: her year awards (2 Dec 2026) */
+  awards?: Awards
 }
 
 export const RULE_LABELS: Record<RuleKind, string> = {
@@ -109,32 +142,247 @@ export const RULE_LABELS: Record<RuleKind, string> = {
   format: 'A format',
   series: 'A series',
   finishseries: 'Finish a series',
+  colour: 'Cover colour',
+  short: 'Shorter than',
+  long: 'Longer than',
+  newauthor: 'An author new to me',
+  newcountry: 'Set in a new country',
+  someday: 'From my Someday shelf',
+  quick: 'Read quickly',
+  before: 'Published before',
+  titleword: 'A word in the title',
+  spooky: 'Spooky',
 }
 
-/** The order the rule list is shown in. */
+/**
+ * The rules offered in the form, in the order the list shows them. Cover colour is no longer
+ * offered (Hanna, 2 Dec 2026), but a challenge she already made with it keeps working: see
+ * ALL_RULES.
+ */
 export const RULES: readonly RuleKind[] = [
   'any',
   'pile',
+  'someday',
   'genre',
   'trope',
+  'spooky',
   'author',
+  'newauthor',
+  'newcountry',
   'decade',
+  'before',
   'rating4',
   'language',
   'format',
+  'short',
+  'long',
+  'quick',
+  'titleword',
   'series',
   'finishseries',
 ]
 
+/** Every rule a saved challenge may have: the offered ones and the retired cover colour. */
+export const ALL_RULES: readonly RuleKind[] = [...RULES, 'colour']
+
+/** The months a challenge can be kept to: "01" … "12" with their names. */
+export const MONTHS: ReadonlyArray<{ value: string; label: string }> = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+].map((label, i) => ({ value: String(i + 1).padStart(2, '0'), label }))
+const monthName = (m: string | undefined) => MONTHS.find((x) => x.value === m)?.label
+
+/** The cover colours a challenge can ask for, as `colourName` says them without "dark" or "light". */
+export const COVER_COLOURS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'brown', 'black', 'white', 'grey', 'cream'] as const
+const SHORT_PAGES = ['100', '150', '200', '250', '300']
+const LONG_PAGES = ['400', '500', '600', '800']
+const QUICK_DAYS = ['2', '3', '5', '7']
+const BEFORE_YEARS = ['1900', '1950', '1980', '2000']
+
+/**
+ * Words in a title for the "a word in the title" rule (Hanna, 2 Dec 2026), by theme. Matched as
+ * whole words (or with a plural or -y on the end: "Snowy", "Hearts"), in any case.
+ */
+export const TITLE_WORDS: Record<string, { label: string; words: readonly string[] }> = {
+  winter: {
+    label: 'A winter word (snow, frost, Christmas…)',
+    words: ['winter', 'snow', 'snowflake', 'frost', 'frozen', 'ice', 'icy', 'christmas', 'xmas', 'december', 'cold', 'yule', 'sleigh', 'mistletoe', 'holly', 'blizzard', 'polar', 'reindeer', 'noel'],
+  },
+  summer: {
+    label: 'A summer word (summer, sun, beach…)',
+    words: ['summer', 'sun', 'sunny', 'sunshine', 'beach', 'island', 'sea', 'ocean', 'holiday', 'vacation', 'july', 'august', 'shore', 'sand', 'wave', 'lemon', 'heat'],
+  },
+  spooky: {
+    label: 'A spooky word (ghost, witch, night…)',
+    words: ['ghost', 'haunted', 'haunting', 'witch', 'vampire', 'night', 'dark', 'darkness', 'shadow', 'bone', 'grave', 'halloween', 'october', 'moon', 'raven', 'crow', 'curse', 'cursed', 'blood'],
+  },
+  love: {
+    label: 'A love word (love, heart, kiss…)',
+    words: ['love', 'lover', 'heart', 'kiss', 'valentine', 'wedding', 'bride', 'romance', 'darling', 'sweetheart'],
+  },
+}
+
+/** Whether a title has one of a theme's words, as a whole word. */
+export function titleHas(title: string, theme: string): boolean {
+  const words = TITLE_WORDS[theme]?.words
+  if (!words) return false
+  const inTitle = title
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .split(/[^a-z]+/)
+    .filter(Boolean)
+  return inTitle.some((w) => words.includes(w) || words.includes(w.replace(/(es|s|y)$/, '')))
+}
+
+/** Spooky: the Horror genre, or a ghostly, gothic, witchy or haunted trope (Hanna, 2 Dec 2026). */
+const SPOOKY_TROPE = /ghost|gothic|haunt|witch|vampire|paranormal|horror|spooky|halloween|creepy|supernatural/i
+export const isSpooky = (b: Book) => !!b.genres?.includes('Horror') || (b.tropes ?? []).some((t) => SPOOKY_TROPE.test(t))
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
+const dayNumber = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86_400_000
+
+/** A book's first finish day: '' for a book read before days were noted, undefined if never read. */
+function firstFinish(b: Book): string | undefined {
+  const days = (b.finished ?? []).filter((d) => DAY_RE.test(d)).sort()
+  if (days.length) return days[0]
+  return timesRead(b) > 0 ? '' : undefined
+}
+
+const countriesOf = (b: Book): string[] => (b.places ? placesOf(b.places, MAP_COUNTRY_SET).countries : [])
+
+/**
+ * Who and where she had read before, for "an author new to me" and "set in a new country": per
+ * author (and per map country) the book she finished first, by day then id. Worked out once per shelf.
+ */
+interface History {
+  firstByAuthor: Map<string, string>
+  firstByCountry: Map<string, string>
+}
+const histories = new WeakMap<readonly Book[], History>()
+function historyOf(books: readonly Book[]): History {
+  const have = histories.get(books)
+  if (have) return have
+  const read = books
+    .map((b) => ({ b, day: firstFinish(b) }))
+    .filter((x): x is { b: Book; day: string } => x.day !== undefined)
+    .sort((x, y) => x.day.localeCompare(y.day) || x.b.id.localeCompare(y.b.id))
+  const firstByAuthor = new Map<string, string>()
+  const firstByCountry = new Map<string, string>()
+  for (const { b } of read) {
+    const key = authorKey(b.authors[0] ?? '')
+    if (key && !firstByAuthor.has(key)) firstByAuthor.set(key, b.id)
+    for (const c of countriesOf(b)) if (!firstByCountry.has(c)) firstByCountry.set(c, b.id)
+  }
+  const h = { firstByAuthor, firstByCountry }
+  histories.set(books, h)
+  return h
+}
+
+/** Whether a finish came less than `days` days after the start it belongs to (the last one before it). */
+function quickFinish(b: Book, finish: string, days: number): boolean {
+  const start = (b.started ?? []).filter((d) => DAY_RE.test(d) && d <= finish).sort().at(-1)
+  return !!start && dayNumber(finish) - dayNumber(start) < days
+}
+
+/** A cover's colour in one plain word: "blue" for dark blue, light blue and blue. */
+export const coverColour = (b: Pick<Book, 'color'>): string =>
+  /^#[0-9a-f]{6}$/i.test(b.color ?? '') ? colourName(b.color).toLowerCase().replace(/^(dark|light) /, '') : ''
+
+/** A book's length in pages; listening counts by the app's estimate (1.75 min a page). */
+export function bookPages(b: Book): number | undefined {
+  const pages = b.pages && b.pages > 0 ? b.pages : undefined
+  const listened = b.minutes && b.minutes > 0 ? pagesFromMinutes(b.minutes) : undefined
+  return listenOnly(b) ? (listened ?? pages) : (pages ?? listened)
+}
+
+/**
+ * Ready-made ideas to start from (Hanna, 29 November 2026; v2 on 2 December 2026): picking one
+ * fills in the form, and she can change anything before saving. Only things the app can check by
+ * itself, in her four groups. `thisMonth` ideas are kept to the month she picks them in.
+ */
+export interface ChallengeIdea {
+  icon: string
+  label: string
+  preset: Omit<OwnChallenge, 'id' | 'year'>
+  /** keep it to the month it is picked in ("3 books from my pile in one month") */
+  thisMonth?: true
+}
+export const IDEA_GROUPS: ReadonlyArray<{ label: string; ideas: readonly ChallengeIdea[] }> = [
+  {
+    label: 'About the book',
+    ideas: [
+      { icon: '✍️', label: 'Books by authors new to me', preset: { name: 'New authors', target: 5, rule: 'newauthor' } },
+      { icon: '🕰️', label: 'Books published before 1950', preset: { name: 'Golden oldies', target: 3, rule: 'before', value: '1950' } },
+      { icon: '🗺️', label: 'Books set in a country new to me', preset: { name: 'New countries', target: 5, rule: 'newcountry' } },
+      { icon: '📏', label: 'Under 200 pages', preset: { name: 'Short and sweet', target: 5, rule: 'short', value: '200' } },
+      { icon: '🧱', label: 'Chunky books over 500 pages', preset: { name: 'Chunky books', target: 3, rule: 'long', value: '500' } },
+    ],
+  },
+  {
+    label: 'About my pile',
+    ideas: [
+      { icon: '☁️', label: 'Books from my Someday shelf', preset: { name: 'Someday is today', target: 3, rule: 'someday' } },
+      { icon: '📚', label: '3 books from my pile in one month', preset: { name: 'Pile month', target: 3, rule: 'pile' }, thisMonth: true },
+      { icon: '📚', label: 'From my pile, all year', preset: { name: 'Pile down', target: 10, rule: 'pile' } },
+      { icon: '🔗', label: 'Finish a series I started', preset: { name: 'Series finisher', target: 3, rule: 'finishseries' } },
+    ],
+  },
+  {
+    label: 'About how I read',
+    ideas: [
+      { icon: '⚡', label: 'A book read in under 3 days', preset: { name: 'Speedy read', target: 1, rule: 'quick', value: '3' } },
+      { icon: '🎧', label: 'Listen to 10 hours in one month', preset: { name: 'Ten hours', target: 10, unit: 'hours', rule: 'any' }, thisMonth: true },
+      { icon: '⏱️', label: '50 hours of listening', preset: { name: 'Fifty hours', target: 50, unit: 'hours', rule: 'any' } },
+      { icon: '📖', label: '5,000 pages', preset: { name: 'Page turner', target: 5000, unit: 'pages', rule: 'any' } },
+      { icon: '⭐', label: 'Books I rate 4+', preset: { name: 'Favourites', target: 10, rule: 'rating4' } },
+    ],
+  },
+  {
+    label: 'Fun & seasonal',
+    ideas: [
+      { icon: '❄️', label: 'A winter word in the title, in December', preset: { name: 'Winter words', target: 1, rule: 'titleword', value: 'winter', month: '12', repeat: true } },
+      { icon: '👻', label: 'A spooky book in October', preset: { name: 'Spooky season', target: 1, rule: 'spooky', month: '10', repeat: true } },
+      { icon: '🏖️', label: 'A summer word in the title, in July', preset: { name: 'Summer read', target: 1, rule: 'titleword', value: 'summer', month: '07', repeat: true } },
+      { icon: '💌', label: 'A love word in the title, in February', preset: { name: 'Love letters', target: 1, rule: 'titleword', value: 'love', month: '02', repeat: true } },
+    ],
+  },
+]
+/** Every idea in one list, in the order the groups show them. */
+export const CHALLENGE_IDEAS: readonly ChallengeIdea[] = IDEA_GROUPS.flatMap((g) => g.ideas)
+
+/** What an idea fills in: a `thisMonth` idea gets the month of `today` (yyyy-mm-dd). */
+export const ideaPreset = (idea: ChallengeIdea, today: string): Omit<OwnChallenge, 'id' | 'year'> =>
+  idea.thisMonth ? { ...idea.preset, month: today.slice(5, 7) } : idea.preset
+
+/**
+ * Her own challenge's badge (Hanna, 2 Dec 2026): she picks the picture and the colour of the
+ * medal she earns by finishing it. Fixed lists, so a saved one stays a few bytes.
+ */
+export const BADGE_PICTURES = ['🎀', '🏆', '⭐', '🌸', '🦋', '🌙', '🍓', '🐝', '🦄', '🐱', '🌈', '🍀', '☕', '🧁', '💎', '🔥', '📚', '🕯️'] as const
+export const DEFAULT_BADGE = '🎀'
+export const BADGE_COLOURS: ReadonlyArray<{ key: string; label: string; hex: string }> = [
+  { key: 'rose', label: 'Rose', hex: '#f4b6c2' },
+  { key: 'peach', label: 'Peach', hex: '#f8c8a0' },
+  { key: 'butter', label: 'Butter', hex: '#f6e3a1' },
+  { key: 'mint', label: 'Mint', hex: '#b5e3c8' },
+  { key: 'sky', label: 'Sky', hex: '#b3d4f2' },
+  { key: 'lilac', label: 'Lilac', hex: '#d3c0ee' },
+  { key: 'gold', label: 'Gold', hex: '#e2bd5a' },
+  { key: 'berry', label: 'Berry', hex: '#c0587e' },
+]
+/** A badge colour's hex, or undefined for one that isn't on the list. */
+export const badgeColourHex = (key: string | undefined): string | undefined => BADGE_COLOURS.find((c) => c.key === key)?.hex
+
 /** Rules that need no value of their own. */
-const NO_VALUE: readonly RuleKind[] = ['any', 'pile', 'rating4']
+const NO_VALUE: readonly RuleKind[] = ['any', 'pile', 'rating4', 'newauthor', 'newcountry', 'someday', 'spooky']
 
 /** rules that need a value picked */
 export const needsValue = (rule: RuleKind) => !NO_VALUE.includes(rule)
 
 /** The rules that may be the second half of an AND (D-0066 §3). */
-export const andRules = (first: RuleKind): RuleKind[] =>
-  RULES.filter((r) => r !== 'any' && r !== 'finishseries' && r !== first)
+export const andRules = (first: RuleKind, list: readonly RuleKind[] = RULES): RuleKind[] =>
+  list.filter((r) => r !== 'any' && r !== 'finishseries' && r !== first)
 
 /** Whether a rule can have a second rule at all. */
 export const canCombine = (rule: RuleKind) => rule !== 'any' && rule !== 'finishseries'
@@ -180,10 +428,11 @@ export function cleanChallenges(raw: unknown): OwnChallenge[] {
     const { id, name, target, year, rule, value, unit, and, andValue, kind, months } = c as Record<string, unknown>
     const monthly = kind === 'monthly'
     const untilDone = !monthly && (c as Record<string, unknown>).untilDone === true
+    const repeat = !monthly && !untilDone && (c as Record<string, unknown>).repeat === true
     if (monthly && out.filter((x) => x.kind === 'monthly').length >= MAX_MONTHLY) continue
     if (typeof id !== 'string' || !/^[\w-]{1,40}$/.test(id) || seen.has(id)) continue
     if (typeof name !== 'string' || !name.trim()) continue
-    if (!RULES.includes(rule as RuleKind)) continue
+    if (!ALL_RULES.includes(rule as RuleKind)) continue
     if (needsValue(rule as RuleKind) && (typeof value !== 'string' || !value)) continue
     // the unit decides what a target may be, so it is read first
     const goalUnit: GoalUnit = unit === 'pages' || unit === 'hours' ? unit : 'books'
@@ -196,9 +445,9 @@ export function cleanChallenges(raw: unknown): OwnChallenge[] {
     let secondValue: string | undefined
     if (
       typeof and === 'string' &&
-      RULES.includes(and as RuleKind) &&
+      ALL_RULES.includes(and as RuleKind) &&
       canCombine(first) &&
-      andRules(first).includes(and as RuleKind)
+      andRules(first, ALL_RULES).includes(and as RuleKind)
     ) {
       const kind = and as RuleKind
       if (!needsValue(kind)) second = kind
@@ -207,6 +456,8 @@ export function cleanChallenges(raw: unknown): OwnChallenge[] {
         secondValue = andValue.slice(0, 100)
       }
     }
+    const month = (c as Record<string, unknown>).month
+    const oneMonth = !monthly && !untilDone && typeof month === 'string' && /^(0[1-9]|1[0-2])$/.test(month) ? month : undefined
     seen.add(id)
     out.push({
       id,
@@ -218,8 +469,15 @@ export function cleanChallenges(raw: unknown): OwnChallenge[] {
       ...(goalUnit !== 'books' && !monthly && { unit: goalUnit }),
       ...(monthly && { kind: 'monthly' as const, months: cleanMonths(months) }),
       ...(untilDone && { untilDone: true as const }),
+      ...(repeat && { repeat: true as const }),
+      ...(oneMonth && { month: oneMonth }),
       ...(second && { and: second }),
       ...(secondValue !== undefined && { andValue: secondValue }),
+      // her badge's picture and colour: only from the lists, else left out
+      ...(BADGE_PICTURES.includes((c as Record<string, unknown>).badge as (typeof BADGE_PICTURES)[number]) && {
+        badge: (c as Record<string, unknown>).badge as string,
+      }),
+      ...(badgeColourHex((c as Record<string, unknown>).colour as string) && { colour: (c as Record<string, unknown>).colour as string }),
     })
     if (out.length >= MAX_CHALLENGES) break
   }
@@ -263,10 +521,18 @@ export function doneYear(c: OwnChallenge, books: Book[]): number | undefined {
 
 /** Whether a challenge shows in a year: its own year, or every year an until-the-goal one runs. */
 export function showsIn(c: OwnChallenge, year: number, books: Book[], thisYear: number): boolean {
+  // a challenge that comes back every year: from its first year on (Hanna, 29 November 2026)
+  if (c.repeat && !c.untilDone && c.kind !== 'monthly') return year >= c.year
   if (!c.untilDone) return c.year === year
   const end = doneYear(c, books) ?? Math.max(thisYear, c.year)
   return year >= c.year && year <= end
 }
+
+/**
+ * A challenge as it counts in a year: one that comes back every year counts that year's books,
+ * as if it was made for it. Any other challenge is itself.
+ */
+export const inYear = (c: OwnChallenge, year: number): OwnChallenge => (c.repeat && c.year !== year ? { ...c, year } : c)
 
 /** The Pile challenge button: 12 books from her pile, until she reaches them (T-0131, D-0099). */
 export const PILE_CHALLENGE: Omit<OwnChallenge, 'id' | 'year'> = { name: 'Pile challenge', target: 12, rule: 'pile', untilDone: true }
@@ -292,7 +558,15 @@ export const decadeOf = (b: Book): number | undefined => {
 }
 
 /** Whether a book fits one rule (sleep reads aside). */
-function fitsRule(rule: RuleKind, value: string | undefined, book: Book, series: ReturnType<typeof seriesGroups>, pileFrom: number) {
+function fitsRule(
+  rule: RuleKind,
+  value: string | undefined,
+  book: Book,
+  series: ReturnType<typeof seriesGroups>,
+  pileFrom: number,
+  books: readonly Book[],
+  day: string | undefined,
+) {
   switch (rule) {
     case 'any':
       return true
@@ -313,17 +587,65 @@ function fitsRule(rule: RuleKind, value: string | undefined, book: Book, series:
       return book.language === value
     case 'format':
       return formatsOf(book).includes(value as BookFormat)
+    case 'colour':
+      return coverColour(book) === value
+    case 'short':
+    case 'long': {
+      const pages = bookPages(book)
+      const n = Number(value)
+      if (pages === undefined || !Number.isFinite(n)) return false
+      return rule === 'short' ? pages < n : pages > n
+    }
     case 'series':
     case 'finishseries':
       return series.get(book.id)?.key === value
+    case 'newauthor': {
+      // the first book by that author she finished; a book not read yet fits while she has never
+      // finished one by them (so her pile can suggest it)
+      const key = authorKey(book.authors[0] ?? '')
+      if (!key) return false
+      const first = historyOf(books.length ? books : [book]).firstByAuthor.get(key)
+      return first === undefined ? firstFinish(book) === undefined : first === book.id
+    }
+    case 'newcountry': {
+      // set in a map country that no book she finished before it was set in
+      const mine = countriesOf(book)
+      const first = historyOf(books.length ? books : [book]).firstByCountry
+      return mine.some((c) => (first.has(c) ? first.get(c) === book.id : firstFinish(book) === undefined))
+    }
+    case 'someday': {
+      // started or finished while it rested on her Someday shelf (D-0133)
+      const days = day ? [day, ...(book.started ?? []).filter((d) => d <= day)] : [...(book.started ?? []), ...(book.finished ?? [])]
+      // a book she started while it rested there counts too, though it joins her pile that day (2 Dec)
+      if (somedayStartDay(book) && (!day || somedayStartDay(book)! <= day)) return true
+      return days.some((d) => DAY_RE.test(d) && pileStateAt(book, d) === 'someday')
+    }
+    case 'quick': {
+      const n = Number(value)
+      if (!Number.isFinite(n) || n < 1) return false
+      const finishes = day ? [day] : (book.finished ?? []).filter((d) => DAY_RE.test(d))
+      return finishes.some((f) => quickFinish(book, f, n))
+    }
+    case 'before': {
+      const y = pubYear(book)
+      return y !== undefined && y < Number(value)
+    }
+    case 'titleword':
+      return titleHas(book.title ?? '', value ?? '')
+    case 'spooky':
+      return isSpooky(book)
   }
 }
 
-/** Whether a book fits the challenge: its rule, and the second rule too when it has one. */
-export function fits(c: OwnChallenge, book: Book, series: ReturnType<typeof seriesGroups>) {
+/**
+ * Whether a book fits the challenge: its rule, and the second rule too when it has one. `books` is
+ * the whole shelf, for the rules that look at what she read before (a new author, a new country);
+ * `day` is the finish being counted, for the rules about one read (read quickly, from Someday).
+ */
+export function fits(c: OwnChallenge, book: Book, series: ReturnType<typeof seriesGroups>, books: readonly Book[] = [], day?: string) {
   const pileFrom = challengeStart(c)
-  if (!fitsRule(c.rule, c.value, book, series, pileFrom)) return false
-  return !c.and || fitsRule(c.and, c.andValue, book, series, pileFrom)
+  if (!fitsRule(c.rule, c.value, book, series, pileFrom, books, day)) return false
+  return !c.and || fitsRule(c.and, c.andValue, book, series, pileFrom, books, day)
 }
 
 /**
@@ -346,15 +668,15 @@ export function challengeBooks(c: OwnChallenge, books: Book[]): Book[] {
   }
   const series = seriesGroups(books)
   if (c.rule === 'finishseries')
-    return books.filter((b) => !sleep.has(b.id) && timesRead(b) > 0 && fits(c, b, series))
+    return books.filter((b) => !sleep.has(b.id) && timesRead(b) > 0 && fits(c, b, series, books))
   const last = new Map<string, string>()
   // until the goal is reached: every finish from the day it was made, whatever the year (T-0131)
   const from = c.untilDone ? localDayOf(challengeStart(c)) : null
   for (const f of allFinishes(books)) {
     const day = f.day
     if (!day) continue
-    const inTime = from ? day >= from : day.startsWith(`${c.year}-`)
-    if (!inTime || sleep.has(f.book.id) || !fits(c, f.book, series)) continue
+    const inTime = from ? day >= from : day.startsWith(`${c.year}-${c.month ? `${c.month}-` : ''}`)
+    if (!inTime || sleep.has(f.book.id) || !fits(c, f.book, series, books, day)) continue
     if ((last.get(f.book.id) ?? '') < day) last.set(f.book.id, day)
   }
   return books.filter((b) => last.has(b.id)).sort((a, b) => last.get(b.id)!.localeCompare(last.get(a.id)!))
@@ -390,11 +712,11 @@ export function challengeDone(c: OwnChallenge, counted: Book[], books?: readonly
 function soFar(c: OwnChallenge, books: readonly Book[], unit: 'pages' | 'hours'): number {
   const sleep = sleepReadIds(books as Book[])
   const series = seriesGroups(books as Book[])
-  const from = c.untilDone ? localDayOf(challengeStart(c)) : `${c.year}-01-01`
-  const to = c.untilDone ? '9999-12-31' : `${c.year}-12-31`
+  const from = c.untilDone ? localDayOf(challengeStart(c)) : `${c.year}-${c.month ?? '01'}-01`
+  const to = c.untilDone ? '9999-12-31' : `${c.year}-${c.month ?? '12'}-31`
   let total = 0
   for (const b of books) {
-    if (sleep.has(b.id) || b.wish || !fits(c, b, series)) continue
+    if (sleep.has(b.id) || b.wish || !fits(c, b, series, books)) continue
     const length = unit === 'hours' ? (b.minutes && b.minutes > 0 ? b.minutes : 0) : (thicknessPages(b) ?? 0)
     if (!length) continue
     let share = 0
@@ -452,6 +774,18 @@ export function ruleOptions(rule: RuleKind, books: Book[]): Array<{ value: strin
         .sort((a, b) => a.label.localeCompare(b.label))
     case 'format':
       return (Object.keys(FORMAT_LABELS) as BookFormat[]).map((f) => ({ value: f, label: FORMAT_LABELS[f] }))
+    case 'colour':
+      return COVER_COLOURS.map((c) => ({ value: c, label: c.charAt(0).toUpperCase() + c.slice(1) }))
+    case 'short':
+      return SHORT_PAGES.map((n) => ({ value: n, label: `${n} pages` }))
+    case 'long':
+      return LONG_PAGES.map((n) => ({ value: n, label: `${n} pages` }))
+    case 'quick':
+      return QUICK_DAYS.map((n) => ({ value: n, label: `In under ${n} days` }))
+    case 'before':
+      return BEFORE_YEARS.map((n) => ({ value: n, label: n }))
+    case 'titleword':
+      return Object.entries(TITLE_WORDS).map(([value, t]) => ({ value, label: t.label }))
     case 'series':
     case 'finishseries': {
       const groups = new Map<string, string>()
@@ -493,10 +827,30 @@ function rulePhrase(rule: RuleKind, value: string | undefined, year: number, boo
       return { after: 'you rated 4+' }
     case 'language':
       return { after: `in ${label}` }
+    case 'colour':
+      return { after: `with a ${value ?? ''} cover` }
+    case 'short':
+      return { after: `under ${value ?? ''} pages` }
+    case 'long':
+      return { after: `over ${value ?? ''} pages` }
     case 'series':
       return { after: `from ${label}` }
     case 'finishseries':
       return { whole: `Every book of ${label}` }
+    case 'newauthor':
+      return { after: 'by an author new to you' }
+    case 'newcountry':
+      return { after: 'set in a country new to you' }
+    case 'someday':
+      return { after: 'from your Someday shelf' }
+    case 'quick':
+      return { after: `read in under ${value ?? ''} days` }
+    case 'before':
+      return { after: `published before ${value ?? ''}` }
+    case 'titleword':
+      return { after: `with a ${value ?? ''} word in the title` }
+    case 'spooky':
+      return { before: 'Spooky' }
   }
 }
 
@@ -510,13 +864,15 @@ const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 
 /** A short line saying what counts, e.g. "Fantasy books by Sarah J. Maas". */
 export function ruleText(c: OwnChallenge, books: Book[]): string {
+  // kept to one month (Hanna, 2 Dec 2026): ", in December"
+  const when = monthName(c.month) ? `, in ${monthName(c.month)}` : ''
   const a = rulePhrase(c.rule, c.value, c.year, books, challengeStart(c)) as Phrase
-  if (!c.and) return onePhrase(a)
+  if (!c.and) return onePhrase(a) + when
   const b = rulePhrase(c.and, c.andValue, c.year, books, challengeStart(c)) as Phrase
   // both halves fit around one "books": "Fantasy books by Sarah J. Maas"
   if (!a.whole && !b.whole && !(a.before && b.before) && !(a.after && b.after))
-    return onePhrase({ before: a.before ?? b.before, after: a.after ?? b.after })
-  return `${onePhrase(a)} · and ${lowerFirst(onePhrase(b))}`
+    return onePhrase({ before: a.before ?? b.before, after: a.after ?? b.after }) + when
+  return `${onePhrase(a)} · and ${lowerFirst(onePhrase(b))}${when}`
 }
 
 const asNumber = (x: number) => x.toLocaleString('en')

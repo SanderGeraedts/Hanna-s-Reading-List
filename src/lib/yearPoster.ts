@@ -12,6 +12,8 @@ import type { Rect } from './shareImage'
  */
 
 export const POSTER = { w: 1080, h: 1920, pad: 56 }
+/** the covers-only style is landscape, so the year fits on one row (Hanna, 2 December) */
+export const POSTER_WIDE = { w: 1920, h: 1080, pad: 72 }
 const PASTELS = ['#e3d4f7', '#f9d3e0', '#cdeedd', '#cfe3f7', '#fde0c8', '#fbefb6']
 const BG = '#f6f0fc'
 const INK = '#3b2d4f'
@@ -55,14 +57,73 @@ export function posterGrid(count: number, box: Rect): { cols: number; cell: { w:
   return { cols, cell: { w, h: w * 1.5 }, gap }
 }
 
-export async function renderYearPoster(d: PosterData): Promise<Blob> {
-  const { w: W, h: H, pad } = POSTER
+/** The two poster styles (Hanna, 29 November): the cover grid with highlights, or covers only, forming the year. */
+export type PosterStyle = 'grid' | 'digits'
+
+/** Each digit drawn on 5 columns × 7 rows; a 1 is a cover. */
+const DIGITS: Record<string, string[]> = {
+  '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+  '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+  '2': ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+  '3': ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
+  '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+  '5': ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+  '6': ['00110', '01000', '10000', '11110', '10001', '10001', '01110'],
+  '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+  '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+}
+
+export interface DigitLayout {
+  cols: number
+  rows: number
+  /** the cover spots in reading order (row by row), as grid cells */
+  slots: { col: number; row: number }[]
+}
+
+/**
+ * The year as cover spots, on one row ("2026"; Hanna, 2 December), each digit 5×7 cells, one
+ * cell between digits. Made finer (each cell split 2×2, then 3×3) while there
+ * are more books than spots, so every cover fits; with few books the covers repeat.
+ */
+export function digitLayout(year: number, count: number): DigitLayout {
+  const lines = [String(year)]
+  const width = Math.max(...lines.map((l) => l.length)) * 6 - 1
+  let out: DigitLayout = { cols: 0, rows: 0, slots: [] }
+  for (let s = 1; s <= 3; s++) {
+    const cols = width * s
+    const rows = (lines.length * 8 - 1) * s
+    const slots: { col: number; row: number }[] = []
+    for (let row = 0; row < rows; row++) {
+      const l = lines[Math.floor(row / (8 * s))]
+      const r = Math.floor((row % (8 * s)) / s)
+      if (r >= 7) continue
+      const offset = ((width - (l.length * 6 - 1)) / 2) * s
+      for (let col = 0; col < cols; col++) {
+        if (col < offset) continue
+        const c = Math.floor((col - offset) / s)
+        if (c % 6 === 5) continue
+        if (DIGITS[l[Math.floor(c / 6)]]?.[r][c % 6] === '1') slots.push({ col, row })
+      }
+    }
+    out = { cols, rows, slots }
+    if (slots.length >= count) break
+  }
+  return out
+}
+
+export async function renderYearPoster(d: PosterData, style: PosterStyle = 'grid'): Promise<Blob> {
+  const { w: W, h: H, pad } = style === 'digits' ? POSTER_WIDE : POSTER
   const c = document.createElement('canvas')
   c.width = W
   c.height = H
   const ctx = c.getContext('2d')!
   ctx.fillStyle = BG
   ctx.fillRect(0, 0, W, H)
+  if (style === 'digits') {
+    await drawDigits(ctx, d)
+    return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not draw the poster'))), 'image/png'))
+  }
   // soft pastel dots in the corners
   PASTELS.forEach((col, i) => {
     ctx.fillStyle = col
@@ -143,4 +204,38 @@ export async function renderYearPoster(d: PosterData): Promise<Blob> {
   ctx.fillText("Hanna's Reading List", W / 2, H - 50)
   ctx.textAlign = 'left'
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not draw the poster'))), 'image/png'))
+}
+
+/** Covers only: small covers forming the year's digits on the pastel background, nothing else. */
+async function drawDigits(ctx: CanvasRenderingContext2D, d: PosterData) {
+  const { w: W, h: H, pad } = POSTER_WIDE
+  ctx.globalAlpha = 0.6
+  PASTELS.forEach((col, i) => {
+    ctx.fillStyle = col
+    ctx.beginPath()
+    ctx.arc(140 + i * 330, i % 2 ? H - 60 : 60, 70, 0, Math.PI * 2)
+    ctx.fill()
+  })
+  ctx.globalAlpha = 1
+  const lay = digitLayout(d.year, d.books.length)
+  const gap = lay.cols > 30 ? 4 : 8
+  // covers 2:3, as big as fits
+  const cw = Math.min((W - pad * 2 - gap * (lay.cols - 1)) / lay.cols, (H - pad * 2 - gap * (lay.rows - 1)) / lay.rows / 1.5)
+  const ch = cw * 1.5
+  const x0 = (W - (lay.cols * cw + (lay.cols - 1) * gap)) / 2
+  const y0 = (H - (lay.rows * ch + (lay.rows - 1) * gap)) / 2
+  const images = await Promise.all(d.books.map((b) => (b.coverUrl ? loadImage(b.coverUrl) : Promise.resolve(null))))
+  lay.slots.forEach((s, i) => {
+    const r = { x: x0 + s.col * (cw + gap), y: y0 + s.row * (ch + gap), w: cw, h: ch }
+    // in reading order; with fewer books than spots the covers repeat, with none it's pastel tiles
+    const n = d.books.length ? i % d.books.length : -1
+    ctx.save()
+    roundRect(ctx, r, Math.min(10, cw / 6))
+    ctx.clip()
+    ctx.fillStyle = (n >= 0 && d.books[n].color) || PASTELS[i % PASTELS.length]
+    ctx.fillRect(r.x, r.y, r.w, r.h)
+    const img = n >= 0 ? images[n] : null
+    if (img) drawCover(ctx, img, r)
+    ctx.restore()
+  })
 }

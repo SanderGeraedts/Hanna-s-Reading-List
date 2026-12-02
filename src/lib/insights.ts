@@ -10,6 +10,7 @@ import { readingDays } from './keptDays'
 import { seriesGroups } from './series'
 import type { Finish, Period } from './stats'
 import { allFinishes, periodStats } from './stats'
+import { onThePile } from './someday'
 
 /** The dashboard extras (#66). */
 
@@ -81,7 +82,8 @@ export interface Pile {
 }
 
 export function wantPile(books: Book[], now = new Date()): Pile {
-  const want = books.filter((b) => b.status === 'want')
+  // the pile only: books on Someday wait on their own shelf (D-0133)
+  const want = books.filter(onThePile)
   let pages = 0
   let minutes = 0
   for (const b of want) {

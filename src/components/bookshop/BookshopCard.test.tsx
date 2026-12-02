@@ -84,7 +84,8 @@ describe('the shop behind Open ›', () => {
   it('offers the things coins buy, each with what it does', () => {
     open()
     expect(screen.getByText('A sign over the door')).toBeTruthy()
-    expect(screen.getByText('A shop cat')).toBeTruthy()
+    // the shop cat lives in the shop from the start (Hanna, 2 December): never for sale
+    expect(screen.queryByText('A shop cat')).toBeNull()
     expect(screen.getAllByText('+2 customers a day').length).toBeGreaterThan(0)
     expect(screen.getAllByText('+1 coin a copy').length).toBeGreaterThan(0)
     expect(screen.getByText('+3 customers a day, +1 coin a copy')).toBeTruthy()
@@ -103,8 +104,8 @@ describe('the shop behind Open ›', () => {
 
   it('will not let her buy what she cannot afford', () => {
     open()
-    const cat = screen.getByRole('button', { name: '600 coins' })
-    expect((cat as HTMLButtonElement).disabled).toBe(true)
+    const lamp = screen.getByRole('button', { name: '850 coins' })
+    expect((lamp as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('shows a thing she has already bought as bought, with no second Buy', () => {

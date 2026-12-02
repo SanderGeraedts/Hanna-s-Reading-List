@@ -4,6 +4,7 @@ import { wishOptions } from '#/lib/wish'
 import type { Length, Wish } from '#/lib/wish'
 import { champion, currentMatch, matchText, pick, roundName, sizesFor, startBracket, tournamentPool } from '#/lib/pileTournament'
 import type { Bracket } from '#/lib/pileTournament'
+import { tokensText } from '#/lib/someday'
 import { Cover } from './common'
 
 /**
@@ -16,9 +17,15 @@ export function PileTournament({
   onWinner,
   onOpen,
   onClose,
+  mini,
 }: {
-  /** what she could read next (readNextChoices) */
+  /** what she could read next (readNextChoices), or her Someday books for the mini tournament */
   choices: Book[]
+  /**
+   * The mini tournament after a finish (D-0133): four Someday books straight away, no choosing;
+   * the winner joins her pile, which uses an add token: `tokens` is how many she has before it.
+   */
+  mini?: { size: number; tokens: number }
   /** the winner: to the top of Up next */
   onWinner: (book: Book) => void
   onOpen: (id: string) => void
@@ -28,7 +35,7 @@ export function PileTournament({
   const sizes = sizesFor(choices.length)
   const [size, setSize] = useState<number>(sizes.includes(8) ? 8 : (sizes.at(-1) ?? 4))
   const [wish, setWish] = useState<Wish>({})
-  const [bracket, setBracket] = useState<Bracket | null>(null)
+  const [bracket, setBracket] = useState<Bracket | null>(() => (mini ? startBracket(tournamentPool(choices, {}, mini.size)) : null))
   const winner = bracket ? champion(bracket) : undefined
   const match = bracket ? currentMatch(bracket) : undefined
 
@@ -48,10 +55,10 @@ export function PileTournament({
 
   return (
     <div className="quick-backdrop" onClick={onClose}>
-      <section className="quick-sheet tournament-sheet" role="dialog" aria-modal="true" aria-label="Pile tournament" onClick={(e) => e.stopPropagation()}>
+      <section className="quick-sheet tournament-sheet" role="dialog" aria-modal="true" aria-label={mini ? 'Someday tournament' : 'Pile tournament'} onClick={(e) => e.stopPropagation()}>
         <div className="quick-head">
           <h2>
-            <span aria-hidden>🏆</span> Pile tournament
+            <span aria-hidden>🏆</span> {mini ? 'Someday tournament' : 'Pile tournament'}
           </h2>
           <button className="btn icon small" aria-label="Close" onClick={onClose}>
             ×
@@ -106,7 +113,7 @@ export function PileTournament({
             <p className="small-text tournament-round">
               <strong>{roundName(bracket)}</strong> · {matchText(bracket)}
             </p>
-            <p className="muted small-text">Which one do you want to read more?</p>
+            <p className="muted small-text">{mini ? 'Which one do you want on your pile more?' : 'Which one do you want to read more?'}</p>
             <div className="tournament-pair">
               {match.map((b) => (
                 <button key={b.id} className="tournament-book" onClick={() => choose(b.id)}>
@@ -129,10 +136,16 @@ export function PileTournament({
               <strong>{winner.title}</strong>
               {winner.authors[0] && <span className="muted small-text">{winner.authors[0]}</span>}
             </button>
-            <p className="small-text">It’s at the top of Up next 🎀</p>
-            <button className="btn small" onClick={() => setBracket(null)}>
-              Another tournament
-            </button>
+            {mini ? (
+              <p className="small-text">It’s on your pile now · {tokensText(mini.tokens - 1)}</p>
+            ) : (
+              <>
+                <p className="small-text">It’s at the top of Up next 🎀</p>
+                <button className="btn small" onClick={() => setBracket(null)}>
+                  Another tournament
+                </button>
+              </>
+            )}
           </div>
         )}
       </section>

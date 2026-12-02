@@ -7,6 +7,7 @@ vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async
 const { YearStory } = await import('../YearStory')
 const { GardenFlat } = await import('../garden/GardenFlat')
 const { deriveGarden } = await import('#/lib/garden/garden')
+const { ConcertSlide } = await import('./ConcertSlides')
 
 /** The year's concert and programme in the wrap-up, and the orchestra in the flat garden (T-0156 Done when 10). */
 
@@ -26,7 +27,7 @@ describe('the wrap-up story', () => {
   it('ends with the night concert and the programme, her oboe first, before the closing slide', async () => {
     render(<YearStory books={books} year={2026} onShowBook={() => {}} onClose={() => {}} />)
     walkTo('The year’s concert'.replace('’', "'"))
-    expect(screen.getByRole('img', { name: "The year's concert: 2 musicians, from Dune, Emma" })).toBeTruthy()
+    expect(screen.getByRole('img', { name: "The year's concert: 2 musicians, from Dune, Emma. Your orchestra: oboe (you), glockenspiel (Dune), violin (Emma)" })).toBeTruthy()
     expect(screen.getByText('From: Dune, Emma')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Next ›' }))
     expect(screen.getByRole('heading', { name: 'Concert programme' })).toBeTruthy()
@@ -43,7 +44,29 @@ describe('the wrap-up story', () => {
   })
 })
 
-describe('the orchestra in the flat garden', () => {
+describe('the concert as instruments (Hanna, 2 December)', () => {
+  const music = deriveGarden(books, [], { today: '2026-11-28' }).years[0].music!
+  it('draws no figures: each instrument as itself, her oboe in the middle with a star, ribbons and names', () => {
+    const { container } = render(<ConcertSlide music={music} />)
+    expect(container.querySelector('.garden-musician, [data-musician]')).toBeNull()
+    const placed = [...container.querySelectorAll('[data-instrument]')].map((g) => `${g.getAttribute('data-place')}:${g.getAttribute('data-instrument')}`)
+    // strings left of her, the rest right: violin, her oboe, glockenspiel
+    expect(placed).toEqual([expect.stringMatching(/:violin$/), 'her:oboe', expect.stringMatching(/:glockenspiel$/)])
+    const her = container.querySelector('[data-place="her"]')!
+    expect(her.querySelector('.concert-star')?.textContent).toBe('★')
+    expect(container.querySelectorAll('.concert-star')).toHaveLength(1)
+    expect(container.querySelectorAll('.concert-ribbon')).toHaveLength(3)
+    expect([...container.querySelectorAll('.concert-name')].map((t) => t.textContent)).toEqual(['Emma', 'You', 'Dune'])
+    expect(container.querySelector('.concert-slide.playing')).toBeNull()
+  })
+  it('notes rise from every instrument while the orchestra plays', () => {
+    const { container } = render(<ConcertSlide music={music} playing />)
+    expect(container.querySelector('.concert-slide.playing')).not.toBeNull()
+    expect(container.querySelectorAll('.concert-rise')).toHaveLength(3)
+  })
+})
+
+describe('the orchestra in the flat garden (still figures there)', () => {
   it('stands on the grass without a bandstand; a concert with reduce motion is a still, with no floating notes', () => {
     const year = deriveGarden(books, [], { today: '2026-11-28' }).years[0]
     const { container } = render(<GardenFlat year={year} season="autumn" path={year.path} music={year.music} concert reduce />)

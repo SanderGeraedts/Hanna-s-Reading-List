@@ -26,6 +26,8 @@ describe('souvenirs tucked in books (Hanna, 29 November)', () => {
     expect(souvenirOf(book({ status: 'want', finished: undefined, upNext: 1, wasWished: true }))).toBeUndefined()
     expect(souvenirOf(book({ wish: true, wasWished: true } as Partial<Book>))).toBeUndefined()
     expect(souvenirOf(book({ formats: ['storytel'], wasWished: true }))).toBeUndefined()
+    // off the Digital bookcase an audiobook is a paper book, with the paper book's extras (Hanna, 2 Dec)
+    expect(souvenirOf(book({ formats: ['storytel'], wasWished: true }), false)).toEqual({ kind: 'receipt' })
   })
   it('one switch, on unless she turned it off', () => {
     expect(cleanRoom({}).souvenirs).toBe(true)

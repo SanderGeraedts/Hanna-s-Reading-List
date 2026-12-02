@@ -141,6 +141,9 @@ describe('the extras entry in her challenges', () => {
       value: 'Fantasy',
       kind: 'monthly',
       months,
+      // her badge's picture and colour (2 Dec 2026): the longest on offer
+      badge: '🕯️',
+      colour: 'butter',
     }))
     // ordinary challenges of about 180 bytes each (D-0107 §6)
     const ordinary: OwnChallenge[] = Array.from({ length: 39 }, (_, i) => ({
@@ -153,6 +156,8 @@ describe('the extras entry in her challenges', () => {
       unit: 'pages',
       and: 'author',
       andValue: 'Sarah J. Maas',
+      badge: '🕯️',
+      colour: 'butter',
     }))
     const treats = Array.from({ length: MAX_TREATS + 5 }, (_, i) => fullTreat(i))
     const saved = cleanChallenges(withExtras([...monthly, ...ordinary], { treatEvery: 100, treatsFrom: MADE, treats, dog: WORST_DOG }, 2026))

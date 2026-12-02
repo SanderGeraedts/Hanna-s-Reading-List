@@ -37,7 +37,7 @@ describe('the 🎨 panel: four new switches among the cosy extras', () => {
     const labels = within(group)
       .getAllByRole('checkbox')
       .map((b) => b.closest('label')?.textContent)
-    expect(labels).toEqual(['Reading corner', 'Day & night', 'Growing plant', 'Seasonal decorations', 'Music corner', 'Weather window', 'Mug', 'Framed favourites', 'Fireplace'])
+    expect(labels).toEqual(['Reading corner', 'Day & night', 'Lemon tree', 'Seasonal decorations', 'Weather window', 'Mug', 'Framed favourites', 'Fireplace', 'Library ladder & reading pile'])
     expect((within(group).getAllByRole('checkbox') as HTMLInputElement[]).every((b) => b.checked)).toBe(true)
   })
 
@@ -172,10 +172,10 @@ describe('the mug colours', () => {
 })
 
 describe('the old Mug of tea in Decorations (T-0144 review)', () => {
-  it('reads "Mug of tea (hidden while Mug is on)" while Mug is on, and keeps its own tick', () => {
+  it('reads "Mug of tea (hidden while Mug is on)" while Mug is on, and keeps its own tick (off by default since D-0133)', () => {
     render(<RoomPanel room={DEFAULT_ROOM} onRoom={vi.fn()} onClose={() => {}} />)
     const box = screen.getByRole('checkbox', { name: 'Mug of tea (hidden while Mug is on)' }) as HTMLInputElement
-    expect(box.checked).toBe(true)
+    expect(box.checked).toBe(false)
     cleanup()
     render(<RoomPanel room={{ ...DEFAULT_ROOM, mug: false }} onRoom={vi.fn()} onClose={() => {}} />)
     expect(screen.getByRole('checkbox', { name: 'Mug of tea' })).toBeTruthy()

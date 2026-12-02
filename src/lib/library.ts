@@ -152,6 +152,18 @@ export interface Book {
   dust?: { off: string; blown?: number }
   /** its place in Up next (upNext.ts), 1 first; left out = not in Up next. Only counts on the pile. */
   upNext?: number
+  /**
+   * The Someday shelf (someday.ts, D-0133): the day (yyyy-mm-dd) this book last joined her pile.
+   * Left out = worked out by rule. Only books she moves get it; nothing is set in bulk.
+   */
+  pileFrom?: string
+  /**
+   * On the Someday shelf (someday.ts, D-0133): since when; `storytel` for a Storytel save (asked
+   * "Still want it?" after 2 weeks); `letGo` once she said No. Left out = worked out by rule.
+   */
+  someday?: { since: string; storytel?: true; letGo?: true }
+  /** reaction stickers (reactions.ts): her taps from the fixed set of ten, several per book; left out = none */
+  reactions?: string[]
   /** a signed copy (BOOKS A): a small gold "Signed" sticker on its front cover; left out = not signed (D-0002) */
   signed?: boolean
   /** lent to a friend: to whom, and since when (yyyy-mm-dd) */

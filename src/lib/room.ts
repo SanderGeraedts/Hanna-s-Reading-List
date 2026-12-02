@@ -2,6 +2,8 @@ import { DEFAULT_VOLUME, clampVolume } from './sounds'
 import type { SoundMix } from './sounds'
 import { DECOR, SHOP_DECOR } from './shelfLayout'
 import type { DecorKind, ShopDecorKind } from './shelfLayout'
+import { DEFAULT_FONT, DEFAULT_THEME, cleanFont, cleanTheme } from './look'
+import type { FontId, ThemeId } from './look'
 
 /**
  * Make the room yours: the wood of the bookcase, the wallpaper (on every
@@ -50,15 +52,22 @@ export interface Room {
   wallpaper: Wallpaper
   /** every decoration once, in shelf order (the first on the top shelf), on or off */
   decor: Array<{ kind: DecorKind; on: boolean }>
+  /**
+   * Which defaults the decoration list was saved under. Below DECOR_VERSION, the small default
+   * decorations are switched off once (Hanna, 2 December 2026: only the koala and her favourite
+   * creature on the shelves by default); she can switch any of them back on under 🎨.
+   */
+  decorVersion: number
   /** the books as hardcovers (on) or as simple blocks (off), on this device (D-0035) */
   detailedBooks: boolean
   /** the cosy room extras (D-0045), each on this device, all on by default */
   readingCorner: boolean
   dayNight: boolean
+  /** the lemon tree in the plant's pot (D-0131; the key is still `plant`, so her switch is kept) */
   plant: boolean
+  /** the rolling ladder with her current reads on its tray (D-0134); off: no ladder and no reading pile at all */
+  ladder: boolean
   seasonal: boolean
-  /** the music corner (T-0156, D-0125 §5): a clarinet and an oboe on a stand, and a music stand; on by default */
-  musicCorner: boolean
   /** calm reading sounds (T-0156, D-0128): off until she turns them on, on this device */
   calmSounds: boolean
   soundMix: SoundMix
@@ -84,6 +93,10 @@ export interface Room {
    * device like the rest of the room (D-0022) and never sent anywhere.
    */
   night: NightMode
+  /** the pages' colour theme (look.ts): Classic, today's look, by default */
+  theme: ThemeId
+  /** the pages' font (look.ts): Clean & simple, today's, by default */
+  font: FontId
 }
 
 /** Night mode: by the clock, always on, or always off. */
@@ -110,17 +123,18 @@ export const isNightNow = (night: NightMode, deviceDark: boolean): boolean =>
 export const ROOM_EXTRAS: Array<{ key: RoomExtra; label: string }> = [
   { key: 'readingCorner', label: 'Reading corner' },
   { key: 'dayNight', label: 'Day & night' },
-  { key: 'plant', label: 'Growing plant' },
+  { key: 'plant', label: 'Lemon tree' },
   { key: 'seasonal', label: 'Seasonal decorations' },
-  { key: 'musicCorner', label: 'Music corner' },
   // the cosy book room (D-0111 §1)
   { key: 'weatherWindow', label: 'Weather window' },
   { key: 'mug', label: 'Mug' },
   { key: 'frames', label: 'Framed favourites' },
   { key: 'fireplace', label: 'Fireplace' },
+  // the rolling ladder and its tray of current reads, together (Hanna, 2 December 2026)
+  { key: 'ladder', label: 'Library ladder & reading pile' },
 ]
 
-export type RoomExtra = 'readingCorner' | 'dayNight' | 'plant' | 'seasonal' | 'musicCorner' | 'weatherWindow' | 'mug' | 'frames' | 'fireplace'
+export type RoomExtra = 'readingCorner' | 'dayNight' | 'plant' | 'seasonal' | 'weatherWindow' | 'mug' | 'frames' | 'fireplace' | 'ladder'
 
 /** A town she picked for the weather window (D-0111 §2): only a name and a place, nothing else. */
 export interface WeatherTown {
@@ -167,17 +181,27 @@ export const SHELF_NUDGES: Array<{ key: ShelfNudge; label: string }> = [
 
 export type ShelfNudge = 'readingGlow' | 'seriesGaps' | 'readingSpot' | 'souvenirs'
 
+/**
+ * The decoration list's version (D-0133). 2: only the koala stands on the shelves by default, with
+ * her favourite creature (chosen elsewhere) and anything she bought; the cat, the mug, the ivy and
+ * the rest are off until she switches them on.
+ */
+export const DECOR_VERSION = 2
+/** the free decorations that stay on by default (the favourite creature is chosen elsewhere) */
+export const DECOR_ON_BY_DEFAULT: readonly DecorKind[] = ['koala']
+
 export const DEFAULT_ROOM: Room = {
   wood: 'walnut',
   wallpaper: 'lavender',
   // 'shelf-pet' is driven by her shelf choice (T-0033), not by Make-the-room-yours
-  decor: DECOR.filter((d) => d.kind !== 'shelf-pet').map((d) => ({ kind: d.kind, on: true })),
+  decor: DECOR.filter((d) => d.kind !== 'shelf-pet').map((d) => ({ kind: d.kind, on: DECOR_ON_BY_DEFAULT.includes(d.kind) })),
+  decorVersion: DECOR_VERSION,
   detailedBooks: true,
   readingCorner: true,
   dayNight: true,
   plant: true,
+  ladder: true,
   seasonal: true,
-  musicCorner: true,
   calmSounds: false,
   soundMix: 'both',
   soundVolume: DEFAULT_VOLUME,
@@ -193,6 +217,8 @@ export const DEFAULT_ROOM: Room = {
   fireplace: true,
   // follows the phone by default: she reads in bed, and the pages were bright whatever the hour
   night: 'auto',
+  theme: DEFAULT_THEME,
+  font: DEFAULT_FONT,
 }
 
 const isKey = <T extends string>(o: Record<T, string>, v: unknown): v is T => typeof v === 'string' && Object.hasOwn(o, v)
@@ -208,14 +234,18 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof Room, unknown>>
   const seen = new Set<DecorKind>()
   const decor: Room['decor'] = []
+  // a list saved under older defaults: the small free decorations go off once (D-0133), the koala
+  // and what she bought keep what she chose; from then on her own switches hold
+  const older = Array.isArray(r.decor) && !(typeof r.decorVersion === 'number' && r.decorVersion >= DECOR_VERSION)
   for (const d of Array.isArray(r.decor) ? r.decor : []) {
     const kind = (d as { kind?: unknown })?.kind
     if (!isKey(DECOR_NAMES, kind) || seen.has(kind)) continue
     if (isShopDecor(kind) && !owned.includes(kind)) continue
     seen.add(kind)
-    decor.push({ kind, on: (d as { on?: unknown }).on !== false })
+    const on = (d as { on?: unknown }).on !== false
+    decor.push({ kind, on: older && !isShopDecor(kind) && !DECOR_ON_BY_DEFAULT.includes(kind) ? false : on })
   }
-  // decorations added later come in at the end, switched on
+  // decorations added later come in at the end, as the defaults have them
   for (const d of DEFAULT_ROOM.decor) if (!seen.has(d.kind)) decor.push({ ...d })
   // bought ones she hasn't seen on this device yet: at the TOP, switched on, so each gets a shelf
   const prepend: Room['decor'] = []
@@ -226,14 +256,15 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
     wood: isKey(WOODS, r.wood) ? r.wood : DEFAULT_ROOM.wood,
     wallpaper: isKey(WALLPAPERS, r.wallpaper) ? r.wallpaper : DEFAULT_ROOM.wallpaper,
     decor,
+    decorVersion: DECOR_VERSION,
     // only a saved false turns them off: a room saved before the switch counts as on
     detailedBooks: r.detailedBooks !== false,
     // the same rule for every cosy extra (D-0045 §1): an older saved room has them all on
     readingCorner: r.readingCorner !== false,
     dayNight: r.dayNight !== false,
     plant: r.plant !== false,
+    ladder: r.ladder !== false,
     seasonal: r.seasonal !== false,
-    musicCorner: r.musicCorner !== false,
     // calm sounds only with a saved true: off on a fresh device and in every older room (D-0128 §1)
     calmSounds: r.calmSounds === true,
     soundMix: r.soundMix === 'woodwinds' || r.soundMix === 'nature' ? r.soundMix : 'both',
@@ -252,6 +283,9 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
     fireplace: r.fireplace !== false,
     // a room saved before night mode existed follows the clock, like a new one (D-0085)
     night: r.night === 'on' || r.night === 'off' ? r.night : 'auto',
+    // a room saved before themes and fonts keeps today's look
+    theme: cleanTheme(r.theme),
+    font: cleanFont(r.font),
   }
 }
 

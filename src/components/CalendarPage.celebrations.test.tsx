@@ -39,3 +39,24 @@ describe('celebration marks in the calendar', () => {
     expect(screen.getByRole('button', { name: /^5 December$/ })).toBeTruthy()
   })
 })
+
+describe('celebrations on the Calendar page (Hanna, 2 December 2026)', () => {
+  it('marks Christmas Day and lists the icons of the month in a key', () => {
+    render(<CalendarPage books={[]} onShowBook={() => {}} onUpdate={() => {}} startDay="2026-12-01" />)
+    expect(screen.getByRole('button', { name: /^25 December: Christmas/ })).toBeTruthy()
+    const key = screen.getByLabelText('Celebration days this month')
+    expect(key.textContent).toContain('🎄 Christmas')
+    expect(key.textContent).toContain('🎁 Sinterklaas')
+  })
+  it('names the celebration of a tapped day, with its keepsake still to find', () => {
+    render(<CalendarPage books={[]} onShowBook={() => {}} onUpdate={() => {}} startDay="2026-12-05" />)
+    const panel = document.querySelector('.calendar-day')!
+    expect(panel.textContent).toContain('🎁 Sinterklaas')
+    expect(panel.textContent).toContain('A keepsake to find: read on this day')
+  })
+  it('keeps only Christmas in the key when she switched the others off', () => {
+    writeCelebrations({ off: ['sinterklaas', 'winter-start', 'new-year'] })
+    render(<CalendarPage books={[]} onShowBook={() => {}} onUpdate={() => {}} startDay="2026-12-01" />)
+    expect(screen.getByLabelText('Celebration days this month').textContent).toBe('🎄 Christmas')
+  })
+})

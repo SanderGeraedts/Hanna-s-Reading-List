@@ -90,7 +90,7 @@ export function ownFits(books: Book[], challenge: OwnChallenge, today = localDay
   const out: Fit[] = []
   for (const book of pileOf(books, today)) {
     if (out.length >= max) break
-    if (!fits(challenge, book, series)) continue
+    if (!fits(challenge, book, series, books)) continue
     out.push({ book, why: challenge.name })
   }
   return out

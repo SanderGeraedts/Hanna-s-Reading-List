@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ChallengeFits } from './ChallengeFits'
 import { ownFits, ownNone } from '#/lib/challengeFits'
 import type { Book } from '#/lib/library'
+import { localDay as localDayNow } from '#/lib/library'
 import {
   RULE_LABELS,
   RULES,
@@ -21,6 +22,15 @@ import {
   ruleText,
   unitOf,
   challengeStart,
+  CHALLENGE_IDEAS,
+  IDEA_GROUPS,
+  MONTHS,
+  ideaPreset,
+  inYear,
+  BADGE_COLOURS,
+  BADGE_PICTURES,
+  DEFAULT_BADGE,
+  badgeColourHex,
 } from '#/lib/ownChallenges'
 import type { GoalUnit, OwnChallenge, RuleKind } from '#/lib/ownChallenges'
 import { cleanExtras, extrasEmpty, extrasFrom, extrasOf, extrasOnDeviceOnly, listToSave, withoutExtras } from '#/lib/extras'
@@ -297,8 +307,11 @@ export function NewChallengeForm({
   const [name, setName] = useState(start?.name ?? preset?.name ?? '')
   // a number of books, or a book a month (T-0126, D-0094)
   const [monthly, setMonthly] = useState(start?.kind === 'monthly' || preset?.kind === 'monthly')
-  // one year, or until she reaches the goal (T-0131, D-0099)
+  // one year, or until she reaches the goal (T-0131, D-0099), or every year (Hanna, 29 Nov 2026)
   const [untilDone, setUntilDone] = useState(!!(start?.untilDone ?? preset?.untilDone))
+  const [repeat, setRepeat] = useState(!!(start?.repeat ?? preset?.repeat))
+  // only in one month (Hanna, 2 Dec 2026): '' means the whole year
+  const [month, setMonth] = useState(start?.month ?? preset?.month ?? '')
   const [target, setTarget] = useState(String(start?.target ?? preset?.target ?? 5))
   const [unit, setUnit] = useState<GoalUnit>(unitOf(start ?? preset ?? {}))
   const [rule, setRule] = useState<RuleKind>(start?.rule ?? preset?.rule ?? 'any')
@@ -306,6 +319,9 @@ export function NewChallengeForm({
   // the second rule (D-0066 §3): '' means she has not added one
   const [and, setAnd] = useState<RuleKind | ''>(start?.and ?? '')
   const [andValue, setAndValue] = useState(start?.andValue ?? '')
+  // the badge she earns by finishing it: her picture and colour (Hanna, 2 Dec 2026)
+  const [badge, setBadge] = useState<string>(start?.badge ?? DEFAULT_BADGE)
+  const [colour, setColour] = useState<string>(start?.colour ?? BADGE_COLOURS[0].key)
   const options = useMemo(() => ruleOptions(rule, books), [rule, books])
   const andOptions = useMemo(() => (and ? ruleOptions(and, books) : []), [and, books])
   const formId = useId()
@@ -318,6 +334,21 @@ export function NewChallengeForm({
     (monthly || (Number.isInteger(n) && n >= 1 && n <= maxTarget(unit))) &&
     ruleOk(rule, value, options) &&
     (!and || ruleOk(and, andValue, andOptions))
+
+  /** a ready-made idea fills in the form; she can still change anything (Hanna, 29 Nov 2026) */
+  const takeIdea = (p: Omit<OwnChallenge, 'id' | 'year'>) => {
+    setName(p.name)
+    setMonthly(false)
+    setUntilDone(false)
+    setRepeat(!!p.repeat)
+    setMonth(p.month ?? '')
+    setTarget(String(p.target))
+    setUnit(unitOf(p))
+    setRule(p.rule)
+    setValue(p.value ?? '')
+    setAnd('')
+    setAndValue('')
+  }
 
   const pickRule = (next: RuleKind) => {
     setRule(next)
@@ -346,12 +377,42 @@ export function NewChallengeForm({
           ...(unit !== 'books' && !monthly && { unit }),
           ...(monthly && { kind: 'monthly' as const, months: start?.months ?? {} }),
           ...(!monthly && untilDone && { untilDone: true as const }),
+          ...(!monthly && !untilDone && repeat && { repeat: true as const }),
+          ...(!monthly && !untilDone && month && { month }),
           ...(and && { and }),
           ...(and && needsValue(and) && { andValue }),
+          // left out when it is the default, so a challenge saved before badges stays as it was
+          ...((badge !== DEFAULT_BADGE || start?.badge) && { badge }),
+          ...((colour !== BADGE_COLOURS[0].key || start?.colour) && { colour }),
         })
       }}
     >
       <h2>{start ? 'Change challenge' : `New challenge for ${year}`}</h2>
+      {!start && !preset && (
+        <label>
+          <span className="muted small-text">Start from an idea (you can change it before saving)</span>
+          <select
+            className="input"
+            value=""
+            onChange={(e) => {
+              const idea = CHALLENGE_IDEAS[Number(e.target.value)]
+              if (idea) takeIdea(ideaPreset(idea, localDayNow()))
+            }}
+          >
+            <option value="">Pick an idea…</option>
+            {/* her four groups (Hanna, 2 Dec 2026) */}
+            {IDEA_GROUPS.map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.ideas.map((idea) => (
+                  <option key={idea.label} value={CHALLENGE_IDEAS.indexOf(idea)}>
+                    {`${idea.icon} ${idea.label}`}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      )}
       {!start && (
         <div className="segmented" role="group" aria-label="Kind of challenge">
           <button type="button" aria-pressed={!monthly} className={!monthly ? 'active' : undefined} onClick={() => setMonthly(false)}>
@@ -372,13 +433,53 @@ export function NewChallengeForm({
       )}
       {!monthly && (
         <div className="segmented" role="group" aria-label="How long">
-          <button type="button" aria-pressed={!untilDone} className={!untilDone ? 'active' : undefined} onClick={() => setUntilDone(false)}>
+          <button
+            type="button"
+            aria-pressed={!untilDone && !repeat}
+            className={!untilDone && !repeat ? 'active' : undefined}
+            onClick={() => {
+              setUntilDone(false)
+              setRepeat(false)
+            }}
+          >
             For {start?.year ?? year}
           </button>
-          <button type="button" aria-pressed={untilDone} className={untilDone ? 'active' : undefined} onClick={() => setUntilDone(true)}>
+          <button
+            type="button"
+            aria-pressed={repeat && !untilDone}
+            className={repeat && !untilDone ? 'active' : undefined}
+            onClick={() => {
+              setUntilDone(false)
+              setRepeat(true)
+            }}
+          >
+            Every year
+          </button>
+          <button
+            type="button"
+            aria-pressed={untilDone}
+            className={untilDone ? 'active' : undefined}
+            onClick={() => {
+              setUntilDone(true)
+              setRepeat(false)
+            }}
+          >
             Until I reach the goal
           </button>
         </div>
+      )}
+      {!monthly && !untilDone && (
+        <label>
+          <span className="muted small-text">When</span>
+          <select className="input" value={month} onChange={(e) => setMonth(e.target.value)}>
+            <option value="">The whole year</option>
+            {MONTHS.map((m) => (
+              <option key={m.value} value={m.value}>
+                Only in {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
       <div className="field-row">
         <label>
@@ -417,7 +518,8 @@ export function NewChallengeForm({
         <label>
           <span className="muted small-text">{monthly ? 'Shown first when picking' : 'What counts'}</span>
           <select className="input" value={rule} onChange={(e) => pickRule(e.target.value as RuleKind)}>
-            {RULES.filter((r) => !monthly || r !== 'finishseries').map((r) => (
+            {/* a rule no longer offered (cover colour) stays on the list for the challenge that has it */}
+            {[...RULES, ...(RULES.includes(rule) ? [] : [rule])].filter((r) => !monthly || r !== 'finishseries').map((r) => (
               <option key={r} value={r}>
                 {RULE_LABELS[r]}
               </option>
@@ -466,7 +568,7 @@ export function NewChallengeForm({
                   setAndValue('')
                 }}
               >
-                {andRules(rule).map((r) => (
+                {[...andRules(rule), ...(and && !andRules(rule).includes(and) ? [and] : [])].map((r) => (
                   <option key={r} value={r}>
                     {RULE_LABELS[r]}
                   </option>
@@ -501,6 +603,33 @@ export function NewChallengeForm({
             </button>
           </fieldset>
         ))}
+      <fieldset className="own-badge-pick">
+        <legend className="muted small-text">Your badge when you finish it</legend>
+        <span className="medal earned gold own-badge-preview" data-own="" style={{ '--own-colour': badgeColourHex(colour) } as React.CSSProperties} aria-hidden>
+          <span className="medal-icon">{badge}</span>
+        </span>
+        <div className="own-badge-options" role="group" aria-label="Badge picture">
+          {BADGE_PICTURES.map((p) => (
+            <button key={p} type="button" className={`own-badge-option${p === badge ? ' active' : ''}`} aria-pressed={p === badge} onClick={() => setBadge(p)}>
+              {p}
+            </button>
+          ))}
+        </div>
+        <div className="own-badge-options" role="group" aria-label="Badge colour">
+          {BADGE_COLOURS.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              className={`own-badge-colour${c.key === colour ? ' active' : ''}`}
+              style={{ background: c.hex }}
+              aria-pressed={c.key === colour}
+              aria-label={c.label}
+              title={c.label}
+              onClick={() => setColour(c.key)}
+            />
+          ))}
+        </div>
+      </fieldset>
       <p className="muted small-text">Sleep reads don't count.</p>
       {full && <p className="muted small-text">{full}</p>}
       <div className="dashboard-bar-actions">
@@ -523,6 +652,7 @@ export function OwnChallengeCard({
   editable,
   onChange,
   onDelete,
+  year,
 }: {
   challenge: OwnChallenge
   books: Book[]
@@ -531,10 +661,13 @@ export function OwnChallengeCard({
   editable: boolean
   onChange: (c: OwnChallenge) => void
   onDelete: () => void
+  /** the year on show: a challenge that comes back every year counts that year's books */
+  year?: number
 }) {
   const [editing, setEditing] = useState(false)
-  const counted = useMemo(() => challengeBooks(c, books), [c, books])
-  const done = useMemo(() => challengeDone(c, counted, books), [c, counted, books])
+  const shown = useMemo(() => (year === undefined ? c : inYear(c, year)), [c, year])
+  const counted = useMemo(() => challengeBooks(shown, books), [shown, books])
+  const done = useMemo(() => challengeDone(shown, counted, books), [shown, counted, books])
   const share = Math.min(1, done / c.target)
 
   if (editing)
@@ -554,6 +687,16 @@ export function OwnChallengeCard({
   return (
     <section className="dash-card own-challenge" aria-label={c.name}>
       <div className="dash-card-head">
+        {/* her badge for it (Hanna, 2 Dec 2026): grey until she finishes it */}
+        <span
+          className={`medal own-badge-mini ${done >= c.target ? 'earned gold' : 'locked'}`}
+          data-own={done >= c.target ? '' : undefined}
+          style={{ '--own-colour': badgeColourHex(c.colour ?? BADGE_COLOURS[0].key) } as React.CSSProperties}
+          title={done >= c.target ? 'Your badge: earned!' : 'Your badge, once you finish it'}
+          aria-hidden
+        >
+          <span className="medal-icon">{c.badge ?? DEFAULT_BADGE}</span>
+        </span>
         <h2>{c.name}</h2>
         {editable && (
           <>
@@ -576,6 +719,7 @@ export function OwnChallengeCard({
       <p className="muted small-text">
         {ruleText(c, books)}
         {c.untilDone && ` · since ${new Date(challengeStart(c)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, until you reach it`}
+        {c.repeat && ' · comes back every year 🔁'}
       </p>
       <p>
         <span className="own-challenge-count">{doneParts(c, done).done}</span> <span className="muted">{doneParts(c, done).rest}</span>
@@ -584,7 +728,7 @@ export function OwnChallengeCard({
       <div className="progress-bar" role="progressbar" aria-valuemin={0} aria-valuemax={c.target} aria-valuenow={Math.min(done, c.target)}>
         <span style={{ width: `${share * 100}%` }} />
       </div>
-      {done < c.target && <ChallengeFits fits={ownFits(books, c)} none={ownNone(c.name)} onShowBook={onShowBook} />}
+      {done < c.target && <ChallengeFits fits={ownFits(books, shown)} none={ownNone(c.name)} onShowBook={onShowBook} />}
       {counted.length > 0 && (
         <ul className="own-challenge-books">
           {counted.map((b) => (

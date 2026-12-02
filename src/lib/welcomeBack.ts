@@ -5,6 +5,7 @@ import { leftText } from './reminder'
 import { sleepReadIds } from './sleepSeries'
 import { notOutYet } from './upcoming'
 import { shelfBooks } from './wishlist'
+import { onThePile } from './someday'
 import { bookMinutes } from './creatures/cookies'
 
 /**
@@ -90,7 +91,7 @@ export function welcomeBook(library: readonly Book[], today = localDay()): Welco
   if (reading) return { book: reading, line: `${leftText(reading)} left` }
   const inf = Number.POSITIVE_INFINITY
   const want = books
-    .filter((b) => b.status === 'want' && !sleep.has(b.id) && !notOutYet(b, today))
+    .filter((b) => onThePile(b) && !sleep.has(b.id) && !notOutYet(b, today))
     .sort(
       (x, y) =>
         (positive(x.pages) ?? inf) - (positive(y.pages) ?? inf) ||

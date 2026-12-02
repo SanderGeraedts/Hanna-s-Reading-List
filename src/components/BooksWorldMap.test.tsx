@@ -7,7 +7,15 @@ import { BooksWorldMapCard } from './PictureBlocks'
  * T-0018 *Done when*: the world map block shows her covers and no numbers
  * (D-0026). Titles here contain no digits, so any digit in the block's text
  * would be a count.
+ *
+ * Since D-0130 the world challenge's two lines above the map (the country count and this year's
+ * "Around the world") are the one place numbers are allowed; `picture` leaves them out.
  */
+const picture = (el: Element) => {
+  const c = el.cloneNode(true) as Element
+  c.querySelectorAll('.world-count, .world-trip').forEach((e) => e.remove())
+  return c
+}
 
 const book = (id: string, extra: Partial<Book> = {}): Book => ({
   id,
@@ -15,7 +23,7 @@ const book = (id: string, extra: Partial<Book> = {}): Book => ({
   authors: [],
   color: '#777777',
   status: 'read',
-  addedAt: 0,
+  addedAt: 0, pileFrom: '2026-12-01',
   readCount: 1,
   ...extra,
 })
@@ -51,7 +59,7 @@ describe('Where your books are set: covers, no numbers (T-0018)', () => {
   it('shows no digit anywhere: text, hover titles, map label, waiting line', async () => {
     const { container } = render(<BooksWorldMapCard books={shelf} />)
     const svg = await screen.findByRole('group', { name: /^World map/ }, { timeout: 10000 })
-    expect(container.textContent).not.toMatch(/\d/)
+    expect(picture(container).textContent).not.toMatch(/\d/)
     for (const t of container.querySelectorAll('title')) expect(t.textContent).not.toMatch(/\d/)
     expect(svg.getAttribute('aria-label')).not.toMatch(/\d/)
     expect(svg.getAttribute('aria-label')).toBe('World map of where your books are set: United Kingdom, France')
@@ -164,7 +172,7 @@ describe('Where your books are set: covers, no numbers (T-0018)', () => {
     expect(within(row).getAllByRole('button').map((c) => c.getAttribute('aria-label'))).toEqual(['Catching Fire', 'The Hunger Games'])
     expect(screen.queryByRole('list', { name: 'district 12' })).toBeNull()
     // the only digits in the block are the land's own name
-    expect(document.querySelector('.world-card')!.textContent!.replace(/District 12/g, '')).not.toMatch(/\d/)
+    expect(picture(document.querySelector('.world-card')!).textContent!.replace(/District 12/g, '')).not.toMatch(/\d/)
   })
 
   it('a land with a dozen books shows all twelve covers in one wrapping row, no "more"', async () => {
@@ -176,7 +184,26 @@ describe('Where your books are set: covers, no numbers (T-0018)', () => {
     const row = screen.getByRole('list', { name: 'Glimmerdale' })
     expect(within(row).getAllByRole('button')).toHaveLength(12)
     expect(row.classList.contains('world-land-books')).toBe(true)
-    expect(container.textContent).not.toMatch(/\d|more/i)
+    expect(picture(container).textContent).not.toMatch(/\d|more/i)
+  })
+
+  it('carries the world challenge (D-0130): the count line, this year in pastel, pins for the pile', async () => {
+    const year = new Date().getFullYear()
+    const books = [
+      book('fr', { title: 'Paris', finished: [`${year}-01-05`], places: ['France'] }),
+      book('jp', { title: 'Tokyo', finished: [`${year - 1}-03-01`], places: ['Japan'] }),
+      book('pe', { title: 'Lima', status: 'want', readCount: 0, places: ['Peru'] }),
+      book('cl', { title: 'Wished', status: 'want', readCount: 0, wish: true, places: ['Chile'] }),
+    ]
+    const { container } = render(<BooksWorldMapCard books={books} />)
+    await screen.findByRole('group', { name: /^World map/ }, { timeout: 10000 })
+    expect(container.querySelector('.world-count')!.textContent).toBe('2 countries · 2 continents · 3 more to the next badge')
+    expect(container.querySelector('.world-trip')!.textContent).toBe(`Around the world ${year}: 1 of 12 countries`)
+    // only this year's country glows pastel
+    expect(container.querySelectorAll('.world-year')).toHaveLength(1)
+    // one pin, for the pile book in Peru; never for a wish
+    expect(container.querySelectorAll('.world-pin')).toHaveLength(1)
+    expect(container.querySelector('.world-next')!.textContent).toContain('Next trips from your pile: Peru')
   })
 
   it('with no places yet: the plain map and the empty line', async () => {
@@ -223,7 +250,7 @@ describe('Where your books are set: tap a country, zoom the map (T-0039)', () =>
   }
   /** no digit in the block's text, nor in any aria-label, title or alt inside it (D-0026) */
   const noDigits = (block: HTMLElement) => {
-    expect(block.textContent).not.toMatch(/\d/)
+    expect(picture(block).textContent).not.toMatch(/\d/)
     for (const el of block.querySelectorAll('[aria-label], [title], [alt]'))
       for (const a of ['aria-label', 'title', 'alt']) expect(el.getAttribute(a) ?? '').not.toMatch(/\d/)
     for (const t of block.querySelectorAll('title')) expect(t.textContent).not.toMatch(/\d/)

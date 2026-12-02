@@ -19,7 +19,7 @@ const book = (id: string, extra: Partial<Book> = {}): Book => ({
   authors: [`Writer ${id}`],
   color: '#888888',
   status: 'want',
-  addedAt: 0,
+  addedAt: 0, pileFrom: '2026-12-01',
   ...extra,
 })
 

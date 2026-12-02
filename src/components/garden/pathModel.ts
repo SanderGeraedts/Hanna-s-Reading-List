@@ -5,6 +5,7 @@ import type { PathFit } from '#/lib/garden/pathView'
 import { markAt, markScale, pathPoint, stoneSize } from '#/lib/garden/pathView'
 import type { Season } from '#/lib/garden/seasons'
 import { gardenMaterial, mergeParts } from './plantModel'
+import { openBox } from './cornerModel'
 
 /**
  * The stepping-stone path in the 3D garden (T-0135 Design §2): the same places as the flat
@@ -20,31 +21,34 @@ const plainMaterial = new THREE.MeshLambertMaterial({ color: '#ffffff' })
  * colours in its vertices, a soft warm glow of its own by day and a stronger one at night, and a
  * faint halo under it — so it never reads as the stone of a yellow book.
  */
+// 8 sides, not 10 (Garden part 1): room in D-0051's budget for the reading corner; at a stone's size the difference doesn't show
 const GOLD_DISC = mergeParts([
-  { geometry: new THREE.CircleGeometry(0.5, 10).rotateX(-Math.PI / 2).toNonIndexed(), colour: '#fff1b8', matrix: new THREE.Matrix4() },
-  { geometry: new THREE.CircleGeometry(0.4, 10).rotateX(-Math.PI / 2).toNonIndexed(), colour: '#e2b53c', matrix: new THREE.Matrix4().makeTranslation(0, 0.004, 0) },
+  { geometry: new THREE.CircleGeometry(0.5, 8).rotateX(-Math.PI / 2).toNonIndexed(), colour: '#fff1b8', matrix: new THREE.Matrix4() },
+  { geometry: new THREE.CircleGeometry(0.4, 8).rotateX(-Math.PI / 2).toNonIndexed(), colour: '#e2b53c', matrix: new THREE.Matrix4().makeTranslation(0, 0.004, 0) },
 ])
 const goldDay = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.35, emissive: '#a8781c', emissiveIntensity: 0.35 })
 const goldNight = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.4, emissive: '#b8862a', emissiveIntensity: 0.7 })
-const HALO = new THREE.CircleGeometry(0.5, 10).rotateX(-Math.PI / 2)
+const HALO = new THREE.CircleGeometry(0.5, 8).rotateX(-Math.PI / 2)
 const haloMaterial = new THREE.MeshBasicMaterial({ color: '#ffd978', transparent: true, opacity: 0.32, depthWrite: false })
 
-const box = new THREE.BoxGeometry(1, 1, 1).toNonIndexed()
+// boxes without the faces the garden's camera never sees: undersides and the ends hidden in another part (Garden part 1)
+const under = openBox(['bottom'])
+const post = openBox(['top', 'bottom'])
 const at = (x: number, y: number, z: number, sx: number, sy: number, sz: number) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz))
 
 /** A small lantern: a dark post with a warm glowing top. */
 const lanternGeometry = mergeParts([
-  { geometry: box, colour: '#5a4a3a', matrix: at(0, 0.16, 0, 0.04, 0.32, 0.04) },
-  { geometry: box, colour: '#f3c76a', matrix: at(0, 0.36, 0, 0.11, 0.1, 0.11) },
+  { geometry: post, colour: '#5a4a3a', matrix: at(0, 0.16, 0, 0.04, 0.32, 0.04) },
+  { geometry: under, colour: '#f3c76a', matrix: at(0, 0.36, 0, 0.11, 0.1, 0.11) },
 ])
 const lanternMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#7a4a12', emissiveIntensity: 0.5 })
 
 /** A small bench: a seat on two legs, along the path. */
 const benchGeometry = mergeParts([
-  { geometry: box, colour: '#8a6440', matrix: at(0, 0.09, 0, 0.36, 0.03, 0.12) },
-  { geometry: box, colour: '#6f4f32', matrix: at(-0.15, 0.04, 0, 0.03, 0.08, 0.1) },
-  { geometry: box, colour: '#6f4f32', matrix: at(0.15, 0.04, 0, 0.03, 0.08, 0.1) },
+  { geometry: under, colour: '#8a6440', matrix: at(0, 0.09, 0, 0.36, 0.03, 0.12) },
+  { geometry: post, colour: '#6f4f32', matrix: at(-0.15, 0.04, 0, 0.03, 0.08, 0.1) },
+  { geometry: post, colour: '#6f4f32', matrix: at(0.15, 0.04, 0, 0.03, 0.08, 0.1) },
 ])
 
 /**

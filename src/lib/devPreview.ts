@@ -1,6 +1,8 @@
 import type { Darts } from './darts/store'
 import { setDartsDay } from './darts/store'
 import type { Holiday } from './holidayStore'
+import { DOG_DOINGS, SURPRISES, TREASURES, VISITORS } from './garden/gardenDay'
+import type { DogDoing, GardenDay, Surprise, Treasure, Visitor } from './garden/gardenDay'
 
 /**
  * Dev-only previews for local testing (T-0153), like `?demo=1`: `?preview=darts-night` shows the
@@ -30,7 +32,10 @@ export function previewDarts(d: Darts): Darts {
  * clock and lend a birthday instead: today (`birthday`, `dog-birthday`) or in 3 days
  * (`birthday-week`, for the birthday book). Nothing is written to her settings.
  */
-export const CELEBRATION_PREVIEWS: Record<string, { at?: [number, number, number, number, number]; birthdayIn?: number; dogIn?: number }> = {
+export const CELEBRATION_PREVIEWS: Record<
+  string,
+  { at?: [number, number, number, number, number]; todayAt?: [number, number]; birthdayIn?: number; dogIn?: number }
+> = {
   birthday: { birthdayIn: 0 },
   'birthday-week': { birthdayIn: 3 },
   'dog-birthday': { dogIn: 0 },
@@ -52,6 +57,11 @@ export const CELEBRATION_PREVIEWS: Record<string, { at?: [number, number, number
   'winter-start': { at: [2027, 12, 21, 18, 0] },
   'new-years-eve': { at: [2027, 12, 31, 23, 30] },
   'new-year': { at: [2028, 1, 1, 10, 0] },
+  // year awards (2 Dec 2026): award night for this year's books
+  'award-night': { at: [2026, 12, 21, 19, 0] },
+  // the dashboard's morning and evening view (2 Dec 2026): today, at 08:00 or 20:00
+  morning: { todayAt: [8, 0] },
+  evening: { todayAt: [20, 0] },
 }
 
 /**
@@ -59,15 +69,50 @@ export const CELEBRATION_PREVIEWS: Record<string, { at?: [number, number, number
  * and, while the darts-night preview is on, sets the page's clock to that evening (time still runs).
  * A function, so a production build, which never calls it, drops it.
  */
-export const previewClockScript = () => `(function(){try{var K=${JSON.stringify(PREVIEW_KEY)};var M=${JSON.stringify(CELEBRATION_PREVIEWS)};var q=new URLSearchParams(location.search).get('preview');
+export const previewClockScript = () => `(function(){try{var G=new URLSearchParams(location.search).get('garden');if(G==='off')localStorage.removeItem(${JSON.stringify(GARDEN_PREVIEW_KEY)});else if(G)localStorage.setItem(${JSON.stringify(GARDEN_PREVIEW_KEY)},G)}catch(e){}})();(function(){try{var K=${JSON.stringify(PREVIEW_KEY)};var M=${JSON.stringify(CELEBRATION_PREVIEWS)};var q=new URLSearchParams(location.search).get('preview');
 if(q==='darts-night'||(q&&M[q]))localStorage.setItem(K,q);if(q==='off')localStorage.removeItem(K);
 var p=localStorage.getItem(K),R=Date,t;
 if(p==='darts-night')t=[${+DARTS_NIGHT_DAY.slice(0, 4)},${+DARTS_NIGHT_DAY.slice(5, 7)},${+DARTS_NIGHT_DAY.slice(8, 10)},${DARTS_NIGHT_HOUR},${DARTS_NIGHT_MINUTE}];
-else if(p&&M[p]){var m=M[p];if(!m.at){var n=m.birthdayIn!=null?m.birthdayIn:m.dogIn,d=new R(R.now()+n*864e5),s=('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
-if(m.birthdayIn!=null)window.__hrlPreviewBirthday=s;else window.__hrlPreviewDogBirthday=s;window.__hrlDevPreview=p;return}t=m.at}else return;
+else if(p&&M[p]){var m=M[p];if(m.todayAt){var d0=new R();t=[d0.getFullYear(),d0.getMonth()+1,d0.getDate(),m.todayAt[0],m.todayAt[1]]}else if(!m.at){var n=m.birthdayIn!=null?m.birthdayIn:m.dogIn,d=new R(R.now()+n*864e5),s=('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+if(m.birthdayIn!=null)window.__hrlPreviewBirthday=s;else window.__hrlPreviewDogBirthday=s;window.__hrlDevPreview=p;return}else t=m.at}else return;
 var off=new R(t[0],t[1]-1,t[2],t[3],t[4]).getTime()-R.now();
 var P=function(){var a=[].slice.call(arguments);if(!(this instanceof P))return new R(R.now()+off).toString();return a.length?new (Function.prototype.bind.apply(R,[null].concat(a)))():new R(R.now()+off)};
 P.prototype=R.prototype;P.now=function(){return R.now()+off};P.parse=R.parse;P.UTC=R.UTC;window.Date=P;window.__hrlDevPreview=p}catch(e){}})()`
+
+/**
+ * `?garden=<what>` (Garden part 2, 2 Dec 2026): today's garden shows that surprise, visitor or dog's
+ * doing instead of the day's own, until `?garden=off`. Several at once with commas:
+ * `?garden=rainbow,fox`, `?garden=dig-key`, `?garden=walk`. Only this browser; nothing is saved
+ * anywhere else. `?garden=quiet` shows a day with nothing new.
+ */
+export const GARDEN_PREVIEW_KEY = 'hrl-dev-garden'
+
+/** Today's garden with the preview's pieces put in. */
+export function gardenPreviewOf(q: string | null, base: GardenDay, dog: boolean): GardenDay {
+  if (!q) return base
+  const out: GardenDay = { ...base }
+  for (const part of q.split(',').map((s) => s.trim())) {
+    if (part === 'quiet') Object.assign(out, { surprise: null, visitor: null, dog: dog ? 'rest' : null, treasure: null })
+    else if (SURPRISES.includes(part as Surprise)) out.surprise = part as Surprise
+    else if (VISITORS.includes(part as Visitor)) {
+      out.visitor = part as Visitor
+      if (dog) Object.assign(out, { dog: 'greet', treasure: null })
+    } else if (dog && part.startsWith('dig')) {
+      const t = part.slice(4) as Treasure
+      Object.assign(out, { dog: 'dig', treasure: TREASURES.includes(t) ? t : 'bone' })
+    } else if (dog && DOG_DOINGS.includes(part as DogDoing)) Object.assign(out, { dog: part, treasure: null })
+  }
+  return out
+}
+
+/** The garden preview kept in this browser, put into today's garden. */
+export function gardenPreview(base: GardenDay, dog: boolean): GardenDay {
+  try {
+    return gardenPreviewOf(localStorage.getItem(GARDEN_PREVIEW_KEY), base, dog)
+  } catch {
+    return base
+  }
+}
 
 /** The holiday settings from before `?preview=holiday`, given back by `?preview=off`. */
 export const PREVIEW_HOLIDAY_BACKUP_KEY = 'hrl-dev-preview:holiday-backup'

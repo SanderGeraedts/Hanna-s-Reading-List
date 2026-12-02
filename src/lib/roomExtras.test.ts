@@ -6,7 +6,6 @@ import {
   finishesInYear,
   isNight,
   lampLightOn,
-  plantStage,
   roomLight,
   roomLightColours,
   seasonOf,
@@ -45,29 +44,7 @@ describe('day and night (D-0045 §3)', () => {
   })
 })
 
-describe('the plant grows with this year’s reading (D-0045 §4)', () => {
-  const shelf = (finishes: string[]) => finishes.map((day, i) => book({ id: `b${i}`, finished: [day] }))
-  const thisYear = (n: number) => shelf(Array.from({ length: n }, () => '2026-05-05'))
-
-  it('is a sprout with nothing finished, and never an empty pot', () => {
-    expect(plantStage([], at(12))).toBe('sprout')
-    expect(plantStage(thisYear(0), at(12))).toBe('sprout')
-  })
-
-  it('takes its five steps at 1, 5, 15 and 30', () => {
-    const steps: Array<[number, string]> = [
-      [0, 'sprout'],
-      [1, 'small'],
-      [4, 'small'],
-      [5, 'medium'],
-      [14, 'medium'],
-      [15, 'full'],
-      [29, 'full'],
-      [30, 'flowering'],
-      [300, 'flowering'],
-    ]
-    for (const [n, stage] of steps) expect(plantStage(thisYear(n), at(12))).toBe(stage)
-  })
+describe('the books finished in a year (D-0045 §4; the plant itself is the lemon tree now, D-0131)', () => {
 
   it('counts only this calendar year, and counts a re-read twice', () => {
     const books = [book({ id: 'a', finished: ['2025-12-31'] }), book({ id: 'b', finished: ['2026-01-01', '2026-06-06'] })]

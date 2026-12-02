@@ -4,6 +4,9 @@ import { UPGRADES } from './numbers'
 import type { Upgrade } from './numbers'
 import type { Away, Bookshop, Line } from './shop'
 import { mixedHash } from '../creatures/hash'
+import { EXTRAS_START } from './numbers'
+import { dogVisits, isFavourite, nextShopEvent, shopEventOn, shopGrowth } from './extras'
+import { DOG_LINES, orderedBy, regularLine, regularsFor, STAFF_PICK_LINES } from './regulars'
 
 /**
  * The bookshop in her words (T-0113). Every sentence the block and the shop
@@ -77,7 +80,8 @@ export function lastsSentence(shop: Bookshop): string {
 
 /** The cheapest thing she has not bought yet, or null when she has them all. */
 export function nextUpgrade(shop: Bookshop): Upgrade | null {
-  return UPGRADES.find((u) => !shop.owned.has(u.id)) ?? null
+  // the shop cat is never for sale: she lives in the shop from the start (Hanna, 2 December 2026)
+  return UPGRADES.find((u) => u.id !== 'cat' && !shop.owned.has(u.id)) ?? null
 }
 
 /** "A sign over the door costs 40 coins — 18 to go." */
@@ -179,14 +183,42 @@ export function noteBoard(shop: Bookshop, perDay = 3): Array<CustomerNote & { da
   // written oldest first, so a later day only adds notes and the old ones never change
   const out: Array<CustomerNote & { day: string }> = []
   const recent: Array<(t: string) => string> = []
+  /** how many notes each regular has left so far: how far along their story is */
+  const told = new Map<string, number>()
   for (let d = 0; d < shop.sales.length; d++) {
     const { day, titles } = shop.sales[d]
     const today: Array<CustomerNote & { day: string }> = []
+    const extras = day >= EXTRAS_START
+    // a shop event pins its own note first (Hanna, 29 November)
+    const event = extras ? shopEventOn(day) : null
+    if (event) today.push({ id: `${day}:event`, day, title: event.name, text: `${event.emoji} ${event.note}`, by: 'the shop' })
+    const dog = extras && dogVisits(day)
+    const seen = new Set<string>()
     titles.slice(0, perDay).forEach((line, i) => {
-      const { line: used, ...note } = noteFor(line, day, i, recent)
-      recent.push(used)
+      const plain = noteFor(line, day, i, recent)
+      const h = mixedHash(`shop-note:${day}:${line.id}`)
+      let pick = plain.line
+      let by = plain.by
+      if (extras && dog && i === 0) {
+        // her dog visited: the first customer of the day says so
+        pick = DOG_LINES[h % DOG_LINES.length]
+      } else if (extras) {
+        // a regular who reads this book's genre, once a day each: their story goes on
+        const regular = regularsFor(line.book).find((r) => !seen.has(r.id))
+        if (regular) {
+          seen.add(regular.id)
+          by = regular.name
+          if (isFavourite(line.book)) pick = STAFF_PICK_LINES[h % STAFF_PICK_LINES.length]
+          else {
+            const n = told.get(regular.id) ?? 0
+            pick = regularLine(regular, n)
+            told.set(regular.id, n + 1)
+          }
+        } else if (isFavourite(line.book)) pick = STAFF_PICK_LINES[h % STAFF_PICK_LINES.length]
+      }
+      recent.push(pick)
       if (recent.length > FRESH_NOTES - 1) recent.shift()
-      today.push(note)
+      today.push({ id: plain.id, day, title: plain.title, text: pick(line.book.title), by })
     })
     out.unshift(...today)
   }
@@ -227,3 +259,30 @@ export const orderBroughtSay = (title: string, pet?: string | null) => (pet ? `$
 
 /** This device remembers the note per order: its day and book. */
 export const orderKey = (order: Pick<Order, 'day' | 'id'>) => `${order.day}:${order.id}`
+
+// ---- the bookshop extras (Hanna's choices, 29 November) ---------------------------------
+
+/** "Sat 19 Dec" for a yyyy-mm-dd day. */
+const shortDay = (day: string) =>
+  new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+
+/** "Today: Poetry night. Candles, …" or "Next event: Christmas story evening, Sat 19 Dec." */
+export function eventSentence(today: string): string {
+  const now = shopEventOn(today)
+  if (now) return `Today: ${now.name}! ${now.says}`
+  const next = nextShopEvent(today)
+  return `Next event: ${next.name}, ${shortDay(next.day)}.`
+}
+
+/** "A corner shop. Next: a second room, after 300 more copies sold and 1 more order filled." */
+export function growthSentence(shop: Pick<Bookshop, 'sold' | 'orders'>): string {
+  const g = shopGrowth(shop)
+  if (!g.next) return `${g.stage.name}. ${g.stage.says} The shop is as big as it gets.`
+  return `${g.stage.name}. Next: ${g.next.name.charAt(0).toLowerCase()}${g.next.name.slice(1)}, after ${g.toGo}.`
+}
+
+/** "for Mira, the student with exams" — who placed an order. */
+export const orderBySentence = (order: Pick<Order, 'day' | 'book'>) => {
+  const r = orderedBy(order)
+  return `for ${r.name}, ${r.who}`
+}

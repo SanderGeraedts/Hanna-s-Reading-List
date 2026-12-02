@@ -5,8 +5,14 @@ import {
   CD_CASE,
   EREADER,
   bookFinish,
+  MAX_CASES,
   bookKind,
+  caseCount,
+  casesOf,
   cdCaseDims,
+  isSoftcover,
+  shelfKind,
+  shelfPages,
   cdLook,
   isBoxSet,
   cdCount,
@@ -126,24 +132,36 @@ describe('thin books, foil and the initial', () => {
 })
 
 describe('CD cases and e-readers on the shelf', () => {
-  it('a longer listen is a thicker case, like a multi-CD set, within limits', () => {
+  // CD/E-READER TAKE 2 (Hanna, 2 Dec) replaces 1 Dec's one case that grew fatter with the hours
+  it('one case is a real jewel case: square-ish and thin (142 × 125 × 10 mm), shorter than the books', () => {
+    expect(CD_CASE.w / CD_CASE.h).toBeCloseTo(142 / 125, 2)
+    expect(CD_CASE.t / CD_CASE.h).toBeCloseTo(10 / 125, 2)
+    expect(CD_CASE.h).toBeLessThan(BOOK_HEIGHT.min)
+  })
+  it('under 10 hours: several thin cases standing together, one per 3 hours (rounded up, at least 1)', () => {
     expect(cdCount(undefined)).toBe(1)
     expect(cdCount(620)).toBe(9)
-    expect(cdCaseDims(undefined).t).toBe(CD_CASE.single)
-    // even a short listen grows a bit, and every hour clearly more
-    expect(cdCaseDims(60).t).toBeGreaterThan(CD_CASE.single)
-    expect(cdCaseDims(300).t - cdCaseDims(240).t).toBeGreaterThan(0.004)
-    expect(cdCaseDims(600).t).toBeCloseTo(CD_CASE.max)
+    expect(caseCount(undefined)).toBe(1)
+    expect(caseCount(60)).toBe(1)
+    expect(caseCount(180)).toBe(1)
+    expect(caseCount(181)).toBe(2)
+    expect(caseCount(540)).toBe(3)
+    expect(caseCount(600)).toBe(4)
+    expect(cdCaseDims(undefined).t).toBe(CD_CASE.t)
+    expect(cdCaseDims(300).t).toBeCloseTo(2 * CD_CASE.t)
+    expect(cdCaseDims(600).t).toBeCloseTo(4 * CD_CASE.t)
     expect(cdCaseDims(600).h).toBe(CD_CASE.h)
+    expect(casesOf(book({ formats: ['storytel'], minutes: 500 }))).toBe(3)
   })
-  it('over 10 hours a box set that grows fast, within limits, still shorter than the books', () => {
+  it('over 10 hours a box set as wide as the cases inside, still growing with the length', () => {
     expect(isBoxSet(600)).toBe(false)
     expect(isBoxSet(601)).toBe(true)
     const box = cdCaseDims(660)
     expect(box.h).toBe(BOX_SET.h)
-    expect(box.t).toBeGreaterThan(CD_CASE.max)
-    expect(cdCaseDims(900).t - cdCaseDims(840).t).toBeCloseTo(BOX_SET.perHour)
-    expect(cdCaseDims(100_000).t).toBe(BOX_SET.max)
+    expect(box.t).toBeCloseTo(4 * CD_CASE.t + BOX_SET.card)
+    expect(cdCaseDims(1500).t).toBeCloseTo(9 * CD_CASE.t + BOX_SET.card)
+    expect(cdCaseDims(1500).t).toBeGreaterThan(cdCaseDims(900).t)
+    expect(cdCaseDims(100_000).t).toBeCloseTo(MAX_CASES * CD_CASE.t + BOX_SET.card)
     expect(BOX_SET.h).toBeLessThan(0.24)
     expect(cdLook(book({ formats: ['storytel'], minutes: 620 }))).toBe('boxset')
     expect(cdLook(book({ formats: ['storytel'], minutes: 300 }))).toBe('case')
@@ -154,6 +172,45 @@ describe('CD cases and e-readers on the shelf', () => {
     expect(cd.h).toBe(CD_CASE.h)
     expect(bookDims(book({ formats: ['storytel'], minutes: 720 })).h).toBe(BOX_SET.h)
     expect(bookDims(book({ formats: ['ebook'] }))).toEqual(EREADER)
+  })
+})
+
+describe('off the Digital bookcase every book is a paper book (Hanna, 2 Dec)', () => {
+  const audio = book({ formats: ['audiobook'], minutes: 600, pages: 600 })
+  const ebook = book({ formats: ['ebook'], pages: 340 })
+  it('e-books and audiobooks stand as paper books, paper books stay paper', () => {
+    expect(shelfKind(audio, false)).toBe('paper')
+    expect(shelfKind(ebook, false)).toBe('paper')
+    expect(shelfKind(audio, true)).toBe('cd')
+    expect(shelfKind(ebook, true)).toBe('ereader')
+    expect(shelfKind(book({ formats: ['paperback', 'storytel'] }), false)).toBe('paper')
+  })
+  it('an audiobook as a book is as thick as its estimated pages: 10 hours is a ~340-page book', () => {
+    expect(shelfPages(audio, false)).toBe(343)
+    expect(shelfPages(audio, true)).toBe(600)
+    const asBook = bookDims(audio, undefined, false)
+    const paper = bookDims(book({ id: audio.id, formats: ['paperback'], pages: 343 }))
+    expect(asBook).toEqual(paper)
+    // an e-book as a book goes by its pages, like a paper book
+    expect(bookDims(ebook, undefined, false)).toEqual(bookDims(book({ id: ebook.id, formats: ['paperback'], pages: 340 })))
+  })
+  it('a paperback look in the book colour: soft card cover, its own roughness, thin by estimated pages', () => {
+    expect(isSoftcover(audio, false)).toBe(true)
+    expect(isSoftcover(audio, true)).toBe(false)
+    expect(coverRoughness(audio, false)).toBe(coverRoughness(book({ formats: ['paperback'] })))
+    // 3 hours is ~103 estimated pages: a thin book
+    expect(isThin(book({ formats: ['storytel'], minutes: 180 }), false)).toBe(true)
+    expect(isThin(book({ formats: ['storytel'], minutes: 180 }), true)).toBe(false)
+  })
+})
+
+describe('the CD look and the book look on the shelf', () => {
+  it('the layout draws the digital look only when asked', () => {
+    const audio = book({ id: 'a', formats: ['audiobook'], minutes: 400 })
+    const digital = computeLayout([audio], { digital: true })
+    const books = computeLayout([audio], { digital: false })
+    expect(digital.dims.get('a')!.h).toBe(CD_CASE.h)
+    expect(books.dims.get('a')!.h).toBeGreaterThanOrEqual(BOOK_HEIGHT.min)
   })
 })
 

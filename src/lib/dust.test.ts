@@ -5,7 +5,7 @@ import { badges as computeBadges } from './badges'
 
 const TODAY = '2026-12-01'
 const day = (s: string) => new Date(`${s}T12:00:00`).getTime()
-const book = (extra: Partial<Book> = {}): Book => ({ id: 'b', title: 'A Book', authors: ['A'], color: '#335577', status: 'want', addedAt: day('2026-01-10'), ...extra })
+const book = (extra: Partial<Book> = {}): Book => ({ id: 'b', title: 'A Book', authors: ['A'], color: '#335577', status: 'want', addedAt: day('2026-01-10'), pileFrom: '2026-12-01', ...extra })
 
 describe('dust on the pile (Hanna, 29 November)', () => {
   it('comes after 6 months untouched, a bit more after a year', () => {

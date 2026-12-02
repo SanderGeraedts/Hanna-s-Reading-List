@@ -4,7 +4,7 @@ import { LETTERS, alphabetYear } from './alphabet'
 import { bingoYear } from './bingo'
 import { challengeCalendar } from './monthChallenge'
 import { periodStats } from './stats'
-import { challengeBooks, challengeDone, doneText, unitOf, showsIn } from './ownChallenges'
+import { challengeBooks, challengeDone, doneText, inYear, unitOf, showsIn } from './ownChallenges'
 import type { OwnChallenge } from './ownChallenges'
 import { worldChallenge } from './worldChallenge'
 import { seasonChallenge, seasonsDone } from './seasonChallenge'
@@ -129,8 +129,10 @@ export function challengeRings({ books, year, goal, own = [], swaps, today = loc
   push({ id: 'series', name: 'Read the series', short: 'Series', done: seriesDone(rows), goal: rows.length, complete: false, counts: 'series' })
 
   // her own challenges, the series picks aside (they are the Read the series card)
-  for (const c of own) {
-    if (c.kind === 'extras' || !showsIn(c, year, books, Number(today.slice(0, 4))) || c.rule === 'finishseries') continue
+  for (const saved of own) {
+    if (saved.kind === 'extras' || !showsIn(saved, year, books, Number(today.slice(0, 4))) || saved.rule === 'finishseries') continue
+    // one that comes back every year counts this year's books (Hanna, 29 November 2026)
+    const c = inYear(saved, year)
     const done = challengeDone(c, challengeBooks(c, books), books)
     const unit = unitOf(c)
     push({
