@@ -239,3 +239,22 @@ describe('the balance scale keeps running (Hanna, 2 December)', () => {
     expect(totalBalance(shelf as never, '2027-01-20')).toEqual({ added: 2, read: 0 })
   })
 })
+
+describe('a year on the pile (Hanna, 3 December 2026)', () => {
+  const t = (d: string) => new Date(`${d}T12:00:00`).getTime()
+  const pile = (extra: Partial<Book>): Book => ({ id: 'x', title: 'X', authors: [], status: 'want', addedAt: t('2027-01-05'), ...extra }) as Book
+  it('asks about a pile book after 12 months, not before, and never one in Up next', async () => {
+    const { stillOnPile, keepOnPilePatch } = await import('./someday')
+    expect(stillOnPile([pile({})], '2028-01-04')).toEqual([])
+    expect(stillOnPile([pile({})], '2028-01-05').map((b) => b.id)).toEqual(['x'])
+    expect(stillOnPile([pile({ upNext: 1 })], '2028-06-01')).toEqual([])
+    expect(stillOnPile([pile({ ...keepOnPilePatch('2028-01-05') })], '2028-06-01')).toEqual([])
+    expect(stillOnPile([pile({ someday: { since: '2027-02-01' } })], '2028-06-01')).toEqual([])
+  })
+  it('counts from the day a Someday book moved to the pile', async () => {
+    const { stillOnPile } = await import('./someday')
+    const moved = pile({ addedAt: t('2025-01-01'), pileFrom: '2027-03-01' })
+    expect(stillOnPile([moved], '2028-02-28')).toEqual([])
+    expect(stillOnPile([moved], '2028-03-01')).toHaveLength(1)
+  })
+})

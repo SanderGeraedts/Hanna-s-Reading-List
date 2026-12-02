@@ -243,7 +243,9 @@ describe('the year-end concert and its programme (D-0127 §7)', () => {
     expect(programmePieces(music.musicians)).toEqual(['1. The Hobbit', '2. Pride and Prejudice', '3. Throne of Glass'])
     const orch = programmeOrchestra(music.musicians)
     expect(orch[0]).toBe('Oboe · you')
-    expect(orch.some((o) => o.endsWith('× 2'))).toBe(true)
+    // three series, three different instruments (Hanna, 3 December 2026); a repeat is still counted
+    expect(orch.some((o) => o.endsWith('× 2'))).toBe(false)
+    expect(programmeOrchestra([...music.musicians, music.musicians[0]]).some((o) => o.endsWith('× 2'))).toBe(true)
     const share = programmeShare(2026, music)
     expect(share.title).toBe('Concert programme 2026')
     expect(share.tiles.map((t) => t.caption)).toEqual(programmePieces(music.musicians))

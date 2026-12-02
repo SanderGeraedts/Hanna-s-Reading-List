@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Book } from '../library'
 import { addDays } from '../creatures/days'
 import { comboDays, yearMusic } from '../garden/music'
+import { SERIES_POOL, instrumentForSeries } from './instruments'
 import {
   BEAT,
   bandstandLine,
@@ -60,8 +61,10 @@ describe('who brought each musician and who comes next', () => {
     const b = [book({ series: 'Short', seriesIndex: 1, status: 'read', finished: ['2026-01-01'], genres: ['Fantasy'] }), book({ series: 'Short', seriesIndex: 2, status: 'want', genres: ['Fantasy'] })]
     const unstarted = [book({ series: 'New', seriesIndex: 1, status: 'want' }), book({ series: 'New', seriesIndex: 2, status: 'want' })]
     const n = nextMusician([...a, ...b, ...unstarted], TODAY)
-    expect(n).toEqual({ series: 'Short', left: 1, instrument: 'harp' })
-    expect(nextMusicianLine(n)).toBe('Finish Short (1 book to go) and a harp joins.')
+    // its own random, fixed instrument (Hanna, 3 December 2026), not one by genre
+    expect(n).toMatchObject({ series: 'Short', left: 1 })
+    expect(SERIES_POOL).toContain(n!.instrument)
+    expect(nextMusicianLine(n)).toMatch(/^Finish Short \(1 book to go\) and an? [a-z ]+ joins\.$/)
   })
   it('a finished series, a sleep series and a wish never count', () => {
     const done = series('Done', 2, '2026-03-01')
@@ -124,5 +127,19 @@ describe('the short piece on ▶ Play', () => {
     expect(pieceLength(p)).toBeGreaterThan(16 * BEAT)
     expect(p.every((n, i) => i === 0 || p[i - 1].at <= n.at)).toBe(true)
     expect(p.every((n) => n.f > 50 && n.f < 2000 && n.dur > 0)).toBe(true)
+  })
+})
+
+describe('a random instrument per series (Hanna, 3 December 2026)', () => {
+  it('is fixed for a series, never the oboe, and skips ones already taken while it can', () => {
+    const a = instrumentForSeries('throne of glass')
+    expect(instrumentForSeries('Throne of Glass')).toBe(a)
+    expect(a).not.toBe('oboe')
+    expect(instrumentForSeries('throne of glass', new Set([a]))).not.toBe(a)
+    expect(instrumentForSeries('x', new Set(SERIES_POOL))).toBe(instrumentForSeries('x'))
+  })
+  it('spreads ten fantasy series over many instruments, not ten harps', () => {
+    const keys = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((k) => `fantasy saga ${k}`)
+    expect(new Set(keys.map((k) => instrumentForSeries(k))).size).toBeGreaterThan(4)
   })
 })

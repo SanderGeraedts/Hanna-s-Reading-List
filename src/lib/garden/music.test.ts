@@ -111,7 +111,10 @@ describe('the orchestra (D-0127)', () => {
     const books = [...series('Throne of Glass', 3, '2026-05-10', { genres: ['Fantasy'] }), ...series('Bridgerton', 2, '2026-03-01', { genres: ['Romance'] }), ...series('Old', 2, '2025-03-01')]
     const m = orchestra(books, 2026, TODAY)
     expect(m.map((x) => x.series)).toEqual(['Bridgerton', 'Throne of Glass'])
-    expect(m.map((x) => x.instrument)).toEqual(['violin', 'harp'])
+    // a random, fixed instrument per series, never two the same in a year while there are new ones (Hanna, 3 December 2026)
+    expect(new Set(m.map((x) => x.instrument)).size).toBe(2)
+    expect(m.map((x) => x.instrument)).not.toContain('oboe')
+    expect(orchestra(books, 2026, TODAY).map((x) => x.instrument)).toEqual(m.map((x) => x.instrument))
     expect(orchestra(books, 2025, TODAY).map((x) => x.series)).toEqual(['Old'])
   })
   it('none for a sleep series or a series with an unread book', () => {

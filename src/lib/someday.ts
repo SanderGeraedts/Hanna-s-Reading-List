@@ -231,3 +231,28 @@ export function scaleTilt({ added, read }: PileBalance): number {
 export function totalBalance(books: readonly Book[], today = localDay()): PileBalance {
   return { added: pileJoins(books, today).length, read: pileFinishDays(books, today).length }
 }
+
+// ---- a year on the pile (Hanna, 3 December 2026) -------------------------------------------------
+
+/** A pile book asks "Stay on your pile?" after this many days on it. */
+export const PILE_ASK_DAYS = 365
+
+/** Since when a pile book has waited there: her last "Keep it", the day it joined, or the day she added it. */
+export function onPileSince(b: Book): string {
+  const days = [b.pileAsked, b.pileFrom].filter((d): d is string => !!d && DAY_RE.test(d))
+  return days.sort().at(-1) ?? addedDay(b)
+}
+
+/**
+ * Pile books that have waited 12 months or more (Hanna, 3 December 2026): Waiting for you asks
+ * whether each stays on the pile or goes back to Someday. Never a book in Up next (she queued it),
+ * longest waiting first.
+ */
+export function stillOnPile(books: readonly Book[], today = localDay()): Book[] {
+  return books
+    .filter((b) => unreadWant(b) && !isSomeday(b) && typeof b.upNext !== 'number' && dayNumber(today) - dayNumber(onPileSince(b)) >= PILE_ASK_DAYS)
+    .sort((a, b) => onPileSince(a).localeCompare(onPileSince(b)) || a.id.localeCompare(b.id))
+}
+
+/** "Keep it on my pile": asked again a year later; no token, no new join. */
+export const keepOnPilePatch = (day = localDay()): Pick<Book, 'pileAsked'> => ({ pileAsked: day })

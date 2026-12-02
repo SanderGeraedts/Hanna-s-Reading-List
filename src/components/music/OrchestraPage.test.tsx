@@ -4,6 +4,11 @@ import type { Book } from '#/lib/library'
 import { PracticeContext } from '../PracticeContext'
 
 vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async () => ({ updated: 't' }) }))
+// each series has its own random instrument (Hanna, 3 December 2026): fixed here so the screens can be checked
+vi.mock('#/lib/music/instruments', async (orig) => ({
+  ...(await orig<typeof import('#/lib/music/instruments')>()),
+  instrumentForSeries: (key: string) => (/dune/i.test(key) ? 'glockenspiel' : 'violin'),
+}))
 
 const { OrchestraPage } = await import('./OrchestraPage')
 
@@ -85,7 +90,7 @@ describe('the Orchestra tab', () => {
     expect(document.querySelector('.orchestra-stage .garden-musician')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '🎼 2025 · 1 musician' }))
     expect(screen.getByRole('heading', { name: 'The 2025 concert' })).toBeTruthy()
-    expect(screen.getByText('Harp · Old')).toBeTruthy()
+    expect(screen.getByText('Violin · Old')).toBeTruthy()
   })
 
   it('a new musician gets their concert once on this device, silently', () => {

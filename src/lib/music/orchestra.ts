@@ -1,14 +1,13 @@
 import type { Book } from '../library'
 import { localDay, timesRead } from '../library'
 import { addDays } from '../creatures/days'
-import { seriesGenre } from '../creatures/seriesEggs'
 import { allSeries } from '../seriesPage'
 import { sleepSeriesKeys } from '../sleepSeries'
 import { notOutYet } from '../upcoming'
-import { BANDSTAND_RUN, yearMusic } from '../garden/music'
+import { BANDSTAND_RUN, orchestra, yearMusic } from '../garden/music'
 import type { Musician, YearMusic } from '../garden/music'
 import { seriesFinishes } from '../garden/path'
-import { FAMILY_OF, INSTRUMENT_NAMES, instrumentFor } from './instruments'
+import { FAMILY_OF, INSTRUMENT_NAMES, instrumentForSeries } from './instruments'
 import type { Family, Instrument } from './instruments'
 import { WOODWIND_SCALE } from '../sounds'
 
@@ -64,6 +63,8 @@ export function nextMusician(all: readonly Book[], today = localDay()): NextMusi
   const shelf = all.filter((b) => !b.wish) as Book[]
   const sleep = sleepSeriesKeys(shelf)
   let best: NextMusician | null = null
+  // the instrument it will bring: its own random one, skipping those already in this year's orchestra
+  const taken = new Set(orchestra(all, Number(today.slice(0, 4)), today).map((m) => m.instrument))
   for (const row of allSeries(shelf)) {
     if (sleep.has(row.key)) continue
     const books = row.slots.flatMap((s) => (s.book ? [s.book] : []))
@@ -74,7 +75,7 @@ export function nextMusician(all: readonly Book[], today = localDay()): NextMusi
     const left = missing + books.filter((b) => !(b.status === 'read' || timesRead(b) > 0) && !notOutYet(b, today)).length
     if (left === 0) continue
     if (!best || left < best.left || (left === best.left && row.name.localeCompare(best.series) < 0))
-      best = { series: row.name, left, instrument: instrumentFor(seriesGenre(books)) }
+      best = { series: row.name, left, instrument: instrumentForSeries(row.key, taken) }
   }
   return best
 }

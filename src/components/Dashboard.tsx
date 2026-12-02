@@ -22,6 +22,7 @@ import { pendingRatings } from '#/lib/ratingAsk'
 import { seriesQuestions } from '#/lib/sleepSeries'
 import { WaitingCard } from './WaitingCard'
 import { useSomedayWaiting } from './Someday'
+import { useCalendarWaiting } from './CalendarWaiting'
 import { AwardNightCard, AwardNominate, hasAwardNight } from './Awards'
 import { awardNightYear } from '#/lib/awards'
 import { AdventCard } from './AdventCard'
@@ -203,6 +204,8 @@ interface DashboardProps extends Props {
   loaded?: boolean
   /** switches the shelf to the Wishlist bookcase, for a wishlist book earned (T-0139) */
   onOpenWishlist?: () => void
+  /** Add to Up next (asks which to swap out when full), for the release reminders */
+  onAddUpNext?: (book: Book) => void
 }
 
 export interface PeriodPick {
@@ -264,6 +267,7 @@ export function Dashboard({
   onAddWish,
   loaded = true,
   onOpenWishlist,
+  onAddUpNext,
 }: DashboardProps) {
   const open = (section: ChallengeSection) => (onOpenChallenges ? () => onOpenChallenges(section) : undefined)
   // the year wrap-up story she opened with ▶ Play (T-0081); null: no story open
@@ -408,7 +412,16 @@ export function Dashboard({
   })
   const today = localDay()
   // the Someday shelf (D-0133): "Still want it?" and the mini tournament after a finish
-  const somedayWaiting = useSomedayWaiting(books, onUpdate, onShowBook, today).node
+  const somedayOnly = useSomedayWaiting(books, onUpdate, onShowBook, today).node
+  // planned books and release reminders from the Calendar (Hanna, 29 November 2026)
+  const calendarWaiting = useCalendarWaiting(books, onUpdate, onShowBook, onAddUpNext, today).node
+  const somedayWaiting =
+    calendarWaiting || somedayOnly ? (
+      <>
+        {calendarWaiting}
+        {somedayOnly}
+      </>
+    ) : null
   const dustBook = useMemo(() => dustOffPick(books, dustState, today), [books, dustState, today])
   const keepDust = (next: DustOffState) => {
     setDustState(next)
