@@ -1,4 +1,5 @@
 import webpush from 'web-push'
+import { cleanKeptDays, keptDaySet } from '#/lib/keptDays'
 import type { Book } from '#/lib/library'
 import { amsterdamDay, readOn, reminderMessage } from '#/lib/reminder'
 import { pb, pocketbaseUrl } from './pocketbase'
@@ -22,6 +23,13 @@ interface ReminderItem {
   endpoint: string
   keys: { p256dh?: string; auth?: string } | null
   books: Book[] | null
+  /** the kept days of the owner's extras entry (D-0115); missing from a route older than T-0149 */
+  kept?: unknown
+}
+
+/** An item's kept days as a day set, cleaned (D-0115): nothing, null or rubbish gives none. */
+export function keptOf(item: Pick<ReminderItem, 'kept'>): Set<string> {
+  return keptDaySet(cleanKeptDays(item.kept))
 }
 
 export interface ReminderResult {
@@ -52,7 +60,8 @@ export async function runReadingReminders(secret: string, now = new Date()): Pro
   const { items } = await pb<{ items: ReminderItem[] }>('/api/nightly/reminders', { headers })
   for (const item of items) {
     result.devices++
-    if (readOn(item.books, today)) {
+    const kept = keptOf(item)
+    if (readOn(item.books, today, kept)) {
       result.readToday++
       continue
     }
@@ -60,7 +69,7 @@ export async function runReadingReminders(secret: string, now = new Date()): Pro
     try {
       await webpush.sendNotification(
         { endpoint: item.endpoint, keys: { p256dh: item.keys.p256dh, auth: item.keys.auth } },
-        JSON.stringify(reminderMessage(item.books, today)),
+        JSON.stringify(reminderMessage(item.books, today, { streakDays: kept })),
         { TTL: 60 * 60 * 3 }, // not worth showing after 23:00
       )
       result.sent++

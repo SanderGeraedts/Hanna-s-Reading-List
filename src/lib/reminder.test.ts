@@ -266,6 +266,26 @@ describe('the reminder in her own words (T-0133)', () => {
   })
 })
 
+describe('kept days in the reminder (T-0149, D-0115)', () => {
+  // reading on 22–25 and 27 November; 26 November was read only in a book she removed
+  const LOG = { '2026-11-22': 0.05, '2026-11-23': 0.05, '2026-11-24': 0.05, '2026-11-25': 0.05, '2026-11-27': 0.05 }
+  const books = [book({ id: 'hob', title: 'The Hobbit', progress: 0.3, readingLog: LOG })]
+
+  it('a kept day fills the gap: the full streak, as in the app', () => {
+    const m = reminderMessage(books, TODAY, { streakDays: new Set(['2026-11-26']) })
+    expect(m).toEqual({ title: '🔥 6 days in a row', body: 'Read a little of The Hobbit to make it 7.', url: '/?book=hob' })
+  })
+
+  it('without the kept day the streak is broken and not 6', () => {
+    expect(reminderMessage(books, TODAY).title).not.toBe('🔥 6 days in a row')
+    expect(reminderMessage(books, TODAY, { streakDays: new Set() }).title).not.toBe('🔥 6 days in a row')
+  })
+
+  it('a kept day on today counts as read', () => {
+    expect(readOn([], TODAY, new Set([TODAY]))).toBe(true)
+  })
+})
+
 // ---- warmer words that change day to day (Hanna, 29 November 2026) ----------------------
 
 describe('the reminder in warmer, varied words', () => {
