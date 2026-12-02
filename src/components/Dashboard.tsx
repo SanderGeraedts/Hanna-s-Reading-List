@@ -23,6 +23,7 @@ import { seriesQuestions } from '#/lib/sleepSeries'
 import { WaitingCard } from './WaitingCard'
 import { useSomedayWaiting } from './Someday'
 import { useCalendarWaiting } from './CalendarWaiting'
+import { birthdayLines, wishLine, wishOfTheDay } from '#/lib/creatures/personality'
 import { AwardNightCard, AwardNominate, hasAwardNight } from './Awards'
 import { awardNightYear } from '#/lib/awards'
 import { AdventCard } from './AdventCard'
@@ -415,13 +416,6 @@ export function Dashboard({
   const somedayOnly = useSomedayWaiting(books, onUpdate, onShowBook, today).node
   // planned books and release reminders from the Calendar (Hanna, 29 November 2026)
   const calendarWaiting = useCalendarWaiting(books, onUpdate, onShowBook, onAddUpNext, today).node
-  const somedayWaiting =
-    calendarWaiting || somedayOnly ? (
-      <>
-        {calendarWaiting}
-        {somedayOnly}
-      </>
-    ) : null
   const dustBook = useMemo(() => dustOffPick(books, dustState, today), [books, dustState, today])
   const keepDust = (next: DustOffState) => {
     setDustState(next)
@@ -440,6 +434,28 @@ export function Dashboard({
     : undefined
   // her creature (T-0029): the welcome egg and the newest level-up wait here too, never in a pop-up
   const creatures = useCreatures(books)
+  // her creatures' birthdays and the day's wish (Hanna, 3 December 2026): small lines, never sad
+  const creatureLines = useMemo(() => {
+    const pets = creatures.c.pets
+    const wish = wishOfTheDay(pets, books, today)
+    return [...birthdayLines(pets, today), ...(wish ? [wishLine(wish)] : [])]
+  }, [creatures.c.pets, books, today])
+  const somedayWaiting =
+    calendarWaiting || somedayOnly || creatureLines.length ? (
+      <>
+        {calendarWaiting}
+        {creatureLines.length > 0 && (
+          <ul className="waiting-list creature-lines">
+            {creatureLines.map((l) => (
+              <li key={l}>
+                <p className="small-text">{l}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+        {somedayOnly}
+      </>
+    ) : null
   // her garden (T-0065): the block shows this year's, and keeps out of the way before the first plant
   const garden = useGarden(books)
   const hatchEgg = onOpenCreatures ? () => onOpenCreatures('choose') : undefined

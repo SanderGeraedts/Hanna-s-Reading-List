@@ -1,3 +1,5 @@
+import { bestBuddies, traitOf } from '#/lib/creatures/personality'
+import { localDay as todayOf } from '#/lib/library'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { speciesById } from '#/lib/creatures/species'
@@ -517,6 +519,10 @@ export function CreaturesPage({ books, startChoose, onChooseOpened, startStep, o
             {home && pet && (
               <CreatureCard
                 pet={pet}
+                buddy={(() => {
+                  const id = bestBuddies(c.pets, todayOf()).get(pet.id)
+                  return id ? (c.pets.find((p) => p.id === id)?.name ?? null) : null
+                })()}
                 balance={c.balance}
                 canRelease={c.pets.length > 1}
                 nameRef={nameHeading}
@@ -754,6 +760,7 @@ function CreatureCard({
   onFeed,
   onRelease,
   onDressUp,
+  buddy = null,
 }: {
   pet: Pet
   balance: number
@@ -770,8 +777,11 @@ function CreatureCard({
   onFeed: () => void
   /** a confirmed release (held for a shiny); answers whether it was done */
   onRelease: (held: boolean) => boolean
+  /** its best buddy's name (personality.ts), if it has one */
+  buddy?: string | null
 }) {
   const [editing, setEditing] = useState(false)
+  const trait = traitOf(pet)
   const [draft, setDraft] = useState('')
   const [error, setError] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -851,6 +861,14 @@ function CreatureCard({
       </p>
       <GrowthBar pet={pet} numbers />
       <p className="creature-next">{nextLine(pet)}</p>
+      <p className="creature-trait small-text">
+        <strong>{trait.label}</strong> <span className="muted">· {trait.line}</span>
+      </p>
+      {buddy && (
+        <p className="creature-buddy small-text">
+          <span aria-hidden>💞</span> Best buddies with {buddy}
+        </p>
+      )}
       {mood && <p className="creature-mood">{mood}</p>}
       {confirming ? (
         <div
