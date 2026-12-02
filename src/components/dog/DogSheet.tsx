@@ -19,6 +19,9 @@ import { DEFAULT_COLOURS, useDog } from './DogContext'
 import type { DogApi } from './DogContext'
 import { DogPortrait } from './DogPortrait'
 import { HerToys, PostcardAlbum, WalksSection } from './DogWalks'
+import { AGE_MAX, HABITS, QUIRK_MAX, SPOTS, TREATS, cleanQuirk } from '#/lib/dog/about'
+import type { About } from '#/lib/dog/about'
+import { TOYS } from '#/lib/dog/walks'
 
 /**
  * Her dog's panels (T-0154 Design §4, §5, §7): "Meet your dog" the first time (nothing saved
@@ -47,7 +50,7 @@ function Sheet({ label, title, onClose, children, low = false }: { label: string
   }, [onClose])
   const trap = (e: ReactKeyboardEvent) => {
     if (e.key !== 'Tab' || !ref.current) return
-    const all = [...ref.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), [tabindex="0"]')]
+    const all = [...ref.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex="0"]')]
     if (!all.length) return
     const first = all[0]
     const last = all[all.length - 1]
@@ -284,6 +287,7 @@ function FriendSheet({ dog }: { dog: DogApi }) {
       }
     >
       <p className="muted small-text dog-mood">{MOOD_LINES[dog.mood]}</p>
+      {dog.dayLine && <p className="small-text dog-day-line">{dog.dayLine}</p>}
       {walksFirst && walks}
 
       <div className="dog-friend" role="img" aria-label={heartLine}>
@@ -411,7 +415,97 @@ function FriendSheet({ dog }: { dog: DogApi }) {
         <Swatches colours={dog.colours} onChange={(c) => dog.setColours(c)} />
         <HerToys found={dog.dog.y ?? ''} />
       </div>
+      <AboutHer dog={dog} />
     </Sheet>
   )
 }
 
+
+/**
+ * About her (Hanna, 29 November 2026, built 3 December): favourite toy, treat and sleeping spot,
+ * habits, age and a few quirks. Saved with her dog in her small settings, never anywhere else.
+ * Her birthday is set with the celebrations in 🎨.
+ */
+function AboutHer({ dog }: { dog: DogApi }) {
+  const [open, setOpen] = useState(false)
+  const about: About = dog.dog.h ?? {}
+  const [quirks, setQuirks] = useState<string[]>(() => [...(about.q ?? []), '', ''].slice(0, 2))
+  const set = (patch: Partial<About>) => {
+    const next: About = { ...about, ...patch }
+    for (const k of Object.keys(next) as Array<keyof About>) if (next[k] === undefined || next[k] === '') delete next[k]
+    dog.setAbout(next)
+  }
+  const habits = about.k ?? ''
+  const pickRow = (label: string, value: string | undefined, list: ReadonlyArray<{ letter: string; name: string }>, onPick: (v: string | undefined) => void) => (
+    <label className="dog-about-row small-text">
+      <span className="muted">{label}</span>
+      <select value={value ?? ''} onChange={(e) => onPick(e.target.value || undefined)}>
+        <option value="">Not set</option>
+        {list.map((x) => (
+          <option key={x.letter} value={x.letter}>
+            {x.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+  return (
+    <div className="room-row dog-about" role="group" aria-label="About her">
+      <button type="button" className="link-btn small-text" aria-expanded={open} onClick={() => setOpen(!open)}>
+        🐶 About {dog.name || 'her'} {open ? '▴' : '▾'}
+      </button>
+      {open && (
+        <>
+          {pickRow('Favourite toy', about.t, TOYS, (t) => set({ t }))}
+          {pickRow('Favourite treat', about.e, TREATS, (e) => set({ e }))}
+          {pickRow('Favourite sleeping spot', about.z, SPOTS, (z) => set({ z }))}
+          <label className="dog-about-row small-text">
+            <span className="muted">Age (years)</span>
+            <input
+              type="number"
+              min={0}
+              max={AGE_MAX}
+              value={about.g ?? ''}
+              onChange={(e) => {
+                const g = e.target.value === '' ? undefined : Math.max(0, Math.min(AGE_MAX, Math.round(Number(e.target.value))))
+                set({ g: Number.isFinite(g) ? g : undefined })
+              }}
+            />
+          </label>
+          <fieldset className="dog-about-habits">
+            <legend className="muted small-text">Her habits (up to 4)</legend>
+            {HABITS.map((h) => {
+              const on = habits.includes(h.letter)
+              return (
+                <button
+                  key={h.letter}
+                  type="button"
+                  className={`chip small-text${on ? ' active' : ''}`}
+                  aria-pressed={on}
+                  disabled={!on && habits.length >= 4}
+                  onClick={() => set({ k: on ? habits.replace(h.letter, '') || undefined : habits + h.letter })}
+                >
+                  {h.name}
+                </button>
+              )
+            })}
+          </fieldset>
+          {quirks.map((q, i) => (
+            <label key={i} className="dog-about-row small-text">
+              <span className="muted">Quirk {i + 1}</span>
+              <input
+                type="text"
+                maxLength={QUIRK_MAX}
+                placeholder={i === 0 ? 'e.g. snores like a little bear' : 'e.g. loves the postman'}
+                value={q}
+                onChange={(e) => setQuirks(quirks.map((x, j) => (j === i ? e.target.value : x)))}
+                onBlur={() => set({ q: quirks.map(cleanQuirk).filter((x): x is string => !!x) })}
+              />
+            </label>
+          ))}
+          <p className="muted small-text">Her birthday is set with the celebrations in 🎨. Her favourite toy lies by her basket.</p>
+        </>
+      )}
+    </div>
+  )
+}

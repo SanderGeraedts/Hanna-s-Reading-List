@@ -52,7 +52,7 @@ describe('cleanDog', () => {
     expect(cleanDog({ p: 200_000 })!.p).toBe(99_999)
   })
 
-  it('stays under 400 bytes for the worst case', () => {
+  it('stays under its budget (600 bytes) for the worst case', () => {
     expect(bytes(cleanDog(WORST_DOG))).toBeLessThan(DOG_BUDGET)
     // even a name of 20 long joined emoji
     const big = cleanDog({ ...WORST_DOG, n: '👩‍👩‍👧‍👦'.repeat(20) })!
@@ -103,5 +103,16 @@ describe('dogToSaveBack', () => {
     expect(dogToSaveBack({ n: 'Pip', p: 40, d: '2026-11-29', a: '100000' }, { n: 'Pip', p: 40, d: '2026-11-29', a: '100000' })).toBeUndefined()
     expect(dogToSaveBack({ n: 'Pip', p: 50 }, { p: 46 })).toBeUndefined()
     expect(dogToSaveBack(undefined, { n: 'Pip', p: 3 })).toEqual({ n: 'Pip', p: 3 })
+  })
+})
+
+describe('About her (3 December 2026)', () => {
+  it('keeps known picks, at most 4 habits and 2 quirks of 40 characters, and drops the rest', () => {
+    const d = cleanDog({ n: 'X', h: { t: 'c', e: 'z', z: 'b', k: 'aabcdeh', g: 4, q: ['steals the remote', 'x'.repeat(60), 'third'], zz: 1 } })!
+    expect(d.h).toEqual({ t: 'c', z: 'b', k: 'abcd', g: 4, q: ['steals the remote', 'x'.repeat(40)] })
+    expect(cleanDog({ n: 'X', h: { g: 40, t: 'q' } })!.h).toBeUndefined()
+  })
+  it('takes About her from the newer copy', () => {
+    expect(mergeDog({ n: 'X', h: { g: 3 } }, { n: 'X', h: { g: 4 } })!.h).toEqual({ g: 4 })
   })
 })

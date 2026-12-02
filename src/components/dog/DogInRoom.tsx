@@ -191,7 +191,9 @@ export function DogInRoom({
   }, [quality])
   // the toys, with the newest found on walks (five, three on an upright phone) and the postcard
   // envelope while a postcard waits unseen (T-0155 Design §2, §3)
-  const found = (dog?.dog.y ?? '').slice(portrait ? -3 : -5)
+  // her favourite toy (About her, 3 December 2026) always lies there, as the newest
+  const fav = dog?.dog.h?.t ?? ''
+  const found = ((dog?.dog.y ?? '').replace(fav, '') + fav).slice(portrait ? -3 : -5)
   const envelope = !!dog?.met && (dog.walk.unseen.length ?? 0) > 0
   // where her bowl, toys and envelope stand around the basket: beside the case on a computer, as before on a phone
   const at = portrait ? PHONE_PROPS : DESK_PROPS

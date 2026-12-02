@@ -14,4 +14,6 @@ export const WORST_DOG: Dog = {
   p: 99_999,
   d: '2026-11-29',
   a: '131122',
+  // About her (3 December 2026): every field full, two quirks of 40 letters (emoji quirks are trimmed to fit)
+  h: { t: 'a', e: 'b', z: 'c', k: 'abcd', g: 25, q: ['x'.repeat(40), 'y'.repeat(40)] },
 }
