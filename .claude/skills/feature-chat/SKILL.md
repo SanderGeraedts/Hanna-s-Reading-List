@@ -33,7 +33,7 @@ Then decide which kind of change it is (see the guardrails):
   - what she sees: where it appears, on the phone and on a big screen;
   - what happens when there's nothing to show yet, or a book is missing information;
   - where the information comes from, and whether it needs saving with her books;
-  - how she'll know it works (what she'll check on the preview).
+  - how she'll know it works (what she'll try in the app on her computer before it goes live).
 
 ### Rules
 
@@ -64,7 +64,7 @@ Show it in chat, short and readable:
 - <what he has to do>: Hanna says he agreed on <date> / still to ask
 
 **How you'll check it**
-- [ ] on the preview: …
+- [ ] in the app on your computer: …
 ```
 
-Then ask: "Shall I build this?" Build only when she says yes. Follow the guardrails for branches, tests and the PR. If anything needs Sander, the PR is a draft with the `needs-sander` label, and the plan's **Needs Sander** part goes at the top of the PR description as a checklist.
+Then ask: "Shall I build this?" Build only when she says yes. Follow the guardrails for branches, tests and the PR: once it's built, start the app on her computer and let her try it before you open the PR. If anything needs Sander, the PR is a draft with the `needs-sander` label, and the plan's **Needs Sander** part goes at the top of the PR description as a checklist.

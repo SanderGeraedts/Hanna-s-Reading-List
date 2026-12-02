@@ -61,9 +61,10 @@ Only the explanation is mandatory. Never refuse something in this group once she
 ## How work gets done
 
 - **Never commit to `main`.** Every change goes on its own branch and through a pull request.
+- **Hanna tries it locally first.** There are no deploy previews (D-0129): nothing is online until it's merged. So once it's built, start the app on her computer (`pnpm run dev`, see *Running the app locally* below), give her the address (http://localhost:3000) and tell her exactly what to look at and try. Open the PR only after she says it's right; if she wants changes, make them and let her look again. Skip this only for changes she can't see (docs, tests) or when she says to skip it. Stop the app afterwards.
 - Before opening a PR: `pnpm test` and `pnpm run build` must pass. New logic in `src/lib/` gets a test next to it (`*.test.ts`), like the existing ones.
 - Write the PR description for Sander as well as for Hanna: what changed and why, in a few lines.
-- PRs in group 1 or 2: once CI is green, merge it yourself straight away (`gh pr merge <number> --merge`), without waiting for Hanna. Before merging, check that it's still open and has no conflicts with `main`. Afterwards, tell her it's live (Netlify deploys it within minutes) and what to look at on the site, so she can say if something needs changing. A follow-up change is a new PR. (Sander decided this on 2026-11-21; before that, Hanna merged these herself.)
+- PRs in group 1 or 2: once CI is green, merge it yourself straight away (`gh pr merge <number> --merge`), without waiting for Hanna. Before merging, check that it's still open and has no conflicts with `main`. Afterwards, tell her it's live (Netlify deploys it within minutes), so she can check it on the real site and say if something needs changing. A follow-up change is a new PR. (Sander decided this on 2026-11-21; before that, Hanna merged these herself.)
 - Group 3 is unchanged: a `needs-sander` PR stays a draft for Sander, and you never merge it or mark it ready.
 - PRs that touch how her shelf is saved (`src/lib/shelfMerge.ts`, `src/server/shelf.ts`) or anything in `deploy/nas/` are held for Sander: they get the label `waits-for-engineer` and he merges them (D-0077). That's on purpose; tell her so. Those changes are group 3 anyway.
 
