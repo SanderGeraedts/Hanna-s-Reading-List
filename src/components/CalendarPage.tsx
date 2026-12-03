@@ -5,7 +5,21 @@ import { finishedIn, monthEntries } from '#/lib/readingLog'
 import type { DayEntry } from '#/lib/readingLog'
 import { monthWeeks } from '#/lib/stats'
 import { sleepReadIds } from '#/lib/sleepSeries'
-import { monthReleases, monthSummary, summaryText, yearLevels } from '#/lib/calendarPage'
+import {
+  dayAmounts,
+  monthReleases,
+  monthSummary,
+  readCalendarMode,
+  shiftDay,
+  summaryText,
+  weekDays,
+  weekLabel,
+  writeCalendarMode,
+  yearLevels,
+} from '#/lib/calendarPage'
+import type { CalendarMode } from '#/lib/calendarPage'
+import { formatDuration } from '#/lib/listening'
+import { dayEntries } from '#/lib/readingLog'
 import { useKeptDays } from './KeptDaysContext'
 import { useRepairedDays } from './StreakContext'
 import { usePractice } from './PracticeContext'
@@ -56,11 +70,33 @@ export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay
   const windows = useMemo(() => decodeWindows(extras.darts?.t, dartsDays), [extras.darts, dartsDays])
   const now = new Date()
   const today = localDay(now)
-  const [mode, setMode] = useState<'month' | 'year'>('month')
+  const [mode, setModeState] = useState<CalendarMode>('month')
   const start = startDay?.slice(0, 7) ?? startMonth
   const [year, setYear] = useState(() => (start ? Number(start.slice(0, 4)) : now.getFullYear()))
   const [month, setMonth] = useState(() => (start ? Number(start.slice(5, 7)) : now.getMonth() + 1))
   const [picked, setPicked] = useState<number | null>(() => (startDay ? Number(startDay.slice(8, 10)) : null))
+  // the week view (Hanna, 3 December 2026): any day of the week shown, and the day she tapped
+  const [weekOf, setWeekOf] = useState(today)
+  const [pickedDay, setPickedDay] = useState<string | null>(null)
+  // the view she last picked on this device; opened on a month or a day from elsewhere, the month
+  useEffect(() => {
+    if (!start) setModeState(readCalendarMode())
+    // only when the page opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const setMode = (m: CalendarMode) => {
+    if (m === mode) return
+    if (m === 'week') {
+      // the week of the day she picked, of today in this month, or of the month's first day
+      const key = `${year}-${String(month).padStart(2, '0')}`
+      setWeekOf(picked !== null ? `${key}-${String(picked).padStart(2, '0')}` : today.startsWith(key) ? today : `${key}-01`)
+      setPickedDay(null)
+    } else if (mode === 'week' && m === 'month') {
+      show(Number(weekOf.slice(0, 4)), Number(weekOf.slice(5, 7)))
+    }
+    setModeState(m)
+    writeCalendarMode(m)
+  }
   const [wrapping, setWrapping] = useState(false)
   /** which book is on top of each day's pile; new each time the page opens */
   const [shuffle] = useState(() => Math.floor(Math.random() * 1000))
@@ -73,6 +109,10 @@ export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay
   }
   const step = (by: number) => {
     if (mode === 'year') return show(year + by, month)
+    if (mode === 'week') {
+      setWeekOf(shiftDay(weekOf, by * 7))
+      return setPickedDay(null)
+    }
     const d = new Date(year, month - 1 + by, 1)
     show(d.getFullYear(), d.getMonth() + 1)
   }
@@ -82,8 +122,8 @@ export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay
       <div className="calendar-page">
         <header className="challenges-head">
           <h1>Calendar</h1>
-          <div className="segmented" role="group" aria-label="Month or year">
-            {(['month', 'year'] as const).map((m) => (
+          <div className="segmented" role="group" aria-label="Month, week or year">
+            {(['month', 'week', 'year'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
@@ -91,20 +131,27 @@ export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay
                 aria-pressed={mode === m}
                 onClick={() => setMode(m)}
               >
-                {m === 'month' ? 'Month' : 'Year'}
+                {m === 'month' ? 'Month' : m === 'week' ? 'Week' : 'Year'}
               </button>
             ))}
           </div>
         </header>
         <div className="calendar-nav">
-          <button className="btn icon small" aria-label={mode === 'year' ? 'Previous year' : 'Previous month'} onClick={() => step(-1)}>
+          <button className="btn icon small" aria-label={`Previous ${mode}`} onClick={() => step(-1)}>
             ‹
           </button>
-          <h2>{mode === 'year' ? year : `${monthName(month)} ${year}`}</h2>
-          <button className="btn icon small" aria-label={mode === 'year' ? 'Next year' : 'Next month'} onClick={() => step(1)}>
+          <h2>{mode === 'year' ? year : mode === 'week' ? weekLabel(weekDays(weekOf)) : `${monthName(month)} ${year}`}</h2>
+          <button className="btn icon small" aria-label={`Next ${mode}`} onClick={() => step(1)}>
             ›
           </button>
-          <button className="btn small" onClick={() => show(now.getFullYear(), now.getMonth() + 1)}>
+          <button
+            className="btn small"
+            onClick={() => {
+              show(now.getFullYear(), now.getMonth() + 1)
+              setWeekOf(today)
+              setPickedDay(null)
+            }}
+          >
             Today
           </button>
           {/* the month's wrap-up, for this month and the ones before it */}
@@ -125,6 +172,21 @@ export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay
             shuffle={shuffle}
             picked={picked}
             onPick={setPicked}
+            onShowBook={onShowBook}
+            onUpdate={onUpdate}
+            dartsDays={dartsDays}
+            windows={windows}
+            holiday={extras.holiday}
+            onAddUpNext={onAddUpNext}
+          />
+        ) : mode === 'week' ? (
+          <WeekView
+            books={books}
+            days={weekDays(weekOf)}
+            today={today}
+            sleep={sleep}
+            picked={pickedDay}
+            onPick={setPickedDay}
             onShowBook={onShowBook}
             onUpdate={onUpdate}
             dartsDays={dartsDays}
