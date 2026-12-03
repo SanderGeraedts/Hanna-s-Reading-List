@@ -36,6 +36,9 @@ import { SPECIES } from '#/lib/creatures/species'
 import { VISIT_DOINGS } from '#/lib/garden/creatureVisits'
 import { VISITOR_TRIANGLES, buildVisitor } from './creatureModel'
 import type { Instrument } from '#/lib/music/instruments'
+import { HILL_TRIANGLES, buildSheepHill, hillPlace } from './sheepModel'
+import { SHEEP_SHOWN, shownSheep } from '#/lib/garden/sheep'
+import type { SheepKind } from '#/lib/garden/sheep'
 
 const INSTRUMENTS_USED: Instrument[] = [...new Set(Object.values(GENRE_INSTRUMENT))]
 
@@ -662,5 +665,79 @@ describe('her star sky over the 3D garden at night (TODO LIST parts 12–13)', (
         expect(at.y, `${beds}`).toBeLessThan(back)
       }
     }
+  })
+})
+
+/**
+ * Counting sheep (TODO LIST part 11): the hill beyond the back hedge with its fence and flock is one
+ * mesh, the sheep jumping the fence a second, and only `SHEEP_SHOWN` sheep are ever drawn (the rest
+ * are a "+M"), so a whole year of sleep-read nights costs the same as eight. On top of everything
+ * above (the fullest garden, a full year of stones, the fullest corner, the busiest day and two
+ * visiting creatures), the costliest flock still fits.
+ */
+describe('counting sheep on the hill in the fullest garden', () => {
+  const costliest = (): { kinds: SheepKind[]; jumper: SheepKind } => ({
+    kinds: Array.from({ length: SHEEP_SHOWN - 1 }, () => 'pyjamas' as const),
+    jumper: 'pyjamas',
+  })
+
+  it(`draws the hill, the fence and every sheep in two draw calls and at most ${HILL_TRIANGLES} triangles`, () => {
+    for (const kind of ['white', 'lilac', 'starry', 'black', 'pyjamas'] as const) {
+      const c = drawCost(buildSheepHill(Array.from({ length: SHEEP_SHOWN - 1 }, () => kind), kind, 0.9), false)
+      expect(c.calls, kind).toBe(2)
+      expect(c.triangles, kind).toBeLessThanOrEqual(HILL_TRIANGLES)
+    }
+    // no jumper: one draw call
+    expect(drawCost(buildSheepHill(Array.from({ length: SHEEP_SHOWN }, () => 'white'), null, 0.9), false).calls).toBe(1)
+  })
+
+  it('never draws more than SHEEP_SHOWN sheep, however many nights', () => {
+    const days = Array.from({ length: 366 }, (_, i) => addDays('2026-01-01', i))
+    const flock = { year: 2026, sheep: days.map((day) => ({ day, kind: 'white' as const })), rare: [] }
+    const { shown, more } = shownSheep(flock)
+    expect(shown).toHaveLength(SHEEP_SHOWN)
+    expect(more).toBe(366 - SHEEP_SHOWN)
+  })
+
+  it('keeps everything plus the costliest flock within budget, with or without the orchestra', () => {
+    const noted = fullYearPath()
+    for (const s of noted.stones) s.marks.push({ kind: 'note' })
+    const year = gardenOf(100, '2026-10-15').years[0]
+    const fullest: YearCorner = {
+      tree: { books: 200, growth: treeGrowth(200), height: TREE_MAX_HEIGHT, look: 'golden', snow: false, lights: true, leaves: Array.from({ length: LEAF_CAP }, () => '#7a3b2e') },
+      pond: { series: 24, radius: POND_MAX, frozen: false, guests: { lilies: 5, frogs: 2, ducks: 3 } },
+      bench: null,
+    }
+    const musicians = Array.from({ length: 24 }, (_, i) => ({
+      id: `s${i}`,
+      series: `Series ${i}`,
+      day: addDays('2026-02-01', i * 5),
+      genre: null,
+      instrument: INSTRUMENTS_USED[i % INSTRUMENTS_USED.length],
+      family: FAMILY_OF[INSTRUMENTS_USED[i % INSTRUMENTS_USED.length]],
+    }))
+    const music: YearMusic = { bandstand: '2026-06-07', musicians, herSeat: true, practiceDays: 300, notes: 366 }
+    const busiest: GardenDay = { surprise: 'rainbow', visitor: 'deer', dog: 'greet', treasure: null }
+    const { kinds, jumper } = costliest()
+    let worst = { calls: 0, triangles: 0 }
+    for (const withMusic of [false, true])
+      for (const weather of ['rain', 'snow'] as const) {
+        const { root } = build(year.plants, year.beds, 'autumn', GARDEN_ITEMS.length, 6, 'low', weather)
+        const fit = pathFit(year.beds, sceneColumns(year.beds))
+        root.add(buildPath(fit, noted, 'autumn', false)!)
+        const layout = yearLayout(year.beds, sceneColumns(year.beds), true, true, withMusic, true)
+        if (withMusic) root.add(buildMusic(musicPlaces(layout, music))!)
+        const places = cornerPlaces(layout, withMusic)
+        root.add(buildCorner(fullest, places, 'autumn', false, ['#f6eee2', '#fbf7f0', '#8a5a4e'], { day: busiest, at: dayPlaces(busiest, places, walkStops(noted, fit), true) })!)
+        root.add(buildVisitor('red-panda', 'grown', true, 'water', 'autumn'))
+        root.add(buildVisitor('red-fox', 'grown', true, 'leaf', 'autumn'))
+        root.add(buildSheepHill(kinds, jumper, hillPlace(layout.width).r))
+        const cost = honestCost(root)
+        expect(cost.calls, `music ${withMusic} ${weather}`).toBeLessThanOrEqual(CALLS)
+        expect(cost.triangles, `music ${withMusic} ${weather}`).toBeLessThanOrEqual(TRIANGLES)
+        if (cost.triangles > worst.triangles) worst = cost
+      }
+    // eslint-disable-next-line no-console
+    console.log(`the fullest garden, the busiest day, two visiting creatures and the costliest flock: ${worst.calls} draw calls / ${Math.round(worst.triangles)} triangles`)
   })
 })
