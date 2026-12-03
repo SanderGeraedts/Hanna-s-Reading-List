@@ -1,7 +1,7 @@
 import type { Book } from './library'
 import { PHYSICAL_FORMATS, formatsOf } from './library'
 import { AUDIO_FORMATS, EBOOK_FORMATS, formatDuration, listenOnly } from './listening'
-import { onThePile } from './someday'
+import { onThePile, sleepShelfIds } from './someday'
 
 /*
  * How tall her want-to-read pile would stand, stacked up, measured like real
@@ -79,9 +79,10 @@ export interface Pile {
 
 export function pileHeights(books: Book[]): Pile {
   const out: Pile = { all: 0, paper: 0, ebook: 0, audioMinutes: 0, counts: { all: 0, paper: 0, ebook: 0, audio: 0 } }
+  const sleep = sleepShelfIds(books)
   for (const book of books) {
-    // the pile only: never a wish or a book on Someday (D-0133)
-    if (!onThePile(book)) continue
+    // the pile only: never a wish, a book on Someday (D-0133) or a sleep read (on the sleep shelf)
+    if (!onThePile(book) || sleep.has(book.id)) continue
     const t = bookThickness(book)
     out.all += t
     out.counts.all += 1

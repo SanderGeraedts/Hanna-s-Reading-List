@@ -30,7 +30,8 @@ import type { AnimalPose, AnimalRig } from './animalPose'
  * keep to the design's rhythm (Design §3.3, §4.3, §5, §6, §7).
  */
 
-const ANIMALS: SpeciesId[] = ['red-fox', 'capybara']
+// the red panda and the koala joined them on Hanna's ask (29 November 2026, "more realistic but still cute")
+const ANIMALS: SpeciesId[] = ['red-fox', 'capybara', 'red-panda', 'koala']
 const STAGES: CreatureStage[] = ['baby', 'young', 'grown']
 const QUALITIES: CreatureQuality[] = ['low', 'high']
 const OUTFITS = SHOP_ITEMS.filter((i) => i.category === 'outfits')
@@ -40,6 +41,8 @@ const OWN_BUDGET: Record<string, { calls: number; low: number; high: number }> =
   // the model test's caps for every creature (1,500 / 3,000) are tighter than §7's 1,700 / 3,400
   'red-fox': { calls: 11, low: 1500, high: 3000 },
   capybara: { calls: 10, low: 1500, high: 3000 },
+  'red-panda': { calls: 11, low: 1500, high: 3000 },
+  koala: { calls: 10, low: 1500, high: 3000 },
 }
 
 function build(species: SpeciesId, stage: CreatureStage, q: CreatureQuality) {
@@ -78,8 +81,8 @@ function minY(root: THREE.Object3D): number {
 }
 
 describe('which species have poses', () => {
-  it('only the red fox and the capybara (the rest keep their generic animation)', () => {
-    expect(SPECIES.filter((s) => hasAnimalPoses(s.id)).map((s) => s.id)).toEqual(['red-fox', 'capybara'])
+  it('only the red fox, the capybara, the koala and the red panda (the rest keep their generic animation)', () => {
+    expect(SPECIES.filter((s) => hasAnimalPoses(s.id)).map((s) => s.id)).toEqual(['red-fox', 'capybara', 'koala', 'red-panda'])
     expect(hasAnimalPoses('bookmark-fox')).toBe(false)
   })
 })
@@ -138,7 +141,7 @@ describe.each(ANIMALS)('%s', (species) => {
     })
   })
 
-  it('wears a hat on the crown, with the ears beside it (fox) or just behind it (capybara)', () => {
+  it('wears a hat on the crown, with the ears beside it (fox, red panda, koala) or just behind it (capybara)', () => {
     for (const stage of STAGES) {
       const { rig } = build(species, stage, 'high')
       const head = rig.root.getObjectByName('part:head')!
@@ -149,7 +152,7 @@ describe.each(ANIMALS)('%s', (species) => {
       // the hat on top, above the eyes; the glasses on the eye line, in front of the eyes
       expect(hat.y).toBeGreaterThan(eyes.y)
       expect(Math.abs(face.y - eyes.y)).toBeLessThan(0.02)
-      if (species === 'red-fox') {
+      if (species !== 'capybara') {
         // the ears stand on both sides of the hat
         expect(Math.abs(ear.x)).toBeGreaterThan(0.08)
         expect(Math.abs(hat.x)).toBeLessThan(0.01)
@@ -375,9 +378,84 @@ describe('the review fixes', () => {
         expect(Math.abs(at.x), `${species} ${pose} on the spine`).toBeLessThan(0.01)
         expect(out.y, `${species} ${pose} faces up`).toBeGreaterThan(pose === 'walk' ? 0.6 : 0.4)
         expect(out.z, `${species} ${pose} faces back`).toBeLessThan(0.1)
-        // the upper back: in front of the hips, toward the shoulders
-        expect(at.z).toBeGreaterThan(ar.parts['part:body']!.obj.getWorldPosition(new THREE.Vector3()).z - 0.05)
+        // the upper back: in front of the hips, toward the shoulders (the koala sits upright,
+        // leaning back, so sitting its shoulders are above and a little behind its hips)
+        if (species !== 'koala' || pose === 'walk') expect(at.z).toBeGreaterThan(ar.parts['part:body']!.obj.getWorldPosition(new THREE.Vector3()).z - 0.05)
+        else expect(at.y).toBeGreaterThan(ar.parts['part:body']!.obj.getWorldPosition(new THREE.Vector3()).y + 0.2)
       }
     }
+  })
+})
+
+/**
+ * The red panda and the koala as real animals (Hanna, 29 November 2026: "more realistic but still
+ * cute"): the red panda's ringed tail and curled sleep with the tail over its face, the koala's
+ * upright sit, big round ears and dark nose, and its sleep hugging its knees.
+ */
+describe('the red panda and the koala', () => {
+  const box = (o: THREE.Object3D) => {
+    let top = o
+    while (top.parent) top = top.parent
+    top.updateMatrixWorld(true)
+    return new THREE.Box3().setFromObject(o, true)
+  }
+  /** the distinct vertex colours of a merged mesh */
+  const coloursOf = (o: THREE.Object3D) => {
+    const seen = new Set<string>()
+    o.traverse((c) => {
+      const m = c as THREE.Mesh
+      const col = m.isMesh ? (m.geometry.attributes.color as THREE.BufferAttribute | undefined) : undefined
+      if (col) for (let i = 0; i < col.count; i++) seen.add([col.getX(i), col.getY(i), col.getZ(i)].map((v) => v.toFixed(3)).join(','))
+    })
+    return seen
+  }
+
+  it.each(STAGES)('the red panda has a long ringed tail: russet and dark russet bands, a dark tip (%s)', (stage) => {
+    const { rig } = build('red-panda', stage, 'high')
+    const tail = rig.root.getObjectByName('part:tail')!
+    expect(coloursOf(tail).size).toBeGreaterThanOrEqual(3)
+    const body = box(rig.root.getObjectByName('part:body')!).getSize(new THREE.Vector3())
+    const t = box(tail).getSize(new THREE.Vector3())
+    expect(Math.max(t.x, t.z), 'about as long as the body').toBeGreaterThan(Math.max(body.y, body.z) * 0.8)
+  })
+
+  it.each(STAGES)('the sleeping red panda is curled, its bushy tail over its face (%s)', (stage) => {
+    const { rig, ar } = build('red-panda', stage, 'high')
+    setAnimalPose(ar, 'sleep')
+    const nose = box(rig.root.getObjectByName('mesh:head:gloss')!).getCenter(new THREE.Vector3())
+    const tail = box(rig.root.getObjectByName('part:tail')!)
+    expect(tail.distanceToPoint(nose), 'tail at the nose').toBeLessThan(0.04)
+    expect(tail.max.y, 'over it, not under it').toBeGreaterThan(nose.y)
+    expect(box(rig.head!).min.y, 'head resting low').toBeLessThan(0.08)
+  })
+
+  it.each(STAGES)('the koala sits upright, with big round ears wider than its head and a large dark nose (%s)', (stage) => {
+    const { rig } = build('koala', stage, 'high')
+    const head = box(rig.root.getObjectByName('mesh:head:matte')!)
+    const ear = box(rig.root.getObjectByName('part:ear')!)
+    // the big ears stick out past the round head on both sides
+    expect(head.getSize(new THREE.Vector3()).x).toBeGreaterThan(0.6)
+    expect(ear.getSize(new THREE.Vector3()).y, 'ears big and round').toBeGreaterThan(0.2)
+    // the nose: the biggest thing on the face, bigger than an eye
+    const nose = box(rig.root.getObjectByName('mesh:head:gloss')!).getSize(new THREE.Vector3())
+    expect(nose.y).toBeGreaterThan(0.15)
+    // upright: the head right above the hips, not out in front like the fox's
+    const hips = rig.root.getObjectByName('part:body')!.getWorldPosition(new THREE.Vector3())
+    const neck = rig.head!.getWorldPosition(new THREE.Vector3())
+    expect(neck.y - hips.y).toBeGreaterThan(Math.abs(neck.z - hips.z) * 3)
+  })
+
+  it.each(STAGES)('the sleeping koala is curled forward hugging its knees, its head resting on them (%s)', (stage) => {
+    const { rig, ar } = build('koala', stage, 'high')
+    setAnimalPose(ar, 'sleep')
+    const knees = box(rig.root.getObjectByName('part:legBL')!).union(box(rig.root.getObjectByName('part:legBR')!))
+    const arms = box(rig.root.getObjectByName('part:armL')!).union(box(rig.root.getObjectByName('part:armR')!))
+    const head = box(rig.head!)
+    // the arms reach round the front of the drawn-up legs
+    expect(arms.max.z, 'arms round the front of the knees').toBeGreaterThan(knees.max.z - 0.06)
+    expect(knees.max.y, 'knees drawn up').toBeGreaterThan(0.18)
+    // the head bowed down onto them
+    expect(head.min.y, 'head on the knees').toBeLessThan(knees.max.y + 0.08)
+    expect(rig.head!.rotation.x, 'head bowed').toBeGreaterThan(0.4)
   })
 })

@@ -136,11 +136,11 @@ describe('marking a series book Read in the panel', () => {
     advance(PARTY_MS + 50)
     expect(card()).toBeNull()
     expect(ratingField()!.classList.contains('rating-glow')).toBe(true)
-    // Start reading switches the panel to book 3, and the finish counts as asked
+    // Start reading switches the panel to book 3; the finish waits for its finish card (3 Dec 2026)
     fireEvent.click(screen.getByRole('button', { name: 'Start reading Wheel of Time 3' }))
     expect(screen.getByRole('combobox', { name: 'Status' })).toHaveProperty('value', 'reading')
     expect(document.querySelector('#book-panel-title, .panel h2')?.textContent).toContain('Wheel of Time 3')
-    expect(screen.getByTestId('asked').textContent).toContain('w2')
+    expect(screen.getByTestId('asked').textContent).not.toContain('w2')
   })
 
   it('tapping the party jumps to the rating', () => {
@@ -193,11 +193,11 @@ describe('marking a series book Read in the panel', () => {
     expect(screen.queryByText(/^Next:/)).toBeNull()
   })
 
-  it('closing the panel after marking it Read counts the finish as asked', () => {
+  it('closing the panel after marking it Read leaves the finish to its finish card (3 December 2026)', () => {
     render(<Shelf start={shelf()} open="w2" />)
     markRead()
     fireEvent.click(screen.getByRole('button', { name: 'Put back on the shelf' }))
-    expect(screen.getByTestId('asked').textContent).toContain('w2')
+    expect(screen.getByTestId('asked').textContent).not.toContain('w2')
   })
 })
 
@@ -266,7 +266,7 @@ describe('the next-book offer in Waiting for you', () => {
   it('Done turns the row into the next book, focused, and Start reading starts it', () => {
     render(<Waiting start={[readWot(1), wot(2, { status: 'read', readCount: 1, finished: ['2026-12-01'] }), wot(3)]} />)
     expect(document.querySelector('[data-rating-for="w2"]')).not.toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save: Wheel of Time 2' }))
     expect(screen.getByText('Next: Wheel of Time 3')).toBeTruthy()
     const start = screen.getByRole('button', { name: 'Start reading Wheel of Time 3' })
     expect(document.activeElement).toBe(start)
@@ -276,14 +276,14 @@ describe('the next-book offer in Waiting for you', () => {
 
   it('Not now only closes it', () => {
     render(<Waiting start={[readWot(1), wot(2, { status: 'read', readCount: 1, finished: ['2026-12-01'] }), wot(3)]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Skip: Wheel of Time 2' }))
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
     expect(screen.queryByText(/^Next:/)).toBeNull()
   })
 
   it('says "Next: Book 3" with Add to wishlist when book 3 is not on the shelf', () => {
     render(<Waiting start={[readWot(1), wot(2, { status: 'read', readCount: 1, finished: ['2026-12-01'] }), wot(4)]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save: Wheel of Time 2' }))
     expect(screen.getByText('Next: Book 3')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Add Book 3 of Wheel of Time to your wishlist' })).toBeTruthy()
   })

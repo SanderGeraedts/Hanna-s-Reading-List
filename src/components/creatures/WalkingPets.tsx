@@ -12,6 +12,10 @@ import { ROAM_RANGE, HOP, WALK, isHopper, pickRoam, roamTarget } from '#/lib/cre
 import type { RoamState } from '#/lib/creatures/denRoam'
 import { FLOOR_Y, clearTarget, clearanceFor, denFootprints, insideAny, pushOutOf, stepAround } from '#/lib/creatures/denProps'
 import type { Footprint } from '#/lib/creatures/denProps'
+import { bedTopAt } from '#/lib/creatures/denProps'
+import { playPlace, playingAt } from '#/lib/creatures/denPlay'
+import type { PetLike } from '#/lib/creatures/personality'
+import { stepPlay } from './denPlayMove'
 
 /**
  * Secondary pets that roam the den on desktop (T-0032 Design §4). The current
@@ -40,17 +44,20 @@ interface Props {
   onTap?: (pet: Pet) => void
   /** called when a dragged cookie is dropped on a pet */
   onFeed?: (pet: Pet) => void
+  /** the pets that may play together right now (Hanna, 3 Dec 2026: `denPlay.ts`), and today */
+  players?: readonly PetLike[]
+  today?: string
 }
 
-export function WalkingPets({ pets, dressOf, placed, session, onTap, onFeed }: Props) {
+export function WalkingPets({ pets, dressOf, placed, session, onTap, onFeed, players, today }: Props) {
   // roaming positions and toy locks are shared; lift them to a single state
   const positions = useRef(new Map<string, THREE.Vector3>())
   // for these small pets the bed is a keep-out like any other prop (D-0043 §5)
   const placedKey = (['bed', 'toy', 'left', 'right'] as const).map((s) => placed?.[s] ?? '').join('|')
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const props = useMemo<Footprint[]>(() => {
+  const { props, bed } = useMemo(() => {
     const f = denFootprints(placed ?? {})
-    return [...f.hard, { x: f.bed.x, z: f.bed.z, r: f.bed.r }]
+    return { props: [...f.hard, { x: f.bed.x, z: f.bed.z, r: f.bed.r }] as Footprint[], bed: f.bed }
   }, [placedKey])
   return (
     <group name="walking-pets">
@@ -62,6 +69,9 @@ export function WalkingPets({ pets, dressOf, placed, session, onTap, onFeed }: P
           session={session + i}
           positions={positions}
           props={props}
+          bed={bed}
+          players={players}
+          today={today}
           onTap={() => onTap?.(p)}
           onFeed={() => onFeed?.(p)}
         />
@@ -76,6 +86,9 @@ function WalkingPet({
   session,
   positions,
   props,
+  bed,
+  players,
+  today,
   onTap,
   onFeed,
 }: {
@@ -84,6 +97,9 @@ function WalkingPet({
   session: number
   positions: React.MutableRefObject<Map<string, THREE.Vector3>>
   props: readonly Footprint[]
+  bed: Footprint & { seat: number }
+  players?: readonly PetLike[]
+  today?: string
   onTap: () => void
   onFeed: () => void
 }) {
@@ -148,6 +164,43 @@ function WalkingPet({
 
     const h = holder.current
     if (!h) return
+
+    // playing with another pet (denPlay.ts): trot over, then chase, share the cushion, nap or wave
+    const playing = players && today ? playingAt(players, today, pet.id, t) : null
+    if (playing) {
+      const place = playPlace(playing.m, pet.id, playing.k)
+      const step = stepPlay(pos.current, facing, place, hop ? HOP : WALK, d)
+      // the cushion is climbed onto, as the current pet does (D-0043 §3)
+      const lift = playing.m.kind === 'cushion' ? bedTopAt(Math.hypot(pos.current.x - bed.x, pos.current.z - bed.z), bed.seat, bed.r) : pos.current.y
+      const asleep = place.pose === 'sleep' && step.there
+      const waving = place.pose === 'wave' && step.there
+      const bounce = step.moved ? (hop ? 0.04 * Math.abs(Math.sin(t * Math.PI * 3)) : 0.015 * Math.abs(Math.sin(t * Math.PI * 5))) : 0
+      h.position.set(pos.current.x, lift + bounce, pos.current.z)
+      h.rotation.y = facing.current
+      if (!animal) {
+        const armL = rig.root.getObjectByName('part:armL')
+        const armR = rig.root.getObjectByName('part:armR')
+        const ease = 1 - Math.min(1, 6 * d)
+        if (armL) armL.rotation.x = step.moved ? Math.sin(t * Math.PI * 6) * 0.4 : armL.rotation.x * ease
+        if (armR && waving) armR.rotation.set(-1.2, armR.rotation.y, Math.sin(t * Math.PI * 4) * 0.6)
+        else if (armR) {
+          armR.rotation.x = step.moved ? -Math.sin(t * Math.PI * 6) * 0.4 : armR.rotation.x * ease
+          armR.rotation.z *= ease
+        }
+      }
+      if (rig.body) {
+        const b = asleep ? 1 + 0.03 * Math.sin(t * Math.PI * 0.5) : 1 + 0.015 * Math.sin((t / 4) * Math.PI * 2)
+        rig.body.scale.set(rig.base.body.x, rig.base.body.y * b, rig.base.body.z)
+      }
+      if (rig.eyes) rig.eyes.scale.set(rig.base.eyes.x, rig.base.eyes.y * (asleep ? 0.05 : eyeOpen(pet.mood)), rig.base.eyes.z)
+      if (rig.head) rig.head.rotation.set(rig.base.head.x + (asleep ? 0.25 : 0), rig.base.head.y, rig.base.head.z + (waving ? Math.sin(t * Math.PI * 2) * 0.12 : 0))
+      if (animal) {
+        const paw = waving ? { x: -1.1, z: Math.sin(t * Math.PI * 4) * 0.5 } : undefined
+        const out = poseAnimal(animal, { t, dt: d, pose: step.moved ? 'walk' : asleep ? 'sleep' : 'sit', stepping: step.moved, idle: true, phone: false, reduce: false, paw }, rig.base)
+        if (step.moved) h.position.y = lift + out.bob * scale
+      }
+      return
+    }
 
     // a prop placed where the pet stands: ease it out at its own walking speed (D-0043 §2)
     const speed = hop ? HOP : WALK

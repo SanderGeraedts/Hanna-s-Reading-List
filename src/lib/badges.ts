@@ -647,7 +647,9 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
   if (options.holiday) add('holiday-beach', '🏖️', 'Beach reader', 'Reach your holiday reading goal', once(beach ? [beach] : []))
 
   // darts (Hanna, 29 November): only once darts has kicked off
-  out.push(...dartsBadges(books, options.darts, today, options.dartsEntries, options.repaired))
+  // her dog (name and friendship) is her partner in the World Cup, as on the Darts tab
+  const partner = options.dogName && options.dogPoints !== undefined ? { n: options.dogName, p: options.dogPoints } : undefined
+  out.push(...dartsBadges(books, options.darts, today, options.dartsEntries, options.repaired, partner))
 
   // the celebration days (Hanna, 29 November 2026): four secret badges for the right book in the right week
   out.push(...celebrationBadges(books))

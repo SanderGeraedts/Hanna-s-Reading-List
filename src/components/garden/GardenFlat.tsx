@@ -20,6 +20,7 @@ import { PlantShape } from './plantSvg'
 import type { YearCorner } from '#/lib/garden/corner'
 import { cornerPlaces } from '#/lib/garden/cornerView'
 import { CornerFlat } from './CornerFlat'
+import type { FlatVisitor } from './CornerFlat'
 import type { GardenDay } from '#/lib/garden/gardenDay'
 import type { DayPlaces } from '#/lib/garden/dayView'
 
@@ -83,9 +84,11 @@ export interface GardenFlatProps {
   dog?: readonly string[] | null
   /** today's surprise, visitor and what her dog is up to (Garden part 2) */
   today?: { day: GardenDay; at: DayPlaces } | null
+  /** her creatures visiting today (Hanna, 3 Dec 2026); left out: none */
+  creatures?: readonly FlatVisitor[] | null
 }
 
-export function GardenFlat({ year, season, night, columns = 1, compact, reduce, picked, found, weather, scenery = [], path, music, concert, rising, joined, corner, dog, today }: GardenFlatProps) {
+export function GardenFlat({ year, season, night, columns = 1, compact, reduce, picked, found, weather, scenery = [], path, music, concert, rising, joined, corner, dog, today, creatures }: GardenFlatProps) {
   const beds = compact ? Math.min(2, year.beds) : year.beds
   const stones = !compact && path?.stones.length ? path : null
   const tunes = !compact && hasMusic(music ?? undefined) ? music! : null
@@ -141,7 +144,7 @@ export function GardenFlat({ year, season, night, columns = 1, compact, reduce, 
       {/* the bandstand and the orchestra on the music lawn below the beds (T-0156) */}
       {places && <MusicFlat places={places} concert={concert} rising={rising} reduce={reduce} joined={joined} />}
       {/* the reading tree, the pond and the bench on their own lawn above the music (Garden part 1) */}
-      {nook && <CornerFlat corner={nook} places={cornerPlaces(layout, !!tunes)} dog={dog} today={today} />}
+      {nook && <CornerFlat corner={nook} places={cornerPlaces(layout, !!tunes)} dog={dog} today={today} creatures={creatures} />}
       {plants.map((p) => {
         const at = spotPoint(layout, p.bed, p.spot)
         return (

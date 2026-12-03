@@ -77,9 +77,11 @@ export const countLine = (n: { countries: number; continents: number }) =>
  * wishes, not read yet), by the map country they are set in.
  */
 export function pilePins(books: Book[]): Map<string, Book[]> {
+  // sleep reads wait on the sleep shelf, not the pile (3 December)
+  const sleep = sleepReadIds(books)
   const out = new Map<string, Book[]>()
   for (const b of books) {
-    if (b.status !== 'want' || b.wish || timesRead(b) > 0 || isSomeday(b) || b.places === undefined) continue
+    if (b.status !== 'want' || b.wish || timesRead(b) > 0 || isSomeday(b) || sleep.has(b.id) || b.places === undefined) continue
     for (const c of placesOf(b.places, MAP_COUNTRY_SET).countries) out.set(c, [...(out.get(c) ?? []), b])
   }
   return out

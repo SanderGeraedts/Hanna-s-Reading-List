@@ -43,7 +43,7 @@ import {
 import { goalPace, goalPaceText } from '#/lib/insightsMore'
 import { localDay } from '#/lib/library'
 import { pileMonths, signed } from '#/lib/pile'
-import { SOMEDAY_FROM, isSomeday } from '#/lib/someday'
+import { SOMEDAY_FROM, somedayBooks } from '#/lib/someday'
 import { PileBalance } from './Someday'
 import { PileMonster } from './PileMonster'
 import {
@@ -630,7 +630,7 @@ export function RecordsCard({ books, period, label, onShowBook }: Props & { peri
 
 export function PileCard({ books }: { books: Book[] }) {
   const pile = wantPile(books)
-  const someday = useMemo(() => books.filter(isSomeday).length, [books])
+  const someday = useMemo(() => somedayBooks(books).length, [books])
   const heights = useMemo(() => pileHeights(books), [books])
   const kinds = pileKinds(heights)
   // the switch's choice reaches the height line and the pace line (T-0024); not saved anywhere

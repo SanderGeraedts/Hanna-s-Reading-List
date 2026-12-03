@@ -22,7 +22,14 @@ import { cornerSentence } from '#/lib/garden/corner'
 import { cornerPlaces } from '#/lib/garden/cornerView'
 import { SKY_WEATHER, dayLine, gardenDay } from '#/lib/garden/gardenDay'
 import { dayPlaces, walkStops } from '#/lib/garden/dayView'
-import { gardenPreview } from '#/lib/devPreview'
+import { GARDEN_PREVIEW_KEY, gardenPreview } from '#/lib/devPreview'
+import { gardenVisits, visitLine, visitPlaces, visitPreviewOf } from '#/lib/garden/creatureVisits'
+import type { Visit } from '#/lib/garden/creatureVisits'
+import type { PetLike } from '#/lib/creatures/personality'
+import { speciesById } from '#/lib/creatures/species'
+import { useCreatures } from './creatures/CreaturesContext'
+import type { GardenVisitor } from './garden/GardenScene'
+import type { FlatVisitor } from './garden/CornerFlat'
 import type { Sky } from '#/lib/weather'
 import { GardenAlbum } from './garden/GardenAlbum'
 import { useDog } from './dog/DogContext'
@@ -61,6 +68,15 @@ interface Props {
   hour?: number
   /** her town's sky when the room's weather window has fresh weather (D-0135); else the garden's own */
   townSky?: Sky | null
+}
+
+/** Dev only: the garden preview's `pet-…` parts put into today's visitors (`visitPreviewOf`). */
+function visitPreview(base: Visit[], pets: readonly PetLike[]): Visit[] {
+  try {
+    return visitPreviewOf(localStorage.getItem(GARDEN_PREVIEW_KEY), base, pets)
+  } catch {
+    return base
+  }
 }
 
 /** One bed on its own, as a year garden of its own, so either view draws it unchanged. */
@@ -149,6 +165,40 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
     return { day, at: dayPlaces(day, cornerPlaces(layout, false), walkStops(path, fit), !corner.bench) }
   }, [thisYear, corner, garden.today, garden.weather, garden.season, night, dog, path, layout, fit])
   const todayLine = today ? dayLine(today.day) : ''
+  // her creatures out in the garden (Hanna, 3 Dec 2026): one or two a day, only in today's own garden
+  const { c: creaturesNow } = useCreatures(books)
+  // the pets are worked out again every minute: keep the same list while nothing about them changed
+  const petsKey = creaturesNow.pets.map((p) => `${p.id}:${p.name}:${p.species}:${p.stage}:${p.shiny}:${p.hatchDay}`).join('|')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const pets = useMemo(() => creaturesNow.pets, [petsKey])
+  const kindnessKey = garden.kindness.join()
+  const visiting = useMemo(() => {
+    if (!today || !corner || !pets.length) return null
+    const worked = gardenVisits({
+      pets,
+      day: garden.today,
+      season: garden.season,
+      night,
+      pond: corner.pond,
+      dog: today.day.dog,
+      walking: today.at.walk.length > 0,
+      kindness: new Set(kindnessKey ? (kindnessKey.split(',') as KindnessId[]) : []),
+    })
+    const list = import.meta.env.DEV ? visitPreview(worked, pets) : worked
+    const places = visitPlaces(list, cornerPlaces(layout, false), today.at, corner.pond?.radius ?? 0)
+    const byId = new Map(pets.map((p) => [p.id, p]))
+    const three: GardenVisitor[] = places.map((place) => {
+      const p = byId.get(place.petId)!
+      return { place, species: p.species, stage: p.stage, shiny: p.shiny }
+    })
+    const flatOnes: FlatVisitor[] = places.map((place) => {
+      const p = byId.get(place.petId)!
+      const s = speciesById(p.species)
+      return { place, palette: p.shiny ? s.shinyPalette : s.palette, stage: p.stage }
+    })
+    return { line: visitLine(list, garden.season, night), three, flat: flatOnes }
+  }, [today, corner, pets, garden.today, garden.season, night, kindnessKey, layout])
+  const creaturesLine = visiting?.line ?? ''
   const peeked = drawn?.plants.find((p) => p.id === peekId) ?? null
   const hits = useMemo(() => findPlants(garden, query), [garden, query])
   const stage = useRef<HTMLDivElement>(null)
@@ -260,6 +310,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
                     corner={corner}
                     dog={dog}
                     today={today}
+                    creatures={visiting?.flat}
                   />
                 ) : (
                   <SceneBoundary onFail={() => setGl(false)}>
@@ -275,6 +326,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
                       corner={corner}
                       dog={dog}
                       today={today}
+                      creatures={visiting?.three}
                     />
                   </SceneBoundary>
                 )}
@@ -306,7 +358,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
                 )}
               </div>
               <p className="visually-hidden">
-                {[gardenSentence(drawn, garden.season, garden.weather, garden.scenery), pathSentence(path), cornerSentence(corner, !!dog), todayLine].filter(Boolean).join(' ')}
+                {[gardenSentence(drawn, garden.season, garden.weather, garden.scenery), pathSentence(path), cornerSentence(corner, !!dog), todayLine, creaturesLine].filter(Boolean).join(' ')}
               </p>
               <div className="garden-tools">
                 <p className="garden-counts">{countLine(drawn)}</p>
@@ -314,6 +366,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
               </div>
               {/* today's surprise, visitor or what her dog is up to: one quiet line (Garden part 2) */}
               {todayLine && <p className="small-text garden-arrived garden-today-line">{todayLine}</p>}
+              {creaturesLine && <p className="small-text garden-arrived garden-creatures-line">{creaturesLine}</p>}
               {/* a piece of scenery that has arrived says so here, once, quietly: no pop-up (D-0013) */}
               {arrived && <p className="small-text garden-arrived">{arrived}</p>}
               <p className="small-text garden-coming">{nextSceneryLine(garden)}</p>

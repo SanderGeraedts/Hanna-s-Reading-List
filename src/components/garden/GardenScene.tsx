@@ -24,6 +24,19 @@ import { itemSlotsFor } from '#/lib/garden/numbers'
 import { usePageVisible } from '../creatures/pose'
 import { buildBeds, buildGround, buildItem, buildPlant, buildPlantField, buildScenery, buildShadows, buildVisitors, buildWeather, lookOf } from './plantModel'
 import { sceneColumns, sceneView, NOMINAL_W } from './gardenView'
+import { visitPose } from '#/lib/garden/creatureVisits'
+import type { VisitPlace } from '#/lib/garden/creatureVisits'
+import type { Stage } from '#/lib/creatures/creature'
+import type { SpeciesId } from '#/lib/creatures/species'
+import { buildVisitor } from './creatureModel'
+
+/** One of her creatures out in the garden today: where and what (`creatureVisits.ts`), and which model. */
+export interface GardenVisitor {
+  place: VisitPlace
+  species: SpeciesId
+  stage: Stage
+  shiny: boolean
+}
 
 /**
  * The cosy 3D garden (T-0062): the same garden as the flat view, seen from a
@@ -62,6 +75,8 @@ export interface GardenSceneProps {
   dog?: readonly string[] | null
   /** today's surprise, visitor and what her dog is up to (Garden part 2); left out: none */
   today?: Today | null
+  /** her creatures visiting today (Hanna, 3 Dec 2026); left out: none */
+  creatures?: readonly GardenVisitor[] | null
 }
 
 /**
@@ -76,7 +91,7 @@ export const GARDEN_GL = {
   preserveDrawingBuffer: true,
 } as const
 
-export function GardenScene({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising, corner, dog, today }: GardenSceneProps) {
+export function GardenScene({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising, corner, dog, today, creatures }: GardenSceneProps) {
   const columns = sceneColumns(year.beds)
   const lawn = hasMusic(music ?? undefined)
   const layout = useMemo(() => yearLayout(year.beds, columns, !!path?.stones.length, true, lawn, !!corner), [year.beds, columns, path, lawn, corner])
@@ -114,7 +129,7 @@ export function GardenScene({ year, season, night, reduce, paused, weather, scen
           <directionalLight position={[3, 4, -5]} intensity={0.4} color="#e8e4ff" />
         </>
       )}
-      <Garden year={year} season={season} night={night} reduce={reduce} paused={paused} weather={weather} scenery={scenery} path={path} music={music} concert={concert} rising={rising} corner={corner} dog={dog} today={today} />
+      <Garden year={year} season={season} night={night} reduce={reduce} paused={paused} weather={weather} scenery={scenery} path={path} music={music} concert={concert} rising={rising} corner={corner} dog={dog} today={today} creatures={creatures} />
     </Canvas>
   )
 }
@@ -136,7 +151,7 @@ function Rig({ target, scale }: { target: THREE.Vector3; scale: number }) {
   return null
 }
 
-function Garden({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising, corner, dog, today }: GardenSceneProps) {
+function Garden({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising, corner, dog, today, creatures }: GardenSceneProps) {
   const visible = usePageVisible()
   const columns = sceneColumns(year.beds)
   const lawn = hasMusic(music ?? undefined)
@@ -156,6 +171,22 @@ function Garden({ year, season, night, reduce, paused, weather, scenery, path, m
     for (const n of notes) group!.add(n)
     return { group, notes }
   }, [lawn, layout, music])
+  // her creatures out in the garden: one small mesh each, built apart so a visit never rebuilds the garden
+  const visitors3d = useMemo(() => {
+    if (!creatures?.length) return null
+    const g = new THREE.Group()
+    g.name = 'garden-creatures'
+    for (const c of creatures) {
+      const m = buildVisitor(c.species, c.stage, c.shiny, c.place.doing, season)
+      m.userData.place = c.place
+      m.userData.base = m.scale.x
+      // turned first, then dipped and rolled about its own body
+      m.rotation.order = 'YXZ'
+      placeVisitor(m, c.place, 0)
+      g.add(m)
+    }
+    return g
+  }, [creatures, season])
   const concertStart = useRef<number | null>(null)
   const { invalidate, scene } = useThree()
   const group = useRef<THREE.Group>(null)
@@ -228,6 +259,7 @@ function Garden({ year, season, night, reduce, paused, weather, scenery, path, m
     g.add(built.root)
     if (tunes.group) g.add(tunes.group)
     if (nook) g.add(nook)
+    if (visitors3d) g.add(visitors3d)
     visitors.current = built.flyers
     skyRef.current = built.sky
     sway.current = built.swaying
@@ -235,7 +267,7 @@ function Garden({ year, season, night, reduce, paused, weather, scenery, path, m
     return () => {
       g.clear()
     }
-  }, [built, tunes, nook, invalidate, scene])
+  }, [built, tunes, nook, visitors3d, invalidate, scene])
 
   // a concert or the bandstand rising starts its clock; with reduce motion the orchestra bows, still
   useLayoutEffect(() => {
@@ -279,6 +311,8 @@ function Garden({ year, season, night, reduce, paused, weather, scenery, path, m
     // her dog (Garden part 2): walks, plays, digs, wags or breathes; held still with less motion
     const pup = nook?.getObjectByName('garden-dog')
     if (pup) moveDog(pup, nook!.getObjectByName('garden-butterfly') ?? null, t)
+    // her creatures: sniffing, splashing, sitting, playing with her dog or helping
+    if (visitors3d) for (const m of visitors3d.children) placeVisitor(m, m.userData.place as VisitPlace, t)
     const flyers = visitors.current
     if (flyers) {
       const pos = flyers.geometry.attributes.position as THREE.BufferAttribute
@@ -301,6 +335,19 @@ function Garden({ year, season, night, reduce, paused, weather, scenery, path, m
   })
 
   return <group ref={group} />
+}
+
+/** One frame of a creature's visit (`visitPose`): walking with a little bob, hopping, dipping or rolling. */
+function placeVisitor(m: THREE.Object3D, place: VisitPlace, t: number) {
+  const p = visitPose(place, t)
+  const size = (m.userData.base as number) ?? 0.25
+  const bob = p.moving ? Math.abs(Math.sin(t * 10)) * 0.012 : 0
+  // rolling on its back: lifted by its own height so it rolls on the grass, not under it
+  const rolled = p.roll ? size * 0.8 : 0
+  m.position.set(p.x, p.hop + bob + rolled, p.z)
+  m.rotation.set(p.dip, p.turn, p.roll)
+  // a soft breath while it sits
+  m.scale.set(size, size * (p.moving || p.roll ? 1 : 1 + Math.sin(t * 1.6) * 0.02), size)
 }
 
 /** One frame of her dog's day; `userData` comes from `poseDog`. */

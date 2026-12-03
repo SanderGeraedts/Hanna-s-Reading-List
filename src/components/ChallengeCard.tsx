@@ -210,7 +210,9 @@ export function ChallengeCard({
               <Cover book={cur.book} small />
             </button>
             <div>
-              <strong>{cur.book.title}</strong>
+              <button type="button" className="link-btn" onClick={() => onShowBook(cur.book.id)}>
+                <strong>{cur.book.title}</strong>
+              </button>
               <p className="muted small-text">
                 {cur.doneOn ? `✓ Done for ${monthName_}` : `${pct}% · ${left === 0 ? 'last day of' : `${left} ${left === 1 ? 'day' : 'days'} left in`} ${monthName_}`}
               </p>
@@ -333,7 +335,9 @@ export function ChallengeCard({
               </button>
               <div className="waiting-info">
                 <p className="waiting-title">
-                  <strong>{item.book.title}</strong>
+                  <button type="button" className="link-btn" onClick={() => onShowBook(item.book.id)}>
+                    <strong>{item.book.title}</strong>
+                  </button>
                 </p>
                 <p className="muted small-text">
                   {monthName(Number(item.month.slice(5, 7)))}
@@ -405,8 +409,19 @@ export function ThisMonthChallenges({
                   <Cover book={r.item.book} small />
                 </button>
                 <div>
-                  <span className="small-text muted">{r.name}</span>
-                  <strong>{r.item.book.title}</strong>
+                  {/* the challenge's name to the Challenges page, the title to the book (Hanna, 3 Dec 2026) */}
+                  {onOpen ? (
+                    <span className="small-text muted">
+                      <button type="button" className="link-btn ink-inherit" onClick={onOpen}>
+                        {r.name}
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="small-text muted">{r.name}</span>
+                  )}
+                  <button type="button" className="link-btn" onClick={() => onShowBook(r.item!.book.id)}>
+                    <strong>{r.item.book.title}</strong>
+                  </button>
                   <p className="muted small-text">
                     {r.item.doneOn ? `✓ Done for ${monthLabel}` : `${Math.round((r.item.book.progress ?? 0) * 100)}% · ${left === 0 ? 'last day of' : `${left} ${left === 1 ? 'day' : 'days'} left in`} ${monthLabel}`}
                   </p>

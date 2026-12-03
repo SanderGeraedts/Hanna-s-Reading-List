@@ -5,15 +5,16 @@ import type { SpeciesId } from '#/lib/creatures/species'
 import { stage3d } from './stills'
 import { dressCreature } from './shopModels'
 import { creatureFor, rigOf } from './pose'
-import { animalRigOf, legSwing, setAnimalPose } from './animalPose'
+import { ANIMAL_SPECS, animalRigOf, legSwing, setAnimalPose } from './animalPose'
 import type { AnimalPose } from './animalPose'
 import { STAGES } from './stillPaths'
 
 /**
- * The poses-and-outfits contact sheet for the UX review of T-0148 (Done when 3, 8): the red
- * fox and the capybara at each stage (rows), in sit, walk (mid-stride) and sleep, then each of
- * the 12 outfit pieces in the sit, and one piece per slot in the walk and the sleep (columns).
- * Dev only: `pnpm run render:creatures -- --pose-sheet <file.png>`.
+ * The poses-and-outfits contact sheet for the UX review of T-0148 (Done when 3, 8): every
+ * species with poses (the red fox, the capybara, the red panda, the koala; or only `only`) at
+ * each stage (rows), in sit, walk (mid-stride) and sleep, then each of the 12 outfit pieces in
+ * the sit, and one piece per slot in the walk and the sleep (columns).
+ * Dev only: `pnpm run render:creatures -- --pose-sheet <file.png> [--species red-panda,koala]`.
  */
 
 interface Cell {
@@ -27,8 +28,8 @@ interface Cell {
 
 const TURN = -0.55
 
-export function renderPoseSheet(tile = 180): { url: string; rows: string[]; cols: string[] } {
-  const species: SpeciesId[] = ['red-fox', 'capybara']
+export function renderPoseSheet(tile = 180, only?: SpeciesId[]): { url: string; rows: string[]; cols: string[] } {
+  const species = only?.length ? only : (Object.keys(ANIMAL_SPECS) as SpeciesId[])
   const outfits = SHOP_ITEMS.filter((i) => i.category === 'outfits')
   const cells: Cell[] = [
     { label: 'sit', pose: 'sit' },

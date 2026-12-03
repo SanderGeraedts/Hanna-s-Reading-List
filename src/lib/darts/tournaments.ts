@@ -5,6 +5,8 @@ import type { CalendarEvent } from './ical'
 import { addDaysIso } from './ical'
 import { PLAYERS, creatureName, drawField, drawPlayers, seeded, strengthOf } from './players'
 import { OPEN_DRAW, SEEDING_FROM, seededBracket, shuffled, toughness } from './seeding'
+import type { Partner } from './worldCup'
+import { USUAL_PARTNER_POINTS, teamScore, walkPoints } from './worldCup'
 
 /**
  * Tournaments from her darts calendar (D-0118 §5–§6). An event whose name contains a tournament's
@@ -39,6 +41,11 @@ export const TOURNAMENTS: readonly Tournament[] = [
   { code: 'a', short: 'World Masters', full: 'World Masters', format: 'ko', names: ['world masters'] },
   { code: 'c', short: 'World Cup', full: 'World Cup', format: 'ko', names: ['world cup'] },
 ]
+
+/** the World Cup: a pairs event with her dog when one is set up (`worldCup.ts`) */
+export const WORLD_CUP = 'c'
+/** the World Championship: its final is a big night (`worldsFinal.ts`) */
+export const WORLDS = 'w'
 
 export const GAP_DAYS = 45
 export const PER_YEAR = 16
@@ -213,6 +220,11 @@ export interface Knockout {
   seeds?: number[]
   /** an open draw every round (the UK Open) */
   open?: boolean
+  /**
+   * The World Cup with her dog (`worldCup.ts`): the dog's name, the team's boost and the dog's
+   * points in each round so far. Left out: she plays alone.
+   */
+  pair?: { name: string; boost: number; points: number[] }
 }
 
 /**
@@ -222,6 +234,8 @@ export interface Knockout {
 export interface KnockoutOptions {
   ranking?: readonly number[]
   open?: boolean
+  /** a pairs event (the World Cup): her partner's walk counts for the team */
+  pair?: Partner
 }
 
 /** her pages on the given days, up to today */
@@ -282,6 +296,7 @@ export function knockout(
     return days.slice(from, to)
   })
   const rounds: Game[][] = []
+  const pairPoints: number[] = []
   let alive = field
   const path: Knockout['path'] = []
   let reached = 0
@@ -303,8 +318,16 @@ export function knockout(
         const pace =
           usualCalendarDay(paceByDay, rd[0] ?? w.start) * (1 + ROUND_STEP) ** r * (0.9 + rnd() * 0.2) * (drawn ? toughness(strengthOf(opp)) : 1)
         const played = rd.filter((d) => d <= today).length
-        const her = pagesOn(byDay, rd, today)
-        const theirs = Math.round(pace * played)
+        let her = pagesOn(byDay, rd, today)
+        let theirs = Math.round(pace * played)
+        if (opts.pair) {
+          // pairs (the World Cup): her dog's walk on the round's days, the team boosted by their friendship;
+          // the opposing pair's partner brings a usual day's walk each day
+          const pts = walkPoints(rd.filter((d) => d <= today).reduce((t, d) => t + opts.pair!.tenthsOn(d), 0))
+          pairPoints[r] = pts
+          her = teamScore(her, pts, opts.pair.boost)
+          theirs = Math.round((pace + USUAL_PARTNER_POINTS) * played)
+        }
         const g: Game = a === HER ? { a, b, sa: her, sb: theirs } : { a, b, sa: theirs, sb: her }
         if (decided) g.winner = her >= theirs ? HER : opp
         games.push(g)
@@ -328,6 +351,7 @@ export function knockout(
   const ko: Knockout = { window: w, size, names, rounds, roundDays, path, reached, out, champion, current }
   if (seeds) ko.seeds = seeds
   if (opts.open) ko.open = true
+  if (opts.pair) ko.pair = { name: opts.pair.name, boost: opts.pair.boost, points: pairPoints }
   return ko
 }
 
@@ -484,6 +508,8 @@ export function playTournaments(
   today: string,
   entries: EntryChoices = {},
   rank?: RankAt,
+  /** her dog, her partner in the World Cup (`worldCup.ts`); null: the World Cup is a normal knock-out */
+  partner: Partner | null = null,
 ): TournamentResult[] {
   const out: TournamentResult[] = []
   for (const w of [...windows].sort((a, b) => a.start.localeCompare(b.start))) {
@@ -499,6 +525,7 @@ export function playTournaments(
       if (entry === 'skip') continue
       const opts: KnockoutOptions =
         w.start < SEEDING_FROM ? {} : w.code === OPEN_DRAW ? { open: true } : rank ? { ranking: rank(w, out) } : {}
+      if (w.code === WORLD_CUP && partner) opts.pair = partner
       const ko = knockout(w, days, byDay, paceByDay, today, typeof entry === 'number' ? entry : 32, opts)
       out.push({ window: w, tournament: t, ko, champion: ko.champion, reached: ko.reached, over: days.at(-1)! < today })
     }

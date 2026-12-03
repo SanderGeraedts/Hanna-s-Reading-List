@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gardenMood } from './gardenSounds'
+import { ducksQuack, gardenMood, quackCount, quackGap } from './gardenSounds'
 import { MOOD_FILES } from '../sounds'
 
 /** Garden sounds (Garden part 2): the calm sounds' mood follows the garden while it is open. */
@@ -18,5 +18,19 @@ describe('the garden’s sounds', () => {
         const mood = gardenMood({ weather, night, season: 'summer' })
         expect(mood === 'winter-wind' || !!MOOD_FILES[mood]).toBe(true)
       }
+  })
+})
+
+describe('the ducks’ quack', () => {
+  it('quacks only on a duck day, by day', () => {
+    expect(ducksQuack({ ducks: 1, night: false })).toBe(true)
+    expect(ducksQuack({ ducks: 2, night: true })).toBe(false)
+    expect(ducksQuack({ ducks: 0, night: false })).toBe(false)
+  })
+
+  it('stays calm: 14 to 40 s apart, one to three quacks', () => {
+    expect(quackGap(0)).toBe(14)
+    expect(quackGap(1)).toBe(40)
+    expect([0, 0.5, 0.99].map(quackCount)).toEqual([1, 2, 3])
   })
 })

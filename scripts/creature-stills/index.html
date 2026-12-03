@@ -11,8 +11,8 @@
       import { renderOutfitSheet, renderShopStills } from '/src/components/creatures/shopStills.ts'
       import { renderPoseSheet } from '/src/components/creatures/poseSheet.ts'
       window.renderOutfitSheet = () => renderOutfitSheet()
-      // T-0148: the red fox's and the capybara's poses and outfits (`-- --pose-sheet <file.png>`)
-      window.renderPoseSheet = (tile) => renderPoseSheet(tile)
+      // T-0148: the four-legged animals' poses and outfits (`-- --pose-sheet <file.png> [--species a,b]`)
+      window.renderPoseSheet = (tile, species) => renderPoseSheet(tile, species)
       window.renderAll = () => renderAllStills()
       // T-0031: the shop's pictures (`pnpm run render:creatures -- --shop`)
       window.renderShop = () => renderShopStills()

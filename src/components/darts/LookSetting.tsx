@@ -28,8 +28,8 @@ export function LookSetting({ state, books }: DartsSlotProps) {
   const [entries] = useEntries()
   // tournament winners' flights come from her darts calendar's tournaments (T-0152)
   const record = useMemo(
-    () => ({ ...dartsRecord(state.game), tournamentWins: tournamentWins(season(books, state.darts, state.today, [], entries).tournaments), puzzlesSolved: solvedCount() }),
-    [state.game, books, state.darts, state.today, entries],
+    () => ({ ...dartsRecord(state.game), tournamentWins: tournamentWins(season(books, state.darts, state.today, [], entries, undefined, state.dog).tournaments), puzzlesSolved: solvedCount() }),
+    [state.game, books, state.darts, state.today, entries, state.dog],
   )
   const [seen] = useState(readSeen)
   useEffect(() => {

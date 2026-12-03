@@ -16,6 +16,7 @@ import {
   isShiny,
   levelOf,
   moodOf,
+  rainyOn,
   settle,
   tricksKnown,
   walkDays,
@@ -27,6 +28,9 @@ import { byBooks, worldMap } from '#/lib/places'
 import { COUNTRIES, bookStops, routeOf } from '#/lib/dog/routes'
 import { isToyDay, pickRoute, postcardsOf, toyFound, walkNow, walkView } from '#/lib/dog/walks'
 import type { Postcard, WalkView } from '#/lib/dog/walks'
+import { door24Opened, earnedOutfits, wornOutfit } from '#/lib/dog/outfits'
+import type { Worn } from '#/lib/dog/outfits'
+import { christmasDays } from '#/lib/christmas'
 
 /**
  * Her dog for the whole app (T-0154, D-0120 to D-0122): the dog key from her extras, brought up
@@ -114,6 +118,14 @@ export interface DogApi {
   onPlay: (fn: (p: DogPlay) => void) => () => void
   seenLevel: () => void
   walk: DogWalk
+  /** her outfits (3 December 2026): what she has earned, her pick and what she wears now */
+  outfits: { earned: string[]; pick?: string; worn: Worn }
+  /** she picks an outfit (undefined: None); false while offline or when it isn't earned */
+  setOutfit: (letter: string | undefined) => boolean
+  /** today is a darts day: the darts bandana, and she sits by the oche */
+  dartsDay: boolean
+  /** Bookworm matches Hanna has won (null until the darts game is known) */
+  dartsWins: number | null
 }
 
 const Ctx = createContext<DogApi | null>(null)
@@ -152,6 +164,10 @@ export interface DogStateInput {
   signedIn: boolean
   ready: boolean
   kept?: ReadonlySet<string>
+  /** today is one of her darts days (the darts bandana, 3 December 2026) */
+  dartsDay?: boolean
+  /** 501 matches she has won against The Bookworm, for her dog's happy spin; null: no game */
+  dartsWins?: number | null
 }
 
 export function DogProvider({ children, ...input }: DogStateInput & { children: ReactNode }) {
@@ -166,6 +182,8 @@ export function useDogState({
   signedIn,
   ready,
   kept,
+  dartsDay = false,
+  dartsWins = null,
 }: DogStateInput): DogApi {
   const [today, setToday] = useState(() => localDay())
   useEffect(() => {
@@ -204,6 +222,8 @@ export function useDogState({
     const b = bookStops(names)
     return { names, n: b ? b.length / 2 - 1 : 0 }
   }, [books])
+  // her outfits: earned from what is saved already (level, finished routes, Advent door 24)
+  const door24 = useMemo(() => door24Opened(christmasDays(books, kept ?? []), today), [books, kept, today])
   const [panel, setPanel] = useState<DogPanel>(null)
   const back = useRef<HTMLElement | null>(null)
   const listeners = useRef(new Set<(p: DogPlay) => void>())
@@ -274,6 +294,9 @@ export function useDogState({
 
   const api = useMemo<DogApi>(() => {
     const [c0, c1, c2] = dogColours(dog)
+    const earned = earnedOutfits({ level, routesFinished: finished.length, door24 })
+    // a rainy walk: a reading day with rain, as for muddy paws (a bath doesn't take the coat off)
+    const worn = met ? wornOutfit({ pick: dog.o, earned, rainyWalk: days.has(today) && rainyOn(today), dartsDay }) : {}
     const colours: [string, string, string] = [c0 ?? DEFAULT_COLOURS[0], c1 ?? DEFAULT_COLOURS[1], c2 ?? DEFAULT_COLOURS[2]]
     return {
       ready,
@@ -348,6 +371,16 @@ export function useDogState({
       play,
       onPlay,
       seenLevel,
+      outfits: { earned, pick: dog.o, worn },
+      setOutfit: (letter) => {
+        if (letter && !earned.includes(letter)) return false
+        const next = { ...latest.current.dog }
+        if (letter) next.o = letter
+        else delete next.o
+        return save(next)
+      },
+      dartsDay,
+      dartsWins,
       walk: {
         view,
         postcards,
@@ -384,7 +417,7 @@ export function useDogState({
         startedToday: !!started && started.day === today && started.letter === dog.r && !!routeOf(dog.r, dog.b),
       },
     }
-  }, [ready, dog, met, level, books, today, kept, days, seen, panel, save, play, onPlay, seenLevel, view, postcards, cardsSeen, finishSeen, finished, bookCountries, started])
+  }, [ready, dog, met, level, books, today, kept, days, seen, panel, save, play, onPlay, seenLevel, view, postcards, cardsSeen, finishSeen, finished, bookCountries, started, door24, dartsDay, dartsWins])
 
   return api
 }

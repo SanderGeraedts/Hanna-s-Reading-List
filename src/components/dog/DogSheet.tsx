@@ -22,6 +22,7 @@ import { HerToys, PostcardAlbum, WalksSection } from './DogWalks'
 import { AGE_MAX, HABITS, QUIRK_MAX, SPOTS, TREATS, cleanQuirk } from '#/lib/dog/about'
 import type { About } from '#/lib/dog/about'
 import { TOYS } from '#/lib/dog/walks'
+import { OUTFITS } from '#/lib/dog/outfits'
 
 /**
  * Her dog's panels (T-0154 Design §4, §5, §7): "Meet your dog" the first time (nothing saved
@@ -281,7 +282,7 @@ function FriendSheet({ dog }: { dog: DogApi }) {
       onClose={dog.closePanel}
       title={
         <span className="dog-head">
-          <DogPortrait colours={dog.colours} size={40} heart={best} />
+          <DogPortrait colours={dog.colours} size={40} heart={best} outfit={dog.outfits.worn} />
           <span className="dog-head-name">{dog.name} and you</span>
         </span>
       }
@@ -415,11 +416,50 @@ function FriendSheet({ dog }: { dog: DogApi }) {
         <Swatches colours={dog.colours} onChange={(c) => dog.setColours(c)} />
         <HerToys found={dog.dog.y ?? ''} />
       </div>
+      <Outfits dog={dog} />
       <AboutHer dog={dog} />
     </Sheet>
   )
 }
 
+
+/**
+ * Her outfits (Hanna, 3 December 2026): earned only. The ones she has earned to pick, the locked
+ * ones greyed with how to earn them, and None. The raincoat on rainy walks and the darts bandana on
+ * darts days go on by themselves.
+ */
+function Outfits({ dog }: { dog: DogApi }) {
+  const { earned, pick, worn } = dog.outfits
+  const chosen = pick && earned.includes(pick) ? pick : undefined
+  const auto = worn.darts
+    ? 'Darts day: she wears her little darts bandana today.'
+    : worn.coat === 'raincoat' && chosen !== 'r'
+      ? 'A rainy walk: her raincoat went on by itself.'
+      : null
+  return (
+    <div className="room-row" role="group" aria-label="Outfits">
+      <span className="muted small-text">Outfits</span>
+      <div className="dog-tricks dog-outfits">
+        <button type="button" className={`dog-trick${chosen ? '' : ' active'}`} aria-pressed={!chosen} onClick={() => dog.setOutfit(undefined)}>
+          None
+        </button>
+        {OUTFITS.map((o) =>
+          earned.includes(o.letter) ? (
+            <button key={o.letter} type="button" className={`dog-trick${chosen === o.letter ? ' active' : ''}`} aria-pressed={chosen === o.letter} onClick={() => dog.setOutfit(o.letter)}>
+              <span className="dog-outfit-dot" style={{ background: o.colour }} aria-hidden />
+              {o.name}
+            </button>
+          ) : (
+            <span key={o.letter} className="dog-trick later small-text" aria-label={`${o.name}: locked. ${o.how}.`}>
+              🔒 {o.name} · {o.how}
+            </span>
+          ),
+        )}
+      </div>
+      <p className="muted small-text">{auto ?? 'On rainy walks her raincoat goes on by itself, on darts days a little darts bandana.'}</p>
+    </div>
+  )
+}
 
 /**
  * About her (Hanna, 29 November 2026, built 3 December): favourite toy, treat and sleeping spot,

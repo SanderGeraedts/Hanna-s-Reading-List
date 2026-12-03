@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { HER, countdownText, playerName, resultText, roundShort } from '#/lib/darts/tournaments'
 import type { Game, Knockout, PremierLeague, TournamentResult, Window } from '#/lib/darts/tournaments'
 import { RivalName } from './Rivals'
+import { KM_POINTS } from '#/lib/darts/worldCup'
 
 /**
  * Tournaments on the Darts tab (T-0152 Design §5): the countdown, a running knock-out (her path,
@@ -11,25 +12,26 @@ import { RivalName } from './Rivals'
 
 const weekday = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })
 
-function Score({ g, nick }: { g: Game; nick: string }) {
+function Score({ g, nick, partner }: { g: Game; nick: string; partner?: string }) {
   const herA = g.a === HER
   const her = herA ? g.sa : g.sb
   const theirs = herA ? g.sb : g.sa
   const opp = herA ? g.b : g.a
   return (
     <>
-      You {her} – {theirs} <RivalName p={opp} nick={nick} />
+      {partner ? `You & ${partner}` : 'You'} {her} – {theirs} <RivalName p={opp} nick={nick} />
       {g.winner === HER && ' ✓'}
     </>
   )
 }
 
-function MatchBox({ g, nick, seeds }: { g: Game; nick: string; seeds?: readonly number[] }) {
+function MatchBox({ g, nick, seeds, partner }: { g: Game; nick: string; seeds?: readonly number[]; partner?: string }) {
   const seed = (p: number) => (seeds ? seeds.indexOf(p) + 1 : 0)
   const row = (p: number, s: number) => (
     <li className={p === HER ? 'darts-bracket-player her' : 'darts-bracket-player'}>
       <span>
         <RivalName p={p} nick={nick} />
+        {p === HER && partner && <span className="darts-pair"> with {partner}</span>}
         {seed(p) > 0 && <span className="darts-seed muted"> ({seed(p)})</span>}
       </span>
       {g.winner !== undefined && <span className="darts-bracket-score">{s}</span>}
@@ -56,11 +58,18 @@ function KnockoutView({ ko, nick, year }: { ko: Knockout; nick: string; year: st
         {ends && ` · ends ${weekday(ends)}`}
       </p>
       {ko.open && <p className="muted small-text">Open draw: every round is drawn afresh</p>}
+      {ko.pair && (
+        <p className="small-text darts-pair-line">
+          🐾 Pairs with {ko.pair.name}: your pages plus {ko.pair.name}'s walk ({KM_POINTS} points a km)
+          {ko.pair.boost > 1 && `, friendship boost +${Math.round((ko.pair.boost - 1) * 100)}%`}
+        </p>
+      )}
       {ko.seeds && <p className="muted small-text">{herSeed ? `You're seed ${herSeed} by the Order of Merit` : 'Unseeded this time: climb the Order of Merit for a seed'}</p>}
       <ul className="darts-path small-text">
         {ko.path.map(({ round: r, game }) => (
           <li key={r}>
-            {ko.names[r]} · <Score g={game} nick={nick} />
+            {ko.names[r]} · <Score g={game} nick={nick} partner={ko.pair?.name} />
+            {ko.pair && ko.pair.points[r] !== undefined && <span className="muted"> ({ko.pair.name}: {ko.pair.points[r]} walk points)</span>}
           </li>
         ))}
       </ul>
@@ -84,7 +93,7 @@ function KnockoutView({ ko, nick, year }: { ko: Knockout; nick: string; year: st
               ko.size > 64 && r !== round ? null : (
               <div key={r} className={r === round ? 'darts-bracket-round shown' : 'darts-bracket-round'}>
                 <h4 className="small-text">{ko.names[r]}</h4>
-                {games.length ? games.map((g, i) => <MatchBox key={i} g={g} nick={nick} seeds={ko.seeds} />) : <p className="muted small-text">To come</p>}
+                {games.length ? games.map((g, i) => <MatchBox key={i} g={g} nick={nick} seeds={ko.seeds} partner={ko.pair?.name} />) : <p className="muted small-text">To come</p>}
               </div>
               ),
             )}
@@ -179,7 +188,7 @@ export function TournamentCard({
           const id = `darts-tournament-${now.window.code}`
           return (
             <section key={id} className="dash-card darts-wide darts-tournament" aria-labelledby={id}>
-              <h2 id={id}>{`${now.tournament.full} ${year(now)}`}</h2>
+              <h2 id={id}>{`${now.tournament.full} ${year(now)}${now.ko?.pair ? ` · with ${now.ko.pair.name}` : ''}`}</h2>
               {now.ko && <KnockoutView ko={now.ko} nick={nick} year={year(now)} />}
               {now.pl && <LeagueView pl={now.pl} nick={nick} />}
             </section>

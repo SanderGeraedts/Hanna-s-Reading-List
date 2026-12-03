@@ -51,7 +51,7 @@ import { FLOOR_TILE_METRES, WALLPAPER_REPEAT_M, floorTexture, wallTexture, woodC
 import { ROOM_LIGHTS, isNight, keyLightPosition, roomLight, roomLightColours, seasonOf, shelfLightLevel } from '#/lib/roomExtras'
 import { ShelfLightStrips } from './ShelfLight'
 import { RoomExtras, lemonDecemberSpot, plantSpot } from './RoomExtras'
-import { DogInRoom, dogGrab } from './dog/DogInRoom'
+import { DogInRoom, dogGrab, ocheSpot } from './dog/DogInRoom'
 import { HolidaySuitcase } from './HolidaySuitcase'
 import { ReadingStack } from './ReadingStack'
 import { cameraLift, shelfNudges, stackCameraOffset, stackScrollY, stackSpan } from '#/lib/shelfNudges'
@@ -72,7 +72,7 @@ import { CelebrationRoom } from './CelebrationRoom'
 import { useCelebrationSettings } from './useCelebrations'
 import { roomTouches } from '#/lib/celebrations'
 import type { Weather } from '#/lib/weather'
-import { DartsRoom, cabinetTop } from './darts/DartsRoom'
+import { CABINET, DartsRoom, cabinetTop } from './darts/DartsRoom'
 import type { DartsNightRoom, RoomTrophy } from './darts/DartsRoom'
 import { DartsLookContext } from './darts/DartsLook'
 import type { DartsLookState } from './darts/DartsLook'
@@ -83,7 +83,7 @@ export interface SceneDarts {
   /** the darts look is on (dartsLookOn): her flights and the nook trophies */
   look: DartsLookState | null
   /** the room pieces, from the kick-off day */
-  room: { board: Board; dart: string; trophies: RoomTrophy[]; night?: DartsNightRoom | null; dayRoom?: boolean; sign?: string | null } | null
+  room: { board: Board; dart: string; trophies: RoomTrophy[]; night?: DartsNightRoom | null; dayRoom?: boolean; sign?: string | null; festive?: readonly string[] | null } | null
   onBoard: () => void
   onTrophy: (t: RoomTrophy | null) => void
 }
@@ -1045,7 +1045,17 @@ function Scene({
       <Bookcase layout={caseLayout} wood={room.wood} />
       <ShelfLightStrips rows={caseLayout.rows} innerWidth={caseLayout.innerWidth} night={night} />
       {/* her dog (T-0154): the basket where the armchair stood, left of the case (in front of its left foot on an upright phone) */}
-      <DogInRoom books={books} caseWidth={caseLayout.caseWidth} front={SHELF.depth / 2} portrait={portrait} lite={lite} night={night} onOpenBook={onSelect} />
+      {/* on a darts day she sits by the oche, where the darts corner stands (computer only, like the corner) */}
+      <DogInRoom
+        books={books}
+        caseWidth={caseLayout.caseWidth}
+        front={SHELF.depth / 2}
+        portrait={portrait}
+        lite={lite}
+        night={night}
+        onOpenBook={onSelect}
+        oche={darts?.room && !portrait ? ocheSpot(caseLayout.caseWidth / 2 + CABINET.x, -SHELF.depth / 2 - 0.02) : null}
+      />
       {/* holiday mode (30 November 2026): a suitcase by the case's right foot while a holiday is on */}
       <HolidaySuitcase caseWidth={caseLayout.caseWidth} front={SHELF.depth / 2} />
       {/* not on an upright phone, like the reading corner: nobody could see them there */}
@@ -1062,6 +1072,7 @@ function Scene({
           night={darts.room.night}
           fireplace={!!room.fireplace}
           sign={darts.room.sign ?? null}
+          festive={darts.room.festive ?? null}
         />
       )}
       <StillDecorations.Provider value={lite}>

@@ -3,6 +3,7 @@ import type { Book } from '../library'
 import { fromPile } from '../pile'
 import { sleepReadIds } from '../sleepSeries'
 import type { Darts } from './store'
+import type { Dog } from '../dog/store'
 import { season } from './season'
 import type { Season } from './season'
 import type { EntryChoices } from './tournaments'
@@ -108,7 +109,15 @@ export function dartsBadgesFrom(s: Season, books: readonly Book[], d: Darts): Da
 }
 
 /** The darts badges for her books and darts settings on `today` (none before the kick-off). */
-export function dartsBadges(books: readonly Book[], d: Darts | undefined, today: string, entries: EntryChoices = {}, repaired?: ReadonlySet<string>): DartsBadge[] {
+export function dartsBadges(
+  books: readonly Book[],
+  d: Darts | undefined,
+  today: string,
+  entries: EntryChoices = {},
+  repaired?: ReadonlySet<string>,
+  /** her dog, her World Cup partner */
+  dog?: Dog,
+): DartsBadge[] {
   if (!d?.k || d.k > today) return []
-  return dartsBadgesFrom(season(books, d, today, [], entries, repaired), books, d)
+  return dartsBadgesFrom(season(books, d, today, [], entries, repaired, dog), books, d)
 }

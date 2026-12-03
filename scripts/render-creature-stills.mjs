@@ -18,7 +18,8 @@ const shop = process.argv.includes('--shop')
 // `-- --outfit-sheet <file.png>`: the outfits-on-creatures contact sheet for the UX review (T-0031 §15.7)
 const sheetAt = process.argv.indexOf('--outfit-sheet')
 const sheetFile = sheetAt > 0 ? process.argv[sheetAt + 1] : null
-// `-- --pose-sheet <file.png>`: the red fox's and the capybara's poses and outfits for the UX review (T-0148)
+// `-- --pose-sheet <file.png> [--species red-panda,koala] [--tile 180]`: the four-legged animals'
+// poses and outfits for the UX review (T-0148)
 const poseAt = process.argv.indexOf('--pose-sheet')
 const poseFile = poseAt > 0 ? process.argv[poseAt + 1] : null
 const out = join(root, 'public', 'creatures')
@@ -54,7 +55,9 @@ try {
   }
   if (poseFile) {
     const tileAt = process.argv.indexOf('--tile')
-    const sheet = await page.evaluate((t) => window.renderPoseSheet(t), tileAt > 0 ? Number(process.argv[tileAt + 1]) : undefined)
+    const speciesAt = process.argv.indexOf('--species')
+    const only = speciesAt > 0 ? process.argv[speciesAt + 1].split(',') : undefined
+    const sheet = await page.evaluate(([t, s]) => window.renderPoseSheet(t, s), [tileAt > 0 ? Number(process.argv[tileAt + 1]) : undefined, only])
     writeFileSync(poseFile, Buffer.from(sheet.url.slice('data:image/png;base64,'.length), 'base64'))
     console.log(`wrote the pose sheet to ${poseFile}: rows ${sheet.rows.join(', ')}`)
   }

@@ -30,9 +30,9 @@ const book = (over: Partial<Book> = {}): Book => ({
 const filters = (over: Partial<(typeof START_VIEW)['filters']> = {}) => ({ ...START_VIEW.filters, ...over })
 
 describe('the bookcases (D-0046 §2, D-0074)', () => {
-  it('is All, Read, To read, Someday, Digital, Wishlist, in that order, with her words', () => {
-    expect(BOOKCASES.map((b) => b.id)).toEqual(['all', 'read', 'want', 'someday', 'digital', 'wish'])
-    expect(BOOKCASES.map((b) => b.label)).toEqual(['All', 'Read', 'To read', 'Someday', 'Digital', 'Wishlist'])
+  it('is All, Read, To read, Someday, 🌙 Sleep, Digital, Wishlist, in that order, with her words', () => {
+    expect(BOOKCASES.map((b) => b.id)).toEqual(['all', 'read', 'want', 'someday', 'sleep', 'digital', 'wish'])
+    expect(BOOKCASES.map((b) => b.label)).toEqual(['All', 'Read', 'To read', 'Someday', '🌙 Sleep', 'Digital', 'Wishlist'])
   })
 
   it('puts a finished book in All and Read, and a want-to-read book in All and To read', () => {
@@ -226,7 +226,7 @@ describe('the Wishlist bookcase', () => {
   const owned = book({ id: 'o', status: 'read', formats: ['ebook'] })
 
   it('is the last bookcase on the switch', () => {
-    expect(BOOKCASES.map((b) => b.id)).toEqual(['all', 'read', 'want', 'someday', 'digital', 'wish'])
+    expect(BOOKCASES.map((b) => b.id)).toEqual(['all', 'read', 'want', 'someday', 'sleep', 'digital', 'wish'])
     expect(BOOKCASES.at(-1)!.label).toBe('Wishlist')
   })
 

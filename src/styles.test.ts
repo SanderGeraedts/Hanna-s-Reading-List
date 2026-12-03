@@ -112,3 +112,13 @@ describe('the Arrange bar stays small (T-0038)', () => {
     expect(padding).toBe(prop(rule('.dashboard'), 'scroll-padding-top'))
   })
 })
+
+describe('the morning/evening strip on the dashboard (Hanna, 3 Dec)', () => {
+  it('uses the cards’ text colour, not the wallpaper’s dark plum (dark on dark on a phone)', () => {
+    const at = css.indexOf('\n.day-strip,')
+    expect(at).toBeGreaterThan(-1)
+    const body = css.slice(at, css.indexOf('\n}', at))
+    expect(body).toContain('.dash-card,')
+    expect(prop(body, 'color')).toBe('var(--text)')
+  })
+})

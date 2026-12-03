@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import type { Darts } from '#/lib/darts/store'
+import type { Dog } from '#/lib/dog/store'
 import { yearInDarts } from '#/lib/darts/season'
 import { readLog, yearPuzzleRows } from '#/lib/darts/puzzleStats'
 import type { ShareSpec } from '#/lib/shareImage'
@@ -36,6 +37,7 @@ export function YearStory({
   onShowBook,
   onClose,
   darts,
+  dog,
   awards,
 }: {
   books: Book[]
@@ -44,16 +46,18 @@ export function YearStory({
   onClose: () => void
   /** her darts settings: a Darts page when the kick-off was in or before that year (T-0152) */
   darts?: Darts
+  /** her dog: her World Cup partner on the Darts page (Hanna, 3 December) */
+  dog?: Dog
   /** her year awards (2 Dec 2026): each winner is a slide before the closing one */
   awards?: Awards
 }) {
   const [entries] = useEntries()
   const dartsYear = useMemo(() => {
-    const fromGame = darts ? yearInDarts(books, darts, year, localDay(), entries) : null
+    const fromGame = darts ? yearInDarts(books, darts, year, localDay(), entries, dog) : null
     // the checkout puzzle's year (Hanna, 29 November): on this device only
     const puzzle = yearPuzzleRows(readLog(), year)
     return fromGame || puzzle.length ? { rows: [...(fromGame?.rows ?? []), ...puzzle] } : null
-  }, [books, darts, year, entries])
+  }, [books, darts, year, entries, dog])
   const base = yearStory(books, year, undefined, dartsYear)
   // the year's concert (T-0156): only for a year with at least one musician
   const practice = usePractice().days

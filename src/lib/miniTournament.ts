@@ -1,5 +1,6 @@
 import type { Book } from './library'
 import { localDay } from './library'
+import { finishAnswered } from './finishCard'
 import { lastFinish } from './ratingAsk'
 import { somedayChoices } from './readNext'
 import { isSleepRead } from './sleepSeries'
@@ -40,7 +41,8 @@ export function latestFinish(books: Book[], today = localDay()): MiniFinish | un
     if (!best || day > best.day || (day === best.day && (book.editedAt ?? 0) > (best.book.editedAt ?? 0))) best = { key: `${book.id}:${day}`, book, day }
   }
   if (!best) return undefined
-  if (!(best.book.ratingAsked && best.book.ratingAsked >= best.day)) return undefined
+  // its finish card is answered: saved, skipped, or nothing left to ask
+  if (!finishAnswered(best.book)) return undefined
   if (isSleepRead(best.book, books)) return undefined
   return best
 }

@@ -18,7 +18,7 @@ import { AuthorsCard, BingoCard, PaceCard, SpiceCard, WrappedCard } from './Dash
 import { MyYearCard } from './MyYearCard'
 import { YearStory } from './YearStory'
 import { pickReadNext, readNextChoices } from '#/lib/readNext'
-import { pendingRatings } from '#/lib/ratingAsk'
+import { finishCards, laterPatch, notLater, readLater, writeLater } from '#/lib/finishCard'
 import { seriesQuestions } from '#/lib/sleepSeries'
 import { WaitingCard } from './WaitingCard'
 import { useSomedayWaiting } from './Someday'
@@ -76,6 +76,7 @@ import type { ArrowKey, BlockId, SectionId } from '#/lib/dashboardLayout'
 import { ReadingTodayCard } from './ReadingTodayCard'
 import { DayStrip, useDayPart } from './DayStrip'
 import { timeOfDayColumns } from '#/lib/dayPart'
+import { foldedAway, loadUses, noteShown, noteUsed, saveUses } from '#/lib/blockFold'
 import { useDartsFrom } from './darts/useDarts'
 import { useDartsCalendar } from './darts/useDartsCalendar'
 import { DartsWeekCard, answeredNone } from './darts/DartsWeekCard'
@@ -90,7 +91,7 @@ import { useOwnChallenges } from './OwnChallenges'
 import { useTreatsWaiting } from './useTreatsWaiting'
 import { useAllGoals } from './useYearGoal'
 import { isMonthly } from '#/lib/ownChallenges'
-import { BookshopHost } from './bookshop/BookshopCard'
+import { BookshopHost, requestBookshop } from './bookshop/BookshopCard'
 import { longLent } from '#/lib/todayDashboard'
 import { onThisDay } from '#/lib/insights'
 import { useDashboardLayout } from './useDashboardLayout'
@@ -187,6 +188,8 @@ interface DashboardProps extends Props {
   onOpenGarden?: () => void
   /** the darts line in Reading today: the Darts tab (T-0150) */
   onOpenDarts?: () => void
+  /** the 🎻 lines (Hanna, 3 Dec 2026): the Orchestra page */
+  onOpenOrchestra?: () => void
   /** "Open ›" on My year: the Stats page (T-0080) */
   onOpenStats?: () => void
   /** the 📍 line: Stats, at the map (T-0128) */
@@ -259,6 +262,7 @@ export function Dashboard({
   seasonal = true,
   onOpenGarden,
   onOpenDarts,
+  onOpenOrchestra,
   onOpenStats,
   onOpenMap,
   factMark = 0,
@@ -275,6 +279,9 @@ export function Dashboard({
   const [storyYear, setStoryYear] = useState<number | null>(null)
   const [layout, setLayout] = useDashboardLayout(accountId)
   const [arranging, setArranging] = useState(false)
+  // blocks untapped for two weeks fold into the More row at the bottom (Hanna, 3 Dec 2026)
+  const [uses, setUses] = useState(loadUses)
+  const [moreOpen, setMoreOpen] = useState(false)
   const arrangeBar = useArrangeBarHeight()
   // the monthly challenge's editor is open (#144)
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -282,15 +289,22 @@ export function Dashboard({
   const root = useRef<HTMLDivElement>(null)
   const start = useRef({ x: 0, y: 0, scroll: 0 })
 
-  // finished books to rate and new books that might be in a series, instead of pop-ups
-  const toRate = useMemo(() => pendingRatings(books), [books])
+  // one finish card per finished book (stars, stickers, spice), and new books that might be in a series, instead of pop-ups
+  const [later, setLater] = useState(readLater)
+  const laterDay = localDay()
+  const toRate = useMemo(() => notLater(finishCards(books), later, laterDay), [books, later, laterDay])
+  const putOffCard = (b: Book) => {
+    const next = laterPatch(later, b.id, laterDay)
+    setLater(next)
+    writeLater(next)
+  }
   // after Done or Skip, a series book's row turns into its next book (T-0134); never saved
   const [offers, setOffers] = useState<OfferRow[]>([])
   const dropOffer = (row: OfferRow) => setOffers((list) => list.filter((r) => r.book.id !== row.book.id))
-  const answered = (b: Book) => {
+  const answered = (b: Book, patch: Partial<Book> = {}) => {
     const offer = nextInSeries(b, books, wishes)
     if (offer) setOffers((list) => [...list.filter((r) => r.book.id !== b.id), { book: b, offer }])
-    onUpdate(b.id, askedPatch(b))
+    onUpdate(b.id, { ...patch, ...askedPatch(b) })
   }
   const questions = useMemo(() => seriesQuestions(books), [books])
   // a new badge waits until "Nice!" (remembered on this device), or for a week
@@ -635,6 +649,7 @@ export function Dashboard({
       <WaitingCard
         toRate={toRate}
         onAnswered={answered}
+        onLater={putOffCard}
         offers={offers}
         onOfferStart={(row) => {
           if (row.offer.kind === 'start') onUpdate(row.offer.book.id, statusPatch(row.offer.book, 'reading'))
@@ -705,6 +720,7 @@ export function Dashboard({
         pet={creatures.c.pets.find((p) => p.id === creatures.c.shelfPetId) ?? creatures.c.pet}
         darts={darts}
         onOpenDarts={onOpenDarts}
+        onOpenOrchestra={onOpenOrchestra}
       />
     ),
     yourweek: (
@@ -715,6 +731,10 @@ export function Dashboard({
         den={weekShown && (creatures.c.pet || creatures.c.pets.length > 0) ? denLine(hatchedThisWeek(creatures.c.pets, today), creatures.c.week.total) : null}
         shop={weekTrade ? shopLine(weekTrade.copies, weekTrade.coins) : null}
         onShowBook={onShowBook}
+        onOpenCalendar={onOpenCalendar && (() => onOpenCalendar(localDay().slice(0, 7)))}
+        onOpenCreatures={onOpenCreatures && (() => onOpenCreatures())}
+        onOpenOrchestra={onOpenOrchestra}
+        onOpenShop={requestBookshop}
       />
     ),
     // Today in your world, Pick of the day and Added today left the dashboard (T-0141, D-0109)
@@ -782,6 +802,28 @@ export function Dashboard({
     (id === 'celebration' && celebrationQuiet)
   /** shown: always while arranging, else unless quiet */
   const showing = (id: BlockId) => arranging || !quiet(id)
+  // folding away by itself (Hanna, 3 Dec 2026): the blocks with something to say today, on the
+  // dashboard or in the More row, are noted as shown; never in Arrange, never her favourites
+  const onDash = SECTION_IDS.flatMap((s) => layout.sections[s].flat()).filter((id) => !quiet(id))
+  const onDashKey = onDash.join(' ')
+  useEffect(() => {
+    setUses((u) => {
+      const next = noteShown(u, onDash, today)
+      if (next !== u) saveUses(next)
+      return next
+    })
+    // onDash is a new list every render: its key says when it really changed
+  }, [onDashKey, today])
+  const foldedIds = arranging ? [] : foldedAway(uses, onDash, today, layout.favourites)
+  /** on the dashboard itself: shown, and not folded into More */
+  const visible = (id: BlockId) => showing(id) && !foldedIds.includes(id)
+  /** she tapped a block (or picked it under More): its two weeks start again */
+  const used = (id: BlockId) =>
+    setUses((u) => {
+      const next = noteUsed(u, id, today)
+      if (next !== u) saveUses(next)
+      return next
+    })
   // morning or evening (Hanna, 29 Nov 2026): only the default order changes, never one she
   // arranged herself, and Arrange always shows her real order
   const part = useDayPart()
@@ -876,7 +918,7 @@ export function Dashboard({
     if (!r) return
     restoreFocus.current = null
     const chip = r.nextId
-      ? root.current?.querySelector<HTMLElement>(`.hidden-blocks [data-hidden="${r.nextId}"]`)
+      ? root.current?.querySelector<HTMLElement>(`.dash-hidden [data-hidden="${r.nextId}"]`)
       : null
     if (chip) return chip.focus()
     root.current
@@ -991,7 +1033,7 @@ export function Dashboard({
         <WrapUpCard books={books} year={wrapOpen.year} month={wrapOpen.month} onShowBook={onShowBook} onClose={() => setWrapOpen(null)} />
       )}
       {storyYear !== null && (
-        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} darts={darts.darts} awards={treatExtras.awards} />
+        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} darts={darts.darts} dog={treatExtras.dog} awards={treatExtras.awards} />
       )}
       {/* the shop over the dashboard, for More › Bookshop and the bookshop line (T-0124) */}
       <BookshopHost books={books} log={creatures.api.choices.log} record={creatures.api.choices.record} accountId={accountId} />
@@ -1014,24 +1056,6 @@ export function Dashboard({
                 Done
               </button>
             </div>
-            {layout.hidden.length > 0 && (
-              <div className="hidden-blocks">
-                <span className="muted small-text">Hidden:</span>
-                {layout.hidden.map((id, i) => (
-                  <button
-                    key={id}
-                    data-hidden={id}
-                    className="btn small"
-                    onClick={() => {
-                      restoreFocus.current = { nextId: layout.hidden[i + 1] ?? null, blockId: id }
-                      setLayout(showBlock(layout, id))
-                    }}
-                  >
-                    + {BLOCKS[id]}
-                  </button>
-                ))}
-              </div>
-            )}
           </>
         ) : (
           <button className="btn small" onClick={() => setArranging(true)}>
@@ -1043,7 +1067,7 @@ export function Dashboard({
       {!arranging && (
         <DayStrip part={part} books={books} own={ownChallenges} swaps={badgeExtras.swaps} onOpenChallenges={onOpenChallenges} />
       )}
-      {!shown && <p className="muted dashboard-empty">Every block is hidden. Press Arrange to add some back.</p>}
+      {!shown && foldedIds.length === 0 && <p className="muted dashboard-empty">Every block is hidden. Press Arrange to add some back.</p>}
       {(layout.favourites.length > 0 || arranging) && (
         <section className="dash-section dash-favourites" aria-labelledby="section-favourites">
           <button
@@ -1075,6 +1099,7 @@ export function Dashboard({
                           data-favourite={id}
                           className={`dash-block${moving ? ' moving' : ''}${marked ? ' drop-before' : ''}`}
                           style={moving ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
+                          onClickCapture={arranging ? undefined : () => used(id)}
                         >
                           {arranging && (
                             <div className="block-tools">
@@ -1108,22 +1133,22 @@ export function Dashboard({
         </section>
       )}
       {SECTION_IDS.map((section) => {
-        const ids = layout.sections[section].flat().filter(showing)
+        const ids = layout.sections[section].flat().filter(visible)
         // an empty section stays out of the way; while arranging only Today stays open to drop
         // blocks into, the others are emptied now their blocks live on their own pages (T-0121)
         if (ids.length === 0 && (!arranging || section !== 'today')) return null
         // while arranging every section is open, so blocks can be dropped in
         const folded = layout.folded.includes(section) && !arranging
         // Today on its own needs no heading: the whole dashboard is about today (T-0122)
-        const alone = !arranging && SECTION_IDS.every((s) => s === section || layout.sections[s].flat().filter(showing).length === 0)
+        const alone = !arranging && SECTION_IDS.every((s) => s === section || layout.sections[s].flat().filter(visible).length === 0)
         if (alone)
           return (
             <section key={section} className="dash-section" aria-label={SECTIONS[section]}>
               <div className={`dashboard-grid dash-section-grid${drag ? ' dragging' : ''}`} data-section={section}>
                 {columnsOf(section).map((col, visual) => (
                   <div className="dash-column" key={visual}>
-                    {col.filter(showing).map((id) => (
-                      <div key={id} data-block={id} className="dash-block">
+                    {col.filter(visible).map((id) => (
+                      <div key={id} data-block={id} className="dash-block" onClickCapture={() => used(id)}>
                         {blocks[id]}
                       </div>
                     ))}
@@ -1153,7 +1178,7 @@ export function Dashboard({
               >
                 {columnsOf(section).map((col, visual) => (
                   <div className="dash-column" key={visual}>
-                    {col.filter(showing).map((id) => {
+                    {col.filter(visible).map((id) => {
                       const moving = drag?.place === 'section' && drag.id === id
                       const marked = drag?.place === 'section' && drag.drop?.marker === id
                       return (
@@ -1162,6 +1187,7 @@ export function Dashboard({
                           data-block={id}
                           className={`dash-block${moving ? ' moving' : ''}${marked ? ' drop-before' : ''}`}
                           style={moving ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
+                          onClickCapture={arranging ? undefined : () => used(id)}
                         >
                           {arranging && (
                             <div className="block-tools">
@@ -1180,7 +1206,7 @@ export function Dashboard({
                                 title="Hide"
                                 onClick={() => setLayout(hideBlock(layout, id))}
                               >
-                                ×
+                                <EyeOff />
                               </button>
                             </div>
                           )}
@@ -1198,7 +1224,66 @@ export function Dashboard({
           </section>
         )
       })}
+      {/* hidden by her in Arrange: listed at the bottom, each with Show to bring it back (Hanna, 3 Dec 2026) */}
+      {arranging && layout.hidden.length > 0 && (
+        <section className="dash-hidden" aria-labelledby="dash-hidden-head">
+          <h2 id="dash-hidden-head" className="muted small-text">
+            Hidden:
+          </h2>
+          <ul className="dash-hidden-list">
+            {layout.hidden.map((id, i) => (
+              <li key={id}>
+                <span>{BLOCKS[id]}</span>
+                <button
+                  data-hidden={id}
+                  className="btn small"
+                  aria-label={`Show ${BLOCKS[id]}`}
+                  onClick={() => {
+                    restoreFocus.current = { nextId: layout.hidden[i + 1] ?? null, blockId: id }
+                    setLayout(showBlock(layout, id))
+                  }}
+                >
+                  Show
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {/* untapped for two weeks: folded into one small row at the bottom; a name brings it back up */}
+      {foldedIds.length > 0 && (
+        <section className="dash-more" aria-label="More blocks">
+          <button type="button" className="dash-more-head" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
+            <span>More ({foldedIds.length})</span>
+            <span className="dash-section-fold" aria-hidden>
+              {moreOpen ? '▾' : '▸'}
+            </span>
+          </button>
+          {moreOpen && (
+            <ul className="dash-more-list">
+              {foldedIds.map((id) => (
+                <li key={id}>
+                  <button type="button" className="btn small" data-more={id} onClick={() => used(id)}>
+                    {BLOCKS[id]}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
+  )
+}
+
+/** An eye with a line through it: the Hide button in Arrange. */
+function EyeOff() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+      <line x1="3" y1="3" x2="21" y2="21" />
+    </svg>
   )
 }
 
@@ -1362,9 +1447,15 @@ function ReadNextCard({ books, onShowBook }: Props) {
       </div>
       {picked ? (
         <div className="next-book">
-          <Cover book={picked} />
+          <button type="button" className="cover-btn" aria-label={`Open ${picked.title}`} onClick={() => onShowBook(picked.id)}>
+            <Cover book={picked} />
+          </button>
           <div>
-            <p className="next-title">{picked.title}</p>
+            <p className="next-title">
+              <button type="button" className="link-btn" onClick={() => onShowBook(picked.id)}>
+                {picked.title}
+              </button>
+            </p>
             {picked.authors.length > 0 && <p className="muted">{picked.authors.join(', ')}</p>}
             <div className="next-actions">
               <button className="btn primary" onClick={() => onShowBook(picked.id)}>

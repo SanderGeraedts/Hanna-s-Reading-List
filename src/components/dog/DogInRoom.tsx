@@ -17,6 +17,16 @@ import { LONG_PRESS_MS, pressKind } from './press'
 import { liftFor, supportByPose } from './dogGround'
 import type { Support } from './dogGround'
 import { useHoliday } from '../StreakContext'
+import { winsToCelebrate, wornKey } from '#/lib/dog/outfits'
+
+const WINS_SEEN = 'hannas-reading-list:dog-darts-wins-seen'
+/** By the oche she faces the room, turned a little towards the board on her right. */
+export const OCHE_FACING = -0.45
+/**
+ * Where she sits on a darts day (3 December 2026): beside the oche mat (0.46 wide, its middle
+ * 0.85 in front of the board's wall), on the side away from the case, level with its middle.
+ */
+export const ocheSpot = (boardX: number, wallZ: number): [number, number] => [boardX + 0.38, wallZ + 0.85]
 
 /**
  * Her dog in the book room (T-0154 Design §1, §3): the basket where the armchair stood, at the
@@ -143,7 +153,10 @@ export function DogInRoom({
   lite,
   night,
   onOpenBook,
+  oche = null,
 }: {
+  /** where she sits by the oche on a darts day (x, z on the floor), when the darts corner shows */
+  oche?: readonly [number, number] | null
   books: Book[]
   caseWidth: number
   /** z of the case's front */
@@ -174,7 +187,12 @@ export function DogInRoom({
   })
   const homeX = portrait ? (phoneX ?? -side + BASKET_IN) : desk[0]
   const home = useMemo(() => new THREE.Vector3(homeX, 0, homeZ), [homeX, homeZ])
-  const out = useMemo(() => home.clone().add(new THREE.Vector3(0.06, 0, 0.26)), [home])
+  // on a darts day she sits by the oche instead of in her basket (3 December 2026), on a computer
+  const ocheX = oche?.[0]
+  const ocheZ = oche?.[1]
+  const byOche = !!dog?.dartsDay && ocheX !== undefined && ocheZ !== undefined
+  const rest = useMemo(() => (byOche ? new THREE.Vector3(ocheX, 0, ocheZ) : home), [byOche, ocheX, ocheZ, home])
+  const out = useMemo(() => rest.clone().add(new THREE.Vector3(0.06, 0, 0.26)), [rest])
 
   const rig = useMemo(() => buildDog(quality), [quality])
   // each pose's lowest point, so she rests on the cushion or the floor, never in it
@@ -246,10 +264,12 @@ export function DogInRoom({
   const scarf = dog?.walk.scarf ? SCARF[dog.walk.scarf] : undefined
   // holiday mode (30 November 2026): sunglasses while a holiday is on
   const sunglasses = useHoliday().on
-  const look = dog ? `${dog.colours.join()}|${dog.muddy}|${dog.shiny}|${dog.bestFriend}|${scarf}|${sunglasses}` : ''
+  // her outfit (3 December 2026): her pick, the raincoat on a rainy walk, the darts bandana on a darts day
+  const outfit = dog?.outfits.worn
+  const look = dog ? `${dog.colours.join()}|${dog.muddy}|${dog.shiny}|${dog.bestFriend}|${scarf}|${sunglasses}|${outfit ? wornKey(outfit) : ''}` : ''
   useEffect(() => {
     if (!dog) return
-    rig.setLook({ colours: { coat: dog.colours[0], feather: dog.colours[1], nose: dog.colours[2] }, muddy: dog.muddy, shiny: dog.shiny, bestFriend: dog.bestFriend, scarf, sunglasses })
+    rig.setLook({ colours: { coat: dog.colours[0], feather: dog.colours[1], nose: dog.colours[2] }, muddy: dog.muddy, shiny: dog.shiny, bestFriend: dog.bestFriend, scarf, sunglasses, outfit })
   }, [rig, look]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => basket.setEmptyTag(!dog?.met), [basket, dog?.met])
 
@@ -327,6 +347,36 @@ export function DogInRoom({
     if (seenPages.current !== null && pagesToday > seenPages.current) start({ kind: 'logged' })
     seenPages.current = pagesToday
   }, [pagesToday, dog?.met]) // eslint-disable-line react-hooks/exhaustive-deps
+  // a match won against The Bookworm: a happy spin on the next view of the room, once per win,
+  // counted on this device (3 December 2026); a new device starts from the wins there are
+  const wins = dog?.met ? dog.dartsWins : null
+  useEffect(() => {
+    if (wins === null || wins === undefined) return
+    const remember = () => {
+      try {
+        localStorage.setItem(WINS_SEEN, String(wins))
+      } catch {
+        /* storage blocked */
+      }
+    }
+    let seen: number | null = null
+    try {
+      const v = localStorage.getItem(WINS_SEEN)
+      seen = v === null || !Number.isFinite(Number(v)) ? null : Number(v)
+    } catch {
+      return
+    }
+    const n = winsToCelebrate(wins, seen)
+    if (!n) return remember()
+    // marked as seen once she has spun, so leaving the room at once keeps it for the next view
+    const timer = window.setTimeout(() => {
+      remember()
+      say('Game shot!')
+      for (let i = 0; i < n; i++) start({ kind: 'trick', trick: 'spin' })
+    }, 1800)
+    return () => window.clearTimeout(timer)
+  }, [wins]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // longing: she perks up when the room appears (once per visit)
   useEffect(() => {
     if (dog?.met && dog.mood === 'longing') start({ kind: 'perk' })
@@ -411,7 +461,7 @@ export function DogInRoom({
     return () => void delete w.__dog
   }, [camera, size])
   const floor = useRef<THREE.Group>(null)
-  const pos = useMemo(() => home.clone(), [home])
+  const pos = useMemo(() => rest.clone(), [rest])
   const tmp = useMemo(() => new THREE.Vector3(), [])
 
   useFrame((_, dtRaw) => {
@@ -446,11 +496,14 @@ export function DogInRoom({
     }
     const k = a ? (now - a.at) / DUR[a.kind] : 0
     const t = now
-    let target = home
-    let facing = 0.35
+    // her resting spot: the basket, or by the oche on a darts day (sitting, watching the board)
+    const atOche = rest !== home
+    let target = rest
+    let facing = atOche ? OCHE_FACING : 0.35
     let frame: DogFrame
-    const idle: DogFrame =
-      d.mood === 'longing'
+    const idle: DogFrame = atOche
+      ? { pose: 'sit', lookYaw: -0.55, lookPitch: -0.2, earsUp: 0.5, wag: 0.35, t, wagT: t }
+      : d.mood === 'longing'
         ? { pose: 'sit', lookYaw: -0.8, earsUp: 0.3, wag: 0.3, t, wagT: t }
         : d.mood === 'happy' && !night
           ? { pose: 'lie', lookPitch: 0.8, wag: 0.25, t, wagT: t }
@@ -460,13 +513,13 @@ export function DogInRoom({
     const trip = (spot: THREE.Vector3, k: number, there: DogFrame, go = 0.2) => {
       if (still) return there
       if (k < go) {
-        target = tmp.copy(home).lerp(spot, k / go)
-        facing = Math.atan2(spot.x - home.x, spot.z - home.z)
+        target = tmp.copy(rest).lerp(spot, k / go)
+        facing = Math.atan2(spot.x - rest.x, spot.z - rest.z)
         return { pose: 'trot' as DogPose, t, wag: 0.6, wagT: t }
       }
       if (k > 1 - go) {
-        target = tmp.copy(spot).lerp(home, (k - (1 - go)) / go)
-        facing = Math.atan2(home.x - spot.x, home.z - spot.z)
+        target = tmp.copy(spot).lerp(rest, (k - (1 - go)) / go)
+        facing = Math.atan2(rest.x - spot.x, rest.z - spot.z)
         return { pose: 'trot' as DogPose, t, wag: 0.6, wagT: t }
       }
       target = spot
@@ -483,7 +536,8 @@ export function DogInRoom({
           // she stays in her basket: sits up, turns towards the books (the case is on her left, +x)
           // and wags; the armchair she used to trot to is gone (Hanna, 30 Nov)
           frame = still ? { ...idle, wag: 1, wagT: t } : loggedFrame(k, t, idle.pose)
-          if (!still) facing = LOGGED_FACING
+          // by the oche the case is on her right (−x)
+          if (!still) facing = atOche ? -LOGGED_FACING : LOGGED_FACING
           break
         case 'cheer':
           frame = still ? { ...idle, wag: 1, wagT: t } : trip(out, k, a.big && k > 0.5 ? { pose: 'hind', t, wag: 1, wagT: t } : { pose: 'spin', t, wag: 1, wagT: t }, 0.12)
@@ -492,10 +546,10 @@ export function DogInRoom({
           frame = still ? { ...idle, wag: 1, wagT: t } : trip(out, k, { pose: 'stand', earsUp: 1, wag: 1, wagT: t, t, lookPitch: Math.abs(Math.sin(k * 12)) * 0.2 }, 0.15)
           break
         case 'arrive': {
-          const from = tmp.set(home.x - 0.7, 0, home.z + 0.1)
+          const from = tmp.set(rest.x - 0.7, 0, rest.z + 0.1)
           if (still) break
           if (k < 0.5) {
-            target = from.lerp(home, k / 0.5)
+            target = from.lerp(rest, k / 0.5)
             facing = Math.PI / 2
             frame = { pose: 'trot', t, wag: 0.8, wagT: t }
           } else frame = k < 0.75 ? { pose: 'stand', t, lookPitch: 0.5, wag: 0.8, wagT: t } : { pose: 'stand', to: 'lie', mix: (k - 0.75) * 4, wag: 0.8, wagT: t, t }
@@ -575,9 +629,9 @@ export function DogInRoom({
     if (still) {
       // reduce motion: she stays where she is; only the tail wags
       frame = { ...idle, wag: frame.wag, wagT: t }
-      g.position.copy(home)
-      g.rotation.y = 0.35
-      g.position.y = settleY(frame, 1)
+      g.position.copy(rest)
+      g.rotation.y = atOche ? OCHE_FACING : 0.35
+      g.position.y = settleY(frame, atOche ? 0 : 1)
     }
     frame.wagT ??= t
     if (forced.current) {

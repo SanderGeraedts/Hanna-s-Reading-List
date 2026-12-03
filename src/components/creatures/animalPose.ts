@@ -4,6 +4,8 @@ import { STAGE_SCALE } from './model'
 import type { CreatureStage } from './model'
 import { FOX_SIT_TILT } from './models/red-fox'
 import { CAPYBARA_SIT_TILT } from './models/capybara'
+import { RED_PANDA_SIT_TILT } from './models/red-panda'
+import { KOALA_SIT_TILT } from './models/koala'
 
 /**
  * Natural poses for the four-legged animals of T-0148 (Design §3.3, §4.3, §5; D-0114): a sit
@@ -147,6 +149,78 @@ export const ANIMAL_SPECS: Partial<Record<SpeciesId, AnimalSpec>> = {
     idle: {
       ear: { every: [7, 12], secs: 0.25, angle: 0.6 },
       slowBlink: { every: [5, 8], close: 0.5, hold: 0.3, open: 0.5 },
+    },
+  },
+  // Hanna, 29 November 2026: the red panda and the koala as real animals too, the same way
+  'red-panda': {
+    // an easy amble: body level, head forward, the ringed tail held out behind
+    walk: {
+      body: { lift: [0, 0.16, -0.06], r: [RED_PANDA_SIT_TILT, 0, 0] },
+      neck: -0.5,
+      neckAt: [0, 0.03, -0.06],
+      parts: {
+        'part:head': { carry: true, at: [0, 0.12, -0.02], r: [0.1, 0, 0] },
+        'part:armL': { carry: true, at: [0, 0, 0], r: [0, 0, 0] },
+        'part:armR': { carry: true, at: [0, 0, 0], r: [0, 0, 0] },
+        'part:legBL': { at: [0.12, -0.02, 0.02], r: [0.05, 0, 0] },
+        'part:legBR': { at: [-0.12, -0.02, 0.02], r: [0.05, 0, 0] },
+        'part:tail': { at: [0, 0.06, -0.08], r: [-0.1, Math.PI + 0.1, 0] },
+      },
+    },
+    // curled in a ball, head down on the paws, the bushy tail wrapped over its face
+    sleep: {
+      body: { lift: [0, -0.03, 0.02], r: [RED_PANDA_SIT_TILT, 0, 0.12] },
+      neck: -0.4,
+      parts: {
+        'part:head': { at: [0.08, -0.15, 0.15], r: [0.15, 1.2, 0] },
+        'part:armL': { at: [0.07, -0.03, 0.22], r: [-1.5, 0, 0] },
+        'part:armR': { at: [-0.07, -0.03, 0.22], r: [-1.5, 0, 0] },
+        'part:legBL': { at: [0.13, -0.08, 0.02], r: [-1.5, 0.2, 0] },
+        'part:legBR': { at: [-0.13, -0.08, 0.02], r: [-1.5, -0.2, 0] },
+        // the tail comes round outside the head and lies over the muzzle
+        'part:tail': { at: [0.27, 0.0, -0.13], r: [-0.12, 0.3, 0.1] },
+      },
+    },
+    gait: { kind: 'trot', hz: 2.1, swing: 0.42, bounce: 0.015, sway: 0.03, tailSway: 0.14 },
+    idle: {
+      tail: { every: [6, 10], secs: 1.4 },
+      ear: { every: [6, 10], secs: 0.3, angle: 0.5 },
+    },
+  },
+  koala: {
+    // a slow plod on all fours: body level, the big head up
+    walk: {
+      body: { lift: [0, 0.08, -0.04], r: [KOALA_SIT_TILT, 0, 0] },
+      neck: -0.5,
+      neckAt: [0, 0.03, -0.04],
+      parts: {
+        'part:head': { carry: true, at: [0, 0.06, -0.04], r: [0.05, 0, 0] },
+        // the long front legs reach forward a little, so it walks low and stocky, not on stilts
+        'part:armL': { carry: true, at: [0, 0, 0], r: [-0.3, 0, 0] },
+        'part:armR': { carry: true, at: [0, 0, 0], r: [-0.3, 0, 0] },
+        'part:legBL': { at: [0.15, -0.02, 0.0], r: [0.05, 0, 0] },
+        'part:legBR': { at: [-0.15, -0.02, 0.0], r: [0.05, 0, 0] },
+      },
+    },
+    // curled forward hugging its knees, the head resting on them
+    sleep: {
+      body: { lift: [0, -0.04, 0], r: [0.55, 0, 0] },
+      neck: -0.3,
+      // under the bowed chin, on the front of the chest
+      neckAt: [0, -0.1, 0.13],
+      parts: {
+        // its cheek on its knees, the head a little to one side
+        'part:head': { carry: true, at: [0, -0.17, 0.03], r: [0.7, 0, 0.25] },
+        'part:armL': { carry: true, at: [0, -0.03, 0], r: [-1.3, 0, -0.6] },
+        'part:armR': { carry: true, at: [0, -0.03, 0], r: [-1.3, 0, 0.6] },
+        'part:legBL': { at: [0.13, -0.08, 0.06], r: [-0.75, 0, 0.1] },
+        'part:legBR': { at: [-0.13, -0.08, 0.06], r: [-0.75, 0, -0.1] },
+      },
+    },
+    gait: { kind: 'plod', hz: 0.9, swing: 0.3, bounce: 0.008, sway: 0.05, tailSway: 0 },
+    idle: {
+      ear: { every: [7, 12], secs: 0.3, angle: 0.45 },
+      slowBlink: { every: [5, 9], close: 0.6, hold: 0.4, open: 0.6 },
     },
   },
 }

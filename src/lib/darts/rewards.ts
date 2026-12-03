@@ -48,6 +48,8 @@ export const FLIGHTS: readonly Flight[] = [
   { id: 'checkout', name: 'Checkout', colours: ['#c8b6e2', '#ffffff', '#b5e3d0'], pattern: 'checks', puzzles: 30 },
   // tournament winners (part 3 fills these in through `tournamentWins`)
   { id: 't-worlds', name: 'Worlds winner', colours: ['#f7e08a', '#c8b6e2', '#ffffff'], pattern: 'cup', tournament: 'worlds' },
+  // the Worlds final's big night (Hanna, 29 November 2026): a gold flight for the World Champion
+  { id: 'worlds-gold', name: 'Worlds gold', colours: ['#e9c46a', '#f7e08a', '#c9a227'], pattern: 'stars', tournament: 'worlds' },
   { id: 't-premier', name: 'Premier League winner', colours: ['#c8b6e2', '#f7e08a', '#ffffff'], pattern: 'cup', tournament: 'premier' },
   { id: 't-matchplay', name: 'Matchplay winner', colours: ['#b5e3d0', '#f7e08a', '#ffffff'], pattern: 'cup', tournament: 'matchplay' },
 ]
@@ -88,7 +90,7 @@ export function flightHint(f: Flight, r: DartsRecord): string {
     const more = f.puzzles - (r.puzzlesSolved ?? 0)
     return `${more} more checkout ${more === 1 ? 'puzzle' : 'puzzles'} solved`
   }
-  if (f.tournament) return `Win the ${f.name.replace(/ winner$/, '')}`
+  if (f.tournament) return `Win the ${f.name.replace(/ (winner|gold)$/, '')}`
   return ''
 }
 

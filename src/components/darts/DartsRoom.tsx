@@ -97,15 +97,29 @@ function boardTexture(board: Board, dart: string) {
   return t
 }
 
-/** The darts night's lit scoreboard (T-0152 Design §4): her score and her opponent's. */
+/**
+ * The room's lit scoreboard (T-0152 Design §4), every day after the kick-off (Hanna, 3 December):
+ * her score and her opponent's, with sets and legs; the oche mat and light only on a darts night.
+ */
 export interface DartsNightRoom {
   nick: string
   her: number
   worm: string
   theirs: number
+  /** sets won in the match: hers, then her opponent's */
+  sets?: [number, number]
+  /** legs won in the set: hers, then her opponent's */
+  legs?: [number, number]
+  /** a darts day from 18:00: the oche mat and the soft light too */
+  night?: boolean
   /** the genre of the night, in small letters along the top (Hanna, 29 November) */
   genre?: string
 }
+
+/** The scoreboard's columns on its 256 px canvas: sets and legs (middles), the score's right edge. */
+export const SCORE_COLUMNS = { sets: 156, legs: 180, score: 242 } as const
+/** Room for a name: from the left edge to just before the sets column. */
+export const NAME_ROOM = SCORE_COLUMNS.sets - 12 - 14
 
 /** The biggest font, 26 down to 18 px, at which the name fits `room` px (else 18, and it is cut). */
 export function scoreboardFont(name: string, room: number, width: (font: number, s: string) => number): number {
@@ -131,12 +145,21 @@ function scoreTexture(n: DartsNightRoom) {
   g.fillStyle = '#3a2346'
   g.fillRect(0, 0, 256, 128)
   g.fillStyle = '#c9b3f0'
-  const line = (name: string, score: number, y: number) => {
+  const C = SCORE_COLUMNS
+  const scored = !!(n.sets && n.legs)
+  const line = (name: string, score: number, y: number, sets?: number, legs?: number) => {
     g.font = 'bold 26px sans-serif'
     g.textAlign = 'right'
-    g.fillText(String(score), 242, y)
+    g.fillText(String(score), C.score, y)
     // the name never runs into the score (T-0152 review): smaller text first, then cut with "…"
-    const room = 242 - g.measureText(String(score)).width - 18 - 14
+    const room = scored ? NAME_ROOM : C.score - g.measureText(String(score)).width - 18 - 14
+    if (scored) {
+      // sets and legs, like the TV scoreboard (Hanna, 3 December)
+      g.font = 'bold 20px sans-serif'
+      g.textAlign = 'center'
+      g.fillText(String(sets ?? 0), C.sets, y)
+      g.fillText(String(legs ?? 0), C.legs, y)
+    }
     g.textAlign = 'left'
     g.font = `bold ${scoreboardFont(name, room, (f, s) => ((g.font = `bold ${f}px sans-serif`), g.measureText(s).width))}px sans-serif`
     g.fillText(fitName(name, room, (s) => g.measureText(s).width), 14, y)
@@ -144,29 +167,44 @@ function scoreTexture(n: DartsNightRoom) {
   if (n.genre) {
     g.font = 'bold 15px sans-serif'
     g.textAlign = 'left'
-    g.fillText(fitName(`Genre: ${n.genre} ×1.25`, 228, (s) => g.measureText(s).width), 14, 22)
+    g.fillText(fitName(`Genre: ${n.genre} ×1.25`, scored ? NAME_ROOM : 228, (s) => g.measureText(s).width), 14, 22)
   }
-  line(n.nick, n.her, n.genre ? 66 : 52)
-  line(n.worm, n.theirs, n.genre ? 112 : 102)
+  if (scored) {
+    // the column heads along the top: S(ets), L(egs)
+    g.font = 'bold 13px sans-serif'
+    g.textAlign = 'center'
+    g.fillText('S', C.sets, 22)
+    g.fillText('L', C.legs, 22)
+  }
+  const top = n.genre || scored
+  line(n.nick, n.her, top ? 66 : 52, n.sets?.[0], n.legs?.[0])
+  line(n.worm, n.theirs, top ? 112 : 102, n.sets?.[1], n.legs?.[1])
   t.colorSpace = THREE.SRGBColorSpace
   t.needsUpdate = true
   return t
 }
 
 function NightPieces({ night, x, scoreY, wallZ, lite }: { night: DartsNightRoom; x: number; scoreY: number; wallZ: number; lite: boolean }) {
-  const texture = useMemo(() => scoreTexture(night), [night.nick, night.her, night.worm, night.theirs, night.genre]) // eslint-disable-line react-hooks/exhaustive-deps
+  const score = `${night.sets?.join('-')}|${night.legs?.join('-')}`
+  const texture = useMemo(() => scoreTexture(night), [night.nick, night.her, night.worm, night.theirs, night.genre, score]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => texture.dispose(), [texture])
+  // the scoreboard every day; the oche mat and the light only on a darts night (Hanna, 3 December)
+  const lit = night.night !== false
   return (
     <group>
       {/* the oche mat with its throw line, on the floor before the board */}
-      <mesh position={[x, 0.003, wallZ + 0.85]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[0.46, 1.5]} />
-        <meshStandardMaterial color="#c9b3f0" roughness={0.95} />
-      </mesh>
-      <mesh position={[x, 0.005, wallZ + 1.5]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[0.46, 0.03]} />
-        <meshBasicMaterial color="#ffffff" />
-      </mesh>
+      {lit && (
+        <mesh position={[x, 0.003, wallZ + 0.85]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.46, 1.5]} />
+          <meshStandardMaterial color="#c9b3f0" roughness={0.95} />
+        </mesh>
+      )}
+      {lit && (
+        <mesh position={[x, 0.005, wallZ + 1.5]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.46, 0.03]} />
+          <meshBasicMaterial color="#ffffff" />
+        </mesh>
+      )}
       {/* the lit scoreboard straight under the board and its sign (Hanna, 29 November) */}
       <mesh position={[x, scoreY, wallZ + 0.012]}>
         <planeGeometry args={[0.34, SCORE_H]} />
@@ -220,6 +258,84 @@ function signTexture(text: string) {
   return t
 }
 
+/** The crowd's signs, drawn side by side on one banner texture (one draw for all of them). */
+function crowdTexture(signs: readonly string[]) {
+  const c = document.createElement('canvas')
+  c.width = 1024
+  c.height = 128
+  const g = c.getContext('2d')
+  const t = new THREE.CanvasTexture(c)
+  if (!g) return t
+  const colours = ['#f6c6d6', '#f7e08a', '#b5e3d0', '#bcdcf5', '#c8b6e2', '#ffd3b5']
+  const w = 1024 / signs.length
+  signs.forEach((text, i) => {
+    const x = i * w + 6
+    const y = i % 2 ? 22 : 8
+    g.fillStyle = colours[i % colours.length]
+    g.fillRect(x, y, w - 12, 96)
+    g.fillStyle = '#3a2346'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    let f = 34
+    do g.font = `bold ${f}px sans-serif`
+    while (g.measureText(text).width > w - 24 && (f -= 2) > 14)
+    g.fillText(text, x + (w - 12) / 2, y + 48)
+  })
+  t.colorSpace = THREE.SRGBColorSpace
+  t.needsUpdate = true
+  return t
+}
+
+const BULB_COLOURS = ['#f7e08a', '#f6c6d6', '#b5e3d0', '#bcdcf5', '#c8b6e2']
+
+/**
+ * The Worlds final's festive darts hall (Hanna, 29 November 2026): a string of party lights over
+ * the board, the crowd's signs on the wall beside it and two coloured stage lights. A handful of
+ * draws: the bulbs are one instanced mesh, the signs one banner; a phone gets no extra lights (D-0045).
+ */
+function FestivePieces({ signs, x, wallZ, lite }: { signs: readonly string[]; x: number; wallZ: number; lite: boolean }) {
+  const texture = useMemo(() => crowdTexture(signs), [signs.join('|')]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => texture.dispose(), [texture])
+  const BULBS = 15
+  const bulbs = useMemo(() => {
+    const m = new THREE.InstancedMesh(new THREE.SphereGeometry(0.014, 8, 6), new THREE.MeshBasicMaterial({ toneMapped: false }), BULBS)
+    const o = new THREE.Object3D()
+    const col = new THREE.Color()
+    for (let i = 0; i < BULBS; i++) {
+      const t = i / (BULBS - 1)
+      // a soft sag between two hooks
+      o.position.set(x - 0.55 + t * 1.1, BOARD_Y + 0.36 - Math.sin(t * Math.PI) * 0.07, wallZ + 0.03)
+      o.updateMatrix()
+      m.setMatrixAt(i, o.matrix)
+      m.setColorAt(i, col.set(BULB_COLOURS[i % BULB_COLOURS.length]))
+    }
+    return m
+  }, [x, wallZ])
+  useEffect(
+    () => () => {
+      bulbs.geometry.dispose()
+      ;(bulbs.material as THREE.Material).dispose()
+    },
+    [bulbs],
+  )
+  return (
+    <group>
+      <primitive object={bulbs} />
+      {/* the crowd's signs, on the wall above the cabinet */}
+      <mesh position={[x, BOARD_Y + 0.26, wallZ + 0.011]}>
+        <planeGeometry args={[0.9, 0.11]} />
+        <meshBasicMaterial map={texture} toneMapped={false} transparent />
+      </mesh>
+      {!lite && (
+        <>
+          <pointLight position={[x - 0.5, 1.7, wallZ + 0.6]} intensity={0.5} distance={2} color="#f6c6d6" />
+          <pointLight position={[x + 0.5, 1.7, wallZ + 0.6]} intensity={0.5} distance={2} color="#bcdcf5" />
+        </>
+      )}
+    </group>
+  )
+}
+
 function Sign({ text, x, y, wallZ }: { text: string; x: number; y: number; wallZ: number }) {
   const texture = useMemo(() => signTexture(text), [text])
   useEffect(() => () => texture.dispose(), [texture])
@@ -243,7 +359,10 @@ export function DartsRoom({
   night,
   fireplace = false,
   sign = null,
+  festive = null,
 }: {
+  /** the Worlds final night (worldsFinal.ts): the crowd's signs; null on any other day */
+  festive?: readonly string[] | null
   /** the sign under the board on a darts day: the tournament's name, or "Darts night" (dartsDaySign) */
   sign?: string | null
   /** the cosy room's fireplace is on (T-0144): it takes the spot right of the case */
@@ -286,6 +405,7 @@ export function DartsRoom({
     <group>
       {night && <NightPieces night={night} x={side + CABINET.x} scoreY={underBoard(scale).score} wallZ={wallZ} lite={lite} />}
       {sign && <Sign text={sign} x={side + CABINET.x} y={underBoard(scale).sign} wallZ={wallZ} />}
+      {festive && festive.length > 0 && <FestivePieces signs={festive} x={side + CABINET.x} wallZ={wallZ} lite={lite} />}
       <mesh
         position={[side + CABINET.x, BOARD_Y, wallZ + 0.012]}
         scale={scale}

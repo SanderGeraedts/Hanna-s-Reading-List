@@ -8,6 +8,8 @@ import { cornerPlaces } from '#/lib/garden/cornerView'
 import { yearLayout, pathFit } from '#/lib/garden/pathView'
 import { dayPlaces, walkStops } from '#/lib/garden/dayView'
 import type { GardenDay } from '#/lib/garden/gardenDay'
+import { visitPlaces } from '#/lib/garden/creatureVisits'
+import type { VisitDoing } from '#/lib/garden/creatureVisits'
 
 /**
  * The reading corner in the flat garden, her phone's view (Garden part 1, D-0051: both views draw
@@ -104,5 +106,47 @@ describe('today in the flat garden', () => {
     console.log(`the flat garden with 114 plants: ${quiet} SVG shapes on a quiet day, ${most} on the busiest`)
     expect(most - quiet).toBeLessThanOrEqual(30)
     expect(most).toBeLessThan(1200)
+  })
+})
+
+/** Her creatures visiting the flat garden (Hanna, 3 Dec 2026): sitting where what they do happens. */
+describe('her creatures in the flat garden', () => {
+  const DOG = ['#f6eee2', '#fbf7f0', '#8a5a4e']
+  const PALETTE = { body: '#df7a35', belly: '#f7efe4', accent: '#3a2a24', nose: '#2b2a2f', eye: '#111114' }
+  function drawVisits(books: Book[], doings: VisitDoing[]) {
+    const year = deriveGarden(books, [], { today: TODAY }).years[0]
+    const layout = yearLayout(year.beds, 1, !!year.path, true, false, true)
+    const places = cornerPlaces(layout, false)
+    const day: GardenDay = { surprise: 'rainbow', visitor: null, dog: 'butterflies', treasure: null }
+    const at = dayPlaces(day, places, walkStops(year.path, pathFit(year.beds, 1)), !year.corner!.bench)
+    const visits = doings.map((doing, i) => ({ petId: `p${i}`, name: `P${i}`, doing }))
+    const creatures = visitPlaces(visits, places, at, year.corner!.pond?.radius ?? 0).map((place) => ({ place, palette: PALETTE, stage: 'grown' as const }))
+    return render(<GardenFlat year={year} season="summer" path={year.path} corner={year.corner} dog={DOG} today={{ day, at }} creatures={creatures} />)
+  }
+  const books = () => [...series('Moon', '2026-05-01'), book({ finished: ['2026-03-01'] })]
+
+  it('draws each visitor once, saying what it does, beside one dog', () => {
+    const { container } = drawVisits(books(), ['splash', 'water'])
+    const shown = [...container.querySelectorAll('.garden-creature')].map((g) => g.getAttribute('data-doing'))
+    expect(shown).toEqual(['splash', 'water'])
+    expect(container.querySelectorAll('.garden-dog')).toHaveLength(1)
+  })
+
+  it('costs at most ten plain shapes a visitor, and no picture', () => {
+    const shelf = books()
+    const quiet = drawVisits(shelf, []).container.querySelectorAll('svg.garden-svg *').length
+    cleanup()
+    let most = 0
+    for (const pair of [
+      ['water', 'leaf'],
+      ['dog-chase', 'seed'],
+      ['splash', 'splash'],
+    ] as VisitDoing[][]) {
+      const { container } = drawVisits(shelf, pair)
+      expect(container.querySelector('.garden-creature image')).toBeNull()
+      most = Math.max(most, container.querySelectorAll('svg.garden-svg *').length)
+      cleanup()
+    }
+    expect(most - quiet).toBeLessThanOrEqual(20)
   })
 })

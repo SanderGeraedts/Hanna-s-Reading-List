@@ -17,6 +17,8 @@ import { checkoutFor } from './checkout'
  *   counted once the day is over (today never counts yet). It checks out the day it reaches 0.
  *   Both on the same day: the leg is hers.
  * - The next leg starts the next day; pages past 0 are not carried. 3 legs a set, 3 sets a match.
+ *   From SAME_DAY_FROM (Hanna, 3 December) the next leg and the next match start the same day, with
+ *   only the pages read after the win (see carryOver).
  * - After each match the factor moves 5 % (up when she won, down when she lost), within
  *   0.8–1.25; after a lost match her first leg starts at 451.
  */
@@ -32,6 +34,25 @@ export const REMATCH_START = 451
  * reading days, and a whitewash is a match won without losing a leg.
  */
 export const RULES_FROM = '2026-12-01'
+/**
+ * From this day (Hanna, 3 December 2026) the next leg, set and match start on the day the last one
+ * was won, not the next day; legs won before it keep their next-day start, so nothing changes.
+ */
+export const SAME_DAY_FROM = '2026-12-03'
+
+/**
+ * The pages that count for a leg starting on the day the last one was won (Hanna, 3 December:
+ * "pages read after the win"). Only day totals are kept, so: when she won, her pages that day past
+ * where she stood that morning (she had to read those first), and The Bookworm only the same share
+ * of its day; when The Bookworm won, it checked out at the end of its day, so only its pages past 0,
+ * and none of hers.
+ */
+export function carryOver(o: { winner: Side; pages: number; leftBefore: number; wormDay: number; wormLeft: number }): { her: number; worm: number } {
+  if (o.winner === 'worm') return { her: 0, worm: Math.min(o.wormDay, Math.max(0, -o.wormLeft)) }
+  const her = Math.max(0, Math.min(o.pages, o.pages - Math.max(0, o.leftBefore)))
+  return { her, worm: o.pages > 0 ? Math.round((o.wormDay * her) / o.pages) : 0 }
+}
+
 /** a leg won within this many reading days is a nine-darter (from RULES_FROM) */
 export const NINE_NEW = 3
 export const LEGS_PER_SET = 3
@@ -60,7 +81,7 @@ export interface Leg {
   leg: number
   /** 1–9 within its match */
   number: number
-  /** the first day of the leg; after a leg ends today, the next one starts tomorrow */
+  /** the first day of the leg; from SAME_DAY_FROM the day the last one was won, before it the day after */
   start: string
   /** the day it was won; left out while it is playing */
   end?: string
@@ -137,7 +158,7 @@ export interface Game {
   matches: Match[]
   /** every leg, oldest first */
   legs: Leg[]
-  /** the leg being played (may start tomorrow when one was won today) */
+  /** the leg being played (before SAME_DAY_FROM it could start tomorrow when one was won today) */
   current: Leg
   /** The Bookworm's factor now */
   factor: number
@@ -253,7 +274,8 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
     leg.herLeft -= pages
     // its pages for a day count once that day is over, so it never leads before she has had her
     // chance: both on 501 on kick-off day and every morning (D-0116 §4 note, UX review 29 Nov)
-    if (day < today) leg.wormLeft -= Math.round(usualCalendarDay(byDay, day) * factor)
+    const wormDay = day < today ? Math.round(usualCalendarDay(byDay, day) * factor) : 0
+    leg.wormLeft -= wormDay
     leg.average = leg.readingDays ? leg.pages / leg.readingDays : null
 
     // she checks out on a finish day at or below 0; a tie goes to her
@@ -286,7 +308,21 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
     leg.end = day
     set[winner]++
     events.push({ ...at, kind: winner === 'her' ? 'leg-her' : 'leg-worm' })
-    const next = addDays(day, 1)
+    // from SAME_DAY_FROM the next one starts today, with only the pages read after the win
+    const sameDay = day >= SAME_DAY_FROM
+    const next = sameDay ? day : addDays(day, 1)
+    const carry = carryOver({ winner, pages, leftBefore, wormDay, wormLeft: leg.wormLeft })
+    const startWith = (l: Leg) => {
+      if (!sameDay) return
+      l.days = 1
+      l.herLeft -= carry.her
+      l.wormLeft -= carry.worm
+      if (carry.her > 0) {
+        l.readingDays = 1
+        l.pages = carry.her
+        l.average = carry.her
+      }
+    }
     const lastDay = day < today && day >= SEASON_END_FROM && !!opts.seasonEnds?.has(day)
     if (set[winner] < LEGS_PER_SET) {
       if (lastDay) {
@@ -294,6 +330,7 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
         continue
       }
       leg = newLeg(match, set, next)
+      startWith(leg)
       continue
     }
     set.winner = winner
@@ -315,6 +352,7 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
       }
       set = newSet(match)
       leg = newLeg(match, set, next)
+      startWith(leg)
       continue
     }
     match.winner = winner
@@ -327,6 +365,7 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
     match = newMatch(next, winner === 'worm')
     set = newSet(match)
     leg = newLeg(match, set, next)
+    startWith(leg)
     // a match that ended on the season's last day: the next one simply starts the new season
   }
 

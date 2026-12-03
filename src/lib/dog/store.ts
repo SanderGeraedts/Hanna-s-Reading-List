@@ -4,9 +4,10 @@
  * T-0155), so part 2 changes no stored shape. The dog's name is her content: it lives only in
  * her saved extras, never in the repository.
  *
- * Its only run-time import is `about.ts` (no imports), so `extras.ts` can use it without a cycle.
+ * Its only run-time imports are `about.ts` and `outfits.ts` (no imports), so `extras.ts` can use it without a cycle.
  */
 import { cleanAbout } from './about'
+import { OUTFIT_LETTERS } from './outfits'
 import type { About } from './about'
 
 /** the toy letters of TOYS in walks.ts (kept here so this file imports nothing heavier) */
@@ -38,6 +39,8 @@ export interface Dog {
   a?: string
   /** About her (3 December 2026): favourite toy, treat, spot, habits, age and quirks (about.ts) */
   h?: About
+  /** her picked outfit (3 December 2026): one outfit letter (outfits.ts); left out = none */
+  o?: string
 }
 
 export const DOG_BUDGET = 600
@@ -105,6 +108,7 @@ export function cleanDog(raw: unknown): Dog | undefined {
   }
   const h = cleanAbout(r.h, TOY_LETTERS)
   if (h) out.h = h
+  if (typeof r.o === 'string' && r.o.length === 1 && OUTFIT_LETTERS.includes(r.o)) out.o = r.o
   // quirks go first when it doesn't fit (long emoji), one at a time
   while (out.h?.q && byteSize(out) > DOG_BUDGET) {
     out.h.q = out.h.q.slice(0, -1)
@@ -123,14 +127,14 @@ export function cleanDog(raw: unknown): Dog | undefined {
 /**
  * Two copies of her dog meeting (D-0120 §3): nothing that only grows ever goes down. `p` takes
  * the larger; `w` and `s` for the same route the larger; `f` and `y` the longer; `a` for the same
- * day the larger digit each (else the later day's). Name, colours, companion and About her come from `b`,
+ * day the larger digit each (else the later day's). Name, colours, companion, About her and the picked outfit come from `b`,
  * the newer copy (the one being saved).
  */
 export function mergeDog(a: Dog | undefined, b: Dog | undefined): Dog | undefined {
   if (!a) return cleanDog(b)
   if (!b) return cleanDog(a)
   const out: Dog = { ...a, ...b }
-  for (const k of ['n', 'c', 'm', 'r', 'b', 'h'] as const) if (b[k] === undefined) delete out[k]
+  for (const k of ['n', 'c', 'm', 'r', 'b', 'h', 'o'] as const) if (b[k] === undefined) delete out[k]
   const p = Math.max(a.p ?? 0, b.p ?? 0)
   if (p) out.p = p
   if (a.r && a.r === b.r) {

@@ -220,12 +220,12 @@ describe('the pile’s grey line: edge cases (tester, T-0036)', () => {
     expect(same(shelf)).toMatchObject({ books: 4, pages: 770, minutes: 0 })
   })
 
-  it('a sleep read on the pile counts like any other book, in both halves', () => {
+  it('a sleep read waits on the sleep shelf, not the pile (Hanna, 3 December 2026): it counts in neither half', () => {
     const shelf = [
       book('z1', { formats: ['storytel'], minutes: 480, sleepRead: true }),
       book('z2', { formats: ['paperback', 'storytel'], pages: 250, sleepSeries: 'cosy', sleepRead: true }),
     ]
-    expect(same(shelf)).toMatchObject({ books: 2, pages: 250, minutes: 480 + 500 })
+    expect(same(shelf)).toMatchObject({ books: 0, pages: 0, minutes: 0 })
   })
 
   it('a length of 0 counts as no length: the fill-in rule, as on the 🎧 line', () => {

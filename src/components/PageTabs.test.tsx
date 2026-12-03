@@ -1,47 +1,94 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { writeTabs } from '#/lib/pageTabs'
 
 const requestBookshop = vi.fn()
 vi.mock('./bookshop/BookshopCard', () => ({ requestBookshop: () => requestBookshop() }))
 
-const { PageTabs, openBookshop } = await import('./PageTabs')
+const { BottomBar, PageTabs, openBookshop } = await import('./PageTabs')
 
 afterEach(() => {
   cleanup()
   requestBookshop.mockClear()
+  localStorage.clear()
 })
 
-describe('the page tabs on a computer (T-0141, D-0109)', () => {
-  it('hold a Bookshop button after Darts (T-0153) that is never the current page, and Orchestra after it at the end (Hanna, 2 Dec)', () => {
-    render(<PageTabs view="garden" onView={() => {}} onBookshop={() => {}} />)
-    const tabs = within(screen.getByRole('navigation', { name: 'Pages' })).getAllByRole('button')
-    const names = tabs.map((t) => t.getAttribute('aria-label'))
-    expect(names.at(-1)).toBe('Orchestra')
-    expect(names.at(-2)).toBe('Bookshop')
-    // after the last page: Garden, then Darts since T-0150 (merged with T-0152)
-    expect(names.indexOf('Bookshop')).toBe(names.indexOf('Darts') + 1)
-    expect(names.indexOf('Darts')).toBe(names.indexOf('Garden') + 1)
-    expect(screen.getByRole('button', { name: 'Bookshop' }).getAttribute('aria-current')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Bookshop' }).textContent).toContain('🪙')
+const pages = () => within(screen.getByRole('navigation', { name: 'Pages' }))
+
+describe('her tabs on a computer (Hanna, 3 Dec 2026)', () => {
+  it('show the usual five and ⋯ More, which holds the rest, the Bookshop and then the Orchestra', () => {
+    render(<PageTabs view="shelf" onView={() => {}} onBookshop={() => {}} />)
+    const names = pages()
+      .getAllByRole('button')
+      .map((t) => t.getAttribute('aria-label'))
+    expect(names).toEqual(['Bookshelf', 'Dashboard', 'Calendar', 'Challenges', 'Darts', 'More pages'])
+    fireEvent.click(screen.getByRole('button', { name: 'More pages' }))
+    const more = within(screen.getByRole('menu', { name: 'More pages' }))
+      .getAllByRole('menuitem')
+      .map((b) => b.textContent?.trim())
+    expect(more).toEqual(['🗂️ Series', '📈 Stats', '🐾 Creatures', '🌱 Garden', '🪙 Bookshop', '🎻 Orchestra', '✏️ Pick my tabs'])
   })
 
-  it('clicking Bookshop does what More › Bookshop does: asks for the shop and goes to the dashboard', () => {
+  it('More › Bookshop asks for the shop and goes to the dashboard', () => {
     const onView = vi.fn()
-    // index.tsx hands openBookshop(showView) to both the tabs and the phone's More menu
     render(<PageTabs view="shelf" onView={onView} onBookshop={openBookshop(onView)} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Bookshop' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More pages' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Bookshop/ }))
     expect(requestBookshop).toHaveBeenCalledTimes(1)
     expect(onView).toHaveBeenCalledWith('dashboard')
-    expect(onView).toHaveBeenCalledTimes(1)
   })
 
-  it('the Orchestra tab is a page: it opens the orchestra view and shows as current there', () => {
+  it('a page under More opens from there, and More shows as current on it', () => {
     const onView = vi.fn()
     render(<PageTabs view="orchestra" onView={onView} onBookshop={() => {}} />)
-    const tab = screen.getByRole('button', { name: 'Orchestra' })
-    expect(tab.getAttribute('aria-current')).toBe('page')
-    expect(tab.textContent).toContain('🎻')
-    fireEvent.click(tab)
+    const more = screen.getByRole('button', { name: 'More pages' })
+    expect(more.className).toContain('active')
+    fireEvent.click(more)
+    const item = screen.getByRole('menuitem', { name: /Orchestra/ })
+    expect(item.getAttribute('aria-current')).toBe('page')
+    fireEvent.click(item)
     expect(onView).toHaveBeenCalledWith('orchestra')
+  })
+
+  it('Pick my tabs: making one a tab and moving it changes the tabs on the computer and the phone alike', () => {
+    render(
+      <>
+        <PageTabs view="shelf" onView={() => {}} onBookshop={() => {}} />
+        <BottomBar view="shelf" onView={() => {}} onBookshop={() => {}} />
+      </>,
+    )
+    const [top] = screen.getAllByRole('navigation', { name: 'Pages' })
+    fireEvent.click(within(top).getByRole('button', { name: 'More pages' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Pick my tabs/ }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Pick my tabs' }))
+    // five already: Garden can't be added until one goes under More
+    expect((sheet.getByRole('button', { name: 'Make Garden a tab' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(sheet.getByRole('button', { name: 'Put Calendar under More' }))
+    fireEvent.click(sheet.getByRole('button', { name: 'Make Garden a tab' }))
+    fireEvent.click(sheet.getByRole('button', { name: 'Move Garden earlier' }))
+    fireEvent.click(sheet.getByRole('button', { name: 'Done' }))
+    const [computer, phone] = screen.getAllByRole('navigation', { name: 'Pages' })
+    expect(
+      within(computer)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Bookshelf', 'Dashboard', 'Challenges', 'Garden', 'Darts', 'More pages'])
+    expect(
+      within(phone)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['📚Shelf', '📊Dashboard', '🏆Challenges', '🌱Garden', '🎯Darts', '⋯More'])
+  })
+
+  it('the Bookshop can be a tab: it opens the shop and is never the current page', () => {
+    act(() => {
+      writeTabs(['dashboard', 'bookshop'])
+    })
+    const onBookshop = vi.fn()
+    render(<PageTabs view="dashboard" onView={() => {}} onBookshop={onBookshop} />)
+    const shop = pages().getByRole('button', { name: 'Bookshop' })
+    expect(shop.getAttribute('aria-current')).toBeNull()
+    fireEvent.click(shop)
+    expect(onBookshop).toHaveBeenCalledTimes(1)
   })
 })

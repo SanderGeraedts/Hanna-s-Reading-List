@@ -11,7 +11,6 @@ import { AddBookDialog } from '#/components/AddBookDialog'
 import { BookPanel, openNextBookOn } from '#/components/BookPanel'
 import { useBookFromLink } from '#/components/useBookFromLink'
 import { CoverPicker } from '#/components/CoverPicker'
-import { askedPatch } from '#/lib/ratingAsk'
 import type { SeriesChoice } from '#/lib/sleepSeries'
 import { joinSeries, markSleepSeries, notInSeries, seriesQuestions, sleepSeriesKeys } from '#/lib/sleepSeries'
 import type { Face } from '#/components/BookPanel'
@@ -38,7 +37,7 @@ import { QuickUpdate } from '#/components/QuickUpdate'
 import { SparkleLayer, puffDust, sparkle } from '#/components/Sparkles'
 import { blowDustPatch, dustLevel, openedPatch } from '#/lib/dust'
 import { addToUpNext, isUpNext, nextInSeries } from '#/lib/upNext'
-import { addTokens, isSomeday, leaveUpNextPatch, toPilePatch, toSomedayPatch } from '#/lib/someday'
+import { addTokens, isSomeday, leaveUpNextPatch, sleepMoveUpPatch, sleepShelfIds, toPilePatch, toSomedayPatch } from '#/lib/someday'
 import type { AddResult } from '#/lib/upNext'
 import { UpNextSwap, saveOrder } from '#/components/UpNext'
 import { ConfettiLayer } from '#/components/Confetti'
@@ -67,7 +66,8 @@ import { PileTournament } from '#/components/PileTournament'
 import { RoomPanel, useRoom } from '#/components/RoomPanel'
 import { useWeather } from '#/components/useWeather'
 import { windowView } from '#/lib/weather'
-import { gardenMood } from '#/lib/garden/gardenSounds'
+import { ducksQuack, gardenMood } from '#/lib/garden/gardenSounds'
+import { seriesPond } from '#/lib/garden/corner'
 import { todaysWeather } from '#/lib/garden/gardenDay'
 import { isNight as gardenNight, seasonOf as gardenSeason } from '#/lib/garden/seasons'
 const ChallengesPage = lazy(() => import('#/components/ChallengesPage').then((m) => ({ default: m.ChallengesPage })))
@@ -86,7 +86,8 @@ import { canKeepApp, keepAppOnThisDevice } from '#/lib/offline'
 import { troubleFromSync, troubleSentence } from '#/lib/trouble'
 import { askText, keepWishEvent, keptWishes, wishToAsk } from '#/lib/wishFulfilled'
 import { useShelfPet } from '#/components/creatures/useShelfPet'
-import { AFTER_BOOKSHOP, PageTabs, VIEWS, openBookshop } from '#/components/PageTabs'
+import { BottomBar, PageTabs, openBookshop } from '#/components/PageTabs'
+import { useSwipePages } from '#/components/useSwipePages'
 import type { View } from '#/components/PageTabs'
 import { shelfLine } from '#/lib/shelfHeader'
 import { MissingDetails } from '#/components/MissingDetails'
@@ -96,6 +97,7 @@ import { isCategory, ownedDecor } from '#/lib/creatures/shop'
 import type { ShopCategory } from '#/lib/creatures/shop'
 import type { ChallengeSection } from '#/components/ChallengesPage'
 import { useStorytelSync } from '#/lib/useStorytelSync'
+import { lastAutoSync, markAutoSync, shouldAutoSync } from '#/lib/storytelAutoSync'
 import type { Tab } from '#/components/AddBookDialog'
 import { SearchBox } from '#/components/SearchBox'
 import { genreSuggestions } from '#/lib/genres'
@@ -122,6 +124,9 @@ import { setCheckoutSink, showCheckout } from '#/lib/darts/checkoutLive'
 import { season } from '#/lib/darts/season'
 import { dartsNightRoom } from '#/lib/darts/nights'
 import { dartsDayRoomOn, dartsDaySign } from '#/lib/darts/dartsDayRoom'
+import { CROWD_SIGNS, FINAL_SIGN, cheerSign, worldsFinal } from '#/lib/darts/worldsFinal'
+import { worldsPreview } from '#/lib/devPreview'
+import { DEFAULT_NICK } from '#/lib/darts/store'
 import { tournamentRunning, tournamentTrophies, tournamentWins } from '#/lib/darts/tournamentRewards'
 import { christmasRoom } from '#/lib/christmas'
 import type { CabinetTrophy } from '#/lib/darts/part2'
@@ -285,9 +290,15 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   // tournaments from her darts calendar (T-0152): winner flights, cabinet shapes, the look's automatic start
   const [dartsEntries] = useEntries()
   const dartsSeason = useMemo(
-    () => (dartsGame ? season(books, dartsState.darts, dartsState.today, [], dartsEntries, repairedDays) : null),
-    [dartsGame, books, dartsState.darts, dartsState.today, dartsEntries, repairedDays],
+    () => (dartsGame ? season(books, dartsState.darts, dartsState.today, [], dartsEntries, repairedDays, dartsState.dog) : null),
+    [dartsGame, books, dartsState.darts, dartsState.today, dartsEntries, repairedDays, dartsState.dog],
   )
+  // the Worlds final's big night: the crowd's signs in the room while she plays in the final
+  const worldsNight = useMemo(() => {
+    const worked = dartsSeason ? worldsFinal(dartsSeason.tournaments, dartsState.today) : null
+    const wf = import.meta.env.DEV ? worldsPreview(worked, dartsState.today) : worked
+    return wf?.bigNight ? [...CROWD_SIGNS.slice(0, 2), cheerSign(dartsState.darts.n || DEFAULT_NICK), ...CROWD_SIGNS.slice(2)] : null
+  }, [dartsSeason, dartsState.today, dartsState.darts.n])
   const dartsTournament = tournamentRunning(dartsState.darts, dartsState.today)
   const dartsMore = useMemo(() => {
     if (!dartsGame) {
@@ -307,7 +318,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       board,
     }
   }, [dartsGame, dartsState.byDay, dartsState.darts, dartsState.today, books, dartsSeason])
-  // a darts night from 18:00 (T-0152 Design §4): the oche mat and the lit scoreboard in the room
+  // the lit scoreboard in the room every day after the kick-off (Hanna, 3 December); the oche mat on a darts night from 18:00 (T-0152 Design §4)
   const dartsNight = useMemo(
     () => {
       const night = dartsNightRoom(dartsGame, dartsDaySet, dartsNow, { nick: nickOf(dartsState.darts), worm: opponentOf(dartsState.darts) })
@@ -325,7 +336,18 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const holidayToday = localDay()
   const holidayState = useMemo(() => ({ holiday: treatExtras.holiday, on: holidayOn(treatExtras.holiday, holidayToday) }), [treatExtras.holiday, holidayToday])
   // her dog (T-0154): with Dog as her companion she does the shelf pet's jobs and the pet steps back (D-0121 §6)
-  const dog = useDogState({ books, extras: treatExtras, saveExtras, signedIn: !!account?.id, ready: loaded, kept: keptDays })
+  // on her darts days she wears the darts bandana and sits by the oche; she spins for each match win (3 December 2026)
+  const dogDartsWins = useMemo(() => (dartsGame ? dartsGame.matches.filter((m) => m.winner === 'her').length : null), [dartsGame])
+  const dog = useDogState({
+    books,
+    extras: treatExtras,
+    saveExtras,
+    signedIn: !!account?.id,
+    ready: loaded,
+    kept: keptDays,
+    dartsDay: !!dartsState.darts.k && dartsDaySet.has(dartsState.today),
+    dartsWins: dogDartsWins,
+  })
   // Music practice (T-0156, D-0125): a tick changes only today's bit, on the extras as they are now
   const practiceDaySet = useMemo(() => practiceDays(treatExtras.practice), [treatExtras.practice])
   const updateExtrasRef = useRef(updateExtras)
@@ -436,6 +458,28 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     }
   }
   const busy = syncing || syncState.kind === 'busy'
+  // Storytel syncs by itself (Hanna, 3 Dec): on opening and when she comes back after 15+ minutes,
+  // exactly like pressing the sync button; a few seconds after opening, so the shelf has loaded first
+  const refreshRef = useRef(refreshAll)
+  refreshRef.current = refreshAll
+  const busyRef = useRef(busy)
+  busyRef.current = busy
+  useEffect(() => {
+    if (!storytel.login.saved) return
+    const tryNow = () => {
+      if (document.hidden) return
+      const now = Date.now()
+      if (!shouldAutoSync({ saved: true, busy: busyRef.current, last: lastAutoSync(), now, online: navigator.onLine !== false })) return
+      markAutoSync(now)
+      void refreshRef.current()
+    }
+    const first = setTimeout(tryNow, 4000)
+    document.addEventListener('visibilitychange', tryNow)
+    return () => {
+      clearTimeout(first)
+      document.removeEventListener('visibilitychange', tryNow)
+    }
+  }, [storytel.login.saved])
   const refreshLabel =
     (account
       ? storytel.login.saved
@@ -477,6 +521,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       if (b.status !== 'read' || was === undefined || was === 'read') continue
       const next = nextInSeries(books, b)
       if (!next) continue
+      // a sleep series: the next book moves up to the sleep shelf by itself, with a token, and
+      // stays off the pile and Up next (Hanna, 3 December 2026)
+      const sleep = sleepShelfIds(books)
+      if (sleep.has(next.id)) {
+        const up = sleepMoveUpPatch(next, sleep)
+        if (up) updateBook(next.id, up)
+        continue
+      }
       // the next book of the series on Someday moves to the pile by itself, with a token (D-0133)
       if (isSomeday(next)) updateBook(next.id, toPilePatch())
       if (isUpNext(next)) continue
@@ -824,6 +876,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     </select>
   )
 
+  // swiping on a phone between the Dashboard, the Shelf and Darts (Hanna, 3 Dec 2026), not while
+  // a book or a sheet is open; it goes through showView like a tab, so Back keeps working
+  useSwipePages(view, showView, !selected && adding === null && !wishing && !touring && !missingOpen && !walking)
+
   const shelfBar = <ShelfBar view={shelfView} options={filterChoices} onView={setShelfView} empty={shown.length === 0} />
   return (
     <CreaturesProvider value={creatures}>
@@ -989,8 +1045,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                   trophies: dartsMore.trophies,
                   night: dartsNight,
                   // a darts day: the darts corner takes the fireplace's place, a sign names the tournament (Hanna, 29 November)
-                  dayRoom: dartsDayRoomOn(dartsState.darts, dartsNow, christmasOn),
-                  sign: dartsDaySign(dartsState.darts, dartsNow),
+                  dayRoom: dartsDayRoomOn(dartsState.darts, dartsNow, christmasOn) || !!worldsNight,
+                  // the Worlds final with her in it (Hanna, 29 November 2026): a festive darts hall that night
+                  sign: worldsNight ? FINAL_SIGN : dartsDaySign(dartsState.darts, dartsNow),
+                  festive: worldsNight,
                 },
                 onBoard: openDartboard,
                 onTrophy: (t) => setDartsTrophy(t ? (dartsMore.trophies.find((x) => x.id === t.id) ?? null) : null),
@@ -1046,6 +1104,13 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             view === 'garden'
               ? gardenMood({ weather: todaysWeather(localDay(), townSky), night: gardenNight(new Date().getHours()), season: gardenSeason(localDay()) ?? 'winter' })
               : undefined
+          }
+          quack={
+            view === 'garden' &&
+            ducksQuack({
+              ducks: seriesPond(books, Number(localDay().slice(0, 4)), gardenSeason(localDay()) ?? 'winter', localDay())?.guests.ducks ?? 0,
+              night: gardenNight(new Date().getHours()),
+            })
           }
         />
         {roomOpen && !offShelf && (
@@ -1139,6 +1204,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             seasonal={room.seasonal}
             onOpenGarden={openGarden}
             onOpenDarts={openDarts}
+            onOpenOrchestra={() => showView('orchestra')}
             onOpenStats={openStats}
             onOpenMap={openMap}
             factMark={factMark}
@@ -1323,7 +1389,9 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           }}
           {...(selected.status === 'want' &&
             !selected.wish &&
-            timesRead(selected) === 0 && {
+            timesRead(selected) === 0 &&
+            // a sleep read waits on the sleep shelf: no pile or Someday move for it (3 December)
+            !sleepShelfIds(books).has(selected.id) && {
               someday: {
                 on: isSomeday(selected),
                 tokens: addTokens(books),
@@ -1344,8 +1412,9 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           // what she read today goes in the reading log (#76)
           onProgress={(progress) => updateBook(selected.id, (b) => progressPatch(b, progress))}
           onUpdate={(patch) => {
-            // rating it in the book panel takes it off "Waiting for you"
-            updateBook(selected.id, 'rating' in patch || 'spice' in patch ? { ...patch, ...askedPatch(selected) } : patch)
+            // what she fills in here is no longer asked on its finish card in Waiting for you;
+            // with stars, stickers and spice all filled in, the card goes (finishCard.ts)
+            updateBook(selected.id, patch)
             // move the book to its new place straight away when the change affects the arrangement
             if (arrangement && RESORT_ON[arrangement]?.some((k) => k in patch)) sortBy(arrangement)
           }}
@@ -1507,82 +1576,6 @@ function useHeaderHeight() {
     return () => ro.disconnect()
   }, [el])
   return [setEl, px] as const
-}
-
-/**
- * The phone's page bar (T-0121): the four pages she opens every day in reach of her thumb, and
- * More for the rest. On a computer the tabs at the top stay; this bar is only shown on a phone.
- */
-const BAR: readonly View[] = ['shelf', 'dashboard', 'calendar', 'challenges']
-const MORE: readonly View[] = ['series', 'stats', 'creatures', 'garden', 'darts', 'orchestra']
-
-function BottomBar({ view, onView, onBookshop }: { view: View; onView: (view: View) => void; onBookshop: () => void }) {
-  const [more, setMore] = useState(false)
-  const inMore = MORE.includes(view)
-  useEffect(() => {
-    if (!more) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMore(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [more])
-  const go = (to: View) => {
-    setMore(false)
-    onView(to)
-  }
-  return (
-    <>
-      {more && <div className="bottom-more-backdrop" onClick={() => setMore(false)} />}
-      <nav className="bottom-bar" aria-label="Pages">
-        {more && (
-          <div className="bottom-more" role="menu" aria-label="More pages">
-            {VIEWS.filter((v) => MORE.includes(v.view) && !AFTER_BOOKSHOP.includes(v.view)).map((v) => (
-              <button key={v.view} type="button" role="menuitem" aria-current={v.view === view ? 'page' : undefined} onClick={() => go(v.view)}>
-                <span aria-hidden>{v.icon}</span> {v.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setMore(false)
-                onBookshop()
-              }}
-            >
-              <span aria-hidden>🪙</span> Bookshop
-            </button>
-            {/* the Orchestra after the Bookshop, as on the computer's tabs (Hanna, 2 Dec 2026) */}
-            {VIEWS.filter((v) => AFTER_BOOKSHOP.includes(v.view)).map((v) => (
-              <button key={v.view} type="button" role="menuitem" aria-current={v.view === view ? 'page' : undefined} onClick={() => go(v.view)}>
-                <span aria-hidden>{v.icon}</span> {v.label}
-              </button>
-            ))}
-          </div>
-        )}
-        {BAR.map((id) => VIEWS.find((v) => v.view === id)!).map((v) => (
-          <button
-            key={v.view}
-            type="button"
-            className={v.view === view ? 'bottom-tab active' : 'bottom-tab'}
-            aria-current={v.view === view ? 'page' : undefined}
-            onClick={() => go(v.view)}
-          >
-            <span aria-hidden>{v.icon}</span>
-            <span className="bottom-tab-label">{v.view === 'shelf' ? 'Shelf' : v.label}</span>
-          </button>
-        ))}
-        <button
-          type="button"
-          className={inMore || more ? 'bottom-tab active' : 'bottom-tab'}
-          aria-expanded={more}
-          aria-haspopup="menu"
-          onClick={() => setMore((m) => !m)}
-        >
-          <span aria-hidden>⋯</span>
-          <span className="bottom-tab-label">More</span>
-        </button>
-      </nav>
-    </>
-  )
 }
 
 /** The ☰ menu: the shelf's tools on a phone (#88) and the reading reminder; the pages are tabs now. */

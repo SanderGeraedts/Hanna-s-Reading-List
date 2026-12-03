@@ -29,6 +29,9 @@ import type { GardenDay } from '#/lib/garden/gardenDay'
 import { dayPlaces, walkStops } from '#/lib/garden/dayView'
 import type { YearMusic } from '#/lib/garden/music'
 import { FAMILY_OF, GENRE_INSTRUMENT } from '#/lib/music/instruments'
+import { SPECIES } from '#/lib/creatures/species'
+import { VISIT_DOINGS } from '#/lib/garden/creatureVisits'
+import { VISITOR_TRIANGLES, buildVisitor } from './creatureModel'
 import type { Instrument } from '#/lib/music/instruments'
 
 const INSTRUMENTS_USED: Instrument[] = [...new Set(Object.values(GENRE_INSTRUMENT))]
@@ -552,5 +555,65 @@ describe('today in the fullest garden (Garden part 2)', () => {
       `the fullest garden, a full year of stones, the reading corner and the busiest day: ${worst.calls} draw calls / ${Math.round(worst.triangles)} triangles (with the orchestra, which left the garden: ${worstMusic.calls} / ${Math.round(worstMusic.triangles)})`,
     )
     expect(worst.calls).toBeLessThanOrEqual(CALLS)
+  })
+})
+
+/**
+ * Her creatures in the garden (Hanna, 3 Dec 2026): one or two visitors a day, each her creature's
+ * own den model made small, merged into one mesh and simplified, with its prop. On top of the
+ * fullest garden, a full year of stones, the fullest corner and the busiest day (with and without
+ * the orchestra, which left the garden), every species in its costliest form still fits.
+ */
+describe('her creatures visiting the fullest garden', () => {
+  const noted = fullYearPath()
+  for (const s of noted.stones) s.marks.push({ kind: 'note' })
+  const DOG = ['#f6eee2', '#fbf7f0', '#8a5a4e']
+  const year = gardenOf(100, '2026-10-15').years[0]
+  const fullest: YearCorner = {
+    tree: { books: 200, growth: treeGrowth(200), height: TREE_MAX_HEIGHT, look: 'golden', snow: false, lights: true, leaves: Array.from({ length: LEAF_CAP }, () => '#7a3b2e') },
+    pond: { series: 24, radius: POND_MAX, frozen: false, guests: { lilies: 5, frogs: 2, ducks: 3 } },
+    bench: null,
+  }
+  const musicians = Array.from({ length: 24 }, (_, i) => ({
+    id: `s${i}`,
+    series: `Series ${i}`,
+    day: addDays('2026-02-01', i * 5),
+    genre: null,
+    instrument: INSTRUMENTS_USED[i % INSTRUMENTS_USED.length],
+    family: FAMILY_OF[INSTRUMENTS_USED[i % INSTRUMENTS_USED.length]],
+  }))
+  const music: YearMusic = { bandstand: '2026-06-07', musicians, herSeat: true, practiceDays: 300, notes: 366 }
+
+  it(`draws every creature in one draw call and at most ${VISITOR_TRIANGLES} triangles, with any prop`, () => {
+    for (const s of SPECIES)
+      for (const stage of ['baby', 'young', 'grown'] as const)
+        for (const doing of VISIT_DOINGS) {
+          const c = drawCost(buildVisitor(s.id, stage, true, doing, 'autumn'), false)
+          expect(c.calls, `${s.id} ${stage} ${doing}`).toBe(1)
+          expect(c.triangles, `${s.id} ${stage} ${doing}`).toBeLessThanOrEqual(VISITOR_TRIANGLES)
+        }
+  })
+
+  it('keeps the fullest garden, the busiest day and two visitors within budget, with or without the orchestra', () => {
+    const busiest: GardenDay = { surprise: 'rainbow', visitor: 'deer', dog: 'greet', treasure: null }
+    let worst = { calls: 0, triangles: 0 }
+    for (const withMusic of [false, true])
+      for (const weather of ['rain', 'snow'] as const) {
+        const { root } = build(year.plants, year.beds, 'autumn', GARDEN_ITEMS.length, 6, 'low', weather)
+        const fit = pathFit(year.beds, sceneColumns(year.beds))
+        root.add(buildPath(fit, noted, 'autumn', false)!)
+        const layout = yearLayout(year.beds, sceneColumns(year.beds), true, true, withMusic, true)
+        if (withMusic) root.add(buildMusic(musicPlaces(layout, music))!)
+        const places = cornerPlaces(layout, withMusic)
+        root.add(buildCorner(fullest, places, 'autumn', false, DOG, { day: busiest, at: dayPlaces(busiest, places, walkStops(noted, fit), true) })!)
+        root.add(buildVisitor('red-panda', 'grown', true, 'water', 'autumn'))
+        root.add(buildVisitor('red-fox', 'grown', true, 'leaf', 'autumn'))
+        const cost = honestCost(root)
+        expect(cost.calls, `music ${withMusic} ${weather}`).toBeLessThanOrEqual(CALLS)
+        expect(cost.triangles, `music ${withMusic} ${weather}`).toBeLessThanOrEqual(TRIANGLES)
+        if (cost.triangles > worst.triangles) worst = cost
+      }
+    // eslint-disable-next-line no-console
+    console.log(`the fullest garden, the busiest day and two visiting creatures: ${worst.calls} draw calls / ${Math.round(worst.triangles)} triangles`)
   })
 })

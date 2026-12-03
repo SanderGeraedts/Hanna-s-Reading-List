@@ -1,6 +1,6 @@
 import type { Book } from './library'
 import { localDay } from './library'
-import { onThePile, pileFinishDays, pileJoins } from './someday'
+import { pileBooks, pileFinishDays, pileJoins } from './someday'
 
 /**
  * The pile monster (Hanna, 2 December 2026): a cute little monster in the pile block, made of her
@@ -73,7 +73,7 @@ export interface MonsterSeen {
 /** What it is now, worked out from her books. */
 export function monsterNow(books: readonly Book[], today = localDay()): MonsterSeen {
   return {
-    count: books.filter(onThePile).length,
+    count: pileBooks(books).length,
     finishes: pileFinishDays(books, today).length,
     joins: pileJoins(books, today).length,
   }
@@ -122,7 +122,7 @@ export const EMPTY_SPINES = ['#f7c6d9', '#c9e7d6', '#d9c8f0', '#fde2b8']
 
 /** The pastel spine colours its body is made of: her pile books, newest first, at most `max`. */
 export function monsterSpines(books: readonly Book[], max = 14): string[] {
-  const pile = books.filter(onThePile).sort((a, b) => b.addedAt - a.addedAt || a.id.localeCompare(b.id))
+  const pile = pileBooks(books).sort((a, b) => b.addedAt - a.addedAt || a.id.localeCompare(b.id))
   if (pile.length === 0) return EMPTY_SPINES
   return pile.slice(0, max).map((b) => pastel(b.color))
 }

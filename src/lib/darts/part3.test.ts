@@ -10,6 +10,8 @@ import { play501 } from './game'
 import { dartsFinishes, dartsPagesByDay } from './pages'
 import { season, yearInDarts } from './season'
 import type { TournamentResult } from './tournaments'
+import { encodeWindows } from './tournaments'
+import { addDaysIso } from './ical'
 
 /** Darts part 3 (T-0152): Order of Merit, ranking, darts days and nights, the calendar's merge, the year in darts. */
 
@@ -194,15 +196,47 @@ describe('the darts-night room (review fix 1)', () => {
     const d = setDartsDay({ k: '2026-12-01' }, '2026-12-17', true, '2026-12-01')
     const s = season(books, d, '2026-12-17')
     const names = { nick: 'Queen', worm: 'The Bookworm' }
-    expect(dartsNightRoom(s.game, s.days, new Date(2026, 11, 17, 17, 59), names)).toBeNull()
+    // every day now (Hanna, 3 December): the scoreboard is there before 18:00 too, without the night look
+    const day = dartsNightRoom(s.game, s.days, new Date(2026, 11, 17, 17, 59), names)!
+    expect(day).toMatchObject({ nick: 'Queen', worm: 'The Bookworm', night: false, sets: [0, 0], legs: [0, 0] })
     const night = dartsNightRoom(s.game, s.days, new Date(2026, 11, 17, 19, 30), names)!
-    expect(night).toMatchObject({ nick: 'Queen', worm: 'The Bookworm' })
+    expect(night).toMatchObject({ nick: 'Queen', worm: 'The Bookworm', night: true })
     expect(night.her).toBe(s.game!.current.herLeft)
-    expect(dartsNightRoom(s.game, s.days, new Date(2026, 11, 18, 19, 30), names)).toBeNull()
+    // not a darts day: still the scoreboard, never the night look
+    expect(dartsNightRoom(s.game, s.days, new Date(2026, 11, 18, 19, 30), names)).toMatchObject({ night: false })
     expect(dartsNightRoom(null, s.days, new Date(2026, 11, 17, 19, 30), names)).toBeNull()
-    // a leg won today, the next starting tomorrow: the board shows today's leg
-    const fake = { current: { start: '2026-12-18', herLeft: 501, wormLeft: 501 }, legs: [{ start: '2026-12-10', herLeft: -4, wormLeft: 120 }] }
-    expect(dartsNightRoom(fake, s.days, new Date(2026, 11, 17, 19, 30), names)).toEqual({ nick: 'Queen', her: 0, worm: 'The Bookworm', theirs: 120 })
+    // a leg won today, the next starting tomorrow (before SAME_DAY_FROM): the board shows today's leg
+    const fake = {
+      current: { match: 1, set: 2, start: '2026-12-18', herLeft: 501, wormLeft: 501 },
+      legs: [{ match: 1, set: 1, start: '2026-12-10', herLeft: -4, wormLeft: 120 }],
+      matches: [{ her: 1, worm: 0, sets: [{ her: 3, worm: 1 }, { her: 0, worm: 0 }] }],
+    }
+    expect(dartsNightRoom(fake, s.days, new Date(2026, 11, 17, 19, 30), names)).toEqual({
+      nick: 'Queen',
+      her: 0,
+      worm: 'The Bookworm',
+      theirs: 120,
+      sets: [1, 0],
+      legs: [3, 1],
+      night: true,
+    })
+    // before the kick-off: no leg has started, so no scoreboard
+    const early = { ...fake, current: { ...fake.current, start: '2027-01-01' }, legs: [] }
+    expect(dartsNightRoom(early, s.days, new Date(2026, 11, 17, 12), names)).toBeNull()
+  })
+
+  it('shows the current leg with its sets and legs once a leg is won (next leg the same day)', async () => {
+    const { dartsNightRoom } = await import('./nights')
+    const game = {
+      current: { match: 1, set: 1, start: '2026-12-20', herLeft: 380, wormLeft: 470 },
+      legs: [
+        { match: 1, set: 1, start: '2026-12-10', herLeft: -3, wormLeft: 90 },
+        { match: 1, set: 1, start: '2026-12-20', herLeft: 380, wormLeft: 470 },
+      ],
+      matches: [{ her: 0, worm: 0, sets: [{ her: 1, worm: 0 }] }],
+    }
+    const score = dartsNightRoom(game, new Set(), new Date(2026, 11, 20, 9), { nick: 'Queen', worm: 'The Bookworm' })!
+    expect(score).toMatchObject({ her: 380, theirs: 470, sets: [0, 0], legs: [1, 0], night: false })
   })
 })
 
@@ -250,5 +284,22 @@ describe('tester send-back', () => {
   it('reads the Worlds by its official names', async () => {
     const { tournamentIn } = await import('./tournaments')
     for (const n of ['PDC World Darts Championship', 'World Darts Championship final', 'PDC World Championship']) expect(tournamentIn(n)?.code).toBe('w')
+  })
+})
+
+describe('the year in darts: the World Cup with her dog (Hanna, 3 Dec)', () => {
+  it('adds a row for the World Cup she played in pairs with her dog, and none without a dog', () => {
+    const cup = { code: 'c', start: '2027-06-01', end: '2027-06-10' }
+    let d: Darts = { k: '2027-01-01', t: encodeWindows([cup]) }
+    for (let i = 1; i <= 10; i++) d = setDartsDay(d, `2027-06-${String(i).padStart(2, '0')}`, true, '2027-01-01')
+    const log: Record<string, number> = {}
+    for (let i = 0; i < 160; i++) log[addDaysIso('2027-01-01', i)] = 1 / 400
+    const books = [book('long', { pages: 400 * 160, status: 'reading', readingLog: log } as Partial<Book>)]
+    const withDog = yearInDarts(books, d, 2027, '2027-12-31', {}, { n: 'Pip', p: 250 })!
+    const row = withDog.rows.find(([k]) => k === 'World Cup with Pip')
+    expect(row).toBeDefined()
+    expect(row![1]).not.toBe('still playing')
+    const noDog = yearInDarts(books, d, 2027, '2027-12-31')!
+    expect(noDog.rows.some(([k]) => k.startsWith('World Cup'))).toBe(false)
   })
 })
