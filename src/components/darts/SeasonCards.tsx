@@ -10,11 +10,10 @@ import { RivalName } from './Rivals'
 
 /**
  * The match programme, the season review and the career on the Darts tab (Hanna, 29 November).
- * The checkout puzzle's record lives on this device only (`puzzleStats.ts`), so the puzzle rows
- * count what this device knows.
+ * The checkout puzzle's record is synced across her devices (`checkoutStore.ts`).
  */
 
-/** The checkout puzzle's record on this device, kept up to date. */
+/** The checkout puzzle's record, kept up to date. */
 export function usePuzzleLog(): PuzzleLog {
   const [log, setLog] = useState<PuzzleLog>({})
   useEffect(() => {

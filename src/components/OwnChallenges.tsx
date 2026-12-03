@@ -38,6 +38,7 @@ import type { Extras } from '#/lib/extras'
 import { addKeptDays, keptToSaveBack, mergeKeptDays } from '#/lib/keptDays'
 import { dogToSaveBack, mergeDog } from '#/lib/dog/store'
 import { cleanPending, practiceChange, practiceToSaveBack } from '#/lib/practice'
+import { checkoutToSaveBack, mergeCheckout } from '#/lib/darts/checkoutStore'
 import { mergeRepaired, repairedToSaveBack } from '#/lib/repair'
 import type { PendingPractice } from '#/lib/practice'
 import { loadChallenges, saveChallenges } from '#/server/shelf'
@@ -135,11 +136,13 @@ export function useOwnChallenges(accountId: string | null) {
           const tick = practiceToSaveBack(fromServer.practice, readPending(key))
           // repaired days are only ever added too (skip days): one repaired here goes back up
           const repairBack = repairedToSaveBack(fromServer.repaired, mergeRepaired(extrasOf(local).repaired, device.repaired))
+          // the checkout puzzle only grows too (3 Dec 2026): a day played here that the server lacks goes back up
+          const checkoutBack = checkoutToSaveBack(fromServer.checkout, mergeCheckout(extrasOf(local).checkout, device.checkout))
           writeLocal(key, remote)
           setList(remote)
           if (!tick) writePending(key, null)
-          if (back || dogBack || tick || repairBack) {
-            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }) }
+          if (back || dogBack || tick || repairBack || checkoutBack) {
+            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }) }
             if (tick) {
               if (tick.practice) x.practice = tick.practice
               else delete x.practice
@@ -217,6 +220,10 @@ export function useOwnChallenges(accountId: string | null) {
     const repaired = mergeRepaired(before.repaired, next.repaired)
     if (repaired) x.repaired = repaired
     else delete x.repaired
+    // the checkout puzzle's days and routes are only ever added (3 Dec 2026); the view of `next` wins
+    const checkout = mergeCheckout(before.checkout, next.checkout)
+    if (checkout) x.checkout = checkout
+    else delete x.checkout
     keepDevice(x)
     if (withoutExtras(base).length < MAX_CHALLENGES) store(listToSave(base, x, year(), MAX_CHALLENGES))
   }

@@ -1,32 +1,22 @@
 import { checkoutOfTheDay } from './checkout'
+import { checkoutNow } from './checkoutLive'
+import { logOf } from './checkoutStore'
+import type { DayMark, PuzzleLog } from './checkoutStore'
+
+export type { DayMark, PuzzleLog } from './checkoutStore'
 
 /**
  * The checkout puzzle's record (Hanna, 29 November): one mark per day she played the daily
- * puzzle. Kept on this device only (practice never counts). A missed day is simply gone: the
- * run restarts quietly, never a "you missed it".
+ * puzzle. Synced across her devices since 3 December 2026 (`checkoutStore.ts`, in the extras
+ * entry); practice never counts. A missed day is simply gone: the run restarts quietly, never a
+ * "you missed it".
  *
  * n = solved without a hint, h = solved with a hint, x = tried (or gave up) but not solved
  */
-export type DayMark = 'n' | 'h' | 'x'
-export type PuzzleLog = Record<string, DayMark>
 
-export const logKey = 'hannas-reading-list:checkout-log'
-
+/** The record as it is now in this page (the synced copy). */
 export function readLog(): PuzzleLog {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(logKey) ?? '{}')
-    return v && typeof v === 'object' && !Array.isArray(v) ? (v as PuzzleLog) : {}
-  } catch {
-    return {}
-  }
-}
-
-export function writeLog(log: PuzzleLog): void {
-  try {
-    localStorage.setItem(logKey, JSON.stringify(log))
-  } catch {
-    /* no storage: kept for now only */
-  }
+  return logOf(checkoutNow())
 }
 
 /** A day's mark with a new one: a solve is never undone, a no-hint solve never becomes "with a hint". */
@@ -163,7 +153,7 @@ export const PUZZLE_BADGES: readonly PuzzleBadge[] = [
   { id: 'king', name: 'Checkout king', hint: 'Solve 100 puzzles', earned: (s) => s.solved >= 100 },
 ]
 
-/** How many puzzles she has solved on this device (0 when there is no storage, or on the server). */
+/** How many puzzles she has solved (0 on the server). */
 export function solvedCount(): number {
   if (typeof window === 'undefined') return 0
   return Object.values(readLog()).filter(solvedMark).length

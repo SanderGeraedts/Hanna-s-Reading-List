@@ -15,6 +15,8 @@ import type { MoreGoals } from './moreGoalsStore'
 import { cleanAwards } from './awardsStore'
 import type { Awards } from './awardsStore'
 import type { Holiday } from './holidayStore'
+import { cleanCheckout } from './darts/checkoutStore'
+import type { CheckoutRecord } from './darts/checkoutStore'
 
 /**
  * The extras entry (D-0107): small settings that ride in her own challenges, so the server at
@@ -84,6 +86,8 @@ export interface Extras {
   goals?: MoreGoals
   /** her year awards: nominations and winners (Year awards, 2 Dec 2026), well under 3 kB */
   awards?: Awards
+  /** the checkout puzzle's record, synced across her devices (3 Dec 2026), under 1.2 kB */
+  checkout?: CheckoutRecord
 }
 
 /** at most 10 treats at a time (Hanna's cap, 29 November 2026; D-0120 §1, D-0125 §6): room for the dog and the practice tick */
@@ -117,13 +121,15 @@ export function extrasOf(list: readonly OwnChallenge[]): Extras {
     ...(e.holiday !== undefined && { holiday: e.holiday }),
     ...(e.goals !== undefined && { goals: e.goals }),
     ...(e.awards !== undefined && { awards: e.awards }),
+    ...(e.checkout !== undefined && { checkout: e.checkout }),
   }
 }
 
 export const extrasEmpty = (x: Extras) =>
   x.treatEvery === undefined && !x.treats?.length && !Object.keys(x.keptDays ?? {}).length && !Object.keys(x.darts ?? {}).length &&
   !Object.keys(x.dog ?? {}).length && !Object.keys(x.practice ?? {}).length && !Object.keys(x.repaired ?? {}).length &&
-  !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length && !Object.keys(x.awards ?? {}).length
+  !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length && !Object.keys(x.awards ?? {}).length &&
+  !Object.keys(x.checkout ?? {}).length
 
 /** The entry that carries the extras, with its filler fields (D-0107 §1). */
 export function extrasEntry(x: Extras, year: number): OwnChallenge {
@@ -144,6 +150,7 @@ export function extrasEntry(x: Extras, year: number): OwnChallenge {
     ...(x.holiday && Object.keys(x.holiday).length && { holiday: x.holiday }),
     ...(x.goals && Object.keys(x.goals).length && { goals: x.goals }),
     ...(x.awards && Object.keys(x.awards).length && { awards: x.awards }),
+    ...(x.checkout && Object.keys(x.checkout).length && { checkout: x.checkout }),
   }
 }
 
@@ -207,7 +214,7 @@ export function cleanTreat(raw: unknown): Treat | null {
  */
 export function cleanExtras(raw: Record<string, unknown>, year: number): Extras {
   const out: Extras = {}
-  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards } = raw
+  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout } = raw
   if (
     isInt(treatEvery, TREAT_EVERY_MIN, TREAT_EVERY_MAX) &&
     typeof treatsFrom === 'number' &&
@@ -241,6 +248,9 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
   // year awards: kept before the treats
   const awardsClean = cleanAwards(awards)
   if (awardsClean) out.awards = awardsClean
+  // the checkout puzzle's record (3 Dec 2026): under 1.2 kB, kept before the treats
+  const checkoutClean = cleanCheckout(checkout)
+  if (checkoutClean) out.checkout = checkoutClean
   if (Array.isArray(treats)) {
     const seen = new Set<string>()
     const list: Treat[] = []

@@ -66,22 +66,87 @@ export interface Musician {
   genre: string | null
   instrument: Instrument
   family: Family
+  /** for a standalones musician (Hanna, 3 Dec 2026): the five standalones that brought it, in finishing order */
+  standalones?: string[]
+}
+
+/** Every this many finished standalones bring one musician; the count carries over between years. */
+export const STANDALONES_PER_MUSICIAN = 5
+
+export interface StandaloneFinish {
+  book: Book
+  day: string
 }
 
 /**
+ * Finished standalones, oldest first (Hanna, 3 Dec 2026): books on her shelf with no series name
+ * at all (a one-book series counts as a series), every dated finish (rereads too), never a sleep
+ * read, never after today.
+ */
+export function standaloneFinishes(all: readonly Book[], today = localDay()): StandaloneFinish[] {
+  const books = shelfBooks(all as Book[])
+  const sleep = sleepReadIds(books)
+  const out: StandaloneFinish[] = []
+  for (const f of allFinishes(books.filter((b) => !b.series?.trim() && !sleep.has(b.id))))
+    if (f.day && isDay(f.day) && f.day <= today) out.push({ book: f.book, day: f.day })
+  return out.sort((a, b) => a.day.localeCompare(b.day) || a.book.title.localeCompare(b.book.title))
+}
+
+interface StandaloneGroup {
+  id: string
+  /** the day of the 5th standalone: the day the musician joins */
+  day: string
+  titles: string[]
+}
+
+/** The standalones musicians, all years: one per 5 finished standalones, dated by the 5th. */
+function standaloneGroups(all: readonly Book[], today: string): StandaloneGroup[] {
+  const f = standaloneFinishes(all, today)
+  const out: StandaloneGroup[] = []
+  for (let i = STANDALONES_PER_MUSICIAN; i <= f.length; i += STANDALONES_PER_MUSICIAN) {
+    const five = f.slice(i - STANDALONES_PER_MUSICIAN, i)
+    out.push({ id: `standalones-${i / STANDALONES_PER_MUSICIAN}`, day: five[five.length - 1].day, titles: five.map((x) => x.book.title) })
+  }
+  return out
+}
+
+/** Standalones still to finish before the next standalones musician joins (1 to 5). */
+export const standalonesToGo = (all: readonly Book[], today = localDay()) =>
+  STANDALONES_PER_MUSICIAN - (standaloneFinishes(all, today).length % STANDALONES_PER_MUSICIAN)
+
+/** The year's interludes for the concert programme: its finished standalones' titles, in finishing order. */
+export const interludes = (all: readonly Book[], year: number, today = localDay()) =>
+  standaloneFinishes(all, today)
+    .filter((f) => f.day.startsWith(`${year}-`))
+    .map((f) => f.book.title)
+
+/** The years in which a standalones musician joined. */
+export const standaloneYears = (all: readonly Book[], today = localDay()) => standaloneGroups(all, today).map((g) => Number(g.day.slice(0, 4)))
+
+/**
  * The year's orchestra (D-0127 §1): one musician per series finished in that year, by the lantern
- * rule (the same function, `seriesFinishes`), in finishing order.
+ * rule (the same function, `seriesFinishes`), and one per 5 finished standalones that joined in it
+ * (Hanna, 3 Dec 2026), in the order they joined.
  */
 export function orchestra(all: readonly Book[], year: number, today = localDay()): Musician[] {
   // a random, fixed instrument per series, as mixed as can be within the year (Hanna, 3 December 2026)
   const taken = new Set<SeriesInstrument>()
-  return seriesFinishes(all, today)
-    .filter((f) => f.day.startsWith(`${year}-`))
-    .map(({ row, day }) => {
-      const genre = seriesGenre(row.slots.flatMap((s) => (s.book ? [s.book] : [])))
-      const instrument = instrumentForSeries(row.key, taken)
+  const inYear = (day: string) => day.startsWith(`${year}-`)
+  const joins: Array<Omit<Musician, 'instrument' | 'family'>> = [
+    ...seriesFinishes(all, today)
+      .filter((f) => inYear(f.day))
+      .map(({ row, day }) => ({ id: row.key, series: row.name, day, genre: seriesGenre(row.slots.flatMap((s) => (s.book ? [s.book] : []))) })),
+    ...standaloneGroups(all, today)
+      .filter((g) => inYear(g.day))
+      .map((g) => ({ id: g.id, series: 'Standalones', day: g.day, genre: null, standalones: g.titles })),
+  ]
+  // a stable sort: series keep their own order, standalones come after series on the same day
+  return joins
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .map((j) => {
+      const instrument = instrumentForSeries(j.id, taken)
       taken.add(instrument)
-      return { id: row.key, series: row.name, day, genre, instrument, family: FAMILY_OF[instrument] }
+      return { ...j, instrument, family: FAMILY_OF[instrument] }
     })
 }
 
@@ -95,6 +160,8 @@ export interface YearMusic {
   practiceDays: number
   /** golden notes on the year's path */
   notes: number
+  /** the year's finished standalones, for the programme's Interludes (Hanna, 3 Dec 2026) */
+  interludes?: string[]
 }
 
 /** Everything musical in one year's garden. */
@@ -104,7 +171,7 @@ export function yearMusic(all: readonly Book[], year: number, practice: Readonly
   for (const d of practice) if (d.startsWith(`${year}-`) && d <= today) practiceDays++
   let notes = 0
   for (const d of combo) if (d.startsWith(`${year}-`)) notes++
-  return { bandstand: bandstandDay(combo, year), musicians, herSeat: musicians.length > 0, practiceDays, notes }
+  return { bandstand: bandstandDay(combo, year), musicians, herSeat: musicians.length > 0, practiceDays, notes, interludes: interludes(all, year, today) }
 }
 
 /** The garden has something musical to draw: a bandstand or a musician. */

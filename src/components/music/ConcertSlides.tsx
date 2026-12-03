@@ -1,5 +1,5 @@
 import type { YearMusic } from '#/lib/garden/music'
-import { concertFrom, concertName, programmeOrchestra, programmePieces, programmeShare } from '#/lib/music/concert'
+import { concertFrom, concertName, programmeInterludes, programmeOrchestra, programmePieces, programmeShare } from '#/lib/music/concert'
 import { concertStage, fitName, INSTRUMENT_BOX, orchestraWords } from '#/lib/music/concertStage'
 import { practiceDaysLine } from '#/lib/practice'
 import { ShareButton } from '../ShareButton'
@@ -112,12 +112,26 @@ export function ProgrammeSlide({ year, music }: { year: number; music: YearMusic
       <div className="programme-card">
         <p className="programme-title">Concert programme</p>
         <p className="programme-year">{year}</p>
-        <h3>Pieces</h3>
-        <ul className="programme-list">
-          {programmePieces(music.musicians).map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
+        {programmePieces(music.musicians).length > 0 && (
+          <>
+            <h3>Pieces</h3>
+            <ul className="programme-list">
+              {programmePieces(music.musicians).map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        {programmeInterludes(music).length > 0 && (
+          <>
+            <h3>Interludes</h3>
+            <ul className="programme-list">
+              {programmeInterludes(music).map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </>
+        )}
         <h3>Orchestra</h3>
         <ul className="programme-list">
           {programmeOrchestra(music.musicians).map((p) => (
