@@ -117,3 +117,57 @@ describe('the Orchestra tab', () => {
     expect(made).toBe(1)
   })
 })
+
+describe('the night stage (TODO LIST parts 16 and 17)', () => {
+  const nights = (count: number): Book => ({
+    id: 'sleepy',
+    title: 'Sleepy',
+    authors: [],
+    color: '#333',
+    addedAt: 99,
+    status: 'reading',
+    sleepRead: true,
+    readingLog: Object.fromEntries(Array.from({ length: count }, (_, i) => [new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), 0.1])),
+  })
+  const showNight = (count: number, hour: number) =>
+    render(
+      <PracticeContext.Provider value={practice([])}>
+        <OrchestraPage books={[...books, nights(count)]} today={TODAY} hour={hour} soundVolume={0.3} />
+      </PracticeContext.Provider>,
+    )
+
+  it('is not there without a sleep-read night', () => {
+    show()
+    expect(document.querySelector('.night-stage')).toBeNull()
+  })
+
+  it('stands beside the stage with one instrument per 30 nights, apart from the orchestra, glowing after 22:00', () => {
+    const { container } = showNight(65, 23)
+    expect(container.querySelectorAll('.night-stage [data-night-instrument]')).toHaveLength(2)
+    expect(container.querySelector('.night-stage-scene.late')).not.toBeNull()
+    expect(screen.getByText(/2 night instruments from 65 sleep-read nights in 2026/)).toBeTruthy()
+    // the orchestra is still the same two musicians
+    expect(screen.getByText('You and 2 musicians')).toBeTruthy()
+    cleanup()
+    const day = showNight(65, 14)
+    expect(day.container.querySelector('.night-stage-scene.late')).toBeNull()
+  })
+
+  it("waits for its first instrument, with no play button, and ▶ plays Brahms' lullaby once, then stops", () => {
+    showNight(10, 12)
+    expect(screen.getByText(/waits for its first instrument: 20 more nights/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: "▶ Brahms' lullaby" })).toBeNull()
+    cleanup()
+    vi.useFakeTimers()
+    showNight(30, 12)
+    expect(made).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: "▶ Brahms' lullaby" }))
+    expect(made).toBe(1)
+    expect(screen.getByRole('button', { name: '■ Stop' }).getAttribute('aria-pressed')).toBe('true')
+    act(() => {
+      vi.advanceTimersByTime(40_000)
+    })
+    expect(screen.getByRole('button', { name: "▶ Brahms' lullaby" })).toBeTruthy()
+    expect(made).toBe(1)
+  })
+})

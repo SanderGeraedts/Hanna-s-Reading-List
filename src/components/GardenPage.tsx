@@ -43,6 +43,10 @@ import { PlantPeek } from './garden/PlantPeek'
 import { GardenShareButton } from './garden/GardenShare'
 import { flatPlace, flatPoint, sceneAspect, sceneColumns, scenePlace, scenePoint } from './garden/gardenView'
 import { useGarden } from './garden/useGarden'
+import { useSheep } from './garden/useSheep'
+import { SheepCard } from './garden/SheepCard'
+import { SheepHillFlat } from './garden/SheepFlat'
+import { hillPlace } from './garden/sheepModel'
 import { useSeen } from './garden/useSeen'
 
 /**
@@ -199,6 +203,9 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
     return { line: visitLine(list, garden.season, night), three, flat: flatOnes }
   }, [today, corner, pets, garden.today, garden.season, night, kindnessKey, layout])
   const creaturesLine = visiting?.line ?? ''
+  // counting sheep (TODO LIST part 11): the year's flock on its hill, never in a closer look at one bed
+  const sheep = useSheep(books, shown ?? Number(garden.today.slice(0, 4)), garden.today)
+  const hill = !inBed && sheep.flock.sheep.length > 0 ? sheep : null
   const peeked = drawn?.plants.find((p) => p.id === peekId) ?? null
   const hits = useMemo(() => findPlants(garden, query), [garden, query])
   const stage = useRef<HTMLDivElement>(null)
@@ -327,8 +334,23 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
                       dog={dog}
                       today={today}
                       creatures={visiting?.three}
+                      sheep={hill && { kinds: hill.kinds, jumper: hill.jumper }}
                     />
                   </SceneBoundary>
+                )}
+                {hill && flat && (
+                  <div className="garden-sheep-hill" style={{ width: `${(2.2 / layout.width) * 100}%` }}>
+                    <SheepHillFlat kinds={hill.kinds} jumper={hill.jumper} more={hill.more} reduce={reduce} />
+                  </div>
+                )}
+                {hill && !flat && hill.more > 0 && (
+                  <span
+                    className="garden-sheep-more-badge"
+                    aria-hidden="true"
+                    style={(({ left, top }) => ({ left: `${left}%`, top: `${top}%` }))(scenePoint(layout, { x: hillPlace(layout.width).x + hillPlace(layout.width).r * 0.75, z: -1.1 }))}
+                  >
+                    +{hill.more}
+                  </span>
                 )}
                 <SpotLayer
                   year={drawn}
@@ -358,7 +380,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
                 )}
               </div>
               <p className="visually-hidden">
-                {[gardenSentence(drawn, garden.season, garden.weather, garden.scenery), pathSentence(path), cornerSentence(corner, !!dog), todayLine, creaturesLine].filter(Boolean).join(' ')}
+                {[gardenSentence(drawn, garden.season, garden.weather, garden.scenery), pathSentence(path), cornerSentence(corner, !!dog), todayLine, creaturesLine, hill?.line ?? ''].filter(Boolean).join(' ')}
               </p>
               <div className="garden-tools">
                 <p className="garden-counts">{countLine(drawn)}</p>
@@ -367,6 +389,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
               {/* today's surprise, visitor or what her dog is up to: one quiet line (Garden part 2) */}
               {todayLine && <p className="small-text garden-arrived garden-today-line">{todayLine}</p>}
               {creaturesLine && <p className="small-text garden-arrived garden-creatures-line">{creaturesLine}</p>}
+              {hill?.line && <p className="small-text garden-arrived garden-sheep-line">{hill.line}</p>}
               {/* a piece of scenery that has arrived says so here, once, quietly: no pop-up (D-0013) */}
               {arrived && <p className="small-text garden-arrived">{arrived}</p>}
               <p className="small-text garden-coming">{nextSceneryLine(garden)}</p>
@@ -374,6 +397,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
           )}
         </section>
         <GardenAlbum books={books} garden={garden} year={current.year} />
+        {sheep.flock.sheep.length > 0 && <SheepCard flock={sheep.flock} />}
         <Look
           season={garden.season}
           weather={garden.weather}

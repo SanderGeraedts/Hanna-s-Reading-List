@@ -29,6 +29,8 @@ import type { VisitPlace } from '#/lib/garden/creatureVisits'
 import type { Stage } from '#/lib/creatures/creature'
 import type { SpeciesId } from '#/lib/creatures/species'
 import { buildVisitor } from './creatureModel'
+import { SheepHill } from './SheepHill'
+import type { SheepHillProps } from './SheepHill'
 
 /** One of her creatures out in the garden today: where and what (`creatureVisits.ts`), and which model. */
 export interface GardenVisitor {
@@ -77,6 +79,8 @@ export interface GardenSceneProps {
   today?: Today | null
   /** her creatures visiting today (Hanna, 3 Dec 2026); left out: none */
   creatures?: readonly GardenVisitor[] | null
+  /** counting sheep: the flock on its hill beyond the back hedge (TODO LIST part 11); left out: none */
+  sheep?: SheepHillProps | null
 }
 
 /**
@@ -91,7 +95,7 @@ export const GARDEN_GL = {
   preserveDrawingBuffer: true,
 } as const
 
-export function GardenScene({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising, corner, dog, today, creatures }: GardenSceneProps) {
+export function GardenScene({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising, corner, dog, today, creatures, sheep }: GardenSceneProps) {
   const columns = sceneColumns(year.beds)
   const lawn = hasMusic(music ?? undefined)
   const layout = useMemo(() => yearLayout(year.beds, columns, !!path?.stones.length, true, lawn, !!corner), [year.beds, columns, path, lawn, corner])
@@ -130,6 +134,7 @@ export function GardenScene({ year, season, night, reduce, paused, weather, scen
         </>
       )}
       <Garden year={year} season={season} night={night} reduce={reduce} paused={paused} weather={weather} scenery={scenery} path={path} music={music} concert={concert} rising={rising} corner={corner} dog={dog} today={today} creatures={creatures} />
+      {sheep && <SheepHill width={layout.width} kinds={sheep.kinds} jumper={sheep.jumper} reduce={reduce} paused={paused} />}
     </Canvas>
   )
 }

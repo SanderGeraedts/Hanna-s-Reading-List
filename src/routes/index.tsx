@@ -1334,7 +1334,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         {view === 'orchestra' && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
-              <OrchestraPage books={books} />
+              <OrchestraPage books={books} soundVolume={room.soundVolume} />
             </PageWhileLoading>
           </ClientOnly>
         )}
