@@ -92,6 +92,11 @@ export interface Book {
    * for, so the mark only counts while the book is still in that series
    */
   sleepSeries?: string
+  /**
+   * answered "Make this a sleep read?" (asked once after a third finish, Hanna, 3 December 2026),
+   * so it isn't asked again; for a series every book of it carries the mark
+   */
+  sleepAsked?: boolean
   /** answered "Is this part of …?" (or joined a series), so it isn't asked again */
   seriesAsked?: boolean
   /** the finish day (yyyy-mm-dd) the rating pop-up last asked about, so no finish is asked twice */

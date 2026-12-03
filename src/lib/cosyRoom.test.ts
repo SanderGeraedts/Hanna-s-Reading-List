@@ -52,12 +52,12 @@ describe('mug', () => {
     expect(currentBook(books)?.id).toBe('new')
   })
 
-  it('a sleep read only when nothing else is open', () => {
+  it('never a sleep read, not even when nothing else is open (Hanna, 3 December 2026)', () => {
     const sleep = new Set(['sleepy'])
     const awake = book('awake', { status: 'reading', started: ['2026-10-01'] })
     const sleepy = book('sleepy', { status: 'reading', started: ['2026-11-25'], sleepRead: true })
     expect(currentBook([awake, sleepy], sleep)?.id).toBe('awake')
-    expect(currentBook([sleepy], sleep)?.id).toBe('sleepy')
+    expect(currentBook([sleepy], sleep)).toBeUndefined()
   })
 
   it('no current book → the fallback spot', () => {

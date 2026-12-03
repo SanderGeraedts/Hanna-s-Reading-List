@@ -7,6 +7,9 @@ import { audioMinutes, bookKinds, pileHeights } from './pileHeight'
 import type { DayEntry } from './readingLog'
 import { dayEntries } from './readingLog'
 import { readingDays } from './keptDays'
+import type { Holiday } from './holidayStore'
+import { holidayCovers } from './holidayStore'
+import { sleepReadIds } from './sleepSeries'
 import { seriesGroups } from './series'
 import type { Finish, Period } from './stats'
 import { allFinishes, periodStats } from './stats'
@@ -327,10 +330,14 @@ const dayNumber = (day: string) =>
  * The daily reading streak (#75). A reading day is a day the progress of a
  * book moved: by hand, typed into the calendar, or by a Storytel sync. Those
  * are the days in the reading log (#76).
+ *
+ * Sleep reads (Hanna, 3 December 2026, (24)): from SLEEP_STREAK_FROM a day with only a sleep read
+ * keeps the streak only while holiday mode is on that day (`holiday`); days before it count as
+ * they always did, so no streak she already has breaks.
  */
-export function readingStreak(books: Book[], now = new Date(), kept?: ReadonlySet<string>): Streak {
+export function readingStreak(books: Book[], now = new Date(), kept?: ReadonlySet<string>, holiday?: Holiday): Streak {
   // her kept days count too (T-0143, D-0110)
-  const days = new Set([...readingDays(books, kept)].map(dayNumber))
+  const days = new Set([...streakReadingDays(books, kept, holiday)].map(dayNumber))
   const todayN = dayNumber(ymd(now))
   const today = days.has(todayN)
   let current = 0
@@ -344,6 +351,28 @@ export function readingStreak(books: Book[], now = new Date(), kept?: ReadonlySe
     prev = n
   }
   return { current, best, today }
+}
+
+/** From this day a sleep-read-only day keeps the streak only on holiday (Hanna, 3 December 2026). */
+export const SLEEP_STREAK_FROM = '2026-12-04'
+
+/**
+ * The days that count for the streak: every reading day of a book that isn't a sleep read, every
+ * kept day, and a sleep read's day when it is before SLEEP_STREAK_FROM or holiday mode was on.
+ */
+export function streakReadingDays(books: readonly Book[], kept?: ReadonlySet<string>, holiday?: Holiday): Set<string> {
+  if (!books.some((b) => b.sleepRead || b.sleepSeries)) return readingDays(books, kept)
+  const sleep = sleepReadIds(books as Book[])
+  const days = readingDays(
+    books.filter((b) => !sleep.has(b.id)),
+    kept,
+  )
+  for (const b of books) {
+    if (!sleep.has(b.id)) continue
+    for (const [day, amount] of Object.entries(b.readingLog ?? {}))
+      if (amount > 0 && (day < SLEEP_STREAK_FROM || holidayCovers(holiday, day))) days.add(day)
+  }
+  return days
 }
 
 // ---- on this day ---------------------------------------------------------------------

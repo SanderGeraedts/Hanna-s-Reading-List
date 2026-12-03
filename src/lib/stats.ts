@@ -1,6 +1,7 @@
 import type { Book } from './library'
 import { timesRead } from './library'
 import { listenOnly } from './listening'
+import { sleepReadIds } from './sleepSeries'
 
 /**
  * Counting for the dashboard (#59): how many books Hanna read in a year, a
@@ -59,6 +60,24 @@ export function periodStats(books: Book[], p: Period): PeriodStats {
     else pages += f.book.pages ?? 0
   }
   return { books: list.length, reads: finishes.length, pages, minutes, list }
+}
+
+/**
+ * The number for the yearly book goal (Hanna, 3 December 2026, sleep reads (13)): the different
+ * books finished that year, where a sleep read counts as half a book. Only the goal counts this
+ * way ("42½ of 60 books"); every other count keeps `periodStats`.
+ */
+export function goalBooks(books: Book[], year: number, sleep: ReadonlySet<string> = sleepReadIds(books)): number {
+  let n = 0
+  for (const b of periodStats(books, { kind: 'year', year }).list) n += sleep.has(b.id) ? 0.5 : 1
+  return n
+}
+
+/** A number of books with its half: 42.5 → "42½", 0.5 → "½", 42 → "42". */
+export function halfText(n: number): string {
+  if (Number.isInteger(n) || !Number.isInteger(n * 2)) return String(Math.round(n))
+  const whole = Math.floor(n)
+  return whole === 0 ? '½' : `${whole}½`
 }
 
 /** Years with a noted finish, newest first, always including this year. */

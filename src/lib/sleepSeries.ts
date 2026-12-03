@@ -70,6 +70,61 @@ export function markSleepSeries(books: Book[], key: string, on: boolean, groups:
   return out
 }
 
+/**
+ * The books she is reading by day (Hanna, 3 December 2026, (26)): a sleep read she is on is never
+ * her current book, never in Reading today or the morning plan; it shows only on the Sleep shelf.
+ */
+export function awakeReading(books: readonly Book[], sleep: ReadonlySet<string> = sleepReadIds(books as Book[])): Book[] {
+  return books.filter((b) => b.status === 'reading' && !b.wish && !sleep.has(b.id))
+}
+
+// ---- "Make this a sleep read?" (Hanna, 3 December 2026, (28)) -----------------------------
+
+/** A book finished this many times is offered as a sleep read. */
+export const SLEEP_ASK_TIMES = 3
+
+export interface SleepAsk {
+  /** the book finished 3 times (the first of its series, for a series) */
+  book: Book
+  /** for a series book: the whole series is asked about */
+  series?: { key: string; name: string }
+  /** the books the answer goes on: the book, or every book of its series */
+  ids: string[]
+}
+
+/**
+ * The books to ask "Make this a sleep read?" about in Waiting for you: each book (not a sleep
+ * read, not a wish) she has finished 3 times, asked once. A series book asks about its whole
+ * series, once for the series. An answer is kept on the books as `sleepAsked`.
+ */
+export function sleepAsks(books: Book[], groups: Groups = seriesGroups(books)): SleepAsk[] {
+  const sleep = sleepReadIds(books)
+  const out: SleepAsk[] = []
+  const seen = new Set<string>()
+  for (const b of books) {
+    if (b.wish || b.sleepAsked || sleep.has(b.id) || timesRead(b) < SLEEP_ASK_TIMES) continue
+    const g = groups.get(b.id)
+    if (g?.key) {
+      if (seen.has(g.key)) continue
+      seen.add(g.key)
+      const members = books.filter((x) => !x.wish && groups.get(x.id)?.key === g.key)
+      if (members.some((x) => x.sleepAsked)) continue
+      out.push({ book: b, series: { key: g.key, name: g.name }, ids: members.map((x) => x.id) })
+    } else out.push({ book: b, ids: [b.id] })
+  }
+  return out
+}
+
+/** Her answer as patches (book id → patch): Yes marks it (or its series) a sleep read; both are remembered. */
+export function answerSleepAsk(books: Book[], ask: SleepAsk, yes: boolean): Map<string, Partial<Book>> {
+  const out = new Map<string, Partial<Book>>()
+  for (const id of ask.ids) out.set(id, { sleepAsked: true })
+  if (!yes) return out
+  if (ask.series) for (const [id, patch] of markSleepSeries(books, ask.series.key, true)) out.set(id, { ...out.get(id), ...patch })
+  else out.set(ask.book.id, { sleepAsked: true, sleepRead: true })
+  return out
+}
+
 // ---- "Is this part of …?" ---------------------------------------------------------------
 
 /** An author name made comparable: no capitals, dots, spaces or hyphens ("J.R.R." = "J. R. R."). */

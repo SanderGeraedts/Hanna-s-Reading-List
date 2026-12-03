@@ -1,6 +1,7 @@
 import type { Book } from './library'
 import { RATING_ASK_FROM, lastFinish, pendingRatings } from './ratingAsk'
 import { reactionsOf } from './reactions'
+import { sleepReadIds } from './sleepSeries'
 
 /**
  * One finish card (Hanna, 3 December 2026, TODO (3)): after she finishes a book, Waiting for you
@@ -18,26 +19,30 @@ export interface FinishParts {
   spice: boolean
 }
 
-export const missingParts = (b: Book): FinishParts => ({
+/**
+ * What the card asks. A sleep read's card (`sleep`) asks only for stars, never stickers or spice
+ * (Hanna, 3 December 2026, (25)).
+ */
+export const missingParts = (b: Book, sleep = false): FinishParts => ({
   stars: !b.rating,
-  stickers: reactionsOf(b).length === 0,
+  stickers: !sleep && reactionsOf(b).length === 0,
   // 0 is No spice, said on purpose
-  spice: b.spice === undefined,
+  spice: !sleep && b.spice === undefined,
 })
 
 export const anyMissing = (p: FinishParts) => p.stars || p.stickers || p.spice
 
-/** The latest finish has been answered: Save or Skip on the card, or all three filled in anywhere. */
-export const finishAnswered = (b: Book): boolean => {
+/** The latest finish has been answered: Save or Skip on the card, or all it asks filled in anywhere. */
+export const finishAnswered = (b: Book, sleep = false): boolean => {
   const last = lastFinish(b)
   if (last && b.ratingAsked && b.ratingAsked >= last) return true
-  return !anyMissing(missingParts(b))
+  return !anyMissing(missingParts(b, sleep))
 }
 
 /** The finished books with a card waiting, newest finish first. */
-export function finishCards(books: Book[], from = RATING_ASK_FROM): Book[] {
+export function finishCards(books: Book[], from = RATING_ASK_FROM, sleep: ReadonlySet<string> = sleepReadIds(books)): Book[] {
   return pendingRatings(books, from)
-    .filter((b) => anyMissing(missingParts(b)))
+    .filter((b) => anyMissing(missingParts(b, sleep.has(b.id))))
     .sort((a, b) => lastFinish(b)!.localeCompare(lastFinish(a)!) || a.title.localeCompare(b.title))
 }
 

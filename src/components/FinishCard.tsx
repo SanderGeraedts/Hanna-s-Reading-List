@@ -18,6 +18,8 @@ interface Props {
   onLater?: () => void
   /** the optional award nomination, under the questions */
   nominate?: React.ReactNode
+  /** a sleep read: the card asks only for stars (Hanna, 3 December 2026) */
+  sleep?: boolean
 }
 
 /**
@@ -25,9 +27,9 @@ interface Props {
  * on one card, only the parts still missing on the book. Her taps stay on the card until Save,
  * so a part she has just answered doesn't jump away while she is still choosing.
  */
-export function FinishCard({ book, onShowBook, onSave, onSkip, onLater, nominate }: Props) {
+export function FinishCard({ book, onShowBook, onSave, onSkip, onLater, nominate, sleep = false }: Props) {
   // what was missing when the card came: fixed, so the card doesn't change shape under her
-  const [ask] = useState(() => missingParts(book))
+  const [ask] = useState(() => missingParts(book, sleep))
   const [rating, setRating] = useState<number | undefined>(undefined)
   const [spice, setSpice] = useState<number | undefined>(undefined)
   const [reactions, setReactions] = useState<string[] | undefined>(undefined)

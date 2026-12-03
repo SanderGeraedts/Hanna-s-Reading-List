@@ -359,7 +359,8 @@ export function BookMesh(props: BookMeshProps) {
   const kind = shelfKind(book, digital)
   const cased = kind !== 'paper'
   // the Up next ribbon: drawn while the book is in Up next, and while it unties after (only then)
-  const upNext = isUpNext(book)
+  // a sleep read in Up next from before is skipped: no ribbon (Hanna, 3 December 2026)
+  const upNext = isUpNext(book) && !sleep
   const [ribbon, setRibbon] = useState(upNext)
   // a souvenir tucked between the pages (souvenirs.ts), when the switch is on
   const souvenir = useMemo(() => (souvenirs ? souvenirOf(book, digital) : undefined), [souvenirs, book, digital])

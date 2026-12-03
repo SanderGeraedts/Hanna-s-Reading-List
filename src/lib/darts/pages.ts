@@ -25,7 +25,7 @@ export interface DartsDay {
 /** `yyyy-mm-dd` → that day's darts pages; days without darts pages are left out. */
 export type DartsPages = Record<string, DartsDay>
 
-/** A finish that can check out a leg: a book (not a sleep read) finished on a day. */
+/** A finish that can check out a leg: a book finished on a day (a sleep read from SLEEP_CHECKOUT_FROM). */
 export interface DartsFinish {
   day: string
   bookId: string
@@ -34,7 +34,15 @@ export interface DartsFinish {
   pages: number
   /** the last book of a series of 2+ books on her shelf: a bullseye finish (D-0116 §6) */
   lastOfSeries: boolean
+  /** a sleep read: it checks out, but its pages are never doubled or boosted */
+  sleep?: boolean
 }
+
+/**
+ * From this day (Hanna, 3 December 2026, (22)) finishing a sleep read can check out a leg too;
+ * sleep reads finished before it never did, so no leg already played changes.
+ */
+export const SLEEP_CHECKOUT_FROM = '2026-12-04'
 
 /** a book's length in darts pages, or 0 when it has none */
 export const bookPages = (b: Book): number => thicknessPages(b) ?? 0
@@ -70,7 +78,10 @@ export function dartsPagesByDay(
   return out
 }
 
-/** The finishes that can check out a leg: every finish day of every book but sleep reads, oldest first. */
+/**
+ * The finishes that can check out a leg, oldest first: every finish day of every book, and of a
+ * sleep read only from SLEEP_CHECKOUT_FROM (its pages count in 501 as they are, never doubled).
+ */
 export function dartsFinishes(books: readonly Book[]): DartsFinish[] {
   const sleep = sleepReadIds(books as Book[])
   const last = new Set<string>()
@@ -81,9 +92,12 @@ export function dartsFinishes(books: readonly Book[]): DartsFinish[] {
   }
   const out: DartsFinish[] = []
   for (const b of books) {
-    if (sleep.has(b.id) || b.wish) continue
-    for (const day of new Set(b.finished ?? []))
-      out.push({ day, bookId: b.id, title: b.title, pages: Math.round(bookPages(b)), lastOfSeries: last.has(b.id) })
+    if (b.wish) continue
+    const asleep = sleep.has(b.id)
+    for (const day of new Set(b.finished ?? [])) {
+      if (asleep && day < SLEEP_CHECKOUT_FROM) continue
+      out.push({ day, bookId: b.id, title: b.title, pages: Math.round(bookPages(b)), lastOfSeries: last.has(b.id), ...(asleep && { sleep: true }) })
+    }
   }
   return out.sort((a, b) => a.day.localeCompare(b.day))
 }

@@ -193,7 +193,8 @@ export function useDogState({
   const days = useMemo(() => walkDays(books), [books])
   const stored = extras.dog
   const met = hasMet(stored)
-  const byDay = useMemo(() => dartsPagesByDay(books), [books])
+  // with the sleep reads kept apart: a night with one adds the evening stroll to the walk
+  const byDay = useMemo(() => dartsPagesByDay(books, { sleep: true }), [books])
   // friendship first (the pace comes from her level), then the walk, settled with that pace;
   // muddy follows the garden's weather until her town's real weather is on this branch (T-0144 hook: rainyOn's townWeather)
   const dog = useMemo(() => {
