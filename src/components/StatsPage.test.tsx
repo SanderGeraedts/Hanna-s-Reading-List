@@ -146,3 +146,20 @@ describe('the Stats page', () => {
     expect(screen.getByRole('button', { name: 'Play your 2025 in books' })).toBeTruthy()
   })
 })
+
+describe('this week vs last week (Hanna, 3 December 2026)', () => {
+  it('compares this week so far with last week by the same day, and gives last week in full', () => {
+    // Monday 23 November 2026: this week is today; last week ran from 16 to 22 November
+    show([book({ id: 'w', title: 'W', status: 'reading', readCount: 0, pages: 100, readingLog: { '2026-11-23': 0.3, '2026-11-16': 0.1, '2026-11-20': 0.4 } })])
+    const card = screen.getByRole('region', { name: 'This week vs last week' })
+    expect(card.textContent).toContain('Today, against last Monday')
+    expect(card.textContent).toContain('30pages')
+    expect(card.textContent).toContain('20 pages more than last week by this day')
+    expect(card.textContent).toContain('Last week in full: 50 pages')
+  })
+
+  it('stays away when neither week has any reading', () => {
+    show()
+    expect(screen.queryByRole('region', { name: 'This week vs last week' })).toBeNull()
+  })
+})
