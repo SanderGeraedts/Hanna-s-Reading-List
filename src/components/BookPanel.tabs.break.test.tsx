@@ -32,13 +32,13 @@ const openTabName = () => screen.getAllByRole('tab').find((t) => t.getAttribute(
 afterEach(cleanup)
 
 describe('the tab row, trying to break it', () => {
-  it('survives the same tab tapped twice and a quick run round all four', () => {
+  it('survives the same tab tapped twice and a quick run round all three', () => {
     show(book())
     fireEvent.click(tab('Notes'))
     fireEvent.click(tab('Notes'))
     expect(openTabName()).toBe('Notes')
-    for (const name of ['Details', 'Looks', 'Reading', 'Notes', 'Details', 'Looks']) fireEvent.click(tab(name))
-    expect(openTabName()).toBe('Looks')
+    for (const name of ['More', 'Reading', 'Notes', 'More', 'Notes', 'More']) fireEvent.click(tab(name))
+    expect(openTabName()).toBe('More')
     expect(screen.getAllByRole('tabpanel')).toHaveLength(1)
   })
 
@@ -62,7 +62,7 @@ describe('the tab row, trying to break it', () => {
   it('still saves what she typed when the panel closes from another tab', () => {
     const onUpdate = vi.fn()
     const { unmount } = show(book(), onUpdate)
-    fireEvent.click(tab('Details'))
+    fireEvent.click(tab('More'))
     fireEvent.change(screen.getByLabelText('Series name'), { target: { value: 'Throne of Glass' } })
     onUpdate.mockClear()
     unmount()

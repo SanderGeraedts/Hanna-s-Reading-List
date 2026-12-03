@@ -101,6 +101,7 @@ import { useStorytelSync } from '#/lib/useStorytelSync'
 import { lastAutoSync, markAutoSync, shouldAutoSync } from '#/lib/storytelAutoSync'
 import type { Tab } from '#/components/AddBookDialog'
 import { SearchBox } from '#/components/SearchBox'
+import { rememberRecent } from '#/lib/recentBooks'
 import { genreSuggestions } from '#/lib/genres'
 import { useBookDetails } from '#/lib/useBookDetails'
 import type { Book } from '#/lib/library'
@@ -492,6 +493,11 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
 
   // the whole library, so a wish opened from the Wishlist bookcase gets its panel too (D-0074)
   const selected = allBooks.find((b) => b.id === selectedId) ?? null
+  // Recent books in the search (to-do item 6): each book whose panel opens, kept on this device
+  const selectedReal = selected?.id ?? null
+  useEffect(() => {
+    if (selectedReal) rememberRecent(selectedReal)
+  }, [selectedReal])
   // dust (dust.ts): taking out a dusty book blows the dust off with a puff; opening one that
   // waited a while starts its dust clock again. Once per time she takes it out.
   const dustDone = useRef<string | null>(null)
@@ -947,7 +953,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           <PageTabs view={view} onView={showView} onBookshop={openBookshop(showView)} />
         </div>
         <div className="toolbar">
-          <SearchBox books={books} detectedSeries={seriesMap} onPick={showBook} onMatches={setMatches} />
+          <SearchBox
+            books={books}
+            detectedSeries={seriesMap}
+            onPick={showBook}
+            onMatches={setMatches}
+            recentFrom={allBooks}
+            openId={selectedId}
+          />
           {!offShelf && (
             // on a phone these are in the ☰ menu instead (#88)
             <>

@@ -32,7 +32,7 @@ afterEach(cleanup)
 describe('the Storytel choices in the book panel', () => {
   it('offers Storytel 🎧 listen and Storytel 📖 read, and an old Storytel book is listen', () => {
     show(book({ storytelId: 'st-1' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Details' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'More' }))
     expect(choice('Storytel 🎧 listen').getAttribute('aria-pressed')).toBe('true')
     expect(choice('Storytel 📖 read').getAttribute('aria-pressed')).toBe('false')
     expect(screen.queryByRole('button', { name: 'Storytel' })).toBeNull()
@@ -41,14 +41,14 @@ describe('the Storytel choices in the book panel', () => {
   it('ticking 📖 read on a listen book makes it both', () => {
     const onUpdate = vi.fn()
     show(book({ formats: ['storytel'] }), onUpdate)
-    fireEvent.click(screen.getByRole('tab', { name: 'Details' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'More' }))
     fireEvent.click(choice('Storytel 📖 read'))
     expect(onUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ formats: ['storytel', 'storytel-read'] }))
   })
 
   it('a book she only reads on Storytel shows 📖 read ticked', () => {
     show(book({ formats: ['storytel-read'] }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Details' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'More' }))
     expect(choice('Storytel 📖 read').getAttribute('aria-pressed')).toBe('true')
     expect(choice('Storytel 🎧 listen').getAttribute('aria-pressed')).toBe('false')
   })
