@@ -43,7 +43,13 @@ import { PlantPeek } from './garden/PlantPeek'
 import { GardenShareButton } from './garden/GardenShare'
 import { flatPlace, flatPoint, sceneAspect, sceneColumns, scenePlace, scenePoint } from './garden/gardenView'
 import { useGarden } from './garden/useGarden'
+import { useSheep } from './garden/useSheep'
+import { SheepCard } from './garden/SheepCard'
+import { SheepHillFlat } from './garden/SheepFlat'
+import { hillPlace } from './garden/sheepModel'
 import { useSeen } from './garden/useSeen'
+import { BorderLayer, CollectionBox, GardenJobCard, HiddenFind, MemoryCards, useFuller, useGardenMore } from './garden/GardenMore'
+import { NightSkyCard, StarStrip, useSkyDots } from './StarSky'
 
 /**
  * The 🌱 Garden tab (T-0061 Design §1–§5, T-0063, T-0064, T-0066): the year's
@@ -142,6 +148,11 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
   const flat = phone || !gl
   const inBed = current && bed !== null && bed < current.beds ? oneBed(current, bed) : null
   const drawn = inBed ?? current
+  // more to do in the garden (TODO LIST part 2, item 10): its border, find and growth show only in
+  // today's own year garden, never in a closer look at one bed
+  const more = useGardenMore(books, garden)
+  const ownYear = !inBed && !!current && current.year === Number(garden.today.slice(0, 4))
+  const fuller = useFuller(drawn, more.grow, ownYear)
   const columns = flat ? 1 : sceneColumns(drawn?.beds ?? 1)
   // the stepping-stone path (T-0135): the whole year's, never in a closer look at one bed
   const path = !inBed && current?.path?.stones.length ? current.path : null
@@ -199,6 +210,12 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
     return { line: visitLine(list, garden.season, night), three, flat: flatOnes }
   }, [today, corner, pets, garden.today, garden.season, night, kindnessKey, layout])
   const creaturesLine = visiting?.line ?? ''
+  // her star sky (TODO LIST parts 12–13): tonight's season's stars over this year's garden at night
+  const skyDots = useSkyDots(books, garden.today)
+  const showSky = night && current?.year === Number(garden.today.slice(0, 4)) && skyDots.length > 0
+  // counting sheep (TODO LIST part 11): the year's flock on its hill, never in a closer look at one bed
+  const sheep = useSheep(books, shown ?? Number(garden.today.slice(0, 4)), garden.today)
+  const hill = !inBed && sheep.flock.sheep.length > 0 ? sheep : null
   const peeked = drawn?.plants.find((p) => p.id === peekId) ?? null
   const hits = useMemo(() => findPlants(garden, query), [garden, query])
   const stage = useRef<HTMLDivElement>(null)
@@ -286,6 +303,8 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
             <p className="creatures-empty">{emptyYear(current.label)}</p>
           ) : (
             <>
+              {/* the phone's flat garden is seen from above: tonight's sky is a small strip over it */}
+              {flat && showSky && <StarStrip books={books} today={garden.today} />}
               <div
                 ref={stage}
                 className={`garden-stage ${flat ? 'flat' : 'scene'}${night ? ' night' : ''}`}
@@ -298,7 +317,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
               >
                 {flat ? (
                   <GardenFlat
-                    year={drawn}
+                    year={fuller ?? drawn}
                     season={garden.season}
                     night={night}
                     columns={1}
@@ -315,7 +334,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
                 ) : (
                   <SceneBoundary onFail={() => setGl(false)}>
                     <GardenScene
-                      year={drawn}
+                      year={fuller ?? drawn}
                       season={garden.season}
                       night={night}
                       reduce={reduce}
@@ -327,9 +346,27 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
                       dog={dog}
                       today={today}
                       creatures={visiting?.three}
+                      stars={showSky ? skyDots : null}
+                      sheep={hill && { kinds: hill.kinds, jumper: hill.jumper }}
                     />
                   </SceneBoundary>
                 )}
+                {hill && flat && (
+                  <div className="garden-sheep-hill" style={{ width: `${(2.2 / layout.width) * 100}%` }}>
+                    <SheepHillFlat kinds={hill.kinds} jumper={hill.jumper} more={hill.more} reduce={reduce} />
+                  </div>
+                )}
+                {hill && !flat && hill.more > 0 && (
+                  <span
+                    className="garden-sheep-more-badge"
+                    aria-hidden="true"
+                    style={(({ left, top }) => ({ left: `${left}%`, top: `${top}%` }))(scenePoint(layout, { x: hillPlace(layout.width).x + hillPlace(layout.width).r * 0.75, z: -1.1 }))}
+                  >
+                    +{hill.more}
+                  </span>
+                )}
+                {ownYear && <BorderLayer layout={layout} point={point} more={more} />}
+                {ownYear && <HiddenFind layout={layout} point={point} corner={!!corner} more={more} onFound={say} />}
                 <SpotLayer
                   year={drawn}
                   place={place}
@@ -358,7 +395,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
                 )}
               </div>
               <p className="visually-hidden">
-                {[gardenSentence(drawn, garden.season, garden.weather, garden.scenery), pathSentence(path), cornerSentence(corner, !!dog), todayLine, creaturesLine].filter(Boolean).join(' ')}
+                {[gardenSentence(drawn, garden.season, garden.weather, garden.scenery), pathSentence(path), cornerSentence(corner, !!dog), todayLine, creaturesLine, hill?.line ?? ''].filter(Boolean).join(' ')}
               </p>
               <div className="garden-tools">
                 <p className="garden-counts">{countLine(drawn)}</p>
@@ -367,13 +404,17 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
               {/* today's surprise, visitor or what her dog is up to: one quiet line (Garden part 2) */}
               {todayLine && <p className="small-text garden-arrived garden-today-line">{todayLine}</p>}
               {creaturesLine && <p className="small-text garden-arrived garden-creatures-line">{creaturesLine}</p>}
+              {hill?.line && <p className="small-text garden-arrived garden-sheep-line">{hill.line}</p>}
               {/* a piece of scenery that has arrived says so here, once, quietly: no pop-up (D-0013) */}
               {arrived && <p className="small-text garden-arrived">{arrived}</p>}
               <p className="small-text garden-coming">{nextSceneryLine(garden)}</p>
             </>
           )}
         </section>
+        <GardenJobCard more={more} onSay={(line) => line && say(line)} />
+        <NightSkyCard books={books} onShowBook={onShowBook} today={garden.today} />
         <GardenAlbum books={books} garden={garden} year={current.year} />
+        {sheep.flock.sheep.length > 0 && <SheepCard flock={sheep.flock} />}
         <Look
           season={garden.season}
           weather={garden.weather}
@@ -396,6 +437,8 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
             if (line) say(line)
           }}
         />
+        <CollectionBox more={more} />
+        <MemoryCards books={books} more={more} onSay={say} />
         <section className="dash-card garden-items-card" aria-labelledby="garden-items-title">
           <h2 id="garden-items-title">Garden items</h2>
           <div className="chips garden-items">

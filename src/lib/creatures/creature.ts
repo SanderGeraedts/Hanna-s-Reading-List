@@ -16,6 +16,7 @@ import type { SeriesEgg } from './seriesEggs'
 import { isSpeciesId, speciesById } from './species'
 import { deriveShop } from './shop'
 import { christmasGifts } from '../christmas'
+import { memoryBonus } from '../garden/memoryGame'
 import { shelfPetId as deriveShelfPetId } from './shelfPet'
 import type { ShopState } from './shop'
 import {
@@ -222,7 +223,7 @@ export interface Creatures {
   next: NextEgg | null
   /** cookies from reading */
   earned: number
-  /** cookies from duplicates turned into cookies */
+  /** cookies from duplicates turned into cookies, and from the garden's memory game */
   bonus: number
   spent: number
   /** earned + bonus − spent; earned never goes down (D-0081), so this stays where it was */
@@ -363,7 +364,8 @@ export function deriveCreatures(books: Book[], log: readonly ChoiceEvent[], now:
   const living = new Map<string, Living>()
   const pending = new Map<string, Hatched>()
   const decided = new Map<string, DuplicatePick>()
-  let bonus = 0
+  // the garden's memory game gives a cookie once a day (handover TODO LIST part 2, item 10d)
+  let bonus = memoryBonus(log)
   const events = [...log].sort(byTime)
   for (const e of events) {
     if (isHatch(e)) {

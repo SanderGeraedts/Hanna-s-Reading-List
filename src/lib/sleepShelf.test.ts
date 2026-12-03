@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { tokensText } from './someday'
 import type { Book } from './library'
 
 vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async () => ({ updated: 't' }) }))
@@ -152,47 +153,47 @@ describe('tokens on the sleep shelf', () => {
     expect(addTokens(books, '2026-12-20')).toBe(addTokens(books, SLEEP_SHELF_FROM))
   })
 
-  it('a new sleep read waiting on the shelf costs 1; its first finish from there gives 2; a re-read nothing', () => {
+  it('a new sleep read waiting on the shelf is free; its first finish from there gives ½; a re-read nothing (Hanna, 3 Dec)', () => {
     const added = book('new', '2026-12-05', { sleepRead: true })
     const base = addTokens(shelf(), '2026-12-20')
-    expect(addTokens([...shelf(), added], '2026-12-20')).toBe(base - 1)
+    expect(addTokens([...shelf(), added], '2026-12-20')).toBe(base)
     expect(sleepJoins([added], '2026-12-20').map((j) => j.day)).toEqual(['2026-12-05'])
     expect(pileJoins([added], '2026-12-20')).toEqual([])
 
     const read = apply(added, { status: 'read', started: ['2026-12-08'], finished: ['2026-12-10'] })
-    expect(addTokens([...shelf(), read], '2026-12-20')).toBe(base - 1 + 2)
+    expect(addTokens([...shelf(), read], '2026-12-20')).toBe(base + 0.5)
     expect(pileFinishDays([read], '2026-12-20')).toEqual([])
 
     const again = apply(read, { finished: ['2026-12-10', '2026-12-15'], readCount: 2 })
-    expect(addTokens([...shelf(), again], '2026-12-20')).toBe(base - 1 + 2)
+    expect(addTokens([...shelf(), again], '2026-12-20')).toBe(base + 0.5)
   })
 
-  it('an old sleep read from Someday earns 2 when she finishes it for the first time', () => {
+  it('an old sleep read from Someday earns ½ when she finishes it for the first time', () => {
     const old = book('old', '2026-06-01', { sleepRead: true, status: 'read', started: ['2026-12-06'], finished: ['2026-12-08'] })
     expect(sleepJoins([old], '2026-12-20')).toEqual([])
     expect(sleepFinishDays([old], '2026-12-20').map((f) => f.day)).toEqual(['2026-12-08'])
-    expect(addTokens([old], '2026-12-20')).toBe(addTokens([], '2026-12-20') + 2)
+    expect(addTokens([old], '2026-12-20')).toBe(addTokens([], '2026-12-20') + 0.5)
   })
 
   it('a Storytel save and a book that becomes a sleep read later come in free', () => {
     const save = book('save', '2026-12-05', { sleepRead: true, ...storytelSavePatch('2026-12-05') })
     expect(sleepJoins([save], '2026-12-20')).toEqual([])
-    // a pile book she ticks as a sleep read: its pile token simply counts as the sleep shelf's
+    // a pile book she ticks as a sleep read: sleep reads never cost a token, so its token comes back
     const hand = book('hand', '2026-12-05')
-    expect(addTokens([apply(hand, { sleepRead: true })], '2026-12-20')).toBe(addTokens([hand], '2026-12-20'))
+    expect(addTokens([apply(hand, { sleepRead: true })], '2026-12-20')).toBe(addTokens([hand], '2026-12-20') + 1)
   })
 })
 
 describe('sleep series move up by themselves', () => {
   const series = (i: number, extra: Partial<Book> = {}) => book(`p${i}`, '2026-06-01', { series: 'Percy Jackson', seriesIndex: i, sleepSeries: 'percy jackson', ...extra })
 
-  it('the next book joins the sleep shelf with a token, never the pile', () => {
+  it('the next book joins the sleep shelf for free, never the pile', () => {
     const shelf = [series(1, { status: 'read', finished: ['2026-12-06'] }), series(2), series(3)]
     const sleep = sleepShelfIds(shelf)
     const patch = sleepMoveUpPatch(shelf[1], sleep, '2026-12-06')
     expect(patch).toEqual({ pileFrom: '2026-12-06', someday: undefined })
     const moved = [shelf[0], apply(shelf[1], patch!), shelf[2]]
-    expect(addTokens(moved, '2026-12-06')).toBe(addTokens(shelf, '2026-12-06') - 1)
+    expect(addTokens(moved, '2026-12-06')).toBe(addTokens(shelf, '2026-12-06'))
     expect(sleepJoins(moved, '2026-12-06').map((j) => j.book.id)).toEqual(['p2'])
     expect(pileJoins(moved, '2026-12-06')).toEqual([])
     expect(pileBooks(moved)).toEqual([])
@@ -206,5 +207,14 @@ describe('sleep series move up by themselves', () => {
     const hand = book('hand', '2026-12-05', { series: 'Percy Jackson', seriesIndex: 2, sleepSeries: 'percy jackson' })
     expect(sleepMoveUpPatch(hand, new Set(['hand']), '2026-12-08')).toBeUndefined()
     expect(sleepMoveUpPatch(book('x', '2026-06-01'), new Set(), '2026-12-08')).toBeUndefined()
+  })
+})
+
+describe('half tokens (Hanna, 3 Dec)', () => {
+  it('shows halves in the token line', () => {
+    expect(tokensText(2.5)).toBe('🎟️ 2½ tokens left')
+    expect(tokensText(0.5)).toBe('🎟️ ½ tokens left')
+    expect(tokensText(1)).toBe('🎟️ 1 token left')
+    expect(tokensText(-1.5)).toBe('🎟️ 1½ tokens in the red')
   })
 })

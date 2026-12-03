@@ -31,14 +31,14 @@ describe('Signed copy', () => {
   it('is a checkbox on Looks that sets signed, and unticking leaves no trace', () => {
     const onUpdate = vi.fn()
     show(book(), onUpdate)
-    fireEvent.click(screen.getByRole('tab', { name: 'Looks' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'More' }))
     const box = screen.getByRole('checkbox', { name: /Signed copy/ }) as HTMLInputElement
     expect(box.checked).toBe(false)
     fireEvent.click(box)
     expect(onUpdate).toHaveBeenLastCalledWith({ signed: true })
     cleanup()
     show(book({ signed: true }), onUpdate)
-    fireEvent.click(screen.getByRole('tab', { name: 'Looks' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'More' }))
     fireEvent.click(screen.getByRole('checkbox', { name: /Signed copy/ }))
     expect(onUpdate).toHaveBeenLastCalledWith({ signed: undefined })
   })

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import type { SeriesInfo } from '#/lib/series'
 import { searchShelf } from '#/lib/search'
+import { loadRecent, recentBooks } from '#/lib/recentBooks'
 
 interface Props {
   books: Book[]
@@ -10,17 +11,33 @@ interface Props {
   onPick: (id: string) => void
   /** what matches the search, for the shelf to light up; null when there's no search */
   onMatches?: (ids: string[] | null) => void
+  /** the books the Recent list may show (default: `books`); one no longer here is skipped */
+  recentFrom?: Book[]
+  /** the book open right now, left out of Recent */
+  openId?: string | null
 }
 
 const SHOWN = 50
 
 /** Search the shelf: a button that opens a search field with a list of matching books. Also opens with "/". */
-export function SearchBox({ books, detectedSeries, onPick, onMatches }: Props) {
+export function SearchBox({ books, detectedSeries, onPick, onMatches, recentFrom, openId }: Props) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const box = useRef<HTMLDivElement>(null)
   const hits = useMemo(() => searchShelf(books, query, detectedSeries), [books, query, detectedSeries])
+
+  // Recent (to-do item 6): her last opened books, read from this device each time the search opens
+  const [recentIds, setRecentIds] = useState<string[]>([])
+  useEffect(() => {
+    if (open) setRecentIds(loadRecent())
+  }, [open])
+  const recent = useMemo(
+    () => (open && !query.trim() ? recentBooks(recentIds, recentFrom ?? books, openId) : []),
+    [open, query, recentIds, recentFrom, books, openId],
+  )
+  // the arrow keys walk the results, or Recent while the search is empty
+  const list = query.trim() ? hits.slice(0, SHOWN).map((h) => h.book) : recent
 
   useEffect(() => setActive(0), [query])
 
@@ -100,12 +117,12 @@ export function SearchBox({ books, detectedSeries, onPick, onMatches }: Props) {
                 setOpen(false)
               } else if (e.key === 'ArrowDown') {
                 e.preventDefault()
-                setActive((i) => Math.min(i + 1, Math.min(hits.length, SHOWN) - 1))
+                setActive((i) => Math.min(i + 1, list.length - 1))
               } else if (e.key === 'ArrowUp') {
                 e.preventDefault()
                 setActive((i) => Math.max(i - 1, 0))
-              } else if (e.key === 'Enter' && hits[active]) {
-                pick(hits[active].book.id)
+              } else if (e.key === 'Enter' && list[active]) {
+                pick(list[active].id)
               }
             }}
           />
@@ -115,6 +132,30 @@ export function SearchBox({ books, detectedSeries, onPick, onMatches }: Props) {
                 ? 'No book on the shelf matches.'
                 : `${hits.length} book${hits.length === 1 ? '' : 's'}${hits.length > SHOWN ? ` (first ${SHOWN} shown)` : ''}`}
             </p>
+          )}
+          {recent.length > 0 && (
+            <>
+              <p className="muted search-count" id="search-recent">
+                Recent
+              </p>
+              <ul className="search-results" aria-labelledby="search-recent">
+                {recent.map((b, i) => (
+                  <li key={b.id}>
+                    <button
+                      className={i === active ? 'active' : undefined}
+                      onMouseEnter={() => setActive(i)}
+                      onClick={() => pick(b.id)}
+                    >
+                      <span className="swatch" style={{ background: b.color }} aria-hidden />
+                      <span className="search-text">
+                        <strong>{b.title}</strong>
+                        <span>{b.authors.join(', ') || 'Unknown author'}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
           {hits.length > 0 && (
             <ul className="search-results">

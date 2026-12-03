@@ -35,7 +35,7 @@ function show(b: Book, onUpdate: (patch: Partial<Book>) => void = () => {}, draw
   )
 }
 
-const openLooks = () => fireEvent.click(screen.getByRole('tab', { name: 'Looks' }))
+const openLooks = () => fireEvent.click(screen.getByRole('tab', { name: 'More' }))
 
 afterEach(cleanup)
 
@@ -95,7 +95,7 @@ describe('How it stands', () => {
     show(book())
     expect(screen.getByRole('tab', { name: 'Reading' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.queryByRole('group', { name: 'How it stands' })).toBeNull()
-    for (const name of ['Notes', 'Details']) {
+    for (const name of ['Notes']) {
       fireEvent.click(screen.getByRole('tab', { name }))
       expect(screen.queryByRole('group', { name: 'How it stands' })).toBeNull()
     }

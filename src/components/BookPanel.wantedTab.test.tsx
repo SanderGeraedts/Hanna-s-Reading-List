@@ -35,7 +35,7 @@ describe('opening a book on a wanted tab (T-0147)', () => {
   it('opens the next panel on Details, and the panel after that on Reading', () => {
     openNextBookOn('details')
     render(panel(book('a')))
-    expect(openTabName()).toBe('Details')
+    expect(openTabName()).toBe('More')
     cleanup()
     render(panel(book('a')))
     expect(openTabName()).toBe('Reading')
@@ -44,7 +44,7 @@ describe('opening a book on a wanted tab (T-0147)', () => {
   it('works under StrictMode too', () => {
     openNextBookOn('details')
     render(<StrictMode>{panel(book('a'))}</StrictMode>)
-    expect(openTabName()).toBe('Details')
+    expect(openTabName()).toBe('More')
     cleanup()
     render(<StrictMode>{panel(book('b'))}</StrictMode>)
     expect(openTabName()).toBe('Reading')
@@ -53,7 +53,7 @@ describe('opening a book on a wanted tab (T-0147)', () => {
   it('another book shown in the same panel opens on Reading', () => {
     openNextBookOn('details')
     const { rerender } = render(panel(book('a')))
-    expect(openTabName()).toBe('Details')
+    expect(openTabName()).toBe('More')
     rerender(panel(book('b')))
     expect(openTabName()).toBe('Reading')
   })
@@ -63,6 +63,6 @@ describe('opening a book on a wanted tab (T-0147)', () => {
     expect(openTabName()).toBe('Reading')
     openNextBookOn('details')
     rerender(panel(book('b')))
-    expect(openTabName()).toBe('Details')
+    expect(openTabName()).toBe('More')
   })
 })

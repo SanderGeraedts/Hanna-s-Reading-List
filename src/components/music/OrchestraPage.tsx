@@ -24,6 +24,9 @@ import { usePractice } from '../PracticeContext'
 import { ConcertSlide, ProgrammeSlide } from './ConcertSlides'
 import { PracticeLine } from './PracticeLine'
 import { playPiece } from './playPiece'
+import { nightStage } from '#/lib/music/nightStage'
+import { DEFAULT_VOLUME } from '#/lib/sounds'
+import { NightStage } from './NightStage'
 
 /**
  * The 🎻 Orchestra tab (Hanna, 2 Dec 2026): the bandstand and the musicians that left the garden,
@@ -37,9 +40,13 @@ interface Props {
   books: Book[]
   /** the day, for tests; the device's own otherwise */
   today?: string
+  /** her calm-sounds volume (0 to 1), which the night stage's lullaby plays at */
+  soundVolume?: number
+  /** the hour, for tests; the device's clock otherwise (the night stage glows after 22:00) */
+  hour?: number
 }
 
-export function OrchestraPage({ books, today = localDay() }: Props) {
+export function OrchestraPage({ books, today = localDay(), soundVolume = DEFAULT_VOLUME, hour }: Props) {
   const { days: practice } = usePractice()
   const combo = useMemo(() => comboDays(books, practice, today), [books, practice, today])
   const years = useMemo(() => orchestraYears(books, practice, combo, today), [books, practice, combo, today])
@@ -49,6 +56,8 @@ export function OrchestraPage({ books, today = localDay() }: Props) {
   const isNow = shown.year === thisYear.year
   const next = useMemo(() => nextMusician(books, today), [books, today])
   const run = comboRun(combo, today)
+  // the night stage (TODO LIST parts 16 and 17): the shown year's night instruments, apart from the orchestra
+  const night = useMemo(() => nightStage(books, shown.year, today), [books, shown.year, today])
 
   // ▶ Play: the piece and the orchestra playing, until it ends or she stops it
   const [playing, setPlaying] = useState(false)
@@ -127,8 +136,12 @@ export function OrchestraPage({ books, today = localDay() }: Props) {
             </span>
           </div>
           {/* the concert view, the same as in the year story (Hanna, 2 December: not the plain 3D stage) */}
-          <div className="orchestra-stage">
-            <ConcertSlide music={shown.music} playing={playing} />
+          <div className={night.nights > 0 ? 'orchestra-stages with-night' : 'orchestra-stages'}>
+            <div className="orchestra-stage">
+              <ConcertSlide music={shown.music} playing={playing} />
+            </div>
+            {/* the night instruments' own moonlit stage, beside the orchestra's: shown once the year has a sleep-read night */}
+            {night.nights > 0 && <NightStage stage={night} volume={soundVolume} hour={hour} onPlay={() => playing && end()} />}
           </div>
           {welcome?.line && <p className="small-text orchestra-news">{welcome.line}</p>}
           {isNow && <p className="small-text">{bandstandLine(shown.music, run)}</p>}
