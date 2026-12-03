@@ -118,6 +118,7 @@ import { dartsDays, nickOf, opponentOf } from '#/lib/darts/store'
 import { dartboard } from '#/lib/darts/board'
 import { cabinetTrophies, perfectBoardTrophies, dartsRecord, nookTrophyNames, shelfInfo } from '#/lib/darts/part2'
 import { solvedCount } from '#/lib/darts/puzzleStats'
+import { setCheckoutSink, showCheckout } from '#/lib/darts/checkoutLive'
 import { season } from '#/lib/darts/season'
 import { dartsNightRoom } from '#/lib/darts/nights'
 import { dartsDayRoomOn, dartsDaySign } from '#/lib/darts/dartsDayRoom'
@@ -337,6 +338,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     }),
     [practiceDaySet, loaded],
   )
+  // The checkout puzzle (3 Dec 2026): its record rides in the extras, so every device shows the same
+  useEffect(() => {
+    showCheckout(treatExtras.checkout)
+  }, [treatExtras.checkout])
+  useEffect(() => {
+    setCheckoutSink((change) => updateExtrasRef.current((now) => ({ ...now, checkout: change(now.checkout) })))
+    return () => setCheckoutSink(null)
+  }, [])
   /** removes a book; first its days that no book left on the shelf covers become kept days */
   const removeKeepingDays = (id: string) => {
     const gone = books.find((b) => b.id === id)

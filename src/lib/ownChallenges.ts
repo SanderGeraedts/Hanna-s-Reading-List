@@ -19,6 +19,7 @@ import type { Dog } from './dog/store'
 import type { Holiday } from './holidayStore'
 import type { MoreGoals } from './moreGoalsStore'
 import type { Awards } from './awardsStore'
+import type { CheckoutRecord } from './darts/checkoutStore'
 
 /**
  * Her own challenges: a name, a goal and a rule, for one year, e.g. "5 fantasy
@@ -128,6 +129,8 @@ export interface OwnChallenge {
   goals?: MoreGoals
   /** only on the extras entry: her year awards (2 Dec 2026) */
   awards?: Awards
+  /** only on the extras entry: the checkout puzzle's record (3 Dec 2026) */
+  checkout?: CheckoutRecord
 }
 
 export const RULE_LABELS: Record<RuleKind, string> = {

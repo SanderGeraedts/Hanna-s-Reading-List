@@ -1,53 +1,35 @@
 import { useEffect, useMemo, useState } from 'react'
 import { checkoutOfTheDay, practiceCheckout } from '#/lib/darts/checkout'
-import { MAX_DARTS, checkWithRoutes, dartLabel, dartValue, resultLine, routesKey, solvedKey, wayToShow, withSolved } from '#/lib/darts/checkoutPuzzle'
-import type { PuzzleDart, PuzzleResult, Ring, SolvedRoutes } from '#/lib/darts/checkoutPuzzle'
-import { PUZZLE_BADGES, bookwormOn, headToHead, hintsFor, marked, puzzleStats, readLog, writeLog } from '#/lib/darts/puzzleStats'
-import type { DayMark } from '#/lib/darts/puzzleStats'
+import { MAX_DARTS, checkWithRoutes, dartLabel, dartValue, resultLine, wayToShow } from '#/lib/darts/checkoutPuzzle'
+import type { PuzzleDart, PuzzleResult, Ring } from '#/lib/darts/checkoutPuzzle'
+import { CHECKOUT_EVENT, changeCheckout, checkoutNow } from '#/lib/darts/checkoutLive'
+import { hinted, logOf, played, routesOf, solved as solvedOn, viewOf, withView } from '#/lib/darts/checkoutStore'
+import type { CheckoutRecord, CheckoutView } from '#/lib/darts/checkoutStore'
+import { PUZZLE_BADGES, bookwormOn, headToHead, hintsFor, puzzleStats, readLog } from '#/lib/darts/puzzleStats'
+import type { PuzzleLog } from '#/lib/darts/puzzleStats'
 import { useRepairedDays } from '../StreakContext'
 
 type Result = PuzzleResult | { kind: 'used'; route: string }
-type View = 'thrown' | 'left' | 'off'
+type View = CheckoutView
 
-/** Fired on the window when the daily puzzle's record changes, so the stats and the dashboard line follow. */
-export const CHECKOUT_EVENT = 'hrl-checkout-changed'
+export { CHECKOUT_EVENT }
 
-const viewKey = 'hannas-reading-list:checkout-view'
-
-/** Her solved routes on this device; nothing if storage is off or the value is odd. */
-function readRoutes(): SolvedRoutes {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(routesKey) ?? '{}')
-    return v && typeof v === 'object' && !Array.isArray(v) ? (v as SolvedRoutes) : {}
-  } catch {
-    return {}
-  }
-}
-
-function save(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    /* no storage: kept for now only */
-  }
-}
-
-/** Whether today's puzzle is solved on this device, kept up to date. */
-export function useCheckoutSolved(today: string): boolean {
-  const [solved, setSolved] = useState(false)
+/** The puzzle's record, synced across her devices (3 December 2026), kept up to date. */
+export function useCheckoutRecord(): CheckoutRecord | undefined {
+  const [rec, setRec] = useState(checkoutNow)
   useEffect(() => {
-    const read = () => {
-      try {
-        setSolved(localStorage.getItem(solvedKey(today)) === '1')
-      } catch {
-        setSolved(false)
-      }
-    }
+    const read = () => setRec(checkoutNow())
     read()
     window.addEventListener(CHECKOUT_EVENT, read)
     return () => window.removeEventListener(CHECKOUT_EVENT, read)
-  }, [today])
-  return solved
+  }, [])
+  return rec
+}
+
+/** Whether today's puzzle is solved, on any of her devices. */
+export function useCheckoutSolved(today: string): boolean {
+  const mark = logOf(useCheckoutRecord())[today]
+  return mark === 'n' || mark === 'h'
 }
 
 const RINGS: Array<[Ring, string]> = [
@@ -69,7 +51,7 @@ const HINT_BUTTON = ['A hint', 'Another hint', 'Show a way']
  * three darts (a ring, then a number, or 25 / Bull), Check, and the app says "Game shot! ✓" or a
  * gentle try-again. Hints come step by step (first dart, finishing double, a whole way). Solving
  * shows the pros' route and how The Bookworm did. "Practice" gives random numbers that don't
- * count. Everything is remembered on this device. Used on the Darts tab and in the Fact card.
+ * count. Everything is synced across her devices (3 December 2026). Used on the Darts tab and in the Fact card.
  */
 export function CheckoutPuzzle({ today, compact = false }: { today: string; compact?: boolean }) {
   const daily = useMemo(() => checkoutOfTheDay(today), [today])
@@ -79,17 +61,10 @@ export function CheckoutPuzzle({ today, compact = false }: { today: string; comp
   const [ring, setRing] = useState<Ring>('S')
   const [result, setResult] = useState<Result>({ kind: 'empty' })
   const [hintStep, setHintStep] = useState(0)
-  const [view, setView] = useState<View>('thrown')
+  const rec = useCheckoutRecord()
+  const view: View = viewOf(rec)
   const solvedToday = useCheckoutSolved(today)
   const solved = practice ? result.kind === 'shot' : solvedToday
-  useEffect(() => {
-    try {
-      const v = localStorage.getItem(viewKey)
-      if (v === 'thrown' || v === 'left' || v === 'off') setView(v)
-    } catch {
-      /* default view */
-    }
-  }, [])
   // a new number: a clean board
   useEffect(() => {
     setDarts([])
@@ -97,40 +72,28 @@ export function CheckoutPuzzle({ today, compact = false }: { today: string; comp
     setHintStep(0)
   }, [score, today])
   // the way the hints point to: the pros' route unless she used it, worked out once per number
-  const way = useMemo(() => wayToShow(score, route, readRoutes()), [score, route])
+  const way = useMemo(() => wayToShow(score, route, routesOf(checkoutNow())), [score, route])
   const hints = hintsFor(way)
 
-  const record = (mark: DayMark) => {
-    if (practice) return
-    writeLog(marked(readLog(), today, mark))
-    window.dispatchEvent(new Event(CHECKOUT_EVENT))
-  }
   const add = (d: PuzzleDart) => {
     if (darts.length >= MAX_DARTS) return
     setDarts([...darts, d])
     setResult({ kind: 'empty' })
   }
   const check = () => {
-    const routes = readRoutes()
-    const r = checkWithRoutes(score, darts, routes)
+    const r = checkWithRoutes(score, darts, routesOf(checkoutNow()))
     setResult(r)
-    if (r.kind === 'shot') {
-      if (!practice) {
-        save(solvedKey(today), '1')
-        save(routesKey, JSON.stringify(withSolved(routes, score, darts)))
-      }
-      record(hintStep > 0 ? 'h' : 'n')
-    } else record('x')
+    if (practice) return
+    const thrownDarts = darts
+    if (r.kind === 'shot') changeCheckout((now) => solvedOn(now, today, score, thrownDarts))
+    else changeCheckout((now) => played(now, today))
   }
   const hint = () => {
-    const next = Math.min(hintStep + 1, hints.length)
-    setHintStep(next)
-    if (next === hints.length && !solved) record('x') // shown the whole way: she gave up today
+    setHintStep(Math.min(hintStep + 1, hints.length))
+    // a hint on any device counts for the day (Hanna, 3 December); after solving it changes nothing
+    if (!practice && !solved) changeCheckout((now) => hinted(now, today))
   }
-  const chooseView = (v: View) => {
-    setView(v)
-    save(viewKey, v)
-  }
+  const chooseView = (v: View) => changeCheckout((now) => withView(now, v))
 
   const thrown = darts.reduce((t, d) => t + dartValue(d), 0)
   const labels = darts.map(dartLabel).join(' · ')
@@ -231,10 +194,10 @@ export function CheckoutPuzzle({ today, compact = false }: { today: string; comp
 
 /**
  * The puzzle's record on the Darts tab (Hanna, 29 November): solved, without hints, the run of
- * days, the head-to-head with The Bookworm, and the badges. On this device only.
+ * days, the head-to-head with The Bookworm, and the badges. Synced across her devices.
  */
 export function CheckoutStats({ today }: { today: string }) {
-  const [log, setLog] = useState<Record<string, DayMark>>({})
+  const [log, setLog] = useState<PuzzleLog>({})
   useEffect(() => {
     const read = () => setLog(readLog())
     read()

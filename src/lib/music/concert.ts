@@ -12,7 +12,8 @@ import type { Instrument } from './instruments'
 
 /** "From: The Hobbit, Throne of Glass, Pride and Prejudice"; more than 4: the first 3 and "and 5 more". */
 export function concertFrom(musicians: readonly Musician[]): string {
-  const names = musicians.map((m) => m.series)
+  const names = musicians.filter((m) => !m.standalones).map((m) => m.series)
+  if (names.length < musicians.length) names.push('your standalones')
   if (names.length <= 4) return `From: ${names.join(', ')}`
   return `From: ${names.slice(0, 3).join(', ')} and ${names.length - 3} more`
 }
@@ -25,9 +26,13 @@ export function concertName(music: YearMusic): string {
 
 /** The pieces: her finished series in finishing order, "1. The Hobbit"; more than 12: the first 11 and "and 4 more". */
 export function programmePieces(musicians: readonly Musician[]): string[] {
-  const all = musicians.map((m, i) => `${i + 1}. ${m.series}`)
-  return all.length <= 12 ? all : [...all.slice(0, 11), `and ${all.length - 11} more`]
+  return upTo12(musicians.filter((m) => !m.standalones).map((m, i) => `${i + 1}. ${m.series}`))
 }
+
+const upTo12 = (all: string[]) => (all.length <= 12 ? all : [...all.slice(0, 11), `and ${all.length - 11} more`])
+
+/** The Interludes after the pieces (Hanna, 3 Dec 2026): the year's finished standalones, in finishing order. */
+export const programmeInterludes = (music: Pick<YearMusic, 'interludes'>): string[] => upTo12((music.interludes ?? []).map((t, i) => `${i + 1}. ${t}`))
 
 /** The orchestra: "Oboe · you" first, then each instrument with a count, in the order they joined. */
 export function programmeOrchestra(musicians: readonly Musician[]): string[] {
@@ -43,7 +48,10 @@ export function programmeShare(year: number, music: YearMusic): ShareSpec {
     subtitle: programmeOrchestra(music.musicians).join(' · '),
     columns: 2,
     aspect: 0.32,
-    tiles: programmePieces(music.musicians).map((p) => ({ label: '', caption: p, color: '#f7efe0', on: true })),
+    tiles: [
+      ...programmePieces(music.musicians).map((p) => ({ label: '', caption: p, color: '#f7efe0', on: true })),
+      ...programmeInterludes(music).map((p) => ({ label: 'Interlude', caption: p, color: '#efe6f7', on: true })),
+    ],
   }
 }
 

@@ -4,7 +4,7 @@ import { addDays } from '../creatures/days'
 import { allSeries } from '../seriesPage'
 import { sleepSeriesKeys } from '../sleepSeries'
 import { notOutYet } from '../upcoming'
-import { BANDSTAND_RUN, orchestra, yearMusic } from '../garden/music'
+import { BANDSTAND_RUN, orchestra, standaloneYears, standalonesToGo, yearMusic } from '../garden/music'
 import type { Musician, YearMusic } from '../garden/music'
 import { seriesFinishes } from '../garden/path'
 import { FAMILY_OF, INSTRUMENT_NAMES, instrumentForSeries } from './instruments'
@@ -31,6 +31,7 @@ export function orchestraYears(all: readonly Book[], practice: ReadonlySet<strin
   const now = Number(today.slice(0, 4))
   const years = new Set<number>([now])
   for (const f of seriesFinishes(all, today)) years.add(Number(f.day.slice(0, 4)))
+  for (const y of standaloneYears(all, today)) years.add(y)
   for (const d of practice) if (d <= today) years.add(Number(d.slice(0, 4)))
   return [...years]
     .filter((y) => Number.isInteger(y) && y <= now)
@@ -43,7 +44,16 @@ export function orchestraYears(all: readonly Book[], practice: ReadonlySet<strin
 export const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
 
 /** Who brought this musician: "Brought by finishing the Throne of Glass series on 3 May". */
-export const broughtBy = (m: Musician) => `Brought by finishing the ${m.series} series on ${shortDay(m.day)}`
+export const broughtBy = (m: Musician) =>
+  m.standalones
+    ? `Brought by finishing ${m.standalones.length} standalones, the last on ${shortDay(m.day)}`
+    : `Brought by finishing the ${m.series} series on ${shortDay(m.day)}`
+
+/** The standalones hint under the next musician: "2 more standalones and a musician joins." */
+export function standalonesLine(all: readonly Book[], today = localDay()): string {
+  const n = standalonesToGo(all, today)
+  return `${n} more ${n === 1 ? 'standalone' : 'standalones'} and a musician joins.`
+}
 
 /** "Violin · strings" for a musician's heading. */
 export const musicianTitle = (m: Musician) => `${INSTRUMENT_NAMES[m.instrument]} · ${m.family}`

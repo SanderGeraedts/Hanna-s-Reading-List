@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { CheckoutCard } from './BoardGames'
+import { showCheckout } from '#/lib/darts/checkoutLive'
 import { CHECKOUT_NUMBERS, checkoutOfTheDay } from '#/lib/darts/checkout'
 import { checkDarts, resultLine } from '#/lib/darts/checkoutPuzzle'
 
 afterEach(cleanup)
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  showCheckout(undefined)
+})
 
 /** The Checkout of the day as a puzzle, in place of Shanghai (Hanna, 29 November, T-0153). */
 describe('checking her darts', () => {

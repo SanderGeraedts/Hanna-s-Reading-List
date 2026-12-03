@@ -5,7 +5,8 @@ import type { Darts } from '#/lib/darts/store'
 import { setDartsDay } from '#/lib/darts/store'
 import { encodeWindows } from '#/lib/darts/tournaments'
 import { addDaysIso } from '#/lib/darts/ical'
-import { logKey } from '#/lib/darts/puzzleStats'
+import { showCheckout } from '#/lib/darts/checkoutLive'
+import { hinted, solved } from '#/lib/darts/checkoutStore'
 import { TournamentsSlot } from './TournamentsSlot'
 import type { DartsState } from './useDarts'
 
@@ -24,7 +25,10 @@ const book = (id: string, over: Partial<Book> = {}): Book =>
   ({ id, title: `Title ${id}`, authors: ['A'], status: 'want', addedAt: '2026-01-01', pileFrom: '2026-12-01', ...over }) as Book
 const log = (from: string, n: number, per: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [addDaysIso(from, i), per]))
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  showCheckout(undefined)
+})
 afterEach(() => cleanup())
 
 const worlds = { code: 'w', start: '2026-12-11', end: '2027-01-03' }
@@ -83,8 +87,8 @@ describe('rivals', () => {
 })
 
 describe('the season review and the career', () => {
-  it('after the Worlds: the season in review, and the career with the puzzle record from this device', () => {
-    localStorage.setItem(logKey, JSON.stringify({ '2026-11-20': 'n', '2026-12-01': 'h' }))
+  it('after the Worlds: the season in review, and the career with the synced puzzle record', () => {
+    showCheckout(solved(hinted(solved(undefined, '2026-11-20', 2, [{ ring: 'D', n: 1 }]), '2026-12-01'), '2026-12-01', 4, [{ ring: 'D', n: 2 }]))
     render(<TournamentsSlot books={[reading]} state={stateOf(worldsDarts(), '2027-01-10')} nick="Queen" worm="The Bookworm" />)
     const review = screen.getByRole('heading', { name: 'Season 2026/27 in review' }).closest('section')!
     expect(within(review).getByText('Matches won')).toBeTruthy()

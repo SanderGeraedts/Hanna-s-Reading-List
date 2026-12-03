@@ -17,6 +17,7 @@ import {
   pieceLength,
   practiceMonth,
   shiftMonth,
+  standalonesLine,
 } from '#/lib/music/orchestra'
 import { practiceDaysLine } from '#/lib/practice'
 import { usePractice } from '../PracticeContext'
@@ -163,6 +164,7 @@ export function OrchestraPage({ books, today = localDay() }: Props) {
                     <span className="muted small-text">
                       {broughtBy(m)}
                       {m.genre ? ` (${m.genre.toLowerCase()})` : ''}
+                      {m.standalones ? `: ${m.standalones.join(', ')}` : ''}
                     </span>
                   </span>
                 </li>
@@ -170,7 +172,9 @@ export function OrchestraPage({ books, today = localDay() }: Props) {
             </ul>
             {isNow && (
               <p className="small-text orchestra-next">
-                <strong>Next musician:</strong> {nextMusicianLine(next)}
+                <strong>Next musician:</strong> <span>{nextMusicianLine(next)}</span>
+                <br />
+                <span>{standalonesLine(books, today)}</span>
               </p>
             )}
           </section>
