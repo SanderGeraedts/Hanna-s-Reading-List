@@ -28,7 +28,8 @@ function fullSet(quality: 'low' | 'high') {
 const skinned = (rig: DogRig) => {
   let mesh: THREE.SkinnedMesh | undefined
   rig.root.traverse((o) => {
-    if ((o as THREE.SkinnedMesh).isSkinnedMesh) mesh = o as THREE.SkinnedMesh
+    // her body (the coat shell, 3 December 2026, is a second skinned mesh)
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh && o.name === 'dog') mesh = o as THREE.SkinnedMesh
   })
   if (!mesh) throw new Error('no skinned mesh')
   return mesh
@@ -143,6 +144,77 @@ describe('the dog model', () => {
     for (const mix of [0.25, 0.5, 0.75]) {
       expect(posedBox(rig, { pose: 'stand', to: 'playDead', mix }).min.y, `flop ${mix}`).toBeGreaterThanOrEqual(-0.02)
     }
+  })
+
+  it('has a retriever’s head: a broad skull and a deep, medium muzzle (3 December 2026)', () => {
+    const rig = buildDog('high')
+    const mesh = skinned(rig)
+    const pos = mesh.geometry.attributes.position
+    const skin = mesh.geometry.attributes.skinIndex
+    const weight = mesh.geometry.attributes.skinWeight
+    const head = mesh.skeleton.bones.findIndex((b) => b.name === 'head')
+    let skull = 0
+    let top = -Infinity
+    let bottom = Infinity
+    for (let i = 0; i < pos.count; i++) {
+      if (skin.getX(i) !== head || weight.getX(i) < 0.99) continue
+      const z = pos.getZ(i)
+      if (z > 0.17 && z < 0.23) skull = Math.max(skull, Math.abs(pos.getX(i)))
+      if (z > 0.284 && z < 0.292) {
+        top = Math.max(top, pos.getY(i))
+        bottom = Math.min(bottom, pos.getY(i))
+      }
+    }
+    console.info(`skull ${(skull * 2).toFixed(3)} m wide, muzzle ${(top - bottom).toFixed(3)} m deep`)
+    expect(skull * 2).toBeGreaterThan(0.115)
+    expect(top - bottom).toBeGreaterThan(0.045)
+  })
+
+  it('moves like a dog: a tail carried low with a curve, a trot in diagonal pairs, and a relaxed down on one hip', () => {
+    const rig = buildDog('low')
+    const at = (name: string) => rig.root.getObjectByName(name)!.getWorldPosition(new THREE.Vector3())
+    const pose = (f: DogFrame) => {
+      rig.apply(f)
+      rig.root.updateMatrixWorld(true)
+    }
+    // standing, the tail hangs from the croup and curves up again towards the tip
+    pose({ pose: 'stand' })
+    const [t1, t3, t4] = [at('tail1'), at('tail3'), at('tail4')]
+    const rest = Object.fromEntries(['pawL', 'pawR', 'footL', 'footR'].map((n) => [n, at(n).y]))
+    expect(t4.y).toBeLessThan(t1.y - 0.04)
+    expect(t3.y - t4.y).toBeLessThan(t1.y - t3.y)
+    // trotting, the diagonal feet rise and fall together, and the two fronts take turns
+    const lift: Record<string, number[]> = { pawL: [], pawR: [], footL: [], footR: [] }
+    let headLow = Infinity
+    let headHigh = -Infinity
+    for (let k = 0; k < 40; k++) {
+      pose({ pose: 'trot', t: (k / 40) * 0.5 })
+      for (const n of Object.keys(lift)) lift[n].push(at(n).y - rest[n])
+      const h = at('head').y - at('chest').y
+      headLow = Math.min(headLow, h)
+      headHigh = Math.max(headHigh, h)
+    }
+    const corr = (a: number[], b: number[]) => {
+      const m = (x: number[]) => x.reduce((s, v) => s + v, 0) / x.length
+      const [ma, mb] = [m(a), m(b)]
+      let ab = 0
+      let aa = 0
+      let bb = 0
+      a.forEach((v, i) => {
+        ab += (v - ma) * (b[i] - mb)
+        aa += (v - ma) ** 2
+        bb += (b[i] - mb) ** 2
+      })
+      return ab / Math.sqrt(aa * bb)
+    }
+    expect(corr(lift.pawL, lift.footR)).toBeGreaterThan(0.3)
+    expect(corr(lift.pawR, lift.footL)).toBeGreaterThan(0.3)
+    expect(corr(lift.pawL, lift.pawR)).toBeLessThan(-0.3)
+    expect(headHigh - headLow).toBeGreaterThan(0.004) // a slight nod
+    // lying down, her hips roll over: both hind feet lie out to her left
+    pose({ pose: 'lie' })
+    expect((at('footL').x + at('footR').x) / 2).toBeGreaterThan(0.03)
+    expect(Math.abs(at('pawL').x + at('pawR').x) / 2).toBeLessThan(0.05) // front legs straight ahead
   })
 
   it('a pose is the same whenever it is applied (no state leaks between frames)', () => {

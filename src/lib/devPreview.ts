@@ -3,6 +3,10 @@ import { setDartsDay } from './darts/store'
 import type { Holiday } from './holidayStore'
 import { DOG_DOINGS, SURPRISES, TREASURES, VISITORS } from './garden/gardenDay'
 import type { DogDoing, GardenDay, Surprise, Treasure, Visitor } from './garden/gardenDay'
+import { addDaysIso } from './darts/ical'
+import { HER, WORLD_CUP, decodeWindows, encodeWindows } from './darts/tournaments'
+import type { WorldsFinal } from './darts/worldsFinal'
+import { WORLDS_SEEN_KEYS } from './darts/worldsFinal'
 
 /**
  * Dev-only previews for local testing (T-0153), like `?demo=1`: `?preview=darts-night` shows the
@@ -69,7 +73,7 @@ export const CELEBRATION_PREVIEWS: Record<
  * and, while the darts-night preview is on, sets the page's clock to that evening (time still runs).
  * A function, so a production build, which never calls it, drops it.
  */
-export const previewClockScript = () => `(function(){try{var G=new URLSearchParams(location.search).get('garden');if(G==='off')localStorage.removeItem(${JSON.stringify(GARDEN_PREVIEW_KEY)});else if(G)localStorage.setItem(${JSON.stringify(GARDEN_PREVIEW_KEY)},G)}catch(e){}})();(function(){try{var K=${JSON.stringify(PREVIEW_KEY)};var M=${JSON.stringify(CELEBRATION_PREVIEWS)};var q=new URLSearchParams(location.search).get('preview');
+export const previewClockScript = () => `(function(){try{var G=new URLSearchParams(location.search).get('garden');if(G==='off')localStorage.removeItem(${JSON.stringify(GARDEN_PREVIEW_KEY)});else if(G)localStorage.setItem(${JSON.stringify(GARDEN_PREVIEW_KEY)},G)}catch(e){}})();(function(){try{var W=new URLSearchParams(location.search).get('worlds');if(!W)return;${JSON.stringify(WORLDS_SEEN_KEYS)}.forEach(function(k){localStorage.removeItem(k)});if(W==='off')localStorage.removeItem(${JSON.stringify(WORLDS_PREVIEW_KEY)});else localStorage.setItem(${JSON.stringify(WORLDS_PREVIEW_KEY)},W)}catch(e){}})();(function(){try{var K=${JSON.stringify(PREVIEW_KEY)};var M=${JSON.stringify(CELEBRATION_PREVIEWS)};var q=new URLSearchParams(location.search).get('preview');
 if(q==='darts-night'||(q&&M[q]))localStorage.setItem(K,q);if(q==='off')localStorage.removeItem(K);
 var p=localStorage.getItem(K),R=Date,t;
 if(p==='darts-night')t=[${+DARTS_NIGHT_DAY.slice(0, 4)},${+DARTS_NIGHT_DAY.slice(5, 7)},${+DARTS_NIGHT_DAY.slice(8, 10)},${DARTS_NIGHT_HOUR},${DARTS_NIGHT_MINUTE}];
@@ -109,6 +113,47 @@ export function gardenPreviewOf(q: string | null, base: GardenDay, dog: boolean)
 export function gardenPreview(base: GardenDay, dog: boolean): GardenDay {
   try {
     return gardenPreviewOf(localStorage.getItem(GARDEN_PREVIEW_KEY), base, dog)
+  } catch {
+    return base
+  }
+}
+
+/**
+ * `?preview=world-cup` (3 Dec 2026): a World Cup window that started 6 days ago and runs another
+ * week, every day of it a darts day, so the pairs knock-out with her dog shows on the Darts tab
+ * (with the demo's dog, `?demo=1`). Her old darts settings come back with `?preview=off`.
+ */
+export function previewWorldCup(d: Darts, today: string): Darts {
+  const start = addDaysIso(today, -6)
+  const end = addDaysIso(today, 7)
+  const kicked = d.k && d.k <= start ? d.k : addDaysIso(today, -30)
+  const windows = [...decodeWindows(d.t).filter((w) => w.code !== WORLD_CUP), { code: WORLD_CUP, start, end }]
+  let next: Darts = { ...d, k: kicked, t: encodeWindows(windows) }
+  for (let day = start; day <= end; day = addDaysIso(day, 1)) next = setDartsDay(next, day, true, day)
+  return next
+}
+
+/**
+ * `?worlds=final` / `won` / `rival` (3 Dec 2026): the Worlds final's big night shows today, as if
+ * she were in the final (`final`: the big walk-on and the festive room), had just won it (`won`:
+ * the celebration, the gold flight and the replay), or a rival had won it (`rival`: the replay
+ * card), until `?worlds=off`. Only the look: nothing is saved and no game changes.
+ */
+export const WORLDS_PREVIEW_KEY = 'hrl-dev-worlds'
+
+/** Today's Worlds final with the preview put in (`q` from WORLDS_PREVIEW_KEY). */
+export function worldsPreviewOf(q: string | null, base: WorldsFinal | null, today: string): WorldsFinal | null {
+  const at = { key: `preview-${q}`, year: today.slice(0, 4), days: [today] }
+  if (q === 'final') return { ...at, opponent: 11, bigNight: true, result: null, celebrate: false, replay: false }
+  if (q === 'won') return { ...at, opponent: 11, bigNight: false, result: { champion: HER, runnerUp: 11, champ: 412, runner: 377 }, celebrate: true, replay: true }
+  if (q === 'rival') return { ...at, opponent: null, bigNight: false, result: { champion: 11, runnerUp: 23, champ: 298, runner: 265 }, celebrate: false, replay: true }
+  return base
+}
+
+/** The Worlds preview kept in this browser, put into today's final. */
+export function worldsPreview(base: WorldsFinal | null, today: string): WorldsFinal | null {
+  try {
+    return worldsPreviewOf(localStorage.getItem(WORLDS_PREVIEW_KEY), base, today)
   } catch {
     return base
   }

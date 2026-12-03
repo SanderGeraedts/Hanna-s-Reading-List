@@ -13,7 +13,7 @@ afterEach(() => {
 })
 
 let api: DogApi
-function Harness({ start = {}, onSave }: { start?: Extras; onSave: (x: Extras) => void }) {
+function Harness({ start = {}, onSave, dartsDay = false }: { start?: Extras; onSave: (x: Extras) => void; dartsDay?: boolean }) {
   const [extras, setExtras] = useState<Extras>(start)
   const dog = useDogState({
     books: [],
@@ -24,6 +24,7 @@ function Harness({ start = {}, onSave }: { start?: Extras; onSave: (x: Extras) =
     },
     signedIn: false,
     ready: true,
+    dartsDay,
   })
   api = dog
   useEffect(() => {}, [dog])
@@ -84,5 +85,33 @@ describe('"<name> and you"', () => {
     expect(screen.getByText('Learns at Sniff buddies')).toBeTruthy()
     expect(screen.getByText('A secret for Best friends')).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/points?\b/i)
+  })
+})
+
+describe('her outfits', () => {
+  it('lets her pick an earned outfit or None; locked ones say how to earn them', () => {
+    const save = vi.fn()
+    // 120 points: Sniff buddies (level 3), so the lilac bandana is hers and the mint one is not yet
+    render(<Harness start={{ dog: { n: 'Pip', p: 120, d: '2026-01-01' } }} onSave={save} />)
+    act(() => api.openPanel(null))
+    const row = screen.getByRole('group', { name: 'Outfits' })
+    expect(row.textContent).toContain('Mint bandana · At Walk pals')
+    expect(row.textContent).toContain('Raincoat · Finish your first walking route')
+    expect(row.textContent).toContain('Christmas sweater · Open Advent door 24')
+    expect(screen.queryByRole('button', { name: /Mint bandana/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Lilac bandana/ }))
+    expect(save.mock.calls.at(-1)![0].dog.o).toBe('l')
+    expect(screen.getByRole('button', { name: /Lilac bandana/ }).getAttribute('aria-pressed')).toBe('true')
+    expect(document.querySelector('.dog-head [data-outfit="bandana"]')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'None' }))
+    expect(save.mock.calls.at(-1)![0].dog.o).toBeUndefined()
+    expect(document.querySelector('.dog-head [data-outfit]')).toBeNull()
+  })
+
+  it('wears the darts bandana by itself on a darts day', () => {
+    render(<Harness start={{ dog: { n: 'Pip', d: '2026-01-01' } }} onSave={() => {}} dartsDay />)
+    act(() => api.openPanel(null))
+    expect(screen.getByText('Darts day: she wears her little darts bandana today.')).toBeTruthy()
+    expect(document.querySelector('.dog-head [data-outfit="darts"]')).toBeTruthy()
   })
 })

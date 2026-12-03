@@ -59,8 +59,8 @@ export async function applyPreviewIfAsked(opts: {
   if (!opts.dev) return false
   const params = new URLSearchParams(opts.search)
   const asked = params.get('preview')
-  if (asked !== 'darts-night' && asked !== 'holiday' && asked !== 'off') return false
-  const { PREVIEW_BACKUP_KEY, PREVIEW_HOLIDAY_BACKUP_KEY, previewDarts, previewHoliday } = await import('./devPreview')
+  if (asked !== 'darts-night' && asked !== 'world-cup' && asked !== 'holiday' && asked !== 'off') return false
+  const { PREVIEW_BACKUP_KEY, PREVIEW_HOLIDAY_BACKUP_KEY, previewDarts, previewHoliday, previewWorldCup } = await import('./devPreview')
   const { extrasFrom, listToSave } = await import('./extras')
   const { MAX_CHALLENGES } = await import('./ownChallenges')
   // her extras (darts settings among them) ride in one entry of her signed-out challenges list
@@ -80,6 +80,12 @@ export async function applyPreviewIfAsked(opts: {
   if (asked === 'darts-night') {
     if (opts.storage.getItem(PREVIEW_BACKUP_KEY) === null) opts.storage.setItem(PREVIEW_BACKUP_KEY, JSON.stringify(extras.darts ?? null))
     next = listToSave(list, { ...extras, darts: previewDarts(extras.darts ?? {}) }, year, MAX_CHALLENGES)
+  } else if (asked === 'world-cup') {
+    // the World Cup with her dog (3 Dec 2026): a World Cup window running now; the old darts settings kept for ?preview=off
+    if (opts.storage.getItem(PREVIEW_BACKUP_KEY) === null) opts.storage.setItem(PREVIEW_BACKUP_KEY, JSON.stringify(extras.darts ?? null))
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    next = listToSave(list, { ...extras, darts: previewWorldCup(extras.darts ?? {}, today) }, year, MAX_CHALLENGES)
   } else if (asked === 'holiday') {
     // holiday mode (30 November 2026): a holiday that is on today; the old settings kept for ?preview=off
     if (opts.storage.getItem(PREVIEW_HOLIDAY_BACKUP_KEY) === null) opts.storage.setItem(PREVIEW_HOLIDAY_BACKUP_KEY, JSON.stringify(extras.holiday ?? null))

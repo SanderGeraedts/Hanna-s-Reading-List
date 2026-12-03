@@ -39,6 +39,7 @@ export function ReadingTodayCard({
   pet = null,
   darts,
   onOpenDarts,
+  onOpenOrchestra,
 }: {
   books: Book[]
   onShowBook: (id: string) => void
@@ -54,6 +55,8 @@ export function ReadingTodayCard({
   /** darts (T-0150): one line under the streak, never a block (D-0093) */
   darts?: DartsState
   onOpenDarts?: () => void
+  /** the 🎻 beside the practice line: the Orchestra page */
+  onOpenOrchestra?: () => void
 }) {
   const today = localDay()
   const kept = useKeptDays()
@@ -89,10 +92,29 @@ export function ReadingTodayCard({
         ))}
       </button>
       {welcomeLine && <p className="small-text reading-welcome">{welcomeLine}</p>}
-      <p className={`small-text reading-streak${goalLine ? ' with-goal' : ''}`}>{streakLine(streak)}</p>
+      <p className={`small-text reading-streak${goalLine ? ' with-goal' : ''}`}>
+        {/* the streak is about her days: one tap to the calendar (Hanna, 3 Dec 2026) */}
+        {onOpenCalendar ? (
+          <button type="button" className="link-btn" onClick={onOpenCalendar}>
+            {streakLine(streak)}
+          </button>
+        ) : (
+          streakLine(streak)
+        )}
+      </p>
       {goalLine && <p className="muted small-text reading-goal">{goalLine}</p>}
       {/* music practice (T-0156 Design A1): one toggle line under the streak, above darts */}
-      <PracticeLine today={today} />
+      {onOpenOrchestra ? (
+        <div className="practice-row">
+          <PracticeLine today={today} />
+          {/* her musicians are one tap away (Hanna, 3 Dec 2026) */}
+          <button type="button" className="btn small quiet open-link" aria-label="Open the Orchestra" title="Orchestra" onClick={onOpenOrchestra}>
+            <span aria-hidden>🎻 ›</span>
+          </button>
+        </div>
+      ) : (
+        <PracticeLine today={today} />
+      )}
       {darts && <DartsLine state={darts} onOpen={onOpenDarts} books={books} />}
       <DogLine />
 
@@ -138,7 +160,9 @@ function ReadingRow({ book, onShowBook, onUpdate, onOpenMap }: { book: Book; onS
         <Cover book={book} small />
       </button>
       <div className="reading-row-text">
-        <strong>{book.title}</strong>
+        <button type="button" className="link-btn" onClick={() => onShowBook(book.id)}>
+          <strong>{book.title}</strong>
+        </button>
         <span className="progress-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${book.title} progress`}>
           <span style={{ width: `${pct}%` }} />
         </span>

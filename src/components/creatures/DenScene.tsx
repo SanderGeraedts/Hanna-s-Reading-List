@@ -10,6 +10,10 @@ import { skyAt, weatherAt } from '#/lib/creatures/weather'
 import { CURRENT_RANGE, GENTLE_RANGE, GENTLE_WALK, HOP, WALK, gentleTarget, isHopper, pickCurrentRoam, roamTarget } from '#/lib/creatures/denRoam'
 import type { RoamRange, RoamState } from '#/lib/creatures/denRoam'
 import { bedTopAt, clearTarget, clearanceFor, denFootprints, insideAny, offBed, pushOutOf, stepAround } from '#/lib/creatures/denProps'
+import { playPlace, playingAt } from '#/lib/creatures/denPlay'
+import type { PetLike } from '#/lib/creatures/personality'
+import { localDay } from '#/lib/library'
+import { stepPlay } from './denPlayMove'
 import { creatureFor, eyeOpen, headTilt, rigOf, usePageVisible } from './pose'
 import { animalRigOf, poseAnimal } from './animalPose'
 import { SPARKLE_SPOTS, glowTex, makeEgg, sparkleTexture } from './eggModel'
@@ -126,6 +130,13 @@ export function DenScene({ shows, cookies, phone, reduce, paused, reaction, onCr
   const stopped = paused || !visible
   // a phone or reduce motion: render on demand (the idle asks for frames itself); a computer: every frame
   const frameloop = stopped ? 'never' : phone || reduce ? 'demand' : 'always'
+  // her pets play together (Hanna, 3 Dec 2026): on a computer, where they walk the den, never with
+  // reduce motion; the pet on the cushion joins in only while it may roam
+  const today = localDay(clock)
+  const players = useMemo(
+    () => (phone || reduce || !pets || pets.length < 2 || !dressOf ? undefined : pets.filter((p) => p.id !== currentPetId || (roamCurrent && shows.kind === 'creature'))),
+    [phone, reduce, pets, dressOf, currentPetId, roamCurrent, shows.kind],
+  )
   return (
     <Canvas
       className="den-canvas"
@@ -186,6 +197,8 @@ export function DenScene({ shows, cookies, phone, reduce, paused, reaction, onCr
           petId={currentPetId ?? null}
           roam={!!roamCurrent && !!currentPetId}
           session={session}
+          players={players}
+          today={today}
           onTap={() => currentPetId && pets && onTap?.(pets.find((p) => p.id === currentPetId)!)}
         />
       )}
@@ -198,6 +211,8 @@ export function DenScene({ shows, cookies, phone, reduce, paused, reaction, onCr
           session={session}
           onTap={onTap}
           onFeed={(p) => onFeed?.(p.id)}
+          players={players}
+          today={today}
         />
       )}
       {/* drag-to-feed: a cookie lifts from the bowl and follows the pointer */}
@@ -549,6 +564,8 @@ function Creature({
   petId,
   roam = false,
   session = 0,
+  players,
+  today,
   onTap,
 }: {
   species: SpeciesId
@@ -567,6 +584,9 @@ function Creature({
   roam?: boolean
   /** the den's seed for this session, so the walk isn't choreographed */
   session?: number
+  /** the pets that may play together (denPlay.ts) and today; left out: no games */
+  players?: readonly PetLike[]
+  today?: string
   onTap?: () => void
 }) {
   const q: CreatureQuality = phone ? 'low' : 'high'
@@ -701,7 +721,33 @@ function Creature({
     }
     // ---- roaming (T-0046 Design §2–§5, D-0040) ----
     let stepping = false
-    if (walking) {
+    // playing with another pet (denPlay.ts, Hanna 3 Dec 2026): on the den's own clock, so both play in step
+    const playing = walking && players && today && petId && !react.current ? playingAt(players, today, petId, t) : null
+    const place = playing ? playPlace(playing.m, petId!, playing.k) : null
+    let asleep = false
+    let waving = false
+    if (walking && place) {
+      const step = stepPlay(pos.current, facing, place, hop ? HOP : WALK, d)
+      stepping = step.moved
+      asleep = place.pose === 'sleep' && step.there
+      waving = place.pose === 'wave' && step.there
+      lift.current = bedTopAt(Math.hypot(pos.current.x - props.bed.x, pos.current.z - props.bed.z), seat, props.bed.r)
+      if (!animal) {
+        const armL = rig.root.getObjectByName('part:armL')
+        const armR = rig.root.getObjectByName('part:armR')
+        const ease = 1 - Math.min(1, 6 * d)
+        if (armL) armL.rotation.x = stepping ? Math.sin(t * Math.PI * 6) * 0.4 : armL.rotation.x * ease
+        if (armR && waving) armR.rotation.set(-1.2, armR.rotation.y, Math.sin(t * Math.PI * 4) * 0.6)
+        else if (armR) {
+          armR.rotation.x = stepping ? -Math.sin(t * Math.PI * 6) * 0.4 : armR.rotation.x * ease
+          armR.rotation.z *= ease
+        }
+      }
+      if (stepping) bob += hop ? 0.04 * Math.abs(Math.sin(t * Math.PI * 3)) : 0.015 * Math.abs(Math.sin(t * Math.PI * 5))
+      if (asleep && rig.eyes) rig.eyes.scale.y = rig.base.eyes.y * 0.05
+      if (rig.head && asleep) rig.head.rotation.x = rig.base.head.x + 0.25
+      if (rig.head && waving) rig.head.rotation.z = rig.base.head.z + Math.sin(t * Math.PI * 2) * 0.12
+    } else if (walking) {
       // a reaction (pet, feed, level-up, trick) freezes the walk and its clock
       const busy = react.current !== null
       if (busy) frozen.current += d
@@ -787,7 +833,8 @@ function Creature({
       // the den picks `sleep` and it has got there (Design §3.3, §4.3, §5)
       const st = roamState.current
       const home = st ? Math.hypot(st.target.x - pos.current.x, st.target.z - pos.current.z) <= 0.02 : false
-      const pose = react.current ? 'sit' : stepping ? 'walk' : walking && st?.s === 'sleep' && home ? 'sleep' : 'sit'
+      const pose = react.current ? 'sit' : stepping ? 'walk' : asleep || (walking && !place && st?.s === 'sleep' && home) ? 'sleep' : 'sit'
+      if (waving && !paw) paw = { x: -1.1, z: Math.sin(t * Math.PI * 4) * 0.5 }
       const out = poseAnimal(animal, { t, dt: d, pose, stepping, idle, phone, reduce, paw, bodyExtra: { x: bowX, z: rig.body?.rotation.z ?? 0 } }, rig.base)
       bob += out.bob
       if (rig.eyes) {

@@ -8,7 +8,7 @@ import type { CelebrationId, CelebrationSettings, Occurrence } from './celebrati
 import { CELEBRATIONS, celebrationOf, daysBetween, isOn, nextOccurrence, occurrence, previousOccurrence } from './celebrations'
 import { KEEPSAKES, KEEPSAKES_SINCE } from './celebrationKeepsakes'
 import type { Keepsake } from './celebrationKeepsakes'
-import { onThePile } from './someday'
+import { pileBooks } from './someday'
 
 /**
  * What the celebration days give and say (Hanna, 29 November 2026): keepsakes, the line asking for
@@ -153,7 +153,7 @@ export function birthdayBook(books: readonly Book[], today: string, birthday: st
   if (!o) return undefined
   const inDays = daysBetween(today, o.from)
   if (inDays < 0 || inDays > BIRTHDAY_BOOK_DAYS) return undefined
-  const pile = books.filter(onThePile)
+  const pile = pileBooks(books)
   if (!pile.length) return undefined
   const book = [...pile].sort((a, b) => mixedHash(`bday:${o.year}:${a.id}`) - mixedHash(`bday:${o.year}:${b.id}`))[0]
   return { book, inDays }
@@ -230,7 +230,7 @@ const COSY = /cos(y|ies)|comfort|found family|small town|slice of life|feel-?goo
 
 /** Autumn cosy week: the cosiest books on her pile (a cosy trope or genre first, then the shortest), at most three. */
 export function cosiestBooks(books: readonly Book[]): Book[] {
-  const pile = books.filter(onThePile)
+  const pile = pileBooks(books)
   const cosy = (b: Book) => [...(b.tropes ?? []), ...(b.genres ?? [])].some((t) => COSY.test(t))
   return [...pile].sort((a, b) => Number(cosy(b)) - Number(cosy(a)) || (a.pages ?? 9999) - (b.pages ?? 9999)).slice(0, 3)
 }

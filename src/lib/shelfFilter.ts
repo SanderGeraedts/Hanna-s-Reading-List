@@ -5,25 +5,28 @@ import { languageName } from './languages'
 import { allFinishes } from './stats'
 import { foldTrope, hasTrope, tropeCounts } from './tropes'
 import { NO_GENRE, filterByGenre, genreOptions } from './genreFilter'
-import { isSomeday } from './someday'
+import { isSomeday, sleepShelfIds } from './someday'
 
 /**
  * The six bookcases and the filter row above the shelf (D-0046, D-0074, D-0133: Someday).
  *
  * One pure module owns which books the shelf shows: the bookcase switch
- * (All · Read · To read · Someday · Digital · Wishlist), the seven filters (genre, a minimum rating, a
+ * (All · Read · To read · Someday · 🌙 Sleep · Digital · Wishlist), the seven filters (genre, a minimum rating, a
  * minimum spice, the year read, the language, a trope and the format), which options each
  * filter offers for a shelf, and the line that says what is on. Nothing here is
  * saved: the page holds the state and a reload starts fresh.
  */
 
-export type BookcaseId = 'all' | 'read' | 'want' | 'someday' | 'digital' | 'wish'
+export type BookcaseId = 'all' | 'read' | 'want' | 'someday' | 'sleep' | 'digital' | 'wish'
+
+const NO_SLEEP: ReadonlySet<string> = new Set()
 
 export const BOOKCASES: Array<{ id: BookcaseId; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'read', label: 'Read' },
   { id: 'want', label: 'To read' },
   { id: 'someday', label: 'Someday' },
+  { id: 'sleep', label: '🌙 Sleep' },
   { id: 'digital', label: 'Digital' },
   { id: 'wish', label: 'Wishlist' },
 ]
@@ -38,9 +41,14 @@ export const DIGITAL_FORMATS: readonly BookFormat[] = ['ebook', 'audiobook', 'st
  * in the Wishlist bookcase and in no other, and nothing she owns is ever in Wishlist. So
  * even a page that hands the whole library to the shelf cannot put a wish among her books.
  */
-export function inBookcase(book: Book, bookcase: BookcaseId): boolean {
+export function inBookcase(book: Book, bookcase: BookcaseId, sleep: ReadonlySet<string> = NO_SLEEP): boolean {
   if (bookcase === 'wish') return !!book.wish
   if (book.wish) return false
+  // the sleep shelf (Hanna, 3 December 2026) has every sleep read (`sleep`: their ids, from
+  // sleepShelfIds); one she still wants to read is there and in no other bookcase, one she is
+  // reading or has read is on Read (and All, Digital) as well
+  if (bookcase === 'sleep') return sleep.has(book.id)
+  if (sleep.has(book.id) && book.status === 'want') return false
   // a book on Someday (D-0133) is on the Someday bookcase and in no other
   if (bookcase === 'someday') return isSomeday(book)
   if (isSomeday(book)) return false
@@ -238,8 +246,10 @@ export function passesFilters(book: Book, filters: ShelfFilters): boolean {
  * so the short cut below only holds while there is no wish to keep out.
  */
 export function applyView(books: Book[], view: ShelfView): Book[] {
-  if (view.bookcase === 'all' && !isFiltered(view.filters) && !books.some((b) => b.wish || isSomeday(b))) return books
-  return books.filter((b) => inBookcase(b, view.bookcase) && passesFilters(b, view.filters))
+  // her sleep reads, worked out from her own books (a wish never makes one)
+  const sleep = sleepShelfIds(books.filter((b) => !b.wish))
+  if (view.bookcase === 'all' && !isFiltered(view.filters) && !books.some((b) => b.wish || isSomeday(b) || (sleep.has(b.id) && b.status === 'want'))) return books
+  return books.filter((b) => inBookcase(b, view.bookcase, sleep) && passesFilters(b, view.filters))
 }
 
 /** Is at least one filter set? (The bookcase is not a filter: Clear leaves it alone.) */

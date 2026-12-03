@@ -3,7 +3,7 @@ import { localDay } from './library'
 import { MINUTES_PER_PAGE } from './listening'
 import { amountUnit } from './readingLog'
 import { periodStats } from './stats'
-import { SOMEDAY_FROM, onThePile, pileStateAt } from './someday'
+import { SOMEDAY_FROM, pileBooks, pileStateAt, sleepShelfIds } from './someday'
 
 /**
  * More goals (Hanna, 29 November 2026), next to the books goal for the year:
@@ -80,7 +80,10 @@ function onPileAt(b: Book, day: string): boolean {
 export function pileProgress(books: Book[], year: number, today = localDay()) {
   // a year that began before the Someday shelf starts counting on the day it began (D-0133)
   const from = `${year}-01-01` < SOMEDAY_FROM && today >= SOMEDAY_FROM ? SOMEDAY_FROM : `${year}-01-01`
-  const start = books.filter((b) => onPileAt(b, from)).length
-  const now = books.filter(onThePile).length
+  // sleep reads wait on the sleep shelf (3 December): left out on both sides, so the move to it
+  // doesn't look like the pile shrank
+  const sleep = sleepShelfIds(books)
+  const start = books.filter((b) => !sleep.has(b.id) && onPileAt(b, from)).length
+  const now = pileBooks(books, sleep).length
   return { start, now, shrunk: Math.max(0, start - now), past: today.slice(0, 4) !== String(year) }
 }

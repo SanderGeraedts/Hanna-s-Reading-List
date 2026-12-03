@@ -49,10 +49,10 @@ describe('the filters behind one button (Hanna, 1 Dec: a bigger bookcase)', () =
 })
 
 describe('the bar above the shelf (T-0051, D-0046)', () => {
-  it('shows the six bookcases with All chosen', () => {
+  it('shows the seven bookcases with All chosen', () => {
     bar()
     const group = screen.getByRole('group', { name: 'Bookcase' })
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['All', 'Read', 'To read', 'Someday', 'Digital', 'Wishlist'])
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['All', 'Read', 'To read', 'Someday', '🌙 Sleep', 'Digital', 'Wishlist'])
     expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: 'Read' }).getAttribute('aria-pressed')).toBe('false')
   })

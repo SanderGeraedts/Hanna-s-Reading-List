@@ -218,6 +218,17 @@ describe('the lit room scoreboard (second review)', () => {
     expect(fitName('Queen', room, (s) => width(26, s))).toBe('Queen')
   })
 
+  it('with sets and legs (every day, Hanna 3 December) the name stops before the sets column', async () => {
+    const { NAME_ROOM, SCORE_COLUMNS, fitName, scoreboardFont } = await import('./DartsRoom')
+    const width = (f: number, s: string) => Array.from(s).length * f * 0.6
+    // the columns sit left to right: sets, legs, then the score ("501" at 26 px) without touching
+    expect(SCORE_COLUMNS.sets).toBeLessThan(SCORE_COLUMNS.legs)
+    expect(SCORE_COLUMNS.legs + width(20, '2') / 2).toBeLessThan(SCORE_COLUMNS.score - width(26, '501'))
+    expect(14 + NAME_ROOM).toBeLessThan(SCORE_COLUMNS.sets - width(20, '2') / 2)
+    const f = scoreboardFont('The Bookworm', NAME_ROOM, width)
+    expect(width(f, fitName('The Bookworm', NAME_ROOM, (s) => width(f, s)))).toBeLessThanOrEqual(NAME_ROOM)
+  })
+
   it("Between legs keeps a card's own class, not part 1's list class", () => {
     const d = setDartsDay({ k: '2026-11-01' }, '2026-12-03', true, '2026-12-01')
     render(<TournamentsSlot books={[]} state={stateOf(d, '2026-12-03')} nick="Queen" worm="The Bookworm" />)

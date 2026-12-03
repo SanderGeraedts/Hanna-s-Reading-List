@@ -1,5 +1,6 @@
 import type { Book } from './library'
 import { localDay, timesRead } from './library'
+import { sleepReadIds } from './sleepSeries'
 
 /**
  * The Someday shelf (Hanna, 2 December 2026, D-0133): her want-to-read books split in two. The
@@ -18,6 +19,12 @@ import { localDay, timesRead } from './library'
 
 /** The day the Someday shelf began: books added before it, not in Up next, start on Someday. */
 export const SOMEDAY_FROM = '2026-12-02'
+/**
+ * The day the sleep shelf began (Hanna, 3 December 2026): from it, her sleep reads (sleepSeries.ts)
+ * wait on their own '🌙 Sleep' bookcase instead of the pile or Someday. Everything counted before
+ * it stays as it was.
+ */
+export const SLEEP_SHELF_FROM = '2026-12-03'
 /** `pileFrom` for a book that was already on the pile at the big move (it left Up next): no join. */
 export const KEPT_ON_PILE = '2026-12-01'
 /** A Storytel save asks "Still want it?" after this many days on Someday. */
@@ -53,14 +60,32 @@ function joinedWhenAdded(b: Book): boolean {
  * there, or the day she added it by hand. Undefined for a wish, a book on the pile since before the
  * big move, a Storytel save she hasn't said Yes to, or a book that never waited.
  */
-export function pileJoinDay(b: Book): string | undefined {
+export function pileJoinDay(b: Book, sleep = false): string | undefined {
+  const day = joinDay(b, sleep)
+  // a sleep read joining from SLEEP_SHELF_FROM on joins the sleep shelf instead
+  return sleep && day && day >= SLEEP_SHELF_FROM ? undefined : day
+}
+
+/**
+ * The day a sleep read joined the sleep shelf, from SLEEP_SHELF_FROM on: what would have been a
+ * join to the pile (added by hand and waiting, moved over with a token, or moved up by its series).
+ * The sleep reads already on the pile or Someday at the move, Storytel saves and books that become
+ * a sleep read later come in free.
+ */
+export function sleepJoinDay(b: Book, sleep = true): string | undefined {
+  if (!sleep) return undefined
+  const day = joinDay(b, true)
+  return day && day >= SLEEP_SHELF_FROM ? day : undefined
+}
+
+function joinDay(b: Book, sleep: boolean): string | undefined {
   if (b.wish) return undefined
   if (b.pileFrom && DAY_RE.test(b.pileFrom)) return b.pileFrom >= SOMEDAY_FROM ? b.pileFrom : undefined
   const added = addedDay(b)
-  if (added < SOMEDAY_FROM) return somedayStartDay(b)
+  if (added < SOMEDAY_FROM) return somedayStartDay(b, sleep)
   if (joinedWhenAdded(b)) return added
   // started while it rested on Someday: it joined the pile that day (Hanna, 2 December)
-  return somedayStartDay(b)
+  return somedayStartDay(b, sleep)
 }
 
 /**
@@ -95,23 +120,26 @@ function rawStateAt(b: Book, day: string): 'pile' | 'someday' | undefined {
  * day: it uses a token, and finishing it earns 2 and counts as read from the pile. A brand-new
  * Storytel save she starts skips "Still want it?" the same way. Worked out, never written.
  */
-export function somedayStartDay(b: Book): string | undefined {
+export function somedayStartDay(b: Book, sleep = false): string | undefined {
   if (b.wish) return undefined
   return validDays(b.started)
-    .filter((d) => d >= SOMEDAY_FROM)
+    // a sleep read rests on the sleep shelf from SLEEP_SHELF_FROM, not on Someday
+    .filter((d) => d >= SOMEDAY_FROM && (!sleep || d < SLEEP_SHELF_FROM))
     .sort()
     .find((d) => rawStateAt(b, d) === 'someday')
 }
 
 /**
- * Which side a book was on on `day`, as far as the fields tell: 'pile', 'someday', or undefined
- * when it wasn't on the shelf as a want-to-read book in either. Status is not looked at: callers
- * check it. A book started while on Someday is on the pile from that day on.
+ * Which side a book was on on `day`, as far as the fields tell: 'pile', 'someday', 'sleep', or
+ * undefined when it wasn't on the shelf as a want-to-read book in any. Status is not looked at:
+ * callers check it. A book started while on Someday is on the pile from that day on. A sleep read
+ * (`sleep`, worked out from the whole shelf by the caller) is on the sleep shelf from
+ * SLEEP_SHELF_FROM on; before it, where it always was.
  */
-export function pileStateAt(b: Book, day: string): 'pile' | 'someday' | undefined {
+export function pileStateAt(b: Book, day: string, sleep = false): 'pile' | 'someday' | 'sleep' | undefined {
   const started = somedayStartDay(b)
-  if (started && day >= started) return 'pile'
-  return rawStateAt(b, day)
+  const was = started && day >= started ? 'pile' : rawStateAt(b, day)
+  return was && sleep && day >= SLEEP_SHELF_FROM ? 'sleep' : was
 }
 /** Is this book on Someday now? Only unread want-to-read books, never one in Up next. */
 export function isSomeday(b: Book): boolean {
@@ -124,6 +152,47 @@ export function isSomeday(b: Book): boolean {
 
 /** Is this book on her want-to-read pile (want to read, not a wish, not on Someday)? */
 export const onThePile = (b: Book) => b.status === 'want' && !b.wish && !isSomeday(b)
+
+// ---- the sleep shelf (Hanna, 3 December 2026) ------------------------------------------------------
+
+/** The ids of her sleep reads: all of them stand on the '🌙 Sleep' bookcase. */
+export function sleepShelfIds(books: readonly Book[]): Set<string> {
+  // working out series is slow on a big shelf: skip it when nothing is marked, and work it out
+  // once per shelf (the tokens, joins and finishes all ask)
+  if (!books.some((b) => b.sleepRead || b.sleepSeries)) return new Set()
+  let ids = sleepCache.get(books)
+  if (!ids) sleepCache.set(books, (ids = sleepReadIds(books as Book[])))
+  return new Set(ids)
+}
+const sleepCache = new WeakMap<readonly Book[], Set<string>>()
+
+/**
+ * A sleep read waiting on the sleep shelf: one she wants to read. It is on the Sleep bookcase only,
+ * never on the pile, Someday or To read. A sleep read she is reading or has read is on Sleep and
+ * where it would be anyway (Read).
+ */
+export const waitsOnSleepShelf = (b: Book, sleep: ReadonlySet<string>) => b.status === 'want' && !b.wish && sleep.has(b.id)
+
+/** Her Someday books, without the sleep reads (they are on the sleep shelf). */
+export function somedayBooks(books: readonly Book[], sleep: ReadonlySet<string> = sleepShelfIds(books)): Book[] {
+  return books.filter((b) => isSomeday(b) && !sleep.has(b.id))
+}
+
+/** Her pile, without the sleep reads (they are on the sleep shelf). */
+export function pileBooks(books: readonly Book[], sleep: ReadonlySet<string> = sleepShelfIds(books)): Book[] {
+  return books.filter((b) => onThePile(b) && !sleep.has(b.id))
+}
+
+/**
+ * Finishing a sleep-series book moves the next book of that series up to the sleep shelf by itself,
+ * using a token, like the series move to the pile: the patch, or undefined when it already joined
+ * (a token was counted for it before) or isn't an unread sleep read.
+ */
+export function sleepMoveUpPatch(next: Book, sleep: ReadonlySet<string>, day = localDay()): Pick<Book, 'pileFrom' | 'someday'> | undefined {
+  if (!waitsOnSleepShelf(next, sleep) || timesRead(next) > 0) return undefined
+  if (joinDay(next, true)) return undefined
+  return toPilePatch(day)
+}
 
 /** The patch that puts a book on the pile today (it uses a token). */
 export const toPilePatch = (day = localDay()): Pick<Book, 'pileFrom' | 'someday'> => ({ pileFrom: day, someday: undefined })
@@ -150,8 +219,10 @@ export function leaveUpNextPatch(b: Book): Pick<Book, 'pileFrom'> | Record<strin
 
 /** Storytel saves on Someday for 2 weeks or more that haven't been asked about: oldest first. */
 export function stillWantIt(books: readonly Book[], today = localDay()): Book[] {
+  // never a sleep read: it waits on the sleep shelf (3 December)
+  const sleep = sleepShelfIds(books)
   return books
-    .filter((b) => isSomeday(b) && b.someday?.storytel && !b.someday.letGo && dayNumber(today) - dayNumber(b.someday.since) >= ASK_AFTER_DAYS)
+    .filter((b) => isSomeday(b) && !sleep.has(b.id) && b.someday?.storytel && !b.someday.letGo && dayNumber(today) - dayNumber(b.someday.since) >= ASK_AFTER_DAYS)
     .sort((a, b) => a.someday!.since.localeCompare(b.someday!.since) || a.id.localeCompare(b.id))
 }
 
@@ -159,28 +230,59 @@ export function stillWantIt(books: readonly Book[], today = localDay()): Book[] 
 
 /** Every finish day from SOMEDAY_FROM up to `today` of a book that was on the pile then. */
 export function pileFinishDays(books: readonly Book[], today = localDay()): Array<{ book: Book; day: string }> {
+  const sleep = sleepShelfIds(books)
   return books.flatMap((book) =>
     validDays(book.finished)
-      .filter((d) => d >= SOMEDAY_FROM && d <= today && pileStateAt(book, d) === 'pile')
+      .filter((d) => d >= SOMEDAY_FROM && d <= today && pileStateAt(book, d, sleep.has(book.id)) === 'pile')
       .map((day) => ({ book, day })),
   )
 }
 
 /** Every book's join to the pile from SOMEDAY_FROM up to `today`. */
 export function pileJoins(books: readonly Book[], today = localDay()): Array<{ book: Book; day: string }> {
+  const sleep = sleepShelfIds(books)
   return books.flatMap((book) => {
-    const day = pileJoinDay(book)
+    const day = pileJoinDay(book, sleep.has(book.id))
+    return day && day <= today ? [{ book, day }] : []
+  })
+}
+
+/**
+ * Every first read of a sleep read finished from the sleep shelf, from SLEEP_SHELF_FROM up to
+ * `today`: it had waited there unread. A re-read earns nothing (she re-reads them to fall asleep).
+ */
+export function sleepFinishDays(books: readonly Book[], today = localDay()): Array<{ book: Book; day: string }> {
+  const sleep = sleepShelfIds(books)
+  return books.flatMap((book) => {
+    if (!sleep.has(book.id)) return []
+    const dated = validDays(book.finished).sort()
+    const first = dated[0]
+    // read before without a day noted: every dated finish is a re-read
+    if (!first || (book.readCount ?? 0) > dated.length) return []
+    if (first < SLEEP_SHELF_FROM || first > today || pileStateAt(book, first, true) !== 'sleep') return []
+    return [{ book, day: first }]
+  })
+}
+
+/** Every sleep read's join to the sleep shelf from SLEEP_SHELF_FROM up to `today`. */
+export function sleepJoins(books: readonly Book[], today = localDay()): Array<{ book: Book; day: string }> {
+  const sleep = sleepShelfIds(books)
+  return books.flatMap((book) => {
+    const day = sleepJoinDay(book, sleep.has(book.id))
     return day && day <= today ? [{ book, day }] : []
   })
 }
 
 /**
  * Her add tokens: 3 to start, 2 for every book finished from the pile, minus 1 for every book that
- * joined the pile. Worked out from her books, so every device agrees; it can go below zero (she
- * can always add a book, the counter just shows she is in the red).
+ * joined the pile. The sleep shelf works the same from SLEEP_SHELF_FROM: 2 for a first read
+ * finished from it, 1 for a join. Worked out from her books, so every device agrees; it can go
+ * below zero (she can always add a book, the counter just shows she is in the red).
  */
 export function addTokens(books: readonly Book[], today = localDay()): number {
-  return START_TOKENS + TOKENS_PER_FINISH * pileFinishDays(books, today).length - pileJoins(books, today).length
+  const pile = TOKENS_PER_FINISH * pileFinishDays(books, today).length - pileJoins(books, today).length
+  const sleep = TOKENS_PER_FINISH * sleepFinishDays(books, today).length - sleepJoins(books, today).length
+  return START_TOKENS + pile + sleep
 }
 
 /** "🎟️ 2 tokens left", "🎟️ 1 token left", "🎟️ 0 tokens left", "🎟️ 2 tokens in the red". */
@@ -249,8 +351,9 @@ export function onPileSince(b: Book): string {
  * longest waiting first.
  */
 export function stillOnPile(books: readonly Book[], today = localDay()): Book[] {
+  const sleep = sleepShelfIds(books)
   return books
-    .filter((b) => unreadWant(b) && !isSomeday(b) && typeof b.upNext !== 'number' && dayNumber(today) - dayNumber(onPileSince(b)) >= PILE_ASK_DAYS)
+    .filter((b) => unreadWant(b) && !isSomeday(b) && !sleep.has(b.id) && typeof b.upNext !== 'number' && dayNumber(today) - dayNumber(onPileSince(b)) >= PILE_ASK_DAYS)
     .sort((a, b) => onPileSince(a).localeCompare(onPileSince(b)) || a.id.localeCompare(b.id))
 }
 

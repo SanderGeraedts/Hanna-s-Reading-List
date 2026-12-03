@@ -2,6 +2,9 @@ import type { YearCorner } from '#/lib/garden/corner'
 import type { CornerPlaces } from '#/lib/garden/cornerView'
 import type { GardenDay } from '#/lib/garden/gardenDay'
 import type { DayPlaces } from '#/lib/garden/dayView'
+import type { VisitPlace } from '#/lib/garden/creatureVisits'
+import type { CreaturePalette } from '#/lib/creatures/species'
+import type { Stage } from '#/lib/creatures/creature'
 
 /**
  * The reading corner in the flat garden (Garden part 1, D-0051: both views draw it): the year's
@@ -73,12 +76,15 @@ export function CornerFlat({
   places,
   dog,
   today,
+  creatures,
 }: {
   corner: YearCorner
   places: CornerPlaces
   dog?: readonly string[] | null
   /** today's surprise, visitor and what her dog is up to (Garden part 2) */
   today?: { day: GardenDay; at: DayPlaces } | null
+  /** her creatures visiting today (Hanna, 3 Dec 2026), sitting where what they do happens */
+  creatures?: readonly FlatVisitor[] | null
 }) {
   const { tree, pond, bench } = corner
   const g = tree.growth
@@ -209,6 +215,45 @@ export function CornerFlat({
       </g>
       {today && <DayFlat day={today.day} at={today.at} />}
       {dog && <DogFlat colours={[coat, feather, nose]} spot={today?.at.dog ?? places.dog} sitting={!!today?.at.sitting} onBench={!!today?.at.onBench} roll={today?.day.dog === 'roll'} butterfly={today?.day.dog === 'butterflies'} />}
+      {creatures?.map((c) => <CreatureFlat key={c.place.petId} visitor={c} />)}
+    </g>
+  )
+}
+
+/** A creature out in the flat garden: its place (`creatureVisits.ts`), its colours and its age. */
+export interface FlatVisitor {
+  place: VisitPlace
+  palette: Pick<CreaturePalette, 'body' | 'belly' | 'accent' | 'nose' | 'eye'>
+  stage: Stage
+}
+
+const FLAT_SIZE: Record<Stage, number> = { baby: 0.8, young: 0.95, grown: 1.1 }
+
+/**
+ * One of her creatures in the flat garden: a little round creature in its own colours, sitting
+ * where what it does happens (by the pond, under the tree, by the beds, beside her dog), with its
+ * small prop. Still, like everything in the flat garden; at most ten plain shapes.
+ */
+function CreatureFlat({ visitor: { place, palette, stage } }: { visitor: FlatVisitor }) {
+  const k = FLAT_SIZE[stage]
+  // the drawing faces left, like the dog; a spot facing +x mirrors it
+  const mirror = Math.sin(place.turn) > 0.2 ? -1 : 1
+  const rolled = place.doing === 'dog-roll'
+  return (
+    <g className="garden-creature" data-doing={place.doing} transform={`translate(${n3(place.x)} ${n3(place.z)}) scale(${n3(mirror * k)} ${n3(k)})`}>
+      <ellipse cx={0} cy={0.02} rx={0.1} ry={0.035} fill="#000" opacity={0.14} />
+      <g transform={rolled ? 'translate(0 -0.15) scale(1 -1)' : undefined}>
+        <ellipse cx={0.01} cy={-0.07} rx={0.075} ry={0.08} fill={palette.body} />
+        <ellipse cx={-0.015} cy={-0.06} rx={0.04} ry={0.05} fill={palette.belly} />
+        <circle cx={-0.02} cy={-0.18} r={0.06} fill={palette.body} />
+        <path d="M -0.06 -0.215 l -0.01 -0.06 l 0.04 0.035 Z M 0.01 -0.225 l 0.02 -0.055 l 0.02 0.05 Z" fill={palette.accent} />
+        <circle cx={-0.045} cy={-0.19} r={0.011} fill={palette.eye} />
+        <circle cx={-0.075} cy={-0.165} r={0.009} fill={palette.nose} />
+      </g>
+      {place.doing === 'water' && <path d="M -0.16 -0.05 h 0.06 v 0.05 h -0.06 Z M -0.16 -0.04 l -0.05 -0.03" fill="#9fc3ec" stroke="#9fc3ec" strokeWidth={0.012} />}
+      {place.doing === 'leaf' && <path d="M -0.05 -0.25 q 0.05 -0.07 0.1 -0.03 q -0.05 0.06 -0.1 0.03 Z" fill="#7fb069" />}
+      {place.doing === 'seed' && <path d="M -0.15 0 h 0.012 v 0.012 h -0.012 Z M -0.12 0.015 h 0.012 v 0.012 h -0.012 Z M -0.18 0.02 h 0.012 v 0.012 h -0.012 Z" fill="#d9c08a" />}
+      {place.doing === 'splash' && <path d="M -0.15 -0.03 q 0.02 -0.05 0.04 0 M -0.19 -0.01 q 0.02 -0.04 0.035 0" stroke="#bfe3ff" strokeWidth={0.012} fill="none" />}
     </g>
   )
 }

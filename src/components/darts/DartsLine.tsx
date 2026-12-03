@@ -23,12 +23,12 @@ export function DartsLine({ state, onOpen, books }: { state: DartsState; onOpen?
   const news = useMemo(() => {
     if (!books || !state.darts.k) return null
     try {
-      const s = season(books, state.darts, state.today, [], entries, repaired)
+      const s = season(books, state.darts, state.today, [], entries, repaired, state.dog)
       return liveScore(s) ?? roundResult(s, state.today)?.line ?? newsOfTheDay(s, state.today)
     } catch {
       return null
     }
-  }, [books, state.darts, state.today, entries, repaired])
+  }, [books, state.darts, state.today, entries, repaired, state.dog])
   // the checkout puzzle (Hanna, 29 November): "Checkout 121" until solved, then "Checkout ✓"
   const checkoutSolved = useCheckoutSolved(state.today)
   const extra = [...lineBitsCalendar(state), ...(news ? [news] : []), checkoutSolved ? 'Checkout ✓' : `Checkout ${checkoutOfTheDay(state.today).score}`]

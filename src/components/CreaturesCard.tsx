@@ -56,7 +56,14 @@ export function CreaturesCard({ c, onFeed, onOpen, onHatch, onHatchMilestone }: 
         {pet ? (
           <div className="creatures-info">
             <p className="creatures-name">
-              <strong>{displayName(pet)}</strong>
+              {/* her creature's name to the Creatures page (Hanna, 3 Dec 2026) */}
+              {onOpen ? (
+                <button type="button" className="link-btn" onClick={onOpen}>
+                  <strong>{displayName(pet)}</strong>
+                </button>
+              ) : (
+                <strong>{displayName(pet)}</strong>
+              )}
             </p>
             <p className="small-text creatures-level">{levelLine(pet)}</p>
             <GrowthBar pet={pet} />

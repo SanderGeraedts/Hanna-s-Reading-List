@@ -20,6 +20,11 @@ import { BookRanking } from './BookRanking'
 import { RivalCard, RivalContext } from './Rivals'
 import { CareerCard, MatchProgramme, SeasonReviewCard, usePuzzleLog } from './SeasonCards'
 import { useRepairedDays } from '../StreakContext'
+import { WORLDS_CHAMPION_SEEN, WORLDS_WALKON_SEEN, markSeenOnDevice, seenOnDevice, worldsFinal } from '#/lib/darts/worldsFinal'
+import { worldsPreview } from '#/lib/devPreview'
+import { walkOnBook } from '#/lib/darts/programme'
+import { HER } from '#/lib/darts/tournaments'
+import { WorldsCelebration, WorldsReplayCard, WorldsWalkOn } from './WorldsFinal'
 
 /**
  * Darts part 3's slot on the Darts tab (T-0152 Design §1–§7): a quiet line when her darts calendar
@@ -35,7 +40,7 @@ export function TournamentsSlot({ books, state, nick, worm, onShowBook }: DartsS
   const { darts, today } = state
   // repaired days (skip days) count as read for a nine-darter and keep the puzzle run
   const repaired = useRepairedDays()
-  const s = useMemo(() => season(books, darts, today, [], entries, repaired), [books, darts, today, entries, repaired])
+  const s = useMemo(() => season(books, darts, today, [], entries, repaired, state.dog), [books, darts, today, entries, repaired, state.dog])
   const calendarDays = useMemo(() => new Set(cal.answer?.days ?? []), [cal.answer])
   const isDartsDay = s.days.has(today)
   const legs = betweenLegs(s.rawByDay, today)
@@ -68,6 +73,29 @@ export function TournamentsSlot({ books, state, nick, worm, onShowBook }: DartsS
     return rivalProfile(rival, s.merit, rivalTitles(s.tournaments), headToHeads([...tournamentGames(s.tournaments), ...pcGames]))
   }, [rival, s, kickoff, today])
 
+  // the Worlds final's big night (Hanna, 29 November 2026): the big walk-on once on her final night,
+  // the celebration once when she wins, and the new champion's walk-on to replay after the final
+  const wf = useMemo(() => {
+    const worked = worldsFinal(s.tournaments, today)
+    return import.meta.env.DEV ? worldsPreview(worked, today) : worked
+  }, [s.tournaments, today])
+  const walkBook = useMemo(() => walkOnBook(books), [books])
+  const [bigWalkOn, setBigWalkOn] = useState<'final' | 'replay' | null>(null)
+  const [celebrating, setCelebrating] = useState(false)
+  useEffect(() => {
+    if (!wf) return
+    if (wf.bigNight && !seenOnDevice(WORLDS_WALKON_SEEN, wf.key)) setBigWalkOn('final')
+    else if (wf.celebrate && !seenOnDevice(WORLDS_CHAMPION_SEEN, wf.key)) setCelebrating(true)
+  }, [wf])
+  const endBigWalkOn = useCallback(() => {
+    if (wf && bigWalkOn === 'final') markSeenOnDevice(WORLDS_WALKON_SEEN, wf.key)
+    setBigWalkOn(null)
+  }, [wf, bigWalkOn])
+  const endCelebration = useCallback(() => {
+    if (wf) markSeenOnDevice(WORLDS_CHAMPION_SEEN, wf.key)
+    setCelebrating(false)
+  }, [wf])
+
   // her best-ever place (D-0117 `m`), saved when it gets better
   const best = betterBest(darts.m, s.merit.place, s.merit.points)
   useEffect(() => {
@@ -78,6 +106,29 @@ export function TournamentsSlot({ books, state, nick, worm, onShowBook }: DartsS
   return (
     <RivalContext.Provider value={setRival}>
       {cal.failed && <p className="muted small-text darts-wide darts-cal-failed">Couldn't reach your darts calendar</p>}
+      {wf?.replay && <WorldsReplayCard wf={wf} nick={nick} onReplay={() => setBigWalkOn('replay')} />}
+      {wf && bigWalkOn === 'final' && (
+        <WorldsWalkOn walker={HER} opponent={wf.opponent} nick={nick} book={walkBook} year={wf.year} onDone={endBigWalkOn} />
+      )}
+      {wf?.result && bigWalkOn === 'replay' && (
+        <WorldsWalkOn
+          walker={wf.result.champion}
+          opponent={wf.result.runnerUp}
+          nick={nick}
+          book={wf.result.champion === HER ? walkBook : null}
+          year={wf.year}
+          replay
+          onDone={endBigWalkOn}
+        />
+      )}
+      {wf?.result && celebrating && !bigWalkOn && (
+        <WorldsCelebration
+          year={wf.year}
+          nick={nick}
+          score={`Final: ${wf.result.champ} – ${wf.result.runner}`}
+          onDone={endCelebration}
+        />
+      )}
       {programme && <MatchProgramme programme={programme} pileBook={pileBook} nick={nick} today={today} onShowBook={onShowBook} />}
       {review && <SeasonReviewCard review={review} worm={worm} />}
       {isDartsDay && (

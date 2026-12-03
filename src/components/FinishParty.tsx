@@ -24,7 +24,7 @@ import {
   partySaid,
 } from '#/lib/finishParty'
 import type { EarnedPart, SeriesEggPart } from '#/lib/finishParty'
-import { askedPatch, lastFinish } from '#/lib/ratingAsk'
+import { lastFinish } from '#/lib/ratingAsk'
 import { nextInSeries } from '#/lib/nextInSeries'
 import type { NextOffer } from '#/lib/nextInSeries'
 import type { SeriesRow } from '#/lib/seriesPage'
@@ -407,29 +407,26 @@ export function FinishParty({ books, log, challenges = [], onDashboard, selected
 
 /**
  * Marking a book *Read* in the book panel (T-0134 Design §4–5): the panel then offers the next
- * book of the series under Spice, and closing the panel or switching to another book counts the
- * finish as asked, so it doesn't come back in Waiting for you (D-0102 §1).
+ * book of the series under Spice. Closing the panel no longer counts the finish as asked (3 December
+ * 2026): what she didn't fill in there waits on its one finish card in Waiting for you, and a book
+ * with stars, stickers and spice all filled in gets no card.
  */
 export function usePanelFinish(
   selected: Book | null,
   shelf: Book[],
   wishes: Book[],
-  updateBook: (id: string, patch: Partial<Book>) => void,
+  _updateBook?: (id: string, patch: Partial<Book>) => void,
 ) {
   const [finishedHere, setFinishedHere] = useState<string | null>(null)
   const prev = useRef<string | null>(null)
-  const latest = useRef(shelf)
-  latest.current = shelf
   const selectedId = selected?.id ?? null
+  // switching to another book or closing the panel ends the offer
   useEffect(() => {
     const was = prev.current
     prev.current = selectedId
     if (!was || was === selectedId || was !== finishedHere) return
-    const b = latest.current.find((x) => x.id === was)
-    const last = b && lastFinish(b)
-    if (b && b.status === 'read' && last && !(b.ratingAsked && b.ratingAsked >= last)) updateBook(was, askedPatch(b))
     setFinishedHere(null)
-  }, [selectedId, finishedHere, updateBook])
+  }, [selectedId, finishedHere])
   const next: NextOffer | null = useMemo(
     () => (selected && finishedHere === selected.id && selected.status === 'read' ? nextInSeries(selected, shelf, wishes) : null),
     [selected, finishedHere, shelf, wishes],

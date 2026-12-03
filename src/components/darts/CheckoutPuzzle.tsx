@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { checkoutOfTheDay, practiceCheckout } from '#/lib/darts/checkout'
-import { MAX_DARTS, checkWithRoutes, dartLabel, dartValue, resultLine, wayToShow } from '#/lib/darts/checkoutPuzzle'
+import { checkWithRoutes, dartLabel, dartValue, resultLine, throwDone, wayToShow } from '#/lib/darts/checkoutPuzzle'
 import type { PuzzleDart, PuzzleResult, Ring } from '#/lib/darts/checkoutPuzzle'
 import { CHECKOUT_EVENT, changeCheckout, checkoutNow } from '#/lib/darts/checkoutLive'
 import { hinted, logOf, played, routesOf, solved as solvedOn, viewOf, withView } from '#/lib/darts/checkoutStore'
@@ -48,7 +48,7 @@ const HINT_BUTTON = ['A hint', 'Another hint', 'Show a way']
 
 /**
  * The Checkout of the day as a puzzle (Hanna, 29 November): the number only; she throws up to
- * three darts (a ring, then a number, or 25 / Bull), Check, and the app says "Game shot! ✓" or a
+ * three darts (a ring, then a number, or 25 / Bull); the last dart checks it by itself (3 December) and the app says "Game shot! ✓" or a
  * gentle try-again. Hints come step by step (first dart, finishing double, a whole way). Solving
  * shows the pros' route and how The Bookworm did. "Practice" gives random numbers that don't
  * count. Everything is synced across her devices (3 December 2026). Used on the Darts tab and in the Fact card.
@@ -75,18 +75,20 @@ export function CheckoutPuzzle({ today, compact = false }: { today: string; comp
   const way = useMemo(() => wayToShow(score, route, routesOf(checkoutNow())), [score, route])
   const hints = hintsFor(way)
 
-  const add = (d: PuzzleDart) => {
-    if (darts.length >= MAX_DARTS) return
-    setDarts([...darts, d])
-    setResult({ kind: 'empty' })
-  }
-  const check = () => {
-    const r = checkWithRoutes(score, darts, routesOf(checkoutNow()))
+  const check = (thrownDarts: PuzzleDart[]) => {
+    const r = checkWithRoutes(score, thrownDarts, routesOf(checkoutNow()))
     setResult(r)
     if (practice) return
-    const thrownDarts = darts
     if (r.kind === 'shot') changeCheckout((now) => solvedOn(now, today, score, thrownDarts))
     else changeCheckout((now) => played(now, today))
+  }
+  // checked by itself as soon as the last dart is in (Hanna, 3 December: no Check button)
+  const add = (d: PuzzleDart) => {
+    if (throwDone(score, darts)) return
+    const next = [...darts, d]
+    setDarts(next)
+    if (throwDone(score, next)) check(next)
+    else setResult({ kind: 'empty' })
   }
   const hint = () => {
     setHintStep(Math.min(hintStep + 1, hints.length))
@@ -100,7 +102,7 @@ export function CheckoutPuzzle({ today, compact = false }: { today: string; comp
   const progress = !darts.length ? null : view === 'thrown' ? `${labels} = ${thrown}` : view === 'left' ? `${labels} · ${score - thrown} left` : labels
   const line = result.kind === 'used' ? `You've used ${result.route} for ${score} before — find another way!` : resultLine(result)
   const ringName = RINGS.find(([r]) => r === ring)![1]
-  const full = darts.length >= MAX_DARTS
+  const full = throwDone(score, darts)
   const worm = !practice && (solved || hintStep >= hints.length) ? bookwormOn(today) : null
   return (
     <div className={`checkout-puzzle${compact ? ' compact' : ''}`}>
@@ -133,9 +135,6 @@ export function CheckoutPuzzle({ today, compact = false }: { today: string; comp
         </button>
       </div>
       <div className="checkout-actions">
-        <button type="button" className="btn small primary" disabled={!darts.length} onClick={check}>
-          Check
-        </button>
         <button
           type="button"
           className="btn small"
@@ -146,6 +145,17 @@ export function CheckoutPuzzle({ today, compact = false }: { today: string; comp
           }}
         >
           Undo
+        </button>
+        <button
+          type="button"
+          className="btn small"
+          disabled={!darts.length}
+          onClick={() => {
+            setDarts([])
+            setResult({ kind: 'empty' })
+          }}
+        >
+          Clear
         </button>
         {hintStep < hints.length && (
           <button type="button" className="link-btn small-text" onClick={hint}>

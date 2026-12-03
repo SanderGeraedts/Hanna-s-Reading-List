@@ -42,8 +42,17 @@ export function GardenCard({ garden, onOpen }: { garden: Garden; onOpen?: () => 
         </span>{' '}
         <span>{countLine(year, false)}</span>
       </p>
-      {news && <p className="small-text garden-news">{news}</p>}
-      <p className="small-text garden-next">{nextLine(garden)}</p>
+      {/* the garden's lines go to the Garden page in one tap (Hanna, 3 Dec 2026) */}
+      {news && <p className="small-text garden-news">{onOpen ? <button type="button" className="link-btn ink-inherit" onClick={onOpen}>{news}</button> : news}</p>}
+      <p className="small-text garden-next">
+        {onOpen ? (
+          <button type="button" className="link-btn ink-inherit" onClick={onOpen}>
+            {nextLine(garden)}
+          </button>
+        ) : (
+          nextLine(garden)
+        )}
+      </p>
     </section>
   )
 }

@@ -57,7 +57,7 @@ afterEach(cleanup)
 
 const show = () => render(<Dashboard books={[]} onShowBook={() => {}} accountId={null} onUpdate={() => {}} />)
 const arrange = () => fireEvent.click(screen.getByRole('button', { name: 'Arrange' }))
-const chips = () => Array.from(document.querySelectorAll<HTMLButtonElement>('.hidden-blocks [data-hidden]'))
+const chips = () => Array.from(document.querySelectorAll<HTMLButtonElement>('.dash-hidden [data-hidden]'))
 
 describe('Enter on a Hidden chip keeps focus on the row (T-0044, F7)', () => {
   it('after Enter on a chip, focus moves to the next chip', () => {

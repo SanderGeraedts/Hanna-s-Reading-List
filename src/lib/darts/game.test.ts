@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addDays } from '../insightsMore'
 import type { DartsFinish, DartsPages } from './pages'
-import { FACTOR_MAX, FACTOR_MIN, play501 } from './game'
+import { FACTOR_MAX, FACTOR_MIN, SAME_DAY_FROM, carryOver, play501 } from './game'
 import { dartsStats } from './stats'
 import { dayMoment } from './moments'
 
@@ -307,5 +307,43 @@ describe('501: the season ends with a match still going (Hanna, 3 December 2026)
     expect(g.legs[0].seasonEnd).toBe(true)
     const plain = play501(by, [], { from: K, today: d(4) })
     expect(plain.matches[0].winner).toBeUndefined()
+  })
+})
+
+describe('501: the next leg starts the same day (Hanna, 3 Dec)', () => {
+  const D = SAME_DAY_FROM
+  const hist = (per: number): DartsPages => {
+    const out: DartsPages = {}
+    for (let i = 1; i <= 28; i++) out[addDays(D, -i)] = { pages: per, books: { old: per } }
+    return out
+  }
+
+  it('starts the next leg on the win day, with only her pages after the win', () => {
+    const by = hist(10)
+    by[addDays(D, 0)] = { pages: 400, books: { a: 400 } }
+    by[addDays(D, 1)] = { pages: 250, books: { a: 250 } }
+    const fin: DartsFinish[] = [{ day: addDays(D, 1), bookId: 'a', title: 'A', pages: 300, lastOfSeries: false }]
+    const g = play501(by, fin, { from: D, today: addDays(D, 2) })
+    expect(g.legs[0].end).toBe(addDays(D, 1))
+    expect(g.legs[1].start).toBe(addDays(D, 1))
+    // she stood at 101 that morning: 149 of her 250 pages came after the win
+    expect(g.legs[1].pages).toBe(149)
+    expect(g.current).toBe(g.legs[1])
+  })
+
+  it('legs won before the change still start the next day', () => {
+    const by = history(10)
+    read(by, 0, 600)
+    const g = play501(by, [finish(0)], { from: FROM, today: day(1) })
+    expect(g.legs[1].start).toBe(day(1))
+    expect(g.legs[1].herLeft).toBe(501)
+  })
+
+  it('carries only what came after the win', () => {
+    expect(carryOver({ winner: 'her', pages: 250, leftBefore: 101, wormDay: 20, wormLeft: 300 })).toEqual({ her: 149, worm: 12 })
+    // already past 0 that morning: every page that day came after reaching 0
+    expect(carryOver({ winner: 'her', pages: 50, leftBefore: -10, wormDay: 20, wormLeft: 300 })).toEqual({ her: 50, worm: 20 })
+    // The Bookworm checks out at the end of its day: only its pages past 0, none of hers
+    expect(carryOver({ winner: 'worm', pages: 30, leftBefore: 80, wormDay: 20, wormLeft: -7 })).toEqual({ her: 0, worm: 7 })
   })
 })

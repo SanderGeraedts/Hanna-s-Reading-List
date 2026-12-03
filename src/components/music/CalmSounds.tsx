@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { MOOD_FILES, WOODWIND_SCALE, moodOf, nextNote, noteGap } from '#/lib/sounds'
 import type { Mood, SoundMix } from '#/lib/sounds'
+import { quackCount, quackGap } from '#/lib/garden/gardenSounds'
 
 /**
  * Calm reading sounds (T-0156 Design C2, D-0128): while her switch is on and the app is visible,
@@ -57,6 +58,37 @@ function playNote(e: Engine) {
   vibrato.stop(t + 4.5)
 }
 
+/**
+ * One soft duck quack, made here (Hanna, 3 Dec: no recording): a reedy voice through a nasal band
+ * filter, the pitch dropping a little, a short swell; one to three in a row, quiet under the loop.
+ */
+function playQuack(e: Engine) {
+  const { ctx } = e
+  const n = quackCount(Math.random())
+  for (let i = 0; i < n; i++) {
+    const t = ctx.currentTime + i * 0.26 + Math.random() * 0.05
+    const f = 430 + Math.random() * 60
+    const osc = ctx.createOscillator()
+    osc.type = 'sawtooth'
+    osc.frequency.setValueAtTime(f, t)
+    osc.frequency.exponentialRampToValueAtTime(f * 0.72, t + 0.18)
+    const band = ctx.createBiquadFilter()
+    band.type = 'bandpass'
+    band.frequency.value = 1100
+    band.Q.value = 4
+    const out = ctx.createGain()
+    out.gain.setValueAtTime(0, t)
+    out.gain.linearRampToValueAtTime(0.22, t + 0.03)
+    out.gain.setTargetAtTime(0, t + 0.1, 0.05)
+    osc.connect(band)
+    band.connect(out)
+    out.connect(e.moodGain)
+    osc.start(t)
+    osc.stop(t + 0.4)
+    osc.onended = () => out.disconnect()
+  }
+}
+
 /** The winter's soft wind, made here: filtered noise with a slow swell. */
 function windSource(ctx: Ctx): AudioNode {
   const buffer = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate)
@@ -103,7 +135,7 @@ async function moodSource(ctx: Ctx, mood: Mood): Promise<AudioNode | null> {
   }
 }
 
-export function useCalmSounds({ on, mix, volume, mood }: { on: boolean; mix: SoundMix; volume: number; mood?: Mood }) {
+export function useCalmSounds({ on, mix, volume, mood, quack = false }: { on: boolean; mix: SoundMix; volume: number; mood?: Mood; quack?: boolean }) {
   const engine = useRef<Engine | null>(null)
   const level = volume * 0.6
 
@@ -204,6 +236,19 @@ export function useCalmSounds({ on, mix, volume, mood }: { on: boolean; mix: Sou
     }
   }, [on, mix, mood])
 
+  // the ducks at the garden pond: a soft quack now and then, with the nature loop only
+  useEffect(() => {
+    if (!on || !quack || mix === 'woodwinds') return
+    let timer: ReturnType<typeof setTimeout>
+    const tick = () => {
+      const e = engine.current
+      if (e && e.ctx.state === 'running' && !document.hidden) playQuack(e)
+      timer = setTimeout(tick, quackGap(Math.random()) * 1000)
+    }
+    timer = setTimeout(tick, 4000 + Math.random() * 6000)
+    return () => clearTimeout(timer)
+  }, [on, quack, mix])
+
   // a hidden tab or a locked phone: fade out; back: fade in
   useEffect(() => {
     if (!on) return
@@ -223,9 +268,10 @@ export function useCalmSounds({ on, mix, volume, mood }: { on: boolean; mix: Sou
 
 /**
  * Mounted once on the shelf page: plays nothing until her switch is on. `mood` sets the mood loop
- * instead of the room's (the garden's own sounds, Garden part 2); left out: the room's.
+ * instead of the room's (the garden's own sounds, Garden part 2); left out: the room's. `quack`: the
+ * ducks are at the garden pond today.
  */
-export function CalmSounds({ on, mix, volume, mood }: { on: boolean; mix: SoundMix; volume: number; mood?: Mood }) {
-  useCalmSounds({ on, mix, volume, mood })
+export function CalmSounds({ on, mix, volume, mood, quack }: { on: boolean; mix: SoundMix; volume: number; mood?: Mood; quack?: boolean }) {
+  useCalmSounds({ on, mix, volume, mood, quack })
   return null
 }

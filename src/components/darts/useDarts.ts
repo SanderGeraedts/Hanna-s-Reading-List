@@ -10,6 +10,7 @@ import { dartsNight } from '#/lib/darts/nights'
 import { genreBoost, nightGenres } from '#/lib/darts/genreNight'
 import type { Darts } from '#/lib/darts/store'
 import type { Extras } from '#/lib/extras'
+import type { Dog } from '#/lib/dog/store'
 import { useOwnChallenges } from '../OwnChallenges'
 import { repairedDaySet } from '#/lib/repair'
 import { worldsEnds } from '#/lib/darts/season'
@@ -27,6 +28,8 @@ export interface DartsState {
   /** the 501 timeline; null before the kick-off */
   game: Game | null
   today: string
+  /** her dog (read only): her partner in the World Cup (`worldCup.ts`); left out before she meets it */
+  dog?: Dog
 }
 
 const online = () => typeof navigator === 'undefined' || navigator.onLine !== false
@@ -75,5 +78,5 @@ export function useDartsFrom(
     saveExtras(x)
     return true
   }
-  return { darts, save, notSent, byDay, finishes, game, today }
+  return { darts, save, notSent, byDay, finishes, game, today, dog: extras.dog }
 }

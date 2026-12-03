@@ -1099,10 +1099,10 @@ textarea.input {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-/* a small laptop window or a tablet (721–1100 px): ten tabs with their words don't fit on one
-   row, so the tabs show their icons and only the current page keeps its word; the word is the
-   tab's tooltip (T-0153: T-0141's Bookshop tab wrapped alone, and T-0150 added Darts) */
-@media (min-width: 721px) and (max-width: 1100px) {
+/* a narrow laptop window or a small tablet (721–860 px): her five tabs and More show their icons
+   and only the current page keeps its word; the word is the tab's tooltip (T-0153; since
+   Pick my tabs, 3 Dec 2026, six tabs fit with their words from 861 px) */
+@media (min-width: 721px) and (max-width: 860px) {
   .page-tab:not(.active) .page-tab-label {
     display: none;
   }
@@ -2215,6 +2215,9 @@ html[data-wallpaper='midnight'] .shelf-none {
   border: 1px solid var(--border);
   color: var(--text);
 }
+/* the morning/evening strip is a card too: without this it took the wallpaper's dark plum,
+   dark on the dark card on a phone (Hanna, 3 Dec) */
+.day-strip,
 .dash-card,
 .calendar-day,
 .calendar-year > li,
@@ -4062,6 +4065,22 @@ button.alphabet-letter:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+/* one finish card (3 December 2026): stars, stickers and spice, each with a small label */
+.finish-part {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+.finish-part-label {
+  min-width: 4.2rem;
+  font-weight: 600;
+  color: var(--muted, inherit);
+}
+.finish-more {
+  margin-top: 0.4rem;
+  min-height: 44px;
 }
 /* monthly challenge (#144) */
 .challenge-card .btn {
@@ -6098,6 +6117,49 @@ button.alphabet-letter:focus-visible {
 .dash-section .dashboard-grid {
   margin: 0;
   max-width: none;
+}
+/* fewer blocks (Hanna, 3 Dec 2026): the blocks she hid, at the bottom of Arrange, and the small
+   More row that blocks untapped for two weeks fold into */
+.dash-hidden,
+.dash-more {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+.dash-hidden h2 {
+  margin: 0;
+  font: inherit;
+}
+.dash-hidden-list,
+.dash-more-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.dash-hidden-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-pill);
+}
+.dash-more-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
 }
 .count-monthly {
   display: grid;
@@ -9422,7 +9484,8 @@ button.today-item:hover {
 .week-dot.today .week-dot-mark {
   box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 4px var(--accent-line);
 }
-.week-dot.future {
+.week-dot.future .week-dot-mark {
+  /* only the dot fades: a faded day letter was too faint to read on a phone (3 Dec) */
   opacity: 0.45;
 }
 .week-dot-label {
@@ -10805,8 +10868,78 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
     transform: translateY(12px);
   }
 }
+/* the Worlds final's big walk-on and the champion's celebration (Hanna, 29 November 2026): bigger, with party lights */
+.darts-worlds {
+  z-index: 41;
+  overflow: hidden;
+}
+.darts-worlds .darts-walkon-inner {
+  position: relative;
+  gap: var(--space-3);
+}
+.darts-worlds .darts-walkon-name {
+  font-size: clamp(2.2rem, 9vw, 3.4rem);
+}
+.darts-worlds-kicker {
+  color: var(--darts-lilac);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: var(--fs-small, 0.85rem);
+}
+.darts-worlds-title {
+  font-family: var(--serif);
+  font-size: clamp(1.4rem, 5vw, 2rem);
+  font-weight: 700;
+  color: var(--darts-butter);
+  overflow-wrap: anywhere;
+}
+.darts-worlds-book {
+  color: var(--darts-mint);
+  overflow-wrap: anywhere;
+}
+.darts-worlds-crowd {
+  font-style: italic;
+  color: var(--darts-pink);
+}
+.darts-worlds-trophy {
+  font-size: clamp(4rem, 18vw, 6rem);
+  line-height: 1;
+  animation: darts-worlds-lift 1.2s ease-out;
+}
+/* a row of party bulbs along the top, twinkling */
+.darts-worlds-lights {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3rem;
+  background:
+    radial-gradient(circle, var(--darts-butter) 0 5px, transparent 6px) 0 1rem / 3rem 2rem repeat-x,
+    radial-gradient(circle, var(--darts-pink) 0 5px, transparent 6px) 1rem 1.4rem / 3rem 2rem repeat-x,
+    radial-gradient(circle, var(--darts-mint) 0 5px, transparent 6px) 2rem 1rem / 3rem 2rem repeat-x;
+  animation: darts-worlds-twinkle 1.6s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.darts-worlds-card .darts-walkon-nick {
+  justify-content: flex-start;
+}
+.darts-pair,
+.darts-pair-line {
+  overflow-wrap: anywhere;
+}
+@keyframes darts-worlds-twinkle {
+  to {
+    opacity: 0.45;
+  }
+}
+@keyframes darts-worlds-lift {
+  from {
+    transform: translateY(30px) scale(0.7);
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .darts-walkon,
+  .darts-worlds-lights,
+  .darts-worlds-trophy,
   .bookworm-wave {
     animation: none;
   }
@@ -10996,7 +11129,8 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
   padding: 0;
 }
 .advent-door.later {
-  opacity: 0.72;
+  /* later doors look quieter by colour, not by fading: faded, their numbers got too faint (3 Dec) */
+  filter: saturate(0.55);
 }
 .advent-door.waiting {
   outline: 2px dotted var(--xmas-gold);
@@ -11006,7 +11140,8 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
   border-color: var(--xmas-gold);
 }
 .advent-star {
-  color: var(--xmas-gold);
+  /* a deep gold: the light gold on a pale door was too faint to see (3 Dec) */
+  color: #7d5a12;
   font-size: 0.7em;
   margin-right: 1px;
 }
@@ -11887,6 +12022,20 @@ button.dog-tile:hover {
   font: inherit;
   font-size: var(--fs-small);
   cursor: pointer;
+}
+/* her outfits (3 December 2026): the picked one stands out, each with its pastel dot */
+.dog-trick.active {
+  border-width: 2px;
+  font-weight: 600;
+}
+.dog-outfit-dot {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.35em;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  vertical-align: -0.05em;
 }
 .dog-trick.later {
   display: inline-flex;
@@ -13962,4 +14111,108 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   border: 0;
   padding: 0;
   margin: var(--space-2) 0;
+}
+
+/* ---- getting around (Hanna, 3 Dec 2026): her five tabs, ⋯ More, Pick my tabs, swiping ---- */
+.page-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+/* on a computer: More's pages drop down under the ⋯ More tab */
+.page-more {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  display: grid;
+  min-width: 12rem;
+  padding: 0.35rem;
+  border-radius: 14px;
+  background: var(--surface-solid);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+.page-more button {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 2.4rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.page-more button:hover,
+.page-more button[aria-current='page'] {
+  background: var(--surface-hover);
+}
+.page-more button[aria-current='page'] {
+  font-weight: 700;
+}
+.page-more .pick-tabs-item,
+.bottom-more .pick-tabs-item {
+  border-top: 1px solid var(--pill-border);
+  border-radius: 0 0 10px 10px;
+}
+.pick-tabs-h {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--fs-body, 1rem);
+}
+.pick-tabs-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pick-tabs-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.pick-tabs-name {
+  flex: 1;
+  min-width: 0;
+}
+.pick-tabs .chips {
+  margin-top: var(--space-3);
+  justify-content: space-between;
+}
+/* a swipe on a phone: the new page fades in softly (never with reduced motion: the hook skips it) */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-swiped] .stage {
+    animation: swipe-in 240ms ease-out;
+  }
+}
+@keyframes swipe-in {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* six in the phone's bar now (five tabs and More): a long name shortens instead of pushing */
+.bottom-tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* a dashboard line that links through but keeps its own quiet colour (Hanna, 3 Dec 2026) */
+.dashboard .link-btn.ink-inherit {
+  color: inherit;
+}
+/* the practice tick with the 🎻 to her musicians beside it (Hanna, 3 Dec 2026) */
+.practice-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.practice-row .practice-line {
+  flex: 1;
+  min-width: 0;
 }

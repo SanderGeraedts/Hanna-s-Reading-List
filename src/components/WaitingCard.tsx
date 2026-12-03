@@ -1,18 +1,15 @@
 import { useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
-import { timesRead } from '#/lib/library'
+import { FinishCard } from './FinishCard'
 import { askedPatch } from '#/lib/ratingAsk'
 import { joinSeries, notInSeries } from '#/lib/sleepSeries'
 import type { SeriesQuestion } from '#/lib/sleepSeries'
-import { ratingText, spiceText, NO_SPICE } from '#/lib/ratings'
 import type { Badge } from '#/lib/badges'
 import type { Egg } from '#/lib/creatures/eggs'
 import type { SpeciesId } from '#/lib/creatures/species'
 import { eggReason, eggsWaitingLine, speciesWord } from '#/lib/creatures/words'
 import { deviceKeepsBooks, troubleLine } from '#/lib/trouble'
 import type { TroubleKind } from '#/lib/trouble'
-import { StarRating } from './StarRating'
-import { ReactionStickers } from './ReactionStickers'
 import { NextOfferView } from './NextOffer'
 import type { NextOffer } from '#/lib/nextInSeries'
 import { Cover } from './common'
@@ -25,13 +22,19 @@ export interface OfferRow {
 }
 
 interface Props {
-  /** finished books whose finish hasn't been rated or skipped yet */
+  /**
+   * finished books with a finish card waiting (finishCard.ts), newest first: one card each with
+   * only what is still missing (stars, stickers, spice)
+   */
   toRate: Book[]
   /**
-   * Done or Skip on a finished book's row (T-0134): counts the finish as asked, and may turn
-   * the row into the next book of the series. Without it, Done and Skip only count it as asked.
+   * Save or Skip on a finish card (T-0134, 3 December 2026): saves what she picked (`patch`, empty
+   * for Skip), counts the finish as asked, and may turn the card into the next book of the series.
+   * Without it, the patch is saved and the finish counted as asked.
    */
-  onAnswered?: (book: Book) => void
+  onAnswered?: (book: Book, patch?: Partial<Book>) => void
+  /** Later on a finish card: put away for today on this device; without it there is no Later */
+  onLater?: (book: Book) => void
   /** rows turned into the next book of the series, until Start reading, Not now, OK or a wish added */
   offers?: OfferRow[]
   onOfferStart?: (row: OfferRow) => void
@@ -100,6 +103,9 @@ interface Props {
   someday?: React.ReactNode
 }
 
+/** Finish cards shown at once; more are one tap away. */
+export const FINISH_CARDS_SHOWN = 3
+
 export interface TreatLine {
   key: string
   text: string
@@ -112,13 +118,15 @@ export interface TreatLine {
 
 /**
  * "Waiting for you": what used to come up in pop-ups, waiting on the dashboard
- * instead. Finished books to rate (stars and peppers right here; Done or Skip
- * takes a book off the list) and new books that might belong to a series.
+ * instead. One finish card per finished book (stars, stickers and spice together,
+ * only what is missing; Save or Skip takes it off, Later puts it away for today)
+ * and new books that might belong to a series.
  * The dashboard leaves the block out when nothing is waiting.
  */
 export function WaitingCard({
   toRate,
   onAnswered,
+  onLater,
   offers = [],
   onOfferStart,
   onOfferWish,
@@ -153,11 +161,23 @@ export function WaitingCard({
   const rateList = useRef<HTMLUListElement>(null)
   /** the row she answered: its offer takes the focus Done or Skip had */
   const [answered, setAnswered] = useState<string | null>(null)
-  const answer = (b: Book) => {
+  /** a card gone without an offer in its place: focus to the next card, or the heading */
+  const refocus = () =>
+    window.setTimeout(() => {
+      if (rateList.current?.contains(document.activeElement)) return
+      const next = rateList.current?.querySelector<HTMLElement>('li button')
+      ;(next ?? heading.current)?.focus()
+    }, 0)
+  const answer = (b: Book, patch: Partial<Book> = {}) => {
     setAnswered(b.id)
-    if (onAnswered) onAnswered(b)
-    else onUpdate(b.id, askedPatch(b))
+    if (onAnswered) onAnswered(b, patch)
+    else onUpdate(b.id, { ...patch, ...askedPatch(b) })
+    refocus()
   }
+  // several finished books: the newest few, the rest one tap away
+  const [allCards, setAllCards] = useState(false)
+  const shownCards = allCards ? toRate : toRate.slice(0, FINISH_CARDS_SHOWN)
+  const hiddenCards = toRate.length - shownCards.length
   /** an offer gone: focus to the next row's first button, or the heading when nothing is left */
   const closeOffer = (row: OfferRow, act?: (row: OfferRow) => void) => {
     ;(act ?? onOfferClose)?.(row)
@@ -553,7 +573,9 @@ export function WaitingCard({
             </button>
             <div className="waiting-info">
               <p className="waiting-title">
-                <strong>{dustOff.book.title}</strong>
+                <button type="button" className="link-btn" onClick={() => onShowBook(dustOff.book.id)}>
+                  <strong>{dustOff.book.title}</strong>
+                </button>
                 {dustOff.book.authors.length > 0 && <span className="muted small-text"> · {dustOff.book.authors.join(', ')}</span>}
               </p>
               <p className="waiting-title">Has waited {dustOff.waited} — give it a go?</p>
@@ -625,58 +647,29 @@ export function WaitingCard({
               </div>
             </li>
           ))}
-          {toRate.map((b) => {
-            const again = timesRead(b) > 1
-            return (
-              <li key={b.id} data-rating-for={b.id}>
-                <button className="cover-btn" aria-label={`Open ${b.title}`} onClick={() => onShowBook(b.id)}>
-                  <Cover book={b} small />
-                </button>
-                <div className="waiting-info">
-                  <p className="waiting-title">
-                    <strong>{b.title}</strong>
-                    <span className="muted small-text"> · {again ? 'You read it again!' : 'You finished it!'}</span>
-                  </p>
-                  <div className="waiting-rate">
-                    <StarRating
-                      value={b.rating}
-                      onChange={(rating) => onUpdate(b.id, { rating })}
-                      label={`Rating for ${b.title}`}
-                    />
-                    <span className="muted small-text">{ratingText(b.rating)}</span>
-                  </div>
-                  <div className="waiting-rate">
-                    <StarRating
-                      kind="spice"
-                      value={b.spice}
-                      onChange={(spice) => onUpdate(b.id, { spice })}
-                      label={`Spice level for ${b.title}`}
-                    />
-                    <button
-                      type="button"
-                      className="format-chip no-spice"
-                      aria-pressed={b.spice === NO_SPICE}
-                      onClick={() => onUpdate(b.id, { spice: b.spice === NO_SPICE ? undefined : NO_SPICE })}
-                    >
-                      No spice
-                    </button>
-                    <span className="muted small-text">{spiceText(b.spice)}</span>
-                  </div>
-                  <ReactionStickers book={b} onUpdate={(patch) => onUpdate(b.id, patch)} />
-                  {nominate?.(b)}
-                  <div className="chips">
-                    <button type="button" className="btn small" onClick={() => answer(b)}>
-                      {again && (b.rating || b.spice !== undefined) ? 'Still the same' : 'Done'}
-                    </button>
-                    <button type="button" className="btn small" onClick={() => answer(b)}>
-                      Skip
-                    </button>
-                  </div>
-                </div>
-              </li>
-            )
-          })}
+          {shownCards.map((b) => (
+            <FinishCard
+              key={b.id}
+              book={b}
+              onShowBook={onShowBook}
+              nominate={nominate?.(b)}
+              onSave={(patch) => answer(b, patch)}
+              onSkip={() => answer(b)}
+              onLater={
+                onLater &&
+                (() => {
+                  onLater(b)
+                  refocus()
+                })
+              }
+            />
+          ))}
         </ul>
+      )}
+      {hiddenCards > 0 && (
+        <button type="button" className="link-btn small-text finish-more" onClick={() => setAllCards(true)}>
+          {hiddenCards === 1 ? '1 more finished book' : `${hiddenCards} more finished books`}
+        </button>
       )}
 
       {questions.length > 0 && (
@@ -690,7 +683,9 @@ export function WaitingCard({
                 </button>
                 <div className="waiting-info">
                   <p className="waiting-title">
-                    <strong>{book.title}</strong>
+                    <button type="button" className="link-btn" onClick={() => onShowBook(book.id)}>
+                      <strong>{book.title}</strong>
+                    </button>
                     {book.authors.length > 0 && <span className="muted small-text"> · {book.authors.join(', ')}</span>}
                   </p>
                   <div className="chips">

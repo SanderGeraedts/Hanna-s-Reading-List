@@ -33,6 +33,17 @@ export function checkDarts(target: number, darts: readonly PuzzleDart[]): Puzzle
   return finishes(darts[darts.length - 1]) ? { kind: 'shot' } : { kind: 'no-double', total }
 }
 
+/**
+ * Her throw is over and is checked by itself (Hanna, 3 December: no Check button): the dart that
+ * reaches 0 (the finishing double, or a wrong last dart on the right total), a bust past it, or the
+ * third dart.
+ */
+export function throwDone(target: number, darts: readonly PuzzleDart[]): boolean {
+  if (darts.length === 0) return false
+  if (darts.length >= MAX_DARTS) return true
+  return darts.reduce((t, d) => t + dartValue(d), 0) >= target
+}
+
 /** The words under the darts: "Game shot! ✓", or a gentle try-again with what they add up to. */
 export function resultLine(r: PuzzleResult): string | null {
   switch (r.kind) {

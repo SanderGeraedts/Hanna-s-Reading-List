@@ -21,6 +21,10 @@ export function YourWeekCard({
   den,
   shop,
   onShowBook,
+  onOpenCalendar,
+  onOpenCreatures,
+  onOpenOrchestra,
+  onOpenShop,
 }: {
   /** the week, or null on a day it has nothing to show */
   week: YourWeek | null
@@ -33,6 +37,14 @@ export function YourWeekCard({
   /** "📚 12 sold · 🪙 40 coins", or null */
   shop?: string | null
   onShowBook: (id: string) => void
+  /** each line to its page in one tap (Hanna, 3 Dec 2026): the amount to the calendar, */
+  onOpenCalendar?: () => void
+  /** the den line to Creatures, */
+  onOpenCreatures?: () => void
+  /** the practice line to the Orchestra, */
+  onOpenOrchestra?: () => void
+  /** and the shop line to the Bookshop */
+  onOpenShop?: () => void
 }) {
   const amount = week ? amountLine(week) : ''
   // music practice (T-0156 Design A2): "🎵 Practised 5 of 7 days", left out at 0
@@ -56,8 +68,8 @@ export function YourWeekCard({
               </span>
             ))}
           </div>
-          {amount && <p className="small-text your-week-amount">{amount}</p>}
-          {practiceLine && <p className="small-text your-week-line your-week-practice">{practiceLine}</p>}
+          {amount && <p className="small-text your-week-amount">{lineTo(amount, onOpenCalendar)}</p>}
+          {practiceLine && <p className="small-text your-week-line your-week-practice">{lineTo(practiceLine, onOpenOrchestra)}</p>}
           {week.finished.length > 0 && (
             <>
               <p className="muted small-text your-week-label">Finished</p>
@@ -72,8 +84,8 @@ export function YourWeekCard({
               </ul>
             </>
           )}
-          {den && <p className="small-text your-week-line">{den}</p>}
-          {shop && <p className="small-text your-week-line">{shop}</p>}
+          {den && <p className="small-text your-week-line">{lineTo(den, onOpenCreatures)}</p>}
+          {shop && <p className="small-text your-week-line">{lineTo(shop, onOpenShop)}</p>}
           {goal && (
             <p className="small-text your-week-goal">
               <strong>Next week:</strong> {goalText(goal)}
@@ -82,5 +94,15 @@ export function YourWeekCard({
         </>
       )}
     </section>
+  )
+}
+
+/** A line that goes to its page when there is one to go to, else plain text. */
+function lineTo(text: string, onOpen?: () => void) {
+  if (!onOpen) return text
+  return (
+    <button type="button" className="link-btn ink-inherit" onClick={onOpen}>
+      {text}
+    </button>
   )
 }

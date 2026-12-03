@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { CheckoutCard } from './BoardGames'
 import { showCheckout } from '#/lib/darts/checkoutLive'
 import { CHECKOUT_NUMBERS, checkoutOfTheDay } from '#/lib/darts/checkout'
-import { checkDarts, resultLine } from '#/lib/darts/checkoutPuzzle'
+import { checkDarts, resultLine, throwDone } from '#/lib/darts/checkoutPuzzle'
 
 afterEach(cleanup)
 beforeEach(() => {
@@ -64,10 +64,49 @@ describe('the Checkout of the day card', () => {
         fireEvent.click(screen.getByRole('button', { name: `${ring} ${d.replace(/^[TD]/, '')}` }))
       }
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }))
+    // no Check button: the finishing double checks it by itself (Hanna, 3 December)
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
     expect(screen.getByRole('status').textContent).toBe('Game shot! ✓')
+    // the throw is over: no more darts
+    expect((screen.getByRole('button', { name: 'Bullseye, 50' }) as HTMLButtonElement).disabled).toBe(true)
     cleanup()
     render(<CheckoutCard today={day} />)
     expect(screen.getByText('Solved today ✓')).toBeTruthy()
+  })
+  it('a bust is checked the moment it happens; undo takes it back and the next dart checks again', () => {
+    const { score } = checkoutOfTheDay(day)
+    render(<CheckoutCard today={day} />)
+    const bull = () => fireEvent.click(screen.getByRole('button', { name: 'Bullseye, 50' }))
+    // bulls until past the number: no result while under it
+    const under = Math.ceil(score / 50) - 1
+    for (let i = 0; i < under; i++) bull()
+    expect(screen.queryByRole('status')).toBeNull()
+    bull()
+    const total = (under + 1) * 50
+    if (total > score) expect(screen.getByRole('status').textContent).toBe(`Not quite — that's ${total}, over the target. Try again.`)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.queryByRole('status')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(document.body.textContent).toContain('Your darts…')
+  })
+  it('three darts under the number are checked after the third', () => {
+    render(<CheckoutCard today={day} />)
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(screen.getByRole('button', { name: 'Single' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Single 1' }))
+    }
+    expect(screen.getByRole('status').textContent).toBe("Not quite — that's 3. Try again.")
+    expect((screen.getByRole('button', { name: 'Single 2' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('when the throw is over (no Check button, Hanna 3 December)', () => {
+  it('the dart that reaches 0, a bust, or the third dart', () => {
+    expect(throwDone(40, [])).toBe(false)
+    expect(throwDone(40, [{ ring: 'S', n: 20 }])).toBe(false)
+    expect(throwDone(40, [{ ring: 'D', n: 20 }])).toBe(true)
+    expect(throwDone(40, [{ ring: 'T', n: 20 }])).toBe(true)
+    expect(throwDone(60, [{ ring: 'T', n: 20 }])).toBe(true)
+    expect(throwDone(170, [{ ring: 'T', n: 20 }, { ring: 'T', n: 20 }, { ring: 'S', n: 1 }])).toBe(true)
   })
 })
