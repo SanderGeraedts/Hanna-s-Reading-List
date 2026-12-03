@@ -44,7 +44,7 @@ const BABEL: SearchResult = {
 }
 
 /** the dialog the way the shelf uses it, with the added book really joining the library */
-function setup(existing: Book[] = []) {
+function setup(existing: Book[] = [], initialTab: 'wish' | 'sleep' = 'wish') {
   const state = { library: [...existing], added: [] as NewBook[], closed: 0 }
   function Harness() {
     const [library, setLibrary] = useState(existing)
@@ -65,7 +65,7 @@ function setup(existing: Book[] = []) {
         onClose={() => state.closed++}
         storytelLogin={{ saved: false }}
         onStorytelLogin={() => {}}
-        initialTab="wish"
+        initialTab={initialTab}
       />
     )
   }
@@ -111,6 +111,7 @@ describe('Add to wishlist, in + Add (T-0072)', () => {
       'Manual',
       'Storytel',
       'Wishlist',
+      '🌙 Sleep read',
     ])
     expect(tab('Wishlist').getAttribute('aria-selected')).toBe('true')
   })
@@ -211,5 +212,21 @@ describe('Add to wishlist, in + Add (T-0072)', () => {
     fireEvent.click(within(byHand).getByRole('button', { name: 'Add to wishlist' }))
     await act(async () => {})
     expect(state.added.at(-1)).toMatchObject({ title: 'A Pre-order', wish: true, price: 19.99, buyUrl: 'https://shop.example/x' })
+  })
+})
+
+describe('Add a sleep read, like the wishlist (Hanna, 3 Dec)', () => {
+  it('adds the book straight to the Sleep shelf as a sleep read', async () => {
+    const state = setup([], 'sleep')
+    expect(tab('🌙 Sleep read').getAttribute('aria-selected')).toBe('true')
+    await search()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add as sleep read' })[0])
+    await act(async () => {})
+    await act(async () => {
+      fireEvent.click(within(document.querySelector('.cover-step') as HTMLElement).getByRole('button', { name: 'Add as sleep read' }))
+    })
+    expect(state.added).toHaveLength(1)
+    expect(state.added[0]).toMatchObject({ title: 'Babel', status: 'want', sleepRead: true })
+    expect(state.added[0].wish).toBeUndefined()
   })
 })

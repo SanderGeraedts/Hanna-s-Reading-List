@@ -22,7 +22,7 @@ import { AddFollowUp, WishFollowUp } from './AddFollowUp'
 import type { FollowUpHandle } from './AddFollowUp'
 import { PriceInput } from './PriceField'
 
-export type Tab = 'search' | 'scan' | 'isbn' | 'manual' | 'storytel' | 'wish'
+export type Tab = 'search' | 'scan' | 'isbn' | 'manual' | 'storytel' | 'wish' | 'sleep'
 
 /** The tabs that ask "Part of a series?" after adding (T-0070); a batch and an import don't. */
 const ASKS_SERIES: Tab[] = ['search', 'isbn', 'manual']
@@ -152,6 +152,7 @@ export function AddBookDialog({
               ['manual', 'Manual'],
               ['storytel', 'Storytel'],
               ['wish', 'Wishlist'],
+              ['sleep', '🌙 Sleep read'],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -180,6 +181,13 @@ export function AddBookDialog({
         )}
         {tab === 'isbn' && <IsbnTab onAdd={addFrom('isbn')} />}
         {tab === 'manual' && <ManualTab onAdd={addFrom('manual')} isbn={manualIsbn} />}
+        {/* a sleep read straight onto the Sleep shelf, like the wishlist (Hanna, 3 Dec): free, no token */}
+        {tab === 'sleep' && (
+          <>
+            <p className="muted small-text">A sleep read goes straight onto your 🌙 Sleep shelf · free, no token</p>
+            <SearchTab existing={existing} onAdd={onAdd} mode="sleep" />
+          </>
+        )}
         {tab === 'wish' && (
           <WishTab
             existing={existing}
@@ -237,7 +245,7 @@ function SearchTab({
 }: {
   existing: Book[]
   onAdd: (b: NewBook) => void
-  mode?: 'shelf' | 'wish'
+  mode?: 'shelf' | 'wish' | 'sleep'
   initialQuery?: string
 }) {
   const [query, setQuery] = useState(initialQuery)
@@ -278,7 +286,11 @@ function SearchTab({
 
   async function add(r: SearchResult, cover: PickedCover) {
     const details = await getWorkDetails({ data: { workKey: r.workKey } }).catch(() => undefined)
-    onAdd({ ...bookWithCover(r, details, cover), ...(mode === 'wish' && { wish: true as const }) })
+    onAdd({
+      ...bookWithCover(r, details, cover),
+      ...(mode === 'wish' && { wish: true as const }),
+      ...(mode === 'sleep' && { status: 'want' as const, sleepRead: true as const }),
+    })
     setAdded((s) => new Set(s).add(r.workKey))
     setChoosing(null)
   }
@@ -287,7 +299,7 @@ function SearchTab({
     return (
       <CoverStep
         result={choosing}
-        addLabel={mode === 'wish' ? 'Add to wishlist' : 'Add this one'}
+        addLabel={mode === 'wish' ? 'Add to wishlist' : mode === 'sleep' ? 'Add as sleep read' : 'Add this one'}
         onAdd={(cover) => add(choosing, cover)}
         onBack={() => setChoosing(null)}
       />
@@ -312,7 +324,7 @@ function SearchTab({
       <ul className="results">
         {results.map((r) => {
           const where = added.has(r.workKey) ? (mode === 'wish' ? 'wish' : 'shelf') : there.get(r.workKey)
-          const label = where === 'wish' ? 'On your wishlist' : where === 'shelf' ? 'On shelf' : mode === 'wish' ? 'Add to wishlist' : 'Add'
+          const label = where === 'wish' ? 'On your wishlist' : where === 'shelf' ? 'On shelf' : mode === 'wish' ? 'Add to wishlist' : mode === 'sleep' ? 'Add as sleep read' : 'Add'
           return (
             <li key={r.workKey} className="result">
               <div className="thumb">
