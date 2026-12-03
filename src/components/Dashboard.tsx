@@ -792,7 +792,7 @@ export function Dashboard({
     reading: <CurrentlyReadingCard books={books} onShowBook={onShowBook} />,
     series: <SeriesCard books={books} onShowBook={onShowBook} />,
     calendar: <Calendar books={books} onShowBook={onShowBook} onOpen={onOpenCalendar} onUpdate={onUpdate} />,
-    pile: <PileCard books={books} />,
+    pile: <PileCard books={books} onShowBook={onShowBook} />,
     onthisday: <OnThisDayCard books={books} onShowBook={onShowBook} />,
     // only the books away a month or more (T-0124)
     lent: <LentCard books={longLent(books)} onShowBook={onShowBook} />,

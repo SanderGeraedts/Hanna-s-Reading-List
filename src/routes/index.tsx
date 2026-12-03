@@ -107,6 +107,8 @@ import type { Book } from '#/lib/library'
 import { NO_GENRE, reorderShown } from '#/lib/genreFilter'
 import { START_VIEW, applyView, cleanFilters, digitalView, filterOptions, viewSummary } from '#/lib/shelfFilter'
 import type { ShelfView } from '#/lib/shelfFilter'
+import { PILE_ORDERS, isPileOrder, sortPile } from '#/lib/pileOrder'
+import { usePileOrder } from '#/components/usePileOrder'
 import { ShelfBar } from '#/components/ShelfBar'
 import { boughtPatch, boughtText, boughtThisMonth, shelfBooks, wishBooks, wishCountText } from '#/lib/wishlist'
 import { posePatch } from '#/lib/pose'
@@ -588,9 +590,18 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
    * how the Wishlist bookcase gets her wishes and the other four never see one (D-0074 §2-3).
    * Everything that counts, suggests or draws anything else still gets `books`, her shelf.
    */
-  const shown = useMemo(() => applyView(allBooks, shelfView), [allBooks, shelfView])
+  // the To read bookcase sorted shortest, longest, waiting longest or in series order (Hanna, 3
+  // December 2026): a way of looking kept on this device, the shelf's own order stays as it is
+  const [pileOrder, setPileOrder] = usePileOrder()
+  const pileSorted = shelfView.bookcase === 'want' && pileOrder !== null
+  const shown = useMemo(() => {
+    const view = applyView(allBooks, shelfView)
+    return shelfView.bookcase === 'want' && pileOrder ? sortPile(view, pileOrder, books) : view
+  }, [allBooks, shelfView, pileOrder, books])
   const summary = useMemo(() => viewSummary(shelfView, filterChoices), [shelfView, filterChoices])
   const sleepCase = shelfView.bookcase === 'sleep'
+  // a sorted pile, like the Sleep bookcase, has its own order: a drag there would only jump back
+  const ownOrder = sleepCase || pileSorted
   // a rearrange on a narrowed shelf is mapped back onto the whole library, so the books it
   // does not show (another bookcase's, and her wishes) keep the place they had
   const reorderShelf = useCallback(
@@ -862,22 +873,44 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const pickNext = () => setWishing(true)
   // the pile tournament (Hanna, 29 November): its winner goes to the top of Up next
   const [touring, setTouring] = useState(false)
+  const arrangeOptions = MENU_SORT_KEYS.filter((k) => k !== 'darts' || !!dartsGame).map((k) => (
+    <option key={k} value={k}>
+      {SORT_LABELS[k]}
+    </option>
+  ))
   const sortSelect = (done?: () => void) => (
     <select
       className="input"
-      value=""
+      // on the To read bookcase the pile order she picked shows in the box
+      value={pileSorted ? `pile:${pileOrder}` : ''}
       disabled={books.length < 2}
+      aria-label="Sort"
       onChange={(e) => {
-        if (e.target.value) sortBy(e.target.value as SortKey)
+        const v = e.target.value
+        if (v === 'pile:off') setPileOrder(null)
+        else if (v.startsWith('pile:')) {
+          const order = v.slice(5)
+          if (isPileOrder(order)) setPileOrder(order)
+        } else if (v) {
+          sortBy(v as SortKey)
+          // an arrangement picked on the To read bookcase shows there too
+          if (shelfView.bookcase === 'want') setPileOrder(null)
+        }
         done?.()
       }}
     >
       <option value="">Sort…</option>
-      {MENU_SORT_KEYS.filter((k) => k !== 'darts' || !!dartsGame).map((k) => (
-        <option key={k} value={k}>
-          {SORT_LABELS[k]}
-        </option>
-      ))}
+      {shelfView.bookcase === 'want' && (
+        <optgroup label="Your pile">
+          {PILE_ORDERS.map((o) => (
+            <option key={o.id} value={`pile:${o.id}`}>
+              {o.label}
+            </option>
+          ))}
+          {pileSorted && <option value="pile:off">Shelf order</option>}
+        </optgroup>
+      )}
+      {shelfView.bookcase === 'want' ? <optgroup label="The whole shelf">{arrangeOptions}</optgroup> : arrangeOptions}
     </select>
   )
 
@@ -1018,13 +1051,13 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             onSelect={select}
             // the Sleep bookcase stands in last-listened order whatever the arrangement (Hanna, 3
             // December 2026): a drag there would only jump back, so it changes nothing
-            onReorder={sleepCase ? noReorder : reorderShelf}
+            onReorder={ownOrder ? noReorder : reorderShelf}
             // dropped on a pile: the book lies down too, the one pose the app sets (D-0073 §4-5)
             onLayFlat={(id) => updateBook(id, posePatch('flat'))}
             onPoseDrawn={setDrawnPose}
             // a shelf still arranged by genre or colour from before #41/#45 keeps its order, without those nooks;
             // the Sleep bookcase has no arrangement dividers (its order is last listened)
-            arrangement={!sleepCase && arrangement && MENU_SORT_KEYS.includes(arrangement) ? arrangement : null}
+            arrangement={!ownOrder && arrangement && MENU_SORT_KEYS.includes(arrangement) ? arrangement : null}
             sheet={sheet}
             highlight={highlight}
             zoom={zoom}

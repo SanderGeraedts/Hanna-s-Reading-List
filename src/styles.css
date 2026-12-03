@@ -14217,6 +14217,26 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   min-width: 0;
 }
 
+/* ---- the pile block: the pile in her pile order (Hanna, 3 December 2026) ---- */
+.pile-order-row {
+  margin-top: var(--space-3);
+}
+.pile-order-row p {
+  margin: 0 0 var(--space-1);
+}
+.pile-order-covers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.pile-order-covers .dash-cover.small {
+  width: 2.2rem;
+}
+
 /* ---- the Calendar week (Hanna, 3 December 2026): seven big days, Monday first ---- */
 .calendar-week {
   list-style: none;
