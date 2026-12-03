@@ -4,7 +4,7 @@ import { localDay } from '#/lib/library'
 import { readingStreak } from '#/lib/insights'
 import { challengeRings } from '#/lib/challengeRings'
 import type { OwnChallenge } from '#/lib/ownChallenges'
-import { dayPart, eveningLine, goodnightLines, morningPlan, nudgeLine, readToday, textPart } from '#/lib/dayPart'
+import { dayPart, eveningLine, goodnightLines, morningLines, nudgeLine, readToday, textPart } from '#/lib/dayPart'
 import type { DayPart } from '#/lib/dayPart'
 import { ChallengeRings } from './ChallengeRings'
 import type { ChallengeSection } from './ChallengesPage'
@@ -55,7 +55,7 @@ export function DayStrip({
   onOpenChallenges?: (section: ChallengeSection) => void
   /** her dog's name, from her own saved data: asleep in the basket in the goodnight lines */
   dogName?: string
-  /** her darts days: "Tomorrow: darts night" in the goodnight lines */
+  /** her darts days: the darts night nudge in the morning, "Tomorrow: darts night" in the goodnight lines */
   dartsDays?: ReadonlySet<string>
 }) {
   const night = useNight() && part === 'evening'
@@ -71,10 +71,7 @@ export function DayStrip({
     [books, year, own, swaps, today],
   )
   const lines = useMemo(() => {
-    if (part === 'morning') {
-      const plan = morningPlan(books)
-      return plan ? [plan] : []
-    }
+    if (part === 'morning') return morningLines(books, today, dartsDays)
     if (night) return goodnightLines({ books, today, dogName, dartsDays })
     const r = readToday(books, today)
     const streak = readingStreak(books, undefined, streakDays, holiday)

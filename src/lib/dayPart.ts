@@ -108,6 +108,17 @@ export function morningPlan(books: readonly Book[]): string | null {
   return next ? `Today's plan: start ${next.title}, first on Up next.` : null
 }
 
+/**
+ * The darts night nudge (Hanna, 3 December 2026, TODO LIST part 2, item 8): on the morning of a
+ * darts day (from her darts calendar) the strip says so. Only in the app; no push.
+ */
+export const DARTS_NIGHT_LINE = 'Darts night tonight: pages count double! 🎯'
+
+/** The morning strip's lines: the darts night nudge first on a darts day, then today's plan. */
+export function morningLines(books: readonly Book[], today = localDay(), dartsDays?: ReadonlySet<string>): string[] {
+  return [dartsDays?.has(today) ? DARTS_NIGHT_LINE : null, morningPlan(books)].filter((x): x is string => !!x)
+}
+
 // ---- goodnight (Hanna, 3 December 2026, TODO LIST part 5, item 17) ------------------------------
 
 /**
