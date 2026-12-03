@@ -5,6 +5,7 @@ import { challengeFor, itemFor } from '../monthChallenge'
 import { challengeBooks } from '../ownChallenges'
 import type { OwnChallenge } from '../ownChallenges'
 import { sleepReadIds } from '../sleepSeries'
+import { booksForChallenge } from '../sleepCounts'
 import { allFinishes } from '../stats'
 import type { ReadingDay } from './cookies'
 import { addDays } from './days'
@@ -155,7 +156,8 @@ export function earnedEggs(
 
   // her own challenges: the day the target-th book was finished
   for (const c of challenges) {
-    const counted = challengeBooks(c, books)
+    // her "Sleep reads count" switch (this device)
+    const counted = challengeBooks(c, booksForChallenge(c, books))
     if (counted.length < c.target) continue
     const firsts = counted
       .map((b) => (b.finished ?? []).filter((d) => d.startsWith(`${c.year}-`)).sort()[0])

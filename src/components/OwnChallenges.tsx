@@ -3,6 +3,7 @@ import { ChallengeFits } from './ChallengeFits'
 import { ownFits, ownNone } from '#/lib/challengeFits'
 import type { Book } from '#/lib/library'
 import { localDay as localDayNow } from '#/lib/library'
+import { booksForChallenge, readSleepCounts, writeSleepCounts } from '#/lib/sleepCounts'
 import {
   RULE_LABELS,
   RULES,
@@ -329,7 +330,7 @@ export function NewChallengeForm({
   // the badge she earns by finishing it: her picture and colour (Hanna, 2 Dec 2026)
   const [badge, setBadge] = useState<string>(start?.badge ?? DEFAULT_BADGE)
   const [colour, setColour] = useState<string>(start?.colour ?? BADGE_COLOURS[0].key)
-  const [sleepCounts, setSleepCounts] = useState(!!(start?.sleepCounts ?? preset?.sleepCounts))
+  const [sleepCounts, setSleepCounts] = useState(() => !!start && readSleepCounts().has(start.id))
   const options = useMemo(() => ruleOptions(rule, books), [rule, books])
   const andOptions = useMemo(() => (and ? ruleOptions(and, books) : []), [and, books])
   const formId = useId()
@@ -375,8 +376,11 @@ export function NewChallengeForm({
       onSubmit={(e) => {
         e.preventDefault()
         if (!ok || full) return
+        const id = start?.id ?? newChallengeId()
+        // "Sleep reads count" is kept on this device (sleepCounts.ts), not with the challenge
+        writeSleepCounts(id, sleepCounts)
         onSave({
-          id: start?.id ?? newChallengeId(),
+          id,
           name: name.trim(),
           target: monthly ? 12 : n,
           year,
@@ -392,8 +396,6 @@ export function NewChallengeForm({
           // left out when it is the default, so a challenge saved before badges stays as it was
           ...((badge !== DEFAULT_BADGE || start?.badge) && { badge }),
           ...((colour !== BADGE_COLOURS[0].key || start?.colour) && { colour }),
-          // left out when off, so a challenge saved before the switch stays as it was
-          ...(sleepCounts && { sleepCounts: true as const }),
         })
       }}
     >
@@ -681,8 +683,11 @@ export function OwnChallengeCard({
 }) {
   const [editing, setEditing] = useState(false)
   const shown = useMemo(() => (year === undefined ? c : inYear(c, year)), [c, year])
-  const counted = useMemo(() => challengeBooks(shown, books), [shown, books])
-  const done = useMemo(() => challengeDone(shown, counted, books), [shown, counted, books])
+  // her "Sleep reads count" switch, kept on this device (sleepCounts.ts)
+  const sleepCount = readSleepCounts().has(c.id)
+  const counts = useMemo(() => booksForChallenge(shown, books, sleepCount ? new Set([shown.id]) : new Set<string>()), [shown, books, sleepCount])
+  const counted = useMemo(() => challengeBooks(shown, counts), [shown, counts])
+  const done = useMemo(() => challengeDone(shown, counted, counts), [shown, counted, counts])
   const share = Math.min(1, done / c.target)
 
   if (editing)
@@ -735,7 +740,7 @@ export function OwnChallengeCard({
         {ruleText(c, books)}
         {c.untilDone && ` · since ${new Date(challengeStart(c)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, until you reach it`}
         {c.repeat && ' · comes back every year 🔁'}
-        {c.sleepCounts && ' · sleep reads count 🌙'}
+        {sleepCount && ' · sleep reads count 🌙'}
       </p>
       <p>
         <span className="own-challenge-count">{doneParts(c, done).done}</span> <span className="muted">{doneParts(c, done).rest}</span>

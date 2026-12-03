@@ -6,6 +6,7 @@ import { challengeCalendar } from './monthChallenge'
 import { periodStats } from './stats'
 import { challengeBooks, challengeDone, doneText, inYear, unitOf, showsIn } from './ownChallenges'
 import type { OwnChallenge } from './ownChallenges'
+import { booksForChallenge } from './sleepCounts'
 import { worldChallenge } from './worldChallenge'
 import { seasonChallenge, seasonsDone } from './seasonChallenge'
 import { minutesYear } from './minutesChallenge'
@@ -133,7 +134,9 @@ export function challengeRings({ books, year, goal, own = [], swaps, today = loc
     if (saved.kind === 'extras' || !showsIn(saved, year, books, Number(today.slice(0, 4))) || saved.rule === 'finishseries') continue
     // one that comes back every year counts this year's books (Hanna, 29 November 2026)
     const c = inYear(saved, year)
-    const done = challengeDone(c, challengeBooks(c, books), books)
+    // her "Sleep reads count" switch (this device)
+    const counts = booksForChallenge(c, books)
+    const done = challengeDone(c, challengeBooks(c, counts), counts)
     const unit = unitOf(c)
     push({
       id: `own:${c.id}`,

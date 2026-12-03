@@ -7,6 +7,7 @@ const { againFromBookOne, nextSleepSuggestion, nightStats, seriesListens, sleepL
   await import('./sleepNights')
 const { badges } = await import('./badges')
 const { challengeBooks, challengeDone, cleanChallenges } = await import('./ownChallenges')
+const { SLEEP_COUNTS_KEY, booksForChallenge, readSleepCounts, writeSleepCounts } = await import('./sleepCounts')
 const { goodnightLines, textPart, tonightLine, tomorrowLine } = await import('./dayPart')
 const { yearStory } = await import('./yearStory')
 const { paintSleepVeil, SLEEP_VEIL } = await import('../components/textures')
@@ -169,24 +170,34 @@ describe('Sleep reads count, per challenge (item 19)', () => {
   const shelf = [book('day', { status: 'read', finished: ['2026-03-01'], pages: 200 }), book('night', { status: 'read', finished: ['2026-03-02'], sleepRead: true, pages: 300 })]
   const base = { id: 'c1', name: 'Any', target: 5, year: 2026, rule: 'any' as const }
 
+  const pages = { ...base, unit: 'pages' as const }
+  const count = (c: typeof base, ids: Set<string>) => {
+    const books = booksForChallenge(c, shelf, ids)
+    return { books: challengeBooks(c, books).map((b) => b.id).sort(), done: challengeDone({ ...c, unit: 'pages' }, challengeBooks(pages, books), books) }
+  }
+
   it('off (the default): sleep reads never count, as before', () => {
-    expect(challengeBooks(base, shelf).map((b) => b.id)).toEqual(['day'])
-    expect(challengeDone({ ...base, unit: 'pages' }, challengeBooks({ ...base, unit: 'pages' }, shelf), shelf)).toBe(200)
+    expect(count(base, new Set())).toEqual({ books: ['day'], done: 200 })
+    expect(booksForChallenge(base, shelf, new Set())).toBe(shelf)
   })
 
-  it('on: they count, books and pages', () => {
-    const on = { ...base, sleepCounts: true as const }
-    expect(challengeBooks(on, shelf).map((b) => b.id).sort()).toEqual(['day', 'night'])
-    expect(challengeDone({ ...on, unit: 'pages' }, challengeBooks({ ...on, unit: 'pages' }, shelf), shelf)).toBe(500)
+  it('on: they count, books and pages, without changing her books', () => {
+    expect(count(base, new Set(['c1']))).toEqual({ books: ['day', 'night'], done: 500 })
+    expect(shelf[1].sleepRead).toBe(true)
   })
 
-  it('the switch is kept when saved, and left out when off', () => {
-    const [on, off] = cleanChallenges([
-      { ...base, sleepCounts: true },
-      { ...base, id: 'c2', sleepCounts: 'yes' },
-    ])
-    expect(on.sleepCounts).toBe(true)
-    expect(off).not.toHaveProperty('sleepCounts')
+  it('is kept on this device, per challenge id; the saved challenge is untouched', () => {
+    localStorage.removeItem(SLEEP_COUNTS_KEY)
+    expect(readSleepCounts().size).toBe(0)
+    writeSleepCounts('c1', true)
+    writeSleepCounts('c2', true)
+    writeSleepCounts('c2', false)
+    expect([...readSleepCounts()]).toEqual(['c1'])
+    expect(count(base, readSleepCounts()).books).toEqual(['day', 'night'])
+    writeSleepCounts('c1', false)
+    expect(localStorage.getItem(SLEEP_COUNTS_KEY)).toBeNull()
+    // the challenge as the server keeps it has no new key
+    expect(cleanChallenges([{ ...base, sleepCounts: true }])[0]).not.toHaveProperty('sleepCounts')
   })
 })
 
