@@ -38,6 +38,7 @@ import { SparkleLayer, puffDust, sparkle } from '#/components/Sparkles'
 import { blowDustPatch, dustLevel, openedPatch } from '#/lib/dust'
 import { addToUpNext, isUpNext, nextInSeries } from '#/lib/upNext'
 import { addTokens, isSomeday, leaveUpNextPatch, sleepMoveUpPatch, sleepShelfIds, toPilePatch, toSomedayPatch } from '#/lib/someday'
+import { againFromBookOne, startSleepPatch } from '#/lib/sleepNights'
 import type { AddResult } from '#/lib/upNext'
 import { UpNextSwap, saveOrder } from '#/components/UpNext'
 import { ConfettiLayer } from '#/components/Confetti'
@@ -565,6 +566,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const groups = useMemo(() => seriesGroups(books), [books])
   const sleepKeys = useMemo(() => sleepSeriesKeys(books, groups), [books, groups])
   const selectedGroup = selected ? groups.get(selected.id) : undefined
+  // "Again from book 1" for a sleep series she has heard all of (Hanna, 3 December 2026)
+  const againBook = useMemo(() => (selected ? againFromBookOne(books, selected) : null), [books, selected])
   const allQuestions = useMemo(() => (loaded ? seriesQuestions(books) : []), [books, loaded])
   // "Part of a series?" in the book panel too (#131); the dashboard's "Waiting for you" lists them all
   const selectedChoices = selected ? allQuestions.find((q) => q.book.id === selected.id)?.choices : undefined
@@ -1429,6 +1432,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               for (const [id, patch] of markSleepSeries(books, selectedGroup.key, on, groups)) updateBook(id, patch)
             },
           })}
+          {...(againBook && { sleepAgain: { title: againBook.title, onAgain: () => updateBook(againBook.id, startSleepPatch(againBook)) } })}
           {...(selectedChoices && {
             seriesChoices: selectedChoices,
             onSeriesAnswer: (choice: SeriesChoice | null) =>

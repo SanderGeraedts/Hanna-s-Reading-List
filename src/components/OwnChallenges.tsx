@@ -329,6 +329,7 @@ export function NewChallengeForm({
   // the badge she earns by finishing it: her picture and colour (Hanna, 2 Dec 2026)
   const [badge, setBadge] = useState<string>(start?.badge ?? DEFAULT_BADGE)
   const [colour, setColour] = useState<string>(start?.colour ?? BADGE_COLOURS[0].key)
+  const [sleepCounts, setSleepCounts] = useState(!!(start?.sleepCounts ?? preset?.sleepCounts))
   const options = useMemo(() => ruleOptions(rule, books), [rule, books])
   const andOptions = useMemo(() => (and ? ruleOptions(and, books) : []), [and, books])
   const formId = useId()
@@ -391,6 +392,8 @@ export function NewChallengeForm({
           // left out when it is the default, so a challenge saved before badges stays as it was
           ...((badge !== DEFAULT_BADGE || start?.badge) && { badge }),
           ...((colour !== BADGE_COLOURS[0].key || start?.colour) && { colour }),
+          // left out when off, so a challenge saved before the switch stays as it was
+          ...(sleepCounts && { sleepCounts: true as const }),
         })
       }}
     >
@@ -547,6 +550,11 @@ export function NewChallengeForm({
           </label>
         )}
       </div>
+      {/* her switch per challenge (Hanna, 3 December 2026): off is as before, sleep reads never count */}
+      <label className="check">
+        <input type="checkbox" checked={sleepCounts} onChange={(e) => setSleepCounts(e.target.checked)} />
+        <span>🌙 Sleep reads count</span>
+      </label>
       {canCombine(rule) &&
         (and === '' ? (
           <button
@@ -727,6 +735,7 @@ export function OwnChallengeCard({
         {ruleText(c, books)}
         {c.untilDone && ` · since ${new Date(challengeStart(c)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, until you reach it`}
         {c.repeat && ' · comes back every year 🔁'}
+        {c.sleepCounts && ' · sleep reads count 🌙'}
       </p>
       <p>
         <span className="own-challenge-count">{doneParts(c, done).done}</span> <span className="muted">{doneParts(c, done).rest}</span>

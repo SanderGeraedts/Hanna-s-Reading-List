@@ -20,6 +20,14 @@ import { YearPosterSlide } from './YearPoster'
 import { winners } from '#/lib/awards'
 import type { Awards } from '#/lib/awards'
 
+/**
+ * The star sky on the sleep slide (Hanna, 3 December 2026): a place kept for the year's sky of
+ * constellations (TODO LIST parts 12–14), drawn later. Until then it draws nothing.
+ */
+function StorySky(_props: { year: number }) {
+  return null
+}
+
 /** The year's concert and its programme (T-0156 Design B4, B5), before the closing slide. */
 type Slide = StorySlide | (Omit<StorySlide, 'id' | 'kind'> & { id: 'concert' | 'programme' | 'poster'; kind: 'concert' | 'programme' | 'poster' })
 
@@ -182,6 +190,23 @@ export function YearStory({
                   </div>
                 ))}
               </dl>
+            </div>
+          ) : slide.kind === 'sleep' ? (
+            <div className="story-summary story-sleep">
+              {/* HOOK: the year's star sky picture (TODO LIST parts 12–14) goes here, above her nights */}
+              <StorySky year={year} />
+              {slide.value && <p className="story-value">{slide.value}</p>}
+              {slide.label && <p className="story-label">{slide.label}</p>}
+              {slide.rows && (
+                <dl className="records">
+                  {slide.rows.map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             </div>
           ) : slide.kind === 'summary' ? (
             <div className="story-summary">

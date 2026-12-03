@@ -4,7 +4,7 @@ import { localDay } from '#/lib/library'
 import { readingStreak } from '#/lib/insights'
 import { challengeRings } from '#/lib/challengeRings'
 import type { OwnChallenge } from '#/lib/ownChallenges'
-import { dayPart, eveningLine, morningPlan, nudgeLine, readToday } from '#/lib/dayPart'
+import { dayPart, eveningLine, goodnightLines, morningPlan, nudgeLine, readToday, textPart } from '#/lib/dayPart'
 import type { DayPart } from '#/lib/dayPart'
 import { ChallengeRings } from './ChallengeRings'
 import type { ChallengeSection } from './ChallengesPage'
@@ -29,19 +29,36 @@ export function useDayPart(): DayPart {
   return part
 }
 
+/** From 22:00 the strip says goodnight (only its words; the dashboard stays the evening's). */
+function useNight(): boolean {
+  const [night, setNight] = useState(() => textPart() === 'night')
+  useEffect(() => {
+    const t = setInterval(() => setNight(textPart() === 'night'), 60_000)
+    return () => clearInterval(t)
+  }, [])
+  return night
+}
+
 export function DayStrip({
   part,
   books,
   own = [],
   swaps,
   onOpenChallenges,
+  dogName,
+  dartsDays,
 }: {
   part: DayPart
   books: Book[]
   own?: OwnChallenge[]
   swaps?: ReadonlyMap<string, string>
   onOpenChallenges?: (section: ChallengeSection) => void
+  /** her dog's name, from her own saved data: asleep in the basket in the goodnight lines */
+  dogName?: string
+  /** her darts days: "Tomorrow: darts night" in the goodnight lines */
+  dartsDays?: ReadonlySet<string>
 }) {
+  const night = useNight() && part === 'evening'
   const today = localDay()
   const year = Number(today.slice(0, 4))
   const streakDays = useStreakDays()
@@ -57,15 +74,16 @@ export function DayStrip({
       const plan = morningPlan(books)
       return plan ? [plan] : []
     }
+    if (night) return goodnightLines({ books, today, dogName, dartsDays })
     const r = readToday(books, today)
     const streak = readingStreak(books, undefined, streakDays)
     return [eveningLine(r), nudgeLine(r, streak.current)].filter((x): x is string => !!x)
-  }, [part, books, today, streakDays])
+  }, [part, night, books, today, streakDays, dogName, dartsDays])
 
   return (
     <section className={`day-strip ${part}`} aria-label={part === 'morning' ? 'This morning' : 'This evening'}>
       <div className="day-strip-text">
-        <p className="day-strip-hello">{part === 'morning' ? 'Good morning ☀️' : 'Good evening 🌙'}</p>
+        <p className="day-strip-hello">{part === 'morning' ? 'Good morning ☀️' : night ? 'Goodnight 🌙' : 'Good evening 🌙'}</p>
         {lines.map((l) => (
           <p key={l} className="small-text">
             {l}

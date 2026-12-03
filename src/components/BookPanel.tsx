@@ -96,6 +96,11 @@ interface Props {
   sleepSeries?: { name: string; on: boolean }
   /** mark or unmark the whole series as a sleep read */
   onSleepSeries?: (on: boolean) => void
+  /**
+   * a sleep series she has listened to all of, and isn't on now (Hanna, 3 December 2026): "Again
+   * from book 1" starts its book 1 again (a re-read, no tokens)
+   */
+  sleepAgain?: { title: string; onAgain: () => void }
   /** a new book by a series author, not asked yet: "Part of a series?" (#131) */
   seriesChoices?: SeriesChoice[]
   /** the answer: a series to join, or null for "Not in a series" */
@@ -256,6 +261,7 @@ export function BookPanel({
   shelf,
   sleepSeries,
   onSleepSeries,
+  sleepAgain,
   seriesChoices,
   onSeriesAnswer,
   onMerge,
@@ -897,6 +903,14 @@ export function BookPanel({
             <input type="checkbox" checked={sleepSeries.on} onChange={(e) => onSleepSeries(e.target.checked)} />
             <span>🌙 The whole series: {sleepSeries.name}</span>
           </label>
+        )}
+        {sleepAgain && (
+          <p className="sleep-again">
+            <button type="button" className="btn small" aria-label={`Again from book 1: start ${sleepAgain.title}`} onClick={sleepAgain.onAgain}>
+              🌙 Again from book 1
+            </button>
+            <span className="muted small-text"> A re-read, no tokens.</span>
+          </p>
         )}
       </div>
       </div>

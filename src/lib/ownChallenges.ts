@@ -107,6 +107,11 @@ export interface OwnChallenge {
   /** that badge's colour, one of BADGE_COLOURS' keys */
   colour?: string
   /**
+   * Sleep reads count (Hanna, 3 December 2026): her switch per challenge. Left out (the default)
+   * means as before: sleep reads never count.
+   */
+  sleepCounts?: true
+  /**
    * Only on the one extras entry (T-0139, D-0107), never on a challenge: a wishlist book every N
    * first reads, the moment that was turned on, and her own treats. See `extras.ts`.
    */
@@ -481,6 +486,7 @@ export function cleanChallenges(raw: unknown): OwnChallenge[] {
         badge: (c as Record<string, unknown>).badge as string,
       }),
       ...(badgeColourHex((c as Record<string, unknown>).colour as string) && { colour: (c as Record<string, unknown>).colour as string }),
+      ...((c as Record<string, unknown>).sleepCounts === true && { sleepCounts: true as const }),
     })
     if (out.length >= MAX_CHALLENGES) break
   }
@@ -651,14 +657,18 @@ export function fits(c: OwnChallenge, book: Book, series: ReturnType<typeof seri
   return !c.and || fitsRule(c.and, c.andValue, book, series, pileFrom, books, day)
 }
 
+/** The sleep reads a challenge leaves aside: all of them, unless she switched "Sleep reads count" on. */
+const sleepAside = (c: Pick<OwnChallenge, 'sleepCounts'>, books: readonly Book[]): ReadonlySet<string> =>
+  c.sleepCounts ? new Set<string>() : sleepReadIds(books as Book[])
+
 /**
  * The books that count for a challenge: finished in its year, fitting the rule,
- * not a sleep read. Latest first. A `finishseries` challenge is the one
+ * not a sleep read (unless the challenge's "Sleep reads count" is on). Latest first. A `finishseries` challenge is the one
  * exception: she is finishing a series, so every book of it she has ever read
  * counts (D-0065 §4).
  */
 export function challengeBooks(c: OwnChallenge, books: Book[]): Book[] {
-  const sleep = sleepReadIds(books)
+  const sleep = sleepAside(c, books)
   // a book a month: the picked books finished that year, one per month (T-0126)
   if (c.kind === 'monthly') {
     const byId = new Map(books.map((b) => [b.id, b]))
@@ -713,7 +723,7 @@ export function challengeDone(c: OwnChallenge, counted: Book[], books?: readonly
  * Sleep reads aside, as everywhere in the challenges.
  */
 function soFar(c: OwnChallenge, books: readonly Book[], unit: 'pages' | 'hours'): number {
-  const sleep = sleepReadIds(books as Book[])
+  const sleep = sleepAside(c, books)
   const series = seriesGroups(books as Book[])
   const from = c.untilDone ? localDayOf(challengeStart(c)) : `${c.year}-${c.month ?? '01'}-01`
   const to = c.untilDone ? '9999-12-31' : `${c.year}-${c.month ?? '12'}-31`

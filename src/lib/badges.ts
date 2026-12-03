@@ -27,6 +27,7 @@ import type { EntryChoices } from './darts/tournaments'
 import { dartsBadges } from './darts/dartsBadges'
 import { dustingSteps } from './dust'
 import { celebrationBadges } from './celebrationExtras'
+import { seriesListenedOn, seriesListens, sleepMinutesByDay, sleepNightDays, sleepSeriesList } from './sleepNights'
 
 /**
  * Milestones & badges on the dashboard: worked out from the books, so nothing
@@ -534,6 +535,41 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
       const route = routeName(letter)
       add(b.id, b.icon, b.name, walked ? `Walked the ${route} with ${options.dogName || 'your dog'}.` : `Walk the ${route} with your dog`, { earned: walked })
     }
+
+  // sleep badges (Hanna, 3 December 2026, TODO LIST part 5, item 18): only once she has a sleep read
+  if (books.some((b) => !b.wish && (b.sleepRead || b.sleepSeries))) {
+    const sleepSeries = sleepSeriesList(books)
+    const nights = sleepNightDays(books).map((day) => ({ day, n: 1 }))
+    for (const [n, icon, name] of [
+      [10, '🌙', 'Night owl'],
+      [30, '🌛', 'Moonlit month'],
+      [100, '🌌', 'Hundred nights'],
+    ] as const)
+      add(`sleep-nights-${n}`, icon, name, `Fall asleep to a sleep read on ${n} nights`, reachedOn(nights, n), n)
+    const bestListens = Math.max(0, ...sleepSeries.map(seriesListens))
+    for (const [n, icon, name] of [
+      [3, '🐑', 'Sleepy favourite'],
+      [5, '💤', 'Lullaby on repeat'],
+    ] as const) {
+      const done = sleepSeries.filter((s) => seriesListens(s) >= n)
+      add(
+        `sleep-relisten-${n}`,
+        icon,
+        name,
+        `Listen to one sleep series ${n} times`,
+        done.length ? once(done.map((s) => seriesListenedOn(s, n))) : { earned: false, total: bestListens },
+        n,
+      )
+    }
+    const sleepHours = [...sleepMinutesByDay(books)].map(([day, m]) => ({ day, n: m / 60 }))
+    for (const [n, icon, name] of [
+      [50, '🛌', 'Dreamy listener'],
+      [100, '😴', 'Sandman'],
+      [250, '🪐', 'Star sleeper'],
+    ] as const)
+      add(`sleep-hours-${n}`, icon, name, `Listen to sleep reads for ${n} hours`, reachedOn(sleepHours, n), n)
+    add('sleep-series', '🧸', 'Goodnight, series', 'Finish a whole sleep series', once(sleepSeries.filter((s) => s.books.length > 1 && seriesListens(s) >= 1).map((s) => seriesListenedOn(s, 1))))
+  }
 
   // ---- secret badges: hidden until earned ------------------------------
   const secret = (id: string, icon: string, name: string, how: string, r: Reached) => {

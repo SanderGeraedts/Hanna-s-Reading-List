@@ -22,6 +22,7 @@ import { finishCards, laterPatch, notLater, readLater, writeLater } from '#/lib/
 import { seriesQuestions } from '#/lib/sleepSeries'
 import { WaitingCard } from './WaitingCard'
 import { useSomedayWaiting } from './Someday'
+import { useSleepLoopWaiting } from './SleepNight'
 import { useCalendarWaiting } from './CalendarWaiting'
 import { birthdayLines, wishLine, wishOfTheDay } from '#/lib/creatures/personality'
 import { AwardNightCard, AwardNominate, hasAwardNight } from './Awards'
@@ -454,10 +455,13 @@ export function Dashboard({
     const wish = wishOfTheDay(pets, books, today)
     return [...birthdayLines(pets, today), ...(wish ? [wishLine(wish)] : [])]
   }, [creatures.c.pets, books, today])
+  // the sleep series loop (Hanna, 3 December 2026): "Next sleep series: X — start book 1?"
+  const sleepLoop = useSleepLoopWaiting(books, onUpdate, onShowBook).node
   const somedayWaiting =
-    calendarWaiting || somedayOnly || creatureLines.length ? (
+    calendarWaiting || somedayOnly || sleepLoop || creatureLines.length ? (
       <>
         {calendarWaiting}
+        {sleepLoop}
         {creatureLines.length > 0 && (
           <ul className="waiting-list creature-lines">
             {creatureLines.map((l) => (
@@ -1065,7 +1069,15 @@ export function Dashboard({
       </div>
       {/* the top: this part of the day and the challenge rings; not a block, so not in Arrange */}
       {!arranging && (
-        <DayStrip part={part} books={books} own={ownChallenges} swaps={badgeExtras.swaps} onOpenChallenges={onOpenChallenges} />
+        <DayStrip
+          part={part}
+          books={books}
+          own={ownChallenges}
+          swaps={badgeExtras.swaps}
+          onOpenChallenges={onOpenChallenges}
+          dogName={treatExtras.dog?.n}
+          dartsDays={dartsDays}
+        />
       )}
       {!shown && foldedIds.length === 0 && <p className="muted dashboard-empty">Every block is hidden. Press Arrange to add some back.</p>}
       {(layout.favourites.length > 0 || arranging) && (

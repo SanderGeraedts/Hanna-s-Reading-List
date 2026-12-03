@@ -1,5 +1,6 @@
 import type { Book } from './library'
-import { localDay } from './library'
+import { localDay, timesRead } from './library'
+import { seriesGroups } from './series'
 import { amountUnit } from './readingLog'
 import { sleepReadIds } from './sleepSeries'
 import { upNextList } from './upNext'
@@ -105,4 +106,61 @@ export function morningPlan(books: readonly Book[]): string | null {
   }
   const next = upNextList(books)[0]
   return next ? `Today's plan: start ${next.title}, first on Up next.` : null
+}
+
+// ---- goodnight (Hanna, 3 December 2026, TODO LIST part 5, item 17) ------------------------------
+
+/**
+ * From 22:00 the evening strip says goodnight. Only the strip's words change: the dashboard's
+ * order and the current-book logic stay the evening's (`dayPart` is still 'evening').
+ */
+export const NIGHT_HOUR = 22
+
+/** The strip's words for this moment: 'night' from 22:00 until midnight. */
+export const textPart = (now: Date = new Date()): DayPart | 'night' => (now.getHours() >= NIGHT_HOUR ? 'night' : dayPart(now))
+
+/** "Tonight: The Sleepy Series, book 3 🌙": the sleep read she's on, or one she listened to today. */
+export function tonightLine(books: readonly Book[], today = localDay()): string | null {
+  const shelf = books.filter((b) => !b.wish)
+  const sleep = sleepReadIds(shelf)
+  const lastStart = (b: Book) => [...(b.started ?? [])].sort().at(-1) ?? ''
+  const on =
+    shelf.filter((b) => sleep.has(b.id) && b.status === 'reading').sort((a, b) => lastStart(b).localeCompare(lastStart(a)))[0] ??
+    shelf.find((b) => sleep.has(b.id) && (b.readingLog?.[today] ?? 0) > 0)
+  if (!on) return null
+  const g = seriesGroups(shelf).get(on.id)
+  if (g?.key) return `Tonight: ${g.name}${typeof g.index === 'number' && g.index > 0 ? `, book ${g.index}` : ''} 🌙`
+  return `Tonight: ${on.title} 🌙`
+}
+
+/** The day after `day` (yyyy-mm-dd). */
+const dayAfter = (day: string) => {
+  const d = new Date(`${day}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
+
+/** "Tomorrow: darts night 🎯 · start Dune 📅", or null when tomorrow holds nothing planned. */
+export function tomorrowLine(books: readonly Book[], today = localDay(), dartsDays?: ReadonlySet<string>): string | null {
+  const tomorrow = dayAfter(today)
+  const bits: string[] = []
+  if (dartsDays?.has(tomorrow)) bits.push('darts night 🎯')
+  const planned = books.filter((b) => b.status === 'want' && timesRead(b) === 0 && b.planned === tomorrow).sort((a, b) => a.title.localeCompare(b.title))
+  if (planned.length) bits.push(`start ${titles(planned)} 📅`)
+  return bits.length ? `Tomorrow: ${bits.join(' · ')}` : null
+}
+
+/**
+ * The goodnight lines, in order: tonight's sleep read, what she read today, her dog asleep in its
+ * basket (her dog's name comes from her own saved data; no line without a dog), and tomorrow.
+ */
+export function goodnightLines(input: { books: readonly Book[]; today?: string; dogName?: string; dartsDays?: ReadonlySet<string> }): string[] {
+  const today = input.today ?? localDay()
+  const name = input.dogName?.trim()
+  return [
+    tonightLine(input.books, today),
+    eveningLine(readToday(input.books, today)),
+    name ? `${name} is fast asleep in the basket. 💤` : null,
+    tomorrowLine(input.books, today, input.dartsDays),
+  ].filter((x): x is string => !!x)
 }
