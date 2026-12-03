@@ -54,6 +54,7 @@ import { ShelfLightStrips } from './ShelfLight'
 import { RoomExtras, lemonDecemberSpot, plantSpot } from './RoomExtras'
 import { DogInRoom, dogGrab, ocheSpot } from './dog/DogInRoom'
 import { HolidaySuitcase } from './HolidaySuitcase'
+import { GardenVase } from './garden/GardenVase'
 import { ReadingStack } from './ReadingStack'
 import { cameraLift, shelfNudges, stackCameraOffset, stackScrollY, stackSpan } from '#/lib/shelfNudges'
 import { DEFAULT_ROOM, drawnDecor } from '#/lib/room'
@@ -1062,6 +1063,8 @@ function Scene({
       />
       {/* holiday mode (30 November 2026): a suitcase by the case's right foot while a holiday is on */}
       <HolidaySuitcase caseWidth={caseLayout.caseWidth} front={SHELF.depth / 2} />
+      {/* the flower she picked in the garden today, in a vase on top of the case (TODO LIST part 2, item 10a) */}
+      <GardenVase caseWidth={caseLayout.caseWidth} top={caseLayout.caseHeight} />
       {/* not on an upright phone, like the reading corner: nobody could see them there */}
       {darts?.room && !portrait && (
         <DartsRoom

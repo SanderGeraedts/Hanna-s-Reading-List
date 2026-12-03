@@ -8965,6 +8965,150 @@ button.today-item:hover {
   color: var(--muted);
 }
 
+/* More to do in the garden (TODO LIST part 2, item 10): the flower border, the hidden find,
+   the job of the day, the collection box and the memory cards. The border is a picture over
+   the stage; a tap goes through it to the plants. */
+.garden-border {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.garden-border-flower {
+  position: absolute;
+  min-width: 7px;
+  aspect-ratio: 1;
+  transform: translate(-50%, -88%);
+}
+.garden-border-flower svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.garden-border-flower.seed {
+  transform: translate(-50%, -70%) scale(0.8);
+}
+.garden-border-deco {
+  position: absolute;
+  font-size: clamp(12px, 2.4vw, 20px);
+  line-height: 1;
+  transform: translate(-50%, -85%);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+}
+.garden-hidden-find {
+  position: absolute;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+.garden-hidden-find span {
+  display: inline-block;
+  font-size: 13px;
+  opacity: 0.6;
+  transform: rotate(-18deg);
+  filter: saturate(0.8);
+}
+.garden-hidden-find:hover span,
+.garden-hidden-find:focus-visible span {
+  opacity: 1;
+}
+.garden-hidden-find:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.garden-job.done {
+  opacity: 0.75;
+  cursor: default;
+}
+.garden-seed-dot {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-left: 0.4em;
+  border-radius: 50%;
+  vertical-align: middle;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+.garden-job-line,
+.garden-seed-line,
+.garden-hide-line {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+}
+.garden-collection-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
+}
+.garden-collection-season {
+  min-width: 7.5em;
+  color: var(--muted);
+}
+.garden-collection-items {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.garden-collection-items li {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-small);
+  background: var(--surface-sunken);
+  font-size: 17px;
+}
+.garden-collection-items li.missing {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.garden-collection-deco {
+  flex-basis: 100%;
+}
+.garden-memory-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
+  max-width: 420px;
+  margin-top: var(--space-1);
+}
+.garden-memory-card {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  min-height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  font-size: 20px;
+  cursor: pointer;
+}
+.garden-memory-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.garden-memory-card.matched {
+  opacity: 0.8;
+  cursor: default;
+}
+.garden-memory-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* The weather of "Have a look" is its own row, under the seasons. */
 .garden-weather-chips {
   margin-top: var(--space-1);
