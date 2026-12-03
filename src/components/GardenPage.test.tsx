@@ -496,3 +496,31 @@ describe('the stepping-stone path (T-0135)', () => {
     expect(svg.querySelector('button, .garden-peek')).toBeNull()
   })
 })
+
+describe('counting sheep (TODO LIST part 11)', () => {
+  const sleepy = (days: string[]) => book({ status: 'reading', sleepRead: true, readingLog: Object.fromEntries(days.map((d) => [d, 0.1])) })
+
+  it('puts a sheep on the hill per sleep-read night, with a counter and the rare ones in an album', () => {
+    const { container } = tab([finished('2026-05-01'), sleepy(['2026-09-01', '2026-09-02', '2026-09-03'])])
+    expect(container.querySelector('.garden-sheep-hill svg')).toBeTruthy()
+    expect(screen.getByText('3 sheep in the 2026 flock: one for every night with a sleep read.')).toBeTruthy()
+    const album = screen.getByRole('list', { name: 'Rare sheep' })
+    expect(within(album).getAllByRole('listitem')).toHaveLength(4)
+    expect(within(album).getByText('Sheep in pyjamas')).toBeTruthy()
+  })
+
+  it('makes the newest sheep jump the fence the next day, once on this device', () => {
+    const { container } = tab([finished('2026-05-01'), sleepy(['2026-09-13', '2026-09-14'])])
+    expect(container.querySelector('.garden-sheep-jumper')).toBeTruthy()
+    expect(container.querySelector('.garden-sheep-line')?.textContent).toMatch(/jumped the fence for last night's sleep read/)
+    cleanup()
+    const again = tab([finished('2026-05-01'), sleepy(['2026-09-13', '2026-09-14'])])
+    expect(again.container.querySelector('.garden-sheep-jumper')).toBeNull()
+  })
+
+  it('has no hill and no counter without a sleep read', () => {
+    const { container } = tab([finished('2026-05-01')])
+    expect(container.querySelector('.garden-sheep-hill')).toBeNull()
+    expect(screen.queryByRole('heading', { name: '🐑 Counting sheep' })).toBeNull()
+  })
+})
