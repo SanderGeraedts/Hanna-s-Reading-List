@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay, statusPatch } from '#/lib/library'
 import { nextDay, plannedDue, releaseReminders, releaseSeenKey, releaseText } from '#/lib/plannedDays'
-import { isUpNext } from '#/lib/upNext'
+import { canUpNext, isUpNext } from '#/lib/upNext'
 import { Cover } from './common'
 
 type Update = (id: string, patch: Partial<Book>) => void
@@ -101,7 +101,7 @@ export function useCalendarWaiting(
                     Start
                   </button>
                 )}
-                {onAddUpNext && !r.book.wish && !isUpNext(r.book) && (
+                {onAddUpNext && canUpNext(r.book, books) && !isUpNext(r.book) && (
                   <button
                     type="button"
                     className="btn small tall"

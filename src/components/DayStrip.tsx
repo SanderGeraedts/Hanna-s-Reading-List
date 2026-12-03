@@ -8,7 +8,7 @@ import { dayPart, eveningLine, morningPlan, nudgeLine, readToday } from '#/lib/d
 import type { DayPart } from '#/lib/dayPart'
 import { ChallengeRings } from './ChallengeRings'
 import type { ChallengeSection } from './ChallengesPage'
-import { useStreakDays } from './StreakContext'
+import { useHoliday, useStreakDays } from './StreakContext'
 
 /**
  * The top of the dashboard (Hanna, 29 November 2026): a short line for this part of the day and
@@ -45,6 +45,7 @@ export function DayStrip({
   const today = localDay()
   const year = Number(today.slice(0, 4))
   const streakDays = useStreakDays()
+  const { holiday } = useHoliday()
   const rings = useMemo(
     () =>
       challengeRings({ books, year, goal: null, own, swaps, today })
@@ -58,9 +59,9 @@ export function DayStrip({
       return plan ? [plan] : []
     }
     const r = readToday(books, today)
-    const streak = readingStreak(books, undefined, streakDays)
+    const streak = readingStreak(books, undefined, streakDays, holiday)
     return [eveningLine(r), nudgeLine(r, streak.current)].filter((x): x is string => !!x)
-  }, [part, books, today, streakDays])
+  }, [part, books, today, streakDays, holiday])
 
   return (
     <section className={`day-strip ${part}`} aria-label={part === 'morning' ? 'This morning' : 'This evening'}>

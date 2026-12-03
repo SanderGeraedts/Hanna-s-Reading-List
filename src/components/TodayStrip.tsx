@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
 import type { Book } from '#/lib/library'
 import { readingStreak } from '#/lib/insights'
-import { periodStats } from '#/lib/stats'
+import { goalBooks, halfText, periodStats } from '#/lib/stats'
+import { awakeReading } from '#/lib/sleepSeries'
 import { Cover } from './common'
 import { dayText, daysToFinish } from '#/lib/finishEstimate'
 import { useYearGoal } from './useYearGoal'
-import { useStreakDays } from './StreakContext'
+import { useHoliday, useStreakDays } from './StreakContext'
 
 /**
  * The strip at the top of the dashboard: what she's reading now with how far
@@ -22,12 +23,15 @@ export function TodayStrip({
   onShowBook: (id: string) => void
 }) {
   const year = new Date().getFullYear()
-  const reading = useMemo(() => books.filter((b) => b.status === 'reading').slice(0, 3), [books])
+  // a sleep read is never shown as what she's reading (Hanna, 3 December 2026)
+  const reading = useMemo(() => awakeReading(books).slice(0, 3), [books])
   // her kept days and repaired days (skip days) keep the streak going
   const kept = useStreakDays()
-  const streak = useMemo(() => readingStreak(books, undefined, kept), [books, kept])
-  const read = useMemo(() => periodStats(books, { kind: 'year', year }).books, [books, year])
+  const { holiday } = useHoliday()
+  const streak = useMemo(() => readingStreak(books, undefined, kept, holiday), [books, kept, holiday])
   const goal = useYearGoal(accountId, year)
+  // with a goal, its own number: a sleep read is half a book there
+  const read = useMemo(() => (goal ? goalBooks(books, year) : periodStats(books, { kind: 'year', year }).books), [books, year, goal])
   const share = goal ? Math.min(1, read / goal) : 0
   const r = 15
   const c = 2 * Math.PI * r
@@ -84,7 +88,7 @@ export function TodayStrip({
           </span>
         )}
         <span className="today-text">
-          <strong>{goal ? `${read} of ${goal}` : `${read} read`}</strong>
+          <strong>{goal ? `${halfText(read)} of ${goal}` : `${read} read`}</strong>
           <span className="muted small-text">{goal ? `goal ${year}` : `in ${year}`}</span>
         </span>
       </div>

@@ -23,12 +23,23 @@ export function dayTenths(pages: number, usual: number, pace: number): number {
   return Math.round(KM_A_DAY * 10 * share * pace)
 }
 
+/** A night with a sleep read adds a short evening stroll: half a km (Hanna, 3 December 2026, (31)). */
+export const STROLL_TENTHS = 5
+/** The evening stroll counts from this day, so the kilometres already walked don't change. */
+export const STROLL_FROM = '2026-12-04'
+
+/** The evening stroll on a day, in tenths: only with a sleep read that day (`sleep` in byDay). */
+export function strollOn(byDay: DartsPages, day: string): number {
+  return day >= STROLL_FROM && (byDay[day]?.sleep ?? 0) > 0 ? STROLL_TENTHS : 0
+}
+
 /**
  * A day's walk from her darts pages (sleep reads never, a listen-only or Storytel book by its
- * estimate, kept days carry no pages), against her usual reading day before it.
+ * estimate, kept days carry no pages), against her usual reading day before it, plus the evening
+ * stroll of a night with a sleep read (only when `byDay` was worked out with `sleep: true`).
  */
 export function walkOn(byDay: DartsPages, day: string, pace: number): number {
-  return dayTenths(byDay[day]?.pages ?? 0, usualReadingDay(byDay, day), pace)
+  return dayTenths(byDay[day]?.pages ?? 0, usualReadingDay(byDay, day), pace) + strollOn(byDay, day)
 }
 
 // ---- toys found on walks (D-0123 §5, Design §3) ------------------------------------------------

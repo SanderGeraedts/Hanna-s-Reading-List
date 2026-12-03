@@ -1,7 +1,7 @@
 import type { Book } from './library'
 import { localDay, timesRead } from './library'
 import { detectSeries } from './series'
-import { isSomeday, leaveUpNextPatch, toPilePatch } from './someday'
+import { isSomeday, leaveUpNextPatch, sleepShelfIds, toPilePatch } from './someday'
 
 /**
  * Up next (Hanna, 29 November 2026): her queue of up to five pile books, in her order, on the
@@ -14,12 +14,21 @@ export const UP_NEXT_MAX = 5
 
 const onPile = (b: Book) => b.status === 'want' && !b.wish && timesRead(b) === 0
 
-/** Her queue, in her order. */
-export function upNextList(books: readonly Book[]): Book[] {
-  return books.filter((b) => typeof b.upNext === 'number' && onPile(b)).sort((a, b) => a.upNext! - b.upNext! || a.id.localeCompare(b.id))
+/**
+ * Her queue, in her order. A sleep read is never in Up next (Hanna, 3 December 2026, (29)): one
+ * that was put there before is simply skipped.
+ */
+export function upNextList(books: readonly Book[], sleep: ReadonlySet<string> = sleepShelfIds(books)): Book[] {
+  return books
+    .filter((b) => typeof b.upNext === 'number' && onPile(b) && !sleep.has(b.id))
+    .sort((a, b) => a.upNext! - b.upNext! || a.id.localeCompare(b.id))
 }
 
-export const isUpNext = (book: Book) => typeof book.upNext === 'number' && onPile(book)
+/** Is this book in Up next? Pass her sleep reads (`sleep`) so a sleep read never is. */
+export const isUpNext = (book: Book, sleep?: ReadonlySet<string>) => typeof book.upNext === 'number' && onPile(book) && !sleep?.has(book.id)
+
+/** Can this book go in Up next at all? Not a sleep read: it has no Up next button. */
+export const canUpNext = (book: Book, books: readonly Book[]) => !book.wish && !sleepShelfIds(books).has(book.id)
 
 const keyOf = (name: string) => name.toLowerCase().replace(/[\s…]+/g, ' ').trim()
 
@@ -64,7 +73,9 @@ export function orderPatches(books: readonly Book[], order: readonly Book[]): Ar
   })
   const kept = new Set(order.map((b) => b.id))
   // a book that only stood on the pile because it was in Up next at the big move stays on the pile
-  for (const b of books) if (typeof b.upNext === 'number' && !kept.has(b.id)) out.push([b.id, { upNext: undefined, ...leaveUpNextPatch(b) }])
+  // a sleep read put in Up next before is skipped, never changed (Hanna, 3 December 2026)
+  const sleep = sleepShelfIds(books)
+  for (const b of books) if (typeof b.upNext === 'number' && !kept.has(b.id) && !sleep.has(b.id)) out.push([b.id, { upNext: undefined, ...leaveUpNextPatch(b) }])
   return out
 }
 
@@ -79,8 +90,11 @@ export interface AddResult {
 
 /** Adding a book (at the end, or `top` for the pile tournament's winner). */
 export function addToUpNext(books: readonly Book[], book: Book, top = false): AddResult {
-  const list = upNextList(books)
-  const added = [...earlierInSeries(books, book), book].filter((b) => !list.some((l) => l.id === b.id))
+  const sleep = sleepShelfIds(books)
+  const list = upNextList(books, sleep)
+  // a sleep read never joins (Hanna, 3 December 2026): nothing is added for one
+  if (sleep.has(book.id)) return { order: list, over: Math.max(0, list.length - UP_NEXT_MAX), added: [] }
+  const added = [...earlierInSeries(books, book), book].filter((b) => !list.some((l) => l.id === b.id) && !sleep.has(b.id))
   const rest = list.filter((b) => !added.some((a) => a.id === b.id))
   const order = top ? [...added, ...rest] : [...rest, ...added]
   return { order, over: Math.max(0, order.length - UP_NEXT_MAX), added }

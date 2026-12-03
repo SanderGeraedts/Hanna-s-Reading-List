@@ -14,7 +14,8 @@ import { useReducedMotion } from './creatures/pose'
 import { DartsLookOn } from './darts/lookContext'
 import { checkoutSaying, pagesLeft } from '#/lib/darts/sayings'
 import { useKeptDays } from './KeptDaysContext'
-import { useStreakDays } from './StreakContext'
+import { useHoliday, useStreakDays } from './StreakContext'
+import { sleepReadIds } from '#/lib/sleepSeries'
 import { DartsLine } from './darts/DartsLine'
 import { DogLine } from './dog/DogLine'
 import type { DartsState } from './darts/useDarts'
@@ -72,10 +73,13 @@ export function ReadingTodayCard({
   const dots = useMemo(() => weekDots(books, today, kept), [books, today, kept])
   // a repaired day (skip days) keeps the streak going
   const streakDays = useStreakDays()
-  const streak = useMemo(() => readingStreak(books, undefined, streakDays), [books, streakDays])
+  const { holiday } = useHoliday()
+  const streak = useMemo(() => readingStreak(books, undefined, streakDays, holiday), [books, streakDays, holiday])
   const all = useMemo(() => quickBooks(books), [books])
-  const reading = all.filter((b) => b.status === 'reading')
-  const paused = all.filter((b) => b.status === 'paused')
+  // a sleep read she is on is not in Reading today: it is only on the Sleep shelf (Hanna, 3 December 2026)
+  const sleep = useMemo(() => sleepReadIds(books), [books])
+  const reading = all.filter((b) => b.status === 'reading' && !sleep.has(b.id))
+  const paused = all.filter((b) => b.status === 'paused' && !sleep.has(b.id))
 
   return (
     <section className="dash-card reading-today" aria-labelledby="reading-today-title">

@@ -19,7 +19,7 @@ import { MyYearCard } from './MyYearCard'
 import { YearStory } from './YearStory'
 import { pickReadNext, readNextChoices } from '#/lib/readNext'
 import { finishCards, laterPatch, notLater, readLater, writeLater } from '#/lib/finishCard'
-import { seriesQuestions } from '#/lib/sleepSeries'
+import { answerSleepAsk, seriesQuestions, sleepAsks, sleepReadIds } from '#/lib/sleepSeries'
 import { WaitingCard } from './WaitingCard'
 import { useSomedayWaiting } from './Someday'
 import { useCalendarWaiting } from './CalendarWaiting'
@@ -307,6 +307,15 @@ export function Dashboard({
     onUpdate(b.id, { ...patch, ...askedPatch(b) })
   }
   const questions = useMemo(() => seriesQuestions(books), [books])
+  // sleep reads: their finish card asks only for stars; a book finished 3 times is offered as one, once
+  const sleepIds = useMemo(() => sleepReadIds(books), [books])
+  const firstSleepAsk = useMemo(() => sleepAsks(books)[0], [books])
+  const sleepAsk = firstSleepAsk && {
+    ask: firstSleepAsk,
+    onAnswer: (yes: boolean) => {
+      for (const [id, patch] of answerSleepAsk(books, firstSleepAsk, yes)) onUpdate(id, patch)
+    },
+  }
   // a new badge waits until "Nice!" (remembered on this device), or for a week
   const [seenBadges, setSeenBadges] = useState<string[]>(() => {
     try {
@@ -609,6 +618,7 @@ export function Dashboard({
     toRate.length === 0 &&
     offers.length === 0 &&
     questions.length === 0 &&
+    !sleepAsk &&
     freshBadges.length === 0 &&
     !wrapUp &&
     !christmasBatch &&
@@ -658,6 +668,8 @@ export function Dashboard({
         onOfferWish={(row) => row.offer.kind === 'wish' && onAddWish?.(row.offer.query, () => dropOffer(row))}
         onOfferClose={dropOffer}
         questions={questions}
+        sleepIds={sleepIds}
+        sleepAsk={sleepAsk || undefined}
         onUpdate={onUpdate}
         onShowBook={onShowBook}
         newBadges={freshBadges}
