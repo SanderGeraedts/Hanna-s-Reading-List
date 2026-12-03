@@ -36,8 +36,9 @@ import { BadgeToasts } from '#/components/NewBlocks'
 import { QuickUpdate } from '#/components/QuickUpdate'
 import { SparkleLayer, puffDust, sparkle } from '#/components/Sparkles'
 import { blowDustPatch, dustLevel, openedPatch } from '#/lib/dust'
-import { addToUpNext, isUpNext, nextInSeries } from '#/lib/upNext'
+import { addToUpNext, canUpNext, isUpNext, nextInSeries } from '#/lib/upNext'
 import { addTokens, isSomeday, leaveUpNextPatch, sleepMoveUpPatch, sleepShelfIds, toPilePatch, toSomedayPatch } from '#/lib/someday'
+import { againFromBookOne, startSleepPatch } from '#/lib/sleepNights'
 import type { AddResult } from '#/lib/upNext'
 import { UpNextSwap, saveOrder } from '#/components/UpNext'
 import { ConfettiLayer } from '#/components/Confetti'
@@ -565,6 +566,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const groups = useMemo(() => seriesGroups(books), [books])
   const sleepKeys = useMemo(() => sleepSeriesKeys(books, groups), [books, groups])
   const selectedGroup = selected ? groups.get(selected.id) : undefined
+  // "Again from book 1" for a sleep series she has heard all of (Hanna, 3 December 2026)
+  const againBook = useMemo(() => (selected ? againFromBookOne(books, selected) : null), [books, selected])
   const allQuestions = useMemo(() => (loaded ? seriesQuestions(books) : []), [books, loaded])
   // "Part of a series?" in the book panel too (#131); the dashboard's "Waiting for you" lists them all
   const selectedChoices = selected ? allQuestions.find((q) => q.book.id === selected.id)?.choices : undefined
@@ -587,12 +590,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
    */
   const shown = useMemo(() => applyView(allBooks, shelfView), [allBooks, shelfView])
   const summary = useMemo(() => viewSummary(shelfView, filterChoices), [shelfView, filterChoices])
+  const sleepCase = shelfView.bookcase === 'sleep'
   // a rearrange on a narrowed shelf is mapped back onto the whole library, so the books it
   // does not show (another bookcase's, and her wishes) keep the place they had
   const reorderShelf = useCallback(
     (ids: string[]) => reorder(reorderShown(allBooks.map((b) => b.id), ids)),
     [reorder, allBooks],
   )
+  const noReorder = useCallback(() => {}, [])
   // Make a wish starts from a picked genre, as it did when genre lived in the header
   const activeGenre = shelfView.filters.genre
 
@@ -1011,12 +1016,15 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             selectedId={selectedId}
             inspect={inspect}
             onSelect={select}
-            onReorder={reorderShelf}
+            // the Sleep bookcase stands in last-listened order whatever the arrangement (Hanna, 3
+            // December 2026): a drag there would only jump back, so it changes nothing
+            onReorder={sleepCase ? noReorder : reorderShelf}
             // dropped on a pile: the book lies down too, the one pose the app sets (D-0073 §4-5)
             onLayFlat={(id) => updateBook(id, posePatch('flat'))}
             onPoseDrawn={setDrawnPose}
-            // a shelf still arranged by genre or colour from before #41/#45 keeps its order, without those nooks
-            arrangement={arrangement && MENU_SORT_KEYS.includes(arrangement) ? arrangement : null}
+            // a shelf still arranged by genre or colour from before #41/#45 keeps its order, without those nooks;
+            // the Sleep bookcase has no arrangement dividers (its order is last listened)
+            arrangement={!sleepCase && arrangement && MENU_SORT_KEYS.includes(arrangement) ? arrangement : null}
             sheet={sheet}
             highlight={highlight}
             zoom={zoom}
@@ -1383,10 +1391,15 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               },
             },
           })}
-          upNext={{
-            on: isUpNext(selected),
-            onToggle: () => (isUpNext(selected) ? updateBook(selected.id, { upNext: undefined, ...leaveUpNextPatch(selected) }) : addUpNext(selected)),
-          }}
+          // a sleep read has no Up next button (Hanna, 3 December 2026): it waits on the Sleep shelf
+          upNext={
+            canUpNext(selected, books)
+              ? {
+                  on: isUpNext(selected),
+                  onToggle: () => (isUpNext(selected) ? updateBook(selected.id, { upNext: undefined, ...leaveUpNextPatch(selected) }) : addUpNext(selected)),
+                }
+              : undefined
+          }
           {...(selected.status === 'want' &&
             !selected.wish &&
             timesRead(selected) === 0 &&
@@ -1429,6 +1442,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               for (const [id, patch] of markSleepSeries(books, selectedGroup.key, on, groups)) updateBook(id, patch)
             },
           })}
+          {...(againBook && { sleepAgain: { title: againBook.title, onAgain: () => updateBook(againBook.id, startSleepPatch(againBook)) } })}
           {...(selectedChoices && {
             seriesChoices: selectedChoices,
             onSeriesAnswer: (choice: SeriesChoice | null) =>

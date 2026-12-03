@@ -52,13 +52,12 @@ const lastStarted = (b: Book) => [...(b.started ?? [])].sort().at(-1) ?? ''
 
 /**
  * Her current book: of the books she is reading, the one she started most recently (then the
- * one added last). A sleep read counts only when nothing else is open. None when she reads nothing.
+ * one added last). A sleep read is never her current book (Hanna, 3 December 2026): it is only on
+ * the Sleep shelf. None when she reads nothing else.
  */
 export function currentBook(books: readonly Book[], sleep: ReadonlySet<string> = new Set()): Book | undefined {
-  const reading = books.filter((b) => b.status === 'reading' && !b.wish)
-  const awake = reading.filter((b) => !sleep.has(b.id))
-  const pool = awake.length ? awake : reading
-  return [...pool].sort((a, b) => lastStarted(b).localeCompare(lastStarted(a)) || b.addedAt - a.addedAt)[0]
+  const awake = books.filter((b) => b.status === 'reading' && !b.wish && !sleep.has(b.id))
+  return [...awake].sort((a, b) => lastStarted(b).localeCompare(lastStarted(a)) || b.addedAt - a.addedAt)[0]
 }
 
 /** The mug's own size, in metres: about a quarter of a book's height. */

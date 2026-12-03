@@ -4,6 +4,7 @@ import { challengeBooks, challengeDone, ruleOptions } from './ownChallenges'
 import type { OwnChallenge } from './ownChallenges'
 import { seriesGroups } from './series'
 import { sleepReadIds } from './sleepSeries'
+import { booksForChallenge } from './sleepCounts'
 import { isExtras, treatStart } from './extras'
 import type { Extras, Treat } from './extras'
 import { keptDaySet, readingDays as allReadingDays } from './keptDays'
@@ -185,8 +186,10 @@ const ownChallenge = (ctx: TreatContext, id: unknown) => ctx.challenges.find((c)
 
 /** How far a challenge is and whether it was finished since `from` (the last book that counts came after it). */
 function challengeState(c: OwnChallenge, books: readonly Book[], from: string): { done: number; of: number; finished: boolean; last: string } {
-  const counted = challengeBooks(c, [...books])
-  const done = challengeDone(c, counted, books)
+  // her "Sleep reads count" switch (this device)
+  const counts = booksForChallenge(c, [...books])
+  const counted = challengeBooks(c, counts)
+  const done = challengeDone(c, counted, counts)
   const of = c.kind === 'monthly' ? 12 : c.target
   const last = counted.flatMap((b) => b.finished ?? []).sort().at(-1) ?? ''
   return { done, of, finished: done >= of && last >= from, last }

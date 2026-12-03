@@ -282,15 +282,30 @@ export function clothFor(bg: string) {
  */
 export function paintSpine(book: Book, dims: BookDims, sleep = false, series?: { key: string; index?: number }, dust = 0, digital = true) {
   const t = paintSpineBase(book, dims, sleep, series, digital)
-  if (dust > 0) {
+  if (dust > 0 || sleep) {
     const c = t.image as HTMLCanvasElement
     const ctx = c.getContext?.('2d')
     if (ctx) {
-      paintDust(ctx, c.width, c.height, dust, book.id)
+      if (dust > 0) paintDust(ctx, c.width, c.height, dust, book.id)
+      if (sleep) paintSleepVeil(ctx, c.width, c.height)
       t.needsUpdate = true
     }
   }
   return t
+}
+
+/**
+ * Soft night spines (Hanna, 3 December 2026, item 21): a sleep read is slightly dimmer, like it's
+ * sleeping, under a thin night-blue veil over its whole spine (its moon is painted with it). Only
+ * the texture changes: no new meshes, so the shelf draws as many things as before.
+ */
+export const SLEEP_VEIL = 'rgba(18, 22, 52, 0.2)'
+
+export function paintSleepVeil(ctx: Pick<CanvasRenderingContext2D, 'save' | 'restore' | 'fillRect'> & { fillStyle: unknown }, W: number, H: number) {
+  ctx.save()
+  ctx.fillStyle = SLEEP_VEIL
+  ctx.fillRect(0, 0, W, H)
+  ctx.restore()
 }
 
 function paintDust(ctx: CanvasRenderingContext2D, W: number, H: number, level: number, id: string) {

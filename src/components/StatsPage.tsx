@@ -23,6 +23,7 @@ import { useOwnChallenges } from './OwnChallenges'
 import { useChallengeExtras } from './useChallengeExtras'
 import { useKeptDays } from './KeptDaysContext'
 import { MoreGoalsCard, PersonalBestsCard } from './MoreGoals'
+import { NightCard } from './SleepNight'
 
 /**
  * The Stats page (T-0080, D-0060): everything about how much Hanna read, for
@@ -185,6 +186,7 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, focusMap =
             <RatingsCard books={books} onShowBook={onShowBook} />
             <AuthorsCard books={books} />
             <PileCard books={books} />
+            <NightCard books={books} />
             {!noTropes && <TropesCard books={books} onShowBook={onShowBook} />}
           </div>
           <div className="dash-column">

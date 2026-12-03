@@ -249,7 +249,24 @@ export function applyView(books: Book[], view: ShelfView): Book[] {
   // her sleep reads, worked out from her own books (a wish never makes one)
   const sleep = sleepShelfIds(books.filter((b) => !b.wish))
   if (view.bookcase === 'all' && !isFiltered(view.filters) && !books.some((b) => b.wish || isSomeday(b) || (sleep.has(b.id) && b.status === 'want'))) return books
-  return books.filter((b) => inBookcase(b, view.bookcase, sleep) && passesFilters(b, view.filters))
+  const out = books.filter((b) => inBookcase(b, view.bookcase, sleep) && passesFilters(b, view.filters))
+  return view.bookcase === 'sleep' ? byLastListened(out) : out
+}
+
+/** The last day she listened to a book (its newest reading-log day), or '' when never. */
+export function lastListened(b: Book): string {
+  let last = ''
+  for (const [day, amount] of Object.entries(b.readingLog ?? {})) if (amount > 0 && day > last) last = day
+  return last
+}
+
+/**
+ * The Sleep bookcase's order (Hanna, 3 December 2026, (27)): last listened first, whatever
+ * arrangement the shelf has; books never listened to keep their shelf order, at the end.
+ */
+export function byLastListened(books: readonly Book[]): Book[] {
+  const last = new Map(books.map((b) => [b.id, lastListened(b)]))
+  return [...books].sort((a, b) => last.get(b.id)!.localeCompare(last.get(a.id)!))
 }
 
 /** Is at least one filter set? (The bookcase is not a filter: Clear leaves it alone.) */

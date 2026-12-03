@@ -8,6 +8,7 @@ import { monthlyCounts } from './insights'
 import { periodStats } from './stats'
 import { cleanRating } from './ratings'
 import { topReaction } from './reactions'
+import { yearNights } from './sleepNights'
 
 /**
  * The year wrap-up story (T-0081, D-0061): her year as a handful of slides she
@@ -18,7 +19,7 @@ import { topReaction } from './reactions'
  * Nothing here draws or saves anything: it turns the shelf into slides.
  */
 
-export type SlideKind = 'open' | 'number' | 'book' | 'name' | 'map' | 'darts' | 'summary'
+export type SlideKind = 'open' | 'number' | 'book' | 'name' | 'map' | 'darts' | 'sleep' | 'summary'
 
 export interface StorySlide {
   /** stable, so a test and a screenshot can name a slide */
@@ -254,6 +255,24 @@ export function yearStory(
       places: places.slice(0, 8),
     })
     facts.push(['Countries', number(map.countries.size)])
+  }
+
+  // her nights (Hanna, 3 December 2026, item 20): one sleep slide, with her top sleep series and
+  // the year's nights and hours. HOOK: the year's star sky picture (TODO LIST parts 12–14) comes
+  // on this slide later; `YearStory.tsx` keeps a place for it (`StorySky`).
+  const nights = yearNights(books, year)
+  if (nights.nights > 0) {
+    slides.push({
+      id: 'sleep',
+      kind: 'sleep',
+      title: 'Your nights',
+      value: nights.top ?? `${number(nights.nights)} 🌙`,
+      label: nights.top ? 'your top sleep series' : `${plural(nights.nights, 'night')} with a sleep read`,
+      rows: [
+        ['Nights with a sleep read', number(nights.nights)],
+        ['Hours listened to fall asleep', number(nights.hours)],
+      ],
+    })
   }
 
   if (darts?.rows.length) slides.push({ id: 'darts', kind: 'darts', title: 'Darts', rows: darts.rows })

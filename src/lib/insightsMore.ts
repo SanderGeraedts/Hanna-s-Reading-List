@@ -7,7 +7,7 @@ import { readingDays } from './keptDays'
 import { breakdown, monthlyCounts } from './insights'
 import { bingoYear } from './bingo'
 import type { Period } from './stats'
-import { periodStats } from './stats'
+import { halfText, periodStats } from './stats'
 
 /**
  * More for the dashboard: when a book will be finished, a year of reading
@@ -321,7 +321,8 @@ export function goalPace(done: number, goal: number, year: number, now = new Dat
   return { toGo, daysLeft, perWeek: daysLeft > 0 ? toGo / (daysLeft / 7) : Infinity }
 }
 
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+// a sleep read is half a book in the goal (13): "17½ books to go"
+const count = (n: number, one: string, many = `${one}s`) => `${halfText(n)} ${n === 1 || n === 0.5 ? one : many}`
 
 /** "2 books to go, 7 weeks left: about one every 3 weeks". */
 export function goalPaceText({ toGo, daysLeft, perWeek }: GoalPace): string {
