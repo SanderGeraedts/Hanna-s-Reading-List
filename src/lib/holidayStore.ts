@@ -20,6 +20,16 @@ export interface Holiday {
   w?: string[]
 }
 
+/**
+ * Was holiday mode on that day (`yyyy-mm-dd`)? From its first day to its last, until the day she
+ * ended it early. Only the holiday she has set now is known (an older one isn't kept).
+ */
+export function holidayCovers(h: Holiday | undefined, day: string): boolean {
+  if (!h?.f || !h.t) return false
+  if (day < h.f || day > h.t) return false
+  return !(h.e && day >= h.e)
+}
+
 export const HOLIDAY_MAX_DAYS = 60
 export const HOLIDAY_GOAL_MAX = 30
 export const MAX_PACKED = 12

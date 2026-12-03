@@ -34,7 +34,6 @@ import {
   monthlyCounts,
   onThisDay,
   paused,
-  reading,
   readingStreak,
   records,
   seriesProgress,
@@ -66,14 +65,15 @@ import type { Pile as HeightPile, PileKind } from '#/lib/pileHeight'
 import type { PileMonth } from '#/lib/pile'
 import { goalForecast } from '#/lib/finishEstimate'
 import type { BreakdownKind } from '#/lib/insights'
-import { periodStats } from '#/lib/stats'
+import { goalBooks, halfText, periodStats } from '#/lib/stats'
 import { amountText } from '#/lib/readingLog'
 import type { DayEntry } from '#/lib/readingLog'
 import type { Period } from '#/lib/stats'
 import { Cover, monthName } from './common'
 import { OpenLink } from './OpenLink'
 import type { Props } from './Dashboard'
-import { useStreakDays } from './StreakContext'
+import { useHoliday, useStreakDays } from './StreakContext'
+import { awakeReading } from '#/lib/sleepSeries'
 
 /** The dashboard extras (#66). */
 
@@ -160,7 +160,8 @@ export function GoalCard({
   const [editing, setEditing] = useState(false)
   // the goal was kept here but didn't reach the server (D-0088): a quiet line, never a pop-up
   const [notSent, setNotSent] = useState(false)
-  const done = useMemo(() => periodStats(books, { kind: 'year', year }).books, [books, year])
+  // the goal's number: a sleep read counts as half a book here, and only here (Hanna, 3 December)
+  const done = useMemo(() => goalBooks(books, year), [books, year])
 
   // the goal on the server wins; a goal only this browser knows is sent up
   useEffect(() => {
@@ -236,7 +237,7 @@ export function GoalCard({
     return (
       <section className="dash-card goal-card" aria-labelledby="goal-title">
         <h2 id="goal-title">Reading goal {year}</h2>
-        <p className="muted">No goal set for {year}. You read {plural(done, 'book')}.</p>
+        <p className="muted">No goal set for {year}. You read {plural(periodStats(books, { kind: 'year', year }).books, 'book')}.</p>
       </section>
     )
   }
@@ -260,7 +261,7 @@ export function GoalCard({
     done >= goal
       ? 'Goal reached! 🎉'
       : past
-        ? `${done} of ${goal} read`
+        ? `${halfText(done)} of ${goal} read`
         : p.ahead > 0
           ? `You're ${plural(p.ahead, 'book')} ahead of schedule`
           : p.ahead < 0
@@ -280,7 +281,7 @@ export function GoalCard({
         )}
       </div>
       <div className="goal-body">
-        <svg className="goal-ring" viewBox="0 0 100 100" role="img" aria-label={`${done} of ${goal} books read`}>
+        <svg className="goal-ring" viewBox="0 0 100 100" role="img" aria-label={`${halfText(done)} of ${goal} books read`}>
           <circle className="goal-track" cx="50" cy="50" r={r} />
           <circle
             className="goal-fill"
@@ -291,7 +292,7 @@ export function GoalCard({
             transform="rotate(-90 50 50)"
           />
           <text x="50" y="48" textAnchor="middle" className="goal-number">
-            {done}
+            {halfText(done)}
           </text>
           <text x="50" y="64" textAnchor="middle" className="goal-of">
             of {goal}
@@ -313,7 +314,8 @@ export function GoalCard({
 // ---- currently reading -------------------------------------------------------
 
 export function CurrentlyReadingCard({ books, onShowBook }: Props) {
-  const now = reading(books)
+  // a sleep read she is on is never shown as what she's reading (Hanna, 3 December 2026)
+  const now = awakeReading(books)
   const rest = paused(books)
   return (
     <section className="dash-card" aria-labelledby="reading-title">
@@ -873,7 +875,7 @@ function PileLine({ months }: { months: PileMonth[] }) {
 
 export function StreakCard({ books }: { books: Book[] }) {
   // a repaired day (skip days) keeps the streak going
-  const s = readingStreak(books, undefined, useStreakDays())
+  const s = readingStreak(books, undefined, useStreakDays(), useHoliday().holiday)
   return (
     <section className="dash-card" aria-labelledby="streak-title">
       <h2 id="streak-title">Reading streak</h2>

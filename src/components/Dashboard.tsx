@@ -19,9 +19,10 @@ import { MyYearCard } from './MyYearCard'
 import { YearStory } from './YearStory'
 import { pickReadNext, readNextChoices } from '#/lib/readNext'
 import { finishCards, laterPatch, notLater, readLater, writeLater } from '#/lib/finishCard'
-import { seriesQuestions } from '#/lib/sleepSeries'
+import { answerSleepAsk, seriesQuestions, sleepAsks, sleepReadIds } from '#/lib/sleepSeries'
 import { WaitingCard } from './WaitingCard'
 import { useSomedayWaiting } from './Someday'
+import { useSleepLoopWaiting } from './SleepNight'
 import { useCalendarWaiting } from './CalendarWaiting'
 import { birthdayLines, wishLine, wishOfTheDay } from '#/lib/creatures/personality'
 import { AwardNightCard, AwardNominate, hasAwardNight } from './Awards'
@@ -307,6 +308,15 @@ export function Dashboard({
     onUpdate(b.id, { ...patch, ...askedPatch(b) })
   }
   const questions = useMemo(() => seriesQuestions(books), [books])
+  // sleep reads: their finish card asks only for stars; a book finished 3 times is offered as one, once
+  const sleepIds = useMemo(() => sleepReadIds(books), [books])
+  const firstSleepAsk = useMemo(() => sleepAsks(books)[0], [books])
+  const sleepAsk = firstSleepAsk && {
+    ask: firstSleepAsk,
+    onAnswer: (yes: boolean) => {
+      for (const [id, patch] of answerSleepAsk(books, firstSleepAsk, yes)) onUpdate(id, patch)
+    },
+  }
   // a new badge waits until "Nice!" (remembered on this device), or for a week
   const [seenBadges, setSeenBadges] = useState<string[]>(() => {
     try {
@@ -454,10 +464,13 @@ export function Dashboard({
     const wish = wishOfTheDay(pets, books, today)
     return [...birthdayLines(pets, today), ...(wish ? [wishLine(wish)] : [])]
   }, [creatures.c.pets, books, today])
+  // the sleep series loop (Hanna, 3 December 2026): "Next sleep series: X — start book 1?"
+  const sleepLoop = useSleepLoopWaiting(books, onUpdate, onShowBook).node
   const somedayWaiting =
-    calendarWaiting || somedayOnly || creatureLines.length ? (
+    calendarWaiting || somedayOnly || sleepLoop || creatureLines.length ? (
       <>
         {calendarWaiting}
+        {sleepLoop}
         {creatureLines.length > 0 && (
           <ul className="waiting-list creature-lines">
             {creatureLines.map((l) => (
@@ -609,6 +622,7 @@ export function Dashboard({
     toRate.length === 0 &&
     offers.length === 0 &&
     questions.length === 0 &&
+    !sleepAsk &&
     freshBadges.length === 0 &&
     !wrapUp &&
     !christmasBatch &&
@@ -658,6 +672,8 @@ export function Dashboard({
         onOfferWish={(row) => row.offer.kind === 'wish' && onAddWish?.(row.offer.query, () => dropOffer(row))}
         onOfferClose={dropOffer}
         questions={questions}
+        sleepIds={sleepIds}
+        sleepAsk={sleepAsk || undefined}
         onUpdate={onUpdate}
         onShowBook={onShowBook}
         newBadges={freshBadges}
@@ -1065,7 +1081,15 @@ export function Dashboard({
       </div>
       {/* the top: this part of the day and the challenge rings; not a block, so not in Arrange */}
       {!arranging && (
-        <DayStrip part={part} books={books} own={ownChallenges} swaps={badgeExtras.swaps} onOpenChallenges={onOpenChallenges} />
+        <DayStrip
+          part={part}
+          books={books}
+          own={ownChallenges}
+          swaps={badgeExtras.swaps}
+          onOpenChallenges={onOpenChallenges}
+          dogName={treatExtras.dog?.n}
+          dartsDays={dartsDays}
+        />
       )}
       {!shown && foldedIds.length === 0 && <p className="muted dashboard-empty">Every block is hidden. Press Arrange to add some back.</p>}
       {(layout.favourites.length > 0 || arranging) && (

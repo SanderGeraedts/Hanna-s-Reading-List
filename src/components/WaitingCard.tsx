@@ -3,7 +3,7 @@ import type { Book } from '#/lib/library'
 import { FinishCard } from './FinishCard'
 import { askedPatch } from '#/lib/ratingAsk'
 import { joinSeries, notInSeries } from '#/lib/sleepSeries'
-import type { SeriesQuestion } from '#/lib/sleepSeries'
+import type { SeriesQuestion, SleepAsk } from '#/lib/sleepSeries'
 import type { Badge } from '#/lib/badges'
 import type { Egg } from '#/lib/creatures/eggs'
 import type { SpeciesId } from '#/lib/creatures/species'
@@ -101,6 +101,10 @@ interface Props {
   holiday?: { line: string; note: string; reads: Book[] }
   /** the Someday shelf (D-0133): "Still want it?" and the mini tournament after a finish */
   someday?: React.ReactNode
+  /** her sleep reads' ids: their finish card asks only for stars (Hanna, 3 December 2026) */
+  sleepIds?: ReadonlySet<string>
+  /** "Make this a sleep read?" for a book finished 3 times (Hanna, 3 December 2026): the first is shown */
+  sleepAsk?: { ask: SleepAsk; onAnswer: (yes: boolean) => void }
 }
 
 /** Finish cards shown at once; more are one tap away. */
@@ -156,6 +160,8 @@ export function WaitingCard({
   repair,
   holiday,
   someday,
+  sleepIds,
+  sleepAsk,
 }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
   const rateList = useRef<HTMLUListElement>(null)
@@ -214,8 +220,34 @@ export function WaitingCard({
         !repair &&
         !holiday &&
         !someday &&
+        !sleepAsk &&
         !wishDone && <p className="muted small-text">Nothing waiting.</p>}
       {dartsWeek}
+      {sleepAsk && (
+        <ul className="waiting-list">
+          <li className="sleep-ask-row">
+            <button type="button" className="cover-btn" aria-label={`Open ${sleepAsk.ask.book.title}`} onClick={() => onShowBook(sleepAsk.ask.book.id)}>
+              <Cover book={sleepAsk.ask.book} small />
+            </button>
+            <div className="waiting-info">
+              <p className="waiting-title">
+                <strong>🌙 Make {sleepAsk.ask.series ? `the ${sleepAsk.ask.series.name} series` : 'this'} a sleep read?</strong>
+              </p>
+              <p className="muted small-text">
+                You've finished {sleepAsk.ask.book.title} 3 times{sleepAsk.ask.series ? '; every book of the series would go on the Sleep shelf' : ''}.
+              </p>
+              <div className="chips">
+                <button type="button" className="btn small primary" onClick={() => sleepAsk.onAnswer(true)}>
+                  Yes
+                </button>
+                <button type="button" className="btn small" onClick={() => sleepAsk.onAnswer(false)}>
+                  No
+                </button>
+              </div>
+            </div>
+          </li>
+        </ul>
+      )}
       {awardNight}
       {someday}
       {newRecord && (
@@ -651,6 +683,7 @@ export function WaitingCard({
             <FinishCard
               key={b.id}
               book={b}
+              sleep={sleepIds?.has(b.id)}
               onShowBook={onShowBook}
               nominate={nominate?.(b)}
               onSave={(patch) => answer(b, patch)}

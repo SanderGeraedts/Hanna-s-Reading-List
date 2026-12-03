@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type React from 'react'
 import type { Book } from '#/lib/library'
 import { listenedText } from '#/lib/listening'
-import { periodStats } from '#/lib/stats'
+import { goalBooks, halfText, periodStats } from '#/lib/stats'
 import { monthlyCounts } from '#/lib/insights'
 import { goalPace, goalPaceText } from '#/lib/insightsMore'
 import { useYearGoal } from './useYearGoal'
@@ -35,11 +35,13 @@ export function MyYearCard({
   const year = forYear ?? new Date().getFullYear()
   const stats = useMemo(() => periodStats(books, { kind: 'year', year }), [books, year])
   const goal = useYearGoal(accountId, year)
-  const share = goal ? Math.min(1, stats.books / goal) : 0
+  // the goal's own number: a sleep read is half a book there (Hanna, 3 December), not in the rest
+  const done = useMemo(() => goalBooks(books, year), [books, year])
+  const share = goal ? Math.min(1, done / goal) : 0
   const r = 42
   const c = 2 * Math.PI * r
   /** how she is doing against the goal: the line the Reading goal used to keep to itself */
-  const pace = goal ? goalPaceText(goalPace(stats.books, goal, year)) : ''
+  const pace = goal ? goalPaceText(goalPace(done, goal, year)) : ''
   /** books finished per month, as twelve little bars */
   const months = useMemo(() => monthlyCounts(books, year), [books, year])
   const busiest = Math.max(1, ...months)
@@ -59,7 +61,7 @@ export function MyYearCard({
       </div>
       <div className="myyear-body">
         {goal !== null && (
-          <svg className="goal-ring" viewBox="0 0 100 100" role="img" aria-label={`${stats.books} of ${goal} books read`}>
+          <svg className="goal-ring" viewBox="0 0 100 100" role="img" aria-label={`${halfText(done)} of ${goal} books read`}>
             <circle className="goal-track" cx="50" cy="50" r={r} />
             <circle
               className="goal-fill"
@@ -70,7 +72,7 @@ export function MyYearCard({
               transform="rotate(-90 50 50)"
             />
             <text x="50" y="48" textAnchor="middle" className="goal-number">
-              {stats.books}
+              {halfText(done)}
             </text>
             <text x="50" y="64" textAnchor="middle" className="goal-of">
               of {goal}
