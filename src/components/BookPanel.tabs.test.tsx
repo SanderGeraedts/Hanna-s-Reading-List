@@ -4,7 +4,7 @@ import type { Book } from '#/lib/library'
 import { BookPanel } from './BookPanel'
 
 /**
- * T-0047 / D-0041: the book panel is four tabs — Reading, Notes, Details, Looks —
+ * T-0047 / D-0041, to-do item 7: the book panel is three tabs — Reading, Notes, More —
  * it opens on Reading every time, and switching tab never loses what she typed.
  */
 
@@ -44,10 +44,10 @@ const openTabName = () => screen.getAllByRole('tab').find((t) => t.getAttribute(
 afterEach(cleanup)
 
 describe('the tab row', () => {
-  it('has the four tabs in order, in a tablist', () => {
+  it('has the three tabs in order, in a tablist', () => {
     show(book())
     expect(screen.getByRole('tablist').getAttribute('aria-label')).toBe('Book details')
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Reading', 'Notes', 'Details', 'Looks'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Reading', 'Notes', 'More'])
   })
 
   it('opens on Reading for a want-to-read, a reading and a finished book', () => {
@@ -58,10 +58,10 @@ describe('the tab row', () => {
     }
   })
 
-  it('shows Reading again for the next book, after Details was open', () => {
+  it('shows Reading again for the next book, after More was open', () => {
     const { rerender } = show(book())
-    open('Details')
-    expect(openTabName()).toBe('Details')
+    open('More')
+    expect(openTabName()).toBe('More')
     rerender(
       <BookPanel
         book={book({ id: 'b2', title: 'Another' })}
@@ -82,7 +82,7 @@ describe('the tab row', () => {
 
   it('shows Reading again when the same book is closed and opened again', () => {
     show(book())
-    open('Looks')
+    open('More')
     cleanup()
     show(book())
     expect(openTabName()).toBe('Reading')
@@ -98,16 +98,16 @@ describe('the tab row', () => {
     expect(openTabName()).toBe('Reading')
     // wrapping round
     fireEvent.keyDown(tab('Reading'), { key: 'ArrowLeft' })
-    expect(openTabName()).toBe('Looks')
-    fireEvent.keyDown(tab('Looks'), { key: 'Home' })
+    expect(openTabName()).toBe('More')
+    fireEvent.keyDown(tab('More'), { key: 'Home' })
     expect(openTabName()).toBe('Reading')
     fireEvent.keyDown(tab('Reading'), { key: 'End' })
-    expect(openTabName()).toBe('Looks')
+    expect(openTabName()).toBe('More')
   })
 
   it('gives every tab panel a role and its tab as its label', () => {
     show(book())
-    for (const name of ['Reading', 'Notes', 'Details', 'Looks']) {
+    for (const name of ['Reading', 'Notes', 'More']) {
       open(name)
       const panel = screen.getByRole('tabpanel')
       expect(panel.getAttribute('aria-labelledby')).toBe(tab(name).id)
@@ -138,30 +138,61 @@ describe('what is on each tab', () => {
     expect(screen.queryByText('Genres')).toBeNull()
   })
 
-  it('Details holds the formats, the series, the genres, the back cover and the merge section, last', () => {
+  it('More holds Details: the formats, the series, the genres and the back cover', () => {
     show(finished)
-    open('Details')
+    open('More')
+    expect(screen.getByRole('heading', { name: 'Details' })).toBeTruthy()
     expect(screen.getByText('How I have it')).toBeTruthy()
     expect(screen.getByLabelText('Series name')).toBeTruthy()
     expect(screen.getByText('Genres')).toBeTruthy()
     expect(screen.getByText('Back cover')).toBeTruthy()
-    const panel = screen.getByRole('tabpanel')
-    const texts = panel.textContent ?? ''
-    expect(texts.indexOf('Back cover')).toBeLessThan(texts.length)
     expect(screen.queryByText('Lent to a friend')).toBeNull()
   })
 
-  it('Looks holds the sides, Change cover and the page edges', () => {
+  it('More holds Looks under Details: the sides, Change cover and the page edges', () => {
     show(finished)
-    open('Looks')
+    open('More')
+    expect(screen.getByRole('heading', { name: 'Looks' })).toBeTruthy()
     expect(screen.getByRole('group', { name: 'Show side' })).toBeTruthy()
     expect(screen.getByText('Change cover…')).toBeTruthy()
-    expect(screen.queryByText('How I have it')).toBeNull()
+    const texts = screen.getByRole('tabpanel').textContent ?? ''
+    expect(texts.indexOf('Back cover')).toBeLessThan(texts.indexOf('Change cover…'))
+  })
+
+  it('puts merging last on More', () => {
+    const twin = book({ id: 'b2', status: 'want' })
+    render(
+      <BookPanel
+        book={finished}
+        onFace={() => {}}
+        onStatus={() => {}}
+        onProgress={() => {}}
+        onUpdate={() => {}}
+        genreOptions={[]}
+        onChangeCover={() => {}}
+        shelf={[finished, twin]}
+        onMerge={() => {}}
+        onRemove={() => {}}
+        onClose={() => {}}
+      />,
+    )
+    open('More')
+    const texts = screen.getByRole('tabpanel').textContent ?? ''
+    expect(texts.indexOf('Merge')).toBeGreaterThan(texts.indexOf('Signed copy'))
+  })
+
+  it('keeps the sleep read boxes on Reading, not on Notes or More', () => {
+    show(book())
+    expect(screen.getByText('🌙 Sleep read')).toBeTruthy()
+    for (const name of ['Notes', 'More']) {
+      open(name)
+      expect(screen.queryByText('🌙 Sleep read')).toBeNull()
+    }
   })
 
   it('keeps the title, the byline, ×, Put back and Remove on every tab', () => {
     show(finished)
-    for (const name of ['Reading', 'Notes', 'Details', 'Looks']) {
+    for (const name of ['Reading', 'Notes', 'More']) {
       open(name)
       expect(screen.getByRole('heading', { name: /The Book/ })).toBeTruthy()
       expect(screen.getByText('A Writer')).toBeTruthy()
@@ -177,7 +208,7 @@ describe('switching tab never loses what she typed', () => {
     const onUpdate = vi.fn()
     const b = book({ lent: { to: 'Mo' } })
     show(b, onUpdate)
-    open('Details')
+    open('More')
     fireEvent.change(screen.getByLabelText('Series name'), { target: { value: 'Crescent City' } })
     fireEvent.change(screen.getByLabelText('Back cover'), { target: { value: 'A very long night.' } })
     open('Notes')

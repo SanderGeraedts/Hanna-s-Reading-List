@@ -7614,6 +7614,19 @@ button.today-item:hover {
 .panel-tab[hidden] {
   display: none;
 }
+/* the More tab's parts, Details and Looks (to-do item 7) */
+.panel-section-title {
+  margin: var(--space-2) 0 0;
+  font-family: var(--serif);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.25rem;
+}
+.panel-section-title:first-child {
+  margin-top: 0;
+}
 
 /* ---- tropes and characters (T-0048, D-0042) ------------------------------ */
 /* a trope she typed herself can be long: it wraps inside its chip */
