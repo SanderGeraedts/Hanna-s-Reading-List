@@ -1,6 +1,6 @@
 import type { Book } from './library'
 import { localDay } from './library'
-import { listenedText } from './listening'
+import { formatDuration, listenedText } from './listening'
 import { amountUnit } from './readingLog'
 import { cleanReleaseDate } from './upcoming'
 
@@ -187,4 +187,22 @@ export function dayAmounts(books: readonly Book[], day: string, sleep: ReadonlyS
     else if (unit === 'time') minutes += amount * b.minutes!
   }
   return { pages: Math.round(pages), minutes: Math.round(minutes) }
+}
+
+/** "42 pages · 1 h 20 min listened", or '' on a day with none. */
+export function amountsText({ pages, minutes }: { pages: number; minutes: number }): string {
+  return [pages > 0 && `${pages} ${pages === 1 ? 'page' : 'pages'}`, minutes > 0 && `${formatDuration(minutes)} listened`]
+    .filter((p): p is string => !!p)
+    .join(' · ')
+}
+
+/** The exactly-known releases on the days of a week (which may span two months), by day. */
+export function weekReleases(books: readonly Book[], days: readonly string[], today = localDay()): Map<string, Book[]> {
+  const out = new Map<string, Book[]>()
+  const inWeek = new Set(days)
+  for (const b of books) {
+    const r = releaseOf(b, today)
+    if (r?.precision === 'day' && inWeek.has(r.when)) out.set(r.when, [...(out.get(r.when) ?? []), b])
+  }
+  return out
 }

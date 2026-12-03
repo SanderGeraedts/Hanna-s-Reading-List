@@ -6,6 +6,7 @@ import type { DayEntry } from '#/lib/readingLog'
 import { monthWeeks } from '#/lib/stats'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import {
+  amountsText,
   dayAmounts,
   monthReleases,
   monthSummary,
@@ -14,11 +15,11 @@ import {
   summaryText,
   weekDays,
   weekLabel,
+  weekReleases,
   writeCalendarMode,
   yearLevels,
 } from '#/lib/calendarPage'
 import type { CalendarMode } from '#/lib/calendarPage'
-import { formatDuration } from '#/lib/listening'
 import { dayEntries } from '#/lib/readingLog'
 import { useKeptDays } from './KeptDaysContext'
 import { useRepairedDays } from './StreakContext'
@@ -78,6 +79,7 @@ export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay
   // the week view (Hanna, 3 December 2026): any day of the week shown, and the day she tapped
   const [weekOf, setWeekOf] = useState(today)
   const [pickedDay, setPickedDay] = useState<string | null>(null)
+  const week = useMemo(() => weekDays(weekOf), [weekOf])
   // the view she last picked on this device; opened on a month or a day from elsewhere, the month
   useEffect(() => {
     if (!start) setModeState(readCalendarMode())
@@ -140,7 +142,7 @@ export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay
           <button className="btn icon small" aria-label={`Previous ${mode}`} onClick={() => step(-1)}>
             ‹
           </button>
-          <h2>{mode === 'year' ? year : mode === 'week' ? weekLabel(weekDays(weekOf)) : `${monthName(month)} ${year}`}</h2>
+          <h2>{mode === 'year' ? year : mode === 'week' ? weekLabel(week) : `${monthName(month)} ${year}`}</h2>
           <button className="btn icon small" aria-label={`Next ${mode}`} onClick={() => step(1)}>
             ›
           </button>
@@ -182,7 +184,7 @@ export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay
         ) : mode === 'week' ? (
           <WeekView
             books={books}
-            days={weekDays(weekOf)}
+            days={week}
             today={today}
             sleep={sleep}
             picked={pickedDay}
@@ -473,6 +475,210 @@ function MonthView({
         />
       </div>
     </>
+  )
+}
+
+/**
+ * The week (Hanna, 3 December 2026, TODO LIST part 3 item 11): the seven days from Monday, each a
+ * big row with every book's cover, the pages and minutes read, the darts tick and the marks the
+ * month shows. Tapping a day opens the same day panel as the month.
+ */
+function WeekView({
+  books,
+  days,
+  today,
+  sleep,
+  picked,
+  onPick,
+  onShowBook,
+  onUpdate,
+  dartsDays,
+  windows,
+  holiday,
+  onAddUpNext,
+}: {
+  books: Book[]
+  /** Monday to Sunday, yyyy-mm-dd */
+  days: string[]
+  today: string
+  sleep: Set<string>
+  picked: string | null
+  onPick: (day: string | null) => void
+  onShowBook: (id: string) => void
+  onUpdate: (id: string, patch: Partial<Book>) => void
+  dartsDays: Set<string>
+  windows: Window[]
+  holiday?: Holiday
+  onAddUpNext?: (book: Book) => void
+}) {
+  const first = days[0]
+  const last = days[days.length - 1]
+  const byDay = useMemo(() => dayEntries(books, (d) => d >= first && d <= last), [books, first, last])
+  const releases = useMemo(() => weekReleases(books, days, today), [books, days, today])
+  const kept = useKeptDays()
+  const repaired = useRepairedDays()
+  const practice = usePractice().days
+  const celebrationSettings = useCelebrationSettings()
+  // the celebration marks of the one or two months the week falls in
+  const marks = useMemo(() => {
+    const out = new Map<string, Array<{ emoji: string; name: string }>>()
+    for (const key of new Set(days.map((d) => d.slice(0, 7)))) {
+      for (const [d, list] of calendarMarks(Number(key.slice(0, 4)), Number(key.slice(5, 7)), celebrationSettings)) out.set(d, list)
+    }
+    return out
+  }, [days, celebrationSettings])
+  const readingDays = useMemo(() => christmasDays(books, kept), [books, kept])
+  const plannedByDay = useMemo(() => {
+    const m = new Map<string, Book[]>()
+    for (const b of books) {
+      const d = plannedDay(b)
+      if (d && d >= first && d <= last) m.set(d, [...(m.get(d) ?? []), b])
+    }
+    return m
+  }, [books, first, last])
+  const weekDarts = days.some((d) => dartsDays.has(d))
+  const weekTour = windows.some((w) => w.start <= last && w.end >= first)
+  const weekHoliday = days.some((d) => inHoliday(holiday, d))
+  const weekKey = marksKey(new Map(days.filter((d) => marks.has(d)).map((d) => [d, marks.get(d)!])))
+
+  // the day panel works on a day number in a month; the picked day's own month
+  const pickedMonth = picked ? Number(picked.slice(5, 7)) : 1
+  const pickedNumber = picked ? Number(picked.slice(8, 10)) : null
+  const pickedDayKey = (d: number) => `${picked!.slice(0, 8)}${String(d).padStart(2, '0')}`
+
+  return (
+    <div className="calendar-month calendar-week-wrap">
+      <div className="calendar-month-main">
+        <ol className="calendar calendar-week"aria-label="This week, day by day">
+          {days.map((day, i) => {
+            const all = byDay.get(day) ?? []
+            const entries = all.filter((e) => !sleep.has(e.book.id))
+            const moon = all.length > entries.length
+            const noted = hasNote(all.map((e) => e.book), day)
+            const coming = releases.get(day) ?? []
+            const keptOnly = all.length === 0 && kept.has(day)
+            const shield = all.length === 0 && !keptOnly && repaired.has(day)
+            const practisedDay = practice.has(day)
+            const darts = dartsDays.has(day)
+            const party = marks.get(day) ?? []
+            const planned = plannedByDay.get(day) ?? []
+            const away = inHoliday(holiday, day)
+            const tour = windows.find((w) => w.start <= day && day <= w.end)
+            const tourName = tour && tournamentOf(tour.code)!.short
+            const amounts = amountsText(dayAmounts(books, day, sleep))
+            const dayNumber = Number(day.slice(8, 10))
+            const label = `${WEEKDAYS[i]} ${dayNumber} ${monthName(Number(day.slice(5, 7)))}`
+            const story = [
+              ...(keptOnly ? ['you read'] : []),
+              ...(shield ? ['repaired with a skip day'] : []),
+              ...all.map((e) => `${e.book.title}, you ${dayStory(e)}`),
+              ...(amounts ? [amounts] : []),
+              ...coming.map((b) => `${b.title} comes out`),
+              ...(darts ? ['darts day'] : []),
+              ...party.map((c) => c.name),
+              ...planned.map((b) => `you planned to start ${b.title}`),
+              ...(away ? ['holiday'] : []),
+              ...(tourName ? [tourName] : []),
+              ...(practisedDay ? ['practised'] : []),
+            ].join('; ')
+            return (
+              <li
+                key={day}
+                className={['calendar-week-day', day === today && 'today', day === picked && 'picked', tour && 'tournament-day']
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                <button
+                  type="button"
+                  className="week-day-cell"
+                  aria-pressed={day === picked}
+                  aria-label={`${label}${story ? `: ${story}` : ''}`}
+                  onClick={() => onPick(day === picked ? null : day)}
+                >
+                  <span className="week-day-head" aria-hidden>
+                    <span className="week-day-name">{WEEKDAYS[i]}</span>
+                    <span className="week-day-number">{dayNumber}</span>
+                    <span className="day-marks">
+                      {party.map((c) => c.emoji).join('')}
+                      {away && '🧳'}
+                      {planned.length > 0 && '📅'}
+                      {keptOnly && '✓'}
+                      {shield && '🛡️'}
+                      {noted && '✎'}
+                      {moon && '🌙'}
+                      {practisedDay && '🎵'}
+                    </span>
+                    {darts && <span className="week-darts">✓ darts</span>}
+                  </span>
+                  <span className="week-day-covers" aria-hidden>
+                    {entries.map((e) => (
+                      <span key={e.book.id} className={`day-cover${mark(e)}`}>
+                        <Cover book={e.book} small />
+                      </span>
+                    ))}
+                    {coming.map((b) => (
+                      <span key={`out-${b.id}`} className="day-cover release">
+                        <Cover book={b} small />
+                      </span>
+                    ))}
+                    {entries.length === 0 &&
+                      planned.map((b) => (
+                        <span key={`plan-${b.id}`} className="day-cover planned">
+                          <Cover book={b} small />
+                        </span>
+                      ))}
+                  </span>
+                  <span className="week-day-foot small-text" aria-hidden>
+                    {amounts && <span className="week-amounts">{amounts}</span>}
+                    {coming.length > 0 && <span className="day-out">out</span>}
+                    {tourName && <span className="week-tournament">{tourName}</span>}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+        {(weekHoliday || plannedByDay.size > 0 || weekDarts || weekTour) && (
+          <p className="small-text calendar-legend">
+            {[
+              plannedByDay.size > 0 && <span key="p"><span aria-hidden>📅</span> planned to start</span>,
+              weekHoliday && <span key="h"><span aria-hidden>🧳</span> holiday</span>,
+              weekDarts && <span key="d"><span className="legend-tick" aria-hidden>✓</span> darts day</span>,
+              weekTour && <span key="t"><span className="legend-band" aria-hidden />tournament</span>,
+            ]
+              .filter(Boolean)
+              .flatMap((el, j) => (j > 0 ? [' · ', el] : [el]))}
+          </p>
+        )}
+        {weekKey.length > 0 && (
+          <p className="small-text calendar-legend calendar-celebration-key" aria-label="Celebration days this week">
+            {weekKey.map((c, i) => (
+              <span key={c.name}>
+                {i > 0 && ' · '}
+                <span aria-hidden>{c.emoji}</span> {c.name}
+              </span>
+            ))}
+          </p>
+        )}
+      </div>
+      <CalendarDayAside
+        celebrations={picked === null ? [] : dayCelebrations(picked, celebrationSettings, readingDays, today)}
+        books={books}
+        picked={pickedNumber}
+        name={monthName(pickedMonth)}
+        dayKey={pickedDayKey}
+        pickedEntries={picked ? (byDay.get(picked) ?? []) : []}
+        pickedReleases={picked ? (releases.get(picked) ?? []) : []}
+        sleep={sleep}
+        practised={picked !== null && practice.has(picked)}
+        planned={picked === null ? [] : (plannedByDay.get(picked) ?? [])}
+        canPlan={picked !== null && picked >= today}
+        onAddUpNext={onAddUpNext}
+        onShowBook={onShowBook}
+        onUpdate={onUpdate}
+        isFuture={() => picked !== null && picked > today}
+      />
+    </div>
   )
 }
 

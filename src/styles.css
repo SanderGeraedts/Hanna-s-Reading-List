@@ -14216,3 +14216,120 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   flex: 1;
   min-width: 0;
 }
+
+/* ---- the Calendar week (Hanna, 3 December 2026): seven big days, Monday first ---- */
+.calendar-week {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.calendar-week-day {
+  position: relative;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.calendar-week-day.today {
+  border-color: var(--accent);
+}
+.calendar-week-day.picked {
+  outline: 2px solid var(--accent);
+}
+.calendar-week-day.tournament-day {
+  border-bottom: 0.35rem solid var(--darts-lilac);
+}
+.week-day-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 12rem;
+  padding: var(--space-2);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.week-day-cell:hover {
+  background: var(--surface-raised);
+}
+.week-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+.week-day-name {
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+.week-day-number {
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+.calendar-week-day.today .week-day-number {
+  color: var(--accent);
+}
+.week-darts {
+  margin-left: auto;
+  color: var(--darts-lilac);
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+}
+.week-day-covers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.calendar-week .dash-cover.small {
+  width: 3.2rem;
+}
+.week-day-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.week-amounts {
+  color: var(--muted);
+}
+.week-tournament {
+  color: var(--darts-plum);
+  font-size: var(--fs-tiny);
+}
+@media (max-width: 860px) {
+  /* phones and narrow windows: the days as rows, one under the other */
+  .calendar-week {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .week-day-cell {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    grid-template-areas: 'head covers' 'head foot';
+  }
+  .week-day-head {
+    grid-area: head;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .week-darts {
+    margin-left: 0;
+  }
+  .week-day-covers {
+    grid-area: covers;
+  }
+  .week-day-foot {
+    grid-area: foot;
+  }
+  .calendar-week .dash-cover.small {
+    width: 2.6rem;
+  }
+}
