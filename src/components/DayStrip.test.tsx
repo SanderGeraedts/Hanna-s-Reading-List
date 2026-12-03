@@ -21,6 +21,12 @@ describe('the day strip', () => {
     expect(screen.getByText("Today's plan: read on in Dune (40%).")).toBeTruthy()
   })
 
+  it('says darts night tonight on the morning of a darts day', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 2, 8, 0), toFake: ['Date'] })
+    render(<DayStrip part="morning" books={[]} dartsDays={new Set(['2026-12-02'])} />)
+    expect(screen.getByText('Darts night tonight: pages count double! 🎯')).toBeTruthy()
+  })
+
   it('shows what she read today and the nudge in the evening', () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 2, 20, 0), toFake: ['Date'] })
     render(<DayStrip part="evening" books={[book('Dune', { status: 'reading', pages: 300, readingLog: { '2026-12-02': 0.1 } })]} />)

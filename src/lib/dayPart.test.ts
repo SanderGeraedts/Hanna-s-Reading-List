@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
 import type { Columns } from './dashboardLayout'
 import { DEFAULT_LAYOUT } from './dashboardLayout'
-import { dayPart, eveningLine, isDefaultToday, morningPlan, nudgeLine, readToday, timeOfDayColumns } from './dayPart'
+import { dayPart, eveningLine, isDefaultToday, DARTS_NIGHT_LINE, morningLines, morningPlan, nudgeLine, readToday, timeOfDayColumns } from './dayPart'
 
 /** The dashboard's morning and evening view (Hanna, 29 November 2026). */
 
@@ -79,5 +79,18 @@ describe("today's plan", () => {
   it('falls back to the first of Up next, and to nothing', () => {
     expect(morningPlan([book('Next', { upNext: 1 })])).toBe("Today's plan: start Next, first on Up next.")
     expect(morningPlan([])).toBeNull()
+  })
+})
+
+describe('the darts night nudge', () => {
+  it('comes first on the morning of a darts day', () => {
+    const books = [book('Dune', { status: 'reading', progress: 0.52 })]
+    expect(morningLines(books, TODAY, new Set([TODAY]))).toEqual([DARTS_NIGHT_LINE, "Today's plan: read on in Dune (52%)."])
+    expect(DARTS_NIGHT_LINE).toBe('Darts night tonight: pages count double! 🎯')
+  })
+  it('stays away on other days and without a darts calendar', () => {
+    expect(morningLines([], TODAY, new Set(['2026-12-03']))).toEqual([])
+    expect(morningLines([], TODAY)).toEqual([])
+    expect(morningLines([], TODAY, new Set([TODAY]))).toEqual([DARTS_NIGHT_LINE])
   })
 })

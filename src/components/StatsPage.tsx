@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { pagesFromMinutes } from '#/lib/listening'
+import { formatDuration, pagesFromMinutes } from '#/lib/listening'
 import type { Book } from '#/lib/library'
+import { localDay } from '#/lib/library'
 import { breakdown } from '#/lib/insights'
 import type { BreakdownKind } from '#/lib/insights'
 import { readingYears } from '#/lib/stats'
@@ -24,6 +25,7 @@ import { useChallengeExtras } from './useChallengeExtras'
 import { useKeptDays } from './KeptDaysContext'
 import { MoreGoalsCard, PersonalBestsCard } from './MoreGoals'
 import { NightCard } from './SleepNight'
+import { hasWeekCompare, weekCompare, weekLine } from '#/lib/weekCompare'
 
 /**
  * The Stats page (T-0080, D-0060): everything about how much Hanna read, for
@@ -157,6 +159,8 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, focusMap =
           </div>
         </section>
 
+        <WeekCompareCard books={books} />
+
         <div className="stats-grid">
           <div className="dash-column">
             {year !== 'all' && <GoalCard books={books} accountId={accountId} year={year} onOpen={onOpenGoal} readOnly />}
@@ -243,6 +247,40 @@ function StatsBreakdown({ books, year, compare }: { books: Book[]; year: StatsYe
           })}
         </ul>
       )}
+    </section>
+  )
+}
+
+/**
+ * This week against last week (Hanna, 3 December 2026, TODO LIST part 2, item 9): pages and
+ * minutes so far, against last week up to the same weekday, and last week in full. Always this
+ * week, whatever year is picked above; hidden when neither week has any reading.
+ */
+export function WeekCompareCard({ books, today = localDay() }: { books: Book[]; today?: string }) {
+  const c = useMemo(() => weekCompare(books, today), [books, today])
+  if (!hasWeekCompare(c)) return null
+  const rows = [
+    { key: 'pages', value: c.now.pages.toLocaleString('en-GB'), label: c.now.pages === 1 ? 'page' : 'pages', line: weekLine(c.now.pages, c.lastSoFar.pages, 'pages') },
+    { key: 'minutes', value: formatDuration(c.now.minutes), label: 'listened', line: weekLine(c.now.minutes, c.lastSoFar.minutes, 'minutes') },
+  ]
+  const full = [
+    c.lastFull.pages > 0 && `${c.lastFull.pages.toLocaleString('en-GB')} ${c.lastFull.pages === 1 ? 'page' : 'pages'}`,
+    c.lastFull.minutes > 0 && `${formatDuration(c.lastFull.minutes)} listened`,
+  ].filter(Boolean)
+  return (
+    <section className="dash-card stats-numbers-card week-compare-card" aria-labelledby="week-compare-title">
+      <h2 id="week-compare-title">This week vs last week</h2>
+      <p className="muted small-text">{c.weekday === 'Monday' ? 'Today, against last Monday' : `Monday to ${c.weekday}, against last week by ${c.weekday}`}</p>
+      <div className="stats-numbers">
+        {rows.map((r) => (
+          <p key={r.key} className="stats-number">
+            <strong>{r.value}</strong>
+            <span className="muted">{r.label}</span>
+            <CompareNote line={r.line} big />
+          </p>
+        ))}
+      </div>
+      <p className="muted small-text">Last week in full: {full.length ? full.join(' · ') : 'nothing'}</p>
     </section>
   )
 }
