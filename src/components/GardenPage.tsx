@@ -44,6 +44,7 @@ import { GardenShareButton } from './garden/GardenShare'
 import { flatPlace, flatPoint, sceneAspect, sceneColumns, scenePlace, scenePoint } from './garden/gardenView'
 import { useGarden } from './garden/useGarden'
 import { useSeen } from './garden/useSeen'
+import { NightSkyCard, StarStrip, useSkyDots } from './StarSky'
 
 /**
  * The 🌱 Garden tab (T-0061 Design §1–§5, T-0063, T-0064, T-0066): the year's
@@ -199,6 +200,9 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
     return { line: visitLine(list, garden.season, night), three, flat: flatOnes }
   }, [today, corner, pets, garden.today, garden.season, night, kindnessKey, layout])
   const creaturesLine = visiting?.line ?? ''
+  // her star sky (TODO LIST parts 12–13): tonight's season's stars over this year's garden at night
+  const skyDots = useSkyDots(books, garden.today)
+  const showSky = night && current?.year === Number(garden.today.slice(0, 4)) && skyDots.length > 0
   const peeked = drawn?.plants.find((p) => p.id === peekId) ?? null
   const hits = useMemo(() => findPlants(garden, query), [garden, query])
   const stage = useRef<HTMLDivElement>(null)
@@ -286,6 +290,8 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
             <p className="creatures-empty">{emptyYear(current.label)}</p>
           ) : (
             <>
+              {/* the phone's flat garden is seen from above: tonight's sky is a small strip over it */}
+              {flat && showSky && <StarStrip books={books} today={garden.today} />}
               <div
                 ref={stage}
                 className={`garden-stage ${flat ? 'flat' : 'scene'}${night ? ' night' : ''}`}
@@ -327,6 +333,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
                       dog={dog}
                       today={today}
                       creatures={visiting?.three}
+                      stars={showSky ? skyDots : null}
                     />
                   </SceneBoundary>
                 )}
@@ -373,6 +380,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
             </>
           )}
         </section>
+        <NightSkyCard books={books} onShowBook={onShowBook} today={garden.today} />
         <GardenAlbum books={books} garden={garden} year={current.year} />
         <Look
           season={garden.season}

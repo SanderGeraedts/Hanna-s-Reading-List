@@ -29,6 +29,8 @@ import type { VisitPlace } from '#/lib/garden/creatureVisits'
 import type { Stage } from '#/lib/creatures/creature'
 import type { SpeciesId } from '#/lib/creatures/species'
 import { buildVisitor } from './creatureModel'
+import { buildNightSky } from './skyModel'
+import type { SkyDot } from './skyModel'
 
 /** One of her creatures out in the garden today: where and what (`creatureVisits.ts`), and which model. */
 export interface GardenVisitor {
@@ -77,6 +79,8 @@ export interface GardenSceneProps {
   today?: Today | null
   /** her creatures visiting today (Hanna, 3 Dec 2026); left out: none */
   creatures?: readonly GardenVisitor[] | null
+  /** her star sky (TODO LIST parts 12–13): tonight's season's stars, drawn only at night; left out: none */
+  stars?: readonly SkyDot[] | null
 }
 
 /**
@@ -91,7 +95,7 @@ export const GARDEN_GL = {
   preserveDrawingBuffer: true,
 } as const
 
-export function GardenScene({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising, corner, dog, today, creatures }: GardenSceneProps) {
+export function GardenScene({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising, corner, dog, today, creatures, stars }: GardenSceneProps) {
   const columns = sceneColumns(year.beds)
   const lawn = hasMusic(music ?? undefined)
   const layout = useMemo(() => yearLayout(year.beds, columns, !!path?.stones.length, true, lawn, !!corner), [year.beds, columns, path, lawn, corner])
@@ -129,7 +133,7 @@ export function GardenScene({ year, season, night, reduce, paused, weather, scen
           <directionalLight position={[3, 4, -5]} intensity={0.4} color="#e8e4ff" />
         </>
       )}
-      <Garden year={year} season={season} night={night} reduce={reduce} paused={paused} weather={weather} scenery={scenery} path={path} music={music} concert={concert} rising={rising} corner={corner} dog={dog} today={today} creatures={creatures} />
+      <Garden year={year} season={season} night={night} reduce={reduce} paused={paused} weather={weather} scenery={scenery} path={path} music={music} concert={concert} rising={rising} corner={corner} dog={dog} today={today} creatures={creatures} stars={stars} />
     </Canvas>
   )
 }
@@ -151,7 +155,7 @@ function Rig({ target, scale }: { target: THREE.Vector3; scale: number }) {
   return null
 }
 
-function Garden({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising, corner, dog, today, creatures }: GardenSceneProps) {
+function Garden({ year, season, night, reduce, paused, weather, scenery, path, music, concert, rising, corner, dog, today, creatures, stars }: GardenSceneProps) {
   const visible = usePageVisible()
   const columns = sceneColumns(year.beds)
   const lawn = hasMusic(music ?? undefined)
@@ -187,6 +191,8 @@ function Garden({ year, season, night, reduce, paused, weather, scenery, path, m
     }
     return g
   }, [creatures, season])
+  // her star sky at night: one Points mesh, built apart so a new star never rebuilds the garden
+  const nightSky = useMemo(() => (night && stars?.length ? buildNightSky(layout, stars) : null), [night, stars, layout])
   const concertStart = useRef<number | null>(null)
   const { invalidate, scene } = useThree()
   const group = useRef<THREE.Group>(null)
@@ -260,6 +266,7 @@ function Garden({ year, season, night, reduce, paused, weather, scenery, path, m
     if (tunes.group) g.add(tunes.group)
     if (nook) g.add(nook)
     if (visitors3d) g.add(visitors3d)
+    if (nightSky) g.add(nightSky)
     visitors.current = built.flyers
     skyRef.current = built.sky
     sway.current = built.swaying
@@ -267,7 +274,7 @@ function Garden({ year, season, night, reduce, paused, weather, scenery, path, m
     return () => {
       g.clear()
     }
-  }, [built, tunes, nook, visitors3d, invalidate, scene])
+  }, [built, tunes, nook, visitors3d, nightSky, invalidate, scene])
 
   // a concert or the bandstand rising starts its clock; with reduce motion the orchestra bows, still
   useLayoutEffect(() => {

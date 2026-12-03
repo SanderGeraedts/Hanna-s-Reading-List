@@ -8,8 +8,11 @@ import type { Plant } from '#/lib/garden/garden'
 import { DETAILED_PLANTS, GARDEN_ITEMS, ITEM_SLOTS, SPOTS_PER_BED } from '#/lib/garden/numbers'
 import { PLANT_KINDS, PLANT_KIND_IDS } from '#/lib/garden/plants'
 import { SEASONS } from '#/lib/garden/seasons'
-import { gardenLayout, slotPoint, spotPoint } from '#/lib/garden/view'
+import { gardenLayout, project, slotPoint, spotPoint } from '#/lib/garden/view'
 import { sceneColumns, sceneView } from './gardenView'
+import { CONSTELLATIONS } from '#/lib/stars/constellations'
+import { buildNightSky } from './skyModel'
+import type { SkyDot } from './skyModel'
 import { buildBeds, buildGround, buildItem, buildPlant, buildPlantField, buildScenery, buildShadows, buildVisitors, buildWeather, lookOf } from './plantModel'
 import { SCENERY_IDS } from '#/lib/garden/scenery'
 import { WEATHERS } from '#/lib/garden/weather'
@@ -608,6 +611,8 @@ describe('her creatures visiting the fullest garden', () => {
         root.add(buildCorner(fullest, places, 'autumn', false, DOG, { day: busiest, at: dayPlaces(busiest, places, walkStops(noted, fit), true) })!)
         root.add(buildVisitor('red-panda', 'grown', true, 'water', 'autumn'))
         root.add(buildVisitor('red-fox', 'grown', true, 'leaf', 'autumn'))
+        // and her star sky at night, the biggest season's (TODO LIST parts 12–13)
+        root.add(buildNightSky(layout, FULL_SKY)!)
         const cost = honestCost(root)
         expect(cost.calls, `music ${withMusic} ${weather}`).toBeLessThanOrEqual(CALLS)
         expect(cost.triangles, `music ${withMusic} ${weather}`).toBeLessThanOrEqual(TRIANGLES)
@@ -615,5 +620,47 @@ describe('her creatures visiting the fullest garden', () => {
       }
     // eslint-disable-next-line no-console
     console.log(`the fullest garden, the busiest day and two visiting creatures: ${worst.calls} draw calls / ${Math.round(worst.triangles)} triangles`)
+  })
+})
+
+/** Every star of the biggest season sky (spring), half of them lit. */
+const FULL_SKY: SkyDot[] = (() => {
+  const all = CONSTELLATIONS.filter((c) => c.region === 'spring')
+  return all.flatMap((c, i) => c.stars.map((_, j) => ({ u: (i + 0.5) / all.length, v: j / c.stars.length, lit: j % 2 === 0, size: 0.8 })))
+})()
+
+describe('her star sky over the 3D garden at night (TODO LIST parts 12–13)', () => {
+  it('is one draw call, however many stars, and the fullest garden stays inside the budget with it', () => {
+    for (const season of SEASONS) {
+      const year = gardenOf(100, '2026-04-15').years[0]
+      const { root, layout } = build(year.plants, year.beds, season, GARDEN_ITEMS.length, 6)
+      const sky = buildNightSky(layout, FULL_SKY)!
+      expect(drawCost(sky, false).calls).toBe(1)
+      root.add(sky)
+      const cost = drawCost(root, false)
+      expect(cost.calls, season).toBeLessThanOrEqual(CALLS)
+      expect(cost.triangles, season).toBeLessThanOrEqual(TRIANGLES)
+    }
+    expect(buildNightSky(gardenLayout(1, 1), [])).toBeNull()
+  })
+
+  it('hangs the stars in the night sky above the garden’s back edge, inside the picture', () => {
+    for (const beds of [1, 4, 9]) {
+      const layout = gardenLayout(beds, sceneColumns(beds))
+      const view = sceneView(layout)
+      const sky = buildNightSky(layout, [
+        { u: 0, v: 0, lit: true, size: 1 },
+        { u: 1, v: 1, lit: false, size: 0.5 },
+      ])!
+      const p = sky.geometry.attributes.position
+      const back = project(view, layout, { x: 0, z: 0, y: 0 }).y
+      for (let i = 0; i < p.count; i++) {
+        const at = project(view, layout, { x: p.getX(i), y: p.getY(i), z: p.getZ(i) })
+        expect(at.x, `${beds}`).toBeGreaterThanOrEqual(0)
+        expect(at.x, `${beds}`).toBeLessThanOrEqual(view.width)
+        expect(at.y, `${beds}`).toBeGreaterThanOrEqual(0)
+        expect(at.y, `${beds}`).toBeLessThan(back)
+      }
+    }
   })
 })

@@ -19,13 +19,14 @@ import { ConcertSlide, ProgrammeSlide } from './music/ConcertSlides'
 import { YearPosterSlide } from './YearPoster'
 import { winners } from '#/lib/awards'
 import type { Awards } from '#/lib/awards'
+import { YearSkies } from './StarSky'
 
 /**
- * The star sky on the sleep slide (Hanna, 3 December 2026): a place kept for the year's sky of
- * constellations (TODO LIST parts 12–14), drawn later. Until then it draws nothing.
+ * The star sky on the sleep slide (Hanna, 3 December 2026, TODO LIST parts 12–14): the year's four
+ * season skies side by side, each as it stood at that season's end. Nothing without stars.
  */
-function StorySky(_props: { year: number }) {
-  return null
+function StorySky({ books, year }: { books: Book[]; year: number }) {
+  return <YearSkies books={books} year={year} />
 }
 
 /** The year's concert and its programme (T-0156 Design B4, B5), before the closing slide. */
@@ -194,7 +195,7 @@ export function YearStory({
           ) : slide.kind === 'sleep' ? (
             <div className="story-summary story-sleep">
               {/* HOOK: the year's star sky picture (TODO LIST parts 12–14) goes here, above her nights */}
-              <StorySky year={year} />
+              <StorySky books={books} year={year} />
               {slide.value && <p className="story-value">{slide.value}</p>}
               {slide.label && <p className="story-label">{slide.label}</p>}
               {slide.rows && (
