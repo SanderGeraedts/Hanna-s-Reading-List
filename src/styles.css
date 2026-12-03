@@ -14229,3 +14229,105 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   flex: 1;
   min-width: 0;
 }
+
+/* ---- her star sky (Hanna, 3 December 2026, TODO LIST parts 12–15) ---------------------------- */
+.sky-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sky-picture .sky-star.glow {
+  filter: drop-shadow(0 0 2px #fff3c4);
+}
+.sky-picture .sky-line {
+  filter: drop-shadow(0 0 2px #a9c2ff);
+}
+.sky-picture .sky-pick {
+  cursor: pointer;
+}
+.sky-picture .sky-pick:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.night-sky-card .sky-filling {
+  font-weight: 600;
+  margin-top: 0.4rem;
+}
+.sky-map-title {
+  font-size: 1rem;
+  margin: 1rem 0 0.4rem;
+}
+.sky-map {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 0.5rem;
+}
+.sky-map-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.sky-map-item:hover,
+.sky-map-item:focus-visible {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.sky-story {
+  margin-top: 0.8rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.sky-story-head {
+  display: grid;
+  grid-template-columns: minmax(100px, 160px) 1fr;
+  gap: 0.6rem;
+  align-items: center;
+}
+.sky-story h3 {
+  margin: 0;
+}
+.sky-books {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.sky-books li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+}
+.garden-star-strip {
+  margin-bottom: 0.4rem;
+}
+.garden-star-strip p {
+  margin: 0.2rem 0 0;
+}
+.story-skies {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin-bottom: 0.8rem;
+}
+.story-skies figure {
+  margin: 0;
+  text-align: center;
+}
+@media (max-width: 520px) {
+  .story-skies {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

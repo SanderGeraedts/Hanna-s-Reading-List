@@ -44,6 +44,7 @@ import { Decorations, FairyLights, ShelfPetContext, StillDecorations } from './D
 import type { ShelfPetShows } from './creatures/ShelfPet'
 import { BookNooks } from './BookNook'
 import { EveningGlow } from './EveningGlow'
+import { useSkyDots } from './StarSky'
 import { SeriesDividers } from './SeriesDivider'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import type { InspectTarget } from './BookMesh'
@@ -505,6 +506,8 @@ function Scene({
   // the cosy book room (D-0111): the weather is one more input to the same clock, never read in a piece
   const anyCosy = room.weatherWindow || room.mug || room.frames || room.fireplace
   const view = useMemo(() => windowView({ town: room.weatherTown, weather, now: clock }), [room.weatherTown, weather, clock])
+  // her star sky through the window at night (TODO LIST parts 12–13): tonight's season's stars
+  const skyStars = useSkyDots(books)
   const fire = room.fireplace && fireLit({ now: clock, weatherWindow: room.weatherWindow, view })
   const fireGlow = fire ? (isNight(clock) ? 'night' : 'cold') : 'off'
   const onFireGlowRef = useRef(onFireGlow)
@@ -1040,6 +1043,7 @@ function Scene({
           still={lite || reducedMotion.current}
           corner={!portrait}
           snow={snow}
+          stars={skyStars}
         />
       )}
       <Bookcase layout={caseLayout} wood={room.wood} />

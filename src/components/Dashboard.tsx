@@ -23,6 +23,7 @@ import { answerSleepAsk, seriesQuestions, sleepAsks, sleepReadIds } from '#/lib/
 import { WaitingCard } from './WaitingCard'
 import { useSomedayWaiting } from './Someday'
 import { useSleepLoopWaiting } from './SleepNight'
+import { useStarWaiting } from './StarSky'
 import { useCalendarWaiting } from './CalendarWaiting'
 import { birthdayLines, wishLine, wishOfTheDay } from '#/lib/creatures/personality'
 import { AwardNightCard, AwardNominate, hasAwardNight } from './Awards'
@@ -466,10 +467,14 @@ export function Dashboard({
   }, [creatures.c.pets, books, today])
   // the sleep series loop (Hanna, 3 December 2026): "Next sleep series: X — start book 1?"
   const sleepLoop = useSleepLoopWaiting(books, onUpdate, onShowBook).node
+  // her star sky (TODO LIST parts 13–14): "You finished Cassiopeia!" the morning after, and
+  // "Your autumn sky" on the first day of a new season
+  const stars = useStarWaiting(books, onShowBook, today).node
   const somedayWaiting =
-    calendarWaiting || somedayOnly || sleepLoop || creatureLines.length ? (
+    calendarWaiting || somedayOnly || sleepLoop || stars || creatureLines.length ? (
       <>
         {calendarWaiting}
+        {stars}
         {sleepLoop}
         {creatureLines.length > 0 && (
           <ul className="waiting-list creature-lines">
