@@ -44,6 +44,7 @@ import { Decorations, FairyLights, ShelfPetContext, StillDecorations } from './D
 import type { ShelfPetShows } from './creatures/ShelfPet'
 import { BookNooks } from './BookNook'
 import { EveningGlow } from './EveningGlow'
+import { useSkyDots } from './StarSky'
 import { SeriesDividers } from './SeriesDivider'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import type { InspectTarget } from './BookMesh'
@@ -53,6 +54,7 @@ import { ShelfLightStrips } from './ShelfLight'
 import { RoomExtras, lemonDecemberSpot, plantSpot } from './RoomExtras'
 import { DogInRoom, dogGrab, ocheSpot } from './dog/DogInRoom'
 import { HolidaySuitcase } from './HolidaySuitcase'
+import { GardenVase } from './garden/GardenVase'
 import { ReadingStack } from './ReadingStack'
 import { cameraLift, shelfNudges, stackCameraOffset, stackScrollY, stackSpan } from '#/lib/shelfNudges'
 import { DEFAULT_ROOM, drawnDecor } from '#/lib/room'
@@ -505,6 +507,8 @@ function Scene({
   // the cosy book room (D-0111): the weather is one more input to the same clock, never read in a piece
   const anyCosy = room.weatherWindow || room.mug || room.frames || room.fireplace
   const view = useMemo(() => windowView({ town: room.weatherTown, weather, now: clock }), [room.weatherTown, weather, clock])
+  // her star sky through the window at night (TODO LIST parts 12–13): tonight's season's stars
+  const skyStars = useSkyDots(books)
   const fire = room.fireplace && fireLit({ now: clock, weatherWindow: room.weatherWindow, view })
   const fireGlow = fire ? (isNight(clock) ? 'night' : 'cold') : 'off'
   const onFireGlowRef = useRef(onFireGlow)
@@ -1040,6 +1044,7 @@ function Scene({
           still={lite || reducedMotion.current}
           corner={!portrait}
           snow={snow}
+          stars={skyStars}
         />
       )}
       <Bookcase layout={caseLayout} wood={room.wood} />
@@ -1058,6 +1063,8 @@ function Scene({
       />
       {/* holiday mode (30 November 2026): a suitcase by the case's right foot while a holiday is on */}
       <HolidaySuitcase caseWidth={caseLayout.caseWidth} front={SHELF.depth / 2} />
+      {/* the flower she picked in the garden today, in a vase on top of the case (TODO LIST part 2, item 10a) */}
+      <GardenVase caseWidth={caseLayout.caseWidth} top={caseLayout.caseHeight} />
       {/* not on an upright phone, like the reading corner: nobody could see them there */}
       {darts?.room && !portrait && (
         <DartsRoom

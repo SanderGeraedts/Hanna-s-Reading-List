@@ -7614,6 +7614,19 @@ button.today-item:hover {
 .panel-tab[hidden] {
   display: none;
 }
+/* the More tab's parts, Details and Looks (to-do item 7) */
+.panel-section-title {
+  margin: var(--space-2) 0 0;
+  font-family: var(--serif);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.25rem;
+}
+.panel-section-title:first-child {
+  margin-top: 0;
+}
 
 /* ---- tropes and characters (T-0048, D-0042) ------------------------------ */
 /* a trope she typed herself can be long: it wraps inside its chip */
@@ -8950,6 +8963,150 @@ button.today-item:hover {
 .garden-kindness-line {
   margin: var(--space-1) 0 0;
   color: var(--muted);
+}
+
+/* More to do in the garden (TODO LIST part 2, item 10): the flower border, the hidden find,
+   the job of the day, the collection box and the memory cards. The border is a picture over
+   the stage; a tap goes through it to the plants. */
+.garden-border {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.garden-border-flower {
+  position: absolute;
+  min-width: 7px;
+  aspect-ratio: 1;
+  transform: translate(-50%, -88%);
+}
+.garden-border-flower svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.garden-border-flower.seed {
+  transform: translate(-50%, -70%) scale(0.8);
+}
+.garden-border-deco {
+  position: absolute;
+  font-size: clamp(12px, 2.4vw, 20px);
+  line-height: 1;
+  transform: translate(-50%, -85%);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+}
+.garden-hidden-find {
+  position: absolute;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+.garden-hidden-find span {
+  display: inline-block;
+  font-size: 13px;
+  opacity: 0.6;
+  transform: rotate(-18deg);
+  filter: saturate(0.8);
+}
+.garden-hidden-find:hover span,
+.garden-hidden-find:focus-visible span {
+  opacity: 1;
+}
+.garden-hidden-find:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.garden-job.done {
+  opacity: 0.75;
+  cursor: default;
+}
+.garden-seed-dot {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-left: 0.4em;
+  border-radius: 50%;
+  vertical-align: middle;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+.garden-job-line,
+.garden-seed-line,
+.garden-hide-line {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+}
+.garden-collection-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
+}
+.garden-collection-season {
+  min-width: 7.5em;
+  color: var(--muted);
+}
+.garden-collection-items {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.garden-collection-items li {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-small);
+  background: var(--surface-sunken);
+  font-size: 17px;
+}
+.garden-collection-items li.missing {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.garden-collection-deco {
+  flex-basis: 100%;
+}
+.garden-memory-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
+  max-width: 420px;
+  margin-top: var(--space-1);
+}
+.garden-memory-card {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  min-height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  font-size: 20px;
+  cursor: pointer;
+}
+.garden-memory-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.garden-memory-card.matched {
+  opacity: 0.8;
+  cursor: default;
+}
+.garden-memory-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* The weather of "Have a look" is its own row, under the seasons. */
@@ -14215,4 +14372,402 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
 .practice-row .practice-line {
   flex: 1;
   min-width: 0;
+}
+
+/* ---- the pile block: the pile in her pile order (Hanna, 3 December 2026) ---- */
+.pile-order-row {
+  margin-top: var(--space-3);
+}
+.pile-order-row p {
+  margin: 0 0 var(--space-1);
+}
+.pile-order-covers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.pile-order-covers .dash-cover.small {
+  width: 2.2rem;
+}
+
+/* ---- the Calendar week (Hanna, 3 December 2026): seven big days, Monday first ---- */
+.calendar-week {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.calendar-week-day {
+  position: relative;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.calendar-week-day.today {
+  border-color: var(--accent);
+}
+.calendar-week-day.picked {
+  outline: 2px solid var(--accent);
+}
+.calendar-week-day.tournament-day {
+  border-bottom: 0.35rem solid var(--darts-lilac);
+}
+.week-day-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 12rem;
+  padding: var(--space-2);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.week-day-cell:hover {
+  background: var(--surface-raised);
+}
+.week-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+.week-day-name {
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+.week-day-number {
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+.calendar-week-day.today .week-day-number {
+  color: var(--accent);
+}
+.week-darts {
+  margin-left: auto;
+  color: var(--darts-lilac);
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+}
+.week-day-covers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.calendar-week .dash-cover.small {
+  width: 3.2rem;
+}
+.week-day-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.week-amounts {
+  color: var(--muted);
+}
+.week-tournament {
+  color: var(--darts-plum);
+  font-size: var(--fs-tiny);
+}
+@media (max-width: 860px) {
+  /* phones and narrow windows: the days as rows, one under the other */
+  .calendar-week {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .week-day-cell {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    grid-template-areas: 'head covers' 'head foot';
+  }
+  .week-day-head {
+    grid-area: head;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .week-darts {
+    margin-left: 0;
+  }
+  .week-day-covers {
+    grid-area: covers;
+  }
+  .week-day-foot {
+    grid-area: foot;
+  }
+  .calendar-week .dash-cover.small {
+    width: 2.6rem;
+  }
+}
+
+/* ---- her star sky (Hanna, 3 December 2026, TODO LIST parts 12–15) ---------------------------- */
+.sky-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sky-picture .sky-star.glow {
+  filter: drop-shadow(0 0 2px #fff3c4);
+}
+.sky-picture .sky-line {
+  filter: drop-shadow(0 0 2px #a9c2ff);
+}
+.sky-picture .sky-pick {
+  cursor: pointer;
+}
+.sky-picture .sky-pick:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.night-sky-card .sky-filling {
+  font-weight: 600;
+  margin-top: 0.4rem;
+}
+.sky-map-title {
+  font-size: 1rem;
+  margin: 1rem 0 0.4rem;
+}
+.sky-map {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 0.5rem;
+}
+.sky-map-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.sky-map-item:hover,
+.sky-map-item:focus-visible {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.sky-story {
+  margin-top: 0.8rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.sky-story-head {
+  display: grid;
+  grid-template-columns: minmax(100px, 160px) 1fr;
+  gap: 0.6rem;
+  align-items: center;
+}
+.sky-story h3 {
+  margin: 0;
+}
+.sky-books {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.sky-books li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+}
+.garden-star-strip {
+  margin-bottom: 0.4rem;
+}
+.garden-star-strip p {
+  margin: 0.2rem 0 0;
+}
+.story-skies {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin-bottom: 0.8rem;
+}
+.story-skies figure {
+  margin: 0;
+  text-align: center;
+}
+@media (max-width: 520px) {
+  .story-skies {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
+/* ---- Counting sheep in the garden (TODO LIST part 11) ---------------------------------------- */
+/* the phone's flat garden: the hill in the top right corner, over the back hedge */
+.garden-sheep-hill {
+  position: absolute;
+  top: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.garden-sheep-flat {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.garden-sheep-jumper {
+  transform: translate(96px, 44px);
+  animation: garden-sheep-jump 2.6s ease-in-out 0.8s both;
+}
+.garden-sheep-jumper.still {
+  animation: none;
+}
+@keyframes garden-sheep-jump {
+  0% {
+    transform: translate(24px, 44px);
+  }
+  35% {
+    transform: translate(44px, 44px);
+  }
+  50% {
+    transform: translate(60px, 28px) rotate(-14deg);
+  }
+  65% {
+    transform: translate(76px, 44px);
+  }
+  100% {
+    transform: translate(96px, 44px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .garden-sheep-jumper {
+    animation: none;
+  }
+}
+/* the 3D garden's "+M": the sheep not drawn on the hill */
+.garden-sheep-more-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  padding: 0 0.4em;
+  border-radius: 999px;
+  background: rgba(40, 52, 36, 0.6);
+  color: #fff7d6;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.garden-sheep-album {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: var(--space-2, 0.5rem);
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.garden-sheep-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--radius-small, 0.5rem);
+  background: rgba(157, 132, 198, 0.12);
+}
+.garden-sheep-tile.missing {
+  opacity: 0.65;
+  background: transparent;
+  border: 1px dashed rgba(157, 132, 198, 0.4);
+}
+
+/* ---- The night stage on the Orchestra page (TODO LIST parts 16 and 17) ------------------------ */
+.orchestra-stages {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 760px) {
+  .orchestra-stages.with-night {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.night-stage {
+  display: grid;
+  gap: 0.35rem;
+}
+.night-stage-scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  background: #1d2244;
+}
+.night-stage-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.night-stage-title {
+  font-weight: 600;
+  color: #4b4585;
+}
+.night-stage-play {
+  min-height: var(--tap, 44px);
+}
+.night-stage-line {
+  margin: 0;
+}
+.night-stage-instrument {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+/* after 22:00 they glow and sway gently; while the lullaby plays, a little more */
+.night-stage-scene.late .night-stage-instrument {
+  filter: drop-shadow(0 0 3px rgba(243, 230, 176, 0.85));
+  animation: night-stage-sway 4.8s ease-in-out infinite;
+}
+.night-stage-scene.playing .night-stage-instrument {
+  animation: night-stage-sway 2.4s ease-in-out infinite;
+}
+.night-stage-scene.late .night-stage-halo {
+  animation: night-stage-halo 4.8s ease-in-out infinite;
+}
+@keyframes night-stage-sway {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+@keyframes night-stage-halo {
+  0%,
+  100% {
+    opacity: 0.18;
+  }
+  50% {
+    opacity: 0.34;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .night-stage-scene.late .night-stage-instrument,
+  .night-stage-scene.playing .night-stage-instrument,
+  .night-stage-scene.late .night-stage-halo {
+    animation: none;
+  }
 }

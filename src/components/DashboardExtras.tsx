@@ -43,6 +43,9 @@ import { goalPace, goalPaceText } from '#/lib/insightsMore'
 import { localDay } from '#/lib/library'
 import { pileMonths, signed } from '#/lib/pile'
 import { SOMEDAY_FROM, somedayBooks } from '#/lib/someday'
+import { PILE_ORDERS, sortPile } from '#/lib/pileOrder'
+import { START_VIEW, applyView } from '#/lib/shelfFilter'
+import { usePileOrder } from './usePileOrder'
 import { PileBalance } from './Someday'
 import { PileMonster } from './PileMonster'
 import {
@@ -630,7 +633,42 @@ export function RecordsCard({ books, period, label, onShowBook }: Props & { peri
 
 // ---- the pile ----------------------------------------------------------------------------------
 
-export function PileCard({ books }: { books: Book[] }) {
+/** How many covers the pile block lists in her pile order. */
+const PILE_ROW = 8
+
+/**
+ * The pile in the order she picked on the To read bookcase (Hanna, 3 December 2026): the first
+ * covers, the same books in the same order as that bookcase. Nothing when no order is picked.
+ */
+function PileOrderRow({ books, onShowBook }: { books: Book[]; onShowBook?: (id: string) => void }) {
+  const [order] = usePileOrder()
+  const sorted = useMemo(() => (order ? sortPile(applyView(books, { ...START_VIEW, bookcase: 'want' }), order, books) : []), [books, order])
+  if (!order || sorted.length === 0) return null
+  const label = PILE_ORDERS.find((o) => o.id === order)!.short
+  return (
+    <div className="pile-order-row">
+      <p className="muted small-text">Your pile, {label}</p>
+      <ol className="pile-order-covers" aria-label={`Your pile, ${label}`}>
+        {sorted.slice(0, PILE_ROW).map((b) => (
+          <li key={b.id}>
+            {onShowBook ? (
+              <button className="cover-btn" title={b.title} aria-label={`Show ${b.title} on the shelf`} onClick={() => onShowBook(b.id)}>
+                <Cover book={b} small />
+              </button>
+            ) : (
+              <span title={b.title}>
+                <Cover book={b} small />
+              </span>
+            )}
+          </li>
+        ))}
+        {sorted.length > PILE_ROW && <li className="muted small-text">+{sorted.length - PILE_ROW}</li>}
+      </ol>
+    </div>
+  )
+}
+
+export function PileCard({ books, onShowBook }: { books: Book[]; onShowBook?: (id: string) => void }) {
   const pile = wantPile(books)
   const someday = useMemo(() => somedayBooks(books).length, [books])
   const heights = useMemo(() => pileHeights(books), [books])
@@ -686,6 +724,7 @@ export function PileCard({ books }: { books: Book[] }) {
           <PilePaceLine books={books} shown={shown} />
         </div>
       )}
+      <PileOrderRow books={books} onShowBook={onShowBook} />
       <PileMotivation books={books} />
     </section>
   )

@@ -28,6 +28,7 @@ import { dartsBadges } from './darts/dartsBadges'
 import { dustingSteps } from './dust'
 import { celebrationBadges } from './celebrationExtras'
 import { seriesListenedOn, seriesListens, sleepMinutesByDay, sleepNightDays, sleepSeriesList } from './sleepNights'
+import { starSky } from './stars/starSky'
 
 /**
  * Milestones & badges on the dashboard: worked out from the books, so nothing
@@ -569,6 +570,18 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
     ] as const)
       add(`sleep-hours-${n}`, icon, name, `Listen to sleep reads for ${n} hours`, reachedOn(sleepHours, n), n)
     add('sleep-series', '🧸', 'Goodnight, series', 'Finish a whole sleep series', once(sleepSeries.filter((s) => s.books.length > 1 && seriesListens(s) >= 1).map((s) => seriesListenedOn(s, 1))))
+    // a whole season's star sky (TODO LIST part 15): every constellation of that season lit in one year
+    const sky = starSky(books, today)
+    for (const [season, icon] of [
+      ['winter', '❄️'],
+      ['spring', '🌸'],
+      ['summer', '☀️'],
+      ['autumn', '🍂'],
+    ] as const) {
+      const on = sky.seasonDone[season]
+      const name = `${season[0].toUpperCase()}${season.slice(1)} sky complete`
+      add(`sky-${season}`, icon, name, `Light every ${season} constellation in one year`, on ? { earned: true, on } : { earned: false })
+    }
   }
 
   // ---- secret badges: hidden until earned ------------------------------

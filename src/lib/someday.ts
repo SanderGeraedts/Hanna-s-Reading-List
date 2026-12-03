@@ -33,6 +33,8 @@ export const ASK_AFTER_DAYS = 14
 export const START_TOKENS = 3
 /** Add tokens a book finished from the pile earns. */
 export const TOKENS_PER_FINISH = 2
+/** a sleep read finished from the sleep shelf earns half a token; joining it is free (Hanna, 3 December) */
+export const SLEEP_TOKENS_PER_FINISH = 0.5
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 const dayNumber = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86_400_000
@@ -275,20 +277,28 @@ export function sleepJoins(books: readonly Book[], today = localDay()): Array<{ 
 
 /**
  * Her add tokens: 3 to start, 2 for every book finished from the pile, minus 1 for every book that
- * joined the pile. The sleep shelf works the same from SLEEP_SHELF_FROM: 2 for a first read
- * finished from it, 1 for a join. Worked out from her books, so every device agrees; it can go
+ * joined the pile. Sleep reads (Hanna, 3 December, later): joining the sleep shelf is always free,
+ * the sleep-series move up too, and a first read finished from it earns half a token
+ * (SLEEP_TOKENS_PER_FINISH), so the count can show halves. Worked out from her books, so every device agrees; it can go
  * below zero (she can always add a book, the counter just shows she is in the red).
  */
 export function addTokens(books: readonly Book[], today = localDay()): number {
   const pile = TOKENS_PER_FINISH * pileFinishDays(books, today).length - pileJoins(books, today).length
-  const sleep = TOKENS_PER_FINISH * sleepFinishDays(books, today).length - sleepJoins(books, today).length
+  const sleep = SLEEP_TOKENS_PER_FINISH * sleepFinishDays(books, today).length
   return START_TOKENS + pile + sleep
 }
 
-/** "🎟️ 2 tokens left", "🎟️ 1 token left", "🎟️ 0 tokens left", "🎟️ 2 tokens in the red". */
+/** A token count with halves: 2, ½, 2½. */
+const tokenNumber = (n: number) => {
+  const whole = Math.floor(n + 1e-9)
+  const half = n - whole >= 0.5 - 1e-9
+  return half ? (whole ? `${whole}½` : '½') : String(whole)
+}
+
+/** "🎟️ 2 tokens left", "🎟️ 1 token left", "🎟️ 2½ tokens left", "🎟️ 2 tokens in the red". */
 export function tokensText(n: number): string {
-  if (n < 0) return `🎟️ ${-n} ${-n === 1 ? 'token' : 'tokens'} in the red`
-  return `🎟️ ${n} ${n === 1 ? 'token' : 'tokens'} left`
+  if (n < 0) return `🎟️ ${tokenNumber(-n)} ${-n === 1 ? 'token' : 'tokens'} in the red`
+  return `🎟️ ${tokenNumber(n)} ${n === 1 ? 'token' : 'tokens'} left`
 }
 
 // ---- this month's balance ----------------------------------------------------------------------

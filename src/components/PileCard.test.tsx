@@ -497,3 +497,27 @@ describe('PileCard: the pace line, more cases (tester, T-0024)', () => {
     expect(container.querySelector('.pile-said')).toBeNull()
   })
 })
+
+describe('PileCard: the pile in her pile order (Hanna, 3 December 2026)', () => {
+  it('lists no covers until an order is picked, then the pile in that order', async () => {
+    const { writePileOrder } = await import('#/lib/pileOrder')
+    const shelf = [finished, book('long', { pages: 800 }), book('short', { pages: 90 }), book('mid', { pages: 300 })]
+    localStorage.clear()
+    const first = render(<PileCard books={shelf} />)
+    expect(first.container.querySelector('.pile-order-row')).toBeNull()
+    cleanup()
+    writePileOrder('shortest')
+    const opened: string[] = []
+    render(<PileCard books={shelf} onShowBook={(id) => opened.push(id)} />)
+    const row = screen.getByRole('list', { name: 'Your pile, shortest first' })
+    const buttons = within(row).getAllByRole('button')
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Show Book short on the shelf',
+      'Show Book mid on the shelf',
+      'Show Book long on the shelf',
+    ])
+    fireEvent.click(buttons[0])
+    expect(opened).toEqual(['short'])
+    writePileOrder(null)
+  })
+})

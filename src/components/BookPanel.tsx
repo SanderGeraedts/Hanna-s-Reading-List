@@ -50,12 +50,14 @@ import type { NextOffer } from '#/lib/nextInSeries'
 
 export type Face = 'front' | 'spine' | 'back'
 
-/** The book panel's four tabs, in their order (D-0041); it always opens on Reading. */
+/**
+ * The book panel's three tabs, in their order (D-0041, fewer tabs in to-do item 7: Details and
+ * Looks are one More tab); it always opens on Reading.
+ */
 export const TABS = [
   ['reading', 'Reading'],
   ['notes', 'Notes'],
-  ['details', 'Details'],
-  ['looks', 'Looks'],
+  ['more', 'More'],
 ] as const
 
 export type TabId = (typeof TABS)[number][0]
@@ -63,10 +65,11 @@ export type TabId = (typeof TABS)[number][0]
 /**
  * Opening a book on a given tab (T-0129): Missing details opens a book where the missing
  * detail is filled in. The next panel to open takes it once; otherwise it opens on Reading.
+ * The old Details and Looks tabs are now More.
  */
 let wantedTab: TabId | null = null
-export function openNextBookOn(tab: TabId) {
-  wantedTab = tab
+export function openNextBookOn(tab: TabId | 'details' | 'looks') {
+  wantedTab = tab === 'details' || tab === 'looks' ? 'more' : tab
 }
 function takeWantedTab(): TabId | null {
   const t = wantedTab
@@ -456,7 +459,7 @@ export function BookPanel({
   useEffect(() => () => saveOnClose.current(), [])
 
   /**
-   * The four tabs (D-0041). The panel opens on Reading for every book (unless Missing details
+   * The three tabs (D-0041, to-do item 7). The panel opens on Reading for every book (unless Missing details
    * asked for another tab, T-0129) and never remembers the last tab: the state starts at 'reading' on every mount, and a
    * different book resets it.
    */
@@ -828,6 +831,33 @@ export function BookPanel({
           )}
         </div>
       )}
+
+      {/* sleep reads on Reading (to-do item 7): she ticks them, and restarts a sleep series, here */}
+      <div className="field">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!book.sleepRead || !!sleepSeries?.on}
+            disabled={!!sleepSeries?.on}
+            onChange={(e) => onUpdate({ sleepRead: e.target.checked || undefined })}
+          />
+          <span>🌙 Sleep read</span>
+        </label>
+        {sleepSeries && onSleepSeries && (
+          <label className="check">
+            <input type="checkbox" checked={sleepSeries.on} onChange={(e) => onSleepSeries(e.target.checked)} />
+            <span>🌙 The whole series: {sleepSeries.name}</span>
+          </label>
+        )}
+        {sleepAgain && (
+          <p className="sleep-again">
+            <button type="button" className="btn small" aria-label={`Again from book 1: start ${sleepAgain.title}`} onClick={sleepAgain.onAgain}>
+              🌙 Again from book 1
+            </button>
+            <span className="muted small-text"> A re-read, no tokens.</span>
+          </p>
+        )}
+      </div>
       </div>
       )}
 
@@ -888,36 +918,14 @@ export function BookPanel({
         )}
       </div>
 
-      <div className="field">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={!!book.sleepRead || !!sleepSeries?.on}
-            disabled={!!sleepSeries?.on}
-            onChange={(e) => onUpdate({ sleepRead: e.target.checked || undefined })}
-          />
-          <span>🌙 Sleep read</span>
-        </label>
-        {sleepSeries && onSleepSeries && (
-          <label className="check">
-            <input type="checkbox" checked={sleepSeries.on} onChange={(e) => onSleepSeries(e.target.checked)} />
-            <span>🌙 The whole series: {sleepSeries.name}</span>
-          </label>
-        )}
-        {sleepAgain && (
-          <p className="sleep-again">
-            <button type="button" className="btn small" aria-label={`Again from book 1: start ${sleepAgain.title}`} onClick={sleepAgain.onAgain}>
-              🌙 Again from book 1
-            </button>
-            <span className="muted small-text"> A re-read, no tokens.</span>
-          </p>
-        )}
-      </div>
       </div>
       )}
 
-      {tab === 'details' && (
-      <div className="tab-panel panel-tab" role="tabpanel" id="book-tab-details" aria-labelledby="book-tab-details-tab" tabIndex={0}>
+      {/* More (to-do item 7): what used to be the Details and Looks tabs, one under the other,
+          with merging last; she opens it far less than Reading and Notes */}
+      {tab === 'more' && (
+      <div className="tab-panel panel-tab" role="tabpanel" id="book-tab-more" aria-labelledby="book-tab-more-tab" tabIndex={0}>
+      <h3 className="panel-section-title">Details</h3>
       {/* a book on her wishlist: what the Wishlist block used to offer (D-0074 §5) */}
       {book.wish && onBought && <WishRow book={book} onBought={onBought} onRemove={onRemove} treatBooks={treatBooks} />}
       <div className="field" role="group" aria-labelledby="formats-label">
@@ -1182,17 +1190,7 @@ export function BookPanel({
         />
       )}
 
-      <MergeSection
-        book={book}
-        shelf={shelf}
-        onMerge={onMerge}
-        onNotDuplicate={(id) => onUpdate({ notDuplicates: [...(book.notDuplicates ?? []), id] })}
-      />
-      </div>
-      )}
-
-      {tab === 'looks' && (
-      <div className="tab-panel panel-tab" role="tabpanel" id="book-tab-looks" aria-labelledby="book-tab-looks-tab" tabIndex={0}>
+      <h3 className="panel-section-title">Looks</h3>
       {/* how the book stands on the shelf (D-0044): first on Looks, above the side picker */}
       <div className="room-row" role="group" aria-label="How it stands">
         <span className="muted small-text">How it stands</span>
@@ -1238,6 +1236,13 @@ export function BookPanel({
         <input type="checkbox" checked={!!book.signed} onChange={(e) => onUpdate({ signed: e.target.checked ? true : undefined })} />
         <span>✒️ Signed copy</span>
       </label>
+
+      <MergeSection
+        book={book}
+        shelf={shelf}
+        onMerge={onMerge}
+        onNotDuplicate={(id) => onUpdate({ notDuplicates: [...(book.notDuplicates ?? []), id] })}
+      />
       </div>
       )}
 

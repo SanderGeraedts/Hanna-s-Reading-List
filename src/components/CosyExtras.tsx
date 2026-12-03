@@ -137,7 +137,23 @@ const scatter = (n: number, seed: number) =>
     return [a - Math.floor(a), b - Math.floor(b)] as [number, number]
   })
 
-function glassGeometry(view: WindowView, flakes = view.sky === 'snow', sillSnow = view.sky === 'snow', dims: WindowDims = WINDOW): THREE.BufferGeometry {
+/** A star of her star sky in the window: 0–1 across and down, lit or still to come (`skyDots`). */
+export type WindowStar = { u: number; v: number; lit: boolean; size: number }
+
+/**
+ * Her star sky through the window at night (TODO LIST parts 12–13): tonight's season's stars in
+ * the glass's upper part, lit ones white and the ones still to come faint. Part of the glass's
+ * own geometry, so it costs no extra draw.
+ */
+export function windowStarPieces(stars: readonly WindowStar[], at: (u: number, v: number, z?: number) => V3): Piece[] {
+  return stars.map((s) => ({
+    geometry: disc(s.lit ? 0.0022 + s.size * 0.0016 : 0.0016, 5),
+    color: s.lit ? '#fff6dc' : '#6c7398',
+    position: at(0.06 + s.u * 0.88, 0.92 - s.v * 0.55),
+  }))
+}
+
+function glassGeometry(view: WindowView, flakes = view.sky === 'snow', sillSnow = view.sky === 'snow', dims: WindowDims = WINDOW, stars?: readonly WindowStar[]): THREE.BufferGeometry {
   const { glassW: W, glassH: H } = dims
   // a taller window gets as many drops and flakes for its size as the small one
   const more = Math.min(6, Math.max(1, (W * H) / (WINDOW.glassW * WINDOW.glassH)))
@@ -152,9 +168,12 @@ function glassGeometry(view: WindowView, flakes = view.sky === 'snow', sillSnow 
     // a pale butter-yellow sun in the top corner
     pieces.push({ geometry: disc(0.022), color: '#ffe9a8', position: at(0.78, 0.84) })
   }
+  // her own star sky on a clear or cloudy night, behind the clouds (drawn first)
+  const ownSky = view.night && !!stars?.length && (view.sky === 'clear' || view.sky === 'cloudy')
+  if (ownSky) pieces.push(...windowStarPieces(stars!, at))
   if (view.night && (view.sky === 'clear')) {
-    // a few small stars and a thin crescent moon
-    for (const [u, v] of scatter(9, 3)) pieces.push({ geometry: disc(0.0028, 5), color: '#ffffff', position: at(u * 0.9 + 0.05, 0.35 + v * 0.6) })
+    // a few small stars (her own star sky instead, once she has one) and a thin crescent moon
+    if (!ownSky) for (const [u, v] of scatter(9, 3)) pieces.push({ geometry: disc(0.0028, 5), color: '#ffffff', position: at(u * 0.9 + 0.05, 0.35 + v * 0.6) })
     pieces.push({ geometry: disc(0.016), color: '#fbf3d5', position: at(0.24, 0.82) })
     pieces.push({ geometry: disc(0.014), color: skyColours(view)[0], position: at(0.27, 0.835, 0.0015) })
   }
@@ -267,13 +286,28 @@ function useGlassMaterial(glassH: number = WINDOW.glassH) {
  */
 export const windowTint = (night: boolean) => (night ? '#8f8a9c' : '#ffffff')
 
-function WeatherWindow({ view, still, night, snow, dims = WINDOW }: { view: WindowView; still: boolean; night: boolean; snow?: { sill: boolean; flakes: boolean }; dims?: WindowDims }) {
+function WeatherWindow({
+  view,
+  still,
+  night,
+  snow,
+  dims = WINDOW,
+  stars,
+}: {
+  view: WindowView
+  still: boolean
+  night: boolean
+  snow?: { sill: boolean; flakes: boolean }
+  dims?: WindowDims
+  stars?: readonly WindowStar[]
+}) {
   // the Christmas room's snow (D-0113 §3): on the sill always, falling flakes in grey weather
   const sill = snow?.sill ?? view.sky === 'snow'
   const flakes = snow?.flakes ?? view.sky === 'snow'
   const dimsKey = `${dims.w}|${dims.h}|${dims.panes ?? 0}`
+  const starsKey = (stars ?? []).map((s) => (s.lit ? 1 : 0)).join('') + (stars?.length ? `|${stars[0].u.toFixed(3)}` : '')
   const frame = useMemo(() => frameGeometry(view, sill, dims), [view.sky, sill, dimsKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  const glass = useMemo(() => glassGeometry(view, flakes, sill, dims), [view.sky, view.night, flakes, sill, dimsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const glass = useMemo(() => glassGeometry(view, flakes, sill, dims, stars), [view.sky, view.night, flakes, sill, dimsKey, starsKey]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => frame.dispose(), [frame])
   useEffect(() => () => glass.dispose(), [glass])
   const frameMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), [])
@@ -569,9 +603,12 @@ export function CosyExtras({
   still,
   corner,
   snow,
+  stars,
 }: {
   /** the Christmas room's window snow (T-0146) */
   snow?: { sill: boolean; flakes: boolean }
+  /** her star sky (TODO LIST parts 12–13): tonight's season's stars, seen through the window at night */
+  stars?: readonly WindowStar[]
   room: Room
   caseWidth: number
   caseHeight: number
@@ -608,7 +645,7 @@ export function CosyExtras({
     <>
       {room.weatherWindow && (
         <group position={[win.x, win.sill + winDims.h / 2, WALL_Z + 0.012]}>
-          <WeatherWindow view={view} still={still} night={night} snow={snow} dims={winDims} />
+          <WeatherWindow view={view} still={still} night={night} snow={snow} dims={winDims} stars={stars} />
         </group>
       )}
       {room.frames && covers.length > 0 &&
