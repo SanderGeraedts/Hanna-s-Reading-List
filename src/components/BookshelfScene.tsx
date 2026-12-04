@@ -492,10 +492,10 @@ function Scene({
   )
   // the stack's books, and the room the camera leaves above the crown while it shows (D-0106 §6)
   const stackDims = useMemo(() => nudges.stack.map((id) => layout.dims.get(id)).filter((d): d is BookDims => !!d), [nudges.stack, layout.dims])
-  // the rolling ladder (D-0134 §4): on a computer whose case is taller than the screen. Her
-  // Now-reading books then ride on its tray instead of lying on the crown, most recently read on top
-  // she can switch the ladder and its tray off together under 🎨 (Hanna, 2 December)
-  const ladderOn = room.ladder !== false && ladderShows(portrait, layout.rows, fit.minRows)
+  // the rolling ladder (D-0134 §4): whenever her switch is on, phone included (Hanna, 4 December).
+  // Her Now-reading books then ride on its tray instead of lying on the crown, most recently read on
+  // top; she can switch the ladder and its tray off together under 🎨 (Hanna, 2 December)
+  const ladderOn = ladderShows(room.ladder !== false)
   const trayIds = useMemo(() => (ladderOn ? trayOrder(books, nudges.stack) : []), [ladderOn, books, nudges.stack])
   // the same switch takes her reading pile away too: no stack on top of the case (Hanna, 2 December)
   const pileOff = room.ladder === false
