@@ -68,7 +68,7 @@ describe('the sleep shelf bookcase (Hanna, 3 December 2026)', () => {
     expect(inBookcase(done, 'all', sleep)).toBe(false)
     expect(inBookcase(pile, 'sleep', sleep)).toBe(false)
     expect(applyView(shelf, view('sleep')).map((b) => b.id)).toEqual(['waiting', 'done'])
-    expect(applyView(shelf, view('all')).map((b) => b.id)).toEqual(['done', 'pile'])
+    expect(applyView(shelf, view('all')).map((b) => b.id)).toEqual(['pile'])
     expect(applyView(shelf, view('want')).map((b) => b.id)).toEqual(['pile'])
     expect(applyView(shelf, view('someday')).map((b) => b.id)).toEqual([])
   })
