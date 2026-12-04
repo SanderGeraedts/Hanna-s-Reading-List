@@ -175,6 +175,9 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
       {/* this season's constellations */}
       {constellations.map((l, i) => {
         const at = chart[i].at
+        // stars she hasn't earned yet are not drawn (Hanna, 4 December 2026), so a constellation
+        // without a lit star isn't there at all
+        if (!l.nights.length) return null
         const done = l.nights.length === l.c.stars.length
         return (
           <g
@@ -202,17 +205,16 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
               <line key={`${a}-${b}`} x1={at[a].x} y1={at[a].y} x2={at[b].x} y2={at[b].y} stroke="#f3d98a" strokeOpacity={done ? 0.75 : 0.7} strokeWidth={done ? r * 0.32 : r * 0.3} strokeLinecap="round" />
             ))}
             {l.c.stars.map((st, j) => {
-              const on = j < l.nights.length
+              if (j >= l.nights.length) return null
               return (
                 <circle
                   key={st.name}
                   cx={at[j].x}
                   cy={at[j].y}
-                  r={on ? r * starSize(st.mag) * (done ? 1.2 : 1) : r * 0.75}
-                  fill={on ? '#ffe7a3' : '#aab4e2'}
-                  opacity={on ? 1 : empty ? 0.4 : 0.75}
-                  className={on ? 'night-star-lit' : undefined}
-                  style={on ? { animationDelay: `${((i * 3 + j) % 5) * 0.37}s` } : undefined}
+                  r={r * starSize(st.mag) * (done ? 1.2 : 1)}
+                  fill="#ffe7a3"
+                  className="night-star-lit"
+                  style={{ animationDelay: `${((i * 3 + j) % 5) * 0.37}s` }}
                 />
               )
             })}

@@ -48,7 +48,8 @@ export function skyDots(list: readonly LitConstellation[]): Array<{ u: number; v
     1,
     0.06,
   )
-  return list.flatMap((l, i) => l.c.stars.map((st, j) => ({ u: places[i][j].x, v: places[i][j].y, lit: j < l.nights.length, size: starSize(st.mag) })))
+  // only the stars she has earned (Hanna, 4 December 2026): the ones still to come aren't drawn
+  return list.flatMap((l, i) => l.c.stars.map((st, j) => ({ u: places[i][j].x, v: places[i][j].y, lit: j < l.nights.length, size: starSize(st.mag) }))).filter((d) => d.lit)
 }
 
 /** A few bonus things drawn in a sky, where they can't cover a constellation much. */
@@ -83,7 +84,8 @@ export function SkyPicture({
   width = 320,
   height = 200,
   onPick,
-  outline = true,
+  // stars she hasn't earned yet are hidden by default (Hanna, 4 December 2026)
+  outline = false,
   className = '',
   figures = false,
 }: {
