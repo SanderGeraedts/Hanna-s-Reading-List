@@ -3,8 +3,11 @@ import { shopDecorations } from './season'
 
 describe('what the bookshop is dressed for (T-0123)', () => {
   it('Sinterklaas from mid-November to 5 December, Christmas all December', () => {
-    expect(shopDecorations('2026-11-14')).toEqual([])
-    expect(shopDecorations('2026-11-15')).toEqual(['sinterklaas'])
+    // from the intocht: Saturday 14 November 2026, Saturday 18 November 2028
+    expect(shopDecorations('2026-11-13')).toEqual([])
+    expect(shopDecorations('2026-11-14')).toEqual(['sinterklaas'])
+    expect(shopDecorations('2028-11-17')).toEqual([])
+    expect(shopDecorations('2028-11-18')).toEqual(['sinterklaas'])
     expect(shopDecorations('2026-12-03')).toEqual(['sinterklaas', 'christmas'])
     expect(shopDecorations('2026-12-06')).toEqual(['christmas'])
     expect(shopDecorations('2026-12-31')).toEqual(['christmas'])
