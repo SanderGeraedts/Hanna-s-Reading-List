@@ -1,11 +1,14 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { writeTabs } from '#/lib/pageTabs'
+import { NIGHT_TAB_KEY, writeTabs } from '#/lib/pageTabs'
 
 const requestBookshop = vi.fn()
 vi.mock('./bookshop/BookshopCard', () => ({ requestBookshop: () => requestBookshop() }))
 
 const { BottomBar, PageTabs, openBookshop } = await import('./PageTabs')
+
+// these tests start after the one-time Night swap (pageTabs.test.ts covers the swap itself)
+beforeEach(() => localStorage.setItem(NIGHT_TAB_KEY, '1'))
 
 afterEach(() => {
   cleanup()

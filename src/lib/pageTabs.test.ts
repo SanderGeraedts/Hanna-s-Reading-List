@@ -123,10 +123,18 @@ describe('🌙 Night joins her tabs once (4 Dec 2026)', () => {
     expect(readTabs()).toEqual(['shelf', 'dashboard', 'darts'])
   })
 
-  it('never pushes one of her five tabs out: then it waits under More', async () => {
+  it('with five tabs it takes Challenges’ place, at the end; Challenges goes under More', async () => {
     const { addNightOnce } = await import('./pageTabs')
     addNightOnce()
-    expect(readTabs()).toEqual(DEFAULT_TABS)
+    expect(readTabs()).toEqual(['shelf', 'dashboard', 'calendar', 'darts', 'night'])
+    expect(underMore(readTabs())).toContain('challenges')
+  })
+
+  it('without Challenges among her five it waits under More', async () => {
+    const { addNightOnce } = await import('./pageTabs')
+    writeTabs(['shelf', 'dashboard', 'calendar', 'darts', 'garden'])
+    addNightOnce()
+    expect(readTabs()).toEqual(['shelf', 'dashboard', 'calendar', 'darts', 'garden'])
     expect(underMore(readTabs())).toContain('night')
   })
 })
