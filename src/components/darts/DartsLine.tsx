@@ -40,7 +40,12 @@ export function DartsLine({ state, onOpen, books }: { state: DartsState; onOpen?
     text = `🎯 Darts: walk on! · ${extra.at(-1)}`
     name = `Darts: walk on! ${extra.at(-1)}. Open Darts`
   } else {
-    const her = playing.herLeft <= 0 && !playing.winner ? 'Check out!' : `${Math.max(0, playing.herLeft)} left`
+    const her =
+      playing.herLeft <= 0 && !playing.winner
+        ? state.next
+          ? `Check out at p. ${state.next.page} of ${state.next.title}!`
+          : 'Check out!'
+        : `${Math.max(0, playing.herLeft)} left`
     const theirs = Math.max(0, playing.wormLeft)
     text = `🎯 ${her} · `
     name = `Darts: ${her}, ${worm} ${theirs}${extra.length ? `, ${extra.join(', ')}` : ''}. Open Darts`

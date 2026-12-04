@@ -62,7 +62,7 @@ describe('caller and banter', () => {
 
   it('asks for a finished book at or below 0', () => {
     const g = play501({ '2026-11-29': { pages: 600, books: { a: 600 } } }, [], { from: '2026-11-29', today: '2026-11-29' })
-    expect(callerLine(g, 'Queen', 'Worm', '2026-11-29')).toBe('Queen, you require a finished book.')
+    expect(callerLine(g, 'Queen', 'Worm', '2026-11-29')).toBe('Queen, you require a finished book or a quarter mark.')
   })
 
   it('banter is the same all day and never says she did not read', () => {

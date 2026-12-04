@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
-import { dartsFinishes, dartsPagesByDay } from '#/lib/darts/pages'
+import { dartsFinishes, dartsPagesByDay, nextQuarter } from '#/lib/darts/pages'
 import type { DartsFinish, DartsPages } from '#/lib/darts/pages'
 import { play501 } from '#/lib/darts/game'
 import type { Game } from '#/lib/darts/game'
@@ -30,6 +30,8 @@ export interface DartsState {
   today: string
   /** her dog (read only): her partner in the World Cup (`worldCup.ts`); left out before she meets it */
   dog?: Dog
+  /** her next quarter mark to check out with (Hanna, 4 December 2026), while she is on a finish */
+  next?: ReturnType<typeof nextQuarter>
 }
 
 const online = () => typeof navigator === 'undefined' || navigator.onLine !== false
@@ -78,5 +80,7 @@ export function useDartsFrom(
     saveExtras(x)
     return true
   }
-  return { darts, save, notSent, byDay, finishes, game, today, dog: extras.dog }
+  const onFinish = !!game && game.current.start <= today && game.current.herLeft <= 0 && !game.current.winner
+  const next = useMemo(() => (onFinish ? nextQuarter(books) : null), [onFinish, books])
+  return { darts, save, notSent, byDay, finishes, game, today, dog: extras.dog, next }
 }

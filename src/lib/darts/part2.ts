@@ -38,7 +38,7 @@ export function dartsRecord(game: Game | null): DartsRecord {
 
 /** Her won legs as the pack needs them: the day and the checkout book's pages. */
 export const dartsCheckouts = (game: Game | null) =>
-  (game?.legs ?? []).filter((l) => l.winner === 'her' && l.end && l.checkout).map((l) => ({ day: l.end!, pages: l.checkout!.pages }))
+  (game?.legs ?? []).filter((l) => l.winner === 'her' && l.end && l.checkout).map((l) => ({ day: l.end!, pages: l.checkout!.quarter ? 0 : l.checkout!.pages }))
 
 /** What Arrange by darts needs to know about each book. */
 export function shelfInfo(game: Game | null, byDay: DartsPages, books: readonly Book[], from: string | undefined): DartsShelfInfo {

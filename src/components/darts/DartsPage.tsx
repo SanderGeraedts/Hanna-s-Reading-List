@@ -72,6 +72,7 @@ export function DartsPage({ books, accountId, onShowBook, today }: Props) {
               worm={worm}
               caller={callerLine(game, nick, worm, state.today)}
               banter={banterLine(game, byDay, nick, state.today)}
+              next={state.next}
             />
             <ThisMatch match={game.matches.at(-1)!} nick={nick} worm={worm} books={byId} today={state.today} onShowBook={onShowBook} />
             <LuckyDart book={lucky} onShowBook={onShowBook} />
