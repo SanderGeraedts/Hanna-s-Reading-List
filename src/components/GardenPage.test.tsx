@@ -500,13 +500,12 @@ describe('the stepping-stone path (T-0135)', () => {
 describe('counting sheep (TODO LIST part 11)', () => {
   const sleepy = (days: string[]) => book({ status: 'reading', sleepRead: true, readingLog: Object.fromEntries(days.map((d) => [d, 0.1])) })
 
-  it('puts a sheep on the hill per sleep-read night, with a counter and the rare ones in an album', () => {
+  it('puts a sheep on the hill per sleep-read night; the counter, the album and the sky card are on the Night page now (4 Dec 2026)', () => {
     const { container } = tab([finished('2026-05-01'), sleepy(['2026-09-01', '2026-09-02', '2026-09-03'])])
     expect(container.querySelector('.garden-sheep-hill svg')).toBeTruthy()
-    expect(screen.getByText('3 sheep in the 2026 flock: one for every night with a sleep read.')).toBeTruthy()
-    const album = screen.getByRole('list', { name: 'Rare sheep' })
-    expect(within(album).getAllByRole('listitem')).toHaveLength(4)
-    expect(within(album).getByText('Sheep in pyjamas')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: '🐑 Counting sheep' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Rare sheep' })).toBeNull()
+    expect(container.querySelector('.night-sky-card')).toBeNull()
   })
 
   it('makes the newest sheep jump the fence the next day, once on this device', () => {

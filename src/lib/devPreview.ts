@@ -7,6 +7,8 @@ import { addDaysIso } from './darts/ical'
 import { HER, WORLD_CUP, decodeWindows, encodeWindows } from './darts/tournaments'
 import type { WorldsFinal } from './darts/worldsFinal'
 import { WORLDS_SEEN_KEYS } from './darts/worldsFinal'
+import type { Constellation } from './stars/constellations'
+import type { LitConstellation } from './stars/starSky'
 
 /**
  * Dev-only previews for local testing (T-0153), like `?demo=1`: `?preview=darts-night` shows the
@@ -170,4 +172,23 @@ export const PREVIEW_HOLIDAY_BACKUP_KEY = 'hrl-dev-preview:holiday-backup'
 export function previewHoliday(h: Holiday | undefined, today: string): Holiday {
   const at = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
   return { ...(h?.w && { w: h.w }), f: at(-2), t: at(7), ...(h?.p && { p: h.p }) }
+}
+
+/**
+ * `?preview=fullsky` and `?preview=fullsky-all` (Night page, 4 Dec 2026), for checking the
+ * constellation figures and lines on the dev server: the Night scene's sky with every
+ * constellation of this season finished, or every constellation of all four seasons at once,
+ * each at its real place on one big sky. Read from the address only (nothing is kept or saved)
+ * and only behind `import.meta.env.DEV`.
+ */
+export type NightSkyPreview = 'season' | 'all'
+
+export function nightSkyPreviewOf(search: string): NightSkyPreview | null {
+  const q = new URLSearchParams(search).get('preview')
+  return q === 'fullsky' ? 'season' : q === 'fullsky-all' ? 'all' : null
+}
+
+/** Every star of these constellations lit on `day`: all lines and every figure drawn. */
+export function fullSky(list: readonly Constellation[], day: string): LitConstellation[] {
+  return list.map((c) => ({ c, nights: c.stars.map(() => day), doneOn: day, year: Number(day.slice(0, 4)) }))
 }

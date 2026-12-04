@@ -11,6 +11,8 @@ vi.mock('#/lib/music/instruments', async (orig) => ({
 }))
 
 const { OrchestraPage } = await import('./OrchestraPage')
+const { NightStage } = await import('./NightStage')
+const { nightStage } = await import('#/lib/music/nightStage')
 
 /** The 🎻 Orchestra tab (Hanna, 2 Dec 2026): stage, practice, concerts, who's in it, ▶ Play. */
 
@@ -118,7 +120,7 @@ describe('the Orchestra tab', () => {
   })
 })
 
-describe('the night stage (TODO LIST parts 16 and 17)', () => {
+describe('the night stage (TODO LIST parts 16 and 17): on the 🌙 Night page now (4 Dec 2026)', () => {
   const nights = (count: number): Book => ({
     id: 'sleepy',
     title: 'Sleepy',
@@ -129,25 +131,32 @@ describe('the night stage (TODO LIST parts 16 and 17)', () => {
     sleepRead: true,
     readingLog: Object.fromEntries(Array.from({ length: count }, (_, i) => [new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), 0.1])),
   })
-  const showNight = (count: number, hour: number) =>
+  const showOrchestra = (count: number, onOpenNight = vi.fn()) =>
     render(
       <PracticeContext.Provider value={practice([])}>
-        <OrchestraPage books={[...books, nights(count)]} today={TODAY} hour={hour} soundVolume={0.3} />
+        <OrchestraPage books={[...books, nights(count)]} today={TODAY} onOpenNight={onOpenNight} />
       </PracticeContext.Provider>,
     )
+  const showNight = (count: number, hour: number) => render(<NightStage stage={nightStage([nights(count)], 2026, TODAY)} volume={0.3} hour={hour} />)
 
-  it('is not there without a sleep-read night', () => {
+  it('leaves a "🌙 Night stage →" link on the Orchestra page, and no night stage of its own', () => {
     show()
-    expect(document.querySelector('.night-stage')).toBeNull()
+    expect(screen.queryByRole('button', { name: '🌙 Night stage →' })).toBeNull()
+    cleanup()
+    const onOpenNight = vi.fn()
+    const { container } = showOrchestra(65, onOpenNight)
+    expect(container.querySelector('.night-stage')).toBeNull()
+    // the orchestra is still the same two musicians
+    expect(screen.getByText('You and 2 musicians')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '🌙 Night stage →' }))
+    expect(onOpenNight).toHaveBeenCalled()
   })
 
-  it('stands beside the stage with one instrument per 30 nights, apart from the orchestra, glowing after 22:00', () => {
+  it('has one instrument per 30 nights, glowing after 22:00', () => {
     const { container } = showNight(65, 23)
     expect(container.querySelectorAll('.night-stage [data-night-instrument]')).toHaveLength(2)
     expect(container.querySelector('.night-stage-scene.late')).not.toBeNull()
     expect(screen.getByText(/2 night instruments from 65 sleep-read nights in 2026/)).toBeTruthy()
-    // the orchestra is still the same two musicians
-    expect(screen.getByText('You and 2 musicians')).toBeTruthy()
     cleanup()
     const day = showNight(65, 14)
     expect(day.container.querySelector('.night-stage-scene.late')).toBeNull()

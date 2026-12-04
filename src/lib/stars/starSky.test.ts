@@ -257,3 +257,15 @@ describe('what she sees', () => {
     expect(yearSkies(sky, 2025).map(litStars)).toEqual([0, 0, 0, 0])
   })
 })
+
+describe('the lines grow star by star (Night page, 4 Dec 2026)', () => {
+  it('draws a line only once both its stars are lit, and every line when finished', async () => {
+    const { litLines } = await import('./starSky')
+    const c = constellationsOf('winter').find((x) => x.lines.length >= 2)!
+    expect(litLines({ c, nights: [] })).toEqual([])
+    expect(litLines({ c, nights: ['2026-12-01'] })).toEqual([])
+    const some = litLines({ c, nights: c.stars.slice(0, 2).map(() => '2026-12-01') })
+    for (const [a, b] of some) expect(Math.max(a, b)).toBeLessThan(2)
+    expect(litLines({ c, nights: c.stars.map(() => '2026-12-01') })).toEqual(c.lines)
+  })
+})

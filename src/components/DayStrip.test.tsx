@@ -45,3 +45,17 @@ describe('the day strip', () => {
     expect(onOpen).toHaveBeenCalledWith('alphabet')
   })
 })
+
+describe("the goodnight line's 'Night →' (4 Dec 2026)", () => {
+  it('opens the Night page after 22:00, and is not there earlier in the evening', () => {
+    const onOpenNight = vi.fn()
+    vi.useFakeTimers({ now: new Date(2026, 11, 2, 22, 30), toFake: ['Date'] })
+    render(<DayStrip part="evening" books={[]} onOpenNight={onOpenNight} />)
+    screen.getByRole('button', { name: 'Night →' }).click()
+    expect(onOpenNight).toHaveBeenCalled()
+    cleanup()
+    vi.useFakeTimers({ now: new Date(2026, 11, 2, 20, 0), toFake: ['Date'] })
+    render(<DayStrip part="evening" books={[]} onOpenNight={onOpenNight} />)
+    expect(screen.queryByRole('button', { name: 'Night →' })).toBeNull()
+  })
+})

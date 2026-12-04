@@ -35,7 +35,7 @@ describe('her tabs (Hanna, 3 Dec 2026)', () => {
   })
 
   it('More holds the rest in the usual order, the Bookshop before the Orchestra', () => {
-    expect(underMore(DEFAULT_TABS)).toEqual(['series', 'stats', 'creatures', 'garden', 'bookshop', 'orchestra'])
+    expect(underMore(DEFAULT_TABS)).toEqual(['series', 'stats', 'creatures', 'garden', 'night', 'bookshop', 'orchestra'])
   })
 
   it('adds up to five, always keeps one, and moves within the row', () => {
@@ -109,5 +109,24 @@ describe('swiping on a phone', () => {
     document.body.innerHTML = `<div style="touch-action: none"><span id="star">★</span></div><div draggable="true"><span id="handle">≡</span></div>`
     expect(swipeMayStart(document.getElementById('star'), 200, 400)).toBe(false)
     expect(swipeMayStart(document.getElementById('handle'), 200, 400)).toBe(false)
+  })
+})
+
+describe('🌙 Night joins her tabs once (4 Dec 2026)', () => {
+  it('is added at the end once when there is room, and not again after she moves it away', async () => {
+    const { addNightOnce } = await import('./pageTabs')
+    writeTabs(['shelf', 'dashboard', 'darts'])
+    addNightOnce()
+    expect(readTabs()).toEqual(['shelf', 'dashboard', 'darts', 'night'])
+    writeTabs(['shelf', 'dashboard', 'darts'])
+    addNightOnce()
+    expect(readTabs()).toEqual(['shelf', 'dashboard', 'darts'])
+  })
+
+  it('never pushes one of her five tabs out: then it waits under More', async () => {
+    const { addNightOnce } = await import('./pageTabs')
+    addNightOnce()
+    expect(readTabs()).toEqual(DEFAULT_TABS)
+    expect(underMore(readTabs())).toContain('night')
   })
 })

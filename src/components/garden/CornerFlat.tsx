@@ -263,7 +263,7 @@ function CreatureFlat({ visitor: { place, palette, stage } }: { visitor: FlatVis
  * paws up) or sitting up (by today's stone, saying hello to a visitor, watching a butterfly). Still,
  * like everything in the flat garden; facing the way her spot says.
  */
-function DogFlat({
+export function DogFlat({
   colours: [coat, feather, nose],
   spot,
   sitting,

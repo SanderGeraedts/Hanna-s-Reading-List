@@ -78,6 +78,7 @@ const CalendarPage = lazy(() => import('#/components/CalendarPage').then((m) => 
 const CreaturesPage = lazy(() => import('#/components/CreaturesPage').then((m) => ({ default: m.CreaturesPage })))
 const GardenPage = lazy(() => import('#/components/GardenPage').then((m) => ({ default: m.GardenPage })))
 const DartsPage = lazy(() => import('#/components/darts/DartsPage').then((m) => ({ default: m.DartsPage })))
+const NightPage = lazy(() => import('#/components/night/NightPage').then((m) => ({ default: m.NightPage })))
 const OrchestraPage = lazy(() => import('#/components/music/OrchestraPage').then((m) => ({ default: m.OrchestraPage })))
 import { CreaturesProvider, useCreaturesValue } from '#/components/creatures/CreaturesContext'
 import { useFactMark } from '#/components/useFactMark'
@@ -145,7 +146,7 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'darts' | 'orchestra'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'night' | 'darts' | 'orchestra'
     focus?: ChallengeSection
     month?: string
     day?: string
@@ -161,6 +162,7 @@ export const Route = createFileRoute('/')({
       search.view === 'calendar' ||
       search.view === 'creatures' ||
       search.view === 'garden' ||
+      search.view === 'night' ||
       search.view === 'darts' ||
       search.view === 'orchestra'
         ? search.view
@@ -788,6 +790,12 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     setShelfView({ ...START_VIEW, bookcase: 'wish' })
     navigate({ search: {} })
   }, [navigate, select])
+  /** "🌙 Sleep bookcase ›" on the Night page (4 Dec 2026): the shelf, on the Sleep bookcase */
+  const openSleepCase = useCallback(() => {
+    select(null)
+    setShelfView({ ...START_VIEW, bookcase: 'sleep' })
+    navigate({ search: {} })
+  }, [navigate, select])
   const openChallenges = useCallback(
     (focus: ChallengeSection) => {
       select(null)
@@ -1259,6 +1267,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             onOpenGarden={openGarden}
             onOpenDarts={openDarts}
             onOpenOrchestra={() => showView('orchestra')}
+            onOpenNight={() => showView('night')}
             onOpenStats={openStats}
             onOpenMap={openMap}
             factMark={factMark}
@@ -1323,6 +1332,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             </PageWhileLoading>
           </ClientOnly>
         )}
+        {/* her nights: the sky, the sheep, the night stage and tonight's sleep read (Hanna, 4 Dec 2026) */}
+        {view === 'night' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <NightPage books={books} soundVolume={room.soundVolume} onShowBook={showBook} onOpenSleepCase={openSleepCase} />
+            </PageWhileLoading>
+          </ClientOnly>
+        )}
         {view === 'darts' && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
@@ -1334,7 +1351,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         {view === 'orchestra' && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
-              <OrchestraPage books={books} soundVolume={room.soundVolume} />
+              <OrchestraPage books={books} onOpenNight={() => showView('night')} />
             </PageWhileLoading>
           </ClientOnly>
         )}

@@ -47,6 +47,7 @@ export function DayStrip({
   onOpenChallenges,
   dogName,
   dartsDays,
+  onOpenNight,
 }: {
   part: DayPart
   books: Book[]
@@ -57,6 +58,8 @@ export function DayStrip({
   dogName?: string
   /** her darts days: the darts night nudge in the morning, "Tomorrow: darts night" in the goodnight lines */
   dartsDays?: ReadonlySet<string>
+  /** after 22:00 the goodnight line gets a 'Night →' link to the 🌙 Night page (Hanna, 4 Dec 2026) */
+  onOpenNight?: () => void
 }) {
   const night = useNight() && part === 'evening'
   const today = localDay()
@@ -81,7 +84,17 @@ export function DayStrip({
   return (
     <section className={`day-strip ${part}`} aria-label={part === 'morning' ? 'This morning' : 'This evening'}>
       <div className="day-strip-text">
-        <p className="day-strip-hello">{part === 'morning' ? 'Good morning ☀️' : night ? 'Goodnight 🌙' : 'Good evening 🌙'}</p>
+        <p className="day-strip-hello">
+          {part === 'morning' ? 'Good morning ☀️' : night ? 'Goodnight 🌙' : 'Good evening 🌙'}
+          {night && onOpenNight && (
+            <>
+              {' '}
+              <button type="button" className="link-btn day-strip-night" onClick={onOpenNight}>
+                Night →
+              </button>
+            </>
+          )}
+        </p>
         {lines.map((l) => (
           <p key={l} className="small-text">
             {l}
