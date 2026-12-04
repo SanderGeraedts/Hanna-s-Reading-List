@@ -115,18 +115,35 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
   const flockFrom = fenceX + (phone ? 26 : 40)
   const flockTo = stageX - stageW / 2 - (phone ? 6 : 16)
   const sheepScale = phone ? 1.15 : 1.5
+  // the flock fills the hill (Hanna, 4 December 2026): loose rows from the hilltop down, the back
+  // ones a little smaller; rows beside the night stage stay between the fence and the stage, rows
+  // below it use the hill's whole width. A one-row flock grazes as before.
   const flockSpots = useMemo(() => {
     const n = sheep.length
-    const rows = n > (phone ? 5 : 8) ? 2 : 1
-    const perRow = Math.ceil(n / rows)
-    return sheep.map((_, i) => {
-      const row = i % rows
-      const col = Math.floor(i / rows)
-      const x = flockFrom + ((col + 0.5 + (row ? 0.4 : 0)) / Math.max(1, perRow)) * (flockTo - flockFrom)
-      const y = ground(x) + (row ? 14 : 34) + ((i * 7) % 5)
-      return { x, y, scale: sheepScale * (row ? 0.86 : 1), flip: i % 3 === 1 }
-    })
-  }, [sheep, phone, flockFrom, flockTo, sheepScale]) // eslint-disable-line react-hooks/exhaustive-deps
+    const lowest = H - (phone ? 46 : 12)
+    const rowGap = phone ? 17 : 19
+    const spots: Array<{ x: number; y: number; scale: number; flip: boolean }> = []
+    let row = 0
+    while (spots.length < n) {
+      const dy = 14 + row * rowGap
+      const scale = sheepScale * Math.min(1.08, 0.82 + row * 0.07)
+      const probe = ground(flockFrom) + dy
+      if (probe > lowest && spots.length) break
+      // below the night stage's platform the rows may use the hill's whole width
+      const wide = probe > ground(stageX) + (phone ? 52 : 46) + (phone ? 40 : 34)
+      const from = wide ? W * 0.07 + (row % 2) * 8 : flockFrom
+      const to = wide ? W * 0.95 : flockTo
+      const per = Math.max(1, Math.floor((to - from) / (phone ? 25 : 30) / (scale / sheepScale)))
+      const take = Math.min(per, n - spots.length)
+      for (let c = 0; c < take; c++) {
+        const i = spots.length
+        const x = from + ((c + 0.5 + (row % 2) * 0.35) / per) * (to - from)
+        spots.push({ x: Math.min(to, x), y: ground(x) + dy + ((i * 7) % 4), scale, flip: i % 3 === 1 })
+      }
+      row++
+    }
+    return spots
+  }, [sheep, phone, flockFrom, flockTo, sheepScale, H, W, stageX]) // eslint-disable-line react-hooks/exhaustive-deps
   const fenceY = ground(fenceX) + 30
   const stageY = ground(stageX) + (phone ? 52 : 46)
   const step = sheep.length ? (lullabySeconds * 0.7) / sheep.length : 0
@@ -300,21 +317,23 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
           </g>
         )
       })}
-      {/* "+N": a small gold pill just above the flock's right end, clear of every sheep */}
+      {/* "+N" (Hanna, 4 December 2026): a tiny wooden sign hung on the fence's rails, with the
+          number carved in cream */}
       {more > 0 &&
         (() => {
-          const fs = phone ? 11 : 14
+          const fs = phone ? 7 : 8.5
           const text = `+${more}`
-          const w = fs * 0.62 * text.length + fs
-          const h = fs * 1.5
-          const right = flockSpots.length ? Math.max(...flockSpots.map((p) => p.x + 10 * p.scale)) : flockTo
-          const top = flockSpots.length ? Math.min(...flockSpots.map((p) => p.y - 15 * p.scale)) : ground(flockTo)
-          const x = Math.min(right, stageX - stageW / 2 - 4) - w
-          const y = top - h - 4
+          const w = fs * 0.6 * text.length + fs * 0.9
+          const h = fs * 1.45
+          // over the two rails (at -18 and -10 under the fence's top), a little tilted
+          const x = fenceX - w / 2
+          const y = fenceY - 14 - h / 2
           return (
-            <g className="night-sheep-more">
-              <rect x={x} y={y} width={w} height={h} rx={h / 2} fill="#f3d98a" />
-              <text x={x + w / 2} y={y + h * 0.72} fontSize={fs} textAnchor="middle" fill="#1a1f46" fontWeight={700}>
+            <g className="night-sheep-more" aria-hidden="true" transform={`rotate(-4 ${fenceX} ${fenceY - 14})`}>
+              <rect x={fenceX - w * 0.3} y={y - fs * 0.5} width={fs * 0.12} height={fs * 0.55} fill="#3b2a1a" />
+              <rect x={fenceX + w * 0.3 - fs * 0.12} y={y - fs * 0.5} width={fs * 0.12} height={fs * 0.55} fill="#3b2a1a" />
+              <rect x={x} y={y} width={w} height={h} rx={fs * 0.18} fill="#8a6440" stroke="#5e4128" strokeWidth={fs * 0.12} />
+              <text x={x + w / 2} y={y + h * 0.7} fontSize={fs} textAnchor="middle" fill="#f6ead0" fontWeight={700}>
                 {text}
               </text>
             </g>

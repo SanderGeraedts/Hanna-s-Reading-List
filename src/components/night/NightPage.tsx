@@ -157,7 +157,8 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
     }
   }, [firstToday, today])
   const jumping = !!newest && (firstToday || jumpKey > 0)
-  const max = phone ? 9 : 16
+  // the flock fills the hill (Hanna, 4 December 2026)
+  const max = phone ? 35 : 50
   const { shown, more } = newestSheep(flock, max)
   const grazing = jumping ? shown.filter((s) => s !== newest && s.day !== newest!.day) : shown
 
