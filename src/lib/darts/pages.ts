@@ -55,6 +55,9 @@ export const QUARTER_NAME: Record<Quarter, string> = { 25: 'quarter mark', 50: '
  */
 export const QUARTER_FROM = '2026-12-04'
 
+/** only books this long or longer (darts pages, a minute for a listen-only book) get quarter marks: longer than a leg (Hanna, 4 December 2026) */
+export const QUARTER_MIN = 500
+
 /**
  * From this day (Hanna, 3 December 2026, (22)) finishing a sleep read can check out a leg too;
  * sleep reads finished before it never did, so no leg already played changes.
@@ -163,7 +166,7 @@ export function dartsQuarters(books: readonly Book[]): DartsFinish[] {
   for (const b of books) {
     if (b.wish || sleep.has(b.id)) continue
     const length = Math.round(bookPages(b))
-    if (!length) continue
+    if (length < QUARTER_MIN) continue
     for (const r of readProgress(b)) {
       if (r.day < QUARTER_FROM || r.finished) continue
       const passed = QUARTERS.filter((q) => r.before < q / 100 && r.after >= q / 100).at(-1)
@@ -183,7 +186,7 @@ export function nextQuarter(books: readonly Book[]): { bookId: string; title: st
   for (const b of books) {
     if (b.wish || b.status !== 'reading' || sleep.has(b.id)) continue
     const length = bookPages(b)
-    if (!length) continue
+    if (Math.round(length) < QUARTER_MIN) continue
     const at = Math.min(1, Math.max(0, b.progress ?? 0))
     const q = QUARTERS.find((x) => x / 100 > at)
     if (!q) continue

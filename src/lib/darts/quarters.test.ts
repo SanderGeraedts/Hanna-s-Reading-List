@@ -41,6 +41,12 @@ describe('quarter marks', () => {
     expect(dartsFinishes(books).filter((f) => f.quarter)).toEqual([])
   })
 
+  it('leaves out books under 500 pages', () => {
+    expect(dartsQuarters([book('s', { pages: 499, readingLog: { [d(0)]: 0.6 } })])).toEqual([])
+    expect(dartsQuarters([book('l', { pages: 500, readingLog: { [d(0)]: 0.6 } })]).map((f) => f.quarter)).toEqual([50])
+    expect(nextQuarter([book('s', { pages: 300, progress: 0.1 })])).toBeNull()
+  })
+
   it('starts again after a finish (a reread)', () => {
     const b = book('r', { readingLog: { [d(0)]: 0.9, [d(1)]: 0.1, [d(2)]: 0.3 }, finished: [d(1)], progress: 0.3 })
     expect(dartsQuarters([b]).map((f) => [f.day, f.quarter])).toEqual([
@@ -58,8 +64,8 @@ describe('quarter marks', () => {
   })
 
   it('names the nearest next mark of the books she reads', () => {
-    const books = [book('a', { progress: 0.6 }), book('b', { pages: 200, progress: 0.2 }), book('z', { status: 'want' })]
-    expect(nextQuarter(books)).toMatchObject({ bookId: 'b', quarter: 25, page: 50, away: 10 })
+    const books = [book('a', { progress: 0.6 }), book('b', { pages: 600, progress: 0.2 }), book('z', { status: 'want' })]
+    expect(nextQuarter(books)).toMatchObject({ bookId: 'b', quarter: 25, page: 150, away: 30 })
     expect(nextQuarter([book('x', { progress: 0.8 })])).toBeNull()
   })
 })
