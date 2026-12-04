@@ -326,8 +326,29 @@ const SKETCHES: Readonly<Record<string, string>> = {
   ),
 }
 
-/** A constellation's stars in its own 0–100 box, the space its figure is drawn in. */
-export const ownStars = (c: Constellation): Point[] => layoutSky([c], FIGURE_BOX, FIGURE_BOX, 0)[0]
+/**
+ * A few constellations are turned in the storybook chart so their figure stands the right way up
+ * (Hanna, 4 Dec 2026): the twins standing, Andromeda upright, the eagle with its wings spread,
+ * the ram lying level. Degrees, clockwise on screen.
+ */
+export const TURN: Readonly<Record<string, number>> = { gemini: 62, andromeda: 245, aquila: -90, aries: -23, 'canis-major': 40 }
+
+/** A constellation's stars in its own 0–100 box (turned first when it is in `TURN`), the space its figure is drawn in. */
+export function ownStars(c: Constellation): Point[] {
+  const flat = layoutSky([c], FIGURE_BOX, FIGURE_BOX, 0)[0]
+  const deg = TURN[c.id]
+  if (!deg || !flat.length) return flat
+  const a = (deg * Math.PI) / 180
+  const turned = flat.map((p) => ({ x: p.x * Math.cos(a) - p.y * Math.sin(a), y: p.x * Math.sin(a) + p.y * Math.cos(a) }))
+  const xs = turned.map((p) => p.x)
+  const ys = turned.map((p) => p.y)
+  const w = Math.max(...xs) - Math.min(...xs) || 1e-6
+  const h = Math.max(...ys) - Math.min(...ys) || 1e-6
+  const k = FIGURE_BOX / Math.max(w, h)
+  const ox = (FIGURE_BOX - w * k) / 2 - Math.min(...xs) * k
+  const oy = (FIGURE_BOX - h * k) / 2 - Math.min(...ys) * k
+  return turned.map((p) => ({ x: ox + p.x * k, y: oy + p.y * k }))
+}
 
 /** Every x, y pair a figure's path goes through or bends towards. */
 export function figurePoints(d: string): P[] {
