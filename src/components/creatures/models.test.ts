@@ -78,9 +78,9 @@ describe.each(ids)('%s', (id) => {
     expect(exported?.build).toBe(mod[`build${pascal(id)}`])
   })
 
-  it('imports only three and ../model, and writes no colour or material of its own', () => {
+  it('imports only three, ../model and ../felt (the shared felt-toy pieces), and writes no colour or material of its own', () => {
     const imports = [...code.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1])
-    for (const from of imports) expect(['three', '../model'], `import from ${from}`).toContain(from)
+    for (const from of imports) expect(['three', '../model', '../felt'], `import from ${from}`).toContain(from)
     expect(code, 'colour literal').not.toMatch(/#[0-9a-fA-F]{3,8}\b|0x[0-9a-fA-F]{6}\b|\brgba?\(|\bhsla?\(/)
     expect(code, 'own colour').not.toMatch(/THREE\.Color\b|\.setHex\(|\.setRGB\(|\.setHSL\(|\.setStyle\(/)
     expect(code, 'own material').not.toMatch(/new\s+THREE\.\w*Material\b/)

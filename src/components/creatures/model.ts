@@ -186,13 +186,25 @@ function slotKind(slot: Slot, satin: boolean): MaterialKind {
   return satin ? 'satin' : 'matte'
 }
 
-let shared: Record<MaterialKind, THREE.MeshStandardMaterial> | null = null
+let shared: Record<MaterialKind | 'felt', THREE.MeshStandardMaterial> | null = null
 
-/** The four materials every creature shares (never dispose them). */
-export function sharedCreatureMaterials(): Record<MaterialKind, THREE.MeshStandardMaterial> {
+/**
+ * The materials every creature shares (never dispose them): the four kinds, and `felt`, the
+ * plush-toy matte the felt-style creatures wear in place of `matte` (Hanna, 4 December 2026;
+ * see `./felt.ts`): fully rough, with a soft pale sheen at the edges like brushed felt.
+ */
+export function sharedCreatureMaterials(): Record<MaterialKind | 'felt', THREE.MeshStandardMaterial> {
   if (!shared) {
     shared = {
       matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }),
+      felt: new THREE.MeshPhysicalMaterial({
+        vertexColors: true,
+        roughness: 1,
+        metalness: 0,
+        sheen: 1,
+        sheenRoughness: 0.55,
+        sheenColor: new THREE.Color('#fff0dc'),
+      }),
       gloss: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0 }),
       satin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 }),
       blush: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, transparent: true, opacity: 0.55 }),
@@ -299,6 +311,7 @@ function ownerPart(o: THREE.Object3D, root: THREE.Object3D): THREE.Object3D {
  */
 export function finishCreature(root: THREE.Group, quality: CreatureQuality): THREE.Group {
   const kinds = sharedCreatureMaterials()
+  const felt = root.userData.felt === true
   root.updateMatrixWorld(true)
 
   const meshes: THREE.Mesh[] = []
@@ -360,7 +373,8 @@ export function finishCreature(root: THREE.Group, quality: CreatureQuality): THR
       const merged = mergeGeometries(geometries, false)
       for (const g of geometries) g.dispose()
       if (!merged) throw new Error(`Could not merge ${owner.name}/${kind} of ${root.name}`)
-      const out = new THREE.Mesh(merged, kinds[kind])
+      // a felt creature's matte parts wear the felt (the mesh keeps its `matte` name)
+      const out = new THREE.Mesh(merged, kind === 'matte' && felt ? kinds.felt : kinds[kind])
       out.name = `mesh:${owner === root ? 'root' : owner.name.slice(5)}:${kind}`
       const shadow = kind !== 'blush' && owner.name !== 'part:eyes'
       out.castShadow = shadow

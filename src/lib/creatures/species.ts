@@ -123,7 +123,7 @@ export const SPECIES: readonly Species[] = [
       sources: ['https://canids.org/species/view/PREKLP237241', 'https://eunis.eea.europa.eu/species/11350'],
     },
     shiny: true,
-    palette: pal('#df7a35', '#f7efe4', '#3a2a24', '#3a2a24', '#2b2a2f'),
+    palette: pal('#d9733a', '#f2e6d0', '#5a4033', '#5a4033', '#2e2522'),
     shinyPalette: pal('#c9ccd6', '#fbfaf7', '#5a5f6e', '#5a5f6e', '#2b2a2f'),
   },
   {
@@ -140,8 +140,8 @@ export const SPECIES: readonly Species[] = [
       ],
     },
     shiny: true,
-    palette: pal('#a87a52', '#c49a70', '#6e4d33', '#6e4d33', '#4a3628'),
-    shinyPalette: pal('#d9a95e', '#efd3a0', '#a8763a', '#a8763a', '#4a3628'),
+    palette: pal('#a9774c', '#dcbf98', '#7a5538', '#7a5538', '#3e2b20'),
+    shinyPalette: pal('#d9a95e', '#f4e2bf', '#a8763a', '#a8763a', '#3e2b20'),
   },
   {
     id: 'red-squirrel',
