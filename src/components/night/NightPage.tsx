@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { addDays } from '#/lib/creatures/days'
-import { SHEEP_HOW, SHEEP_NAME, sheepName, shortDay, shownSheep, yearFlock } from '#/lib/garden/sheep'
+import { SHEEP_HOW, SHEEP_NAME, fullDay, newestSheep, sheepName, yearFlock } from '#/lib/garden/sheep'
 import type { Sheep, SheepKind } from '#/lib/garden/sheep'
 import { LULLABY_BEAT, lullaby, lullabyLength, nightStage } from '#/lib/music/nightStage'
 import type { NightStage as Stage } from '#/lib/music/nightStage'
@@ -60,7 +60,6 @@ const readMark = () => {
 }
 
 /** "3 December 2026" */
-const longDay = (day: string) => `${shortDay(day)} ${day.slice(0, 4)}`
 
 interface Props {
   books: Book[]
@@ -159,7 +158,7 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
   }, [firstToday, today])
   const jumping = !!newest && (firstToday || jumpKey > 0)
   const max = phone ? 9 : 16
-  const { shown, more } = shownSheep(flock, max)
+  const { shown, more } = newestSheep(flock, max)
   const grazing = jumping ? shown.filter((s) => s !== newest && s.day !== newest!.day) : shown
 
   const music = useLullaby(soundVolume)
@@ -198,7 +197,8 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
     : `${stepLabel(step)} · ${litStars(now.sky)} ${litStars(now.sky) === 1 ? 'star' : 'stars'} · ${flock.sheep.length} sheep by its end`
 
   return (
-    <div className="dashboard night-page">
+    <div className="dashboard">
+    <div className="night-page">
       <header className="challenges-head night-head">
         <h1>🌙 Night</h1>
         <button type="button" className="btn night-lullaby" aria-pressed={lullabyOn} onClick={() => music.play(stage, 'all')}>
@@ -235,7 +235,7 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
 
       <div className="night-stage-wrap">
         <NightScene
-          size={preview === 'all' ? { w: 800, h: 800 } : phone ? PHONE_SCENE : WIDE_SCENE}
+          size={preview === 'all' ? { w: 800, h: 1150 } : phone ? PHONE_SCENE : WIDE_SCENE}
           constellations={skyList}
           moon={moon}
           sheep={grazing}
@@ -279,8 +279,8 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
           size={SHARE_SCENE[shape]}
           constellations={skyList}
           moon={moon}
-          sheep={shownSheep(flock, shape === 'tall' ? 10 : 14).shown}
-          more={shownSheep(flock, shape === 'tall' ? 10 : 14).more}
+          sheep={newestSheep(flock, shape === 'tall' ? 10 : 14).shown}
+          more={newestSheep(flock, shape === 'tall' ? 10 : 14).more}
           jumper={null}
           jumpKey={0}
           instruments={stage.instruments}
@@ -332,7 +332,7 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
                   </button>
                   <span className="small-text">
                     {' '}
-                    · {longDay(l.doneOn!)} · {l.c.stars.length} stars
+                    · {fullDay(l.doneOn!)} · {l.c.stars.length} stars
                   </span>
                 </li>
               ))}
@@ -344,6 +344,7 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
         {flock.sheep.length > 0 && <SheepCard flock={flock} />}
       </div>
     </div>
+    </div>
   )
 }
 
@@ -354,7 +355,7 @@ function SheepBody({ sheep, books, milestones, onShowBook }: { sheep: Sheep; boo
     <>
       <h3>{sheepName(sheep)}</h3>
       <p className="small-text">
-        {rare ? `${SHEEP_NAME[sheep.kind]} of ${shortDay(sheep.day)} · comes ${SHEEP_HOW[sheep.kind as Exclude<SheepKind, 'white'>]}` : `${SHEEP_NAME.white} · the night of ${shortDay(sheep.day)}`}
+        {rare ? `${SHEEP_NAME[sheep.kind]} of ${fullDay(sheep.day)} · comes ${SHEEP_HOW[sheep.kind as Exclude<SheepKind, 'white'>]}` : `${SHEEP_NAME.white} · the night of ${fullDay(sheep.day)}`}
       </p>
       {read.length > 0 && (
         <ul className="sky-books">
@@ -418,7 +419,7 @@ function NightCard({
     body = (
       <>
         <h3>{inst.name}</h3>
-        <p className="small-text">Joined the night stage on the night of {shortDay(inst.day)}.</p>
+        <p className="small-text">Joined the night stage on the night of {fullDay(inst.day)}.</p>
         <button type="button" className="btn small" aria-pressed={on} onClick={() => onPlay(card.index)}>
           {on ? '■ Stop' : '▶ Its part of the lullaby'}
         </button>

@@ -14789,9 +14789,18 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   --accent-line: rgba(243, 217, 138, 0.6);
   --accent-ink: #1a1f46;
   color: var(--text);
+}
+/* the whole page dark, behind the header too, also in light mode (the page itself keeps the
+   dashboard's room for the header, so it opens with the top line in view) */
+.dashboard:has(> .night-page) {
   background: #0e1640;
-  border-radius: var(--radius-card, 1rem);
-  padding: var(--space-4, 1rem);
+}
+.sky-story.big .sky-story-head {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sky-story.big .sky-picture {
+  max-width: 440px;
+  width: 100%;
 }
 .night-page .dash-card {
   background: var(--surface);

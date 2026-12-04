@@ -3,7 +3,8 @@ import { CONSTELLATIONS } from './constellations'
 import { FIGURES, FIGURE_BOUNDS, figurePoints, figureTransform, ownStars } from './figures'
 
 describe('constellation figure drawings (Night page, 4 Dec 2026)', () => {
-  it('draws the famous ones, each for a real constellation', () => {
+  it('draws every constellation, each for a real one', () => {
+    for (const c of CONSTELLATIONS) expect(FIGURES[c.id], c.id).toBeTruthy()
     const ids = new Set(CONSTELLATIONS.map((c) => c.id))
     for (const id of ['orion', 'scorpius', 'ursa-major', 'cygnus', 'cassiopeia', 'leo', 'gemini']) expect(FIGURES[id], id).toBeTruthy()
     for (const id of Object.keys(FIGURES)) expect(ids.has(id), id).toBe(true)

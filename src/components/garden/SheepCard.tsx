@@ -1,4 +1,4 @@
-import { SHEEP_HOW, SHEEP_NAME, flockLine, rareAlbum, sheepName } from '#/lib/garden/sheep'
+import { SHEEP_HOW, SHEEP_NAME, flockLine, fullDay, rareAlbum, sheepName } from '#/lib/garden/sheep'
 import type { Flock } from '#/lib/garden/sheep'
 import { SheepIcon } from './SheepFlat'
 
@@ -8,7 +8,7 @@ import { SheepIcon } from './SheepFlat'
  * to do. The first rare sheep of each kind shows its made-up name (Lavender, Twinkle…).
  */
 
-const dayName = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
+const dayName = (day: string) => fullDay(day)
 
 export function SheepCard({ flock }: { flock: Flock }) {
   const album = rareAlbum(flock)

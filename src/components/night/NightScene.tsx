@@ -2,9 +2,10 @@ import { useMemo } from 'react'
 import type { Sheep } from '#/lib/garden/sheep'
 import { sheepName } from '#/lib/garden/sheep'
 import type { NightInstrument } from '#/lib/music/nightStage'
-import { layoutSky, starSize } from '#/lib/stars/projection'
+import { starSize } from '#/lib/stars/projection'
+import { chartLayout } from '#/lib/stars/chart'
 import { litLines } from '#/lib/stars/starSky'
-import { FIGURES, figureTransform } from '#/lib/stars/figures'
+import { FIGURES } from '#/lib/stars/figures'
 import type { LitConstellation } from '#/lib/stars/starSky'
 import { moonPath } from '#/lib/night/moon'
 import type { MoonPhase } from '#/lib/night/moon'
@@ -94,8 +95,12 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
   const moonBox = phone ? 72 : 120
   const skyBottom = H * 0.54
   const hillTop = H * 0.6
-  const places = useMemo(() => layoutSky(constellations.map((l) => l.c), W - moonBox, skyBottom - 6, 0.07), [constellations, W, moonBox, skyBottom])
-  const r = Math.min(W, H) * 0.012
+  // a storybook chart: spread over the whole sky, clear of the moon, each as big as fits (no overlaps)
+  const chart = useMemo(
+    () => chartLayout(constellations.map((l) => l.c), { x: 6, y: 6, w: W - 12, h: skyBottom - 10 }, { x: W - moonBox - 4, y: 0, w: moonBox + 4, h: moonBox + 10 }),
+    [constellations, W, moonBox, skyBottom],
+  )
+  const r = Math.min(W, H) * 0.0085
   const moonR = phone ? 18 : 28
   const moonX = W - moonBox / 2
   const moonY = moonBox / 2 + 6
@@ -166,7 +171,7 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
       </g>
       {/* this season's constellations */}
       {constellations.map((l, i) => {
-        const at = places[i]
+        const at = chart[i].at
         const done = l.nights.length === l.c.stars.length
         return (
           <g
@@ -179,19 +184,19 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
             {done && FIGURES[l.c.id] && (
               <path
                 d={FIGURES[l.c.id]}
-                transform={figureTransform(l.c, at)}
+                transform={chart[i].transform}
                 className="night-figure"
                 fill="none"
-                stroke="#fff4dc"
-                strokeOpacity={0.5}
-                strokeWidth={phone ? 1.1 : 1.5}
+                stroke="#fff8e8"
+                strokeOpacity={0.72}
+                strokeWidth={phone ? 1.3 : 1.5}
                 vectorEffect="non-scaling-stroke"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             )}
             {litLines(l).map(([a, b]) => (
-              <line key={`${a}-${b}`} x1={at[a].x} y1={at[a].y} x2={at[b].x} y2={at[b].y} stroke="#f3d98a" strokeOpacity={done ? 0.75 : 0.45} strokeWidth={done ? r * 0.4 : r * 0.28} strokeLinecap="round" />
+              <line key={`${a}-${b}`} x1={at[a].x} y1={at[a].y} x2={at[b].x} y2={at[b].y} stroke="#f3d98a" strokeOpacity={done ? 0.75 : 0.45} strokeWidth={done ? r * 0.32 : r * 0.24} strokeLinecap="round" />
             ))}
             {l.c.stars.map((st, j) => {
               const on = j < l.nights.length
@@ -200,24 +205,16 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
                   key={st.name}
                   cx={at[j].x}
                   cy={at[j].y}
-                  r={on ? r * starSize(st.mag) * (done ? 1.2 : 1) : r * 0.45}
+                  r={on ? r * starSize(st.mag) * (done ? 1.2 : 1) : r * 0.6}
                   fill={on ? '#ffe7a3' : '#7d88b8'}
-                  opacity={on ? 1 : empty ? 0.25 : 0.45}
+                  opacity={on ? 1 : empty ? 0.3 : 0.55}
                   className={on ? 'night-star-lit' : undefined}
                   style={on ? { animationDelay: `${((i * 3 + j) % 5) * 0.37}s` } : undefined}
                 />
               )
             })}
-            {/* a bigger, invisible target to tap */}
-            {at.length > 0 && (
-              <rect
-                x={Math.min(...at.map((p) => p.x)) - 8}
-                y={Math.min(...at.map((p) => p.y)) - 8}
-                width={Math.max(...at.map((p) => p.x)) - Math.min(...at.map((p) => p.x)) + 16}
-                height={Math.max(...at.map((p) => p.y)) - Math.min(...at.map((p) => p.y)) + 16}
-                fill="transparent"
-              />
-            )}
+            {/* a bigger, invisible target to tap: its place in the chart */}
+            <rect x={chart[i].box.x} y={chart[i].box.y} width={chart[i].box.w} height={chart[i].box.h} fill="transparent" />
           </g>
         )
       })}

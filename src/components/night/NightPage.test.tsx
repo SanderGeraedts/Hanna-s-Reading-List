@@ -135,6 +135,11 @@ describe('the Night page', () => {
     expect(screen.getByRole('heading', { name: '🐑 Counting sheep' })).toBeTruthy()
   })
 
+  it('sits inside the page that keeps room for the header, so it opens with the top line in view', () => {
+    const { container } = render(<NightPage books={[]} today={TODAY} />)
+    expect(container.querySelector('.dashboard > .night-page .night-top')).toBeTruthy()
+  })
+
   it('is a quiet sky and hill before the first sleep read', () => {
     render(<NightPage books={[]} today={TODAY} />)
     expect(screen.getByText('Your first sleep read lights the first star.')).toBeTruthy()

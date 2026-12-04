@@ -172,6 +172,157 @@ export const FIGURES: Readonly<Record<string, string>> = {
     curve([69, 27], [85, 5], [95, 0], [104, -4], [102, 8]),
     curve([69, 27], [90, 30], [98, 28], [108, 30], [104, 38]),
   ),
+  // the little dog: head and ear up at Procyon's partner, back, tail and legs
+  'canis-minor': join(
+    ring(94, 6, 7),
+    poly([92, -1], [98, -10], [100, -1]),
+    poly([88, 11], [70, 30]),
+    curve([70, 30], [42, 38], [22, 70]),
+    poly([22, 70], [1, 100]),
+    curve([80, 22], [56, 56], [30, 80]),
+    poly([66, 44], [70, 64]),
+    poly([34, 74], [28, 94]),
+  ),
+  // the charioteer, with a little goat on his arm
+  auriga: join(
+    ring(38, -4, 7),
+    poly([17, 5], [60, 0]),
+    poly([38, 3], [40, 58]),
+    curve([13, 49], [20, 82], [52, 100]),
+    curve([52, 100], [82, 96], [87, 72]),
+    poly([17, 5], [13, 49]),
+    poly([60, 0], [87, 72]),
+    ring(80, 36, 6),
+    poly([84, 31], [90, 24]),
+  ),
+  // the two hunting dogs, one after the other
+  'canes-venatici': join(
+    ring(95, 12, 6),
+    curve([89, 16], [76, 22], [62, 36]),
+    poly([84, 20], [86, 36]),
+    poly([66, 34], [64, 50]),
+    poly([62, 36], [54, 30]),
+    ring(42, 56, 6),
+    curve([36, 60], [20, 70], [0, 86]),
+    poly([30, 66], [32, 82]),
+    poly([8, 80], [6, 96]),
+    poly([0, 86], [-6, 78]),
+  ),
+  // the northern crown: a wreath with its jewels
+  'corona-borealis': join(
+    curve([90, 6], [112, 50], [82, 90], [50, 102], [22, 96], [-2, 90], [-8, 56], [-10, 30]),
+    poly([80, 77], [86, 92]),
+    poly([56, 83], [57, 99]),
+    poly([34, 86], [31, 100]),
+    poly([10, 75], [2, 88]),
+    poly([100, 44], [109, 40]),
+  ),
+  // the little bear: round body, small head and the long tail ending at the Pole Star
+  'ursa-minor': join(
+    curve([35, 72], [44, 56], [64, 78], [76, 96], [56, 104], [34, 96], [35, 72]),
+    ring(74, 82, 6),
+    poly([44, 100], [42, 111]),
+    poly([60, 104], [62, 111]),
+    poly([44, 0], [37, 20], [35, 45], [40, 64]),
+  ),
+  // the herdsman with his crook
+  bootes: join(
+    ring(37, -3, 7),
+    poly([24, 0], [9, 32], [37, 62], [50, 47], [50, 10]),
+    poly([37, 62], [68, 98]),
+    poly([50, 47], [70, 70], [91, 100]),
+    poly([9, 32], [-4, 18], [-8, 2]),
+    curve([-8, 2], [-10, -10], [0, -8]),
+  ),
+  // the maiden with her wings and an ear of wheat
+  virgo: join(
+    ring(31, 0, 7),
+    poly([31, 7], [38, 36], [51, 55]),
+    poly([51, 55], [72, 52], [100, 43]),
+    poly([100, 43], [106, 34]),
+    poly([100, 43], [109, 47]),
+    poly([38, 36], [0, 52]),
+    curve([51, 55], [40, 80], [9, 93]),
+    curve([51, 55], [62, 82], [50, 100]),
+    curve([38, 36], [60, 8], [72, 30]),
+  ),
+  // the arrow
+  sagitta: join(
+    poly([0, 27], [61, 49], [100, 61]),
+    poly([86, 48], [100, 61], [84, 70]),
+    poly([0, 27], [6, 15]),
+    poly([0, 27], [-5, 39]),
+    poly([12, 31], [18, 19]),
+    poly([12, 31], [7, 43]),
+  ),
+  // the hero kneeling, his club raised
+  hercules: join(
+    poly([60, 30], [57, 0], [31, 9], [43, 33], [60, 30]),
+    ring(44, -6, 6),
+    poly([57, 0], [80, -8], [98, -4]),
+    poly([31, 9], [12, 0]),
+    poly([60, 30], [72, 71], [82, 100]),
+    poly([43, 33], [29, 57], [28, 100]),
+    poly([29, 57], [10, 72]),
+  ),
+  // the triangle
+  triangulum: join(poly([105, 108], [31, -9], [-7, 17], [105, 108]), poly([84, 80], [36, 14], [14, 27])),
+  // the ram lying down, his horn curled
+  aries: join(
+    ring(92, 66, 8),
+    curve([86, 58], [80, 42], [95, 42], [106, 48], [100, 58]),
+    curve([84, 62], [60, 26], [26, 20], [-6, 18], [0, 40], [20, 58], [52, 64], [84, 70]),
+    poly([24, 56], [22, 76]),
+    poly([60, 64], [62, 82]),
+  ),
+  // the princess, chained by her wrists
+  andromeda: join(
+    ring(4, 13, 7),
+    curve([9, 20], [30, 38], [43, 54]),
+    curve([43, 54], [70, 74], [100, 80]),
+    curve([43, 54], [58, 90], [90, 98]),
+    poly([28, 38], [54, 42], [70, 30]),
+    poly([70, 30], [74, 22], [80, 26], [76, 18]),
+    poly([20, 32], [12, 50], [4, 56]),
+  ),
+  // the king: his crown, robe and sceptre
+  cepheus: join(
+    poly([16, -2], [18, -10], [24, -4], [30, -10], [32, -2], [16, -2]),
+    poly([24, 0], [64, 38], [76, 76], [46, 100], [27, 59], [24, 0]),
+    poly([64, 38], [90, 20]),
+    ring(92, 17, 3),
+    poly([27, 59], [64, 38]),
+  ),
+  // the hero with his sword up and Medusa's head in his hand
+  perseus: join(
+    ring(76, -6, 6),
+    poly([73, 0], [65, 11], [53, 26], [41, 35]),
+    poly([41, 35], [27, 66], [28, 100]),
+    poly([53, 26], [66, 63], [72, 96]),
+    poly([65, 11], [90, 4], [106, -8]),
+    poly([41, 35], [26, 32]),
+    ring(18, 30, 7),
+    poly([12, 24], [6, 18]),
+    poly([12, 36], [5, 42]),
+  ),
+  // the southern triangle
+  'triangulum-australe': join(poly([-8, 95], [61, 2], [109, 89], [-8, 95]), poly([16, 82], [60, 26], [86, 78], [16, 82])),
+  // the southern cross: a kite round the cross
+  crux: join(poly([50, -9], [93, 27], [60, 110], [6, 45], [50, -9]), ring(70, 55, 4)),
+  // the centaur: horse's body and legs, a man's torso, his spear
+  centaurus: join(
+    curve([22, 72], [50, 50], [80, 54], [102, 58], [99, 67]),
+    curve([42, 72], [70, 82], [97, 72]),
+    poly([42, 70], [29, 96]),
+    poly([30, 74], [12, 100]),
+    poly([80, 62], [84, 92]),
+    poly([94, 68], [100, 96]),
+    poly([22, 72], [31, 43], [42, 68]),
+    poly([31, 43], [1, 26]),
+    poly([31, 43], [21, 6]),
+    ring(21, 0, 6),
+    poly([1, 26], [-9, 8]),
+  ),
 }
 
 /** A constellation's stars in its own 0–100 box, the space its figure is drawn in. */
