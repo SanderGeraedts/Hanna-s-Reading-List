@@ -14,7 +14,8 @@ export function shopDecorations(day: string, birthday?: string | null): ShopDeco
   const out: ShopDecoration[] = []
   if (birthday && /^\d{2}-\d{2}$/.test(birthday) && md === birthday) out.push('birthday')
   if (md >= '11-15' && md <= '12-05') out.push('sinterklaas')
-  if (md >= '12-01' && md <= '12-31') out.push('christmas')
+  // Christmas lasts until Three Kings (Hanna, 4 December 2026)
+  if ((md >= '12-01' && md <= '12-31') || (md >= '01-01' && md <= '01-06')) out.push('christmas')
   if (md >= '10-01' && md <= '10-31') out.push('autumn')
   return out
 }

@@ -8,7 +8,8 @@ describe('what the bookshop is dressed for (T-0123)', () => {
     expect(shopDecorations('2026-12-03')).toEqual(['sinterklaas', 'christmas'])
     expect(shopDecorations('2026-12-06')).toEqual(['christmas'])
     expect(shopDecorations('2026-12-31')).toEqual(['christmas'])
-    expect(shopDecorations('2027-01-01')).toEqual([])
+    expect(shopDecorations('2027-01-06')).toEqual(['christmas'])
+    expect(shopDecorations('2027-01-07')).toEqual([])
   })
 
   it('autumn and Halloween in October', () => {

@@ -33,7 +33,7 @@ import { CelebrationCard } from './CelebrationCard'
 import { useCelebrationSettings } from './useCelebrations'
 import { celebrationOf, celebrationsOn, isOn } from '#/lib/celebrations'
 import { birthdayBook, keepsakeAskLine } from '#/lib/celebrationExtras'
-import { BATCH_TIME_LINE, batchLine, christmasSeason } from '#/lib/christmas'
+import { BATCH_TIME_LINE, adventSeason, batchLine } from '#/lib/christmas'
 import type { OfferRow } from './WaitingCard'
 import { BooksWorldMapCard } from './PictureBlocks'
 import { WrapUpCard } from './WrapUpCard'
@@ -418,7 +418,7 @@ export function Dashboard({
     celebrationsOn(xmasToday, celebrationSettings).length === 0 &&
     !birthdayBook(books, xmasToday, isOn('birthday', celebrationSettings) ? celebrationSettings.birthday : undefined)
   const christmasBatch =
-    !christmasSeason(xmasToday) && batchLine(xmasToday, 0) === BATCH_TIME_LINE && xmasSeen !== xmasToday.slice(0, 4)
+    !adventSeason(xmasToday) && batchLine(xmasToday, 0) === BATCH_TIME_LINE && xmasSeen !== xmasToday.slice(0, 4)
       ? {
           line: BATCH_TIME_LINE,
           onDismiss: () => {
@@ -822,7 +822,7 @@ export function Dashboard({
     (id === 'onthisday' && onThisDay(books).length === 0) ||
     (id === 'lent' && longLent(books).length === 0) ||
     (id === 'tropes' && noTropes) ||
-    (id === 'advent' && !christmasSeason(localDay())) ||
+    (id === 'advent' && !adventSeason(localDay())) ||
     (id === 'celebration' && celebrationQuiet)
   /** shown: always while arranging, else unless quiet */
   const showing = (id: BlockId) => arranging || !quiet(id)

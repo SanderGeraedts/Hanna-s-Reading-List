@@ -72,16 +72,30 @@ export function batchFor(year: number, batches: readonly ChristmasBatch[] = BATC
 export const isDecember = (today: string) => monthOf(today) === 12
 
 /**
- * The Christmas season (Hanna, 29 November 2026): from the first Advent Sunday when that comes
- * before 1 December (29 November 2026), else from 1 December, to 31 December. The Christmas room
- * and the calendar card show then; the doors still open only 1 to 24 December.
+ * Advent (Hanna, 29 November 2026): from the first Advent Sunday when that comes before 1 December
+ * (29 November 2026), else from 1 December, to 31 December. The calendar card shows then; the
+ * doors still open only 1 to 24 December.
  */
-export function christmasSeason(today: string): boolean {
+export function adventSeason(today: string): boolean {
   const year = yearOf(today)
   const first = adventSundays(year)[0]
   const dec1 = `${year}-12-01`
   const start = first < dec1 ? first : dec1
   return today >= start && today <= `${year}-12-31`
+}
+
+/** 1 to 6 January: Christmas lasts until Three Kings (Hanna, 4 December 2026). */
+export const twelfthDays = (today: string) => today.slice(5, 7) === '01' && today.slice(8, 10) <= '06'
+
+/** The December a Christmas day belongs to: 1 to 6 January still count for the year before. */
+export const christmasYear = (today: string) => (twelfthDays(today) ? yearOf(today) - 1 : yearOf(today))
+
+/**
+ * The Christmas season: Advent, and on until 6 January (Three Kings, Hanna, 4 December 2026). The
+ * Christmas room, the tree, the wreath and the decorations show then.
+ */
+export function christmasSeason(today: string): boolean {
+  return adventSeason(today) || twelfthDays(today)
 }
 
 const dayOf = (now: Date) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -109,6 +123,8 @@ export function adventSundays(year: number): string[] {
 
 /** How many candles are lit on `today`, or null when the wreath isn't shown (before the first Sunday, or from 1 January). */
 export function litCandles(today: string): number | null {
+  // until Three Kings all four stay lit
+  if (twelfthDays(today)) return 4
   const sundays = adventSundays(yearOf(today))
   if (today < sundays[0] || today > `${yearOf(today)}-12-31`) return null
   return sundays.filter((s) => s <= today).length
@@ -131,7 +147,7 @@ const doorRange = (a: number, b: number) => (a === b ? `door ${a}` : `doors ${a}
 
 /** The card's status line (T-0146 Design), or null outside December. */
 export function calendarStatus(days: ReadonlySet<string>, today: string): string | null {
-  if (!christmasSeason(today)) return null
+  if (!adventSeason(today)) return null
   if (!isDecember(today)) return 'Door 1 opens on 1 December.'
   const year = yearOf(today)
   const n = openDoors(days, year, today)
@@ -246,7 +262,7 @@ export const collectionCount = (c: readonly CollectionYear[]) => c.reduce((n, y)
 export function roomDecorations(days: Iterable<string>, today: string, batches: readonly ChristmasBatch[] = BATCHES): ChristmasDecoration[] {
   if (!christmasSeason(today)) return []
   const list = [...days]
-  const year = yearOf(today)
+  const year = christmasYear(today)
   const batch = batchFor(year, batches)
   if (!batch) return []
   const mine = batch.decorations.slice(0, openDoors(list, year, today))

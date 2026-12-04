@@ -61,7 +61,7 @@ import { DEFAULT_ROOM, drawnDecor } from '#/lib/room'
 import { ABOVE_CASE, CosyExtras } from './CosyExtras'
 import { currentBook, fireLit, framedFavourites, mugSpot, mugState, wreathShelfSpot } from '#/lib/cosyRoom'
 import { windowView } from '#/lib/weather'
-import { christmasDays, christmasRoom, litCandles, openDoors, roomDecorations, windowSnow } from '#/lib/christmas'
+import { christmasDays, christmasRoom, christmasYear, litCandles, openDoors, roomDecorations, windowSnow } from '#/lib/christmas'
 import { localDay } from '#/lib/library'
 import type { LemonStage } from '#/lib/lemonTree'
 import { justReadBook, neighbourTips } from '#/lib/shelfLife'
@@ -524,7 +524,7 @@ function Scene({
   const xmas = room.seasonal && christmasRoom(clock)
   const candles = room.seasonal ? litCandles(xmasDay) : null
   const xmasDays = useMemo(() => (xmas ? christmasDays(books) : null), [xmas, books])
-  const doorsOpen = xmasDays ? openDoors(xmasDays, clock.getFullYear(), xmasDay) : 0
+  const doorsOpen = xmasDays ? openDoors(xmasDays, christmasYear(xmasDay), xmasDay) : 0
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const xmasDecor = useMemo(() => (xmasDays ? roomDecorations(xmasDays, xmasDay) : []), [xmasDays, xmasDay])
   const snow = windowSnow(view, xmas)
