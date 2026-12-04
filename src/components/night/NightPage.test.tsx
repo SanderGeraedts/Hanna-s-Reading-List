@@ -88,7 +88,7 @@ describe('the Night page', () => {
 
   it('opens a sheep’s card: "Sheep of 2 Dec", that night’s sleep read', () => {
     // a white sheep's night (a rare one would get a made-up name)
-    const day = nights('2026-11-20', 15).find((d) => sheepKind(d, 1, false) === 'white')!
+    const day = nights('2026-12-01', 4).find((d) => sheepKind(d, 1, false) === 'white')!
     const name = `Sheep of ${Number(day.slice(8))} ${day.slice(5, 7) === '12' ? 'Dec' : 'Nov'}`
     render(<NightPage books={[sleepy('a', [day])]} today={TODAY} />)
     fireEvent.click(screen.getByRole('button', { name }))
@@ -138,6 +138,28 @@ describe('the Night page', () => {
   it('sits inside the page that keeps room for the header, so it opens with the top line in view', () => {
     const { container } = render(<NightPage books={[]} today={TODAY} />)
     expect(container.querySelector('.dashboard > .night-page .night-top')).toBeTruthy()
+  })
+
+  it('keeps only this month’s sheep on the hill and the earlier months as squares of a quilt, with an album', () => {
+    const { container } = render(<NightPage books={[sleepy('a', [...nights('2026-10-01', 3), ...nights('2026-11-10', 5), ...nights('2026-12-01', 2)])]} today={TODAY} />)
+    expect(container.querySelectorAll('.night-stage-wrap .night-sheep')).toHaveLength(2)
+    expect(container.querySelectorAll('.night-stage-wrap .night-quilt-on-grass [data-month]')).toHaveLength(11)
+    fireEvent.click(screen.getByRole('button', { name: /The 2026 quilt: 2026 · 11 squares · 8 sheep/ }))
+    const card = screen.getByRole('dialog', { name: 'The 2026 quilt' })
+    expect(within(card).getByText('Nov · 5')).toBeTruthy()
+  })
+
+  it('lists only the shown season’s constellations under ✨ Your stars, and says when none is finished', () => {
+    // an autumn constellation finished, and two winter nights: Canis Minor finished
+    const books = [sleepy('a', [...nights('2026-09-01', 4), ...nights('2026-12-01', 3)])]
+    render(<NightPage books={books} today={TODAY} />)
+    const list = screen.getByRole('heading', { name: '✨ Your stars' }).parentElement!
+    expect(within(list).getByRole('button', { name: 'Canis Minor' })).toBeTruthy()
+    expect(within(list).getByText(/1 of 5/)).toBeTruthy()
+    expect(within(list).queryByRole('button', { name: 'Triangulum' })).toBeNull()
+    cleanup()
+    render(<NightPage books={[sleepy('a', nights('2026-09-01', 4))]} today={TODAY} />)
+    expect(screen.getByText('No winter constellations finished yet.')).toBeTruthy()
   })
 
   it('is a quiet sky and hill before the first sleep read', () => {

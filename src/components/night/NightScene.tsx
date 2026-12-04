@@ -12,6 +12,8 @@ import type { MoonPhase } from '#/lib/night/moon'
 import { SheepIcon } from '../garden/SheepFlat'
 import { DogFlat } from '../garden/CornerFlat'
 import { NightInstrumentIcon } from '../music/NightStage'
+import type { Quilt } from '#/lib/night/quilt'
+import { QuiltSquares, quiltBox } from './QuiltDrawing'
 
 /**
  * The night scene on the 🌙 Night page (Hanna, 4 December 2026): one flat storybook drawing, so
@@ -31,6 +33,7 @@ export type Pick =
   | { kind: 'constellation'; l: LitConstellation }
   | { kind: 'sheep'; sheep: Sheep }
   | { kind: 'instrument'; index: number }
+  | { kind: 'quilt'; quilt: Quilt }
 
 export interface SceneSize {
   w: number
@@ -87,9 +90,11 @@ interface Props {
   share?: boolean
   /** how much of the height is sky (the tall share picture has more sky and a lower, smaller hill) */
   skyPart?: number
+  /** this year's patchwork quilt (a square per earlier month), lying on the grass with her dog on it */
+  quilt?: Quilt
 }
 
-export function NightScene({ size, constellations, moon, sheep, more, jumper, jumpKey, instruments, dog, lullaby, lullabySeconds, reduce, empty, onPick, onFence, share = false, skyPart = 0.54 }: Props) {
+export function NightScene({ size, constellations, moon, sheep, more, jumper, jumpKey, instruments, dog, lullaby, lullabySeconds, reduce, empty, onPick, onFence, share = false, skyPart = 0.54, quilt }: Props) {
   // in the share picture nothing is a button and nothing is named
   const tap = share ? () => ({}) : press
   const named = (text: string) => (share ? {} : { 'aria-label': text })
@@ -115,6 +120,15 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
   const flockFrom = fenceX + (phone ? 26 : 40)
   const flockTo = stageX - stageW / 2 - (phone ? 6 : 16)
   const sheepScale = phone ? 1.15 : 1.5
+  // the patchwork quilt lying on the grass at the front left (Hanna, 4 December 2026): drawn flat,
+  // then laid down in perspective (squashed and leaning); in January just an empty blanket edge
+  const qs = phone ? 22 : 34
+  const qBox = quilt ? quiltBox(quilt, qs) : { w: 0, h: 0 }
+  const lean = 0.35
+  const squash = 0.5
+  const qx = W * (phone ? 0.05 : 0.04) + lean * qBox.h
+  const qy = Math.min(H - (phone ? 52 : 14) - squash * qBox.h, ground(fenceX) + (phone ? 58 : 54))
+  const quiltRight = quilt ? qx + qBox.w + (phone ? 6 : 10) : 0
   // the flock fills the hill (Hanna, 4 December 2026): loose rows from the hilltop down, the back
   // ones a little smaller; rows beside the night stage stay between the fence and the stage, rows
   // below it use the hill's whole width. A one-row flock grazes as before.
@@ -131,7 +145,7 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
       if (probe > lowest && spots.length) break
       // below the night stage's platform the rows may use the hill's whole width
       const wide = probe > ground(stageX) + (phone ? 52 : 46) + (phone ? 40 : 34)
-      const from = wide ? W * 0.07 + (row % 2) * 8 : flockFrom
+      const from = wide ? Math.max(W * 0.07, quiltRight) + (row % 2) * 8 : flockFrom
       const to = wide ? W * 0.95 : flockTo
       const per = Math.max(1, Math.floor((to - from) / (phone ? 25 : 30) / (scale / sheepScale)))
       const take = Math.min(per, n - spots.length)
@@ -143,7 +157,7 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
       row++
     }
     return spots
-  }, [sheep, phone, flockFrom, flockTo, sheepScale, H, W, stageX]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sheep, phone, flockFrom, flockTo, sheepScale, H, W, stageX, quiltRight]) // eslint-disable-line react-hooks/exhaustive-deps
   const fenceY = ground(fenceX) + 30
   const stageY = ground(stageX) + (phone ? 52 : 46)
   const step = sheep.length ? (lullabySeconds * 0.7) / sheep.length : 0
@@ -299,10 +313,21 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
           <rect x={-16} y={-10} width={32} height={2.4} fill="#a7835e" />
         </g>
       </g>
-      {/* her dog sits by the fence, watching the sheep */}
+      {/* the year's patchwork quilt on the grass, and her dog lying on it (scenery: nothing to tap) */}
+      {quilt && (
+        <g className="night-quilt-on-grass" aria-hidden="true" transform={`translate(${qx} ${qy}) matrix(1 0 ${-lean} ${squash} 0 0)`}>
+          <rect x={-qs * 0.12} y={-qs * 0.12} width={qBox.w + qs * 0.24} height={qBox.h + qs * 0.24} rx={qs * 0.14} fill="#2f4639" opacity={0.55} />
+          {quilt.squares.length === 0 && <rect width={qBox.w} height={qBox.h} rx={qs * 0.1} fill="#c8b1ee" opacity={0.35} stroke="#fffaf0" strokeOpacity={0.6} strokeDasharray="3 3" />}
+          <QuiltSquares quilt={quilt} size={qs} />
+        </g>
+      )}
       {dog && (
-        <g className="night-dog" {...(share ? {} : { role: 'img', 'aria-label': `${dog.name || 'Your dog'} sits by the fence, watching the sheep` })} transform={`translate(${fenceX - (phone ? 40 : 58)} ${fenceY + 6}) scale(${phone ? 62 : 84})`}>
-          <DogFlat colours={dog.colours} spot={{ x: 0, z: 0, turn: Math.PI / 2 }} sitting onBench={false} roll={false} butterfly={false} />
+        <g
+          className="night-dog"
+          {...(share ? {} : { role: 'img', 'aria-label': `${dog.name || 'Your dog'} lies on the quilt, watching the sheep` })}
+          transform={`translate(${quilt ? qx + qBox.w * 0.5 - lean * qBox.h * 0.5 : fenceX - (phone ? 40 : 58)} ${quilt ? qy + squash * qBox.h * 0.62 : fenceY + 6}) scale(${phone ? 62 : 84})`}
+        >
+          <DogFlat colours={dog.colours} spot={{ x: 0, z: 0, turn: Math.PI / 2 }} sitting={!quilt} onBench={false} roll={false} butterfly={false} />
         </g>
       )}
       {/* this year's flock, softly glowing white */}

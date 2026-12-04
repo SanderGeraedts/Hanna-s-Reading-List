@@ -38,6 +38,8 @@ import { SheepCard } from '../garden/SheepCard'
 import { playLullaby } from '../music/playLullaby'
 import { ConstellationStory } from '../StarSky'
 import { NightScene, PHONE_SCENE, WIDE_SCENE } from './NightScene'
+import { QuiltPicture } from './QuiltDrawing'
+import { hillSheep, quiltAlbum, quiltLine, quiltOn } from '#/lib/night/quilt'
 import type { Pick } from './NightScene'
 
 /**
@@ -144,7 +146,13 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
   const empty = !preview && !sky.years.some((y) => Object.values(y.seasons).some((s) => litStars(s) > 0)) && flock.sheep.length === 0
 
   // last night's sheep jumps once on the first open of Night that day (on this device); the fence replays it
-  const newest = flock.sheep.at(-1) ?? null
+  // the patchwork quilt (Hanna, 4 December 2026): only this month's sheep on the hill; every
+  // earlier month of the year is a square of the quilt on the grass
+  const onHill = useMemo(() => hillSheep(flock.sheep, day), [flock, day])
+  const quilt = useMemo(() => quiltOn(flock.sheep, day), [flock, day])
+  const album = useMemo(() => quiltAlbum(books, today), [books, today])
+  const hillFlock = useMemo(() => ({ ...flock, sheep: onHill }), [flock, onHill])
+  const newest = onHill.at(-1) ?? null
   const [mark] = useState(readMark)
   const firstToday = isNow && !!newest && newest.day === addDays(today, -1) && mark !== today
   const [jumpKey, setJumpKey] = useState(0)
@@ -159,7 +167,7 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
   const jumping = !!newest && (firstToday || jumpKey > 0)
   // the flock fills the hill (Hanna, 4 December 2026)
   const max = phone ? 35 : 50
-  const { shown, more } = newestSheep(flock, max)
+  const { shown, more } = newestSheep(hillFlock, max)
   const grazing = jumping ? shown.filter((s) => s !== newest && s.day !== newest!.day) : shown
 
   const music = useLullaby(soundVolume)
@@ -192,7 +200,12 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
       setShareState('failed')
     }
   }
-  const finished = useMemo(() => [...sky.finished].reverse(), [sky])
+  // ✨ Your stars (Hanna, 4 December 2026): only the season sky shown in the scene, its finished
+  // constellations newest first, then the one being filled
+  const finished = useMemo(
+    () => now.sky.constellations.filter((l) => l.doneOn).sort((a, b) => (b.doneOn ?? '').localeCompare(a.doneOn ?? '')),
+    [now],
+  )
   const line = isNow
     ? topLine({ listening, now, sheep: flock.sheep.length })
     : `${stepLabel(step)} · ${litStars(now.sky)} ${litStars(now.sky) === 1 ? 'star' : 'stars'} · ${flock.sheep.length} sheep by its end`
@@ -240,6 +253,7 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
           constellations={skyList}
           moon={moon}
           sheep={grazing}
+          quilt={quilt}
           more={more}
           jumper={jumping ? newest : null}
           jumpKey={jumpKey}
@@ -280,8 +294,9 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
           size={SHARE_SCENE[shape]}
           constellations={skyList}
           moon={moon}
-          sheep={newestSheep(flock, shape === 'tall' ? 10 : 14).shown}
-          more={newestSheep(flock, shape === 'tall' ? 10 : 14).more}
+          sheep={newestSheep(hillFlock, shape === 'tall' ? 20 : 24).shown}
+          more={newestSheep(hillFlock, shape === 'tall' ? 20 : 24).more}
+          quilt={quilt}
           jumper={null}
           jumpKey={0}
           instruments={stage.instruments}
@@ -325,7 +340,8 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
         </section>
         <section className="dash-card night-star-list" aria-labelledby="night-stars-title">
           <h2 id="night-stars-title">✨ Your stars</h2>
-          {finished.length ? (
+          {finished.length === 0 && <p className="small-text">No {now.season} constellations finished yet.</p>}
+          {(finished.length > 0 || (now.filling && now.lit > 0)) && (
             <ul className="night-star-lines">
               {finished.map((l) => (
                 <li key={`${l.c.id}-${l.doneOn}`}>
@@ -338,12 +354,37 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
                   </span>
                 </li>
               ))}
+              {now.filling && now.lit > 0 && (
+                <li key={`${now.filling.c.id}-filling`}>
+                  <button type="button" className="link-btn" onClick={() => setCard({ kind: 'constellation', l: now.filling! })}>
+                    {now.filling.c.name}
+                  </button>
+                  <span className="small-text">
+                    {' '}
+                    · {now.lit} of {now.total}
+                  </span>
+                </li>
+              )}
             </ul>
-          ) : (
-            <p className="small-text">Every finished constellation comes here, with the night it was finished.</p>
           )}
         </section>
         {flock.sheep.length > 0 && <SheepCard flock={flock} />}
+        {album.some((q) => q.squares.length > 0) && (
+          <section className="dash-card night-quilt-album" aria-labelledby="night-quilt-title">
+            <h2 id="night-quilt-title">🧵 Quilt album</h2>
+            <p className="small-text">Every month's sheep become a square of the year's quilt on the 1st of the next month.</p>
+            <ul className="night-quilt-list">
+              {album.map((q) => (
+                <li key={q.year}>
+                  <button type="button" className="night-quilt-item" aria-label={`The ${q.year} quilt: ${quiltLine(q)}`} onClick={() => setCard({ kind: 'quilt', quilt: q })}>
+                    <QuiltPicture quilt={q} size={20} label="" />
+                    <span className="small-text">{quiltLine(q)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </div>
     </div>
@@ -413,6 +454,15 @@ function NightCard({
   } else if (card.kind === 'sheep') {
     title = sheepName(card.sheep)
     body = <SheepBody sheep={card.sheep} books={books} milestones={milestones} onShowBook={onShowBook} />
+  } else if (card.kind === 'quilt') {
+    title = `The ${card.quilt.year} quilt`
+    body = (
+      <>
+        <h3>The {card.quilt.year} quilt</h3>
+        <p className="small-text">{quiltLine(card.quilt)}</p>
+        <QuiltPicture quilt={card.quilt} size={60} labels label={`The ${card.quilt.year} quilt, ${quiltLine(card.quilt)}`} />
+      </>
+    )
   } else {
     const inst = stage.instruments[card.index]
     if (!inst) return null
@@ -430,7 +480,7 @@ function NightCard({
     )
   }
   return (
-    <div className={reduce ? 'night-card still' : 'night-card'} role="dialog" aria-label={title} tabIndex={-1} ref={heading}>
+    <div className={`night-card${reduce ? ' still' : ''}${card.kind === 'quilt' ? ' fixed' : ''}`} role="dialog" aria-label={title} tabIndex={-1} ref={heading}>
       <button type="button" className="btn icon small night-card-close" aria-label="Close" onClick={onClose}>
         ×
       </button>

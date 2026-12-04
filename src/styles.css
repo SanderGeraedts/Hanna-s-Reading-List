@@ -15050,3 +15050,51 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
 .night-scene.still .night-stage-halo {
   animation: none;
 }
+
+/* ---- the patchwork quilt (Night page, Hanna, 4 December 2026) ---------------------------------- */
+.night-quilt-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.6rem;
+}
+.night-quilt-item {
+  display: grid;
+  gap: 0.3rem;
+  justify-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.4rem;
+  border: 0;
+  border-radius: var(--radius-small, 0.5rem);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.night-quilt-item:hover,
+.night-quilt-item:focus-visible {
+  background: var(--accent-soft);
+}
+.night-quilt-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.night-quilt-item .night-quilt-picture {
+  max-width: 8rem;
+}
+.night-card.fixed {
+  position: fixed;
+  left: max(0.5rem, calc(50% - 20rem));
+  right: max(0.5rem, calc(50% - 20rem));
+  bottom: calc(var(--bottom-bar-h, 0px) + 0.75rem);
+  max-height: 75vh;
+  z-index: 60;
+}
+.night-card.fixed .night-quilt-picture {
+  max-width: 28rem;
+  justify-self: center;
+}
