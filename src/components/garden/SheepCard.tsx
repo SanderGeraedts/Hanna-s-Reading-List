@@ -1,13 +1,14 @@
-import { SHEEP_HOW, SHEEP_NAME, flockLine, rareAlbum } from '#/lib/garden/sheep'
+import { SHEEP_HOW, SHEEP_NAME, flockLine, fullDay, rareAlbum, sheepName } from '#/lib/garden/sheep'
 import type { Flock } from '#/lib/garden/sheep'
 import { SheepIcon } from './SheepFlat'
 
 /**
  * Counting sheep (TODO LIST part 11): the counter and a small album of the rare sheep, on the
- * Garden page under the garden. Just collecting: no rewards, nothing to do.
+ * 🌙 Night page (it moved there from the Garden, 4 Dec 2026). Just collecting: no rewards, nothing
+ * to do. The first rare sheep of each kind shows its made-up name (Lavender, Twinkle…).
  */
 
-const dayName = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
+const dayName = (day: string) => fullDay(day)
 
 export function SheepCard({ flock }: { flock: Flock }) {
   const album = rareAlbum(flock)
@@ -32,6 +33,7 @@ export function SheepCard({ flock }: { flock: Flock }) {
             </svg>
             <span className="small-text">
               <strong>{SHEEP_NAME[a.kind]}</strong>
+              {a.first && <span className="garden-sheep-name"> · {sheepName({ day: a.first, kind: a.kind })}</span>}
               <br />
               <span className="muted">{a.count ? `${a.count > 1 ? `×${a.count}, first on ` : 'on '}${dayName(a.first!)}` : SHEEP_HOW[a.kind]}</span>
             </span>

@@ -1,0 +1,154 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import type { Book } from '#/lib/library'
+import { addDays } from '#/lib/creatures/days'
+import { sheepKind } from '#/lib/garden/sheep'
+import { NIGHT_JUMP_KEY, NightPage } from './NightPage'
+
+/** The 🌙 Night page (Hanna, 4 Dec 2026). */
+
+const TODAY = '2026-12-05'
+const nights = (from: string, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i))
+
+const sleepy = (id: string, days: string[], over: Partial<Book> = {}): Book => ({
+  id,
+  title: `Sleep ${id}`,
+  authors: [],
+  color: '#335',
+  status: 'reading',
+  addedAt: 0,
+  sleepRead: true,
+  readingLog: Object.fromEntries(days.map((d) => [d, 0.1])),
+  ...over,
+})
+
+let made = 0
+class FakeAudio {
+  currentTime = 0
+  destination = {}
+  constructor() {
+    made++
+  }
+  createGain() {
+    return { gain: { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} }, connect: (x: unknown) => x }
+  }
+  createOscillator() {
+    return { type: '', frequency: { value: 0 }, connect: (x: unknown) => x, start() {}, stop() {} }
+  }
+  createBiquadFilter() {
+    return { type: '', frequency: { value: 0 }, connect: (x: unknown) => x }
+  }
+  resume() {
+    return Promise.resolve()
+  }
+  close() {
+    return Promise.resolve()
+  }
+}
+
+beforeEach(() => {
+  made = 0
+  ;(window as unknown as { AudioContext: unknown }).AudioContext = FakeAudio
+  localStorage.clear()
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+describe('the Night page', () => {
+  it('says tonight’s sleep read, the filling constellation and the sheep, with the season switch', () => {
+    const books = [sleepy('a', [...nights('2026-07-01', 3), ...nights('2026-12-01', 4)], { title: 'Bedtime Fox 2', progress: 0.4 })]
+    render(<NightPage books={books} today={TODAY} />)
+    expect(screen.getByText('Tonight: Bedtime Fox 2 · Auriga 2 of 5 · 7 sheep this year')).toBeTruthy()
+    expect(screen.getByText('Winter 2026')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'The season before' }))
+    expect(screen.getByText('Autumn 2026')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'The season before' }))
+    expect(screen.getByText('Summer 2026')).toBeTruthy()
+    expect(screen.getByText(/Summer 2026 · 3 stars · 3 sheep by its end/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Now' }))
+    expect(screen.getByText('Winter 2026')).toBeTruthy()
+  })
+
+  it('opens a card for a constellation, with its story, its stars and its sleep reads', () => {
+    const books = [sleepy('a', nights('2026-12-01', 4))]
+    const onShowBook = vi.fn()
+    render(<NightPage books={books} today={TODAY} onShowBook={onShowBook} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Canis Minor: finished' }))
+    const card = screen.getByRole('dialog', { name: 'Canis Minor' })
+    expect(within(card).getByText(/The Little Dog trots/)).toBeTruthy()
+    fireEvent.click(within(card).getByRole('button', { name: 'Open Sleep a' }))
+    expect(onShowBook).toHaveBeenCalledWith('a')
+    fireEvent.click(within(card).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    // a finished one is in the star list too
+    expect(screen.getByText(/2 Dec 2026 · 2 stars/)).toBeTruthy()
+  })
+
+  it('opens a sheep’s card: "Sheep of 2 Dec", that night’s sleep read', () => {
+    // a white sheep's night (a rare one would get a made-up name)
+    const day = nights('2026-11-20', 15).find((d) => sheepKind(d, 1, false) === 'white')!
+    const name = `Sheep of ${Number(day.slice(8))} ${day.slice(5, 7) === '12' ? 'Dec' : 'Nov'}`
+    render(<NightPage books={[sleepy('a', [day])]} today={TODAY} />)
+    fireEvent.click(screen.getByRole('button', { name }))
+    const card = screen.getByRole('dialog', { name })
+    expect(within(card).getByRole('button', { name: 'Open Sleep a' })).toBeTruthy()
+  })
+
+  it('makes last night’s sheep jump once on the first open that day, and the fence replays it', () => {
+    const books = [sleepy('a', ['2026-12-03', '2026-12-04'])]
+    const { container } = render(<NightPage books={books} today={TODAY} />)
+    expect(container.querySelector('.night-scene .night-jumper')).toBeTruthy()
+    expect(localStorage.getItem(NIGHT_JUMP_KEY)).toBe(TODAY)
+    cleanup()
+    const again = render(<NightPage books={books} today={TODAY} />)
+    expect(again.container.querySelector('.night-scene .night-jumper')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'The fence: let the newest sheep jump again' }))
+    expect(again.container.querySelector('.night-scene .night-jumper')).toBeTruthy()
+  })
+
+  it('plays nothing by itself; ▶ Lullaby plays and lays the sheep down, an instrument plays its own part', () => {
+    vi.useFakeTimers()
+    render(<NightPage books={[sleepy('a', nights('2026-11-01', 31))]} today={TODAY} />)
+    expect(made).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: '▶ Lullaby' }))
+    expect(made).toBe(1)
+    expect(document.querySelector('.night-scene.lullaby')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '■ Stop' }))
+    expect(document.querySelector('.night-scene.lullaby')).toBeNull()
+    const inst = document.querySelector('.night-scene [data-night-instrument]') as Element
+    fireEvent.click(inst)
+    fireEvent.click(screen.getByRole('button', { name: '▶ Its part of the lullaby' }))
+    expect(made).toBe(2)
+    expect(screen.getByText(/Joined the night stage on the night of 30 Nov/)).toBeTruthy()
+  })
+
+  it('shows tonight’s listening with one line of numbers and the way to the Sleep bookcase, and the sheep card', () => {
+    const onOpenSleepCase = vi.fn()
+    const one = sleepy('b', [], { title: 'Bedtime Fox 1', series: 'Bedtime Fox', seriesIndex: 1, status: 'read' })
+    render(<NightPage books={[one, sleepy('a', nights('2026-12-01', 3), { title: 'Bedtime Fox 2', series: 'Bedtime Fox', seriesIndex: 2, progress: 0.5 })]} today={TODAY} onOpenSleepCase={onOpenSleepCase} />)
+    expect(screen.getByText('Bedtime Fox · book 2 · 50% listened')).toBeTruthy()
+    expect(screen.getByText('This month: 3 nights · longest run: 3 nights in a row · 0 sleep reads finished this year')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '🌙 Sleep bookcase ›' }))
+    expect(onOpenSleepCase).toHaveBeenCalled()
+    expect(screen.getByRole('heading', { name: '🐑 Counting sheep' })).toBeTruthy()
+  })
+
+  it('sits inside the page that keeps room for the header, so it opens with the top line in view', () => {
+    const { container } = render(<NightPage books={[]} today={TODAY} />)
+    expect(container.querySelector('.dashboard > .night-page .night-top')).toBeTruthy()
+  })
+
+  it('is a quiet sky and hill before the first sleep read', () => {
+    render(<NightPage books={[]} today={TODAY} />)
+    expect(screen.getByText('Your first sleep read lights the first star.')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: '🐑 Counting sheep' })).toBeNull()
+  })
+
+  it('shows a golden milestone on the day after its night', () => {
+    const days = nights('2026-10-17', 50)
+    render(<NightPage books={[sleepy('a', days)]} today={addDays(days[49], 1)} />)
+    expect(within(screen.getByRole('list', { name: 'Milestones' })).getByText(/50 sheep counted!/)).toBeTruthy()
+  })
+})

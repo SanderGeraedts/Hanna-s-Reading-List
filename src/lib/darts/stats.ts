@@ -58,7 +58,8 @@ export function dartsStats(game: Game, byDay: DartsPages, from: string, today: s
     const c = l.checkout
     if (!c) continue
     if (c.score !== undefined && (!biggest || c.score > biggest.score)) biggest = { score: c.score, title: c.title, bookId: c.bookId }
-    if (!biggestBook || c.pages > biggestBook.pages) biggestBook = { pages: c.pages, title: c.title, bookId: c.bookId }
+    // the biggest checkout book is a finished one, never a quarter mark (Hanna, 4 December 2026)
+    if (!c.quarter && (!biggestBook || c.pages > biggestBook.pages)) biggestBook = { pages: c.pages, title: c.title, bookId: c.bookId }
   }
   const count = <T extends { winner?: 'her' | 'worm' }>(list: T[]) => ({
     her: list.filter((x) => x.winner === 'her').length,

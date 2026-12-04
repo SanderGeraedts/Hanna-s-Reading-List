@@ -1,13 +1,14 @@
 import { addDays } from '../insightsMore'
 import type { DartsEvent, Game, Leg } from './game'
 import type { DartsPages } from './pages'
+import { QUARTER_NAME } from './pages'
 
 /**
  * The show's words (T-0150 Design §4): the caller's lines with her nickname, and The Bookworm's
  * friendly banter, one line a day (never mean, never nagging). Text only, never sound (D-0116 §7).
  */
 
-export function callerText(e: Pick<DartsEvent, 'kind' | 'leg'>, nick: string, worm: string): string {
+export function callerText(e: Pick<DartsEvent, 'kind' | 'leg' | 'quarter' | 'title'>, nick: string, worm: string): string {
   switch (e.kind) {
     case 'leg-start':
       return `Leg ${e.leg}. ${nick} to throw first. Game on!`
@@ -20,6 +21,7 @@ export function callerText(e: Pick<DartsEvent, 'kind' | 'leg'>, nick: string, wo
     case '180':
       return 'One hundred and eighty-y-y!'
     case 'leg-her':
+      if (e.quarter) return `Game shot, and the leg, to ${nick}! Checked out at the ${QUARTER_NAME[e.quarter]} of ${e.title ?? 'the book'}!`
       return `Game shot, and the leg, to ${nick}!`
     case 'leg-worm':
       return `Game shot, and the leg, to ${worm}.`
@@ -70,7 +72,7 @@ const RANK: DartsEvent['kind'][] = [
  * below 0 without a finish; else the biggest thing of the newest day with something; else null.
  */
 export function callerLine(game: Game, nick: string, worm: string, today: string): string | null {
-  if (game.current.start <= today && game.current.herLeft <= 0 && !game.current.winner) return `${nick}, you require a finished book.`
+  if (game.current.start <= today && game.current.herLeft <= 0 && !game.current.winner) return `${nick}, you require a finished book or a quarter mark.`
   const since = addDays(today, -2)
   const recent = game.events.filter((e) => e.day >= since && e.day <= today)
   if (!recent.length) return null

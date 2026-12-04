@@ -17,6 +17,7 @@ export const TAB_IDS = [
   'calendar',
   'creatures',
   'garden',
+  'night',
   'darts',
   'bookshop',
   'orchestra',
@@ -173,4 +174,27 @@ export function swipeMayStart(target: Element | null, x: number, width: number):
     if (ownTouches(el)) return false
   }
   return true
+}
+
+/* ---- 🌙 Night joins her tabs once (Hanna, 4 Dec 2026) ------------------------------------------ */
+
+export const NIGHT_TAB_KEY = 'hannas-reading-list:night-tab-added'
+
+/**
+ * The 🌙 Night page joins her tabs once on each device, at the end, when there is room (she can
+ * still move it or put it under More, and it doesn't come back). With five tabs already it takes
+ * Challenges' place (Hanna, 4 Dec 2026: Challenges moves under More, Night goes last); without
+ * Challenges among the five it waits under More. Kept on this device only, like the tabs.
+ */
+export function addNightOnce(): void {
+  try {
+    if (globalThis.localStorage?.getItem(NIGHT_TAB_KEY)) return
+    globalThis.localStorage?.setItem(NIGHT_TAB_KEY, '1')
+  } catch {
+    return
+  }
+  const tabs = readTabs()
+  if (tabs.includes('night')) return
+  const room = tabs.length < MAX_TABS ? tabs : tabs.filter((t) => t !== 'challenges')
+  if (room.length < MAX_TABS) writeTabs([...room, 'night'])
 }

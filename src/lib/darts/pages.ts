@@ -36,7 +36,27 @@ export interface DartsFinish {
   lastOfSeries: boolean
   /** a sleep read: it checks out, but its pages are never doubled or boosted */
   sleep?: boolean
+  /**
+   * Not a finish but a quarter mark (Hanna, 4 December 2026): the day she passed 25, 50 or 75 % of
+   * a book she reads. It checks out a leg too, but never makes a big fish or a bullseye.
+   */
+  quarter?: Quarter
 }
+
+export type Quarter = 25 | 50 | 75
+const QUARTERS: readonly Quarter[] = [25, 50, 75]
+
+/** how the caller names a quarter mark */
+export const QUARTER_NAME: Record<Quarter, string> = { 25: 'quarter mark', 50: 'halfway mark', 75: 'three-quarter mark' }
+
+/**
+ * From this day (Hanna, 4 December 2026) passing a quarter mark of a book checks out a leg too, so
+ * a 1,000-page book doesn't hold a leg up for weeks; legs played before it never change.
+ */
+export const QUARTER_FROM = '2026-12-04'
+
+/** only books this long or longer (darts pages, a minute for a listen-only book) get quarter marks: longer than a leg (Hanna, 4 December 2026) */
+export const QUARTER_MIN = 500
 
 /**
  * From this day (Hanna, 3 December 2026, (22)) finishing a sleep read can check out a leg too;
@@ -99,7 +119,82 @@ export function dartsFinishes(books: readonly Book[]): DartsFinish[] {
       out.push({ day, bookId: b.id, title: b.title, pages: Math.round(bookPages(b)), lastOfSeries: last.has(b.id), ...(asleep && { sleep: true }) })
     }
   }
+  out.push(...dartsQuarters(books))
   return out.sort((a, b) => a.day.localeCompare(b.day))
+}
+
+type ReadDay = { day: string; before: number; after: number; finished: boolean }
+
+/**
+ * How far into each read of a book she was at the end of each logged day: the day shares added up,
+ * starting again after each finish. The read she is still on is lifted to her bookmark when the
+ * log is short of it (progress set by hand).
+ */
+function readProgress(b: Book): ReadDay[] {
+  const finished = new Set(b.finished ?? [])
+  const log = b.readingLog ?? {}
+  const days = [...new Set([...Object.keys(log), ...finished])].sort()
+  const out: ReadDay[] = []
+  let read: ReadDay[] = []
+  let at = 0
+  for (const day of days) {
+    const share = Math.max(0, log[day] ?? 0)
+    const done = finished.has(day)
+    if (!share && !done) continue
+    const before = at
+    at += share
+    read.push({ day, before, after: at, finished: done })
+    if (done) {
+      out.push(...read)
+      read = []
+      at = 0
+    }
+  }
+  const lift = b.status === 'reading' ? Math.max(0, Math.min(1, b.progress ?? 0) - at) : 0
+  for (const r of read) out.push({ ...r, before: r.before + lift, after: r.after + lift })
+  return out
+}
+
+/**
+ * The quarter marks she passed (Hanna, 4 December 2026), from QUARTER_FROM: one per book per day,
+ * the highest mark passed that day; never on a day the book was finished (the finish counts), and
+ * never for sleep reads.
+ */
+export function dartsQuarters(books: readonly Book[]): DartsFinish[] {
+  const sleep = sleepReadIds(books as Book[])
+  const out: DartsFinish[] = []
+  for (const b of books) {
+    if (b.wish || sleep.has(b.id)) continue
+    const length = Math.round(bookPages(b))
+    if (length < QUARTER_MIN) continue
+    for (const r of readProgress(b)) {
+      if (r.day < QUARTER_FROM || r.finished) continue
+      const passed = QUARTERS.filter((q) => r.before < q / 100 && r.after >= q / 100).at(-1)
+      if (passed) out.push({ day: r.day, bookId: b.id, title: b.title, pages: length, lastOfSeries: false, quarter: passed })
+    }
+  }
+  return out
+}
+
+/**
+ * Her next chance to check out by a quarter mark (Hanna, 4 December 2026): of the books she is
+ * reading (not sleep reads), the mark that is the fewest pages away. Null when none has one left.
+ */
+export function nextQuarter(books: readonly Book[]): { bookId: string; title: string; quarter: Quarter; page: number; away: number } | null {
+  const sleep = sleepReadIds(books as Book[])
+  let best: ReturnType<typeof nextQuarter> = null
+  for (const b of books) {
+    if (b.wish || b.status !== 'reading' || sleep.has(b.id)) continue
+    const length = bookPages(b)
+    if (Math.round(length) < QUARTER_MIN) continue
+    const at = Math.min(1, Math.max(0, b.progress ?? 0))
+    const q = QUARTERS.find((x) => x / 100 > at)
+    if (!q) continue
+    const page = Math.ceil((length * q) / 100)
+    const away = Math.max(1, page - Math.round(length * at))
+    if (!best || away < best.away) best = { bookId: b.id, title: b.title, quarter: q, page, away }
+  }
+  return best
 }
 
 export const WINDOW = 28

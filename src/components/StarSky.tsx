@@ -10,6 +10,7 @@ import {
   constellationBooks,
   fillingLine,
   finishedLastNight,
+  litLines,
   litStars,
   seasonJustEnded,
   skyNow,
@@ -17,6 +18,9 @@ import {
   yearSkies,
 } from '#/lib/stars/starSky'
 import type { Bonus, LitConstellation, SeasonSky, StarSky } from '#/lib/stars/starSky'
+import { FIGURES, figureTransform } from '#/lib/stars/figures'
+import { chartLayout } from '#/lib/stars/chart'
+import { fullDay } from '#/lib/garden/sheep'
 import { Cover } from './common'
 
 /**
@@ -81,6 +85,7 @@ export function SkyPicture({
   onPick,
   outline = true,
   className = '',
+  figures = false,
 }: {
   list: readonly LitConstellation[]
   bonus?: readonly Bonus[]
@@ -90,17 +95,22 @@ export function SkyPicture({
   onPick?: (l: LitConstellation) => void
   outline?: boolean
   className?: string
+  /** a finished constellation's figure drawing (the Night page's card only, 4 Dec 2026) */
+  figures?: boolean
 }) {
+  // with figures (the Night card) each constellation fills its box, figure and all; otherwise each in its real place
+  const chart = useMemo(() => (figures ? chartLayout(list.map((l) => l.c), { x: 6, y: 6, w: width - 12, h: height - 12 }, undefined, 0.94) : null), [figures, list, width, height])
   const places = useMemo(
     () =>
+      chart?.map((p) => p.at) ??
       layoutSky(
         list.map((l) => l.c),
         width,
         height,
       ),
-    [list, width, height],
+    [chart, list, width, height],
   )
-  const r = Math.min(width, height) * 0.016
+  const r = Math.min(width, height) * (figures ? 0.022 : 0.016)
   return (
     <svg className={`sky-picture ${className}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
       <rect width={width} height={height} rx={Math.min(width, height) * 0.04} fill="#1a2340" />
@@ -108,12 +118,37 @@ export function SkyPicture({
       {list.map((l, i) => {
         const at = places[i]
         const finished = done(l)
+        const figure = figures && finished ? FIGURES[l.c.id] : undefined
         const body = (
           <>
-            {finished &&
-              l.c.lines.map(([a, b]) => (
-                <line key={`${a}-${b}`} x1={at[a].x} y1={at[a].y} x2={at[b].x} y2={at[b].y} className="sky-line" stroke="#a9c2ff" strokeOpacity={0.7} strokeWidth={r * 0.35} />
-              ))}
+            {figure && (
+              <path
+                d={figure}
+                transform={chart?.[i].transform ?? figureTransform(l.c, at)}
+                className="sky-figure"
+                fill="none"
+                stroke="#fff4dc"
+                strokeOpacity={0.7}
+                strokeWidth={1.4}
+                vectorEffect="non-scaling-stroke"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
+            {/* the lines grow star by star (Night page, 4 Dec 2026): a line once both its stars are lit; the whole figure glows when finished */}
+            {litLines(l).map(([a, b]) => (
+              <line
+                key={`${a}-${b}`}
+                x1={at[a].x}
+                y1={at[a].y}
+                x2={at[b].x}
+                y2={at[b].y}
+                className={finished ? 'sky-line' : 'sky-line growing'}
+                stroke={figures ? '#f3d98a' : '#a9c2ff'}
+                strokeOpacity={finished ? 0.7 : 0.45}
+                strokeWidth={r * (finished ? 0.35 : 0.25)}
+              />
+            ))}
             {l.c.stars.map((st, j) => {
               const on = j < l.nights.length
               if (!on && !outline) return null
@@ -156,15 +191,34 @@ export function SkyPicture({
 }
 
 /** One constellation's story and the sleep reads behind its stars. */
-function ConstellationStory({ l, books, onShowBook, onClose }: { l: LitConstellation; books: Book[]; onShowBook?: (id: string) => void; onClose?: () => void }) {
+export function ConstellationStory({
+  l,
+  books,
+  onShowBook,
+  onClose,
+  figure = false,
+}: {
+  l: LitConstellation
+  books: Book[]
+  onShowBook?: (id: string) => void
+  onClose?: () => void
+  /** draw its figure once it is finished (the Night page's card) */
+  figure?: boolean
+}) {
   const behind = constellationBooks(books, l)
   return (
-    <div className="sky-story">
+    <div className={figure ? 'sky-story big' : 'sky-story'}>
       <div className="sky-story-head">
-        <SkyPicture list={[l]} label={`${l.c.name}, ${l.nights.length} of ${l.c.stars.length} stars`} width={160} height={110} />
+        <SkyPicture
+          list={[l]}
+          label={`${l.c.name}, ${l.nights.length} of ${l.c.stars.length} stars`}
+          width={figure ? 320 : 160}
+          height={figure ? 230 : 110}
+          figures={figure}
+        />
         <div>
           <h3>{l.c.name}</h3>
-          <p className="small-text">{done(l) ? `${l.c.stars.length} stars · finished ${l.doneOn}` : `${l.nights.length} of ${l.c.stars.length}`}</p>
+          <p className="small-text">{done(l) ? `${l.c.stars.length} stars · finished ${fullDay(l.doneOn!)}` : `${l.nights.length} of ${l.c.stars.length}`}</p>
         </div>
       </div>
       <p>{l.c.myth}</p>
