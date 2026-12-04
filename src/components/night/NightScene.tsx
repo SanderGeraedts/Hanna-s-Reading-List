@@ -37,7 +37,8 @@ export interface SceneSize {
   h: number
 }
 
-export const PHONE_SCENE: SceneSize = { w: 360, h: 480 }
+/** about two thirds of a phone's height (the scene is drawn full width) */
+export const PHONE_SCENE: SceneSize = { w: 360, h: 560 }
 export const WIDE_SCENE: SceneSize = { w: 800, h: 430 }
 
 /** A little pseudo-random sequence, so the background stars stand in the same place every time. */
@@ -84,17 +85,19 @@ interface Props {
   onFence: () => void
   /** the share picture: nothing to tap, no names anywhere (not even in the labels), nothing moving */
   share?: boolean
+  /** how much of the height is sky (the tall share picture has more sky and a lower, smaller hill) */
+  skyPart?: number
 }
 
-export function NightScene({ size, constellations, moon, sheep, more, jumper, jumpKey, instruments, dog, lullaby, lullabySeconds, reduce, empty, onPick, onFence, share = false }: Props) {
+export function NightScene({ size, constellations, moon, sheep, more, jumper, jumpKey, instruments, dog, lullaby, lullabySeconds, reduce, empty, onPick, onFence, share = false, skyPart = 0.54 }: Props) {
   // in the share picture nothing is a button and nothing is named
   const tap = share ? () => ({}) : press
   const named = (text: string) => (share ? {} : { 'aria-label': text })
   const { w: W, h: H } = size
   const phone = W < H
   const moonBox = phone ? 72 : 120
-  const skyBottom = H * 0.54
-  const hillTop = H * 0.6
+  const skyBottom = H * skyPart
+  const hillTop = H * (skyPart + 0.06)
   // a storybook chart: spread over the whole sky, clear of the moon, each as big as fits (no overlaps)
   const chart = useMemo(
     () => chartLayout(constellations.map((l) => l.c), { x: 6, y: 6, w: W - 12, h: skyBottom - 10 }, { x: W - moonBox - 4, y: 0, w: moonBox + 4, h: moonBox + 10 }),
@@ -196,7 +199,7 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
               />
             )}
             {litLines(l).map(([a, b]) => (
-              <line key={`${a}-${b}`} x1={at[a].x} y1={at[a].y} x2={at[b].x} y2={at[b].y} stroke="#f3d98a" strokeOpacity={done ? 0.75 : 0.45} strokeWidth={done ? r * 0.32 : r * 0.24} strokeLinecap="round" />
+              <line key={`${a}-${b}`} x1={at[a].x} y1={at[a].y} x2={at[b].x} y2={at[b].y} stroke="#f3d98a" strokeOpacity={done ? 0.75 : 0.7} strokeWidth={done ? r * 0.32 : r * 0.3} strokeLinecap="round" />
             ))}
             {l.c.stars.map((st, j) => {
               const on = j < l.nights.length
@@ -205,9 +208,9 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
                   key={st.name}
                   cx={at[j].x}
                   cy={at[j].y}
-                  r={on ? r * starSize(st.mag) * (done ? 1.2 : 1) : r * 0.6}
-                  fill={on ? '#ffe7a3' : '#7d88b8'}
-                  opacity={on ? 1 : empty ? 0.3 : 0.55}
+                  r={on ? r * starSize(st.mag) * (done ? 1.2 : 1) : r * 0.75}
+                  fill={on ? '#ffe7a3' : '#aab4e2'}
+                  opacity={on ? 1 : empty ? 0.4 : 0.75}
                   className={on ? 'night-star-lit' : undefined}
                   style={on ? { animationDelay: `${((i * 3 + j) % 5) * 0.37}s` } : undefined}
                 />
@@ -295,11 +298,26 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
           </g>
         )
       })}
-      {more > 0 && (
-        <text x={flockTo} y={ground(flockTo) + 6} fontSize={phone ? 12 : 15} textAnchor="end" fill="#f3d98a" className="night-sheep-more">
-          +{more}
-        </text>
-      )}
+      {/* "+N": a small gold pill just above the flock's right end, clear of every sheep */}
+      {more > 0 &&
+        (() => {
+          const fs = phone ? 11 : 14
+          const text = `+${more}`
+          const w = fs * 0.62 * text.length + fs
+          const h = fs * 1.5
+          const right = flockSpots.length ? Math.max(...flockSpots.map((p) => p.x + 10 * p.scale)) : flockTo
+          const top = flockSpots.length ? Math.min(...flockSpots.map((p) => p.y - 15 * p.scale)) : ground(flockTo)
+          const x = Math.min(right, stageX - stageW / 2 - 4) - w
+          const y = top - h - 4
+          return (
+            <g className="night-sheep-more">
+              <rect x={x} y={y} width={w} height={h} rx={h / 2} fill="#f3d98a" />
+              <text x={x + w / 2} y={y + h * 0.72} fontSize={fs} textAnchor="middle" fill="#1a1f46" fontWeight={700}>
+                {text}
+              </text>
+            </g>
+          )
+        })()}
       {jumper && (
         <g key={jumpKey} transform={`translate(${fenceX} ${fenceY}) scale(${sheepScale})`} className="night-sheep" {...named(sheepName(jumper))} {...tap(() => onPick({ kind: 'sheep', sheep: jumper }))}>
           <g className={reduce ? 'night-jumper still' : 'night-jumper'}>

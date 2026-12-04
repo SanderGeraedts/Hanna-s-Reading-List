@@ -292,6 +292,7 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
           onPick={() => {}}
           onFence={() => {}}
           share
+          skyPart={shape === 'tall' ? 0.74 : 0.54}
         />
       </div>
 
