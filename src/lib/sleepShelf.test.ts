@@ -55,7 +55,7 @@ describe('the sleep shelf bookcase (Hanna, 3 December 2026)', () => {
     expect(BOOKCASES.find((b) => b.id === 'sleep')!.label).toBe('🌙 Sleep')
   })
 
-  it('has every sleep read; an unread one only there, a read one on Read too', () => {
+  it('has every sleep read, and from 4 Dec 2026 a read one only there too', () => {
     const waiting = book('waiting', '2026-06-01', { sleepRead: true, formats: ['audiobook'] })
     const done = book('done', '2026-06-01', { sleepRead: true, status: 'read', finished: ['2026-07-01'] })
     const pile = book('pile', '2026-12-05')
@@ -64,8 +64,8 @@ describe('the sleep shelf bookcase (Hanna, 3 December 2026)', () => {
     expect(inBookcase(waiting, 'sleep', sleep)).toBe(true)
     for (const c of ['all', 'read', 'want', 'someday', 'digital', 'wish'] as const) expect(inBookcase(waiting, c, sleep)).toBe(false)
     expect(inBookcase(done, 'sleep', sleep)).toBe(true)
-    expect(inBookcase(done, 'read', sleep)).toBe(true)
-    expect(inBookcase(done, 'all', sleep)).toBe(true)
+    expect(inBookcase(done, 'read', sleep)).toBe(false)
+    expect(inBookcase(done, 'all', sleep)).toBe(false)
     expect(inBookcase(pile, 'sleep', sleep)).toBe(false)
     expect(applyView(shelf, view('sleep')).map((b) => b.id)).toEqual(['waiting', 'done'])
     expect(applyView(shelf, view('all')).map((b) => b.id)).toEqual(['done', 'pile'])
