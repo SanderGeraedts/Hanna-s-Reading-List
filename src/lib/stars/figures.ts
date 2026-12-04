@@ -1,4 +1,5 @@
 import type { Constellation } from './constellations'
+import { DRAWN } from './figureArt'
 import { layoutSky } from './projection'
 import type { Point } from './projection'
 
@@ -39,8 +40,8 @@ const ring = (x: number, y: number, s: number) =>
 
 const join = (...parts: string[]) => parts.join(' ')
 
-/** The drawings, by constellation id. */
-export const FIGURES: Readonly<Record<string, string>> = {
+/** The first sketches, by constellation id; the finished drawings (`figureArt.ts`) replace them. */
+const SKETCHES: Readonly<Record<string, string>> = {
   // the hunter: head, shoulders, belt, tunic, raised club and shield
   orion: join(
     ring(50, -2, 6),
@@ -360,4 +361,7 @@ export function figureTransform(c: Constellation, at: readonly Point[]): string 
   const ty = ay0 - oy0 * sy
   const f = (n: number) => Math.round(n * 1000) / 1000
   return `matrix(${f(sx)} 0 0 ${f(sy)} ${f(tx)} ${f(ty)})`
-}
+}/** The drawings, by constellation id. */
+export const FIGURES: Readonly<Record<string, string>> = { ...SKETCHES, ...DRAWN }
+
+
