@@ -14771,3 +14771,282 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
     animation: none;
   }
 }
+
+/* ---- 🌙 Night page (Hanna, 4 December 2026): always night, the whole page dark, also in light mode ---- */
+.night-page {
+  --surface: rgba(20, 28, 70, 0.96);
+  --surface-solid: #141c46;
+  --surface-sunken: rgba(0, 0, 0, 0.25);
+  --surface-raised: rgba(255, 244, 220, 0.07);
+  --surface-hover: rgba(255, 244, 220, 0.13);
+  --border: rgba(243, 217, 138, 0.18);
+  --border-strong: rgba(243, 217, 138, 0.32);
+  --text: #f6ecd6;
+  --muted: #c9c0a8;
+  --accent: #f3d98a;
+  --accent-hover: #f8e4a6;
+  --accent-soft: rgba(243, 217, 138, 0.18);
+  --accent-line: rgba(243, 217, 138, 0.6);
+  --accent-ink: #1a1f46;
+  color: var(--text);
+}
+/* the whole page dark, behind the header too, also in light mode (the page itself keeps the
+   dashboard's room for the header, so it opens with the top line in view) */
+.dashboard:has(> .night-page) {
+  background: #0e1640;
+}
+.sky-story.big .sky-story-head {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sky-story.big .sky-picture {
+  max-width: 440px;
+  width: 100%;
+}
+.night-page .dash-card {
+  background: var(--surface);
+  color: var(--text);
+}
+.night-page h1,
+.night-page h2,
+.night-page h3 {
+  color: var(--text);
+}
+.night-page .link-btn {
+  color: var(--accent);
+}
+.night-top {
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.night-switch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+.night-season {
+  min-width: 8.5rem;
+  text-align: center;
+  font-weight: 600;
+}
+.night-share {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-left: auto;
+}
+.night-share-shape {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+.night-share-scene {
+  display: none;
+}
+.night-stage-wrap {
+  position: relative;
+}
+.night-scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.9rem;
+  background: #0e1640;
+}
+@media (max-width: 720px) {
+  .night-scene {
+    max-height: 68vh;
+  }
+}
+.night-scene [role='button'] {
+  cursor: pointer;
+}
+.night-scene [role='button']:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.night-constellation.done .night-star-lit {
+  filter: drop-shadow(0 0 3px #ffe7a3);
+}
+.night-constellation.done line {
+  filter: drop-shadow(0 0 2px #f3d98a);
+}
+.night-sheep-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: transform 1.4s ease-in-out;
+  filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.55));
+}
+/* ▶ Lullaby: the sheep lie down one by one, the stars twinkle softly in time */
+.night-scene.lullaby .night-sheep-body {
+  transform: scale(1.08, 0.62);
+}
+.night-scene.lullaby .night-star-lit {
+  animation: night-twinkle var(--night-beat, 1.86s) ease-in-out infinite;
+}
+@keyframes night-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.night-cloud {
+  animation: night-cloud-drift 90s ease-in-out infinite alternate;
+}
+@keyframes night-cloud-drift {
+  from {
+    translate: -24px 0;
+  }
+  to {
+    translate: 24px 0;
+  }
+}
+.night-jumper {
+  transform: translate(46px, 0);
+  animation: night-sheep-jump 2.4s ease-in-out 0.6s both;
+}
+.night-jumper.still {
+  animation: none;
+}
+@keyframes night-sheep-jump {
+  0% {
+    transform: translate(-46px, 0);
+  }
+  35% {
+    transform: translate(-20px, 0);
+  }
+  50% {
+    transform: translate(0, -26px) rotate(-14deg);
+  }
+  65% {
+    transform: translate(20px, 0);
+  }
+  100% {
+    transform: translate(46px, 0);
+  }
+}
+.night-moon-name {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.7rem;
+  margin: 0;
+  color: rgba(251, 238, 193, 0.75);
+}
+.night-empty {
+  position: absolute;
+  inset: 40% 1rem auto;
+  margin: 0;
+  text-align: center;
+  font-weight: 600;
+  color: var(--accent);
+}
+.night-gold {
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+  color: #f3d98a;
+  font-weight: 700;
+  text-shadow: 0 1px 3px #0e1640, 0 0 8px rgba(14, 22, 64, 0.9);
+}
+.night-card .night-gold {
+  position: static;
+  text-align: left;
+  text-shadow: none;
+}
+.night-card {
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  max-height: 80%;
+  overflow: auto;
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.9rem 1rem;
+  border-radius: 0.9rem;
+  background: rgba(20, 28, 70, 0.97);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.4);
+  animation: night-card-up 0.35s ease-out both;
+}
+.night-card.still {
+  animation: none;
+}
+.night-card h3 {
+  margin: 0;
+}
+.night-card-close {
+  justify-self: end;
+}
+@keyframes night-card-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.night-below {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+  margin-top: var(--space-3, 0.75rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 860px) {
+  .night-below {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.night-listening-book {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.night-star-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.3rem;
+}
+.orchestra-night-link {
+  margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .night-cloud,
+  .night-jumper,
+  .night-card,
+  .night-scene.lullaby .night-star-lit {
+    animation: none;
+  }
+  .night-sheep-body {
+    transition: none;
+  }
+  .night-scene.lullaby .night-sheep-body {
+    transform: none;
+  }
+}
+.night-scene.still .night-cloud,
+.night-scene.still .night-stage-instrument,
+.night-scene.still .night-stage-halo {
+  animation: none;
+}

@@ -128,3 +128,29 @@ describe('the hill and the jump', () => {
     expect(jumpLine({ day: '2026-11-30', kind: 'lilac' }, TODAY)).toBe('A new lilac sheep jumped the fence for your sleep read on 30 November.')
   })
 })
+
+describe('sheep names (Night page, 4 Dec 2026)', () => {
+  it('calls a white sheep "Sheep of <date>" and gives a rare one a fixed made-up name', async () => {
+    const { sheepName, RARE_SHEEP_NAMES } = await import('./sheep')
+    expect(sheepName({ day: '2026-12-02', kind: 'white' })).toBe('Sheep of 2 Dec')
+    const a = sheepName({ day: '2026-11-20', kind: 'lilac' })
+    expect(RARE_SHEEP_NAMES).toContain(a)
+    // the same night always gets the same name, whatever its kind is drawn as
+    expect(sheepName({ day: '2026-11-20', kind: 'starry' })).toBe(a)
+    const names = new Set(Array.from({ length: 30 }, (_, i) => sheepName({ day: `2026-01-${String(i + 1).padStart(2, '0')}`, kind: 'black' })))
+    expect(names.size).toBeGreaterThan(5)
+  })
+})
+
+describe('the Night page’s hill (4 Dec 2026)', () => {
+  it('shows the newest sheep as they came, mostly white, and the rest as "+M"', async () => {
+    const { newestSheep, sheepKind, fullDay } = await import('./sheep')
+    const days = Array.from({ length: 120 }, (_, i) => new Date(Date.UTC(2026, 0, 1 + i * 2)).toISOString().slice(0, 10))
+    const flock = { year: 2026, sheep: days.map((day) => ({ day, kind: sheepKind(day, 1, false) })), rare: [] }
+    const { shown, more } = newestSheep(flock, 16)
+    expect(shown).toEqual(flock.sheep.slice(-16))
+    expect(more).toBe(104)
+    expect(flock.sheep.filter((s) => s.kind === 'white').length / flock.sheep.length).toBeGreaterThan(0.75)
+    expect(fullDay('2026-12-04')).toBe('4 Dec 2026')
+  })
+})

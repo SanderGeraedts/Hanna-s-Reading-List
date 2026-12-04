@@ -225,3 +225,13 @@ export function yearSkies(sky: StarSky, year: number): SeasonSky[] {
 }
 
 export type { SkyRegion }
+
+/**
+ * The lines of a figure drawn so far (Night page, 4 December 2026: CONSTELLATION LINES GROW STAR BY
+ * STAR): a line is drawn once both its stars are lit, so the figure joins up night by night and is
+ * whole when it is finished.
+ */
+export function litLines(l: Pick<LitConstellation, 'c' | 'nights'>): Array<[number, number]> {
+  const n = l.nights.length
+  return l.c.lines.filter(([a, b]) => a < n && b < n)
+}

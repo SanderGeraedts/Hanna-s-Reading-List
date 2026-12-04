@@ -45,10 +45,10 @@ export function inBookcase(book: Book, bookcase: BookcaseId, sleep: ReadonlySet<
   if (bookcase === 'wish') return !!book.wish
   if (book.wish) return false
   // the sleep shelf (Hanna, 3 December 2026) has every sleep read (`sleep`: their ids, from
-  // sleepShelfIds); one she still wants to read is there and in no other bookcase, one she is
-  // reading or has read is on Read (and All, Digital) as well
+  // sleepShelfIds); from 4 December 2026 (Hanna) a sleep read is there and in no other bookcase,
+  // also the one she is listening to and the ones she has read
   if (bookcase === 'sleep') return sleep.has(book.id)
-  if (sleep.has(book.id) && book.status === 'want') return false
+  if (sleep.has(book.id)) return false
   // a book on Someday (D-0133) is on the Someday bookcase and in no other
   if (bookcase === 'someday') return isSomeday(book)
   if (isSomeday(book)) return false
@@ -248,7 +248,7 @@ export function passesFilters(book: Book, filters: ShelfFilters): boolean {
 export function applyView(books: Book[], view: ShelfView): Book[] {
   // her sleep reads, worked out from her own books (a wish never makes one)
   const sleep = sleepShelfIds(books.filter((b) => !b.wish))
-  if (view.bookcase === 'all' && !isFiltered(view.filters) && !books.some((b) => b.wish || isSomeday(b) || (sleep.has(b.id) && b.status === 'want'))) return books
+  if (view.bookcase === 'all' && !isFiltered(view.filters) && !books.some((b) => b.wish || isSomeday(b) || sleep.has(b.id))) return books
   const out = books.filter((b) => inBookcase(b, view.bookcase, sleep) && passesFilters(b, view.filters))
   return view.bookcase === 'sleep' ? byLastListened(out) : out
 }

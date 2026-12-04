@@ -192,6 +192,8 @@ interface DashboardProps extends Props {
   onOpenDarts?: () => void
   /** the 🎻 lines (Hanna, 3 Dec 2026): the Orchestra page */
   onOpenOrchestra?: () => void
+  /** 'Night →' on the goodnight line after 22:00 (4 Dec 2026): the 🌙 Night page */
+  onOpenNight?: () => void
   /** "Open ›" on My year: the Stats page (T-0080) */
   onOpenStats?: () => void
   /** the 📍 line: Stats, at the map (T-0128) */
@@ -265,6 +267,7 @@ export function Dashboard({
   onOpenGarden,
   onOpenDarts,
   onOpenOrchestra,
+  onOpenNight,
   onOpenStats,
   onOpenMap,
   factMark = 0,
@@ -1093,6 +1096,7 @@ export function Dashboard({
           swaps={badgeExtras.swaps}
           onOpenChallenges={onOpenChallenges}
           dogName={treatExtras.dog?.n}
+          onOpenNight={onOpenNight}
           dartsDays={dartsDays}
         />
       )}

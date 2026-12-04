@@ -298,3 +298,17 @@ describe('the Format filter, several at once (Hanna, 2 December)', () => {
     expect(toggleFormat(toggleFormat(f, 'ebook'), 'storytel')).toBeNull()
   })
 })
+
+describe('sleep reads only on the Sleep bookcase (Hanna, 4 December 2026)', () => {
+  it('keeps every sleep read, also the one she listens to and read ones, off the other bookcases', () => {
+    const sleep = new Set(['s1', 's2', 's3'])
+    const reading = book({ id: 's1', status: 'reading' })
+    const read = book({ id: 's2', status: 'read' })
+    const want = book({ id: 's3', status: 'want' })
+    for (const b of [reading, read, want]) {
+      expect(inBookcase(b, 'sleep', sleep)).toBe(true)
+      for (const c of ['all', 'read', 'want', 'digital', 'someday'] as const) expect(inBookcase(b, c, sleep)).toBe(false)
+    }
+    expect(inBookcase(book({ id: 'x', status: 'reading' }), 'all', sleep)).toBe(true)
+  })
+})

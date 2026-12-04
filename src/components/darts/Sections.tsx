@@ -13,18 +13,24 @@ import { Bookworm } from './Bookworm'
 const where = (leg: Leg) => `Match ${leg.match} · Set ${leg.set} · Leg ${leg.number}`
 export const legWhere = where
 
+/** where she can check out while on a finish (Hanna, 4 December 2026) */
+export const nextChance = (next: { title: string; quarter: number; page: number } | null | undefined) =>
+  next ? `On a finish! Check out at page ${next.page} of ${next.title} (${next.quarter}%), or by finishing any book.` : 'On a finish! Check out by finishing any book.'
+
 export function Scoreboard({
   game,
   nick,
   worm,
   caller,
   banter,
+  next,
 }: {
   game: Game
   nick: string
   worm: string
   caller: string | null
   banter: string
+  next?: { title: string; quarter: number; page: number } | null
 }) {
   const leg = game.current
   const match = game.matches.at(-1)!
@@ -78,6 +84,7 @@ export function Scoreboard({
           </tbody>
         </table>
         {hint && <p className="darts-hint small-text">Checkout: {hint}</p>}
+        {checkingOut && !leg.winner && <p className="darts-hint small-text">{nextChance(next)}</p>}
         <p className="darts-where small-text">{leg.rematch ? `Rematch · you start on ${leg.startAt}` : where(leg)}</p>
       </div>
       {caller && <p className="darts-caller">{caller}</p>}
@@ -192,7 +199,7 @@ function SetRows({
                 {l.checkout && (
                   <>
                     {' '}
-                    · checkout{' '}
+                    · checkout{l.checkout.quarter ? ` at ${l.checkout.quarter}% of` : ''}{' '}
                     {books.has(l.checkout.bookId) && onShowBook ? (
                       <button type="button" className="link-button darts-book-link" onClick={() => onShowBook(l.checkout!.bookId)}>
                         <em>{l.checkout.title}</em>

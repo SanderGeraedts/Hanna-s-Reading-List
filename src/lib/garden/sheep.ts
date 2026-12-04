@@ -175,3 +175,49 @@ export function jumpLine(sheep: Sheep, today: string): string {
       : `your sleep read on ${new Date(`${sheep.day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`
   return `${what} jumped the fence for ${when}.`
 }
+
+/** The made-up names a rare sheep can get (Night page, 4 Dec 2026); white sheep stay "Sheep of <date>". */
+export const RARE_SHEEP_NAMES: readonly string[] = [
+  'Lavender',
+  'Twinkle',
+  'Midnight',
+  'Moonbeam',
+  'Snuggles',
+  'Stardust',
+  'Dreamy',
+  'Pillow',
+  'Velvet',
+  'Hush',
+  'Nightingale',
+  'Cocoa',
+  'Marshmallow',
+  'Lullaby',
+  'Willow',
+  'Blossom',
+]
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** "2 Dec", from a `yyyy-mm-dd` day, the same on every device. */
+export const shortDay = (day: string) => `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ''}`.trim()
+
+/**
+ * A sheep's name (Night page, 4 Dec 2026): a rare one gets a fixed made-up name, picked from its
+ * night so every device shows the same one (Lavender, Twinkle, Midnight…); a white one is
+ * "Sheep of 2 Dec".
+ */
+export function sheepName(s: Sheep): string {
+  if (s.kind === 'white') return `Sheep of ${shortDay(s.day)}`
+  return RARE_SHEEP_NAMES[Math.floor(nightLuck(`name|${s.day}`) * RARE_SHEEP_NAMES.length)]
+}
+
+/** "4 Dec 2026", from a `yyyy-mm-dd` day (the Night page's dates). */
+export const fullDay = (day: string) => `${shortDay(day)} ${day.slice(0, 4)}`
+
+/**
+ * The sheep on the Night page's hill (4 Dec 2026): simply the newest ones, as they came, so the
+ * flock looks like it really is (mostly white, a rare one now and then); the rest are a "+M".
+ */
+export function newestSheep(flock: Flock, max = SHEEP_SHOWN): { shown: Sheep[]; more: number } {
+  return { shown: flock.sheep.slice(-max), more: Math.max(0, flock.sheep.length - max) }
+}

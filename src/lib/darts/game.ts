@@ -1,5 +1,5 @@
 import { addDays } from '../insightsMore'
-import type { DartsFinish, DartsPages } from './pages'
+import type { DartsFinish, DartsPages, Quarter } from './pages'
 import { usualCalendarDay, usualReadingDay } from './pages'
 import { dayMoment, legMoments } from './moments'
 import type { Moment } from './moments'
@@ -72,6 +72,8 @@ export interface Checkout {
    * played before this was kept.
    */
   score?: number
+  /** checked out by passing this quarter mark of the book, not by finishing it (Hanna, 4 December 2026) */
+  quarter?: Quarter
 }
 
 export interface Leg {
@@ -152,6 +154,9 @@ export interface DartsEvent {
   match: number
   set: number
   leg: number
+  /** on 'leg-her': checked out at this quarter mark of `title`, not by finishing a book */
+  quarter?: Quarter
+  title?: string
 }
 
 export interface Game {
@@ -283,15 +288,16 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
     let winner: Side | undefined
     if (done?.length) {
       winner = 'her'
-      // the checkout book: the one she read most of that day
-      const pick = [...done].sort((a, b) => (raw?.books[b.bookId] ?? 0) - (raw?.books[a.bookId] ?? 0))[0]
-      leg.checkout = { bookId: pick.bookId, title: pick.title, pages: pick.pages }
+      // the checkout book: a finished book before a quarter mark, then the one she read most of that day
+      const pick = [...done].sort((a, b) => Number(!!a.quarter) - Number(!!b.quarter) || (raw?.books[b.bookId] ?? 0) - (raw?.books[a.bookId] ?? 0))[0]
+      leg.checkout = { bookId: pick.bookId, title: pick.title, pages: pick.pages, ...(pick.quarter && { quarter: pick.quarter }) }
       if (leftBefore >= 2 && checkoutFor(leftBefore)) leg.checkout.score = leftBefore
       for (const kind of legMoments({
         days: leg.days,
         readingDays: Math.max(leg.readingDays, streakDays),
-        checkoutPages: pick.pages,
-        lastOfSeries: done.some((f) => f.lastOfSeries && f.bookId === pick.bookId),
+        // a quarter mark wins the leg, but a big fish needs a finished book (Hanna, 4 December 2026)
+        checkoutPages: pick.quarter ? 0 : pick.pages,
+        lastOfSeries: !pick.quarter && done.some((f) => f.lastOfSeries && !f.quarter && f.bookId === pick.bookId),
         newRules: day >= RULES_FROM,
         realReadingDays: leg.readingDays,
       })) {
@@ -307,7 +313,8 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
     leg.winner = winner
     leg.end = day
     set[winner]++
-    events.push({ ...at, kind: winner === 'her' ? 'leg-her' : 'leg-worm' })
+    const q = winner === 'her' ? leg.checkout?.quarter : undefined
+    events.push({ ...at, kind: winner === 'her' ? 'leg-her' : 'leg-worm', ...(q && { quarter: q, title: leg.checkout!.title }) })
     // from SAME_DAY_FROM the next one starts today, with only the pages read after the win
     const sameDay = day >= SAME_DAY_FROM
     const next = sameDay ? day : addDays(day, 1)

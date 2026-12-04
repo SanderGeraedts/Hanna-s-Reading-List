@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { requestBookshop } from './bookshop/BookshopCard'
-import { DEFAULT_TABS, MAX_TABS, addTab, defaultTabs, moveTab, readTabs, removeTab, subscribeTabs, underMore, writeTabs } from '#/lib/pageTabs'
+import { DEFAULT_TABS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subscribeTabs, underMore, writeTabs } from '#/lib/pageTabs'
 import type { TabId } from '#/lib/pageTabs'
 
-export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'darts' | 'orchestra'
+export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'night' | 'darts' | 'orchestra'
 
 export const VIEWS = [
   { view: 'shelf', icon: '📚', label: 'Bookshelf' },
@@ -16,6 +16,8 @@ export const VIEWS = [
   { view: 'calendar', icon: '📅', label: 'Calendar' },
   { view: 'creatures', icon: '🐾', label: 'Creatures' },
   { view: 'garden', icon: '🌱', label: 'Garden' },
+  // her nights: the sky, the sheep, the night stage and tonight's sleep read (Hanna, 4 Dec 2026)
+  { view: 'night', icon: '🌙', label: 'Night' },
   // darts against The Bookworm (T-0150)
   { view: 'darts', icon: '🎯', label: 'Darts' },
   // the bandstand and her musicians on a stage of their own (Hanna, 2 Dec 2026): after the Bookshop
@@ -44,6 +46,8 @@ export function tabInfo(id: TabId): { icon: string; label: string; short: string
 /** Her tabs on this device (Hanna, 3 Dec 2026): five always in view, the rest under More. */
 export function useMyTabs(): [TabId[], (next: TabId[]) => void] {
   const tabs = useSyncExternalStore(subscribeTabs, readTabs, defaultTabs)
+  // 🌙 Night joins her tabs once on this device, when there is room (Hanna, 4 Dec 2026)
+  useEffect(() => addNightOnce(), [])
   return [tabs, writeTabs]
 }
 

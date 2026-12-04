@@ -1,11 +1,14 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { writeTabs } from '#/lib/pageTabs'
+import { NIGHT_TAB_KEY, writeTabs } from '#/lib/pageTabs'
 
 const requestBookshop = vi.fn()
 vi.mock('./bookshop/BookshopCard', () => ({ requestBookshop: () => requestBookshop() }))
 
 const { BottomBar, PageTabs, openBookshop } = await import('./PageTabs')
+
+// these tests start after the one-time Night swap (pageTabs.test.ts covers the swap itself)
+beforeEach(() => localStorage.setItem(NIGHT_TAB_KEY, '1'))
 
 afterEach(() => {
   cleanup()
@@ -26,7 +29,7 @@ describe('her tabs on a computer (Hanna, 3 Dec 2026)', () => {
     const more = within(screen.getByRole('menu', { name: 'More pages' }))
       .getAllByRole('menuitem')
       .map((b) => b.textContent?.trim())
-    expect(more).toEqual(['🗂️ Series', '📈 Stats', '🐾 Creatures', '🌱 Garden', '🪙 Bookshop', '🎻 Orchestra', '✏️ Pick my tabs'])
+    expect(more).toEqual(['🗂️ Series', '📈 Stats', '🐾 Creatures', '🌱 Garden', '🌙 Night', '🪙 Bookshop', '🎻 Orchestra', '✏️ Pick my tabs'])
   })
 
   it('More › Bookshop asks for the shop and goes to the dashboard', () => {

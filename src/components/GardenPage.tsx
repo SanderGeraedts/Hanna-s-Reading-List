@@ -44,12 +44,11 @@ import { GardenShareButton } from './garden/GardenShare'
 import { flatPlace, flatPoint, sceneAspect, sceneColumns, scenePlace, scenePoint } from './garden/gardenView'
 import { useGarden } from './garden/useGarden'
 import { useSheep } from './garden/useSheep'
-import { SheepCard } from './garden/SheepCard'
 import { SheepHillFlat } from './garden/SheepFlat'
 import { hillPlace } from './garden/sheepModel'
 import { useSeen } from './garden/useSeen'
 import { BorderLayer, CollectionBox, GardenJobCard, HiddenFind, MemoryCards, useFuller, useGardenMore } from './garden/GardenMore'
-import { NightSkyCard, StarStrip, useSkyDots } from './StarSky'
+import { StarStrip, useSkyDots } from './StarSky'
 
 /**
  * The 🌱 Garden tab (T-0061 Design §1–§5, T-0063, T-0064, T-0066): the year's
@@ -412,9 +411,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
           )}
         </section>
         <GardenJobCard more={more} onSay={(line) => line && say(line)} />
-        <NightSkyCard books={books} onShowBook={onShowBook} today={garden.today} />
         <GardenAlbum books={books} garden={garden} year={current.year} />
-        {sheep.flock.sheep.length > 0 && <SheepCard flock={sheep.flock} />}
         <Look
           season={garden.season}
           weather={garden.weather}

@@ -25,8 +25,6 @@ import { ConcertSlide, ProgrammeSlide } from './ConcertSlides'
 import { PracticeLine } from './PracticeLine'
 import { playPiece } from './playPiece'
 import { nightStage } from '#/lib/music/nightStage'
-import { DEFAULT_VOLUME } from '#/lib/sounds'
-import { NightStage } from './NightStage'
 
 /**
  * The 🎻 Orchestra tab (Hanna, 2 Dec 2026): the bandstand and the musicians that left the garden,
@@ -40,13 +38,11 @@ interface Props {
   books: Book[]
   /** the day, for tests; the device's own otherwise */
   today?: string
-  /** her calm-sounds volume (0 to 1), which the night stage's lullaby plays at */
-  soundVolume?: number
-  /** the hour, for tests; the device's clock otherwise (the night stage glows after 22:00) */
-  hour?: number
+  /** '🌙 Night stage →': the night stage moved to the 🌙 Night page (Hanna, 4 Dec 2026) */
+  onOpenNight?: () => void
 }
 
-export function OrchestraPage({ books, today = localDay(), soundVolume = DEFAULT_VOLUME, hour }: Props) {
+export function OrchestraPage({ books, today = localDay(), onOpenNight }: Props) {
   const { days: practice } = usePractice()
   const combo = useMemo(() => comboDays(books, practice, today), [books, practice, today])
   const years = useMemo(() => orchestraYears(books, practice, combo, today), [books, practice, combo, today])
@@ -56,7 +52,7 @@ export function OrchestraPage({ books, today = localDay(), soundVolume = DEFAULT
   const isNow = shown.year === thisYear.year
   const next = useMemo(() => nextMusician(books, today), [books, today])
   const run = comboRun(combo, today)
-  // the night stage (TODO LIST parts 16 and 17): the shown year's night instruments, apart from the orchestra
+  // the night stage (TODO LIST parts 16 and 17) lives on the 🌙 Night page now (4 Dec 2026): only a link here
   const night = useMemo(() => nightStage(books, shown.year, today), [books, shown.year, today])
 
   // ▶ Play: the piece and the orchestra playing, until it ends or she stops it
@@ -136,13 +132,19 @@ export function OrchestraPage({ books, today = localDay(), soundVolume = DEFAULT
             </span>
           </div>
           {/* the concert view, the same as in the year story (Hanna, 2 December: not the plain 3D stage) */}
-          <div className={night.nights > 0 ? 'orchestra-stages with-night' : 'orchestra-stages'}>
+          <div className="orchestra-stages">
             <div className="orchestra-stage">
               <ConcertSlide music={shown.music} playing={playing} />
             </div>
-            {/* the night instruments' own moonlit stage, beside the orchestra's: shown once the year has a sleep-read night */}
-            {night.nights > 0 && <NightStage stage={night} volume={soundVolume} hour={hour} onPlay={() => playing && end()} />}
           </div>
+          {/* the night instruments' moonlit stage moved to the 🌙 Night page (Hanna, 4 Dec 2026): a link to it */}
+          {night.nights > 0 && onOpenNight && (
+            <p className="small-text orchestra-night-link">
+              <button type="button" className="link-btn" onClick={onOpenNight}>
+                🌙 Night stage →
+              </button>
+            </p>
+          )}
           {welcome?.line && <p className="small-text orchestra-news">{welcome.line}</p>}
           {isNow && <p className="small-text">{bandstandLine(shown.music, run)}</p>}
           {playing && (
