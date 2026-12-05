@@ -1,3 +1,4 @@
+import { AlbumLink } from '../albums/openAlbum'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
@@ -5,6 +6,8 @@ import { addDays } from '#/lib/creatures/days'
 import { SHEEP_HOW, SHEEP_NAME, fullDay, newestSheep, sheepName, yearFlock } from '#/lib/garden/sheep'
 import type { Sheep, SheepKind } from '#/lib/garden/sheep'
 import { LULLABY_BEAT, lullaby, lullabyLength, nightStage } from '#/lib/music/nightStage'
+import { nightLullabies } from '#/lib/music/lullabies'
+import type { Lullaby } from '#/lib/music/lullabies'
 import type { NightStage as Stage } from '#/lib/music/nightStage'
 import { DEFAULT_VOLUME } from '#/lib/sounds'
 import { litStars, nightBooks, skyNow, starSky } from '#/lib/stars/starSky'
@@ -34,7 +37,6 @@ import type { Milestone } from '#/lib/night/night'
 import { Cover } from '../common'
 import { useDog } from '../dog/DogContext'
 import { usePhone, useReducedMotion } from '../creatures/pose'
-import { SheepCard } from '../garden/SheepCard'
 import { playLullaby } from '../music/playLullaby'
 import { ConstellationStory } from '../StarSky'
 import { NightScene, PHONE_SCENE, WIDE_SCENE } from './NightScene'
@@ -74,9 +76,11 @@ interface Props {
   onOpenSleepCase?: () => void
 }
 
-/** ▶ the lullaby (all of it, or one instrument's part), stopped on leaving, hiding or a second press. */
+/** ▶ a lullaby (all of it, or one instrument's part), stopped on leaving, hiding or a second press. */
 function useLullaby(volume: number) {
   const [playing, setPlaying] = useState<null | 'all' | number>(null)
+  // which lullaby plays (Hanna, 5 December 2026: one more with each night instrument)
+  const [tune, setTune] = useState<string | null>(null)
   const stop = useRef<(() => void) | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const end = () => {
@@ -84,6 +88,7 @@ function useLullaby(volume: number) {
     stop.current = null
     clearTimeout(timer.current)
     setPlaying(null)
+    setTune(null)
   }
   useEffect(() => end, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -91,19 +96,21 @@ function useLullaby(volume: number) {
     document.addEventListener('visibilitychange', onHide)
     return () => document.removeEventListener('visibilitychange', onHide)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const play = (stage: Stage, which: 'all' | number) => {
+  const play = (stage: Stage, which: 'all' | number, song: Lullaby) => {
     const was = playing
+    const wasTune = tune
     end()
-    if (was === which) return
+    if (was === which && wasTune === song.id) return
     const n = stage.instruments.length
     // without instruments yet the tune plays alone, on a soft bell
-    const notes = n ? lullaby(n).filter((x) => which === 'all' || x.part === which) : lullaby(1)
+    const notes = n ? lullaby(n, song.parsed).filter((x) => which === 'all' || x.part === which) : lullaby(1, song.parsed)
     const voices = n ? stage.instruments.map((i) => i.voice) : (['bell'] as const)
     stop.current = playLullaby(notes, voices, volume)
     setPlaying(which)
+    setTune(song.id)
     timer.current = setTimeout(end, (lullabyLength(notes) + LULLABY_BEAT * 3) * 1000)
   }
-  return { playing, play, end }
+  return { playing, tune, play, end }
 }
 
 function Milestones({ list }: { list: readonly Milestone[] }) {
@@ -173,7 +180,12 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
   const music = useLullaby(soundVolume)
   useEffect(() => music.end(), [step.year, step.season]) // eslint-disable-line react-hooks/exhaustive-deps
   const lullabyOn = music.playing === 'all'
-  const lullabySeconds = useMemo(() => lullabyLength(lullaby(Math.max(1, stage.instruments.length))), [stage.instruments.length])
+  // Brahms' first, then one more lullaby with each night instrument (Hanna, 5 December 2026); ▶
+  // Lullaby plays the newest, the list any of them
+  const lullabies = useMemo(() => nightLullabies(stage.instruments.length), [stage.instruments.length])
+  const newestSong = lullabies[lullabies.length - 1]
+  const song = lullabies.find((l) => l.id === music.tune) ?? newestSong
+  const lullabySeconds = useMemo(() => lullabyLength(lullaby(Math.max(1, stage.instruments.length), song.parsed)), [stage.instruments.length, song])
 
   const [card, setCard] = useState<Pick | null>(null)
   useEffect(() => {
@@ -215,7 +227,7 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
     <div className="night-page">
       <header className="challenges-head night-head">
         <h1>🌙 Night</h1>
-        <button type="button" className="btn night-lullaby" aria-pressed={lullabyOn} onClick={() => music.play(stage, 'all')}>
+        <button type="button" className="btn night-lullaby" aria-pressed={lullabyOn} onClick={() => (lullabyOn ? music.end() : music.play(stage, 'all', newestSong))}>
           {lullabyOn ? '■ Stop' : '▶ Lullaby'}
         </button>
       </header>
@@ -276,7 +288,7 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
             stage={stage}
             milestones={milestones}
             playing={music.playing}
-            onPlay={(i) => music.play(stage, i)}
+            onPlay={(i) => music.play(stage, i, song)}
             onShowBook={onShowBook}
             onClose={() => setCard(null)}
             reduce={reduce}
@@ -284,7 +296,7 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
         )}
         {lullabyOn && (
           <p className="visually-hidden" role="status">
-            Brahms' lullaby is playing.
+            {song.title} is playing.
           </p>
         )}
       </div>
@@ -338,53 +350,36 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
             </button>
           )}
         </section>
-        <section className="dash-card night-star-list" aria-labelledby="night-stars-title">
-          <h2 id="night-stars-title">✨ Your stars</h2>
-          {finished.length === 0 && <p className="small-text">No {now.season} constellations finished yet.</p>}
-          {(finished.length > 0 || (now.filling && now.lit > 0)) && (
-            <ul className="night-star-lines">
-              {finished.map((l) => (
-                <li key={`${l.c.id}-${l.doneOn}`}>
-                  <button type="button" className="link-btn" onClick={() => setCard({ kind: 'constellation', l })}>
-                    {l.c.name}
+        <section className="dash-card night-lullabies" aria-labelledby="night-lullabies-title">
+          <h2 id="night-lullabies-title">Lullabies</h2>
+          <p className="small-text">
+            {lullabies.length < 9 ? 'Every new night instrument brings one more lullaby.' : 'The night stage knows every lullaby.'}
+          </p>
+          <ul className="repertoire-list">
+            {[...lullabies].reverse().map((l) => {
+              const on = lullabyOn && music.tune === l.id
+              return (
+                <li key={l.id} className="repertoire-piece">
+                  <button type="button" className="btn small icon repertoire-play" aria-pressed={on} aria-label={`${on ? 'Stop' : 'Play'} ${l.title}`} onClick={() => music.play(stage, 'all', l)}>
+                    {on ? '■' : '▶'}
                   </button>
-                  <span className="small-text">
-                    {' '}
-                    · {fullDay(l.doneOn!)} · {l.c.stars.length} stars
+                  <span>
+                    <strong>{l.title}</strong> <span className="small-text">· {l.composer}</span>
+                    <br />
+                    <span className="small-text">{l.story}</span>
                   </span>
                 </li>
-              ))}
-              {now.filling && now.lit > 0 && (
-                <li key={`${now.filling.c.id}-filling`}>
-                  <button type="button" className="link-btn" onClick={() => setCard({ kind: 'constellation', l: now.filling! })}>
-                    {now.filling.c.name}
-                  </button>
-                  <span className="small-text">
-                    {' '}
-                    · {now.lit} of {now.total}
-                  </span>
-                </li>
-              )}
-            </ul>
-          )}
+              )
+            })}
+          </ul>
         </section>
-        {flock.sheep.length > 0 && <SheepCard flock={flock} />}
-        {album.some((q) => q.squares.length > 0) && (
-          <section className="dash-card night-quilt-album" aria-labelledby="night-quilt-title">
-            <h2 id="night-quilt-title">🧵 Quilt album</h2>
-            <p className="small-text">Every month's sheep become a square of the year's quilt on the 1st of the next month.</p>
-            <ul className="night-quilt-list">
-              {album.map((q) => (
-                <li key={q.year}>
-                  <button type="button" className="night-quilt-item" aria-label={`The ${q.year} quilt: ${quiltLine(q)}`} onClick={() => setCard({ kind: 'quilt', quilt: q })}>
-                    <QuiltPicture quilt={q} size={20} label="" />
-                    <span className="small-text">{quiltLine(q)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        {/* her stars, rare sheep and quilts are in 📚 Albums now (Hanna, 5 Dec 2026) */}
+        <section className="dash-card night-albums" aria-labelledby="night-albums-title">
+          <h2 id="night-albums-title">Your night albums</h2>
+          <AlbumLink id="stars" label={`✨ Your stars · ${finished.length} finished this ${now.season}`} />
+          <AlbumLink id="sheep" label={`🐑 Rare sheep · ${flock.rare.length} in ${flock.year}`} />
+          <AlbumLink id="quilts" label={`🧵 Quilts · ${album.filter((q) => q.sheep > 0).reduce((n, q) => n + q.squares.length, 0)} squares`} />
+        </section>
       </div>
     </div>
     </div>

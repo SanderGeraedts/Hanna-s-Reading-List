@@ -73,6 +73,86 @@ const WALL_Z = -SHELF.depth / 2 - 0.02
  * stands now that the basket has the armchair's place (Hanna, 30 November).
  */
 export const SHOE_PLAIN = (side: number, front: number): V3 => [-side + 0.85, 0, front + 0.06]
+/**
+ * Where the Sinterklaas shoe stands on a computer: by the fireplace, by the trophy cabinet on a darts
+ * day, else by the case's left foot. While the Christmas tree stands at the case's right front
+ * corner (December), always by the left foot: by the fireplace her dog, sitting beside the shoe,
+ * stood in the tree (Hanna, 5 December 2026).
+ */
+export function shoeSpot(p: Pick<CelebrationRoomProps, 'caseWidth' | 'fireplace' | 'dartsDay' | 'cabinetTop' | 'christmas'>): V3 {
+  const side = p.caseWidth / 2
+  if (p.christmas) return SHOE_PLAIN(side, SHELF.depth / 2)
+  if (p.fireplace && !p.dartsDay) return [side + FIRE_X - 0.12, 0, WALL_Z + 0.22]
+  if (p.dartsDay && p.cabinetTop) return [p.cabinetTop[0] - 0.14, 0, p.cabinetTop[2] + 0.08]
+  return SHOE_PLAIN(side, SHELF.depth / 2)
+}
+/** The Pieten on a computer are drawn this much bigger, so they read in the room. */
+const PIET_K = 1.5
+/** The top of the fireplace's mantel (CosyExtras' FIRE: 0.5 tall and a 0.03 mantel). */
+const FIRE_TOP = 0.53
+
+/** The Pieten's colourful outfits: suit, cap, feather (soot smudges only, Hanna's choice). */
+export const PIET_OUTFITS: ReadonlyArray<readonly [string, string, string]> = [
+  ['#e86a8a', '#7b5ea7', '#f5d76e'],
+  ['#6fa8dc', '#f28c28', '#ffffff'],
+  ['#7cc47f', '#c94b4b', '#f6c1d1'],
+]
+const PIET_SKIN = '#f2d2b6'
+const SOOT = '#5f5654'
+
+/**
+ * A little felt Piet, about 12 cm tall at k = 1: a round head with two soot smudges, a white ruff,
+ * a puffy suit, a beret-like cap with a feather. 'sit': on an edge, its legs over the front;
+ * 'climb': hugging the case's side, arms up; 'peek': only its head, cap and hands above an edge.
+ * `at` is where it sits, hangs or peeks (the edge's top for 'sit' and 'peek').
+ */
+export function piet(out: Piece[], at: V3, k: number, outfit: readonly [string, string, string], pose: 'sit' | 'climb' | 'peek') {
+  const [suit, cap, feather] = outfit
+  const P = (x: number, y: number, z: number): V3 => [at[0] + x * k, at[1] + y * k, at[2] + z * k]
+  const headY = pose === 'sit' ? 0.075 : pose === 'climb' ? 0.045 : 0.012
+  const head = P(0, headY, pose === 'peek' ? -0.004 : 0)
+  out.push({ geometry: ball(0.022 * k), color: PIET_SKIN, position: head })
+  // soot smudges only: a cheek and the nose tip
+  out.push({ geometry: ball(0.006 * k), color: SOOT, position: [head[0] + 0.011 * k, head[1] - 0.006 * k, head[2] + 0.018 * k], scale: [1.3, 0.8, 0.4] })
+  out.push({ geometry: ball(0.004 * k), color: SOOT, position: [head[0] - 0.006 * k, head[1] + 0.004 * k, head[2] + 0.02 * k], scale: [1.2, 0.8, 0.4] })
+  // eyes
+  for (const ex of [-0.008, 0.008]) out.push({ geometry: ball(0.0028 * k), color: '#2b2230', position: [head[0] + ex * k, head[1] + 0.003 * k, head[2] + 0.02 * k] })
+  // the cap, tilted a little, and its feather
+  out.push({ geometry: ball(0.025 * k), color: cap, position: [head[0] + 0.003 * k, head[1] + 0.018 * k, head[2] - 0.002 * k], scale: [1, 0.38, 1], rotation: [0, 0, -0.25] })
+  out.push({ geometry: cone(0.005 * k, 0.04 * k, 5), color: feather, position: [head[0] - 0.016 * k, head[1] + 0.034 * k, head[2] - 0.006 * k], rotation: [0.2, 0, 0.7] })
+  if (pose === 'peek') {
+    // two hands holding on to the edge
+    for (const hx of [-0.024, 0.024]) out.push({ geometry: ball(0.007 * k), color: PIET_SKIN, position: P(hx, 0.004, 0.012) })
+    return
+  }
+  // the white ruff and the puffy suit
+  out.push({ geometry: cyl(0.02 * k, 0.006 * k, 10), color: '#fffaf0', position: [head[0], head[1] - 0.022 * k, head[2]] })
+  const body = P(0, headY - 0.045, 0)
+  out.push({ geometry: ball(0.022 * k), color: suit, position: body, scale: [1, 1.15, 0.9] })
+  if (pose === 'sit') {
+    // legs forward over the edge, then down; arms resting at its sides
+    for (const lx of [-0.01, 0.01]) {
+      out.push({ geometry: cyl(0.0065 * k, 0.03 * k, 6), color: suit, position: P(lx, 0.012, 0.022), rotation: [Math.PI / 2, 0, 0] })
+      out.push({ geometry: cyl(0.0065 * k, 0.025 * k, 6), color: suit, position: P(lx, -0.002, 0.038) })
+      out.push({ geometry: ball(0.0075 * k), color: '#3b3346', position: P(lx, -0.016, 0.041), scale: [1, 0.7, 1.3] })
+    }
+    for (const ax of [-0.024, 0.024]) {
+      out.push({ geometry: cyl(0.0055 * k, 0.03 * k, 6), color: suit, position: P(ax, 0.03, 0.004), rotation: [0, 0, ax > 0 ? 0.3 : -0.3] })
+      out.push({ geometry: ball(0.0065 * k), color: PIET_SKIN, position: P(ax * 1.2, 0.015, 0.006) })
+    }
+    return
+  }
+  // climbing: arms up holding on, legs a little apart below
+  for (const ax of [-0.018, 0.018]) {
+    out.push({ geometry: cyl(0.0055 * k, 0.035 * k, 6), color: suit, position: P(ax, headY + 0.006, 0.006), rotation: [0, 0, ax > 0 ? -0.35 : 0.35] })
+    out.push({ geometry: ball(0.0065 * k), color: PIET_SKIN, position: P(ax * 1.45, headY + 0.024, 0.008) })
+  }
+  for (const lx of [-0.01, 0.012]) {
+    out.push({ geometry: cyl(0.0065 * k, 0.035 * k, 6), color: suit, position: P(lx, headY - 0.078, 0), rotation: [0, 0, lx > 0 ? -0.15 : 0.15] })
+    out.push({ geometry: ball(0.0075 * k), color: '#3b3346', position: P(lx * 1.3, headY - 0.097, 0.004), scale: [1, 0.7, 1.3] })
+  }
+}
+
 /** The bunting hangs this far in front of the shelf's front: past the crown's widest moulding (0.055). */
 export const BUNTING_OUT = 0.065
 
@@ -353,23 +433,37 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
   }
   end()
   if (t.has('sint-shoe')) {
-    const shoe: V3 = p.portrait
-      ? spot()
-      : p.fireplace && !p.dartsDay
-        ? [side + FIRE_X - 0.12, 0, WALL_Z + 0.22]
-        : p.dartsDay && p.cabinetTop
-          ? [p.cabinetTop[0] - 0.14, 0, p.cabinetTop[2] + 0.08]
-          : SHOE_PLAIN(side, front)
+    const shoe: V3 = p.portrait ? spot() : shoeSpot(p)
     const k = p.portrait ? 0.6 : 1
     solid.push({ geometry: box(0.06 * k, 0.025 * k, 0.11 * k), color: '#8a5a3c', position: [shoe[0], shoe[1] + 0.0125 * k, shoe[2]] })
     solid.push({ geometry: box(0.06 * k, 0.04 * k, 0.04 * k), color: '#8a5a3c', position: [shoe[0], shoe[1] + 0.04 * k, shoe[2] - 0.035 * k] })
     if (t.has('sint-surprise')) {
       solid.push({ geometry: box(0.035 * k, 0.03 * k, 0.035 * k), color: '#c9b1ea', position: [shoe[0], shoe[1] + 0.04 * k, shoe[2] + 0.02 * k] })
       solid.push({ geometry: box(0.037 * k, 0.006 * k, 0.037 * k), color: '#f6c1d1', position: [shoe[0], shoe[1] + 0.05 * k, shoe[2] + 0.02 * k] })
+    } else if (t.has('sint-gift')) {
+      // the morning after a shoe evening: a chocolate coin in gold foil and a tiny wrapped something
+      solid.push({ geometry: cyl(0.016 * k, 0.004 * k, 12), color: '#e2b53c', position: [shoe[0] - 0.01 * k, shoe[1] + 0.05 * k, shoe[2] + 0.02 * k], rotation: [Math.PI / 2.4, 0, 0] })
+      solid.push({ geometry: box(0.022 * k, 0.018 * k, 0.022 * k), color: '#f6c1d1', position: [shoe[0] + 0.012 * k, shoe[1] + 0.035 * k, shoe[2] + 0.025 * k] })
+      solid.push({ geometry: box(0.024 * k, 0.004 * k, 0.006 * k), color: '#c9b1ea', position: [shoe[0] + 0.012 * k, shoe[1] + 0.045 * k, shoe[2] + 0.025 * k] })
     } else {
       solid.push({ geometry: cone(0.008 * k, 0.06 * k, 6), color: '#f28c28', position: [shoe[0], shoe[1] + 0.035 * k, shoe[2] + 0.02 * k], rotation: [Math.PI / 2.6, 0, 0] })
     }
     for (let i = 0; i < 7; i++) solid.push({ geometry: gem(0.006 * k), color: '#a8743f', position: [shoe[0] + Math.cos(i * 2.1) * 0.06 * k, shoe[1] + 0.005, shoe[2] + 0.07 * k + Math.sin(i * 2.1) * 0.02 * k] })
+  }
+
+  // ---- Sinterklaas: little felt Pieten (Hanna, 5 December 2026): one climbing the case's left side,
+  // one sitting on top with its legs over the front, and one peeking out above the fireplace (the
+  // chimney); on an upright phone only the one on top. Part of the one merged geometry: no draw call more.
+  end()
+  if (t.has('sint-pieten')) {
+    // on top, at the end the other pieces don't start from (a computer fills from the left, a phone from the right)
+    piet(solid, p.portrait ? [-side + 0.07, top, front - 0.035] : [side - 0.14, top, front - 0.05], p.portrait ? 0.75 : PIET_K, PIET_OUTFITS[0], 'sit')
+    if (!p.portrait) {
+      // low enough on the case's side to be in the first view of the tall computer case
+      piet(solid, [-side - 0.03, Math.min(p.caseHeight * 0.52, 0.78), front - 0.08], PIET_K, PIET_OUTFITS[1], 'climb')
+      if (p.fireplace && !p.dartsDay) piet(solid, [side + FIRE_X + 0.06, FIRE_TOP, WALL_Z + 0.06], PIET_K, PIET_OUTFITS[2], 'peek')
+      else piet(solid, [side - 0.4, top, -0.11], PIET_K, PIET_OUTFITS[2], 'peek')
+    }
   }
 
   // ---- the first day of winter: extra candles for the longest night

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import type { Book } from '#/lib/library'
 import { authorSuggestions, pickAuthor } from '#/lib/authorSuggest'
@@ -11,12 +11,20 @@ import { authorSuggestions, pickAuthor } from '#/lib/authorSuggest'
 export function AuthorField({ value, onChange, books }: { value: string; onChange: (value: string) => void; books: readonly Book[] }) {
   const [open, setOpen] = useState(false)
   const id = useId()
+  const input = useRef<HTMLInputElement>(null)
   const list = useMemo(() => (open ? authorSuggestions(books, value) : []), [open, books, value])
   return (
-    <div className="field author-field">
+    <div
+      className="field author-field"
+      // the list stays open while the focus moves into it (Tab to a name), and closes once it leaves both
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false)
+      }}
+    >
       <label htmlFor={id}>Author(s)</label>
       <input
         id={id}
+        ref={input}
         className="input"
         placeholder="Separate with commas"
         autoComplete="off"
@@ -28,7 +36,6 @@ export function AuthorField({ value, onChange, books }: { value: string; onChang
           setOpen(true)
         }}
         onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
         onKeyDown={(e) => {
           if (e.key === 'Escape') setOpen(false)
         }}
@@ -49,6 +56,8 @@ export function AuthorField({ value, onChange, books }: { value: string; onChang
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   onChange(pickAuthor(value, name))
+                  // back to the field: a pick with the keyboard leaves the focus on a button that goes away
+                  input.current?.focus()
                   setOpen(false)
                 }}
               >

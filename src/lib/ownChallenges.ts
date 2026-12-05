@@ -20,6 +20,9 @@ import type { Holiday } from './holidayStore'
 import type { MoreGoals } from './moreGoalsStore'
 import type { Awards } from './awardsStore'
 import type { CheckoutRecord } from './darts/checkoutStore'
+import type { SintRecord } from './sintStore'
+import type { Concert } from './concerts'
+import type { Arrangement } from './arrangeStore'
 
 /**
  * Her own challenges: a name, a goal and a rule, for one year, e.g. "5 fantasy
@@ -131,6 +134,12 @@ export interface OwnChallenge {
   awards?: Awards
   /** only on the extras entry: the checkout puzzle's record (3 Dec 2026) */
   checkout?: CheckoutRecord
+  /** only on the extras entry: her Sinterklaas weeks (5 Dec 2026) */
+  sint?: SintRecord
+  /** only on the extras entry: her real concerts (5 Dec 2026) */
+  concerts?: Concert[]
+  /** only on the extras entry: her own arrangement of the shelf treasures (5 Dec 2026) */
+  arrange?: Arrangement
 }
 
 export const RULE_LABELS: Record<RuleKind, string> = {

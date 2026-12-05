@@ -36,6 +36,8 @@ import { useOwnChallenges } from './OwnChallenges'
 import { dartsDays as dartsDaysOf } from '#/lib/darts/store'
 import { calendarMarks, dayCelebrations, marksKey } from '#/lib/calendarCelebrations'
 import type { DayCelebration } from '#/lib/calendarCelebrations'
+import { concertDayEntries, withConcertMarks } from '#/lib/concerts'
+import type { Concert } from '#/lib/concerts'
 import { christmasDays } from '#/lib/christmas'
 import { useCelebrationSettings } from './useCelebrations'
 import { decodeWindows, tournamentOf } from '#/lib/darts/tournaments'
@@ -179,6 +181,7 @@ export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay
             dartsDays={dartsDays}
             windows={windows}
             holiday={extras.holiday}
+            concerts={extras.concerts}
             onAddUpNext={onAddUpNext}
           />
         ) : mode === 'week' ? (
@@ -194,6 +197,7 @@ export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay
             dartsDays={dartsDays}
             windows={windows}
             holiday={extras.holiday}
+            concerts={extras.concerts}
             onAddUpNext={onAddUpNext}
           />
         ) : (
@@ -226,9 +230,12 @@ function MonthView({
   dartsDays,
   windows,
   holiday,
+  concerts,
   onAddUpNext,
 }: {
   holiday?: Holiday
+  /** her concerts: a 🎼 on the day (Hanna, 5 December 2026) */
+  concerts?: Concert[]
   onAddUpNext?: (book: Book) => void
   dartsDays: Set<string>
   windows: Window[]
@@ -252,7 +259,11 @@ function MonthView({
   // the celebration days (Hanna, 29 November 2026): a small mark on the day, no calendar of their own
   const celebrationSettings = useCelebrationSettings()
   // and Christmas Day (Hanna, 2 December 2026), with a key of this month's icons under the calendar
-  const marks = useMemo(() => calendarMarks(year, month, celebrationSettings), [year, month, celebrationSettings])
+  // and her concerts (Hanna, 5 December 2026): a 🎼 on the day, in the key too
+  const marks = useMemo(
+    () => withConcertMarks(calendarMarks(year, month, celebrationSettings), concerts, String(year) + '-' + String(month).padStart(2, '0') + '-'),
+    [year, month, celebrationSettings, concerts],
+  )
   const partyKey = useMemo(() => marksKey(marks), [marks])
   const readingDays = useMemo(() => christmasDays(books, kept), [books, kept])
   const summary = useMemo(() => monthSummary(books, year, month, kept), [books, year, month, kept])
@@ -457,7 +468,7 @@ function MonthView({
         )}
         </div>
         <CalendarDayAside
-          celebrations={picked === null ? [] : dayCelebrations(dayKey(picked), celebrationSettings, readingDays, today)}
+          celebrations={picked === null ? [] : [...dayCelebrations(dayKey(picked), celebrationSettings, readingDays, today), ...concertDayEntries(concerts, dayKey(picked), today)]}
           books={books}
           picked={picked}
           name={name}
@@ -495,8 +506,11 @@ function WeekView({
   dartsDays,
   windows,
   holiday,
+  concerts,
   onAddUpNext,
 }: {
+  /** her concerts: a 🎼 on the day (Hanna, 5 December 2026) */
+  concerts?: Concert[]
   books: Book[]
   /** Monday to Sunday, yyyy-mm-dd */
   days: string[]
@@ -525,8 +539,8 @@ function WeekView({
     for (const key of new Set(days.map((d) => d.slice(0, 7)))) {
       for (const [d, list] of calendarMarks(Number(key.slice(0, 4)), Number(key.slice(5, 7)), celebrationSettings)) out.set(d, list)
     }
-    return out
-  }, [days, celebrationSettings])
+    return withConcertMarks(out, concerts)
+  }, [days, celebrationSettings, concerts])
   const readingDays = useMemo(() => christmasDays(books, kept), [books, kept])
   const plannedByDay = useMemo(() => {
     const m = new Map<string, Book[]>()
@@ -662,7 +676,7 @@ function WeekView({
         )}
       </div>
       <CalendarDayAside
-        celebrations={picked === null ? [] : dayCelebrations(picked, celebrationSettings, readingDays, today)}
+        celebrations={picked === null ? [] : [...dayCelebrations(picked, celebrationSettings, readingDays, today), ...concertDayEntries(concerts, picked, today)]}
         books={books}
         picked={pickedNumber}
         name={monthName(pickedMonth)}

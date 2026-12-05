@@ -104,6 +104,8 @@ export const TREASURE = { w: 0.05, h: 0.1, d: 0.05, gap: 0.005 }
 /** Where a shelf treasure stands: its centre x, the floor it stands on and its depth. `id` is the book it stands after. */
 export interface TreasureSlot {
   kind: TreasureKind
+  /** which treasure it is (TreasurePlace.key, else the kind) */
+  key: string
   id: string
   x: number
   floorY: number
@@ -339,7 +341,7 @@ interface Plan {
   /** books she is reading now, pulled out a little */
   pulled: Set<string>
   /** books with shelf treasures standing after them */
-  treasures: Map<string, TreasureKind[]>
+  treasures: Map<string, TreasurePlace[]>
   /** every other standing book pushed in a little and a hair off upright */
   jitter: boolean
 }
@@ -423,7 +425,7 @@ export function computeLayout(
     const sepPlaced: SepPlaced[] = []
     const ends: Array<{ row: number; x: number }> = []
     const comps: Array<{ id: string; row: number; x: number; yUp: number; z: number; lean: number; right: number }> = []
-    const gems: Array<{ kind: TreasureKind; id: string; row: number; x: number }> = []
+    const gems: Array<{ kind: TreasureKind; key: string; id: string; row: number; x: number }> = []
     let row = 0
     let x = 0
     // how tall the thing just left of `x` stands, for a book leaning on it
@@ -534,9 +536,9 @@ export function computeLayout(
           x = start + l.end + SHELF.gap
           prevTop = SLIM_CD.h * Math.cos(SLIM_CD.lean)
         }
-        for (const kind of gemKinds) {
+        for (const gem of gemKinds) {
           // a shelf treasure, a little clear of what it stands next to
-          gems.push({ kind, id: first.id, row, x: x + TREASURE.gap + TREASURE.w / 2 })
+          gems.push({ kind: gem.kind, key: gem.key ?? gem.kind, id: first.id, row, x: x + TREASURE.gap + TREASURE.w / 2 })
           x += TREASURE.gap + TREASURE.w + SHELF.gap
           prevTop = TREASURE.h
         }
@@ -871,7 +873,7 @@ export function computeLayout(
       bookends: ends.map((e, i) => ({ kind: kinds[i], row: e.row, x: -innerWidth / 2 + e.x, floorY: rowFloorY(e.row, rows) - dip(e.row, -innerWidth / 2 + e.x), z: depthZ(BOOKEND.d) })),
       companions: comps.map((c) => ({ id: c.id, row: c.row, x: -innerWidth / 2 + c.x, y: rowFloorY(c.row, rows) + c.yUp - dip(c.row, -innerWidth / 2 + c.x), z: c.z, lean: c.lean })),
       ...(gems.length > 0 && {
-        treasures: gems.map((g) => ({ kind: g.kind, id: g.id, row: g.row, x: -innerWidth / 2 + g.x, floorY: rowFloorY(g.row, rows) - dip(g.row, -innerWidth / 2 + g.x), z: depthZ(TREASURE.d) })),
+        treasures: gems.map((g) => ({ kind: g.kind, key: g.key, id: g.id, row: g.row, x: -innerWidth / 2 + g.x, floorY: rowFloorY(g.row, rows) - dip(g.row, -innerWidth / 2 + g.x), z: depthZ(TREASURE.d) })),
       }),
       sag: sag!,
     }),

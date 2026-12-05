@@ -20,6 +20,40 @@ import { YearPosterSlide } from './YearPoster'
 import { winners } from '#/lib/awards'
 import type { Awards } from '#/lib/awards'
 import { YearSkies } from './StarSky'
+import { albumYearCounts } from '#/lib/albumYear'
+import { yearAlbums } from '#/lib/albums'
+import type { YearAlbum } from '#/lib/albums'
+import { useCelebrationSettings } from './useCelebrations'
+
+/**
+ * The album shelf on its slide (Hanna, 5 December 2026): the albums that got something that year,
+ * each spine with its icon, how many things came in and how full that made it.
+ */
+function StoryAlbums({ albums }: { albums: YearAlbum[] }) {
+  return (
+    <div className="story-albums">
+      <ul className="story-album-row">
+        {albums.map((a) => (
+          <li key={a.id} className="story-album" style={{ ['--cover' as string]: a.cover }} aria-label={`${a.name}: ${a.line}`}>
+            <span className="story-album-icon" aria-hidden>
+              {a.icon}
+            </span>
+            <span className="story-album-name" aria-hidden>
+              {a.name}
+            </span>
+            <span className="story-album-fill" aria-hidden>
+              <span style={{ height: `${Math.max(8, Math.round(a.full * 100))}%` }} />
+            </span>
+            <span className="story-album-got" aria-hidden>
+              +{a.got}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="story-album-plank" aria-hidden />
+    </div>
+  )
+}
 
 /**
  * The star sky on the sleep slide (Hanna, 3 December 2026, TODO LIST parts 12–14): the year's four
@@ -30,7 +64,7 @@ function StorySky({ books, year }: { books: Book[]; year: number }) {
 }
 
 /** The year's concert and its programme (T-0156 Design B4, B5), before the closing slide. */
-type Slide = StorySlide | (Omit<StorySlide, 'id' | 'kind'> & { id: 'concert' | 'programme' | 'poster'; kind: 'concert' | 'programme' | 'poster' })
+type Slide = StorySlide | (Omit<StorySlide, 'id' | 'kind'> & { id: 'concert' | 'programme' | 'poster' | 'albums'; kind: 'concert' | 'programme' | 'poster' | 'albums' })
 
 /**
  * The year wrap-up story (T-0081, D-0061): her year full screen, one fact per
@@ -81,7 +115,12 @@ export function YearStory({
   const poster: Slide[] = base.empty ? [] : [{ id: 'poster', kind: 'poster', title: `Your ${year} poster` }]
   // her award winners (Year awards, Hanna 29 Nov): one book slide each, after the concert
   const won: Slide[] = winners(books, awards, year).map(({ award, book }) => ({ id: `award-${award.id}`, kind: 'book', title: `${award.emoji} ${award.name}`, book, stars: book.rating }))
-  const slides: Slide[] = [...base.slides.slice(0, -1), ...concert, ...won, ...base.slides.slice(-1), ...poster]
+  // her album shelf (Hanna, 5 Dec 2026): how full each album got that year, after the reading pages
+  const celebrations = useCelebrationSettings()
+  const albums = useMemo(() => yearAlbums(albumYearCounts(books, year, localDay(), { celebrations })), [books, year, celebrations])
+  const gotAll = albums.reduce((n, a) => n + a.got, 0)
+  const shelf: Slide[] = base.empty || albums.length === 0 ? [] : [{ id: 'albums', kind: 'albums', title: 'Your albums', label: `${gotAll} new ${gotAll === 1 ? 'thing' : 'things'} in ${albums.length} ${albums.length === 1 ? 'album' : 'albums'}` }]
+  const slides: Slide[] = [...base.slides.slice(0, -1), ...shelf, ...concert, ...won, ...base.slides.slice(-1), ...poster]
   const story = { ...base, slides }
   const [at, setAt] = useState(0)
   const slide: Slide = story.slides[Math.min(at, story.slides.length - 1)]
@@ -91,21 +130,25 @@ export function YearStory({
   const next = useCallback(() => setAt((i) => Math.min(i + 1, story.slides.length - 1)), [story.slides.length])
   const back = useCallback(() => setAt((i) => Math.max(0, i - 1)), [])
 
-  // the story takes the keyboard while it is open; focus comes back to ▶ Play on close
+  // the story takes the keyboard while it is open; focus comes back to ▶ Play on close. Once,
+  // on opening: the parent hands a new onClose on every render, and running this again would pull
+  // the focus back to the stage and forget where it came from (as in SeasonStory, 5 December 2026)
+  const keys = useRef({ onClose, next, back })
+  keys.current = { onClose, next, back }
   useEffect(() => {
     const came = document.activeElement
     stage.current?.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return onClose()
+      if (e.key === 'Escape') return keys.current.onClose()
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter' || e.key === 'Spacebar') {
         // a button in the story handles its own Enter and Space
         if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement) return
         e.preventDefault()
-        next()
+        keys.current.next()
       }
       if (e.key === 'ArrowLeft' || e.key === 'Backspace') {
         e.preventDefault()
-        back()
+        keys.current.back()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -113,7 +156,7 @@ export function YearStory({
       window.removeEventListener('keydown', onKey)
       if (came instanceof HTMLElement && document.contains(came)) came.focus()
     }
-  }, [onClose, next, back])
+  }, [])
 
   const share = (): ShareSpec => ({
     title: `${year} in books`,
@@ -159,7 +202,12 @@ export function YearStory({
 
         <div className="story-slide" aria-live="polite">
           <h2 className={slide.kind === 'darts' ? 'story-heading big' : 'story-heading'}>{slide.title}</h2>
-          {slide.kind === 'poster' ? (
+          {slide.kind === 'albums' ? (
+            <div className="story-summary">
+              <StoryAlbums albums={albums} />
+              {slide.label && <p className="story-label">{slide.label}</p>}
+            </div>
+          ) : slide.kind === 'poster' ? (
             <YearPosterSlide books={books} year={year} />
           ) : slide.kind === 'concert' ? (
             <ConcertSlide music={music} />

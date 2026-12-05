@@ -82,8 +82,8 @@ describe('the Night page', () => {
     expect(onShowBook).toHaveBeenCalledWith('a')
     fireEvent.click(within(card).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    // a finished one is in the star list too
-    expect(screen.getByText(/2 Dec 2026 · 2 stars/)).toBeTruthy()
+    // the star list is the Stars album on the 📚 Albums page now (Hanna, 5 Dec 2026)
+    expect(screen.getByRole('button', { name: /✨ Your stars · 1 finished this winter.*in your albums/ })).toBeTruthy()
   })
 
   it('opens a sheep’s card: "Sheep of 2 Dec", that night’s sleep read', () => {
@@ -124,6 +124,25 @@ describe('the Night page', () => {
     expect(screen.getByText(/Joined the night stage on the night of 30 Nov/)).toBeTruthy()
   })
 
+  it("lists Brahms' lullaby and one more per night instrument; ▶ Lullaby plays the newest, a row plays its own (Hanna, 5 Dec 2026)", () => {
+    vi.useFakeTimers()
+    // 61 nights: two night instruments, so Brahms', Twinkle and Mozart's lullaby
+    render(<NightPage books={[sleepy('a', nights('2026-10-01', 61))]} today={TODAY} />)
+    const card = screen.getByRole('region', { name: 'Lullabies' })
+    expect(within(card).getAllByRole('listitem').map((li) => li.querySelector('strong')?.textContent)).toEqual(["Mozart's lullaby", 'Twinkle, Twinkle, Little Star', "Brahms' lullaby"])
+    expect(made).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: '▶ Lullaby' }))
+    expect(made).toBe(1)
+    expect(screen.getByText("Mozart's lullaby is playing.")).toBeTruthy()
+    expect(within(card).getByRole('button', { name: "Stop Mozart's lullaby" })).toBeTruthy()
+    fireEvent.click(within(card).getByRole('button', { name: "Play Brahms' lullaby" }))
+    expect(made).toBe(2)
+    expect(screen.getByText("Brahms' lullaby is playing.")).toBeTruthy()
+    expect(document.querySelector('.night-scene.lullaby')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '■ Stop' }))
+    expect(document.querySelector('.night-scene.lullaby')).toBeNull()
+  })
+
   it('shows tonight’s listening with one line of numbers and the way to the Sleep bookcase, and the sheep card', () => {
     const onOpenSleepCase = vi.fn()
     const one = sleepy('b', [], { title: 'Bedtime Fox 1', series: 'Bedtime Fox', seriesIndex: 1, status: 'read' })
@@ -132,7 +151,8 @@ describe('the Night page', () => {
     expect(screen.getByText('This month: 3 nights · longest run: 3 nights in a row · 0 sleep reads finished this year')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '🌙 Sleep bookcase ›' }))
     expect(onOpenSleepCase).toHaveBeenCalled()
-    expect(screen.getByRole('heading', { name: '🐑 Counting sheep' })).toBeTruthy()
+    // the sheep card is the Rare sheep album on the 📚 Albums page now (Hanna, 5 Dec 2026)
+    expect(screen.getByRole('button', { name: /🐑 Rare sheep · [0-9]+ in 2026.*in your albums/ })).toBeTruthy()
   })
 
   it('sits inside the page that keeps room for the header, so it opens with the top line in view', () => {
@@ -144,22 +164,23 @@ describe('the Night page', () => {
     const { container } = render(<NightPage books={[sleepy('a', [...nights('2026-10-01', 3), ...nights('2026-11-10', 5), ...nights('2026-12-01', 2)])]} today={TODAY} />)
     expect(container.querySelectorAll('.night-stage-wrap .night-sheep')).toHaveLength(2)
     expect(container.querySelectorAll('.night-stage-wrap .night-quilt-on-grass [data-month]')).toHaveLength(11)
-    fireEvent.click(screen.getByRole('button', { name: /The 2026 quilt: 2026 · 11 squares · 8 sheep/ }))
-    const card = screen.getByRole('dialog', { name: 'The 2026 quilt' })
-    expect(within(card).getByText('Nov · 5')).toBeTruthy()
+    // the quilt album is on the 📚 Albums page now (Hanna, 5 Dec 2026): a link to it
+    const asked: unknown[] = []
+    const on = (e: Event) => asked.push((e as CustomEvent).detail)
+    window.addEventListener('hrl:open-album', on)
+    fireEvent.click(screen.getByRole('button', { name: /🧵 Quilts · 11 squares.*in your albums/ }))
+    window.removeEventListener('hrl:open-album', on)
+    expect(asked).toEqual(['quilts'])
   })
 
-  it('lists only the shown season’s constellations under ✨ Your stars, and says when none is finished', () => {
+  it('counts only the shown season’s finished constellations in the link to ✨ Your stars', () => {
     // an autumn constellation finished, and two winter nights: Canis Minor finished
     const books = [sleepy('a', [...nights('2026-09-01', 4), ...nights('2026-12-01', 3)])]
     render(<NightPage books={books} today={TODAY} />)
-    const list = screen.getByRole('heading', { name: '✨ Your stars' }).parentElement!
-    expect(within(list).getByRole('button', { name: 'Canis Minor' })).toBeTruthy()
-    expect(within(list).getByText(/1 of 5/)).toBeTruthy()
-    expect(within(list).queryByRole('button', { name: 'Triangulum' })).toBeNull()
+    expect(screen.getByRole('button', { name: /✨ Your stars · 1 finished this winter/ })).toBeTruthy()
     cleanup()
     render(<NightPage books={[sleepy('a', nights('2026-09-01', 4))]} today={TODAY} />)
-    expect(screen.getByText('No winter constellations finished yet.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /✨ Your stars · 0 finished this winter/ })).toBeTruthy()
   })
 
   it('is a quiet sky and hill before the first sleep read', () => {

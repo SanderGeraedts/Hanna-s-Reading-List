@@ -25,8 +25,12 @@ export const isPileOrder = (v: unknown): v is PileOrder => PILE_ORDERS.some((o) 
 
 export const PILE_ORDER_KEY = 'hannas-reading-list:pile-order'
 
+/** This visit's pick when the device's storage is blocked (a private window), so it still holds for the visit. */
+let visitOnly: { order: PileOrder | null } | null = null
+
 /** The pile order she picked on this device, or null for the shelf's own order. */
 export function readPileOrder(): PileOrder | null {
+  if (visitOnly) return visitOnly.order
   try {
     const v = localStorage.getItem(PILE_ORDER_KEY)
     return isPileOrder(v) ? v : null
@@ -39,8 +43,10 @@ export function writePileOrder(order: PileOrder | null) {
   try {
     if (order) localStorage.setItem(PILE_ORDER_KEY, order)
     else localStorage.removeItem(PILE_ORDER_KEY)
+    visitOnly = null
   } catch {
-    /* storage blocked: the order holds for this visit only */
+    // storage blocked: the order holds for this visit only
+    visitOnly = { order }
   }
 }
 

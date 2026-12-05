@@ -411,7 +411,7 @@ export function PostcardArt({ card, colours, big = false }: { card: Postcard; co
 }
 
 /** The big postcard view: a dialog with ← → and ×, focus inside, Esc closes. */
-function PostcardDialog({ cards, start, colours, onClose }: { cards: Postcard[]; start: number; colours: readonly string[]; onClose: () => void }) {
+export function PostcardDialog({ cards, start, colours, onClose }: { cards: Postcard[]; start: number; colours: readonly string[]; onClose: () => void }) {
   const [i, setI] = useState(start)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {

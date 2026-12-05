@@ -1,3 +1,4 @@
+import { AlbumLink } from './albums/openAlbum'
 import { useEffect, useRef, useState } from 'react'
 import { RecolourBooks } from './RecolourBooks'
 import type { RecolourPatch } from './RecolourBooks'
@@ -26,7 +27,6 @@ import { findTown } from '#/server/weather'
 import type { TownMatch } from '#/server/weather'
 import type { Book } from '#/lib/library'
 import { ChristmasCollection } from './ChristmasCollection'
-import { ShelfTreasuresCollection } from './ShelfTreasuresCollection'
 import { splitTreasures } from '#/lib/shelfTreasures'
 import type { Treasure } from '#/lib/shelfTreasures'
 import { CelebrationsSettings } from './CelebrationsSettings'
@@ -34,6 +34,7 @@ import { lemonTree } from '#/lib/lemonTree'
 import { FONTS, SEASON_LOOK, THEMES, fontHref, paletteFor } from '#/lib/look'
 import { localDay } from '#/lib/library'
 import { seasonOf } from '#/lib/garden/seasons'
+import { lookSeason } from '#/lib/seasonLook'
 
 const KEY = 'hannas-reading-list:room'
 const NONE: readonly ShopDecorKind[] = []
@@ -92,6 +93,10 @@ export function useRoom(owned: readonly ShopDecorKind[] = NONE) {
   useEffect(() => {
     document.documentElement.dataset.theme = paletteFor(room.theme, localDay())
   }, [room.theme])
+  // the season's soft accent on the dashboard (Hanna, 5 December 2026), from the season's first day
+  useEffect(() => {
+    document.documentElement.dataset.season = lookSeason(localDay())
+  }, [])
   useEffect(() => {
     document.documentElement.dataset.font = room.font
     const href = fontHref(room.font)
@@ -150,7 +155,7 @@ export function RoomPanel({
   /** her books, for the Christmas collection link (T-0146) */
   books?: Book[]
   /** her shelf treasures (shelfTreasures) and her dog's friendship points, for the Shelf treasures collection */
-  treasures?: { all: readonly Treasure[]; dogPoints?: number }
+  treasures?: { all: readonly Treasure[]; dogPoints?: number; shelf?: readonly Treasure[]; onArrange?: () => void }
   room: Room
   onRoom: (room: Room) => void
   onClose: () => void
@@ -170,7 +175,6 @@ export function RoomPanel({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   const [xmasOpen, setXmasOpen] = useState(false)
-  const [treasuresOpen, setTreasuresOpen] = useState(false)
   return (
     // no dark backdrop: she sees the shelf change behind the panel
     <section className="quick-sheet room-sheet" role="dialog" aria-label="Make the room yours">
@@ -332,11 +336,11 @@ export function RoomPanel({
       </div>
 
       {/* her shelf treasures (Hanna, 29 November 2026): the 12 newest on the shelf, all of them here */}
-      {treasures && <TreasuresRow all={treasures.all} onOpen={() => setTreasuresOpen(true)} />}
-      {treasuresOpen && treasures && <ShelfTreasuresCollection treasures={treasures.all} dogPoints={treasures.dogPoints} onClose={() => setTreasuresOpen(false)} />}
+      {/* the collection is the Souvenirs album in 📚 Albums now (Hanna, 5 Dec 2026) */}
+      {treasures && <TreasuresRow all={treasures.all} shelf={treasures.shelf} onArrange={treasures.onArrange} onOpen={onClose} />}
 
       {/* the celebration days (Hanna, 29 November 2026): a switch for each, her birthdays, the collection */}
-      <CelebrationsSettings books={books} />
+      <CelebrationsSettings books={books} onLeave={onClose} />
 
       {/* calm reading sounds (T-0156 Design C1, D-0128): off on a fresh device */}
       <div className="room-row" role="group" aria-label="Sounds">
@@ -574,17 +578,24 @@ function MugColours({ room, onRoom }: { room: Room; onRoom: (room: Room) => void
 }
 
 /** The Shelf treasures line in the room panel: how many she has and the way to the collection. */
-function TreasuresRow({ all, onOpen }: { all: readonly Treasure[]; onOpen: () => void }) {
-  const { shelf, collection } = splitTreasures(all)
+function TreasuresRow({ all, shelf: onShelf, onArrange, onOpen }: { all: readonly Treasure[]; shelf?: readonly Treasure[]; onArrange?: () => void; onOpen: () => void }) {
+  const split = splitTreasures(all)
+  // what really stands on the shelf (her arrangement and the holiday keepsakes, 5 Dec 2026)
+  const shelf = onShelf ?? split.shelf
+  const collection = onShelf ? all.filter((t) => !onShelf.some((s) => s.key === t.key)) : split.collection
   return (
     <div className="room-row" role="group" aria-label="Shelf treasures">
       <span className="muted small-text">Shelf treasures</span>
       <p className="small-text room-hint">
-        {all.length === 0 ? 'Earn little treasures for your shelf: a keepsake from every 5-star book, a trophy for a finished series, and more.' : `${shelf.length} on your shelf${collection.length ? `, ${collection.length} more in the collection` : ''}.`}
+        {all.length === 0 && shelf.length === 0 ? 'Earn little treasures for your shelf: a keepsake from every 5-star book, a trophy for a finished series, and more.' : `${shelf.length} on your shelf${collection.length ? `, ${collection.length} more in the collection` : ''}.`}
       </p>
-      <button type="button" className="link-btn small-text xmas-link" onClick={onOpen}>
-        Shelf treasures ›
-      </button>
+      <AlbumLink id="souvenirs" label="Shelf treasures" before={onOpen} />
+      {/* Arrange treasures (Hanna, 5 Dec 2026): put them where she wants on the shelf */}
+      {onArrange && shelf.length + collection.length > 0 && (
+        <button type="button" className="btn small" onClick={onArrange}>
+          Arrange treasures
+        </button>
+      )}
     </div>
   )
 }

@@ -189,6 +189,31 @@ function slotKind(slot: Slot, satin: boolean): MaterialKind {
 let shared: Record<MaterialKind | 'felt', THREE.MeshStandardMaterial> | null = null
 
 /**
+ * Where a felt colour counts as dark (its linear luminance): from `to` up it keeps the whole
+ * pale sheen, below `from` only a faint neutral grey one that still shows its round shape.
+ * The panda's black (0.022) and the penguins' backs (0.017) are dark; the red panda's legs
+ * (0.038) keep nearly all their sheen and every other felt colour so far (the fox's socks
+ * 0.06, the shiny squirrel 0.045) all of it, so they look as before.
+ */
+export const FELT_DARK = { from: 0.012, to: 0.045 }
+
+/**
+ * The felt's sheen is a pale warm light added on top of the colour, so on black felt it read
+ * as warm grey-brown (Hanna, 5 December 2026: the panda and the penguins). Scale it with the
+ * colour's own lightness, down to a faint neutral grey on dark felt, so black stays black.
+ */
+function darkFeltStaysDark(shader: THREE.WebGLProgramParametersWithUniforms): void {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <lights_physical_fragment>',
+    `#include <lights_physical_fragment>
+#ifdef USE_SHEEN
+	float feltLight = smoothstep( ${FELT_DARK.from.toFixed(3)}, ${FELT_DARK.to.toFixed(3)}, dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) );
+	material.sheenColor = mix( vec3( 0.1 ), material.sheenColor, feltLight );
+#endif`,
+  )
+}
+
+/**
  * The materials every creature shares (never dispose them): the four kinds, and `felt`, the
  * plush-toy matte the felt-style creatures wear in place of `matte` (Hanna, 4 December 2026;
  * see `./felt.ts`): fully rough, with a soft pale sheen at the edges like brushed felt.
@@ -209,6 +234,7 @@ export function sharedCreatureMaterials(): Record<MaterialKind | 'felt', THREE.M
       satin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 }),
       blush: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, transparent: true, opacity: 0.55 }),
     }
+    shared.felt.onBeforeCompile = darkFeltStaysDark
     for (const [kind, m] of Object.entries(shared)) m.name = `creature:${kind}`
   }
   return shared
@@ -319,7 +345,7 @@ export function finishCreature(root: THREE.Group, quality: CreatureQuality): THR
     if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh)
   })
   const slotMaterials = new Set<THREE.Material>()
-  const byOwner = new Map<THREE.Object3D, Map<MaterialKind, THREE.BufferGeometry[]>>()
+  const byOwner = new Map<THREE.Object3D, Map<MergeKey, THREE.BufferGeometry[]>>()
   const inverse = new THREE.Matrix4()
   const local = new THREE.Matrix4()
   const colour = new THREE.Color()
@@ -346,10 +372,12 @@ export function finishCreature(root: THREE.Group, quality: CreatureQuality): THR
     g.setAttribute('color', new THREE.BufferAttribute(colours, 3))
 
     const kind = slotKind(slot, m.userData.satin === true)
+    // a creature's own glasses (the library owl's spectacles) merge on their own, so shop glasses can hide them
+    const key: MergeKey = m.userData.ownGlasses === true ? `${kind}${OWN_GLASSES}` : kind
     if (!byOwner.has(owner)) byOwner.set(owner, new Map())
     const lists = byOwner.get(owner)!
-    if (!lists.has(kind)) lists.set(kind, [])
-    lists.get(kind)!.push(g)
+    if (!lists.has(key)) lists.set(key, [])
+    lists.get(key)!.push(g)
   }
 
   // keep parts and anchors where they are in the world; drop the raw meshes and helper groups
@@ -369,13 +397,16 @@ export function finishCreature(root: THREE.Group, quality: CreatureQuality): THR
   for (const mat of slotMaterials) mat.dispose()
 
   for (const [owner, lists] of byOwner) {
-    for (const [kind, geometries] of lists) {
+    for (const [key, geometries] of lists) {
       const merged = mergeGeometries(geometries, false)
       for (const g of geometries) g.dispose()
-      if (!merged) throw new Error(`Could not merge ${owner.name}/${kind} of ${root.name}`)
+      if (!merged) throw new Error(`Could not merge ${owner.name}/${key} of ${root.name}`)
+      const ownGlasses = key.endsWith(OWN_GLASSES)
+      const kind = (ownGlasses ? key.slice(0, -OWN_GLASSES.length) : key) as MaterialKind
       // a felt creature's matte parts wear the felt (the mesh keeps its `matte` name)
       const out = new THREE.Mesh(merged, kind === 'matte' && felt ? kinds.felt : kinds[kind])
-      out.name = `mesh:${owner === root ? 'root' : owner.name.slice(5)}:${kind}`
+      out.name = `mesh:${owner === root ? 'root' : owner.name.slice(5)}:${key}`
+      if (ownGlasses) out.userData.ownGlasses = true
       const shadow = kind !== 'blush' && owner.name !== 'part:eyes'
       out.castShadow = shadow
       out.receiveShadow = shadow
@@ -391,6 +422,14 @@ export function finishCreature(root: THREE.Group, quality: CreatureQuality): THR
   root.updateMatrixWorld(true)
   return root
 }
+
+/**
+ * What `finishCreature` merges by: the material kind, with a creature's own glasses (meshes
+ * tagged `ownGlasses`) apart, as `mesh:<part>:<kind>:own-glasses` with `userData.ownGlasses`,
+ * so `dressCreature` can hide them while shop glasses are worn (Hanna, 5 December 2026).
+ */
+const OWN_GLASSES = ':own-glasses'
+type MergeKey = MaterialKind | `${MaterialKind}${typeof OWN_GLASSES}`
 
 function flipWinding(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const index = g.index!

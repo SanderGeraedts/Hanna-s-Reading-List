@@ -335,10 +335,11 @@ export function useSkyDots(books: Book[], today = localDay()) {
 }
 
 /** 'Your autumn sky' on the first day of a new season, and the morning card after a finished one. */
-export function useStarWaiting(books: Book[], onShowBook: (id: string) => void, today = localDay()) {
+export function useStarWaiting(books: Book[], onShowBook: (id: string) => void, today = localDay(), opts: { seasonSky?: boolean } = {}) {
   const sky = useMemo(() => starSky(books, today), [books, today])
   const finished = finishedLastNight(sky, today)
-  const ended = seasonJustEnded(sky, today)
+  // the season story's day shows only the story (Hanna, 5 December 2026)
+  const ended = opts.seasonSky === false ? null : seasonJustEnded(sky, today)
   if (!finished.length && !ended) return { node: null }
   const node = (
     <ul className="waiting-list star-waiting">

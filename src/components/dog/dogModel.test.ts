@@ -342,3 +342,22 @@ describe('the dog model', () => {
     basket.dispose()
   })
 })
+
+describe('her bow tie on concert days (Hanna, 5 December 2026)', () => {
+  it('shows on her collar in the charm’s place only while worn', () => {
+    const rig = buildDog('low')
+    const named = (n: string) => rig.root.getObjectByName(n) as THREE.Object3D
+    rig.setLook({})
+    expect(named('dog-bow-tie').visible).toBe(false)
+    expect(named('dog-tag').visible).toBe(true)
+    rig.setLook({ bestFriend: true, outfit: { bowTie: true } })
+    expect(named('dog-bow-tie').visible).toBe(true)
+    expect(named('dog-tag').visible).toBe(false)
+    expect(named('dog-heart').visible).toBe(false)
+    expect(named('dog-bandana').visible).toBe(false)
+    // on the neck, near the tag
+    const tag = named('dog-tag').getWorldPosition(new THREE.Vector3())
+    expect(named('dog-bow-tie').getWorldPosition(new THREE.Vector3()).distanceTo(tag)).toBeLessThan(0.03)
+    rig.dispose()
+  })
+})

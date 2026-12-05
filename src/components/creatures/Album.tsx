@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Creatures } from '#/lib/creatures/creature'
 import { SPECIES, TIERS } from '#/lib/creatures/species'
-import type { Species } from '#/lib/creatures/species'
+import type { Species, Tier } from '#/lib/creatures/species'
 import { SPECIES_WORD } from '#/lib/creatures/numbers'
 import { albumLabel, albumSource, shiniesLine, tierGems, tierWord } from '#/lib/creatures/words'
 import { Still, TierLine } from './bits'
@@ -14,8 +14,10 @@ import { shareChallenge } from '#/lib/shareImage'
  * found ones with their picture, name, tier and Red List label, the others as
  * dark silhouettes with only their tier. Plain images, never a canvas.
  */
-export function Album({ c }: { c: Creatures }) {
+export function Album({ c, tier }: { c: Creatures; tier?: Tier }) {
   const found = c.found.size
+  // one tier as a page of the Creatures album on the 📚 Albums page (Hanna, 5 Dec 2026)
+  if (tier) return <TierGroup tier={tier} c={c} />
   const shinies = c.shinyFound.size
   return (
     <section className="dash-card album-card" aria-labelledby="album-title">
@@ -37,26 +39,31 @@ export function Album({ c }: { c: Creatures }) {
           <span style={{ width: `${(found / SPECIES.length) * 100}%` }} />
         </div>
       </div>
-      {TIERS.map((tier) => {
-        const group = SPECIES.filter((s) => s.tier === tier)
-        const have = group.filter((s) => c.found.has(s.id)).length
-        return (
-          <div key={tier} className="album-group">
-            <h3>
-              <span className="tier-gems" aria-hidden>
-                {tierGems(tier)}
-              </span>{' '}
-              {tierWord(tier)} · {have} of {group.length}
-            </h3>
-            <ul className="album-grid">
-              {group.map((s) => (
-                <AlbumCard key={s.id} s={s} c={c} />
-              ))}
-            </ul>
-          </div>
-        )
-      })}
+      {TIERS.map((tier) => (
+        <TierGroup key={tier} tier={tier} c={c} />
+      ))}
     </section>
+  )
+}
+
+/** One tier's cards: its gems, its name, how many found, and a card per species. */
+function TierGroup({ tier, c }: { tier: Tier; c: Creatures }) {
+  const group = SPECIES.filter((s) => s.tier === tier)
+  const have = group.filter((s) => c.found.has(s.id)).length
+  return (
+    <div className="album-group">
+      <h3>
+        <span className="tier-gems" aria-hidden>
+          {tierGems(tier)}
+        </span>{' '}
+        {tierWord(tier)} · {have} of {group.length}
+      </h3>
+      <ul className="album-grid">
+        {group.map((s) => (
+          <AlbumCard key={s.id} s={s} c={c} />
+        ))}
+      </ul>
+    </div>
   )
 }
 

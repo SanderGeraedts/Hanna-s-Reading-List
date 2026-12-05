@@ -59,6 +59,29 @@ describe('kept days and the server', () => {
     expect(server.saves).toHaveLength(1)
   })
 
+  it('a save from a view that had not seen her concert, shoe or arrangement yet keeps them (bug hunt, 5 December 2026)', async () => {
+    const a = renderHook(() => useOwnChallenges('u1'))
+    const b = renderHook(() => useOwnChallenges('u1'))
+    await waitFor(() => expect(b.result.current[0]).toHaveLength(1))
+    // what the other view (say, another tab) holds before the change
+    const stale = b.result.current[3]
+    act(() =>
+      a.result.current[7]((now) => ({
+        ...now,
+        concerts: [{ i: 'cwinter1', d: '2026-12-13', n: 'Winter concert', u: Date.UTC(2026, 11, 1) }],
+        sint: { y: 2026, e: 1 },
+        arrange: { p: [['ghost', 'b1']], h: [], u: Date.UTC(2026, 11, 2) },
+      })),
+    )
+    // the stale view saves its own change on what it had
+    act(() => b.result.current[4]({ ...stale, treatEvery: 4, treatsFrom: Date.UTC(2026, 11, 3) }))
+    const saved = server.list.find((c) => c.kind === 'extras')
+    expect(saved?.treatEvery).toBe(4)
+    expect(saved?.concerts?.map((c) => c.n)).toEqual(['Winter concert'])
+    expect(saved?.sint).toEqual({ y: 2026, e: 1 })
+    expect(saved?.arrange?.p).toEqual([['ghost', 'b1']])
+  })
+
   it('the full-list line names treats only when she has some', () => {
     const keptOnly = { keptDays: { 2026: 'A'.repeat(61) + 'E' } }
     expect(challengesFullLine(49, keptOnly, 50)).toBe('49 challenges is the most: your saved extras use one place.')

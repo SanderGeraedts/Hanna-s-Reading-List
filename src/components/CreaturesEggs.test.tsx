@@ -27,6 +27,7 @@ const { CreaturesPage } = await import('./CreaturesPage')
 const { CreaturesCard } = await import('./CreaturesCard')
 const { CreaturesProvider, useCreatures } = await import('./creatures/CreaturesContext')
 const { WaitingCard } = await import('./WaitingCard')
+const { Album } = await import('./creatures/Album')
 
 /**
  * Eggs, hatching, duplicates, shiny safety, release, Your pets and the album
@@ -290,9 +291,9 @@ describe('release (Done when 10)', () => {
     expect(saved().find((e) => e.kind === 'release')).toMatchObject({ pet: WELCOME_EGG, confirm: 1 })
     expect(status()).toBe('Biscuit was released. Hazel is your current pet now.')
     expect(screen.getByRole('heading', { level: 2, name: 'Hazel' })).toBe(document.activeElement)
-    // the album still counts the cat; the balance is the same
+    // the album (in 📚 Albums now) still counts the cat; the balance is the same
     expect(document.querySelector('.creatures-head .cookie-pill')!.textContent).toBe(balance)
-    expect(screen.getByText('House cat')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Album · [0-9]+ found: in your albums$/ })).toBeTruthy()
   })
 
   it('a shiny needs the warning and "Hold to release"', () => {
@@ -324,7 +325,16 @@ describe('release (Done when 10)', () => {
 describe('the album (Done when 8, 11)', () => {
   it('has 20 cards in six tier groups, found ones with label and source, the rest "Not found yet", and no canvas', () => {
     seed([...welcome(), ...hatched(25, { 10: { pick: 'keep' } })])
-    tab()
+    // the album is a page of the Creatures album on the 📚 Albums page now (Hanna, 5 Dec 2026)
+    function WholeAlbum() {
+      const { c } = useCreatures(BOOKS)
+      return <Album c={c} />
+    }
+    render(
+      <CreaturesProvider accountId={null}>
+        <WholeAlbum />
+      </CreaturesProvider>,
+    )
     const album = screen.getByRole('heading', { name: 'Album' }).closest('section')!
     expect(album.querySelector('.album-count')!.textContent).toBe('4 of 20 found✨ 1 shiny')
     expect(within(album).getByText('✨ 1 shiny')).toBeTruthy()

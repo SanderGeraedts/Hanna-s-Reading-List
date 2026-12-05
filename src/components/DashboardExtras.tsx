@@ -47,7 +47,8 @@ import { PILE_ORDERS, sortPile } from '#/lib/pileOrder'
 import { START_VIEW, applyView } from '#/lib/shelfFilter'
 import { usePileOrder } from './usePileOrder'
 import { PileBalance } from './Someday'
-import { PileMonster } from './PileMonster'
+import { CottagePlot } from './CottagePlot'
+import type { Pet } from '#/lib/creatures/creature'
 import {
   audioLead,
   compareDuration,
@@ -668,7 +669,7 @@ function PileOrderRow({ books, onShowBook }: { books: Book[]; onShowBook?: (id: 
   )
 }
 
-export function PileCard({ books, onShowBook }: { books: Book[]; onShowBook?: (id: string) => void }) {
+export function PileCard({ books, onShowBook, pets }: { books: Book[]; onShowBook?: (id: string) => void; pets?: readonly Pet[] }) {
   const pile = wantPile(books)
   const someday = useMemo(() => somedayBooks(books).length, [books])
   const heights = useMemo(() => pileHeights(books), [books])
@@ -725,7 +726,7 @@ export function PileCard({ books, onShowBook }: { books: Book[]; onShowBook?: (i
         </div>
       )}
       <PileOrderRow books={books} onShowBook={onShowBook} />
-      <PileMotivation books={books} />
+      <PileMotivation books={books} pets={pets} onShowBook={onShowBook} />
     </section>
   )
 }
@@ -855,15 +856,15 @@ function PilePaceLine({ books, shown }: { books: Book[]; shown: PileChoice }) {
  * pile against what she read from it, with her add tokens, and the line only shows the months
  * since then, once there are two of them.
  */
-function PileMotivation({ books }: { books: Book[] }) {
+function PileMotivation({ books, pets, onShowBook }: { books: Book[]; pets?: readonly Pet[]; onShowBook?: (id: string) => void }) {
   const today = localDay()
   const months = useMemo(() => pileMonths(books, today), [books, today])
   const since = months.filter((m) => `${m.year}-${String(m.month).padStart(2, '0')}` >= SOMEDAY_FROM.slice(0, 7))
   return (
     <div className="pile-motivation">
-      {/* the pile monster next to the running balance scale (Hanna, 2 December) */}
-      <div className="pile-monster-row">
-        <PileMonster books={books} today={today} />
+      {/* the cottage builder (Hanna, 4 December; it replaced the pile monster) next to the running balance scale */}
+      <div className="cottage-row">
+        <CottagePlot books={books} pets={pets} today={today} onShowBook={onShowBook} />
         <PileBalance books={books} today={today} />
       </div>
       {since.length >= 2 && <PileLine months={since} />}

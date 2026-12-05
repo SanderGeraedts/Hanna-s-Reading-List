@@ -54,6 +54,27 @@ describe('the story on its own', () => {
   const open = (books = BOOKS, year = 2026) =>
     render(<YearStory books={books} year={year} onShowBook={() => {}} onClose={() => {}} />)
 
+  it('keeps her focus when the page draws again, and gives it back to where she came from on close (as in the season story, 5 December 2026)', () => {
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    const closed: string[] = []
+    const { rerender } = render(<YearStory books={BOOKS} year={2026} onShowBook={() => {}} onClose={() => closed.push('first')} />)
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    const back = screen.getByRole('button', { name: '‹ Back' })
+    back.focus()
+    // the parent draws again (a save, the clock): a new onClose comes in
+    rerender(<YearStory books={BOOKS} year={2026} onShowBook={() => {}} onClose={() => closed.push('second')} />)
+    expect(document.activeElement).toBe(back)
+    expect(heading()).toBe('Books')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    // the newest onClose, once
+    expect(closed).toEqual(['second'])
+    cleanup()
+    expect(document.activeElement).toBe(opener)
+    opener.remove()
+  })
+
   it('starts at the opening slide and takes the focus', () => {
     open()
     expect(heading()).toBe('2026')
@@ -97,6 +118,15 @@ describe('the story on its own', () => {
     expect(heading()).toBe('2026 in books')
     expect(screen.getByText('…and the story continues.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Share a picture of your 2026 in books' })).toBeTruthy()
+  })
+
+  it('has a slide with her album shelf: what came into each album that year (Hanna, 5 Dec 2026)', () => {
+    open()
+    for (let i = 0; i < 20 && heading() !== 'Your albums'; i++) fireEvent.click(document.querySelector('.story-backdrop')!)
+    expect(heading()).toBe('Your albums')
+    // the 5-star Night Circus is a souvenir of 2026
+    expect(screen.getByLabelText('Souvenirs: 1 souvenir')).toBeTruthy()
+    expect(screen.getByText(/new things? in [0-9]+ albums?/)).toBeTruthy()
   })
 
   it('a past year ends with its own line', () => {

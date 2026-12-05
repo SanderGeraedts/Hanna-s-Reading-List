@@ -13668,408 +13668,370 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
 }
 
 
-/* ---- the pile monster (Hanna, 2 Dec 2026) -----------------------------------
-   A cute monster made of her pile books' spines, beside the balance scale; its
-   size is her pile. Munch (shrink) after a finish, gulp (grow) on a join, sleepy
-   on days without reading, wiggle + page burp on tap, confetti when empty. */
-.pile-monster-row {
+/* ---- the cottage builder (Hanna, 4 Dec 2026; replaced the pile monster) -----
+   A calm drawn building plot beside the balance scale: every book finished from
+   her pile adds the next piece of a pastel cottage, a stack of materials (one
+   per pile book) with a little builder who naps on days without reading. A tap
+   opens the village album. A new piece pops in once per device. */
+.cottage-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
 }
-.pile-monster-row > .pile-balance {
+.cottage-row > .pile-balance {
   flex: 1 1 14rem;
   min-width: 0;
 }
-.pile-monster {
-  flex: 0 0 auto;
+.cottage-plot {
+  flex: 1 1 15rem;
+  max-width: 21rem;
   display: grid;
   justify-items: center;
   gap: var(--space-1);
   text-align: center;
 }
-.pile-monster p {
+.cottage-plot p {
   margin: 0;
 }
-.pile-monster-stage {
-  position: relative;
-  width: 160px;
-  height: 150px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-.pile-monster-btn {
-  position: relative;
+.cottage-btn {
   display: block;
+  width: 100%;
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
-  min-height: 44px;
-  transition: width 0.9s cubic-bezier(0.34, 1.4, 0.64, 1);
+  border-radius: 16px;
   -webkit-tap-highlight-color: transparent;
 }
-.pile-monster-btn:focus-visible {
+.cottage-btn:focus-visible,
+.village-row:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 4px;
-  border-radius: 1rem;
+  outline-offset: 3px;
 }
-.pm-inner {
-  display: block;
-  transform-origin: 50% 100%;
+.cottage-line {
+  font-weight: 600;
 }
-.pm-svg {
+.cottage-newcomer {
+  font-weight: 600;
+}
+.ck-svg {
   display: block;
   width: 100%;
   height: auto;
-  overflow: visible;
 }
-.pile-monster-line {
-  font-weight: 600;
+.ck-sky {
+  fill: #eef4fa;
 }
-.pm-shadow {
-  fill: rgba(60, 40, 80, 0.12);
+.ck-sun {
+  fill: #fff1c2;
 }
-.pm-edge,
-.pm-outline {
-  stroke: rgba(90, 70, 110, 0.35);
-  stroke-width: 1.5;
+.ck-ground {
+  fill: #d4ebc8;
 }
-.pm-outline {
+/* the sky's gentle details (Hanna, 5 Dec 2026): quiet, never in the way */
+.ck-hill {
+  fill: #e3f0dc;
+}
+.ck-clouds path {
+  fill: #ffffff;
+  opacity: 0.85;
+}
+.ck-birds path {
   fill: none;
-  stroke-width: 2;
+  stroke: #9d8fb5;
+  stroke-width: 1;
+  stroke-linecap: round;
+  opacity: 0.7;
 }
-.pm-arm {
+.ck-string {
+  stroke: #c49a74;
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+.ck-leaves {
+  fill: #b5dcae;
+}
+.ck-tile-line {
   fill: none;
-  stroke: rgba(90, 70, 110, 0.45);
-  stroke-width: 4;
+  stroke: rgba(80, 50, 70, 0.16);
+  stroke-width: 1;
+}
+.ck-smoke circle {
+  fill: #ffffff;
+  opacity: 0.9;
+}
+.ck-lamp {
+  fill: #ffe9a8;
+  stroke: rgba(92, 72, 104, 0.32);
+}
+.ck-room {
+  fill: #f7e3c4;
+}
+.ck-paw,
+.ck-silhouette ellipse {
+  fill: #cdb8e8;
+}
+.ck-eye {
+  fill: #5c4868;
+}
+.ck-face {
+  fill: none;
+  stroke: #5c4868;
+  stroke-width: 0.8;
   stroke-linecap: round;
 }
-.pm-band {
-  fill: rgba(255, 255, 255, 0.55);
+.ck-zzz text,
+.ck-zzz-one {
+  font: 700 7px var(--font-body, system-ui), sans-serif;
+  fill: #8a7aa8;
 }
-.pm-seam {
-  stroke: rgba(90, 70, 110, 0.18);
-  stroke-width: 0.8;
+.ck-sign text {
+  font: 700 7px var(--font-body, system-ui), sans-serif;
+  fill: #7a5a3a;
 }
-.pm-shine {
-  fill: rgba(255, 255, 255, 0.35);
+/* the next piece: a faint dashed outline of what comes */
+.ck-ghost * {
+  fill: none !important;
+  stroke: #9d8fb5 !important;
+  stroke-width: 1 !important;
+  stroke-dasharray: 2.5 2;
+  opacity: 0.55;
 }
-.pm-eye-white {
-  fill: #fff;
-  stroke: rgba(90, 70, 110, 0.35);
-  stroke-width: 1.2;
+.ck-ghost text,
+.ck-ghost image {
+  display: none;
 }
-.pm-pupil {
-  fill: #3b2f4a;
-}
-.pm-sparkle {
-  fill: #fff;
-}
-.pm-lid {
-  stroke: rgba(90, 70, 110, 0.4);
-  stroke-width: 1.2;
-}
-.pm-cheek {
-  fill: #f7a8c4;
-  opacity: 0.65;
-}
-.pm-smile {
-  fill: none;
-  stroke: #3b2f4a;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.pm-smile-big {
-  fill: #e9789c;
-}
-.pm-mouth {
-  fill: #5a3550;
-}
-.pm-tongue {
-  fill: #f59ab8;
-}
-.pm-mouth-open,
-.pm-snack,
-.pm-pages {
-  opacity: 0;
-}
-.pm-page {
-  fill: #fffaf0;
-  stroke: rgba(90, 70, 110, 0.4);
-  stroke-width: 0.8;
-}
-.pm-hat {
-  fill: #ffd98a;
-  stroke: #f4a6c0;
-  stroke-width: 1.5;
-}
-.pm-zzz text {
-  fill: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-}
-.pm-bubble {
-  position: absolute;
-  top: -0.4rem;
-  right: -1.2rem;
-  padding: 0.1rem 0.45rem;
-  border-radius: 999px;
-  background: var(--surface-solid, #fff);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-  animation: pm-bubble 1.1s ease both;
-}
-.pm-confetti {
-  position: absolute;
-  inset: -0.5rem -1rem 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-.pm-confetti span {
-  position: absolute;
-  top: -10px;
-  width: 6px;
-  height: 9px;
-  border-radius: 2px;
-  opacity: 0;
-  animation: pm-confetti 2.2s ease-in both;
-}
-
-/* idle: a soft breathing bob; sleepy breathes slower, zzz drift up */
-.pm-body {
-  transform-origin: 70px 118px;
-  transform-box: view-box;
-  animation: pm-breathe 3.2s ease-in-out infinite;
-}
-.mood-sleepy .pm-body,
-.mood-drowsy .pm-body {
-  animation-duration: 5s;
-}
-.pm-zzz text {
-  animation: pm-zzz 3s ease-in-out infinite;
-}
-.pm-zzz text:nth-child(2) {
-  animation-delay: 0.5s;
-}
-.pm-zzz text:nth-child(3) {
-  animation-delay: 1s;
-}
-
-/* munch: the book flies into its open mouth, it chomps and squashes, then shrinks */
-.pm-munch .pm-snack {
-  animation: pm-snack 0.7s ease-in both;
-}
-.pm-munch .pm-mouth-open {
-  animation: pm-chomp 0.9s steps(1) both;
-}
-.pm-munch {
-  animation: pm-squash 0.9s ease 0.5s both;
-}
-/* gulp: a swell */
-.pm-gulp {
-  animation: pm-gulp 0.7s ease both;
-}
-.pm-gulp .pm-mouth-open {
-  animation: pm-open 0.5s steps(1) both;
-}
-/* tap: a wiggle and a burp of pages */
-.pm-tap {
-  animation: pm-wiggle 0.6s ease both;
-}
-.pm-tap .pm-mouth-open {
-  animation: pm-open 0.7s steps(1) both;
-}
-.pm-tap .pm-pages {
-  opacity: 1;
-}
-.pm-tap .pm-page {
+.ck-piece {
   transform-box: fill-box;
-  transform-origin: center;
+  transform-origin: 50% 100%;
 }
-.pm-tap .pm-page-1 {
-  animation: pm-page-1 0.9s ease-out both;
+.ck-pop {
+  animation: ck-pop 0.9s cubic-bezier(0.34, 1.5, 0.64, 1) 0.3s both;
 }
-.pm-tap .pm-page-2 {
-  animation: pm-page-2 0.9s ease-out 0.05s both;
-}
-.pm-tap .pm-page-3 {
-  animation: pm-page-3 0.9s ease-out 0.1s both;
-}
-
-@keyframes pm-breathe {
-  0%,
-  100% {
-    transform: scale(1, 1);
-  }
-  50% {
-    transform: scale(1.02, 0.98);
-  }
-}
-@keyframes pm-zzz {
-  0%,
-  100% {
-    opacity: 0.3;
-    transform: translateY(2px);
-  }
-  50% {
-    opacity: 1;
-    transform: translateY(-2px);
-  }
-}
-@keyframes pm-snack {
-  0% {
-    opacity: 1;
-    transform: translate(18px, -14px) rotate(20deg);
-  }
-  80% {
-    opacity: 1;
-    transform: translate(-36px, 10px) rotate(-10deg) scale(0.6);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-40px, 12px) scale(0.2);
-  }
-}
-@keyframes pm-chomp {
-  0%,
-  40%,
-  60% {
-    opacity: 1;
-  }
-  50%,
-  75%,
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes pm-open {
-  0% {
-    opacity: 1;
-  }
-  80%,
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes pm-squash {
-  0%,
-  100% {
-    transform: scale(1, 1);
-  }
-  25% {
-    transform: scale(1.08, 0.9);
-  }
-  50% {
-    transform: scale(0.95, 1.06);
-  }
-  75% {
-    transform: scale(1.03, 0.97);
-  }
-}
-@keyframes pm-gulp {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  45% {
-    transform: scale(1.1, 1.06);
-  }
-}
-@keyframes pm-wiggle {
-  0%,
-  100% {
-    transform: rotate(0);
-  }
-  20% {
-    transform: rotate(-7deg);
-  }
-  40% {
-    transform: rotate(6deg);
-  }
-  60% {
-    transform: rotate(-4deg);
-  }
-  80% {
-    transform: rotate(2deg);
-  }
-}
-@keyframes pm-page-1 {
-  0% {
-    opacity: 1;
-    transform: translate(0, 0) rotate(0);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-22px, -46px) rotate(-40deg);
-  }
-}
-@keyframes pm-page-2 {
-  0% {
-    opacity: 1;
-    transform: translate(0, 0) rotate(0);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(2px, -56px) rotate(15deg);
-  }
-}
-@keyframes pm-page-3 {
-  0% {
-    opacity: 1;
-    transform: translate(0, 0) rotate(0);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(26px, -42px) rotate(50deg);
-  }
-}
-@keyframes pm-bubble {
+@keyframes ck-pop {
   0% {
     opacity: 0;
-    transform: translateY(4px) scale(0.8);
+    transform: translateY(-10px) scale(0.6);
   }
-  20%,
-  75% {
+  100% {
     opacity: 1;
     transform: none;
   }
+}
+.ck-smoke circle {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: ck-smoke 4s ease-in-out infinite;
+}
+.ck-smoke circle:nth-child(2) {
+  animation-delay: 0.6s;
+}
+.ck-smoke circle:nth-child(3) {
+  animation-delay: 1.2s;
+}
+@keyframes ck-smoke {
+  0%,
   100% {
-    opacity: 0;
+    transform: translate(0, 0);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate(2px, -2px);
+    opacity: 0.55;
   }
 }
-@keyframes pm-confetti {
-  0% {
-    opacity: 1;
-    transform: translateY(0) rotate(0);
-  }
+.ck-wave .ck-paw {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: ck-wave 1.6s ease-in-out infinite;
+}
+@keyframes ck-wave {
+  0%,
+  60%,
   100% {
-    opacity: 0;
-    transform: translateY(150px) rotate(540deg);
+    transform: rotate(0);
+  }
+  15%,
+  45% {
+    transform: rotate(-25deg);
+  }
+  30% {
+    transform: rotate(20deg);
+  }
+}
+.ck-hammer {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  animation: ck-hammer 2.4s ease-in-out infinite;
+}
+@keyframes ck-hammer {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0);
+  }
+  80% {
+    transform: rotate(-30deg);
+  }
+  90% {
+    transform: rotate(8deg);
+  }
+}
+.ck-zzz text {
+  animation: ck-zzz 3s ease-in-out infinite;
+}
+.ck-zzz text:nth-child(2) {
+  animation-delay: 0.5s;
+}
+.ck-zzz text:nth-child(3) {
+  animation-delay: 1s;
+}
+@keyframes ck-zzz {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.village-row {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.village-row-word {
+  margin-left: 0.4rem;
+  align-self: center;
+}
+.ck-mini {
+  display: block;
+}
+
+/* the village album (in a dialog here; an albums page can show it as it is) */
+.village-dialog {
+  text-align: left;
+  width: min(680px, calc(100vw - 1.5rem));
+}
+.village-dialog-kicker {
+  font-size: var(--fs-small, 0.85rem);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.village-album {
+  display: grid;
+  gap: var(--space-2);
+}
+.village-title {
+  margin: 0;
+}
+.village-sum {
+  margin: 0;
+}
+.village-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.village-cottage {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.village-cottage.building {
+  border-style: dashed;
+}
+.village-cottage p {
+  margin: 0 0 0.25rem;
+}
+.village-name {
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.village-tag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--pastel-lilac, #d9ccf2);
+  color: #3d2f52;
+}
+.village-built-by {
+  margin-top: 0.5rem !important;
+}
+.village-books {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.village-book {
+  display: block;
+  width: 14px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(60, 40, 70, 0.25);
+  border-radius: 3px 3px 2px 2px;
+  box-shadow: inset -3px 0 0 rgba(0, 0, 0, 0.08), inset 0 4px 0 rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+}
+.village-book:hover {
+  transform: translateY(-2px);
+}
+.village-book:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.village-book:disabled {
+  cursor: default;
+  transform: none;
+}
+.village-books {
+  gap: 3px !important;
+  align-items: flex-end;
+}
+@media (max-width: 560px) {
+  /* a shorter plot on the phone (Hanna, 5 Dec 2026) */
+  .cottage-plot {
+    max-width: 16.5rem;
+  }
+  .village-cottage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .village-pic {
+    max-width: 18rem;
+    justify-self: center;
+    width: 100%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pile-monster-btn {
-    transition: none;
-  }
-  .pm-inner,
-  .pm-body,
-  .pm-zzz text,
-  .pm-bubble,
-  .pm-inner * {
+  .ck-pop,
+  .ck-smoke circle,
+  .ck-wave .ck-paw,
+  .ck-hammer,
+  .ck-zzz text {
     animation: none !important;
-  }
-  .pm-pages,
-  .pm-snack,
-  .pm-confetti {
-    display: none;
   }
 }
 
@@ -14147,6 +14109,53 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
 }
 .orchestra-next {
   margin-top: var(--space-3);
+}
+/* the repertoire and the seasons' music (Hanna, 5 Dec 2026) */
+.orchestra-today {
+  margin: 0 0 var(--space-2);
+}
+.orchestra-repertoire {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.repertoire-group h3,
+.repertoire-year {
+  margin: var(--space-3) 0 var(--space-2);
+}
+.repertoire-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+.repertoire-piece {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+.repertoire-play {
+  flex: none;
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+.repertoire-story {
+  color: var(--muted);
+}
+/* nothing on the stage moves while the music plays */
+.orchestra-still *,
+.night-lullabies-still * {
+  animation: none !important;
+  transition: none !important;
+}
+.orchestra-still .concert-rise {
+  display: none;
+}
+.night-lullabies .repertoire-list {
+  margin-top: var(--space-2);
+}
+.music-waiting .chips {
+  margin-top: var(--space-1);
 }
 .orchestra-month-head {
   display: flex;
@@ -15097,4 +15106,974 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
 .night-card.fixed .night-quilt-picture {
   max-width: 28rem;
   justify-self: center;
+}
+
+/* ---- the 📚 Albums page (Hanna, 5 Dec 2026) --------------------------------- */
+.album-link-row {
+  margin: 0.25rem 0;
+}
+.album-link {
+  font-size: 0.92rem;
+  text-align: left;
+}
+.night-albums {
+  display: grid;
+  gap: 0.15rem;
+}
+.night-albums h2 {
+  margin-bottom: 0.25rem;
+}
+.albums-page {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 1040px;
+  margin: 0 auto;
+}
+/* the pastel book nook: fairy lights, two shelves, a window seat with cushions */
+.album-nook {
+  position: relative;
+  overflow: hidden;
+  padding: 2.6rem 1.25rem 1rem;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.55) 0 2px, transparent 3px) 0 0 / 46px 46px,
+    linear-gradient(180deg, #f6e9f4 0%, #efe6fa 55%, #fbeee4 100%);
+  box-shadow: inset 0 0 0 6px #f3dcc8, inset 0 0 0 9px #e9c9ae;
+  color: #4b3a58;
+}
+.nook-lights {
+  position: absolute;
+  top: 6px;
+  left: 3%;
+  width: 94%;
+  height: 34px;
+}
+.nook-bulb {
+  animation: nook-twinkle 3.2s ease-in-out infinite;
+}
+@keyframes nook-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.nook-shelf {
+  position: relative;
+  margin-bottom: 1.1rem;
+}
+.nook-row {
+  list-style: none;
+  margin: 0;
+  padding: 0 0.6rem;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: clamp(4px, 1.4vw, 14px);
+  min-height: 250px;
+}
+.nook-slot {
+  transform: rotate(var(--lean, 0deg));
+  transform-origin: 50% 100%;
+}
+.nook-plank {
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #e4bf9c 0%, #d3a67f 70%, #c19070 100%);
+  box-shadow: 0 6px 10px -6px rgba(90, 60, 50, 0.45);
+}
+.album-spine {
+  --cover: #f6c9c4;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  justify-items: center;
+  gap: 6px;
+  width: clamp(48px, 9vw, 104px);
+  height: clamp(190px, 26vw, 250px);
+  padding: 12px 4px 10px;
+  border: 0;
+  border-radius: 8px 10px 4px 4px;
+  background-color: var(--cover);
+  color: #4b3a58;
+  font: inherit;
+  cursor: pointer;
+  box-shadow:
+    inset -6px 0 0 rgba(0, 0, 0, 0.05),
+    inset 5px 0 0 rgba(255, 255, 255, 0.35),
+    0 4px 8px -4px rgba(80, 50, 80, 0.35);
+  transition: transform 0.18s ease;
+}
+/* the stitching around the edge */
+.album-spine::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1.5px dashed rgba(90, 60, 100, 0.35);
+  border-radius: 6px 7px 3px 3px;
+  pointer-events: none;
+}
+.album-spine:hover {
+  transform: translateY(-6px);
+}
+.album-spine:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.pattern-gingham {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.32) 0 6px, transparent 6px 12px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.32) 0 6px, transparent 6px 12px);
+}
+.pattern-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.7) 1.6px, transparent 2.2px);
+  background-size: 11px 11px;
+}
+.pattern-stripes {
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.32) 0 5px, transparent 5px 11px);
+}
+.pattern-paper {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(120, 90, 60, 0.05) 0 1px, transparent 1px 5px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.25), rgba(0, 0, 0, 0.03));
+}
+.pattern-linen {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.22) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(90, 70, 100, 0.06) 0 1px, transparent 1px 3px);
+}
+.pattern-flowers {
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.75) 0 2px, transparent 2.5px),
+    radial-gradient(circle, rgba(255, 214, 102, 0.75) 0 1.5px, transparent 2px);
+  background-size: 18px 18px, 18px 18px;
+  background-position: 0 0, 9px 9px;
+}
+.spine-icon {
+  font-size: clamp(1.15rem, 2.4vw, 1.6rem);
+  line-height: 1;
+}
+/* the paper label with the album's name */
+.spine-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  align-self: center;
+  padding: 8px 3px;
+  border-radius: 3px;
+  background: #fffaf0;
+  box-shadow: 0 1px 2px rgba(80, 50, 80, 0.2);
+  font-weight: 700;
+  font-size: clamp(0.68rem, 1.4vw, 0.86rem);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  max-height: 100%;
+  overflow: hidden;
+}
+.spine-sticker {
+  position: absolute;
+  right: -6px;
+  top: 46%;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 0.8rem;
+  box-shadow: 0 1px 3px rgba(80, 50, 80, 0.3);
+  transform: rotate(12deg);
+}
+/* how full it is: a little window filling from the bottom */
+.spine-fill {
+  position: relative;
+  width: 60%;
+  max-width: 34px;
+  height: 22px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.65);
+  box-shadow: inset 0 0 0 1px rgba(90, 60, 100, 0.25);
+  overflow: hidden;
+}
+.spine-fill > span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, #f9b8c8, #d4c0f0);
+}
+.spine-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.spine-bow {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-6deg);
+  filter: drop-shadow(0 2px 2px rgba(80, 50, 80, 0.25));
+  z-index: 1;
+}
+.album-spine.fresh .spine-icon {
+  margin-top: 26px;
+}
+.nook-seat {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  height: 54px;
+  margin: 0.4rem -1.25rem 0;
+  padding: 0 1rem;
+  background: linear-gradient(180deg, transparent 0 55%, #f3d7c6 55% 100%);
+}
+.nook-cushion {
+  display: block;
+  width: clamp(76px, 18vw, 140px);
+  height: 46px;
+  margin: 0 -8px;
+  border-radius: 22px 22px 14px 14px;
+  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.05), 0 3px 6px -3px rgba(80, 50, 80, 0.3);
+}
+.nook-cushion.c1 {
+  background: radial-gradient(rgba(255, 255, 255, 0.6) 1.5px, transparent 2px) 0 0 / 10px 10px, #cfe6f7;
+  transform: rotate(-6deg);
+}
+.nook-cushion.c2 {
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.4) 0 6px, transparent 6px 12px), #f8c9d6;
+  z-index: 1;
+  height: 52px;
+}
+.nook-cushion.c3 {
+  background: #fbefb8;
+  transform: rotate(7deg);
+}
+.nook-hint {
+  margin: 0.6rem 0 0;
+  text-align: center;
+  color: #6a5878;
+}
+/* an open album: a page at a time in its own fabric cover */
+.album-book {
+  --cover: #f6c9c4;
+  padding: 12px;
+  border-radius: 18px;
+  background-color: var(--cover);
+  box-shadow: 0 8px 20px -12px rgba(60, 40, 60, 0.5);
+}
+.album-book-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.8rem;
+  padding: 4px 4px 10px;
+  color: #3f304b;
+}
+.album-book-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.album-book-head .btn {
+  background: rgba(255, 255, 255, 0.75);
+  color: #3f304b;
+}
+.album-book-count {
+  margin-left: auto;
+  font-weight: 600;
+}
+/* the page itself is cream scrapbook paper with dark ink (Hanna, 5 Dec 2026): the cards on it
+   take the paper's tokens, so nothing inside an album shows the app's dark walnut card */
+.album-page {
+  --paper: #fbf3e2;
+  --surface: rgba(255, 250, 238, 0.7);
+  --surface-solid: #fbf3e2;
+  --surface-sunken: rgba(110, 80, 50, 0.08);
+  --surface-raised: rgba(110, 80, 50, 0.07);
+  --surface-hover: rgba(110, 80, 50, 0.13);
+  --border: rgba(110, 80, 50, 0.2);
+  --border-strong: rgba(110, 80, 50, 0.36);
+  --text: #3a2a1e;
+  --muted: #6b5643;
+  --accent: #74480f;
+  --accent-hover: #5e3a0b;
+  --accent-soft: rgba(176, 120, 40, 0.16);
+  --accent-line: rgba(138, 90, 28, 0.6);
+  --accent-ink: #fffaf0;
+  --pastel-lilac: #5e3f95;
+  --pastel-pink: #8e3459;
+  --pastel-mint: #236246;
+  --pastel-blue: #2a5285;
+  --pastel-peach: #86451c;
+  --pastel-butter: #66510b;
+  color-scheme: light;
+  position: relative;
+  min-height: 320px;
+  padding: 1rem 1.1rem 1.2rem;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.55), transparent 55%),
+    repeating-linear-gradient(0deg, rgba(150, 110, 60, 0.035) 0 1px, transparent 1px 4px),
+    var(--paper);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1.5px rgba(90, 60, 100, 0.25), 0 0 0 6px rgba(255, 255, 255, 0.35);
+  outline: 1.5px dashed rgba(90, 60, 100, 0.3);
+  outline-offset: -9px;
+  touch-action: pan-y;
+}
+/* at night the paper is a touch dimmer, so it doesn't glare */
+html[data-night='on'] .album-page {
+  --paper: #ece0c6;
+}
+.album-page-title {
+  margin: 0 0 0.6rem;
+  font-family: var(--serif, Georgia, serif);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text);
+  opacity: 0.85;
+}
+.album-page-body > .dash-card {
+  margin: 0;
+  box-shadow: none;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.album-page-body {
+  animation: album-page-in 0.28s ease both;
+}
+@keyframes album-page-in {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.album-inline {
+  max-height: none !important;
+  width: auto !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  background: none !important;
+}
+.album-empty {
+  margin: 3rem auto;
+  max-width: 26rem;
+  text-align: center;
+  color: var(--muted);
+}
+.album-quilt {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+}
+.album-turn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  padding-top: 10px;
+  color: #3f304b;
+  font-weight: 600;
+}
+.album-turn .btn {
+  background: rgba(255, 255, 255, 0.8);
+  color: #3f304b;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.3rem;
+}
+.album-said {
+  text-align: center;
+}
+@media (max-width: 560px) {
+  .album-nook {
+    padding: 2.4rem 0.5rem 0.8rem;
+  }
+  .nook-row {
+    min-height: 200px;
+    padding: 0 0.2rem;
+    gap: 4px;
+  }
+  .album-spine {
+    width: 50px;
+    height: 186px;
+    padding: 10px 2px 8px;
+    gap: 4px;
+  }
+  .spine-label {
+    font-size: 0.6rem;
+    padding: 6px 2px;
+    letter-spacing: 0;
+  }
+  .spine-sticker {
+    width: 20px;
+    height: 20px;
+    font-size: 0.68rem;
+    right: -5px;
+  }
+  .spine-bow {
+    width: 50px;
+    height: 46px;
+    top: -16px;
+  }
+  .album-spine.fresh .spine-icon {
+    margin-top: 20px;
+  }
+  .album-page {
+    padding: 0.8rem 0.6rem 1rem;
+  }
+  .album-book {
+    padding: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nook-bulb,
+  .album-page-body {
+    animation: none !important;
+  }
+  .album-spine:hover {
+    transform: none;
+  }
+}
+
+/* the year story's album shelf (Hanna, 5 Dec 2026) */
+.story-albums {
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto 0.5rem;
+}
+.story-album-row {
+  list-style: none;
+  margin: 0;
+  padding: 0 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 5px;
+}
+.story-album {
+  --cover: #f6c9c4;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  justify-items: center;
+  gap: 4px;
+  width: 44px;
+  height: 150px;
+  padding: 8px 2px 6px;
+  border-radius: 6px 8px 3px 3px;
+  background: var(--cover);
+  color: #4b3a58;
+  outline: 1.5px dashed rgba(90, 60, 100, 0.3);
+  outline-offset: -4px;
+}
+.story-album-icon {
+  font-size: 1.1rem;
+}
+.story-album-name {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.story-album-fill {
+  position: relative;
+  width: 22px;
+  height: 18px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.7);
+  overflow: hidden;
+}
+.story-album-fill > span {
+  position: absolute;
+  inset: auto 0 0;
+  background: linear-gradient(180deg, #f9b8c8, #d4c0f0);
+}
+.story-album-got {
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.story-album-plank {
+  height: 10px;
+  margin-top: 0;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #e4bf9c, #c19070);
+}
+
+/* ---- the season's look (Hanna, 5 December 2026: SEASON STARTS AND ENDS) ----
+   A soft pastel accent per season on <html data-season> (seasonLook.ts SEASON_ACCENT): mint spring,
+   butter summer, peach autumn, ice-blue winter. Only a thin line along the top of each dashboard
+   card and a faint glow: never text, so every theme stays as readable as it was. */
+:root {
+  --season-accent: transparent;
+}
+html[data-season='spring'] {
+  --season-accent: #b9e8cf;
+}
+html[data-season='summer'] {
+  --season-accent: #f7e4a0;
+}
+html[data-season='autumn'] {
+  --season-accent: #f8c6a6;
+}
+html[data-season='winter'] {
+  --season-accent: #c6e2f7;
+}
+.dashboard .dash-card {
+  box-shadow:
+    inset 0 3px 0 -1px var(--season-accent),
+    0 0 18px -10px var(--season-accent);
+}
+
+/* the season story (seasonStory.ts): the year story's stage, with the season's own pictures */
+.season-story .story-progress li.done {
+  background: var(--season-accent, var(--accent));
+}
+.season-sky,
+.season-garden {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+.season-garden-wait {
+  width: min(100%, 15rem);
+  aspect-ratio: 1080 / 1350;
+  border-radius: var(--radius-card);
+  background: rgba(255, 255, 255, 0.06);
+}
+.season-garden img {
+  width: min(100%, 15rem);
+  aspect-ratio: 1080 / 1350;
+  border-radius: var(--radius-card);
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.06);
+}
+.season-holidays {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+  text-align: left;
+  width: min(100%, 22rem);
+}
+.season-holidays li {
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  gap: 0 var(--space-2);
+  align-items: start;
+}
+.season-holidays .season-holiday-emoji {
+  font-size: 1.5rem;
+  grid-row: span 3;
+}
+.season-holidays strong {
+  font-family: var(--serif);
+}
+.season-welcome .story-places li {
+  border-color: var(--season-accent);
+}
+
+/* ---- Sinterklaas in the book room (Hanna, 5 Dec 2026): the shoe, its surprise, the present ---- */
+/* bottom left, just above the round 📖 Quick update button */
+.sint-corner {
+  position: absolute;
+  z-index: 2;
+  left: var(--space-4);
+  bottom: calc(1rem + var(--bottom-bar-h, 0px) + var(--tap) + 0.5rem + var(--space-3));
+  max-width: min(300px, calc(100% - 2 * var(--space-4) - var(--tap) - var(--space-4)));
+}
+.sint-pill {
+  font: inherit;
+  font-size: var(--fs-small);
+  color: var(--pill-ink);
+  background: var(--pill-bg-soft);
+  border: 1px solid var(--pill-border);
+  border-radius: 999px;
+  padding: var(--space-2) var(--space-3);
+  min-height: var(--tap);
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  text-align: left;
+}
+.sint-pill:hover {
+  background: var(--pill-hover);
+}
+.sint-card {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  padding-right: calc(var(--space-4) + 1.5rem);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  max-height: 60vh;
+  overflow: auto;
+}
+.sint-card p {
+  margin: 0;
+}
+.sint-close {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: var(--tap);
+  height: var(--tap);
+  font-size: var(--fs-large);
+  background: none;
+  border: 0;
+  color: var(--text);
+  cursor: pointer;
+}
+.sint-present {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-3);
+  cursor: pointer;
+}
+.sint-present-box {
+  font-size: 2rem;
+}
+.sint-book {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+/* ---- her concerts (Hanna, 5 December 2026): the Next concert card, the gala, the tickets ---- */
+.orchestra-concerts {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.concert-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.concert-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+.concert-row.next .concert-what strong {
+  font-size: 1.15em;
+}
+.concert-what {
+  min-width: 0;
+}
+.concert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+.concert-later {
+  margin: var(--space-3) 0 var(--space-1);
+}
+.concert-add {
+  justify-self: start;
+  margin-top: var(--space-2);
+}
+.concert-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-end;
+  margin-top: var(--space-2);
+  width: 100%;
+}
+.concert-form label {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.concert-form .input[type='text'] {
+  width: min(16rem, 100%);
+}
+/* like the app's other boxes on a dark card (.input): the sunken card colour, not white */
+.concert-form .input {
+  min-height: var(--tap, 44px);
+  width: auto;
+  padding-block: 0;
+  color-scheme: dark;
+}
+.concert-form-buttons {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.concert-gala {
+  padding: 0;
+  overflow: hidden;
+  background: #2a1830;
+  color: #fff7e8;
+}
+.gala-stage {
+  position: relative;
+  min-height: 14rem;
+  display: grid;
+  place-items: center;
+  padding: 2.4rem 1rem 1.4rem;
+  /* the stage floor's warm glow under the lights */
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 100%, rgba(255, 214, 140, 0.35), transparent 70%),
+    linear-gradient(#3a2040, #24142a);
+  overflow: hidden;
+}
+.gala-valance {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1.6rem;
+  background: repeating-radial-gradient(circle at 50% -0.6rem, #b3263a 0 1.2rem, #8e1c2d 1.2rem 1.6rem);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.35);
+}
+.gala-curtain {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 18%;
+  background: repeating-linear-gradient(90deg, #9e1f33 0 10px, #c33447 10px 18px, #8e1c2d 18px 24px);
+  box-shadow: inset -6px 0 10px rgba(0, 0, 0, 0.3);
+}
+.gala-curtain.left {
+  left: 0;
+  border-bottom-right-radius: 60% 30%;
+}
+.gala-curtain.right {
+  right: 0;
+  border-bottom-left-radius: 60% 30%;
+  transform: scaleX(-1);
+}
+.gala-light {
+  position: absolute;
+  top: -10%;
+  width: 45%;
+  height: 120%;
+  background: radial-gradient(ellipse 30% 70% at 50% 0%, rgba(255, 236, 180, 0.45), transparent 70%);
+  pointer-events: none;
+}
+.gala-light.left {
+  left: 8%;
+  transform: rotate(-14deg);
+}
+.gala-light.right {
+  right: 8%;
+  transform: rotate(14deg);
+}
+.concert-gala.playing .gala-light {
+  animation: gala-glow 2.4s ease-in-out infinite alternate;
+}
+@keyframes gala-glow {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .concert-gala.playing .gala-light {
+    animation: none;
+  }
+}
+.gala-title {
+  position: relative;
+  text-align: center;
+  max-width: 62%;
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+}
+.gala-title h2 {
+  margin: 0;
+  color: #fff7e8;
+  font-size: clamp(1.25rem, 4vw, 1.8rem);
+  overflow-wrap: anywhere;
+}
+.gala-tonight {
+  margin: 0;
+  color: #f5d76e;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.gala-luck {
+  margin: 0;
+  font-weight: 600;
+}
+.gala-play {
+  min-height: var(--tap, 44px);
+  margin-top: 0.3rem;
+}
+.gala-audience {
+  list-style: none;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.6rem;
+  display: flex;
+  justify-content: center;
+  gap: 0.25rem;
+  background: linear-gradient(#24142a, #1c1020);
+  overflow: hidden;
+}
+.gala-audience li {
+  flex: 0 1 64px;
+  min-width: 0;
+}
+.gala-audience img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 64px;
+}
+
+.concert-tickets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.concert-ticket {
+  display: flex;
+  align-items: stretch;
+  border-radius: 10px;
+  background: #fff3d9;
+  color: #3a2e4f;
+  border: 2px solid #e8c878;
+  overflow: hidden;
+  min-width: 0;
+}
+.concert-ticket-stub {
+  display: grid;
+  place-items: center;
+  padding: 0 0.7rem;
+  font-size: 1.5rem;
+  background: #f6c1d1;
+  border-right: 2px dashed #e8c878;
+}
+.concert-ticket-body {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.5rem 0.75rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.concert-ticket-kind {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8b6a2f;
+}
+.concert-ticket-when {
+  font-size: 0.9rem;
+}
+
+/* ---- Arrange treasures (Hanna, 5 December 2026): the tray over the bottom of the shelf ---- */
+.arrange-tray {
+  position: absolute;
+  left: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 3;
+  width: min(26rem, calc(100% - 2 * var(--space-3)));
+  max-height: 42vh;
+  overflow-y: auto;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-radius: var(--radius-card);
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+@media (max-width: 720px) {
+  /* on a phone: a sheet along the bottom, the shelf above it */
+  .arrange-tray {
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 38vh;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+  }
+}
+.arrange-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.arrange-head h2 {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+.arrange-hint {
+  margin: 0;
+}
+.arrange-sub {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+.arrange-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.arrange-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 12rem;
+  min-height: var(--tap, 44px);
+  padding: 0 0.6rem;
+  font: inherit;
+  font-size: var(--fs-small);
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+  color: var(--text);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.arrange-chip.picked {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.arrange-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arrange-chip-mine {
+  color: var(--accent);
+}
+.arrange-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }

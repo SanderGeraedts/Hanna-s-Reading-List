@@ -1,3 +1,4 @@
+import { AlbumLink } from '../albums/openAlbum'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { cutName, nameLength } from '#/lib/dog/store'
@@ -18,7 +19,7 @@ import type { CareAction, Trick } from '#/lib/dog/friendship'
 import { DEFAULT_COLOURS, useDog } from './DogContext'
 import type { DogApi } from './DogContext'
 import { DogPortrait } from './DogPortrait'
-import { HerToys, PostcardAlbum, WalksSection } from './DogWalks'
+import { HerToys, PostcardDialog, WalksSection } from './DogWalks'
 import { AGE_MAX, HABITS, QUIRK_MAX, SPOTS, TREATS, cleanQuirk } from '#/lib/dog/about'
 import type { About } from '#/lib/dog/about'
 import { TOYS } from '#/lib/dog/walks'
@@ -372,7 +373,14 @@ function FriendSheet({ dog }: { dog: DogApi }) {
       </div>
 
       {!walksFirst && walks}
-      <PostcardAlbum dog={dog} open={card} setOpen={setCard} />
+      {/* her postcards are in 📚 Albums now (Hanna, 5 Dec 2026); one tapped on a walk still opens here */}
+      <div className="room-row" role="group" aria-label="Postcards">
+        <span className="muted small-text">Postcards</span>
+        <AlbumLink id="postcards" label={`${dog.walk.postcards.length} ${dog.walk.postcards.length === 1 ? 'postcard' : 'postcards'}`} before={dog.closePanel} />
+      </div>
+      {card && dog.walk.postcards.some((c) => c.id === card) && (
+        <PostcardDialog cards={dog.walk.postcards} start={dog.walk.postcards.findIndex((c) => c.id === card)} colours={dog.colours} onClose={() => setCard(null)} />
+      )}
 
       <div className="room-row" role="group" aria-label="Her look">
         <span className="muted small-text">Her look</span>
