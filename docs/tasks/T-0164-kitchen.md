@@ -52,3 +52,4 @@ Built from Hanna's grilled choices. UX review after the build is still to do.
 - 2026-12-05 developer: built the Kitchen (bakes unlocked per finish from 5 Dec plus her last 3, 14 recipes in the book's colours, five steps, toppings, recipe book, `bakes` extras key, `latestBake` exported for the village bakery, not wired); kitchen.test.ts 8 passed, GamesPage kitchen test passes; full run `pnpm exec vitest run --exclude ".claude/**"`: 491 files passed, 2 skipped, 6069 tests passed, 23 skipped; `pnpm exec tsc --noEmit` clean. Remaining: Hanna bakes one in the local app; UX review; dragging ingredients into the bowl not built (tap/Enter only); not pushed.
 - 2026-12-05: Hanna tried it in the local app and said push; it goes live in one squashed PR with the village, Tidy up and the Games page.
 - Remaining: the UX designer's review after the build; Hanna checks it on the live site.
+- 2026-12-05 developer: taken out again at Hanna's request, with her saved data (T-0166).

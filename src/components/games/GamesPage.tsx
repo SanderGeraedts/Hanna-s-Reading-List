@@ -2,10 +2,10 @@ import { useMemo } from 'react'
 import type { Book } from '#/lib/library'
 import { GAMES, gamesWaiting, waitingText, waitsIn } from '#/lib/games'
 import type { GameId, GamesState } from '#/lib/games'
-import { TidyPage } from '../tidy/TidyPage'
 import { GardenGame } from './GardenGame'
-import { KitchenGame } from './KitchenGame'
 import { PackingGame } from './PackingGame'
+import { BookbindingGame } from './BookbindingGame'
+import { BookPostGame } from './BookPostGame'
 
 interface Props {
   books: readonly Book[]
@@ -17,35 +17,21 @@ interface Props {
   today: string
   /** the game in the address (?game=), or null for the playroom */
   game: GameId | null
-  /** Tidy up's room (?room=) */
-  room: string | null
-  onOpen: (game: GameId | null, room?: string | null) => void
+  onOpen: (game: GameId | null) => void
   /** 0 when her sounds are off */
   volume?: number
   onShowBook?: (id: string) => void
+  /** Bookbinding's "Use this colour on my shelf": the book's spine colour (updateBook) */
+  onSetColour?: (id: string, color: string) => void
 }
 
 /**
  * The 🎲 Games page (Hanna, 5 December 2026): the playroom with a card per game and a dot where
  * something waits, and the game she opened.
  */
-export function GamesPage({ books, days, games, onGamesChange, today, game, room, onOpen, volume = 0, onShowBook }: Props) {
+export function GamesPage({ books, days, games, onGamesChange, today, game, onOpen, volume = 0, onShowBook, onSetColour }: Props) {
   const waiting = useMemo(() => gamesWaiting(books, days, games, today), [books, days, games, today])
   const info = GAMES.find((g) => g.id === game)
-
-  if (game === 'tidy') {
-    return (
-      <TidyPage
-        books={books}
-        tidy={games.tidy}
-        onTidyChange={(f) => onGamesChange((now) => withKey(now, 'tidy', f(now.tidy)))}
-        room={room}
-        onRoom={(id) => onOpen('tidy', id)}
-        volume={volume}
-        onAllGames={() => onOpen(null)}
-      />
-    )
-  }
 
   if (info) {
     return (
@@ -61,7 +47,8 @@ export function GamesPage({ books, days, games, onGamesChange, today, game, room
           </header>
           {game === 'garden' && <GardenGame books={books} days={days} garden={games.garden} onChange={(f) => onGamesChange((now) => withKey(now, 'garden', f(now.garden)))} volume={volume} />}
           {game === 'pack' && <PackingGame books={books} pack={games.pack} today={today} onChange={(f) => onGamesChange((now) => withKey(now, 'pack', f(now.pack)))} volume={volume} onShowBook={onShowBook} />}
-          {game === 'kitchen' && <KitchenGame books={books} bakes={games.bakes} onChange={(f) => onGamesChange((now) => withKey(now, 'bakes', f(now.bakes)))} volume={volume} onShowBook={onShowBook} />}
+          {game === 'bind' && <BookbindingGame books={books} bind={games.bind} onChange={(f) => onGamesChange((now) => withKey(now, 'bind', f(now.bind)))} onSetColour={onSetColour} volume={volume} />}
+          {game === 'post' && <BookPostGame books={books} post={games.post} today={today} onChange={(f) => onGamesChange((now) => withKey(now, 'post', f(now.post)))} volume={volume} onShowBook={onShowBook} />}
         </div>
       </div>
     )

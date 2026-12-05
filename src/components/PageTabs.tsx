@@ -22,7 +22,7 @@ export const VIEWS = [
   { view: 'darts', icon: '🎯', label: 'Darts' },
   // her twelve albums on one shelf (Hanna, 5 Dec 2026): under More, unless she pins it
   { view: 'albums', icon: '📚', label: 'Albums' },
-  // the playroom: Tidy up, the walled garden, Packing and the Kitchen (Hanna, 5 Dec 2026): under More, unless she pins it
+  // the playroom: the walled garden and Packing (Hanna, 5 Dec 2026): under More, unless she pins it
   { view: 'games', icon: '🎲', label: 'Games' },
   // the bandstand and her musicians on a stage of their own (Hanna, 2 Dec 2026): after the Bookshop
   { view: 'orchestra', icon: '🎻', label: 'Orchestra' },

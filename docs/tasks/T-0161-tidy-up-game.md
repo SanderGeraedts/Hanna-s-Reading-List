@@ -74,3 +74,4 @@ pick, snap and slide-back. UX review after the build is still to do.
 - 2026-12-05: Hanna tried it in the local app and said push; it goes live in one squashed PR with the village, Tidy up and the Games page.
 - Remaining: the UX designer's review after the build; Hanna checks it on the live site.
 - Remaining (T-0160/T-0164 link): Hazel's bakery window does not show latestBake yet; the Tidy cottage room still has the stand-in resident instead of villageResidents.
+- 2026-12-05 developer: taken out again at Hanna's request, with her saved data (T-0166).

@@ -25,12 +25,13 @@ import { cleanListening } from './podcasts/listening'
 import type { Listening } from './podcasts/listening'
 import { cleanVillage } from './villageStore'
 import type { VillageRecord } from './villageStore'
-import { cleanTidy } from './tidy'
-import type { Tidy } from './tidy'
 import { cleanGarden } from './walledGarden'
 import type { Garden } from './walledGarden'
 import { cleanPack } from './packing'
-import { cleanBakes } from './kitchen'
+import { cleanBind } from './bookbinding'
+import type { Bind } from './bookbinding'
+import { cleanPost } from './bookPost/store'
+import type { Post } from './bookPost/store'
 import { cleanSint } from './sintStore'
 import type { SintRecord } from './sintStore'
 import { cleanConcerts } from './concerts'
@@ -129,14 +130,16 @@ export interface Extras {
   listen?: Listening
   /** her villagers' suggestions, for their keepsakes (Surprise buildings, 5 Dec 2026), under 600 bytes */
   village?: VillageRecord
-  /** her tidy-up rooms: opened and tidied, by id (Tidy up, 5 Dec 2026), a few hundred bytes at most */
-  tidy?: Tidy
   /** her walled garden: a stamp, packets opened, the board, placed things (Games, 5 Dec 2026), under 1 kB */
   garden?: Garden
   /** her packed months, '2026-11' (Packing, 5 Dec 2026), about 100 bytes a year */
   pack?: string[]
-  /** her bakes, a short key per book and the newest few decorations (Kitchen, 5 Dec 2026) */
-  bakes?: string[]
+  /** she tapped Got it on the full-attic line (Packing's attic, 5 Dec 2026): 1 */
+  attic?: 1
+  /** her bindery: books rebound, unlocks, her newest 12 special editions (Bookbinding, T-0167), under 400 bytes */
+  bind?: Bind
+  /** her Book post: parcels, friends' names, wish cards, postcards (Book post, 5 Dec 2026, T-0168), about 1 kB at most */
+  post?: Post
 }
 
 /** at most 10 treats at a time (Hanna's cap, 29 November 2026; D-0120 §1, D-0125 §6): room for the dog and the practice tick */
@@ -178,10 +181,11 @@ export function extrasOf(list: readonly OwnChallenge[]): Extras {
     ...(e.treehouse !== undefined && { treehouse: e.treehouse }),
     ...(e.listen !== undefined && { listen: e.listen }),
     ...(e.village !== undefined && { village: e.village }),
-    ...(e.tidy !== undefined && { tidy: e.tidy }),
     ...(e.garden !== undefined && { garden: e.garden }),
     ...(e.pack !== undefined && { pack: e.pack }),
-    ...(e.bakes !== undefined && { bakes: e.bakes }),
+    ...(e.attic !== undefined && { attic: e.attic }),
+    ...(e.bind !== undefined && { bind: e.bind }),
+    ...(e.post !== undefined && { post: e.post }),
   }
 }
 
@@ -189,7 +193,7 @@ export const extrasEmpty = (x: Extras) =>
   x.treatEvery === undefined && !x.treats?.length && !Object.keys(x.keptDays ?? {}).length && !Object.keys(x.darts ?? {}).length &&
   !Object.keys(x.dog ?? {}).length && !Object.keys(x.practice ?? {}).length && !Object.keys(x.repaired ?? {}).length &&
   !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length && !Object.keys(x.awards ?? {}).length &&
-  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen && !x.village?.length && !x.tidy && !x.garden && !x.pack?.length && !x.bakes?.length
+  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen && !x.village?.length && !x.garden && !x.pack?.length && !x.attic && !x.bind && !x.post
 
 /** The entry that carries the extras, with its filler fields (D-0107 §1). */
 export function extrasEntry(x: Extras, year: number): OwnChallenge {
@@ -218,10 +222,11 @@ export function extrasEntry(x: Extras, year: number): OwnChallenge {
     ...(x.treehouse && { treehouse: x.treehouse }),
     ...(x.listen && { listen: x.listen }),
     ...(x.village?.length && { village: x.village }),
-    ...(x.tidy && { tidy: x.tidy }),
     ...(x.garden && { garden: x.garden }),
     ...(x.pack?.length && { pack: x.pack }),
-    ...(x.bakes?.length && { bakes: x.bakes }),
+    ...(x.attic && { attic: x.attic }),
+    ...(x.bind && { bind: x.bind }),
+    ...(x.post && { post: x.post }),
   }
 }
 
@@ -285,7 +290,7 @@ export function cleanTreat(raw: unknown): Treat | null {
  */
 export function cleanExtras(raw: Record<string, unknown>, year: number): Extras {
   const out: Extras = {}
-  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen, village, tidy, garden, pack, bakes } = raw
+  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen, village, garden, pack, bind, post } = raw
   if (
     isInt(treatEvery, TREAT_EVERY_MIN, TREAT_EVERY_MAX) &&
     typeof treatsFrom === 'number' &&
@@ -343,16 +348,20 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
   // her villagers' suggestions (5 Dec 2026): under 600 bytes, kept before the treats
   const villageClean = cleanVillage(village)
   if (villageClean) out.village = villageClean
-  // her tidy-up rooms (5 Dec 2026): a few hundred bytes at most, kept before the treats
-  const tidyClean = cleanTidy(tidy)
-  if (tidyClean) out.tidy = tidyClean
-  // her games (5 Dec 2026): the walled garden, packed months and bakes, kept before the treats
+  // Tidy up's rooms and the Kitchen's bakes (`tidy`, `bakes`) are unknown keys since 5 Dec 2026
+  // (Hanna, T-0166): dropped here like any other, so the next save erases them
+  // her games (5 Dec 2026): the walled garden and packed months, kept before the treats
   const gardenClean = cleanGarden(garden)
   if (gardenClean) out.garden = gardenClean
   const packClean = cleanPack(pack)
   if (packClean) out.pack = packClean
-  const bakesClean = cleanBakes(bakes)
-  if (bakesClean) out.bakes = bakesClean
+  if (raw.attic === 1) out.attic = 1
+  // Bookbinding (T-0167): under 800 bytes, kept before the treats
+  const bindClean = cleanBind(bind)
+  if (bindClean) out.bind = bindClean
+  // Book post (5 Dec 2026, T-0168): about 1 kB at most, kept before the treats
+  const postClean = cleanPost(post)
+  if (postClean) out.post = postClean
   if (Array.isArray(treats)) {
     const seen = new Set<string>()
     const list: Treat[] = []

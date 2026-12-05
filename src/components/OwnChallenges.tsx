@@ -44,11 +44,11 @@ import { mergeSint, sintToSaveBack } from '#/lib/sintStore'
 import { concertsToSaveBack, mergeConcerts } from '#/lib/concerts'
 import { arrangementToSaveBack, mergeArrangement } from '#/lib/arrangeStore'
 import { mergeRepaired, repairedToSaveBack } from '#/lib/repair'
-import { mergeTidy, tidyToSaveBack } from '#/lib/tidy'
 import { gardenToSaveBack, mergeGarden } from '#/lib/walledGarden'
 import { mergePack, packToSaveBack } from '#/lib/packing'
-import { bakesToSaveBack, mergeBakes } from '#/lib/kitchen'
+import { bindToSaveBack, mergeBind } from '#/lib/bookbinding'
 import { mergeGamesExtras } from '#/lib/games'
+import { mergePost, postToSaveBack } from '#/lib/bookPost/store'
 import type { PendingPractice } from '#/lib/practice'
 import { loadChallenges, saveChallenges } from '#/server/shelf'
 
@@ -157,17 +157,18 @@ export function useOwnChallenges(accountId: string | null) {
           const concertsBack = concertsToSaveBack(fromServer.concerts, mergeConcerts(extrasOf(local).concerts, device.concerts))
           // her arrangement of the shelf treasures (5 Dec 2026): the newest change wins, as a whole
           const arrangeBack = arrangementToSaveBack(fromServer.arrange, mergeArrangement(extrasOf(local).arrange, device.arrange))
-          // her tidy-up rooms (5 Dec 2026): opened or tidied on either device count, so one done here goes back up
-          const tidyBack = tidyToSaveBack(fromServer.tidy, mergeTidy(extrasOf(local).tidy, device.tidy))
-          // her games (5 Dec 2026): the newest garden, and packed months and bakes from either device, go back up
+          // her games (5 Dec 2026): the newest garden, and packed months from either device, go back up
           const gardenBack = gardenToSaveBack(fromServer.garden, mergeGarden(extrasOf(local).garden, device.garden))
           const packBack = packToSaveBack(fromServer.pack, mergePack(extrasOf(local).pack, device.pack))
-          const bakesBack = bakesToSaveBack(fromServer.bakes, mergeBakes(extrasOf(local).bakes, device.bakes))
+          // her bindery (T-0167): the newest, as a whole
+          const bindBack = bindToSaveBack(fromServer.bind, mergeBind(extrasOf(local).bind, device.bind))
+          // Book post (T-0168): parcels posted, names and Got its from either device go back up
+          const postBack = postToSaveBack(fromServer.post, mergePost(extrasOf(local).post, device.post))
           writeLocal(key, remote)
           setList(remote)
           if (!tick) writePending(key, null)
-          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack || tidyBack || gardenBack || packBack || bakesBack) {
-            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }), ...(tidyBack && { tidy: tidyBack }), ...(gardenBack && { garden: gardenBack }), ...(packBack && { pack: packBack }), ...(bakesBack && { bakes: bakesBack }) }
+          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack || gardenBack || packBack || bindBack || postBack) {
+            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }), ...(gardenBack && { garden: gardenBack }), ...(packBack && { pack: packBack }), ...(postBack && { post: postBack }), ...(bindBack && { bind: bindBack }) }
             if (tick) {
               if (tick.practice) x.practice = tick.practice
               else delete x.practice
@@ -261,15 +262,12 @@ export function useOwnChallenges(accountId: string | null) {
     const arrange = mergeArrangement(before.arrange, next.arrange)
     if (arrange) x.arrange = arrange
     else delete x.arrange
-    // her tidy-up rooms only grow (5 Dec 2026), also against another view's save
-    const tidy = mergeTidy(before.tidy, next.tidy)
-    if (tidy) x.tidy = tidy
-    else delete x.tidy
-    // her games (5 Dec 2026): the newest garden, packed months and bakes only grow
+    // her games (5 Dec 2026): the newest garden and packed months only grow
     const games = mergeGamesExtras(before, next)
     delete x.garden
     delete x.pack
-    delete x.bakes
+    delete x.bind
+    delete x.post
     Object.assign(x, games)
     keepDevice(x)
     if (withoutExtras(base).length < MAX_CHALLENGES) store(listToSave(base, x, year(), MAX_CHALLENGES))

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BOOKCASES, clearFilters, formatList, isFiltered, toggleFormat } from '#/lib/shelfFilter'
-import type { BookFormat } from '#/lib/library'
+import type { Book, BookFormat } from '#/lib/library'
+import { BookListPdfButton } from './BookListPdf'
 import type { BookcaseId, FilterOptions, ShelfFilters, ShelfView } from '#/lib/shelfFilter'
 
 /**
@@ -32,11 +33,14 @@ export function ShelfBar({
   onView,
   /** nothing to show with this bookcase and these filters */
   empty,
+  /** her whole library, wishes too, for the book list PDF; no PDF button without it */
+  books,
 }: {
   view: ShelfView
   options: FilterOptions
   onView: (view: ShelfView) => void
   empty: boolean
+  books?: Book[]
 }) {
   const filtered = isFiltered(view.filters)
   const setFilter = (key: FilterKey, raw: string, numeric: boolean) => {
@@ -106,6 +110,7 @@ export function ShelfBar({
           <span aria-hidden>✕</span> Clear
         </button>
       )}
+      {books && <BookListPdfButton books={books} bookcase={view.bookcase} />}
 
       {open && (
         <div className="shelf-filters" id="shelf-filters" role="group" aria-label="Filters">

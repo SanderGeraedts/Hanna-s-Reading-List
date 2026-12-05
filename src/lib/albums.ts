@@ -22,6 +22,9 @@ export const ALBUM_IDS = [
   'finds',
   'celebrations',
   'village',
+  'editions',
+  // Book post's thank-you postcards (Hanna, 5 Dec 2026, T-0168)
+  'bookpost',
 ] as const
 export type AlbumId = (typeof ALBUM_IDS)[number]
 
@@ -56,6 +59,8 @@ export const ALBUMS: readonly AlbumInfo[] = [
   { id: 'finds', icon: '🐚', name: 'Garden finds', cover: '#d4ecdf', pattern: 'linen', sticker: '🍄', holds: 0, unit: ['find', 'finds'] },
   { id: 'celebrations', icon: '🎉', name: 'Celebrations', cover: '#fbd9cf', pattern: 'flowers', sticker: '🎈', holds: 12, unit: ['keepsake', 'keepsakes'] },
   { id: 'village', icon: '🏡', name: 'Village', cover: '#fbeec0', pattern: 'paper', sticker: '🌼', holds: 6, unit: ['cottage', 'cottages'] },
+  { id: 'editions', icon: '📕', name: 'Special editions', cover: '#e6d5f2', pattern: 'linen', sticker: '🪡', holds: 12, unit: ['special edition', 'special editions'] },
+  { id: 'bookpost', icon: '📮', name: 'Thank-you postcards', cover: '#dcebf7', pattern: 'stripes', sticker: '🦊', holds: 12, unit: ['postcard', 'postcards'] },
 ]
 
 export const albumInfo = (id: AlbumId): AlbumInfo => ALBUMS.find((a) => a.id === id)!

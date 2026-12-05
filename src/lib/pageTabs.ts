@@ -37,7 +37,7 @@ export const isTabId = (x: unknown): x is TabId => typeof x === 'string' && (TAB
 /** A stored value made safe: unknown ids and repeats dropped, at most five; nothing left is the usual tabs. */
 export function cleanTabs(raw: unknown): TabId[] {
   if (!Array.isArray(raw)) return [...DEFAULT_TABS]
-  // a pinned 🧹 Tidy up became 🎲 Games, where Tidy up lives now (5 Dec 2026)
+  // a pinned 🧹 Tidy up became 🎲 Games (5 Dec 2026); Tidy up itself was taken out later that day (T-0166)
   const tabs = [...new Set(raw.map((t) => (t === 'tidy' ? 'games' : t)).filter(isTabId))].slice(0, MAX_TABS)
   return tabs.length > 0 ? tabs : [...DEFAULT_TABS]
 }

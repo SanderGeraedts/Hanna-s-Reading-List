@@ -229,7 +229,7 @@ export function toWelcome(vs: readonly Villager[], welcomed: number | undefined)
   return vs.length > (welcomed ?? 0) ? vs.at(-1) : undefined
 }
 
-// ---- who lives where (for the tidy-up game's village interiors, later) ---------------------------
+// ---- who lives where (once meant for Tidy up's village rooms; Tidy up was taken out, T-0166) ---------------------------
 
 export interface VillageResident {
   /** the plot number */

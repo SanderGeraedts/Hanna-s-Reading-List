@@ -23,10 +23,14 @@ const memory = () => {
 }
 
 describe('the albums', () => {
-  it('are the twelve, each with its own icon', () => {
+  it('are the fourteen (Special editions, T-0167, and Book post’s thank-you postcards last, T-0168), each with its own icon', () => {
     expect(ALBUMS.map((a) => a.id)).toEqual([...ALBUM_IDS])
-    expect(ALBUMS).toHaveLength(12)
-    expect(new Set(ALBUMS.map((a) => a.icon)).size).toBe(12)
+    expect(ALBUMS).toHaveLength(14)
+    expect(new Set(ALBUMS.map((a) => a.icon)).size).toBe(14)
+    expect(ALBUMS.at(-2)).toMatchObject({ id: 'editions', name: 'Special editions' })
+    expect(ALBUMS.at(-1)?.id).toBe('bookpost')
+    expect(countLine('bookpost', { have: 3 })).toBe('3 postcards')
+    expect(fullness('bookpost', { have: 12 })).toBe(1)
   })
 
   it('are as full as her share of all there is, or of a full album when open-ended', () => {

@@ -34,9 +34,9 @@ beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
 describe('the 📚 Albums page (Hanna, 5 Dec 2026)', () => {
-  it('shows all twelve albums on the shelf, each saying how full it is', () => {
+  it('shows all thirteen albums on the shelf, each saying how full it is', () => {
     page()
-    for (const name of ['Creatures', 'Garden pictures', 'Bingo', 'Postcards', 'Stars', 'Rare sheep', 'Quilts', 'Trophies', 'Souvenirs', 'Garden finds', 'Celebrations', 'Village'])
+    for (const name of ['Creatures', 'Garden pictures', 'Bingo', 'Postcards', 'Stars', 'Rare sheep', 'Quilts', 'Trophies', 'Souvenirs', 'Garden finds', 'Celebrations', 'Village', 'Special editions', 'Thank-you postcards'])
       expect(screen.getByRole('button', { name: new RegExp(`^${name}: .*Open the album\\.$`) })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Trophies: No trophies yet\. Open/ })).toBeTruthy()
   })

@@ -142,6 +142,11 @@ None.
 - [T-0157 Keep Hanna's place in her podcasts, with cassette tapes on the shelf](T-0157-podcasts.md): Podcasts as a bookmark: a cassette player and tapes on the shelf, Up next per podcast, a dashboard block; plus the shelf switch in one row on a phone.
 - [T-0158 A treehouse that grows with every podcast episode Hanna hears](T-0158-podcast-treehouse.md): A Treehouse dashboard block: each episode marked heard one by one adds a piece; after 20 a forest animal moves in and a new tree starts.
 - [T-0159 A Someday tournament for a token, and podcast listening in darts](T-0159-someday-tournament-podcast-darts.md): On the Someday bookcase the tournament plays Someday books (winner to the pile for a token); heard podcast episodes give darts pages against the Bookworm.
+- [T-0165 Download a PDF listing the books of the bookcases Hanna ticks](T-0165-book-list-pdf.md) (small): A 📄 PDF button above the shelf: tick bookcases, download a PDF with title and author per book, by title A–Z.
+- [T-0166 Take Tidy up and the Kitchen out, with Hanna's saved rooms and bakes](T-0166-remove-tidy-up-and-kitchen.md) (small): Games keeps the walled garden and Packing; the tidy and bakes extras keys are dropped, so the next save erases them.
+- [T-0167 Add Bookbinding: rebind finished books as special editions](T-0167-bookbinding.md): A Bookbinding card on 🎲 Games: a random finished book, cloth + finishing, a special shelf of the newest 12, unlocks every second book, colour onto her real shelf and back.
+- [T-0168 Add Book post: wrap finished books for animal friends' wishes](T-0168-book-post.md): A Book post card on 🎲 Games: wish cards from villagers and 16 post friends, wrap with paper, ribbon, stamp and seal, post it, get a thank-you postcard; unlocks and collections.
+- [T-0169 Let Packing's attic grow with her boxes](T-0169-attic-grows.md) (small): A new attic thing every second packed box, twelve in all, and a dashboard line with Got it when the attic is full.
 
 ## Dropped
 
