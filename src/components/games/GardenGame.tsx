@@ -21,7 +21,7 @@ import {
   spotFor,
 } from '#/lib/walledGarden'
 import type { Code, Garden } from '#/lib/walledGarden'
-import { playChime, playPop } from '../tidy/tidySound'
+import { playChime, playPop } from './gameSound'
 import { GardenThing, WalledBackdrop, fromLawn, lawnPoint } from './GardenArt'
 
 interface Props {

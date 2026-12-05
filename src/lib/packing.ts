@@ -292,3 +292,47 @@ export function writePackProgress(month: string, placed: Record<string, Spot> | 
     /* storage blocked: the box starts afresh next time */
   }
 }
+
+/* ---- the attic grows (Hanna, 5 December 2026) ------------------------------------------------ */
+
+/**
+ * The attic grows with her boxes: one new thing every second packed box, twelve in all (about two
+ * years of months). Worked out from the packed months alone; only "Got it" on the dashboard line
+ * for a full attic is saved (the extras' `attic` flag).
+ */
+export const ATTIC_THINGS = [
+  { id: 'window', name: 'a round window' },
+  { id: 'lights', name: 'string lights' },
+  { id: 'rug', name: 'a rag rug' },
+  { id: 'nest', name: "a bird's nest" },
+  { id: 'mouse', name: 'a mouse hole' },
+  { id: 'lamp', name: 'a hanging lamp' },
+  { id: 'chair', name: 'a rocking chair' },
+  { id: 'trunk', name: 'an old trunk' },
+  { id: 'bunting', name: 'bunting' },
+  { id: 'cat', name: 'a sleeping cat' },
+  { id: 'flowers', name: 'dried flowers' },
+  { id: 'telescope', name: 'a telescope' },
+] as const
+
+export type AtticThing = (typeof ATTIC_THINGS)[number]['id']
+
+/** Boxes per new attic thing. */
+export const BOXES_PER_THING = 2
+
+/** How many attic things her packed boxes have brought. */
+export const atticCount = (pack: readonly string[] | undefined) => Math.min(ATTIC_THINGS.length, Math.floor((cleanPack(pack)?.length ?? 0) / BOXES_PER_THING))
+
+/** The attic things she has, in the order they came. */
+export const atticThings = (pack: readonly string[] | undefined): AtticThing[] => ATTIC_THINGS.slice(0, atticCount(pack)).map((t) => t.id)
+
+/** "2 more boxes for something new", or null when the attic is full. */
+export function atticNext(pack: readonly string[] | undefined): string | null {
+  if (atticCount(pack) >= ATTIC_THINGS.length) return null
+  const left = BOXES_PER_THING - ((cleanPack(pack)?.length ?? 0) % BOXES_PER_THING)
+  return `${left} more ${left === 1 ? 'box' : 'boxes'} for something new in the attic`
+}
+
+/** The dashboard line for a full attic, until she taps Got it (`seen`: the extras' `attic` flag). */
+export const atticFullLine = (pack: readonly string[] | undefined, seen: boolean) =>
+  !seen && atticCount(pack) >= ATTIC_THINGS.length ? '🎉 Your attic in Packing is full, time to ask for a new batch' : null

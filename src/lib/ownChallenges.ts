@@ -27,8 +27,9 @@ import type { Podcast } from './podcasts/store'
 import type { Treehouse } from './podcasts/treehouse'
 import type { Listening } from './podcasts/listening'
 import type { VillageRecord } from './villageStore'
-import type { Tidy } from './tidy'
 import type { Garden } from './walledGarden'
+import type { Bind } from './bookbinding'
+import type { Post } from './bookPost/store'
 
 /**
  * Her own challenges: a name, a goal and a rule, for one year, e.g. "5 fantasy
@@ -154,14 +155,16 @@ export interface OwnChallenge {
   listen?: Listening
   /** only on the extras entry: her villagers' suggestions (5 Dec 2026) */
   village?: VillageRecord
-  /** only on the extras entry: her tidy-up rooms (5 Dec 2026) */
-  tidy?: Tidy
   /** only on the extras entry: her walled garden (Games, 5 Dec 2026) */
   garden?: Garden
   /** only on the extras entry: her packed months (Games, 5 Dec 2026) */
   pack?: string[]
-  /** only on the extras entry: her bakes (Games, 5 Dec 2026) */
-  bakes?: string[]
+  /** only on the extras entry: Got it on the full-attic line (Packing, 5 Dec 2026) */
+  attic?: 1
+  /** only on the extras entry: her bindery (Bookbinding, T-0167) */
+  bind?: Bind
+  /** only on the extras entry: her Book post (Games, 5 Dec 2026, T-0168) */
+  post?: Post
 }
 
 export const RULE_LABELS: Record<RuleKind, string> = {

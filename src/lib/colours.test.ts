@@ -382,17 +382,6 @@ describe('An open album is cream scrapbook paper with dark ink (Hanna, 5 Dec 202
   }
 })
 
-describe('Tidy up stays readable (Hanna, 5 Dec 2026)', () => {
-  it('a box sign is dark ink on cream paper (at least 4.5:1)', () => {
-    const m = rule('.tidy-sign').match(/\bfill:\s*([^;]+);/)
-    expect(contrast(parse(m![1]), parse('#fffaf0'))).toBeGreaterThanOrEqual(4.5)
-  })
-  it('the "ask for new rooms" line reads on a card (at least 4.5:1)', () => {
-    const m = rule('.tidy-ask').match(/\bcolor:\s*([^;]+);/)
-    for (const card of cardsOnWall) expect(contrast(parse(m![1]), card)).toBeGreaterThanOrEqual(4.5)
-  })
-})
-
 describe('Games stay readable (Hanna, 5 Dec 2026)', () => {
   const colourOf = (sel: string, prop: 'color' | 'fill') => parse(rule(sel).match(new RegExp(`\\b${prop}:\\s*([^;]+);`))![1])
   it('what waits on a game card reads on a card (at least 4.5:1)', () => {
@@ -408,5 +397,14 @@ describe('Games stay readable (Hanna, 5 Dec 2026)', () => {
   })
   it('the empty attic line reads on the attic wall', () => {
     expect(contrast(colourOf('.pk-attic-empty', 'color'), parse('#5a4232'))).toBeGreaterThanOrEqual(4.5)
+  })
+  it('Book post: wish cards, the swap button, the post office sign and the postcard backs are dark ink on cream (T-0168)', () => {
+    const cream = parse('#fffaf0')
+    expect(contrast(colourOf('.bp-card', 'color'), cream)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(colourOf('.bp-swap', 'color'), cream)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(colourOf('.bp-scene-sign', 'fill'), cream)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(colourOf('.bp-card-sign', 'fill'), cream)).toBeGreaterThanOrEqual(4.5)
+    // the postcard back's ruled lines are a touch darker than cream
+    for (const bg of [cream, parse('#efe2cf')]) expect(contrast(colourOf('.bp-back', 'color'), bg)).toBeGreaterThanOrEqual(4.5)
   })
 })

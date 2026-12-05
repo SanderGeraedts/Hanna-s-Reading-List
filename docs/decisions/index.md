@@ -141,6 +141,7 @@ None.
 - [Q-001 May the app send a reading reminder at 20:00 by web push, with keys on Netlify and a new collection on the NAS?](Q-001-may-the-app-send-a-reading-reminder-by-web-push.md): Hanna asked (#163) for a phone notification at 20:00 on days without reading; draft PR #165 builds it, but it needs VAPID secrets, a new PocketBase collection and a second scheduled function.
 - [Q-002 May AI come back for completing series, page edges, quotes and back texts, with a paid API key on Netlify?](Q-002-may-ai-features-come-back.md): Hanna asked (#183) for these made with AI; AI was removed on purpose in #117, and bringing it back costs money per request and needs a key.
 - [Q-003 Should the code-owner review on main (with the admin bypass) give way to the harness's ruleset and auto-merge, and how is the guard on shelf saving kept?](Q-003-how-do-code-owner-review-and-needs-sander-fit-the-harness.md): The ruleset main requires a code-owner review and lets admins bypass, while G-0029 wants no bypass and G-0011 wants green, passed pull requests to merge themselves.
+- [Q-004 May the games get their own saved field on the server, so their collections can grow?](Q-004-may-the-games-get-their-own-room-on-the-server.md): Her extras entry (5 kB inside the 20 kB challenges field) is nearly full; Bookbinding and Book post keep only 12 each for now.
 # Decisions
 
 Read the global decisions first (`node_modules/@sandergeraedts/harness/decisions/index.md`),

@@ -1,6 +1,6 @@
 /**
- * The tidy-up game's two little sounds (Hanna, 5 December 2026): a soft pop when a thing snaps
- * home and a chime when the room is tidy. Synthesised with the Web Audio API, like the calm
+ * The games' two little sounds (Hanna, 5 December 2026; first made for Tidy up): a soft pop when a thing snaps
+ * home and a chime when it's done. Synthesised with the Web Audio API, like the calm
  * reading sounds (T-0156): nothing fetched. Only played when her sounds are on (the caller passes
  * volume 0 otherwise); without Web Audio, nothing.
  */

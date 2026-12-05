@@ -1,9 +1,10 @@
+import { AtticArt } from './AtticArt'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
 import type { Book } from '#/lib/library'
-import { allIn, booksOfMonth, fits, hintFor, makeBox, monthLabel, packMonth, readPackProgress, readyMonths, sizeOf, writePackProgress } from '#/lib/packing'
+import { allIn, atticNext, atticThings, booksOfMonth, fits, hintFor, makeBox, monthLabel, packMonth, readPackProgress, readyMonths, sizeOf, writePackProgress } from '#/lib/packing'
 import type { BoxPuzzle, Piece, Spot } from '#/lib/packing'
-import { playChime, playPop } from '../tidy/tidySound'
+import { playChime, playPop } from './gameSound'
 
 interface Props {
   books: readonly Book[]
@@ -68,6 +69,8 @@ export function PackingGame({ books, pack, today, onChange, volume, onShowBook }
 
       <h3 className="pk-attic-title">The attic</h3>
       <div className="pk-attic">
+        {/* the attic grows with her boxes (Hanna, 5 Dec 2026): a new thing every second box */}
+        <AtticArt part="roof" things={atticThings(packed)} night={nightNow()} />
         {packed.length === 0 ? (
           <p className="pk-attic-empty">Your packed boxes will stack up here.</p>
         ) : (
@@ -81,7 +84,9 @@ export function PackingGame({ books, pack, today, onChange, volume, onShowBook }
             ))}
           </ul>
         )}
+        <AtticArt part="floor" things={atticThings(packed)} night={nightNow()} />
       </div>
+      {atticNext(packed) && <p className="muted small-text pk-attic-next">{atticNext(packed)}</p>}
       {open && (
         <div className="pk-contents">
           <h4>In the box: {monthLabel(open)}</h4>
@@ -523,4 +528,10 @@ export function PackBox({ box, volume, onBack, onPacked }: BoxProps) {
       )}
     </div>
   )
+}
+
+/** Night in the attic's round window: from 8 in the evening to 7 in the morning. */
+function nightNow() {
+  const h = new Date().getHours()
+  return h >= 20 || h < 7
 }

@@ -5,7 +5,6 @@ import type { Book } from '#/lib/library'
 import type { GameId, GamesState } from '#/lib/games'
 import { CELLS } from '#/lib/walledGarden'
 import { PACK_PROGRESS_KEY, booksOfMonth, makeBox } from '#/lib/packing'
-import { bakeName, recipeFor } from '#/lib/kitchen'
 import { GamesPage } from './GamesPage'
 import { gamesWaitingLine } from './GamesWaiting'
 
@@ -16,7 +15,6 @@ const TODAY = '2026-12-07'
 function Page({ start = {}, books = [], days = [], game: startGame = null }: { start?: GamesState; books?: Book[]; days?: string[]; game?: GameId | null }) {
   const [games, setGames] = useState<GamesState>(start)
   const [game, setGame] = useState<GameId | null>(startGame)
-  const [room, setRoom] = useState<string | null>(null)
   return (
     <>
       <GamesPage
@@ -26,11 +24,7 @@ function Page({ start = {}, books = [], days = [], game: startGame = null }: { s
         onGamesChange={(f) => setGames((now) => f(now))}
         today={TODAY}
         game={game}
-        room={room}
-        onOpen={(g, r) => {
-          setGame(g)
-          setRoom(r ?? null)
-        }}
+        onOpen={setGame}
       />
       <pre data-testid="saved">{JSON.stringify(games)}</pre>
     </>
@@ -47,24 +41,25 @@ describe('the Games page (Hanna, 5 Dec 2026)', () => {
     render(<Page books={[book('a', ['2026-11-10'])]} />)
     expect(screen.getByRole('heading', { name: '🎲 Games' })).toBeTruthy()
     const cards = screen.getAllByRole('button').map((b) => b.textContent ?? '')
-    expect(cards.some((t) => t.includes('Tidy up'))).toBe(true)
+    // Tidy up and the Kitchen were taken out (Hanna, 5 Dec 2026, T-0166)
+    expect(cards.some((t) => t.includes('Tidy up') || t.includes('Kitchen'))).toBe(false)
     expect(cards.some((t) => t.includes('Walled garden'))).toBe(true)
     expect(screen.getByRole('button', { name: /^Packing/ }).textContent).toContain('1 month ready to pack')
     expect(within(screen.getByRole('button', { name: /^Packing/ })).getByRole('img', { name: 'something waits' })).toBeTruthy()
     expect(within(screen.getByRole('button', { name: /^Walled garden/ })).queryByRole('img', { name: 'something waits' })).toBeNull()
   })
 
-  it('Tidy up opens inside Games, with a way back', () => {
+  it('a game opens inside Games, with a way back', () => {
     render(<Page />)
-    fireEvent.click(screen.getByRole('button', { name: /^Tidy up/ }))
-    expect(screen.getByRole('heading', { name: '🧹 Tidy up' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^Packing/ }))
+    expect(screen.getByRole('heading', { name: 'Packing' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '← All games' }))
     expect(screen.getByRole('heading', { name: '🎲 Games' })).toBeTruthy()
   })
 
   it('the dashboard line points to Games', () => {
     let opened = false
-    render(<>{gamesWaitingLine([book('a', ['2026-12-06'])], ['2026-12-06'], { tidy: { v: 2, o: ['library', 'nook', 'kitchen', 'bakery'], t: [] } }, TODAY, () => (opened = true))}</>)
+    render(<>{gamesWaitingLine([book('a', ['2026-12-06'])], ['2026-12-06'], {}, TODAY, () => (opened = true))}</>)
     expect(screen.getByText('Something is waiting in Games')).toBeTruthy()
     expect(screen.getByText(/2 seed packets in the basket, 1 month ready to pack|seed packets in the basket/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Play ›' }))
@@ -152,33 +147,5 @@ describe('packing', () => {
     enter(boxEl)
     expect(screen.getByRole('status').textContent).toMatch(/doesn't fit there\.$/)
     expect(saved().pack).toBeUndefined()
-  })
-})
-
-describe('the kitchen', () => {
-  it('bakes a book in five calm steps and writes it in her recipe book', () => {
-    const b = book('k1', ['2026-12-06'])
-    render(<Page game="kitchen" books={[b]} />)
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Bake it ?: ${bakeName(b)}$`) }))
-    for (const ing of recipeFor('k1').ingredients) fireEvent.click(screen.getByRole('button', { name: `+ ${ing}` }))
-    fireEvent.click(screen.getByRole('button', { name: /^Next: stir it round/ }))
-    for (let i = 0; i < 12; i++) fireEvent.click(screen.getByRole('button', { name: '🥄 Stir' }))
-    fireEvent.click(screen.getByRole('button', { name: /^Next:/ }))
-    const work = screen.getByRole('button', { name: /^(🫓 Roll|🫗 Pour)$/ })
-    for (let i = 0; i < 4; i++) fireEvent.click(work)
-    fireEvent.click(screen.getByRole('button', { name: /^Next: into the oven/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Into the oven' }))
-    fireEvent.click(screen.getByRole('button', { name: '🧤 Take it out' }))
-    fireEvent.click(screen.getByRole('button', { name: /^Next: decorate it/ }))
-    fireEvent.click(screen.getByRole('radio', { name: /berry/ }))
-    enter(screen.getByRole('button', { name: /tap to place a berry/ }))
-    enter(screen.getByRole('button', { name: /tap to place a berry/ }))
-    fireEvent.click(screen.getByRole('button', { name: "✓ It's ready" }))
-    expect(saved().bakes).toHaveLength(1)
-    expect(saved().bakes![0]).toMatch(/^[0-9a-z]{7}:b..b..$/)
-    fireEvent.click(screen.getAllByRole('button', { name: '← Kitchen' })[0])
-    expect(screen.getByText('Nothing to bake right now. Every book you finish brings a new bake.')).toBeTruthy()
-    expect(screen.getByText(recipeFor('k1').name)).toBeTruthy()
-    expect(screen.getByText(/^for/).textContent).toBe('for Book k1')
   })
 })

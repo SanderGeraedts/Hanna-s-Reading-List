@@ -49,7 +49,9 @@ import { PodcastsCard } from './podcasts/PodcastsCard'
 import { TreehouseCard } from './podcasts/TreehouseCard'
 import { VillageCard } from './VillageCard'
 import { noteSuggestion } from '#/lib/villagers'
-import { gamesWaitingLine } from './games/GamesWaiting'
+import { atticFullLines, bindingCompleteLines, bookPostDoneLines, gamesWaitingLine } from './games/GamesWaiting'
+import { gotIt } from '#/lib/bookbinding'
+import { gotIt as postGotIt } from '#/lib/bookPost/store'
 import { withPodcasts } from '#/lib/podcasts/sheet'
 import { MonthGoalCard } from './MoreGoals'
 import { marksOf, newRecords, personalRecords } from '#/lib/personalRecords'
@@ -654,8 +656,14 @@ export function Dashboard({
     onOpenWishlist,
   })
   const musicWaiting = useMusicWaiting(books, today, soundVolume)
-  // a key for Tidy up and a closed room to open with it (Hanna, 5 December 2026): one quiet line
+  // something waiting in 🎲 Games (Hanna, 5 December 2026): one quiet line
   const tidyLine = gamesWaitingLine(books, readingDays(books, kept), treatExtras, today, onOpenGames)
+  // a Bookbinding collection complete (Hanna, T-0167): a line until she taps Got it
+  const bindLines = bindingCompleteLines(treatExtras.bind, (k) => updateExtras((now) => ({ ...now, bind: gotIt(now.bind, k, Date.now()) })))
+  // Packing's attic is full (Hanna, 5 Dec 2026): a line until she taps Got it
+  const atticLine = atticFullLines(treatExtras.pack, treatExtras.attic === 1, () => updateExtras((now) => ({ ...now, attic: 1 })))
+  // Book post's complete collections, each until she taps Got it (Hanna, T-0168)
+  const postDone = bookPostDoneLines(treatExtras.post, (id) => updateExtras((now) => ({ ...now, post: postGotIt(now.post, id) })))
   // the season story (Hanna, 5 December 2026): the season just ended, from the new season's first day until seen
   const seasonWaiting = useSeasonStoryWaiting(books, today, { onShowBook, darts: darts.darts, dog: treatExtras.dog, garden: garden.garden, sint: treatExtras.sint })
   const nothingWaiting =
@@ -682,6 +690,9 @@ export function Dashboard({
     !holiday &&
     !somedayWaiting &&
     !tidyLine &&
+    !bindLines &&
+    !atticLine &&
+    !postDone &&
     !dartsWeek
 
   // nothing noted anywhere yet: the Tropes & characters block keeps out of the way
@@ -740,10 +751,13 @@ export function Dashboard({
         repair={repair}
         holiday={holiday}
         someday={
-          somedayWaiting || tidyLine ? (
+          somedayWaiting || tidyLine || bindLines || atticLine || postDone ? (
             <>
               {somedayWaiting}
               {tidyLine}
+              {bindLines}
+              {atticLine}
+              {postDone}
             </>
           ) : undefined
         }

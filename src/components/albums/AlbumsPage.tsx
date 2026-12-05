@@ -38,7 +38,12 @@ import { RainbowBow } from './RainbowBow'
 import { ConcertTickets } from '../ConcertTickets'
 import { concertTickets } from '#/lib/concerts'
 import type { Concert } from '#/lib/concerts'
+import { editions } from '#/lib/bookbinding'
+import type { Bind } from '#/lib/bookbinding'
+import { SpecialEditionsAlbum } from '../games/BindingArt'
 import type { VillageRecord } from '#/lib/villageStore'
+import type { Post } from '#/lib/bookPost/store'
+import { BookPostcardAlbum } from '../games/BookPostcards'
 
 interface Props {
   books: Book[]
@@ -55,6 +60,10 @@ interface Props {
   concerts?: Concert[]
   /** her villagers' suggestions (the `village` extras note), for their keepsakes */
   villageNote?: VillageRecord
+  /** her bindery (Bookbinding, T-0167), for the Special editions album */
+  bind?: Bind
+  /** her Book post (the `post` extras key), for the thank-you postcards */
+  bookPost?: Post
   today?: string
 }
 
@@ -72,7 +81,7 @@ const ALL_FINDS = (['spring', 'summer', 'autumn', 'winter'] as const).reduce((n,
  * one with something new since she last opened it (this device). An album opens like a book, page
  * by page with ‹ › or a swipe; its pages are the album cards that used to sit on their own pages.
  */
-export function AlbumsPage({ books, start = null, onShowBook, darts = null, treasures, swaps, concerts, villageNote, today = localDay() }: Props) {
+export function AlbumsPage({ books, start = null, onShowBook, darts = null, treasures, swaps, concerts, villageNote, bind, bookPost, today = localDay() }: Props) {
   const { c } = useCreatures(books)
   const { garden } = useGarden(books)
   const more = useGardenMore(books, garden)
@@ -88,6 +97,7 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
   const keepsakes = useMemo(() => celebrationCollection(christmasDays(books), today, celebrations), [books, today, celebrations])
   const homes = useMemo(() => village(books, today), [books, today])
   const tickets = useMemo(() => concertTickets(concerts, today), [concerts, today])
+  const specials = useMemo(() => editions(bind, books), [bind, books])
   const pictures = useMemo(
     () => garden.years.reduce((n, y) => n + yearAlbum(books, y.path, y.year, garden.today).length, 0),
     [books, garden.years, garden.today],
@@ -109,8 +119,10 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
       finds: { have: more.treasures.found.size, total: ALL_FINDS },
       celebrations: { have: keepsakes.reduce((n, g) => n + g.entries.filter((e) => e.state === 'found').length, 0) + tickets.length },
       village: { have: homes.done.length },
+      editions: { have: specials.length },
+      bookpost: { have: bookPost?.c?.length ?? 0 },
     }
-  }, [c.found.size, pictures, bingo.length, dog, sky.finished, sheep, quilts, darts, treasures, more.treasures.found.size, keepsakes, tickets.length, homes.done.length])
+  }, [bookPost,c.found.size, pictures, bingo.length, dog, sky.finished, sheep, quilts, darts, treasures, more.treasures.found.size, keepsakes, tickets.length, homes.done.length, specials.length])
 
   const [seen, setSeen] = useState<SeenAlbums>(() => readSeenAlbums())
   const shelf = useMemo(() => albumShelf(counts, seen), [counts, seen])
@@ -194,6 +206,12 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
         ]
       case 'village':
         return [{ key: 'all', title: '', node: <VillageAlbum books={books} pets={c.pets} today={today} onShowBook={onShowBook} headingLevel={3} suggestions={villageNote} /> }]
+      case 'editions':
+        return specials.length
+          ? [{ key: 'shelf', title: 'Your special shelf', node: <SpecialEditionsAlbum items={specials} onShowBook={onShowBook} /> }]
+          : empty('Rebind a finished book in Bookbinding (🎲 Games) for your first special edition.')
+      case 'bookpost':
+        return [{ key: 'all', title: 'From your post friends', node: <BookPostcardAlbum post={bookPost} books={books} onShowBook={onShowBook} /> }]
     }
   }
 
