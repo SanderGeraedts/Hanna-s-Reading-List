@@ -1,3 +1,4 @@
+import { AlbumLink } from './albums/openAlbum'
 import { bestBuddies, traitOf } from '#/lib/creatures/personality'
 import { localDay as todayOf } from '#/lib/library'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -31,7 +32,6 @@ import type { Tile } from './creatures/ChooseScene'
 import { SceneBoundary } from './creatures/SceneBoundary'
 import { EggsCard } from './creatures/EggsCard'
 import { PetsCard } from './creatures/PetsCard'
-import { Album } from './creatures/Album'
 import { Reveal } from './creatures/Reveal'
 import type { RevealOf } from './creatures/Reveal'
 import { HoldButton, ShinyWarning } from './creatures/bits'
@@ -579,7 +579,8 @@ export function CreaturesPage({ books, startChoose, onChooseOpened, startStep, o
           </div>
         </div>
         )}
-        {home && !shopView && <Album c={c} />}
+        {/* the album moved to 📚 Albums (Hanna, 5 Dec 2026) */}
+        {home && !shopView && <AlbumLink id="creatures" label={`Album · ${c.found.size} found`} />}
         <p className="visually-hidden" role="status" aria-live="polite">
           {said}
         </p>

@@ -61,6 +61,8 @@ export interface Wish {
   pet: PetLike
   text: string
   done: boolean
+  /** a wish for a kind of book: its genre, as her books spell it (5 December 2026: the wish shows the books for it) */
+  genre?: string
 }
 
 const pagesToday = (books: readonly Book[], today: string) =>
@@ -76,7 +78,7 @@ export function wishOfTheDay(pets: readonly PetLike[], books: readonly Book[], t
   if (kind === 0 && genres.length) {
     const g = genres[mixedHash(`wish-genre:${today}`) % genres.length]
     const done = books.some((b) => (b.readingLog?.[today] ?? 0) > 0 && (b.genres ?? []).includes(g))
-    return { pet, text: `read a little ${g.toLowerCase()} today`, done }
+    return { pet, text: `read a little ${g.toLowerCase()} today`, done, genre: g }
   }
   const goal = kind === 1 ? 20 : 40
   return { pet, text: `read ${goal} pages today`, done: pagesToday(books, today) >= goal }

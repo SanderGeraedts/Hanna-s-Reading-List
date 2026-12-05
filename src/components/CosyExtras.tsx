@@ -10,6 +10,7 @@ import type { Drink, MugSpot } from '#/lib/cosyRoom'
 import { MUG } from '#/lib/cosyRoom'
 import { coverAtSize } from '#/lib/cover'
 import { tallWindow } from '#/lib/tallCase'
+import type { WindowSeason } from '#/lib/seasonLook'
 
 /**
  * The cosy book room (D-0111, T-0144 Design): a weather window above the bookcase, a mug by
@@ -153,7 +154,40 @@ export function windowStarPieces(stars: readonly WindowStar[], at: (u: number, v
   }))
 }
 
-function glassGeometry(view: WindowView, flakes = view.sky === 'snow', sillSnow = view.sky === 'snow', dims: WindowDims = WINDOW, stars?: readonly WindowStar[]): THREE.BufferGeometry {
+/**
+ * The season outside the window (Hanna, 5 December 2026): a summer sun or fireflies, and blossom,
+ * leaves or snow falling past the glass. Part of the glass's own geometry, so it costs no extra
+ * draw; what falls moves with the rain and snow on a computer and stands still on a phone.
+ * `skipFlakes`: snow is already falling (real snow or the Christmas room's), so winter adds none.
+ */
+export function seasonPieces(season: WindowSeason, at: (u: number, v: number, z?: number) => V3, more = 1, skipFlakes = false): Piece[] {
+  const pieces: Piece[] = []
+  if (season.sun) {
+    pieces.push({ geometry: disc(0.034), color: '#fff2bf', position: at(0.76, 0.8, 0.0006) }, { geometry: disc(0.025), color: '#ffd76a', position: at(0.76, 0.8, 0.0008) })
+  }
+  if (season.fireflies) for (const [u, v] of scatter(6, 5)) pieces.push({ geometry: disc(0.0026, 6), color: '#f4eca0', position: at(0.1 + u * 0.8, 0.12 + v * 0.4, 0.0012) })
+  const f = season.falling
+  if (!f || (f === 'flakes' && skipFlakes)) return pieces
+  const n = Math.round((f === 'flakes' ? 18 : f === 'petals' ? 14 : 12) * more)
+  scatter(n, f === 'flakes' ? 11 : f === 'petals' ? 13 : 17).forEach(([u, v], i) => {
+    const color = season.colours[i % season.colours.length] ?? '#ffffff'
+    const position = at(u * 0.94 + 0.03, v * 0.86 + 0.07, 0.002)
+    if (f === 'flakes') pieces.push({ geometry: disc(0.0034, 6), color, position, fall: true })
+    // a petal: a small oval; a leaf: a little diamond, each turned its own way
+    else if (f === 'petals') pieces.push({ geometry: disc(0.0052, 7), color, position, rotation: [0, 0, u * 6], scale: [1, 0.62, 1], fall: true })
+    else pieces.push({ geometry: new THREE.CircleGeometry(0.0072, 4), color, position, rotation: [0, 0, v * 6], scale: [1, 0.58, 1], fall: true })
+  })
+  return pieces
+}
+
+function glassGeometry(
+  view: WindowView,
+  flakes = view.sky === 'snow',
+  sillSnow = view.sky === 'snow',
+  dims: WindowDims = WINDOW,
+  stars?: readonly WindowStar[],
+  season?: WindowSeason,
+): THREE.BufferGeometry {
   const { glassW: W, glassH: H } = dims
   // a taller window gets as many drops and flakes for its size as the small one
   const more = Math.min(6, Math.max(1, (W * H) / (WINDOW.glassW * WINDOW.glassH)))
@@ -164,7 +198,9 @@ function glassGeometry(view: WindowView, flakes = view.sky === 'snow', sillSnow 
     { geometry: plane(W, H / 2), color: bottom, position: [0, -H / 4, 0] },
   ]
   const at = (u: number, v: number, z = 0.001): V3 => [(u - 0.5) * W * 0.9, (v - 0.5) * H * 0.9, z]
-  if (view.sky === 'clear' && !view.night) {
+  // the season's sun and fireflies, behind the clouds (drawn first)
+  if (season) pieces.push(...seasonPieces({ ...season, falling: null }, at))
+  if (view.sky === 'clear' && !view.night && !season?.sun) {
     // a pale butter-yellow sun in the top corner
     pieces.push({ geometry: disc(0.022), color: '#ffe9a8', position: at(0.78, 0.84) })
   }
@@ -211,6 +247,8 @@ function glassGeometry(view: WindowView, flakes = view.sky === 'snow', sillSnow 
   if (flakes) {
     for (const [u, v] of scatter(Math.round(18 * more), 11)) pieces.push({ geometry: disc(0.0034, 6), color: '#ffffff', position: at(u * 0.94 + 0.03, v * 0.86 + 0.07, 0.002), fall: true })
   }
+  // blossom, leaves or snow falling past the glass, in front of the clouds
+  if (season?.falling) pieces.push(...seasonPieces({ ...season, sun: false, fireflies: false }, at, more, flakes))
   if (view.sky === 'fog') {
     // milky bands over the pale glass
     for (const v of [0.3, 0.55, 0.8]) pieces.push({ geometry: plane(W, 0.022), color: view.night ? '#dcd8e2' : '#f7f5f9', position: at(0.5, v) })
@@ -293,6 +331,7 @@ function WeatherWindow({
   snow,
   dims = WINDOW,
   stars,
+  season,
 }: {
   view: WindowView
   still: boolean
@@ -300,6 +339,8 @@ function WeatherWindow({
   snow?: { sill: boolean; flakes: boolean }
   dims?: WindowDims
   stars?: readonly WindowStar[]
+  /** the season outside (seasonLook.ts): blossom, sun, leaves or snow */
+  season?: WindowSeason
 }) {
   // the Christmas room's snow (D-0113 §3): on the sill always, falling flakes in grey weather
   const sill = snow?.sill ?? view.sky === 'snow'
@@ -307,7 +348,8 @@ function WeatherWindow({
   const dimsKey = `${dims.w}|${dims.h}|${dims.panes ?? 0}`
   const starsKey = (stars ?? []).map((s) => (s.lit ? 1 : 0)).join('') + (stars?.length ? `|${stars[0].u.toFixed(3)}` : '')
   const frame = useMemo(() => frameGeometry(view, sill, dims), [view.sky, sill, dimsKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  const glass = useMemo(() => glassGeometry(view, flakes, sill, dims, stars), [view.sky, view.night, flakes, sill, dimsKey, starsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const seasonKey = season ? `${season.falling}|${season.sun}|${season.fireflies}|${season.colours.join()}` : ''
+  const glass = useMemo(() => glassGeometry(view, flakes, sill, dims, stars, season), [view.sky, view.night, flakes, sill, dimsKey, starsKey, seasonKey]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => frame.dispose(), [frame])
   useEffect(() => () => glass.dispose(), [glass])
   const frameMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), [])
@@ -322,7 +364,7 @@ function WeatherWindow({
   )
   // rain runs and snow falls, slowly; on a phone and with reduced motion the glass is a still picture
   useFrame((_, dt) => {
-    if (still || (view.sky !== 'rain' && !flakes)) return
+    if (still || (view.sky !== 'rain' && !flakes && !season?.falling)) return
     glassMat.userData.time.value += Math.min(dt, 0.05) * (view.sky === 'rain' ? 0.05 : 0.018)
   })
   return (
@@ -604,7 +646,10 @@ export function CosyExtras({
   corner,
   snow,
   stars,
+  season,
 }: {
+  /** the season outside the window (Hanna, 5 December 2026): blossom, summer sun, leaves or snow */
+  season?: WindowSeason
   /** the Christmas room's window snow (T-0146) */
   snow?: { sill: boolean; flakes: boolean }
   /** her star sky (TODO LIST parts 12–13): tonight's season's stars, seen through the window at night */
@@ -645,7 +690,7 @@ export function CosyExtras({
     <>
       {room.weatherWindow && (
         <group position={[win.x, win.sill + winDims.h / 2, WALL_Z + 0.012]}>
-          <WeatherWindow view={view} still={still} night={night} snow={snow} dims={winDims} stars={stars} />
+          <WeatherWindow view={view} still={still} night={night} snow={snow} dims={winDims} stars={stars} season={season} />
         </group>
       )}
       {room.frames && covers.length > 0 &&

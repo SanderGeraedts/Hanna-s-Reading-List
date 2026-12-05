@@ -1,6 +1,10 @@
 import type { Book } from '../library'
 import { localDay } from '../library'
 import { sleepNightDays } from '../sleepNights'
+import { freq } from './score'
+import type { Parsed } from './score'
+
+export { freq }
 
 /**
  * The night stage (Hanna, 3 December 2026, TODO LIST parts 16 and 17): every 30 nights with a
@@ -121,15 +125,6 @@ export const isLate = (hour: number) => hour >= 22 || hour < 6
 
 // ---- Brahms' lullaby (Wiegenlied, Op. 49 No. 4), written out by hand, in C major, 3/4 ----------
 
-/** A note's frequency from its name, like 'E4' or 'Bb3'. */
-export function freq(name: string): number {
-  const m = /^([A-G])(b|#)?(\d)$/.exec(name)
-  if (!m) throw new Error(`not a note: ${name}`)
-  const step = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1] as 'C']
-  const midi = 12 * (Number(m[3]) + 1) + step + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0)
-  return 440 * Math.pow(2, (midi - 69) / 12)
-}
-
 /** The tune: [note, beats]. Two quavers before the first bar, then sixteen bars of three beats. */
 export const LULLABY_TUNE: ReadonlyArray<readonly [string, number]> = [
   ['E4', 0.5], ['E4', 0.5],
@@ -175,45 +170,55 @@ export interface LullabyNote {
 
 const up = (f: number, octaves: number) => f * Math.pow(2, octaves)
 
-/**
- * The lullaby for `count` instruments, each a part: the first plays the tune, the second the bass,
- * the third a broken chord, the fourth a sparkle an octave up on each bar's first note, the fifth a
- * held fifth, the sixth a soft answer on each bar's second beat; from the seventh on they double
- * those again, an octave higher. No instruments: no notes.
- */
-export function lullaby(count: number): LullabyNote[] {
-  const out: LullabyNote[] = []
-  if (count < 1) return out
-  const B = LULLABY_BEAT
-  const barAt = (bar: number) => (PICKUP + bar * BEATS_PER_BAR) * B
-  // the tune, with where each note starts in beats
-  const tune: Array<{ beat: number; f: number; beats: number }> = []
+/** Brahms' lullaby as a parsed score (the notes above), the night stage's first lullaby. */
+export const BRAHMS: Parsed = (() => {
+  const notes: Parsed['notes'] = []
   let beat = 0
   for (const [name, beats] of LULLABY_TUNE) {
-    tune.push({ beat, f: freq(name), beats })
+    notes.push({ beat, f: freq(name), beats })
     beat += beats
   }
-  const total = beat
+  const segments = LULLABY_CHORDS.map((chord, bar) => ({ beat: PICKUP + bar * BEATS_PER_BAR, beats: BEATS_PER_BAR, tones: chord.map(freq) }))
+  return { beat: LULLABY_BEAT, meter: BEATS_PER_BAR, pickup: PICKUP, step: 1, notes, segments, total: beat }
+})()
+
+/**
+ * A lullaby for `count` instruments, each a part: the first plays the tune, the second the bass,
+ * the third a broken chord, the fourth a sparkle an octave up on each chord's first tune note, the
+ * fifth a held fifth, the sixth a soft answer on each chord's second beat; from the seventh on they
+ * double those again, an octave higher. No instruments: no notes. Brahms' unless another is given.
+ */
+export function lullaby(count: number, score: Parsed = BRAHMS): LullabyNote[] {
+  const out: LullabyNote[] = []
+  if (count < 1) return out
+  const B = score.beat
+  const last = score.segments[score.segments.length - 1]
   for (let part = 0; part < count; part++) {
     const role = part % 6
     const lift = part >= 6 ? 1 : 0
     const push = (at: number, f: number, dur: number) => out.push({ at, f: up(f, lift), dur, part })
-    if (role === 0) for (const n of tune) push(n.beat * B, n.f, n.beats * B)
-    LULLABY_CHORDS.forEach((chord, bar) => {
-      const at = barAt(bar)
-      const last = bar === LULLABY_CHORDS.length - 1
-      const [root, third, fifth] = chord.map(freq)
-      if (role === 1) push(at, root, BEATS_PER_BAR * B)
-      if (role === 2) (last ? [root] : [root, third, fifth]).forEach((f, i) => push(at + i * B, up(f, 1), last ? 3 * B : B))
+    if (role === 0) for (const n of score.notes) push(n.beat * B, n.f, n.beats * B)
+    for (const seg of score.segments) {
+      const at = seg.beat * B
+      const end = seg === last
+      const [root, third, fifth] = seg.tones
+      if (role === 1) push(at, root, seg.beats * B)
+      if (role === 2) {
+        if (end) push(at, up(root, 1), seg.beats * B)
+        else {
+          const cycle = [root, third, fifth, third]
+          for (let k = 0; k * score.step < seg.beats - 1e-9; k++) push(at + k * score.step * B, up(cycle[k % 4], 1), Math.min(score.step, seg.beats - k * score.step) * B)
+        }
+      }
       if (role === 3) {
-        const first = tune.find((n) => Math.abs(n.beat - (PICKUP + bar * BEATS_PER_BAR)) < 1e-9)
+        const first = score.notes.find((n) => Math.abs(n.beat - seg.beat) < 1e-9)
         if (first) push(at, up(first.f, 1), B * 1.5)
       }
-      if (role === 4) push(at, fifth, BEATS_PER_BAR * B)
-      if (role === 5 && !last) push(at + B, up(third, 1), B)
-    })
+      if (role === 4) push(at, fifth, seg.beats * B)
+      if (role === 5 && !end && seg.beats > 1) push(at + B, up(third, 1), B)
+    }
   }
-  return out.filter((n) => n.at < total * B + 1e-9).sort((a, b) => a.at - b.at || a.part - b.part)
+  return out.filter((n) => n.at < score.total * B + 1e-9).sort((a, b) => a.at - b.at || a.part - b.part)
 }
 
 /** How long the lullaby lasts, in seconds. */

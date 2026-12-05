@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { comboDays } from '#/lib/garden/music'
@@ -14,7 +14,6 @@ import {
   nextMusicianLine,
   orchestraYears,
   piece,
-  pieceLength,
   practiceMonth,
   shiftMonth,
   standalonesLine,
@@ -23,8 +22,23 @@ import { practiceDaysLine } from '#/lib/practice'
 import { usePractice } from '../PracticeContext'
 import { ConcertSlide, ProgrammeSlide } from './ConcertSlides'
 import { PracticeLine } from './PracticeLine'
-import { playPiece } from './playPiece'
 import { nightStage } from '#/lib/music/nightStage'
+import { DEFAULT_VOLUME } from '#/lib/sounds'
+import { christmasDays } from '#/lib/christmas'
+import { learnedPieces, nextPieceLine } from '#/lib/music/repertoire'
+import { musicLists, playToday } from '#/lib/music/seasonMusic'
+import { liedjeMornings } from '#/lib/sinterklaasShoe'
+import type { SintRecord } from '#/lib/sintStore'
+import type { MusicLists } from '#/lib/music/seasonMusic'
+import type { Score } from '#/lib/music/score'
+import type { Instrument } from '#/lib/music/instruments'
+import { orchestraNotes, useScorePlayer } from './useScorePlayer'
+import { concertsOn, medley } from '#/lib/concerts'
+import type { Concert } from '#/lib/concerts'
+import { ConcertsCard } from './ConcertsCard'
+import type { ConcertsChange } from './ConcertsCard'
+import { ConcertGala } from './ConcertGala'
+import type { AudiencePet } from './ConcertGala'
 
 /**
  * The 🎻 Orchestra tab (Hanna, 2 Dec 2026): the bandstand and the musicians that left the garden,
@@ -40,9 +54,19 @@ interface Props {
   today?: string
   /** '🌙 Night stage →': the night stage moved to the 🌙 Night page (Hanna, 4 Dec 2026) */
   onOpenNight?: () => void
+  /** her calm-sounds volume (0 to 1), which the orchestra plays at (Hanna, 5 Dec 2026) */
+  soundVolume?: number
+  /** her Sinterklaas record: the liedjes her shoe brought (5 Dec 2026) */
+  sint?: SintRecord
+  /** her real concerts (5 Dec 2026): the Next concert card, and the gala on the day */
+  concerts?: Concert[]
+  /** add, change or delete a concert (left out: the card only shows them) */
+  onConcertsChange?: ConcertsChange
+  /** her creatures, the gala's audience */
+  audience?: readonly AudiencePet[]
 }
 
-export function OrchestraPage({ books, today = localDay(), onOpenNight }: Props) {
+export function OrchestraPage({ books, today = localDay(), onOpenNight, soundVolume = DEFAULT_VOLUME, sint, concerts, onConcertsChange, audience = [] }: Props) {
   const { days: practice } = usePractice()
   const combo = useMemo(() => comboDays(books, practice, today), [books, practice, today])
   const years = useMemo(() => orchestraYears(books, practice, combo, today), [books, practice, combo, today])
@@ -55,28 +79,39 @@ export function OrchestraPage({ books, today = localDay(), onOpenNight }: Props)
   // the night stage (TODO LIST parts 16 and 17) lives on the 🌙 Night page now (4 Dec 2026): only a link here
   const night = useMemo(() => nightStage(books, shown.year, today), [books, shown.year, today])
 
-  // ▶ Play: the piece and the orchestra playing, until it ends or she stops it
-  const [playing, setPlaying] = useState(false)
-  const stop = useRef<(() => void) | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const end = () => {
-    stop.current?.()
-    stop.current = null
-    clearTimeout(timer.current)
-    setPlaying(false)
-  }
-  useEffect(() => end, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const onHide = () => document.hidden && end()
-    document.addEventListener('visibilitychange', onHide)
-    return () => document.removeEventListener('visibilitychange', onHide)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // ▶ Play (Hanna, 5 December 2026): the year's repertoire, the Sinterklaas liedjes and the
+  // December pieces, each instrument its own part, at her calm-sounds volume. Nothing on the
+  // screen moves while it plays.
+  const player = useScorePlayer(soundVolume)
+  const playing = player.playing !== null
+  const end = player.end
+  const instruments: Instrument[] = useMemo(() => shown.music.musicians.map((m) => m.instrument), [shown.music.musicians])
+  const days = useMemo(() => christmasDays(books), [books])
+  const lists: MusicLists = useMemo(
+    () =>
+      isNow
+        ? musicLists(days, shown.music.musicians.length, today, liedjeMornings(sint, Number(today.slice(0, 4))))
+        : { pieces: learnedPieces(shown.music.musicians.length), carols: [], liedjes: [], sinterklaas: false, december: false },
+    [isNow, days, shown.music.musicians.length, today, sint],
+  )
+  const todays = isNow ? playToday(today, lists) : lists.pieces.length ? { score: lists.pieces[lists.pieces.length - 1], kind: 'piece' as const } : null
+  // the page's own ▶ Play is only "playing" for its own music: the gala's medley has its own button
+  const ownPlaying = playing && player.playing !== 'gala'
   const play = () => {
-    if (playing) return end()
-    const notes = piece(familiesOf(shown.music.musicians))
-    stop.current = playPiece(notes)
-    setPlaying(true)
-    timer.current = setTimeout(end, (pieceLength(notes) + 0.4) * 1000)
+    if (ownPlaying) return end()
+    // nothing learned yet: the short warm-up the orchestra always knew
+    if (!todays) return player.play('warm-up', piece(familiesOf(shown.music.musicians)), instruments)
+    player.playScore(todays.score, instruments)
+  }
+  const playOne = (score: Score) => player.playScore(score, instruments)
+  // concert day (Hanna, 5 December 2026): the gala, whose ▶ plays the opening of the newest pieces
+  // this year's orchestra learned one after the other (the warm-up before the first is learned)
+  const gala = concertsOn(concerts, today)[0] ?? null
+  const playMedley = () => {
+    const year = thisYear.music.musicians
+    const own = year.map((m) => m.instrument)
+    const pieces = learnedPieces(year.length).map((s) => orchestraNotes(s, own))
+    player.play('gala', medley(pieces.length ? pieces : [piece(familiesOf(year))]), own)
   }
 
   // the bandstand rising and a new musician's concert, once per device (silent, as in the garden)
@@ -101,10 +136,16 @@ export function OrchestraPage({ books, today = localDay(), onOpenNight }: Props)
       <div className="orchestra-page">
         <header className="challenges-head">
           <h1>🎻 Orchestra</h1>
-          <button type="button" className="btn orchestra-play" aria-pressed={playing} onClick={play}>
-            {playing ? '■ Stop' : '▶ Play'}
+          <button type="button" className="btn orchestra-play" aria-pressed={ownPlaying} onClick={play}>
+            {ownPlaying ? '■ Stop' : '▶ Play'}
           </button>
         </header>
+        {gala && <ConcertGala concert={gala} audience={audience} playing={player.playing === 'gala'} onPlay={playMedley} />}
+        {todays && (
+          <p className="small-text orchestra-today">
+            {todays.kind === 'liedje' ? "Today's liedje" : todays.kind === 'carol' ? "Today's Christmas piece" : 'Newest piece'}: <strong>{todays.score.title}</strong> · {todays.score.composer}
+          </p>
+        )}
         {years.length > 1 && (
           <div className="chips" role="group" aria-label="Years">
             {years.map((y) => (
@@ -133,8 +174,9 @@ export function OrchestraPage({ books, today = localDay(), onOpenNight }: Props)
           </div>
           {/* the concert view, the same as in the year story (Hanna, 2 December: not the plain 3D stage) */}
           <div className="orchestra-stages">
-            <div className="orchestra-stage">
-              <ConcertSlide music={shown.music} playing={playing} />
+            {/* nothing moves on the stage while the music plays (Hanna, 5 Dec 2026) */}
+            <div className={`orchestra-stage${playing ? ' orchestra-still' : ''}`}>
+              <ConcertSlide music={shown.music} />
             </div>
           </div>
           {/* the night instruments' moonlit stage moved to the 🌙 Night page (Hanna, 4 Dec 2026): a link to it */}
@@ -153,6 +195,10 @@ export function OrchestraPage({ books, today = localDay(), onOpenNight }: Props)
             </p>
           )}
         </section>
+
+        {isNow && <ConcertsCard concerts={concerts} today={today} onChange={onConcertsChange} />}
+
+        <Repertoire lists={lists} isNow={isNow} musicians={shown.music.musicians.length} playing={player.playing} onPlay={playOne} />
 
         <div className="orchestra-cards">
           <section className="dash-card" aria-labelledby="orchestra-who-title">
@@ -235,6 +281,68 @@ export function OrchestraPage({ books, today = localDay(), onOpenNight }: Props)
         </section>
       </div>
     </div>
+  )
+}
+
+/** One piece in a list: its name, who wrote it, one line about it, and ▶. */
+function PieceRow({ score, on, onPlay }: { score: Score; on: boolean; onPlay: (s: Score) => void }) {
+  return (
+    <li className="repertoire-piece">
+      <button type="button" className="btn small icon repertoire-play" aria-pressed={on} aria-label={`${on ? 'Stop' : 'Play'} ${score.title}`} onClick={() => onPlay(score)}>
+        {on ? '■' : '▶'}
+      </button>
+      <span>
+        <strong>{score.title}</strong> <span className="muted small-text">· {score.composer}</span>
+        <br />
+        <span className="small-text repertoire-story">{score.story}</span>
+      </span>
+    </li>
+  )
+}
+
+/**
+ * The repertoire (Hanna, 5 December 2026): the pieces this year's orchestra has learned (one per
+ * two musicians, newest first), and in their weeks the 🎁 Sinterklaas liedjes and the 🎄 December
+ * pieces from the Advent doors. Each ▶ plays only that piece.
+ */
+function Repertoire({ lists, isNow, musicians, playing, onPlay }: { lists: MusicLists; isNow: boolean; musicians: number; playing: string | null; onPlay: (s: Score) => void }) {
+  const row = (s: Score) => <PieceRow key={s.id} score={s} on={playing === s.id} onPlay={onPlay} />
+  return (
+    <section className="dash-card orchestra-repertoire" aria-labelledby="orchestra-repertoire-title">
+      <div className="dash-card-head">
+        <h2 id="orchestra-repertoire-title">Repertoire</h2>
+        <span className="muted small-text">
+          {lists.pieces.length} {lists.pieces.length === 1 ? 'piece' : 'pieces'}
+        </span>
+      </div>
+      {lists.sinterklaas && (
+        <div className="repertoire-group">
+          <h3 className="small-text">🎁 Sinterklaas</h3>
+          {lists.liedjes.length ? (
+            <ul className="repertoire-list">{[...lists.liedjes].reverse().map(row)}</ul>
+          ) : (
+            <p className="muted small-text">Put your shoe out on an evening you read: some mornings it holds a new liedje.</p>
+          )}
+        </div>
+      )}
+      {lists.december && (
+        <div className="repertoire-group">
+          <h3 className="small-text">🎄 December</h3>
+          {lists.carols.length ? (
+            <ul className="repertoire-list">{[...lists.carols].reverse().map(row)}</ul>
+          ) : (
+            <p className="muted small-text">Every Advent door you open adds a Christmas piece.</p>
+          )}
+        </div>
+      )}
+      {(lists.sinterklaas || lists.december) && <h3 className="small-text repertoire-year">🎻 This year's pieces</h3>}
+      {lists.pieces.length ? (
+        <ul className="repertoire-list">{[...lists.pieces].reverse().map(row)}</ul>
+      ) : (
+        <p className="muted small-text">The orchestra learns its first piece when two musicians have joined.</p>
+      )}
+      {isNow && <p className="small-text orchestra-next">{nextPieceLine(musicians)}</p>}
+    </section>
   )
 }
 

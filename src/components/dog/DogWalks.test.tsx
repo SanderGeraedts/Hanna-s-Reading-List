@@ -115,10 +115,14 @@ describe('postcards', () => {
     expect(api.walk.unseen).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Put in album' }))
     expect(screen.queryByText('A postcard from Drymen!')).toBeNull()
+    // the album itself is on the 📚 Albums page now (Hanna, 5 Dec 2026): her panel links to it
     const album = screen.getByRole('group', { name: 'Postcards' })
-    expect(within(album).getByText('West Highland Way')).toBeTruthy()
-    fireEvent.click(within(album).getByRole('button', { name: 'Postcard from Drymen' }))
-    expect(screen.getByRole('dialog', { name: 'Postcard from Drymen' })).toBeTruthy()
+    const asked: unknown[] = []
+    const on = (e: Event) => asked.push((e as CustomEvent).detail)
+    window.addEventListener('hrl:open-album', on)
+    fireEvent.click(within(album).getByRole('button', { name: '1 postcard: in your albums' }))
+    window.removeEventListener('hrl:open-album', on)
+    expect(asked).toEqual(['postcards'])
     unmount()
     // the same device, later: it doesn't show again
     render(<Harness start={start} />)

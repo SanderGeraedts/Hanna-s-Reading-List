@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
@@ -29,8 +29,14 @@ import { COUNTRIES, bookStops, routeOf } from '#/lib/dog/routes'
 import { isToyDay, pickRoute, postcardsOf, toyFound, walkNow, walkView } from '#/lib/dog/walks'
 import type { Postcard, WalkView } from '#/lib/dog/walks'
 import { door24Opened, earnedOutfits, wornOutfit } from '#/lib/dog/outfits'
+import { concertToday } from '#/lib/concerts'
 import type { Worn } from '#/lib/dog/outfits'
 import { christmasDays } from '#/lib/christmas'
+import { readCelebrations, subscribeCelebrations } from '#/lib/celebrationSettings'
+import type { StoredCelebrations } from '#/lib/celebrationSettings'
+
+/** No celebration switched off: what the server render sees. */
+const NO_CELEBRATIONS: StoredCelebrations = { off: [] }
 
 /**
  * Her dog for the whole app (T-0154, D-0120 to D-0122): the dog key from her extras, brought up
@@ -190,6 +196,8 @@ export function useDogState({
     const t = window.setInterval(() => setToday(localDay()), 60_000)
     return () => window.clearInterval(t)
   }, [])
+  // the celebration switches (this device): a Piet cap on 5 December only while Sinterklaas is on
+  const celebrationsOff = useSyncExternalStore(subscribeCelebrations, readCelebrations, () => NO_CELEBRATIONS).off
   const days = useMemo(() => walkDays(books), [books])
   const stored = extras.dog
   const met = hasMet(stored)
@@ -297,7 +305,11 @@ export function useDogState({
     const [c0, c1, c2] = dogColours(dog)
     const earned = earnedOutfits({ level, routesFinished: finished.length, door24 })
     // a rainy walk: a reading day with rain, as for muddy paws (a bath doesn't take the coat off)
-    const worn = met ? wornOutfit({ pick: dog.o, earned, rainyWalk: days.has(today) && rainyOn(today), dartsDay }) : {}
+    // on 5 December a little Piet cap (Hanna, 5 December 2026), unless Sinterklaas is switched off
+    const sinterklaasEve = today.slice(5) === '12-05' && !celebrationsOff.includes('sinterklaas')
+    // on her concert days a little bow tie (Hanna, 5 December 2026)
+    const concertDay = concertToday(extras.concerts, today)
+    const worn = met ? wornOutfit({ pick: dog.o, earned, rainyWalk: days.has(today) && rainyOn(today), dartsDay, sinterklaasEve, concertDay }) : {}
     const colours: [string, string, string] = [c0 ?? DEFAULT_COLOURS[0], c1 ?? DEFAULT_COLOURS[1], c2 ?? DEFAULT_COLOURS[2]]
     return {
       ready,
@@ -418,7 +430,7 @@ export function useDogState({
         startedToday: !!started && started.day === today && started.letter === dog.r && !!routeOf(dog.r, dog.b),
       },
     }
-  }, [ready, dog, met, level, books, today, kept, days, seen, panel, save, play, onPlay, seenLevel, view, postcards, cardsSeen, finishSeen, finished, bookCountries, started, door24, dartsDay, dartsWins])
+  }, [ready, dog, met, level, books, today, kept, days, seen, panel, save, play, onPlay, seenLevel, view, postcards, cardsSeen, finishSeen, finished, bookCountries, started, door24, dartsDay, dartsWins, celebrationsOff, extras.concerts])
 
   return api
 }

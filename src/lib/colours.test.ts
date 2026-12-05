@@ -354,3 +354,29 @@ describe('Missing details in the header reads like the other header buttons (BOO
     expect(tsx).toMatch(/className="btn header-pill desktop-only" onClick=\{\(\) => setMissingOpen\(true\)\}/)
   })
 })
+
+describe('An open album is cream scrapbook paper with dark ink (Hanna, 5 Dec 2026)', () => {
+  const start = css.indexOf('.album-page {\n  --paper')
+  const block = css.slice(start, css.indexOf('}', start))
+  const nightStart = css.indexOf("html[data-night='on'] .album-page {")
+  const night = css.slice(nightStart, css.indexOf('}', nightStart))
+  const own = (b: string, name: string): RGBA => {
+    const m = b.match(new RegExp(`--${name}:\s*([^;]+);`))
+    if (!m) throw new Error(`--${name} is not on the album page`)
+    return parse(m[1])
+  }
+  const paper = own(block, 'paper')
+  const nightPaper = own(night, 'paper')
+  it('redefines the card colours on the page, so a card inside is paper, not dark walnut', () => {
+    expect(start).toBeGreaterThan(0)
+    expect(luminance(paper)).toBeGreaterThan(0.8)
+    expect(luminance(nightPaper)).toBeGreaterThan(0.7)
+    expect(luminance(over(own(block, 'surface'), paper))).toBeGreaterThan(0.8)
+  })
+  for (const name of ['text', 'muted', 'accent', 'pastel-lilac', 'pastel-pink', 'pastel-mint', 'pastel-blue', 'pastel-peach', 'pastel-butter']) {
+    it(`--${name} reads on the paper, day and night (at least 4.5:1)`, () => {
+      for (const bg of [paper, nightPaper, over(own(block, 'surface-sunken'), nightPaper)])
+        expect(Math.round(contrast(own(block, name), bg) * 100) / 100).toBeGreaterThanOrEqual(4.5)
+    })
+  }
+})

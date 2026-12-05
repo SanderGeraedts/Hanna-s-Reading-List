@@ -6,6 +6,7 @@ import { challengeRings } from '#/lib/challengeRings'
 import type { OwnChallenge } from '#/lib/ownChallenges'
 import { dayPart, eveningLine, goodnightLines, morningLines, nudgeLine, readToday, textPart } from '#/lib/dayPart'
 import type { DayPart } from '#/lib/dayPart'
+import type { Concert } from '#/lib/concerts'
 import { ChallengeRings } from './ChallengeRings'
 import type { ChallengeSection } from './ChallengesPage'
 import { useHoliday, useStreakDays } from './StreakContext'
@@ -48,7 +49,10 @@ export function DayStrip({
   dogName,
   dartsDays,
   onOpenNight,
+  concerts,
 }: {
+  /** her concerts: the countdown, "Good luck tonight!" and "How did it go?" in the morning (Hanna, 5 Dec 2026) */
+  concerts?: readonly Concert[]
   part: DayPart
   books: Book[]
   own?: OwnChallenge[]
@@ -74,12 +78,12 @@ export function DayStrip({
     [books, year, own, swaps, today],
   )
   const lines = useMemo(() => {
-    if (part === 'morning') return morningLines(books, today, dartsDays)
+    if (part === 'morning') return morningLines(books, today, dartsDays, concerts)
     if (night) return goodnightLines({ books, today, dogName, dartsDays })
     const r = readToday(books, today)
     const streak = readingStreak(books, undefined, streakDays, holiday)
     return [eveningLine(r), nudgeLine(r, streak.current)].filter((x): x is string => !!x)
-  }, [part, night, books, today, streakDays, dogName, dartsDays, holiday])
+  }, [part, night, books, today, streakDays, dogName, dartsDays, holiday, concerts])
 
   return (
     <section className={`day-strip ${part}`} aria-label={part === 'morning' ? 'This morning' : 'This evening'}>

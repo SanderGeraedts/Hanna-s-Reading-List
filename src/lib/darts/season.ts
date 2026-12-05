@@ -135,3 +135,26 @@ export function yearInDarts(books: readonly Book[], d: Darts, year: number, toda
 export function worldsEnds(windows: readonly Window[]): Set<string> {
   return new Set(windows.filter((w) => w.code === 'w').map((w) => w.end))
 }
+
+/**
+ * The darts highlights of one season (Hanna, 5 December 2026: the season story): legs won, 180s,
+ * best checkout and trophies from `from` to `to`, and her Order of Merit place at the season's end.
+ * Rows that are 0 are left out; null before the kick-off or with nothing to say.
+ */
+export function spanInDarts(books: readonly Book[], d: Darts, from: string, to: string, today: string, entries: EntryChoices = {}, dog?: Dog): YearInDarts | null {
+  if (!d.k || d.k > to) return null
+  const end = to < today ? to : today
+  const s = season(books, d, end, [], entries, undefined, dog)
+  const inSpan = (day?: string) => !!day && day >= from && day <= end
+  const legs = (s.game?.legs ?? []).filter((l) => l.winner === 'her' && inSpan(l.end))
+  const big = (s.game?.legs ?? []).flatMap((l) => l.moments).filter((m) => m.kind === '180' && inSpan(m.day)).length
+  const best = legs.filter((l) => l.checkout?.score !== undefined).sort((a, b) => b.checkout!.score! - a.checkout!.score!)[0]?.checkout
+  const trophies = (s.game?.matches ?? []).filter((m) => m.winner === 'her' && inSpan(m.end)).length + s.tournaments.filter((t) => t.champion && inSpan(t.window.end)).length
+  const rows: Array<[string, string]> = []
+  if (legs.length) rows.push(['Legs won', String(legs.length)])
+  if (big) rows.push(['180s', String(big)])
+  if (best) rows.push(['Best checkout', `${best.score} · ${best.title}`])
+  if (trophies) rows.push(['Trophies', String(trophies)])
+  if (rows.length && s.merit.points > 0) rows.push(['Order of Merit', `#${s.merit.place}`])
+  return rows.length ? { rows } : null
+}

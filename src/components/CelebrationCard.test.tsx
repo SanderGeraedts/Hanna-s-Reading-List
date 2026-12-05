@@ -66,10 +66,13 @@ describe('the celebration days card', () => {
     render(<CelebrationCard books={[]} settings={{}} now={at('2027-12-31')} />)
     expect(screen.getByRole('heading', { name: /New Year's Eve/ })).toBeTruthy()
   })
-  it('opens the Celebrations collection with the way into the Christmas one', () => {
+  it('links to the Celebrations collection in her albums (Hanna, 5 Dec 2026)', () => {
     render(<CelebrationCard books={[]} settings={{}} now={at('2027-04-27')} />)
-    fireEvent.click(screen.getByRole('button', { name: /Celebrations collection/ }))
-    expect(screen.getByRole('dialog', { name: 'Celebrations collection' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Christmas collection/ })).toBeTruthy()
+    const asked: unknown[] = []
+    const on = (e: Event) => asked.push((e as CustomEvent).detail)
+    window.addEventListener('hrl:open-album', on)
+    fireEvent.click(screen.getByRole('button', { name: /Celebrations collection.*in your albums/ }))
+    window.removeEventListener('hrl:open-album', on)
+    expect(asked).toEqual(['celebrations'])
   })
 })

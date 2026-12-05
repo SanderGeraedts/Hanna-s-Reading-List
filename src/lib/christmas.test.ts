@@ -166,7 +166,8 @@ describe('Advent Sundays', () => {
     expect(litCandles('2026-11-29')).toBe(1)
     expect(litCandles(dec(13))).toBe(3)
     for (let d = 20; d <= 31; d++) expect(litCandles(dec(d))).toBe(4)
-    expect(litCandles('2027-01-01')).toBeNull()
+    expect(litCandles('2027-01-01')).toBe(4)
+    expect(litCandles('2027-01-07')).toBeNull()
   })
 })
 
@@ -176,7 +177,8 @@ describe('Christmas room', () => {
     expect(christmasRoom(new Date(2026, 11, 31, 23))).toBe(true)
     expect(christmasRoom(new Date(2026, 10, 28, 10))).toBe(false)
     expect(seasonOf(new Date(2026, 10, 28, 10))).toBe('pumpkins')
-    expect(christmasRoom(new Date(2027, 0, 1, 0))).toBe(false)
+    expect(christmasRoom(new Date(2027, 0, 1, 0))).toBe(true)
+    expect(christmasRoom(new Date(2027, 0, 7, 0))).toBe(false)
     expect(seasonOf(new Date(2027, 0, 1, 0))).toBe('tree')
   })
   it('the tree’s lights grow with the doors opened and are full only with door 24 open', () => {
@@ -196,7 +198,8 @@ describe('the Christmas season (Hanna, 29 November 2026)', () => {
     // 2028: the first Advent Sunday is 3 December, so the season starts on 1 December
     expect(christmasSeason('2028-11-30')).toBe(false)
     expect(christmasSeason('2028-12-01')).toBe(true)
-    expect(christmasSeason('2027-01-01')).toBe(false)
+    expect(christmasSeason('2027-01-01')).toBe(true)
+    expect(christmasSeason('2027-01-07')).toBe(false)
   })
   it('before 1 December the card shows door 1 to come, and no door is waiting or open', () => {
     const days = christmasDays([readOn('2026-11-29')])
@@ -279,7 +282,7 @@ describe('collection', () => {
     const full = christmasDays([readOn(...Array.from({ length: 24 }, (_, i) => dec(i + 1)), dec(24, 2027))])
     expect(roomDecorations(full, dec(24, 2027), TEST).length).toBeLessThanOrEqual(MAX_ROOM_DECOR)
     expect(roomDecorations(full, dec(24, 2027), TEST)).toHaveLength(30)
-    expect(roomDecorations(full, '2028-01-01', TEST)).toEqual([])
+    expect(roomDecorations(full, '2028-01-07', TEST)).toEqual([])
   })
 })
 
@@ -290,5 +293,25 @@ describe('window snow', () => {
     expect(windowSnow({ sky: 'clear', live: false }, true).flakes).toBe(true)
     expect(windowSnow({ sky: 'clear', live: true }, false)).toEqual({ sill: false, flakes: false })
     expect(windowSnow({ sky: 'snow', live: true }, false)).toEqual({ sill: true, flakes: true })
+  })
+})
+
+describe('Christmas until Three Kings (4 Dec 2026)', async () => {
+  const c = await import('./christmas')
+  it('keeps the room, tree and wreath until 6 January; the calendar card ends on 31 December', () => {
+    expect(c.christmasSeason('2027-01-06')).toBe(true)
+    expect(c.christmasSeason('2027-01-07')).toBe(false)
+    expect(c.adventSeason('2027-01-03')).toBe(false)
+    expect(c.adventSeason('2026-12-31')).toBe(true)
+    expect(c.litCandles('2027-01-02')).toBe(4)
+    expect(c.litCandles('2027-01-07')).toBeNull()
+    expect(c.calendarStatus(new Set(), '2027-01-02')).toBeNull()
+  })
+
+  it('counts 1 to 6 January as the December before', () => {
+    expect(c.christmasYear('2027-01-05')).toBe(2026)
+    expect(c.christmasYear('2027-01-07')).toBe(2027)
+    expect(c.christmasYear('2026-12-24')).toBe(2026)
+    expect(c.roomDecorations(['2026-12-01', '2026-12-02'], '2027-01-03').length).toBeGreaterThan(0)
   })
 })

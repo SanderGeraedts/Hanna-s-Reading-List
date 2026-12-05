@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { LADDER, LET_GO, handHolds, ladderDragX, ladderOutAt, ladderReach, ladderShape, ladderShows, ladderStep, ladderTarget, scrollShare, trayHeight, trayOrder } from './libraryLadder'
 
 describe('the rolling library ladder (D-0134 §4)', () => {
-  it('shows only on a computer whose case has more shelves than fill the screen', () => {
-    expect(ladderShows(false, 7, 4)).toBe(true)
-    expect(ladderShows(false, 4, 4)).toBe(false)
-    expect(ladderShows(true, 9, 4)).toBe(false)
+  it('shows whenever her switch is on, on the phone too (4 Dec 2026)', () => {
+    expect(ladderShows(true)).toBe(true)
+    expect(ladderShows(false)).toBe(false)
   })
 
   it('rolls with the scroll: the left end at the floor, the right end at the top', () => {

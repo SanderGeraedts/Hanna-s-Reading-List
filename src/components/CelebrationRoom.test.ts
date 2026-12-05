@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { RoomTouch } from '#/lib/celebrations'
-import { celebrationPieces } from './CelebrationRoom'
-import { paint, treeSpot, wreathTopX } from './ChristmasRoom'
+import { celebrationPieces, shoeSpot } from './CelebrationRoom'
+import { TREE_REACH, paint, treeSpot, wreathTopX } from './ChristmasRoom'
+import { SHOE_DOG } from './dog/DogInRoom'
 import { SHELF } from '#/lib/shelfLayout'
 
 const ALL: RoomTouch[] = [
@@ -102,6 +103,24 @@ describe('the celebration room', () => {
     expect(floor[1]).toBeLessThan(0.05)
     expect(floor[2]).toBeGreaterThan(SHELF.depth / 2)
   })
+
+  it('on 5 December in the Christmas room the shoe and her dog beside it stand clear of the tree (Hanna, 5 December 2026)', () => {
+    for (const caseWidth of [1.1, 1.4, 1.68]) {
+      for (const o of [{ fireplace: true }, { fireplace: false }, { fireplace: false, dartsDay: true, cabinetTop: [caseWidth / 2 + 0.3, 0.6, -0.1] as [number, number, number] }]) {
+        const shoe = shoeSpot({ caseWidth, christmas: true, ...o })
+        const tree = treeSpot(caseWidth, 1.5, false)
+        const treeLeft = tree.x - TREE_REACH * tree.k
+        // the shoe (6 cm wide) and her dog (about 40 cm wide, sitting) both left of the tree's widest tier
+        expect(shoe[0] + 0.03).toBeLessThan(treeLeft)
+        expect(shoe[0] + SHOE_DOG[0] + 0.2).toBeLessThan(treeLeft)
+        // on the floor in front of the case
+        expect(shoe[1]).toBe(0)
+        expect(shoe[2]).toBeGreaterThan(SHELF.depth / 2)
+      }
+    }
+    // the rest of the year still by the fireplace
+    expect(shoeSpot({ caseWidth: 1.4, fireplace: true })[0]).toBeGreaterThan(0.7)
+  })
 })
 
 describe('the celebration room on a real phone case (UX review)', () => {
@@ -150,6 +169,18 @@ describe('the celebration room beside Christmas (tester)', () => {
     const w = wreathTopX({ caseWidth: 1.8, stack })
     const p = celebrationPieces({ ...desk, touches: ['sint-letter', 'winter-start', 'oliebollen'] })
     for (const piece of p.solid.filter((x) => x.position![1] >= 1.98 && x.position![1] < 2.2)) expect(Math.abs(piece.position![0] - w)).toBeGreaterThan(0.09)
+  })
+  it('Sinterklaas: three felt Pieten on a computer (one on top, one climbing, one by the fireplace), one on an upright phone; the shoe’s morning gift', () => {
+    const none = celebrationPieces({ ...base, touches: ['sint-letter'] }).solid.length
+    const desk = celebrationPieces({ ...base, touches: ['sint-letter', 'sint-pieten'] }).solid.length - none
+    const phone = celebrationPieces({ ...base, portrait: true, touches: ['sint-letter', 'sint-pieten'] }).solid.length - celebrationPieces({ ...base, portrait: true, touches: ['sint-letter'] }).solid.length
+    expect(phone).toBeGreaterThan(10)
+    expect(desk).toBeGreaterThan(phone * 2)
+    // cheap: well under 100 pieces for all three
+    expect(desk).toBeLessThan(100)
+    const gift = celebrationPieces({ ...base, touches: ['sint-shoe', 'sint-gift'] }).solid.length
+    const carrot = celebrationPieces({ ...base, touches: ['sint-shoe'] }).solid.length
+    expect(gift).toBe(carrot + 2)
   })
   it('keeps the birthday balloons low, under the page header at 1280', () => {
     const p = celebrationPieces({ ...base, touches: ['birthday'] })

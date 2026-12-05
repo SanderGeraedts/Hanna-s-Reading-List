@@ -120,7 +120,8 @@ describe('the match page', () => {
     expect(board.parentElement!.classList.contains('darts-cards')).toBe(true)
     expect(document.querySelector('.dart-clock-card')!.parentElement).toBe(board.parentElement)
     expect(screen.getByText('Leg 1 · playing · day 1')).toBeTruthy()
-    expect(screen.getByText('No trophies yet. Three sets wins one.')).toBeTruthy()
+    // the trophy shelf is the Trophies album on the 📚 Albums page now (Hanna, 5 Dec 2026)
+    expect(screen.getByRole('button', { name: /🏆 Trophies · 0 won.*in your albums/ })).toBeTruthy()
     expect(screen.getByText('Book w')).toBeTruthy()
     const banter = document.querySelector('.darts-banter')!.textContent
     first.unmount()

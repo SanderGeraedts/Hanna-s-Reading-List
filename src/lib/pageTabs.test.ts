@@ -35,7 +35,7 @@ describe('her tabs (Hanna, 3 Dec 2026)', () => {
   })
 
   it('More holds the rest in the usual order, the Bookshop before the Orchestra', () => {
-    expect(underMore(DEFAULT_TABS)).toEqual(['series', 'stats', 'creatures', 'garden', 'night', 'bookshop', 'orchestra'])
+    expect(underMore(DEFAULT_TABS)).toEqual(['series', 'stats', 'creatures', 'garden', 'night', 'albums', 'bookshop', 'orchestra'])
   })
 
   it('adds up to five, always keeps one, and moves within the row', () => {

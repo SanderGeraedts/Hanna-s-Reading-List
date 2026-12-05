@@ -1,3 +1,4 @@
+import { AlbumLink } from './albums/openAlbum'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { listenText, listenedText } from '#/lib/listening'
@@ -24,7 +25,6 @@ import { OpenLink } from './OpenLink'
 import { BookLine } from './DashboardExtras'
 import { PeriodSelect, PeriodTabs, periodLabel, toPeriod } from './Dashboard'
 import { Cover, monthName } from './common'
-import { BingoAlbum } from './BingoAlbum'
 import type { PeriodPick, Props } from './Dashboard'
 import { useKeptDays } from './KeptDaysContext'
 
@@ -615,7 +615,8 @@ export function BingoCard({
         </section>
       )}
       {/* every full card, to flip through (Hanna, 29 Nov 2026) */}
-      {!compact && <BingoAlbum books={books} year={year} swaps={swaps} onShowBook={onShowBook} />}
+      {/* every full card, to flip through: in 📚 Albums now (Hanna, 5 Dec 2026) */}
+      {!compact && <AlbumLink id="bingo" label="Bingo album" />}
       {!compact && (
         <div className="challenge-actions">
           <ShareButton spec={share} label={title} />

@@ -1,88 +1,91 @@
 /**
- * Adélie penguin (T-0027 Design §8.5): the small round penguin.
+ * Adélie penguin (T-0027 Design §8.5; restyled as a felt toy, Hanna 5 December 2026: `../felt.ts`).
  *
- * Primitives (17): body, white front, 2 pink feet; head (all dark), 2 white
- * eye rings, short beak, 2 blush; 2 eyes + 2 glints; 2 flippers; stub tail.
- * Nothing tagged `detail`: the eye rings are what make it an Adélie, so they
- * stay on low. Tagged `foot`: the feet. No `extra` meshes, no `satin`.
- * Triangles: 2,296 on high, 1,036 on low; 8 draw calls after the merge
- * (body, head, head beak, head blush, eyes, arm L, arm R, tail).
- * No ears, so the head itself reaches 0.96 to keep the family height.
+ * The small round one of the three penguins: a soft round egg of a body, a charcoal back and
+ * head with a cream-white front, short rounded flippers and flat pink feet. The felt-toy look
+ * of Hanna's reference fox, as an Adélie: a big round head, a white felt ring round each big
+ * glossy eye (what makes it an Adélie), a small rounded dark beak, and a tiny tail stub.
+ *
+ * Primitives (17): body, white front, 2 feet; head, 2 eye rings, beak; 2 eyes + 2 highlights;
+ * 2 flippers; tail stub.
+ * Nothing tagged `detail`: the eye rings are what make it an Adélie, so they stay on low.
+ * Tagged `foot`: the feet. No `extra` meshes, no `satin`.
+ * Draw calls after the merge: 7 (body, head, head beak, eyes, flipper L, flipper R, tail).
  */
 import * as THREE from 'three'
-import { anchor, capsule, creatureMaterials, group, mesh, sphere } from '../model'
+import { anchor, creatureMaterials, front, group, mesh, sphere } from '../model'
 import type { CreatureModel, CreatureParams } from '../model'
+import { feltCreature, feltEyes } from '../felt'
+
+type Vec3 = [number, number, number]
 
 export function buildAdeliePenguin(p: CreatureParams): THREE.Group {
   const q = p.quality
   const m = creatureMaterials(p)
-  const root = new THREE.Group()
+  const root = feltCreature(new THREE.Group())
   root.name = 'adelie-penguin'
 
-  // ---- body: a round egg [1, 1.12, 0.9], pivot at its centre ---------------------------
-  const body = group('part:body', [0, 0.336, 0])
-  body.add(mesh(sphere(0.3, 'L', q), m.body, [0, 0, 0], [0, 0, 0], [1, 1.12, 0.9]))
-  // white front from the chin down
-  body.add(mesh(sphere(0.24, 'L', q), m.belly, [0, -0.02, 0.12], [0, 0, 0], [0.95, 1.15, 0.77]))
-  // flat pink feet
+  // ---- body: a soft round egg, pivot at its centre (0, 0.33, 0) ----------------------------
+  const body = group('part:body', [0, 0.33, 0])
+  body.add(mesh(sphere(0.3, 'L', q), m.body, [0, 0, 0], [0, 0, 0], [1.04, 1, 0.92]))
+  // the cream-white front from the chin down, standing well proud of the dark felt
+  body.add(mesh(sphere(0.25, 'L', q), m.belly, [0, -0.03, 0.16], [0, 0, 0], [0.84, 1, 0.52]))
+  // flat pink feet, a little turned out
   for (const s of [-1, 1]) {
-    const foot = mesh(sphere(0.11, 'M', q), m.accent2, [s * 0.15, -0.286, 0.17], [0, s * 0.25, 0], [1.1, 0.45, 1.4])
+    const foot = mesh(sphere(0.1, 'M', q), m.accent2, [s * 0.12, -0.285, 0.17], [0, s * 0.3, 0], [1.15, 0.48, 1.45])
     foot.userData.stageRole = 'foot'
     body.add(foot)
   }
   const neck = anchor('neck', 0.2)
-  neck.position.set(0, 0.244, 0)
+  neck.position.set(0, 0.24, 0)
   body.add(neck)
   const back = anchor('back', 0.5)
-  back.position.set(0, 0.03, -0.27)
+  back.position.set(0, 0.03, -0.276)
   back.rotation.y = Math.PI
   body.add(back)
   root.add(body)
 
-  // ---- head: all dark, sunk a little into the body; pivot (0, 0.56, 0.02) --------------
-  const head = group('part:head', [0, 0.56, 0.02])
-  head.add(mesh(sphere(0.265, 'L', q), m.body, [0, 0.135, 0.01], [0, 0, 0], [1.05, 1, 0.97]))
-  // the white ring around each eye: a flat disc on the face, the eye sits in its middle
+  // ---- head: big, round and all dark; pivot where head meets body ---------------------------
+  const head = group('part:head', [0, 0.57, 0.02])
+  const HC: Vec3 = [0, 0.15, 0]
+  const HR: Vec3 = [0.285, 0.262, 0.258]
+  head.add(mesh(sphere(0.27, 'L', q), m.body, HC, [0, 0, 0], [HR[0] / 0.27, HR[1] / 0.27, HR[2] / 0.27]))
+  // the white felt ring round each eye: a flat disc on the face, the eye in its middle
+  const eyeX = 0.105
+  const eyeY = 0.165
+  const eyeZ = front(HC, HR, eyeX, eyeY)
   for (const s of [-1, 1]) {
-    head.add(mesh(sphere(0.062, 'S', q), m.accent, [s * 0.108, 0.145, 0.24], [0, s * 0.4, 0], [1, 1, 0.3]))
+    head.add(mesh(sphere(0.078, 'S', q), m.accent, [s * eyeX, eyeY, eyeZ - 0.006], [0, s * 0.38, 0], [1, 1.05, 0.3]))
   }
-  // short rounded dark beak
-  head.add(mesh(sphere(0.045, 'S', q), m.nose, [0, 0.07, 0.275], [0, 0, 0], [1.1, 0.75, 1.6]))
-  // blush
-  for (const s of [-1, 1]) {
-    head.add(mesh(sphere(0.05, 'XS', q), m.blush, [s * 0.19, 0.055, 0.183], [0, s * 0.75, 0], [1, 0.7, 0.3]))
-  }
-  // eyes: the family's eyes, slightly sunk into the rings
-  const eyes = group('part:eyes', [0, 0.145, 0])
-  for (const s of [-1, 1]) {
-    eyes.add(mesh(sphere(0.04, 'S', q), m.eye, [s * 0.105, 0, 0.236]))
-    eyes.add(mesh(sphere(0.012, 'XS', q), m.glint, [s * 0.117, 0.014, 0.266]))
-  }
+  // the small rounded dark beak, a little down
+  head.add(mesh(sphere(0.042, 'S', q), m.nose, [0, 0.07, front(HC, HR, 0, 0.07) + 0.006], [0.15, 0, 0], [1.15, 0.8, 1.45]))
+  // eyes: big glossy beads with a white highlight, in the rings
+  const eyes = feltEyes(group('part:eyes', [0, eyeY, 0]), m, q, { x: eyeX, z: eyeZ + 0.004, r: 0.05 })
   head.add(eyes)
-  const headAnchor = anchor('head', 0.265)
-  headAnchor.position.set(0, 0.135, 0.01)
-  const hat = anchor('hat', 0.3)
-  hat.position.set(0, 0.4, 0.01)
+  const headAnchor = anchor('head', 0.27)
+  headAnchor.position.set(...HC)
+  const hat = anchor('hat', 0.28)
+  hat.position.set(0, HC[1] + HR[1], 0)
   const face = anchor('face', 0.29)
-  face.position.set(0, 0.145, 0.25)
+  face.position.set(0, eyeY, front(HC, HR, 0, eyeY))
   head.add(headAnchor, hat, face)
   root.add(head)
 
-  // ---- flippers: pivot at the shoulders, down along the sides, 15° out -----------------
+  // ---- flippers: pivot at the shoulders, soft rounded paddles down the sides, a little out ---
   for (const s of [-1, 1]) {
-    const arm = group(s > 0 ? 'part:armL' : 'part:armR', [s * 0.285, 0.5, 0])
-    const limb = group('limb', [0, 0, 0], [0, 0, s * 0.26])
-    limb.add(mesh(capsule(0.06, 0.2, q), m.body, [0, -0.15, 0], [0, 0, 0], [0.5, 1, 1.15]))
+    const arm = group(s > 0 ? 'part:armL' : 'part:armR', [s * 0.285, 0.48, 0])
+    const limb = group('limb', [0, 0, 0], [0, 0, s * 0.3])
+    limb.add(mesh(sphere(0.1, 'M', q), m.body, [0, -0.12, 0], [0, 0, 0], [0.42, 1.45, 0.85]))
     if (s < 0) {
       const paw = anchor('paw', 0.06)
-      paw.position.set(0, -0.31, 0)
+      paw.position.set(0, -0.25, 0)
       limb.add(paw)
     }
     arm.add(limb)
     root.add(arm)
   }
 
-  // ---- tail: a short stiff stub on the floor behind -----------------------------------
+  // ---- tail: a short soft stub on the floor behind ---------------------------------------
   const tail = group('part:tail', [0, 0.09, -0.24])
   tail.add(mesh(sphere(0.07, 'S', q), m.body, [0, -0.02, -0.04], [0.3, 0, 0], [0.9, 0.5, 1.4]))
   root.add(tail)

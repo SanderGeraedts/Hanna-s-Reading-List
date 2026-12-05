@@ -16,6 +16,7 @@ vi.mock('#/server/creatures', () => ({ loadCreatures: async () => ({ kept: false
 
 const { GardenPage } = await import('./GardenPage')
 const { CreaturesProvider } = await import('./creatures/CreaturesContext')
+const { AlbumsPage } = await import('./albums/AlbumsPage')
 
 /**
  * More to do in the garden (handover TODO LIST part 2, item 10), on the Garden tab: the job of the
@@ -58,6 +59,16 @@ const tab = (books: Book[]) =>
     </CreaturesProvider>,
   )
 
+// the collection box and the memory cards are the Garden finds album on the 📚 Albums page now
+// (Hanna, 5 Dec 2026): the garden and that album side by side, on the same log
+const withAlbum = (books: Book[]) =>
+  render(
+    <CreaturesProvider accountId={null}>
+      <GardenPage books={books} hour={12} />
+      <AlbumsPage books={books} start="finds" today={TODAY} />
+    </CreaturesProvider>,
+  )
+
 const savedLog = (): Array<Record<string, unknown>> => JSON.parse(localStorage.getItem(LOG_KEY) ?? '[]')
 const keyed = (prefix: string) => savedLog().filter((e) => typeof e.key === 'string' && (e.key as string).startsWith(prefix))
 
@@ -80,7 +91,7 @@ describe('more to do in the garden', () => {
   })
 
   it('hides something in the garden to find, once a day, and puts it in the collection box', () => {
-    const { container } = tab(books())
+    const { container } = withAlbum(books())
     expect(container.querySelector('.garden-collection')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Something is hidden here/ }))
     expect(keyed('g:h:')).toHaveLength(1)
@@ -99,7 +110,7 @@ describe('more to do in the garden', () => {
   })
 
   it('plays memory with her covers, and a finished game gives the creatures a cookie once a day', () => {
-    tab(books())
+    withAlbum(books())
     fireEvent.click(screen.getByRole('button', { name: 'Play with your covers' }))
     const cards = () => screen.getAllByRole('button', { name: /^Card \d+, face down$|^(Older|Fresh|Third)$/ })
     expect(cards()).toHaveLength(6)

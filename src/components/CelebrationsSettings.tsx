@@ -1,3 +1,4 @@
+import { AlbumLink } from './albums/openAlbum'
 import { useState } from 'react'
 import type { Book } from '#/lib/library'
 import { birthdayOf, daysInMonth, writeBirthday } from '#/lib/birthday'
@@ -6,7 +7,6 @@ import { setCelebrationOn, writeCelebrations } from '#/lib/celebrationSettings'
 import { monthName } from './common'
 import { useBirthday } from './NewBlocks'
 import { useCelebrationSettings, useStoredCelebrations } from './useCelebrations'
-import { CelebrationsCollection } from './CelebrationsCollection'
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1)
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1)
@@ -75,19 +75,15 @@ function DayMonth({ label, value, onChange }: { label: string; value: string | u
  * by default; her birthday (the same one the Birthday book badge uses) and her dog's birthday;
  * and the way into the Celebrations collection. Everything here stays on this device.
  */
-export function CelebrationsSettings({ books }: { books?: Book[] }) {
+export function CelebrationsSettings({ books, onLeave }: { books?: Book[]; onLeave?: () => void }) {
   const birthday = useBirthday()
   const stored = useStoredCelebrations()
   const settings = useCelebrationSettings()
-  const [open, setOpen] = useState(false)
   return (
     <div className="room-row" role="group" aria-label="Celebrations">
       <span className="muted small-text">Celebrations</span>
-      {books && (
-        <button type="button" className="link-btn small-text xmas-link" onClick={() => setOpen(true)}>
-          Celebrations collection ›
-        </button>
-      )}
+      {/* the collection is in 📚 Albums now (Hanna, 5 Dec 2026) */}
+      {books && <AlbumLink id="celebrations" label="Celebrations collection" before={onLeave} />}
       <DayMonth label="Your birthday" value={birthday} onChange={(v) => writeBirthday(v)} />
       <DayMonth label="Your dog's birthday" value={stored.dog} onChange={(v) => writeCelebrations({ ...stored, dog: v })} />
       <details className="celebration-switches" aria-label="Celebration switches">
@@ -103,7 +99,6 @@ export function CelebrationsSettings({ books }: { books?: Book[] }) {
         ))}
       </details>
       <p className="muted small-text room-hint">Kept on this device only.</p>
-      {open && books && <CelebrationsCollection books={books} settings={settings} onClose={() => setOpen(false)} />}
     </div>
   )
 }

@@ -1,33 +1,56 @@
 /**
- * Ring-tailed lemur (T-0027 Design §8.14): the tallest silhouette, by its tail.
+ * Ring-tailed lemur (T-0027 Design §8.14; restyled as a felt toy, Hanna 5 December 2026:
+ * `../felt.ts`): the tallest silhouette, by its tail.
  *
- * Primitives (29): body, tummy, 2 feet; head, white face, 2 black eye patches,
- * pointed snout, nose, 2 ears + 2 inner ears, 2 blush; 2 eyes + 2 glints;
- * 2 arms; tail: 7 stretched beads, black and white in turn, rising beside it
- * (+x) in a question-mark curve above the head.
- * Tagged `detail` (dropped on low): inner ears. Tagged `foot`: the feet.
- * No `extra`, no `satin`.
- * Triangles: 2,960 on high, 1,360 on low; 8 draw calls after the merge
- * (body, head, head nose, head blush, eyes, arm L, arm R, tail).
+ * Sitting up like a plush toy: a soft grey body with a white tummy, stubby grey arms with
+ * dark little hands, and the long ringed tail held up beside it in a curl. The felt-toy look
+ * of Hanna's reference fox, as a lemur: a big round grey head with a white face, dark eye
+ * rings round big glossy eyes ringed amber, a dark pointed little muzzle with a glossy nose
+ * and a tiny smile under it on the white chin, and white triangle ears with a grey back.
+ *
+ * Primitives (28): body, tummy, 2 feet; head, white face, 2 eye rings, 2 amber rings, muzzle,
+ * nose, smile, 2 ears (grey back, white front); 2 eyes + 2 highlights; 2 arms;
+ * tail: 8 felt tube bands along one curve, dark and white in turn, and the round dark tip.
+ * Nothing tagged `detail` (every marking carries the lemur). Tagged `foot`: the feet.
+ * No `extra` meshes, no `satin`.
+ * Draw calls after the merge: 7 (body, head, head nose, eyes, arm L, arm R, tail). The tail
+ * bands are `TubeGeometry` along parts of one curve, so the rings meet without a seam.
  */
 import * as THREE from 'three'
-import { anchor, capsule, cone, creatureMaterials, front, group, mesh, orientBetween, sphere } from '../model'
+import { anchor, capsule, cone, creatureMaterials, front, group, mesh, sphere } from '../model'
 import type { CreatureModel, CreatureParams } from '../model'
+import { feltCreature, feltEyes, feltNose, feltSmile } from '../felt'
 
 type Vec3 = [number, number, number]
+
+/** A stretch [from, to] (0..1, by length) of a curve, as a curve of its own. */
+class Stretch extends THREE.Curve<THREE.Vector3> {
+  constructor(
+    private readonly curve: THREE.Curve<THREE.Vector3>,
+    private readonly from: number,
+    private readonly to: number,
+  ) {
+    super()
+  }
+  getPoint(t: number, target = new THREE.Vector3()): THREE.Vector3 {
+    return this.curve.getPointAt(this.from + (this.to - this.from) * t, target)
+  }
+}
 
 export function buildRingTailedLemur(p: CreatureParams): THREE.Group {
   const q = p.quality
   const m = creatureMaterials(p)
-  const root = new THREE.Group()
+  const root = feltCreature(new THREE.Group())
   root.name = 'ring-tailed-lemur'
 
-  // ---- body: pivot at the body centre (0, 0.31, 0) -------------------------------------
+  // ---- body: pivot at the body centre (0, 0.31, 0); a soft round plush body -----------------
   const body = group('part:body', [0, 0.31, 0])
-  body.add(mesh(sphere(0.29, 'L', q), m.body, [0, 0, 0], [0, 0, 0], [1, 1.08, 0.88]))
-  body.add(mesh(sphere(0.19, 'M', q), m.belly, [0, -0.02, 0.18], [0, 0, 0], [0.95, 1.15, 0.55]))
+  body.add(mesh(sphere(0.28, 'L', q), m.body, [0, -0.01, 0], [0, 0, 0], [1.02, 1.06, 0.9]))
+  // the white tummy
+  body.add(mesh(sphere(0.18, 'M', q), m.belly, [0, -0.04, 0.17], [0, 0, 0], [0.95, 1.08, 0.56]))
+  // round grey feet sticking out in front
   for (const s of [-1, 1]) {
-    const foot = mesh(sphere(0.11, 'M', q), m.body, [s * 0.17, -0.235, 0.2], [0, 0, 0], [1, 0.7, 1.35])
+    const foot = mesh(sphere(0.1, 'S', q), m.body, [s * 0.16, -0.245, 0.19], [0, s * 0.15, 0], [1.05, 0.66, 1.35])
     foot.userData.stageRole = 'foot'
     body.add(foot)
   }
@@ -40,87 +63,91 @@ export function buildRingTailedLemur(p: CreatureParams): THREE.Group {
   body.add(back)
   root.add(body)
 
-  // ---- head: grey crown, white face pushed a little out of it ---------------------------
+  // ---- head: big and round, grey, with a white face; pivot where head meets body ------------
   const head = group('part:head', [0, 0.56, 0.02])
-  head.add(mesh(sphere(0.27, 'L', q), m.body, [0, 0.1, 0.01], [0, 0, 0], [1.08, 0.98, 0.95]))
-  const wc: Vec3 = [0, 0.085, 0.07]
-  const wr: Vec3 = [0.235, 0.235 * 0.92, 0.235 * 0.9]
-  head.add(mesh(sphere(0.235, 'M', q), m.belly, wc, [0, 0, 0], [1, 0.92, 0.9]))
-  // rounded ears, white inside
+  const HC: Vec3 = [0, 0.1, 0.01]
+  const HR: Vec3 = [0.29, 0.255, 0.25]
+  head.add(mesh(sphere(0.26, 'L', q), m.body, HC, [0, 0, 0], [HR[0] / 0.26, HR[1] / 0.26, HR[2] / 0.26]))
+  // the white face: a flatter ellipsoid standing a little proud of the head's front
+  const FC: Vec3 = [0, 0.075, 0.075]
+  const FR: Vec3 = [0.24, 0.205, 0.205]
+  head.add(mesh(sphere(0.2, 'M', q), m.belly, FC, [0, 0, 0], [FR[0] / 0.2, FR[1] / 0.2, FR[2] / 0.2]))
+  const onFace = (x: number, y: number, lift = 0): Vec3 => [x, y, front(FC, FR, x, y) + lift]
+  // white triangle ears with a grey back, high and leaning out
   for (const s of [-1, 1]) {
-    head.add(mesh(sphere(0.085, 'S', q), m.body, [s * 0.215, 0.3, 0], [0, 0, 0], [1, 1, 0.45]))
-    const inner = mesh(sphere(0.05, 'XS', q), m.belly, [s * 0.215, 0.295, 0.028], [0, 0, 0], [1, 1, 0.4])
-    inner.userData.detail = true
-    head.add(inner)
+    const ear = group('ear', [s * 0.19, 0.3, -0.03], [0, 0, -s * 0.45])
+    ear.add(mesh(cone(0.095, 0.16, q), m.body, [0, 0.06, -0.012], [0, 0, 0], [1, 1, 0.5]))
+    ear.add(mesh(cone(0.08, 0.135, q), m.belly, [0, 0.055, 0.012], [0, 0, 0], [1, 1, 0.42]))
+    head.add(ear)
   }
-  // black eye patches (the eyes sit on them), tilted down toward the snout
-  const eyeY = 0.12
-  const eyeZ = front(wc, wr, 0.105, eyeY)
+  // dark eye rings, slanting down toward the muzzle; an amber ring round each eye inside them
+  const eyeY = 0.115
+  const eyeX = 0.102
   for (const s of [-1, 1]) {
-    head.add(mesh(sphere(0.064, 'S', q), m.accent, [s * 0.105, eyeY - 0.005, eyeZ - 0.004], [0, s * 0.4, s * 0.3], [0.95, 1.2, 0.3]))
+    head.add(mesh(sphere(0.068, 'S', q), m.accent, onFace(s * (eyeX + 0.006), eyeY - 0.008, -0.012), [0, s * 0.4, -s * 0.5], [1, 1.2, 0.36]))
+    head.add(mesh(sphere(0.056, 'S', q), m.accent2, onFace(s * eyeX, eyeY, -0.004), [0, s * 0.38, 0], [1, 1.02, 0.3]))
   }
-  // pointed white snout with a black tip
-  head.add(mesh(cone(0.1, 0.16, q), m.belly, [0, 0.045, 0.3], [Math.PI / 2, 0, 0]))
-  head.add(mesh(sphere(0.04, 'S', q), m.nose, [0, 0.05, 0.366], [0, 0, 0], [1.1, 0.85, 0.9]))
-  for (const s of [-1, 1]) {
-    const z = front(wc, wr, s * 0.18, 0.035)
-    head.add(mesh(sphere(0.05, 'XS', q), m.blush, [s * 0.18, 0.035, z + 0.006], [0, s * 0.7, 0], [1, 0.7, 0.3]))
-  }
-  // eyes: same on all 20
-  const eyes = group('part:eyes', [0, eyeY, 0])
-  for (const s of [-1, 1]) {
-    eyes.add(mesh(sphere(0.04, 'S', q), m.eye, [s * 0.105, 0, eyeZ + 0.006]))
-    eyes.add(mesh(sphere(0.012, 'XS', q), m.glint, [s * 0.117, 0.014, eyeZ + 0.036]))
-  }
+  // the dark pointed little muzzle, a glossy nose on its tip, the tiny smile on the white chin
+  head.add(mesh(sphere(0.062, 'S', q), m.accent, onFace(0, 0.03, -0.03), [0.12, 0, 0], [0.92, 0.72, 1.45]))
+  head.add(feltNose(m, q, onFace(0, 0.045, 0.052), 0.024))
+  head.add(feltSmile(m, q, onFace(0, -0.035, 0.002), 0.042, -0.35))
+  // eyes: big glossy beads with a white highlight, in the amber rings
+  const eyes = feltEyes(group('part:eyes', [0, eyeY, 0]), m, q, { x: eyeX, z: front(FC, FR, eyeX, eyeY) - 0.004, r: 0.042 })
   head.add(eyes)
-  const headAnchor = anchor('head', 0.27)
-  headAnchor.position.set(0, 0.1, 0.01)
-  const hat = anchor('hat', 0.26)
-  hat.position.set(0, 0.365, 0.01)
+  const headAnchor = anchor('head', 0.26)
+  headAnchor.position.set(...HC)
+  const hat = anchor('hat', 0.2)
+  hat.position.set(0, 0.35, 0.01)
   const face = anchor('face', 0.29)
-  face.position.set(0, eyeY, eyeZ + 0.02)
+  face.position.set(0, eyeY, front(FC, FR, 0, eyeY) + 0.01)
   head.add(headAnchor, hat, face)
   root.add(head)
 
-  // ---- arms: resting on the tummy -----------------------------------------------------
+  // ---- arms: grey, pivot at the shoulders, stubby, resting on the tummy --
   for (const s of [-1, 1]) {
-    const arm = group(s > 0 ? 'part:armL' : 'part:armR', [s * 0.21, 0.42, 0.13])
+    const arm = group(s > 0 ? 'part:armL' : 'part:armR', [s * 0.205, 0.42, 0.12])
     const limb = group('limb', [-s * 0.01, -0.06, 0.03], [-0.9, 0, s * 0.75])
-    limb.add(mesh(capsule(0.075, 0.18, q), m.body))
+    limb.add(mesh(capsule(0.068, 0.13, q), m.body))
     if (s < 0) {
       const paw = anchor('paw', 0.075)
-      paw.position.set(0, -0.165, 0)
+      paw.position.set(0, -0.14, 0)
       limb.add(paw)
     }
     arm.add(limb)
     root.add(arm)
   }
 
-  // ---- tail: out to +x, straight up past the head, hooking back in at the top ----------
+  // ---- tail: out to +x behind, straight up beside the body, curling over inward at the top
   const pivot: Vec3 = [0.1, 0.08, -0.22]
   const tail = group('part:tail', pivot)
-  const path: Vec3[] = [
-    [0.1, 0.07, -0.22],
-    [0.3, 0.09, -0.24],
-    [0.41, 0.26, -0.22],
-    [0.43, 0.48, -0.2],
-    [0.42, 0.7, -0.18],
-    [0.38, 0.91, -0.16],
-    [0.29, 1.075, -0.14],
-    [0.16, 1.0, -0.13],
-  ]
-  const r = 0.056
-  for (let i = 0; i < path.length - 1; i++) {
-    const a = path[i].map((v, k) => v - pivot[k]) as Vec3
-    const b = path[i + 1].map((v, k) => v - pivot[k]) as Vec3
-    const bead = mesh(sphere(r, 'S', q), i % 2 === 0 ? m.accent : m.accent2)
-    const length = orientBetween(bead, a, b)
-    bead.scale.set(1, (length / 2 + 0.022) / r, 1)
-    tail.add(bead)
+  const path = new THREE.CatmullRomCurve3(
+    (
+      [
+        [0.1, 0.075, -0.22],
+        [0.27, 0.075, -0.26],
+        [0.37, 0.17, -0.25],
+        [0.41, 0.33, -0.23],
+        [0.42, 0.5, -0.21],
+        [0.42, 0.66, -0.2],
+        [0.42, 0.8, -0.19],
+        [0.4, 0.92, -0.18],
+        [0.33, 0.97, -0.17],
+        [0.27, 0.93, -0.17],
+        [0.28, 0.85, -0.17],
+      ] as Vec3[]
+    ).map(([x, y, z]) => new THREE.Vector3(x - pivot[0], y - pivot[1], z - pivot[2])),
+  )
+  const BANDS = 8
+  const R = 0.062
+  for (let i = 0; i < BANDS; i++) {
+    // the first band starts a little inside the body; the last ends where the tip ball sits
+    const tube = new THREE.TubeGeometry(new Stretch(path, i / BANDS, (i + 1) / BANDS), q === 'high' ? 3 : 2, R, q === 'high' ? 9 : 6, false)
+    tail.add(mesh(tube, i % 2 === 0 ? m.belly : m.accent))
   }
+  tail.add(mesh(sphere(R * 0.86, 'S', q), m.accent, path.getPointAt(1).toArray() as Vec3))
   root.add(tail)
 
-  // ---- seat ---------------------------------------------------------------------------
+  // ---- seat: on the floor under the hips ----------------------------------------------
   root.add(anchor('seat', 0.58))
   return root
 }

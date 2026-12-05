@@ -98,7 +98,7 @@ describe('where they stand', () => {
       { kind: 'globe', bookIds: ['b'] },
       { kind: 'heart', bookIds: ['gone'] },
     ])
-    expect([...anchors]).toEqual([
+    expect([...anchors].map(([id, list]) => [id, list.map((p) => p.kind)])).toEqual([
       ['c', ['trophy']],
       ['b', ['sword', 'lamp']],
     ])

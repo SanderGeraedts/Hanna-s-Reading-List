@@ -4,8 +4,9 @@
  * Advent door 24. What she has earned is worked out from what is already saved (friendship points,
  * finished routes, her reading days); only her pick is saved, as one letter `o` in the dog key.
  *
- * Some go on by themselves: the raincoat on a rainy walk (once earned), and a tiny darts bandana
- * on darts days (always, not an outfit to earn). Otherwise she wears her pick.
+ * Some go on by themselves: the raincoat on a rainy walk (once earned), a tiny darts bandana on
+ * darts days, a little Piet cap on 5 December and a bow tie on her concert days (always, not
+ * outfits to earn). Otherwise she wears her pick.
  */
 
 export type OutfitKind = 'bandana' | 'coat'
@@ -78,6 +79,10 @@ export interface Worn {
   bandana?: string
   /** the darts bandana (with its little target) */
   darts?: boolean
+  /** a little Piet cap with a feather, on 5 December (Hanna, 5 December 2026); always, not an outfit to earn */
+  pietCap?: boolean
+  /** a little black bow tie on her collar on Hanna's concert days (5 December 2026), in place of a bandana */
+  bowTie?: boolean
 }
 
 /**
@@ -85,18 +90,21 @@ export interface Worn {
  * place of a picked sweater), on a darts day the darts bandana (in place of a picked bandana);
  * everything else is her pick. A pick she hasn't earned is never worn.
  */
-export function wornOutfit(o: { pick?: string; earned: readonly string[]; rainyWalk: boolean; dartsDay: boolean }): Worn {
+export function wornOutfit(o: { pick?: string; earned: readonly string[]; rainyWalk: boolean; dartsDay: boolean; sinterklaasEve?: boolean; concertDay?: boolean }): Worn {
   const out: Worn = {}
   const pick = o.pick && o.earned.includes(o.pick) ? outfitOf(o.pick) : undefined
   if (o.rainyWalk && o.earned.includes('r')) out.coat = 'raincoat'
   else if (pick?.kind === 'coat') out.coat = pick.letter === 'r' ? 'raincoat' : 'sweater'
-  if (o.dartsDay) out.darts = true
+  // on a concert day the bow tie has her collar: no bandana then, the darts one neither
+  if (o.concertDay) out.bowTie = true
+  else if (o.dartsDay) out.darts = true
   else if (pick?.kind === 'bandana') out.bandana = pick.colour
+  if (o.sinterklaasEve) out.pietCap = true
   return out
 }
 
 /** A short key for what she wears, so a view only redraws when it changes. */
-export const wornKey = (w: Worn) => `${w.coat ?? ''}|${w.bandana ?? ''}|${w.darts ? 1 : ''}`
+export const wornKey = (w: Worn) => `${w.coat ?? ''}|${w.bandana ?? ''}|${w.darts ? 1 : ''}|${w.pietCap ? 1 : ''}|${w.bowTie ? 1 : ''}`
 
 /**
  * Match wins not yet celebrated on this device (her happy spin, once per win). `seen` null: the

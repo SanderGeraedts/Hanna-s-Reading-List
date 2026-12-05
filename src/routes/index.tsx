@@ -2,6 +2,13 @@ import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ClientOnly, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { ZOOM_MAX, clampZoom } from '#/components/BookshelfScene'
 import type { FloorState } from '#/components/BookshelfScene'
+import { SintCorner } from '#/components/SintCorner'
+import { useCelebrationSettings } from '#/components/useCelebrations'
+import { useMinuteClock } from '#/components/creatures/CreaturesContext'
+import { sintOffset } from '#/lib/sinterklaasShoe'
+import { withPepernoot } from '#/lib/sintStore'
+import type { SintRecord } from '#/lib/sintStore'
+import type { Concert } from '#/lib/concerts'
 import { SafeBookshelf } from '#/components/SafeBookshelf'
 import { useNarrow } from '#/components/common'
 import { ShelfPanButtons } from '#/components/ShelfPanButtons'
@@ -45,7 +52,7 @@ import { ConfettiLayer } from '#/components/Confetti'
 import { FinishParty, usePanelFinish } from '#/components/FinishParty'
 import { useChallengeExtras } from '#/components/useChallengeExtras'
 import { earnedBookends, seriesFinishedCount } from '#/lib/shelfLife'
-import { shelfTreasures, splitTreasures, treasurePlaces } from '#/lib/shelfTreasures'
+import { shelfTreasures, treasurePlaces } from '#/lib/shelfTreasures'
 import { deriveCreatures } from '#/lib/creatures/creature'
 import { useOwnChallenges } from '#/components/OwnChallenges'
 import { KeptDaysContext } from '#/components/KeptDaysContext'
@@ -79,6 +86,7 @@ const CreaturesPage = lazy(() => import('#/components/CreaturesPage').then((m) =
 const GardenPage = lazy(() => import('#/components/GardenPage').then((m) => ({ default: m.GardenPage })))
 const DartsPage = lazy(() => import('#/components/darts/DartsPage').then((m) => ({ default: m.DartsPage })))
 const NightPage = lazy(() => import('#/components/night/NightPage').then((m) => ({ default: m.NightPage })))
+const AlbumsPage = lazy(() => import('#/components/albums/AlbumsPage').then((m) => ({ default: m.AlbumsPage })))
 const OrchestraPage = lazy(() => import('#/components/music/OrchestraPage').then((m) => ({ default: m.OrchestraPage })))
 import { CreaturesProvider, useCreaturesValue } from '#/components/creatures/CreaturesContext'
 import { useFactMark } from '#/components/useFactMark'
@@ -120,6 +128,9 @@ import { useDartsFrom } from '#/components/darts/useDarts'
 import { useEntries } from '#/components/darts/useEntries'
 import { DartsLookOn } from '#/components/darts/lookContext'
 import { TrophyCard } from '#/components/darts/TrophyCard'
+import { useOpenAlbumRequests } from '#/components/albums/openAlbum'
+import { isAlbumId } from '#/lib/albums'
+import type { AlbumId } from '#/lib/albums'
 import { dartsLookOn, lookNote } from '#/lib/darts/look'
 import { dartsDays, nickOf, opponentOf } from '#/lib/darts/store'
 import { dartboard } from '#/lib/darts/board'
@@ -133,7 +144,11 @@ import { CROWD_SIGNS, FINAL_SIGN, cheerSign, worldsFinal } from '#/lib/darts/wor
 import { worldsPreview } from '#/lib/devPreview'
 import { DEFAULT_NICK } from '#/lib/darts/store'
 import { tournamentRunning, tournamentTrophies, tournamentWins } from '#/lib/darts/tournamentRewards'
-import { christmasRoom } from '#/lib/christmas'
+import { christmasDays, christmasRoom } from '#/lib/christmas'
+import { allShelfTreasures, arrangeShelf, celebrationTreasures } from '#/lib/shelfArrange'
+import { clearArrangement, placeTreasure, treasureToCollection } from '#/lib/arrangeStore'
+import type { Arrangement } from '#/lib/arrangeStore'
+import { ArrangeTreasures } from '#/components/ArrangeTreasures'
 import type { CabinetTrophy } from '#/lib/darts/part2'
 import { chosenFlight } from '#/lib/darts/rewards'
 import { setDartsShelfInfo } from '#/lib/darts/arrange'
@@ -146,8 +161,9 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'night' | 'darts' | 'orchestra'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'night' | 'darts' | 'orchestra' | 'albums'
     focus?: ChallengeSection
+    album?: AlbumId
     month?: string
     day?: string
     step?: 'choose' | 'hatch' | 'duplicate'
@@ -164,7 +180,8 @@ export const Route = createFileRoute('/')({
       search.view === 'garden' ||
       search.view === 'night' ||
       search.view === 'darts' ||
-      search.view === 'orchestra'
+      search.view === 'orchestra' ||
+      search.view === 'albums'
         ? search.view
         : undefined
     const focus = FOCUS.find((f) => f === search.focus)
@@ -187,6 +204,8 @@ export const Route = createFileRoute('/')({
       ...(view === 'calendar' && day && { day }),
       ...(view === 'creatures' && step && { step }),
       ...(view === 'creatures' && shop && { shop }),
+      // &album=stars opens the Albums page at that album (an "In your albums →" link, 5 Dec 2026)
+      ...(view === 'albums' && isAlbumId(search.album) && { album: search.album }),
     }
   },
 })
@@ -374,6 +393,30 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     setCheckoutSink((change) => updateExtrasRef.current((now) => ({ ...now, checkout: change(now.checkout) })))
     return () => setCheckoutSink(null)
   }, [])
+  // her Sinterklaas weeks (Hanna, 5 December 2026): shoe evenings, pepernoten and the surprise book
+  // ride in the extras too, changed on the extras as they are now, so every device agrees
+  // her real concerts (5 Dec 2026): changed on the extras as they are now, so every device agrees
+  const concertsChange = useCallback((change: (list: Concert[] | undefined) => Concert[] | undefined) =>
+    updateExtrasRef.current((now) => {
+      const next = { ...now }
+      const list = change(now.concerts)
+      if (list?.length) next.concerts = list
+      else delete next.concerts
+      return next
+    }), [])
+  const sintChange = useCallback((change: (rec: SintRecord | undefined) => SintRecord) => updateExtrasRef.current((now) => ({ ...now, sint: change(now.sint) })), [])
+  const sintScene = useMemo(
+    () => ({
+      rec: treatExtras.sint,
+      onCollect: (day: string, i: number) => {
+        const o = sintOffset(day)
+        if (o !== null) sintChange((r) => withPepernoot(r, Number(day.slice(0, 4)), o, i))
+      },
+    }),
+    [treatExtras.sint, sintChange],
+  )
+  const sintSettings = useCelebrationSettings()
+  const sintClock = useMinuteClock()
   /** removes a book; first its days that no book left on the shelf covers become kept days */
   const removeKeepingDays = (id: string) => {
     const gone = books.find((b) => b.id === id)
@@ -660,9 +703,15 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   // BOOKS B: the bookends she earned (her dog at Best friend, her first darts title, a trophy per
   // five series finished, a grown-up creature), each only where that feature's data is there
   const dartsTitle = !!dartsSeason?.tournaments.some((t) => t.champion)
-  const creatureGrown = useMemo(
-    () => deriveCreatures(books, creatures.choices.log, new Date(), { challenges: creatures.challenges }).pets.some((p) => p.stage === 'grown'),
-    [books, creatures.choices.log, creatures.challenges],
+  const allPets = useMemo(() => deriveCreatures(books, creatures.choices.log, new Date(), { challenges: creatures.challenges }).pets, [books, creatures.choices.log, creatures.challenges])
+  const creatureGrown = useMemo(() => allPets.some((p) => p.stage === 'grown'), [allPets])
+  // her concerts' gala audience (Hanna, 5 December 2026): her creatures, grown ones first
+  const audience = useMemo(
+    () =>
+      [...allPets]
+        .sort((a, b) => (b.stage === 'grown' ? 1 : 0) - (a.stage === 'grown' ? 1 : 0))
+        .map((p) => ({ id: p.id, species: p.species, stage: p.stage, shiny: p.shiny, name: p.name })),
+    [allPets],
   )
   const seriesDone = useMemo(() => {
     const groups = seriesGroups(books)
@@ -674,7 +723,50 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   )
   // her shelf treasures (Hanna, 29 November): earned from her books, the 12 newest on the shelf
   const treasures = useMemo(() => shelfTreasures(books), [books])
-  const treasuresOnShelf = useMemo(() => treasurePlaces(splitTreasures(treasures).shelf), [treasures])
+  // her holiday keepsakes join the shelf (Hanna, 5 December 2026): from the day she finds one to two
+  // weeks after the holiday; and her own arrangement (Arrange treasures), synced in the extras
+  const keepsakesFound = useMemo(() => celebrationTreasures(books, christmasDays(books), holidayToday, sintSettings), [books, holidayToday, sintSettings])
+  const bookIdSet = useMemo(() => new Set(books.map((b) => b.id)), [books])
+  const arranged = useMemo(
+    () => arrangeShelf(allShelfTreasures(treasures, keepsakesFound), treatExtras.arrange, holidayToday, bookIdSet),
+    [treasures, keepsakesFound, treatExtras.arrange, holidayToday, bookIdSet],
+  )
+  const treasuresOnShelf = useMemo(() => treasurePlaces(arranged.shelf), [arranged])
+  const arrangeChange = useCallback(
+    (change: (a: Arrangement | undefined) => Arrangement | undefined) =>
+      updateExtrasRef.current((now) => {
+        const next = { ...now }
+        const a = change(now.arrange)
+        if (a) next.arrange = a
+        else delete next.arrange
+        return next
+      }),
+    [],
+  )
+  const [arranging, setArranging] = useState(false)
+  const [picked, setPicked] = useState<string | null>(null)
+  const pickedRef = useRef(picked)
+  pickedRef.current = picked
+  const arrangeMode = useMemo(
+    () =>
+      arranging
+        ? {
+            picked,
+            onPick: setPicked,
+            onDrop: (bookId: string) => {
+              const key = pickedRef.current
+              if (!key) return
+              arrangeChange((a) => placeTreasure(a, key, bookId))
+              setPicked(null)
+            },
+          }
+        : null,
+    [arranging, picked, arrangeChange],
+  )
+  const stopArranging = useCallback(() => {
+    setArranging(false)
+    setPicked(null)
+  }, [])
   // her room: wood, wallpaper and decorations (Make the room yours), on this device
   const [room, setRoom] = useRoom(owned)
   // the darts look (D-0119): the Christmas look (T-0146) is the room's seasonal decorations in its season
@@ -717,6 +809,11 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     },
     [navigate, select],
   )
+  // "In your albums →" on a page whose album moved to 📚 Albums (Hanna, 5 Dec 2026)
+  useOpenAlbumRequests((album) => {
+    select(null)
+    navigate({ search: album ? { view: 'albums', album } : { view: 'albums' } })
+  })
   const openCalendar = useCallback(
     (month: string) => {
       select(null)
@@ -790,6 +887,15 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     setShelfView({ ...START_VIEW, bookcase: 'wish' })
     navigate({ search: {} })
   }, [navigate, select])
+  /** a creature's wish for a kind of book with none on her pile (5 Dec 2026): the shelf, filtered on that genre */
+  const openGenreCase = useCallback(
+    (genre: string) => {
+      select(null)
+      setShelfView({ ...START_VIEW, filters: { ...START_VIEW.filters, genre } })
+      navigate({ search: {} })
+    },
+    [navigate, select],
+  )
   /** "🌙 Sleep bookcase ›" on the Night page (4 Dec 2026): the shelf, on the Sleep bookcase */
   const openSleepCase = useCallback(() => {
     select(null)
@@ -1095,6 +1201,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             weather={weather}
             bookends={earnedEnds}
             treasures={treasuresOnShelf}
+            arrange={!offShelf && !selected ? arrangeMode : null}
             // a book added in the Add or scan dialog drops in once she closes it (BOOKS B)
             holdDrops={adding !== null}
             onFireGlow={setFireGlow}
@@ -1117,6 +1224,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               }
             }
             lemon={{ stage: lemon.stage, lemons: lemon.lemons, onTap: tapLemon }}
+            sint={sintScene}
           />
         </ClientOnly>
         {/* the lit fire's still amber warmth at the lower right of the room: no light, no draw call */}
@@ -1150,6 +1258,34 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             </button>
           </div>
         )}
+        {/* Arrange treasures (Hanna, 5 Dec 2026): her treasures and keepsakes where she wants them */}
+        {arranging && !offShelf && !selected && (
+          <ArrangeTreasures
+            arranged={arranged}
+            picked={picked}
+            onPick={setPicked}
+            onToCollection={(key) => {
+              arrangeChange((a) => treasureToCollection(a, key))
+              setPicked(null)
+            }}
+            onReset={() => {
+              arrangeChange((a) => clearArrangement(a))
+              setPicked(null)
+            }}
+            canReset={!!treatExtras.arrange && (treatExtras.arrange.p.length > 0 || treatExtras.arrange.h.length > 0)}
+            onDone={stopArranging}
+          />
+        )}
+        {/* her Sinterklaas weeks (Hanna, 5 Dec 2026): the shoe, its surprise, the present and the pepernoten */}
+        {!offShelf && !selected && loaded && (
+          <SintCorner books={books} rec={treatExtras.sint} now={sintClock} settings={sintSettings} onChange={sintChange} onShowBook={showBook} onAddUpNext={addUpNext} />
+        )}
+        {/* the album shelf on the wall from the keyboard (Hanna, 5 Dec 2026): seen when it has focus */}
+        {!offShelf && !selected && (
+          <button type="button" className="room-thing-button" onClick={() => showView('albums')}>
+            Album shelf
+          </button>
+        )}
         {/* the lemon tree from the keyboard (D-0131): seen when it has focus */}
         {!offShelf && !selected && room.plant && (
           <button type="button" className="room-thing-button" onClick={tapLemon}>
@@ -1178,7 +1314,15 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         {roomOpen && !offShelf && (
           <RoomPanel
             books={books}
-            treasures={{ all: treasures, dogPoints: badgeExtras.dogPoints }}
+            treasures={{
+              all: treasures,
+              dogPoints: badgeExtras.dogPoints,
+              shelf: arranged.shelf,
+              onArrange: () => {
+                setRoomOpen(false)
+                setArranging(true)
+              },
+            }}
             room={room}
             onRoom={setRoom}
             onClose={() => setRoomOpen(false)}
@@ -1267,6 +1411,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             onOpenGarden={openGarden}
             onOpenDarts={openDarts}
             onOpenOrchestra={() => showView('orchestra')}
+            soundVolume={room.soundVolume}
             onOpenNight={() => showView('night')}
             onOpenStats={openStats}
             onOpenMap={openMap}
@@ -1277,6 +1422,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             loaded={loaded}
             onOpenWishlist={openWishlist}
             onAddUpNext={addUpNext}
+            onOpenGenre={openGenreCase}
             trouble={
               troubleFromSync(sync)
                 ? { kind: troubleFromSync(sync)!, onRetry: refreshAll, busy: syncing }
@@ -1347,11 +1493,27 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             </PageWhileLoading>
           </ClientOnly>
         )}
+        {/* her twelve albums on one shelf (Hanna, 5 Dec 2026) */}
+        {view === 'albums' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <AlbumsPage
+                books={books}
+                start={search.album ?? null}
+                onShowBook={showBook}
+                darts={dartsGame ? { matches: dartsGame.matches, nick: nickOf(dartsState.darts), worm: opponentOf(dartsState.darts) } : null}
+                treasures={{ all: treasures, dogPoints: badgeExtras.dogPoints, shelf: arranged.shelf }}
+                swaps={badgeExtras.swaps}
+                concerts={treatExtras.concerts}
+              />
+            </PageWhileLoading>
+          </ClientOnly>
+        )}
         {/* the bandstand and her musicians on their own stage (Hanna, 2 Dec 2026) */}
         {view === 'orchestra' && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
-              <OrchestraPage books={books} onOpenNight={() => showView('night')} />
+              <OrchestraPage books={books} soundVolume={room.soundVolume} onOpenNight={() => showView('night')} sint={treatExtras.sint} concerts={treatExtras.concerts} onConcertsChange={concertsChange} audience={audience} />
             </PageWhileLoading>
           </ClientOnly>
         )}

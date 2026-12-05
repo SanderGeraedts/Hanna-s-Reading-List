@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { Book, SortKey } from '#/lib/library'
-import { SHELF, computeLayout, fitShelf, sagAt, topGap } from '#/lib/shelfLayout'
+import { SHELF, computeLayout, fitShelf, rowFloorY, sagAt, topGap } from '#/lib/shelfLayout'
 import { dropOrder } from '#/lib/shelfDrop'
 import type { Drop } from '#/lib/shelfDrop'
 import type { BookPose } from '#/lib/pose'
@@ -12,7 +12,7 @@ import type { BookDims } from '#/lib/shelfLayout'
 import { FOV, aimCamera, cameraZ, frameCase, newAim, parallaxTarget, topShareFor } from './cameraAim'
 import { rowMiddleY, rowsToFill, shelfScrollY } from '#/lib/tallCase'
 import { LibraryLadder, ladderGrab } from './LibraryLadder'
-import { ladderShows, trayOrder } from '#/lib/libraryLadder'
+import { LADDER, ladderShows, ladderTarget, trayOrder } from '#/lib/libraryLadder'
 import type { PointerInput } from './cameraAim'
 import {
   DEFAULT_INSPECT,
@@ -52,6 +52,8 @@ import { FLOOR_TILE_METRES, WALLPAPER_REPEAT_M, floorTexture, wallTexture, woodC
 import { ROOM_LIGHTS, isNight, keyLightPosition, roomLight, roomLightColours, seasonOf, shelfLightLevel } from '#/lib/roomExtras'
 import { ShelfLightStrips } from './ShelfLight'
 import { RoomExtras, lemonDecemberSpot, plantSpot } from './RoomExtras'
+import { AlbumWallShelf, albumShelfSpot } from './AlbumWallShelf'
+import { openAlbum } from './albums/openAlbum'
 import { DogInRoom, dogGrab, ocheSpot } from './dog/DogInRoom'
 import { HolidaySuitcase } from './HolidaySuitcase'
 import { GardenVase } from './garden/GardenVase'
@@ -61,7 +63,8 @@ import { DEFAULT_ROOM, drawnDecor } from '#/lib/room'
 import { ABOVE_CASE, CosyExtras } from './CosyExtras'
 import { currentBook, fireLit, framedFavourites, mugSpot, mugState, wreathShelfSpot } from '#/lib/cosyRoom'
 import { windowView } from '#/lib/weather'
-import { christmasDays, christmasRoom, litCandles, openDoors, roomDecorations, windowSnow } from '#/lib/christmas'
+import { lookSeason, windowSeason } from '#/lib/seasonLook'
+import { christmasDays, christmasRoom, christmasYear, litCandles, openDoors, roomDecorations, windowSnow } from '#/lib/christmas'
 import { localDay } from '#/lib/library'
 import type { LemonStage } from '#/lib/lemonTree'
 import { justReadBook, neighbourTips } from '#/lib/shelfLife'
@@ -69,10 +72,15 @@ import type { EarnedBookend } from '#/lib/shelfLife'
 import { Bookends, SlimCases } from './ShelfLife'
 import { ShelfTreasures } from './ShelfTreasures'
 import type { TreasurePlace } from '#/lib/shelfTreasures'
+import type { ShelfArrangeMode } from './ShelfTreasures'
 import { ChristmasRoom, cabinetInFireplaceSpot } from './ChristmasRoom'
-import { CelebrationRoom } from './CelebrationRoom'
+import { CelebrationRoom, shoeSpot } from './CelebrationRoom'
+import { ShelfPepernoten } from './ShelfPepernoten'
+import { sintPreviewRead } from './SintCorner'
+import { PEPERNOOT_FLOOR_CLEAR, pepernotenToday, rowsInView, sintRoomTouches } from '#/lib/sinterklaasShoe'
+import type { SintRecord } from '#/lib/sintStore'
 import { useCelebrationSettings } from './useCelebrations'
-import { roomTouches } from '#/lib/celebrations'
+import { isOn, roomTouches } from '#/lib/celebrations'
 import type { Weather } from '#/lib/weather'
 import { CABINET, DartsRoom, cabinetTop } from './darts/DartsRoom'
 import type { DartsNightRoom, RoomTrophy } from './darts/DartsRoom'
@@ -151,6 +159,12 @@ export interface BookshelfSceneProps {
   /** her shelf treasures that stand on the shelf (shelfTreasures: the 12 newest), each after its book */
   treasures?: readonly TreasurePlace[]
   /**
+   * Arrange treasures (Hanna, 5 Dec 2026): while it is on, a tap (or a press) on a treasure picks it
+   * up, and a tap on a book, or letting go over one, puts the picked one right after that book.
+   * Books don't open meanwhile and can't be dragged.
+   */
+  arrange?: ShelfArrangeMode | null
+  /**
    * Whether the fire is lit, each time that changes: 'night' or 'cold' (a cold day, a weaker glow).
    * The page lays the fire's still amber glow over the room with it (T-0144 Design).
    */
@@ -159,6 +173,11 @@ export interface BookshelfSceneProps {
   onFloor?: (state: FloorState) => void
   /** the scene puts a function here that eases the shelf's scroll down to the floor or back up to the books */
   floorControl?: RefObject<((to: 'floor' | 'books') => void) | null>
+  /**
+   * Her Sinterklaas weeks (Hanna, 5 December 2026): her record (shoe evenings, pepernoten) and what
+   * a tap on a pepernoot does (that day's pepernoot `i`). Left out: no pepernoten, no shoe evenings.
+   */
+  sint?: { rec: SintRecord | undefined; onCollect: (day: string, i: number) => void } | null
 }
 
 /** Where the upright phone's scroll is, for the 🐾 button: shown only when `portrait && scrolls`. */
@@ -173,6 +192,10 @@ export const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(1, z))
 
 /** whether she asked her device for less motion; the camera then jumps instead of gliding (T-0026) */
 /** The phone's page bar height in px (0 where there is none), kept up to date on resize. */
+/** On an upright phone the round 📖 button covers the screen's left this far (px), the round buttons its right. */
+const PHONE_LEFT_COVER_PX = 80
+const PHONE_RIGHT_COVER_PX = 80
+
 function useBottomBar(): number {
   const [px, setPx] = useState(0)
   useEffect(() => {
@@ -264,7 +287,7 @@ export function BookshelfScene(props: BookshelfSceneProps) {
   const lite = useLite()
   const room = props.room ?? DEFAULT_ROOM
   // the cosy room extras (D-0045): the clock only ticks while Day & night or the season is on
-  const clock = useRoomClock(room.dayNight || room.seasonal || room.plant || room.weatherWindow || room.mug || room.frames || room.fireplace)
+  const clock = useRoomClock(room.dayNight || room.seasonal || room.plant || room.weatherWindow || room.mug || room.frames || room.fireplace || !!props.sint)
   const night = room.dayNight && isNight(clock)
   return (
     <>
@@ -338,9 +361,11 @@ function Scene({
   onFireGlow,
   bookends: earnedEnds,
   treasures,
+  arrange = null,
   holdDrops = false,
   digital = true,
   viewKey = '',
+  sint = null,
 }: BookshelfSceneProps & { lite?: boolean; clock: Date }) {
   const [hovered, setHoveredState] = useState<string | null>(null)
   // a mouse drag on the empty wall is moving the shelf (T-0025); books don't lift under it meanwhile
@@ -438,7 +463,10 @@ function Scene({
   const lifeDay = localDay(clock)
   const justRead = useMemo(() => justReadBook(books, lifeDay)?.id, [books, lifeDay])
   const earnedKey = (earnedEnds ?? []).join()
-  const treasureKey = (treasures ?? []).map((t) => `${t.kind}:${t.bookIds.join('+')}`).join()
+  const treasureKey = (treasures ?? []).map((t) => `${t.key ?? t.kind}:${t.kind}:${t.bookIds.join('+')}`).join()
+  // Arrange treasures: read in the pointer handlers as it is now
+  const arrangeRef = useRef(arrange)
+  arrangeRef.current = arrange
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const life = useMemo(() => ({ justRead, earned: earnedEnds ?? [], treasures: treasures ?? [] }), [justRead, earnedKey, treasureKey])
   const layout = useMemo(() => computeLayout(ordered, fit, separators, decorKinds, life), [ordered, fit, separators, decorKinds, life])
@@ -492,10 +520,10 @@ function Scene({
   )
   // the stack's books, and the room the camera leaves above the crown while it shows (D-0106 §6)
   const stackDims = useMemo(() => nudges.stack.map((id) => layout.dims.get(id)).filter((d): d is BookDims => !!d), [nudges.stack, layout.dims])
-  // the rolling ladder (D-0134 §4): on a computer whose case is taller than the screen. Her
-  // Now-reading books then ride on its tray instead of lying on the crown, most recently read on top
-  // she can switch the ladder and its tray off together under 🎨 (Hanna, 2 December)
-  const ladderOn = room.ladder !== false && ladderShows(portrait, layout.rows, fit.minRows)
+  // the rolling ladder (D-0134 §4): whenever her switch is on, phone included (Hanna, 4 December).
+  // Her Now-reading books then ride on its tray instead of lying on the crown, most recently read on
+  // top; she can switch the ladder and its tray off together under 🎨 (Hanna, 2 December)
+  const ladderOn = ladderShows(room.ladder !== false)
   const trayIds = useMemo(() => (ladderOn ? trayOrder(books, nudges.stack) : []), [ladderOn, books, nudges.stack])
   // the same switch takes her reading pile away too: no stack on top of the case (Hanna, 2 December)
   const pileOff = room.ladder === false
@@ -524,13 +552,23 @@ function Scene({
   const xmas = room.seasonal && christmasRoom(clock)
   const candles = room.seasonal ? litCandles(xmasDay) : null
   const xmasDays = useMemo(() => (xmas ? christmasDays(books) : null), [xmas, books])
-  const doorsOpen = xmasDays ? openDoors(xmasDays, clock.getFullYear(), xmasDay) : 0
+  const doorsOpen = xmasDays ? openDoors(xmasDays, christmasYear(xmasDay), xmasDay) : 0
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const xmasDecor = useMemo(() => (xmasDays ? roomDecorations(xmasDays, xmasDay) : []), [xmasDays, xmasDay])
   const snow = windowSnow(view, xmas)
+  // the season outside the window (Hanna, 5 December 2026), from its first day; the Christmas snow comes on top
+  const windowLook = useMemo(() => windowSeason(lookSeason(xmasDay), view), [xmasDay, view])
   // the celebration days (Hanna, 29 November 2026): small touches from the date and her device-side settings
   const celebrationSettings = useCelebrationSettings()
-  const touches = useMemo(() => roomTouches(clock, celebrationSettings), [clock, celebrationSettings])
+  const sintOn = !!sint && isOn('sinterklaas', celebrationSettings)
+  // her Sinterklaas weeks (Hanna, 5 December 2026): the Pieten, and her shoe on a shoe evening and the morning after
+  const touches = useMemo(() => [...new Set([...roomTouches(clock, celebrationSettings), ...sintRoomTouches(clock, sint?.rec, sintOn)])], [clock, celebrationSettings, sint?.rec, sintOn])
+  // the pepernoten hiding between the books on a reading day in the Sinterklaas weeks
+  const sintDay = localDay(clock)
+  const readToday = useMemo(() => sintOn && (sintPreviewRead() || christmasDays(books).has(sintDay)), [sintOn, books, sintDay])
+  const pepernoten = useMemo(() => (sintOn ? pepernotenToday(sintDay, readToday, sint?.rec) : []), [sintOn, sintDay, readToday, sint?.rec])
+  // on 5 December her dog sits by the shoe (on a computer, where the shoe stands on the floor)
+  const sintEve = sintOn && sintDay.slice(5) === '12-05'
   const reading = useMemo(() => (room.mug ? currentBook(books, sleepIds)?.id : undefined), [room.mug, books, sleepIds])
   // every book on the shelf has a place for its ridges in one instanced mesh
   const ridges = useRef<THREE.InstancedMesh>(null)
@@ -561,6 +599,7 @@ function Scene({
   const scroll = useRef<ScrollState>({ y: null, min: 0, max: 0, worldPerPx: 0, x: 0, xMax: 0, viewW: 0 })
   // books put back and still flying home (BookMesh keeps it): with reduced motion the camera waits for them
   const flyingHome = useMemo(() => new Set<string>(), [])
+  const bottomInset = useBottomBar()
   const { base: cameraBase, placement } = useCameraRig(caseLayout.caseWidth, caseLayout.caseHeight, {
     parallax: !selectedId,
     portrait,
@@ -568,7 +607,7 @@ function Scene({
     dragging: !!drag,
     zoom,
     topInset,
-    bottomInset: useBottomBar(),
+    bottomInset,
     open: (selectedId && layout.dims.get(selectedId)) || null,
     inspectFrame,
     flyingHome,
@@ -578,6 +617,28 @@ function Scene({
     // on a computer the view also takes in her basket's corner and the floor in front of the case (Hanna, 30 Nov)
     lemonLeft: !!room.plant && xmas,
   })
+  // the shelves in her first view (the tall computer case's bottom ones, an upright phone's top
+  // ones), clear of the header and the page bar, and on a computer above the bottom one, which the
+  // floor's pieces stand in front of: the pepernoten hide only there (Hanna, 5 December)
+  const firstViewRows = (() => {
+    const sc = scroll.current
+    const viewH = sc.worldPerPx * size.height
+    const y = portrait ? sc.max : sc.min
+    return rowsInView(layout.rows, y - viewH / 2 + bottomInset * sc.worldPerPx, y + viewH / 2 - topInset * sc.worldPerPx, (r) => rowFloorY(r, layout.rows), portrait ? undefined : PEPERNOOT_FLOOR_CLEAR).join(',')
+  })()
+  const pepernootRows = useMemo(() => firstViewRows.split(',').map(Number), [firstViewRows])
+  // …and not where something covers them in that view: the rolling ladder on a computer (it starts
+  // at the case's left end), the round buttons along an upright phone's edges
+  const halfViewW = Math.round((scroll.current.worldPerPx * size.width * 500)) / 1000
+  const pxW = scroll.current.worldPerPx
+  const pepernootHidden = useMemo<Array<[number, number]>>(() => {
+    if (portrait) return [[-Infinity, -halfViewW + PHONE_LEFT_COVER_PX * pxW], [halfViewW - PHONE_RIGHT_COVER_PX * pxW, Infinity]]
+    if (!ladderOn) return []
+    const x = ladderTarget({ innerWidth: caseLayout.innerWidth, share: 0, panX: 0, zoomed: false, openX: null })
+    return [[x - LADDER.w / 2 - 0.04, x + LADDER.w / 2 + 0.04]]
+    // the stretches only change with the view's width
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [portrait, halfViewW, ladderOn, caseLayout.innerWidth])
   // the zoom as the input handlers see it, without re-adding them on every change
   const zoomRef = useRef(zoom)
   zoomRef.current = zoom
@@ -732,6 +793,12 @@ function Scene({
       // a tap while new books are still falling lands them all at once (BOOKS B)
       dropSkip.current = true
       if (selectedId || e.button !== 0) return
+      // arranging treasures: a book is only where the picked treasure goes (on letting go)
+      if (arrangeRef.current) {
+        e.stopPropagation()
+        pending.current = { id, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, t: performance.now(), touch: e.nativeEvent.pointerType !== 'mouse' }
+        return
+      }
       e.stopPropagation()
       ;(e.target as Element).setPointerCapture(e.pointerId)
       pending.current = {
@@ -748,7 +815,7 @@ function Scene({
   const onPointerMove = useCallback(
     (e: ThreeEvent<PointerEvent>, id: string) => {
       const p = pending.current
-      if (!p || p.id !== id) return
+      if (!p || p.id !== id || arrangeRef.current) return
       const drag = dragRef.current
       const moved = Math.hypot(e.nativeEvent.clientX - p.x, e.nativeEvent.clientY - p.y)
       if (!drag && moved < 6) return
@@ -773,6 +840,18 @@ function Scene({
   const onPointerUp = useCallback(
     (e: ThreeEvent<PointerEvent>, id: string) => {
       const p = pending.current
+      // arranging treasures: letting go over a book (a tap on it, or the end of a drag from a
+      // treasure) puts the picked treasure right after it; a swipe that scrolled does nothing
+      const a = arrangeRef.current
+      if (a) {
+        pending.current = null
+        const swiped = p !== null && Math.hypot(e.nativeEvent.clientX - p.x, e.nativeEvent.clientY - p.y) > 12
+        if (a.picked && !swiped) {
+          e.stopPropagation()
+          a.onDrop(id)
+        }
+        return
+      }
       if (!p || p.id !== id) return
       ;(e.target as Element).releasePointerCapture?.(e.pointerId)
       pending.current = null
@@ -991,6 +1070,8 @@ function Scene({
           plantAt={xmas ? lemonDecemberSpot(caseLayout.caseWidth, caseLayout.caseHeight, portrait) : plantSpot(caseLayout.caseWidth, { fireplace: !!room.fireplace, dartsCorner: !!darts?.room, dayRoom })}
         />
       )}
+      {/* her album shelf on the left wall (Hanna, 5 Dec 2026): a tap opens the 📚 Albums page; on a computer only */}
+      {!portrait && <AlbumWallShelf at={albumShelfSpot(caseLayout.caseWidth)} onOpen={() => openAlbum()} lite={lite} />}
       {(xmas || candles !== null) && (
         <ChristmasRoom
           caseWidth={caseLayout.caseWidth}
@@ -1045,6 +1126,7 @@ function Scene({
           corner={!portrait}
           snow={snow}
           stars={skyStars}
+          season={windowLook}
         />
       )}
       <Bookcase layout={caseLayout} wood={room.wood} />
@@ -1060,6 +1142,7 @@ function Scene({
         night={night}
         onOpenBook={onSelect}
         oche={darts?.room && !portrait ? ocheSpot(caseLayout.caseWidth / 2 + CABINET.x, -SHELF.depth / 2 - 0.02) : null}
+        shoe={sintEve && !portrait ? shoeSpot({ caseWidth: caseLayout.caseWidth, fireplace: room.fireplace, dartsDay: dayRoom || cabinetAtFire, cabinetTop: cabinetTopAt, christmas: xmas }) : null}
       />
       {/* holiday mode (30 November 2026): a suitcase by the case's right foot while a holiday is on */}
       <HolidaySuitcase caseWidth={caseLayout.caseWidth} front={SHELF.depth / 2} />
@@ -1091,8 +1174,9 @@ function Scene({
       </StillDecorations.Provider>
       <SeriesDividers items={layout.dividers} />
       {layout.bookends && <Bookends items={layout.bookends} />}
-      {layout.treasures && <ShelfTreasures items={layout.treasures} />}
-      {layout.companions && layout.companions.length > 0 && <SlimCases items={layout.companions} books={byId} onOpen={selectedId || drag ? null : onSelect} />}
+      {layout.treasures && <ShelfTreasures items={layout.treasures} arrange={arrange} />}
+      {pepernoten.length > 0 && sint && <ShelfPepernoten list={pepernoten} books={ordered} layout={layout} rows={pepernootRows} hidden={pepernootHidden} lite={lite} onCollect={(i) => sint.onCollect(sintDay, i)} />}
+      {layout.companions && layout.companions.length > 0 && <SlimCases items={layout.companions} books={byId} onOpen={selectedId || drag || arrange ? null : onSelect} />}
         <FairyLights width={caseLayout.innerWidth} top={caseLayout.caseHeight} night={night} />
       </StillDecorations.Provider>
 
@@ -1106,7 +1190,7 @@ function Scene({
           shared={sharedMaterials}
           hovered={hovered}
           onHover={setHovered}
-          onOpen={selectedId || drag ? null : onSelect}
+          onOpen={selectedId || drag || arrange ? null : onSelect}
         />
       )}
       {/* the rolling ladder on the tall computer case (D-0134 §4), her Now-reading books on its tray */}
@@ -1131,7 +1215,7 @@ function Scene({
                 shared={sharedMaterials}
                 hovered={hovered}
                 onHover={setHovered}
-                onOpen={selectedId || drag ? null : onSelect}
+                onOpen={selectedId || drag || arrange ? null : onSelect}
               />
             ) : undefined
           }

@@ -17,6 +17,12 @@ import type { Awards } from './awardsStore'
 import type { Holiday } from './holidayStore'
 import { cleanCheckout } from './darts/checkoutStore'
 import type { CheckoutRecord } from './darts/checkoutStore'
+import { cleanSint } from './sintStore'
+import type { SintRecord } from './sintStore'
+import { cleanConcerts } from './concerts'
+import type { Concert } from './concerts'
+import { cleanArrangement } from './arrangeStore'
+import type { Arrangement } from './arrangeStore'
 
 /**
  * The extras entry (D-0107): small settings that ride in her own challenges, so the server at
@@ -29,6 +35,10 @@ import type { CheckoutRecord } from './darts/checkoutStore'
  * and round-trip test.
  *
  * It also keeps her kept days (T-0143, D-0110): reading days of books she removed.
+ *
+ * And her real concerts (5 December 2026): one `concerts` key, at most 16 entries (concerts.ts).
+ * And her own arrangement of the shelf treasures (5 December 2026): one `arrange` key, at most 12
+ * placed and 24 moved back (arrangeStore.ts), usually a few hundred bytes.
  *
  * And her darts settings (T-0150, D-0117): one compact `darts` key, under 800 bytes.
  *
@@ -88,6 +98,12 @@ export interface Extras {
   awards?: Awards
   /** the checkout puzzle's record, synced across her devices (3 Dec 2026), under 1.2 kB */
   checkout?: CheckoutRecord
+  /** her Sinterklaas weeks: shoe evenings, pepernoten, the surprise book (5 Dec 2026), under 100 bytes */
+  sint?: SintRecord
+  /** her real concerts: date, time and name, to change or delete (5 Dec 2026), under 2 kB */
+  concerts?: Concert[]
+  /** her own arrangement of the shelf treasures (Arrange treasures, 5 Dec 2026), under 3 kB */
+  arrange?: Arrangement
 }
 
 /** at most 10 treats at a time (Hanna's cap, 29 November 2026; D-0120 §1, D-0125 §6): room for the dog and the practice tick */
@@ -122,6 +138,9 @@ export function extrasOf(list: readonly OwnChallenge[]): Extras {
     ...(e.goals !== undefined && { goals: e.goals }),
     ...(e.awards !== undefined && { awards: e.awards }),
     ...(e.checkout !== undefined && { checkout: e.checkout }),
+    ...(e.sint !== undefined && { sint: e.sint }),
+    ...(e.concerts !== undefined && { concerts: e.concerts }),
+    ...(e.arrange !== undefined && { arrange: e.arrange }),
   }
 }
 
@@ -129,7 +148,7 @@ export const extrasEmpty = (x: Extras) =>
   x.treatEvery === undefined && !x.treats?.length && !Object.keys(x.keptDays ?? {}).length && !Object.keys(x.darts ?? {}).length &&
   !Object.keys(x.dog ?? {}).length && !Object.keys(x.practice ?? {}).length && !Object.keys(x.repaired ?? {}).length &&
   !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length && !Object.keys(x.awards ?? {}).length &&
-  !Object.keys(x.checkout ?? {}).length
+  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange
 
 /** The entry that carries the extras, with its filler fields (D-0107 §1). */
 export function extrasEntry(x: Extras, year: number): OwnChallenge {
@@ -151,6 +170,9 @@ export function extrasEntry(x: Extras, year: number): OwnChallenge {
     ...(x.goals && Object.keys(x.goals).length && { goals: x.goals }),
     ...(x.awards && Object.keys(x.awards).length && { awards: x.awards }),
     ...(x.checkout && Object.keys(x.checkout).length && { checkout: x.checkout }),
+    ...(x.sint && { sint: x.sint }),
+    ...(x.concerts?.length && { concerts: x.concerts }),
+    ...(x.arrange && { arrange: x.arrange }),
   }
 }
 
@@ -214,7 +236,7 @@ export function cleanTreat(raw: unknown): Treat | null {
  */
 export function cleanExtras(raw: Record<string, unknown>, year: number): Extras {
   const out: Extras = {}
-  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout } = raw
+  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange } = raw
   if (
     isInt(treatEvery, TREAT_EVERY_MIN, TREAT_EVERY_MAX) &&
     typeof treatsFrom === 'number' &&
@@ -251,6 +273,15 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
   // the checkout puzzle's record (3 Dec 2026): under 1.2 kB, kept before the treats
   const checkoutClean = cleanCheckout(checkout)
   if (checkoutClean) out.checkout = checkoutClean
+  // her Sinterklaas weeks (5 Dec 2026): under 100 bytes, kept before the treats
+  const sintClean = cleanSint(sint)
+  if (sintClean) out.sint = sintClean
+  // her concerts (5 Dec 2026): under 2 kB, kept before the treats
+  const concertsClean = cleanConcerts(concerts)
+  if (concertsClean) out.concerts = concertsClean
+  // her own arrangement of the shelf treasures (5 Dec 2026): under 3 kB, kept before the treats
+  const arrangeClean = cleanArrangement(arrange)
+  if (arrangeClean) out.arrange = arrangeClean
   if (Array.isArray(treats)) {
     const seen = new Set<string>()
     const list: Treat[] = []

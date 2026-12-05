@@ -59,4 +59,23 @@ describe('sorting the pile', () => {
     localStorage.setItem('hannas-reading-list:pile-order', 'nonsense')
     expect(readPileOrder()).toBeNull()
   })
+
+  it('with storage blocked the pick still holds for the visit (bug hunt, 5 December 2026)', () => {
+    localStorage.clear()
+    const blocked = () => {
+      throw new Error('blocked')
+    }
+    vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked, removeItem: blocked })
+    try {
+      writePileOrder('longest')
+      expect(readPileOrder()).toBe('longest')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    // storage back: what is saved there counts again
+    writePileOrder('series')
+    expect(readPileOrder()).toBe('series')
+    writePileOrder(null)
+    expect(readPileOrder()).toBeNull()
+  })
 })

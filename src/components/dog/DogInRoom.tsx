@@ -154,7 +154,10 @@ export function DogInRoom({
   night,
   onOpenBook,
   oche = null,
+  shoe = null,
 }: {
+  /** on 5 December, where the Sinterklaas shoe stands on the floor (x, y, z): she sits beside it */
+  shoe?: readonly [number, number, number] | null
   /** where she sits by the oche on a darts day (x, z on the floor), when the darts corner shows */
   oche?: readonly [number, number] | null
   books: Book[]
@@ -191,7 +194,14 @@ export function DogInRoom({
   const ocheX = oche?.[0]
   const ocheZ = oche?.[1]
   const byOche = !!dog?.dartsDay && ocheX !== undefined && ocheZ !== undefined
-  const rest = useMemo(() => (byOche ? new THREE.Vector3(ocheX, 0, ocheZ) : home), [byOche, ocheX, ocheZ, home])
+  // on 5 December she sits by the shoe instead (Hanna, 5 December 2026), on a computer; the oche wins on a darts day
+  const shoeX = shoe?.[0]
+  const shoeZ = shoe?.[2]
+  const byShoe = !byOche && shoeX !== undefined && shoeZ !== undefined
+  const rest = useMemo(
+    () => (byOche ? new THREE.Vector3(ocheX, 0, ocheZ) : byShoe ? new THREE.Vector3(shoeX! + SHOE_DOG[0], 0, shoeZ! + SHOE_DOG[1]) : home),
+    [byOche, ocheX, ocheZ, byShoe, shoeX, shoeZ, home],
+  )
   const out = useMemo(() => rest.clone().add(new THREE.Vector3(0.06, 0, 0.26)), [rest])
 
   const rig = useMemo(() => buildDog(quality), [quality])
@@ -707,6 +717,8 @@ export function DogInRoom({
  * its bowl and toys stand in front of the case's left foot (DESK_PROPS). dogPlacement.test.ts checks it against the lamp, the music corner, the case
  * and the wall.
  */
+/** Where she sits on 5 December from the Sinterklaas shoe (x, z): left of it and a little in front, so the shoe shows beside her (Hanna, 5 December 2026). */
+export const SHOE_DOG: readonly [number, number] = [-0.2, 0.16]
 export const basketHome = (side: number, front: number): [number, number, number] => [-side - 0.38, 0, front + 0.06]
 /** the basket's turn towards the room, and its oval's half sizes (buildBasket) */
 export const BASKET_TURN = 0.35

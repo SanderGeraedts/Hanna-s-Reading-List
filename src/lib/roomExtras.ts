@@ -1,5 +1,7 @@
 import type { Book } from './library'
 import { allFinishes } from './stats'
+import { localDay } from './library'
+import { lookSeason } from './seasonLook'
 
 /**
  * The cosy room extras that need to know something (D-0045): what time it is,
@@ -138,12 +140,11 @@ export type Season = 'pumpkins' | 'tree' | 'flowers' | 'sunflowers'
 /**
  * The season's decorations, in four bands so there is always something to see
  * (D-0045 §5): her pumpkins, tree and flowers keep the months she asked for
- * them in, and summer and deep winter get one each.
+ * them in, and summer and deep winter get one each. They switch on the first day of the season
+ * (Hanna, 5 December 2026) by the garden's seasons (`lookSeason`), the one source of truth.
  */
+const ROOM_SEASON = { autumn: 'pumpkins', winter: 'tree', spring: 'flowers', summer: 'sunflowers' } as const
+
 export function seasonOf(now: Date = new Date()): Season {
-  const month = now.getMonth() + 1
-  if (month >= 9 && month <= 11) return 'pumpkins'
-  if (month === 12 || month <= 2) return 'tree'
-  if (month >= 3 && month <= 5) return 'flowers'
-  return 'sunflowers'
+  return ROOM_SEASON[lookSeason(localDay(now))]
 }
