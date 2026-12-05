@@ -44,7 +44,8 @@ import { QuickUpdate } from '#/components/QuickUpdate'
 import { SparkleLayer, puffDust, sparkle } from '#/components/Sparkles'
 import { blowDustPatch, dustLevel, openedPatch } from '#/lib/dust'
 import { addToUpNext, canUpNext, isUpNext, nextInSeries } from '#/lib/upNext'
-import { addTokens, isSomeday, leaveUpNextPatch, sleepMoveUpPatch, sleepShelfIds, toPilePatch, toSomedayPatch } from '#/lib/someday'
+import { addTokens, isSomeday, leaveUpNextPatch, sleepMoveUpPatch, sleepShelfIds, somedayBooks, toPilePatch, toSomedayPatch } from '#/lib/someday'
+import { SomedayToSleep } from '#/components/Someday'
 import { againFromBookOne, startSleepPatch } from '#/lib/sleepNights'
 import type { AddResult } from '#/lib/upNext'
 import { UpNextSwap, saveOrder } from '#/components/UpNext'
@@ -993,6 +994,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const pickNext = () => setWishing(true)
   // the pile tournament (Hanna, 29 November): its winner goes to the top of Up next
   const [touring, setTouring] = useState(false)
+  // several Someday books to the Sleep bookcase at once (Hanna, 5 December 2026)
+  const [sleepPicking, setSleepPicking] = useState(false)
   const arrangeOptions = MENU_SORT_KEYS.filter((k) => k !== 'darts' || !!dartsGame).map((k) => (
     <option key={k} value={k}>
       {SORT_LABELS[k]}
@@ -1087,6 +1090,16 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                     >
                       <span aria-hidden>🔎</span> Missing details
                     </button>
+                    {shelfView.bookcase === 'someday' && (
+                      <button
+                        onClick={() => {
+                          close()
+                          setSleepPicking(true)
+                        }}
+                      >
+                        <span aria-hidden>🌙</span> Move to Sleep…
+                      </button>
+                    )}
                   </div>
                 ))}
               </ViewMenu>
@@ -1141,6 +1154,11 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               <button className="btn header-pill desktop-only" onClick={() => setMissingOpen(true)}>
                 <span aria-hidden>🔎</span> Missing details
               </button>
+              {shelfView.bookcase === 'someday' && (
+                <button className="btn header-pill desktop-only" onClick={() => setSleepPicking(true)} title="Pick Someday books to move to the Sleep bookcase">
+                  <span aria-hidden>🌙</span> Move to Sleep…
+                </button>
+              )}
               {!narrow && books.length > 0 && shelfBar}
             </>
           )}
@@ -1559,6 +1577,15 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           onClose={() => setWishing(false)}
         />
       )}
+      {sleepPicking && (
+        <SomedayToSleep
+          books={somedayBooks(books)}
+          onMove={(ids) => {
+            for (const id of ids) updateBook(id, { sleepRead: true })
+          }}
+          onClose={() => setSleepPicking(false)}
+        />
+      )}
       {touring && (
         <PileTournament
           choices={wishChoices}
@@ -1634,6 +1661,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 on: isSomeday(selected),
                 tokens: addTokens(books),
                 onMove: () => updateBook(selected.id, isSomeday(selected) ? toPilePatch() : toSomedayPatch()),
+                onSleep: () => updateBook(selected.id, { sleepRead: true }),
               },
             })}
           onFace={showFace}

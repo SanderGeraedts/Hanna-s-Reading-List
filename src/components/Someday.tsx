@@ -182,9 +182,15 @@ export function PileBalance({ books, today = localDay() }: { books: Book[]; toda
 }
 
 /** "Move to my pile" / "Move to Someday" in the book panel (D-0133). */
-export function SomedayMove({ book, onSomeday, tokens, onMove }: { book: Book; onSomeday: boolean; tokens: number; onMove: () => void }) {
+export function SomedayMove({ book, onSomeday, tokens, onMove, onSleep }: { book: Book; onSomeday: boolean; tokens: number; onMove: () => void; onSleep?: () => void }) {
   return (
     <div className="someday-move">
+      {/* a Someday book straight to the Sleep bookcase (Hanna, 5 December 2026) */}
+      {onSomeday && onSleep && (
+        <button type="button" className="btn small" onClick={onSleep} aria-label={`Move ${book.title} to Sleep`} style={{ marginRight: '0.4rem' }}>
+          🌙 Move to Sleep
+        </button>
+      )}
       <button type="button" className="btn small" onClick={onMove} aria-label={onSomeday ? `Move ${book.title} to my pile` : `Move ${book.title} to Someday`}>
         {onSomeday ? '📚 Move to my pile' : '🌙 Move to Someday'}
       </button>
@@ -228,5 +234,73 @@ function BalanceScale({ balance }: { balance: Balance }) {
       {pan(ends[0].x, ends[0].y, balance.added, '#f4a6c0', 'added')}
       {pan(ends[1].x, ends[1].y, balance.read, '#9fd8b8', 'read')}
     </svg>
+  )
+}
+
+/**
+ * Several Someday books to the 🌙 Sleep bookcase at once (Hanna, 5 December 2026): a list of her
+ * Someday books with tick boxes, then one button moves the ticked ones. A sleep read waits on the
+ * Sleep bookcase only (shelfFilter.inBookcase) and costs no token, so nothing else changes.
+ */
+export function SomedayToSleep({ books, onMove, onClose }: { books: readonly Book[]; onMove: (ids: string[]) => void; onClose: () => void }) {
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
+  const toggle = (id: string) =>
+    setPicked((p) => {
+      const next = new Set(p)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const n = picked.size
+  return (
+    <div className="quick-backdrop" onClick={onClose}>
+      <section className="quick-sheet tournament-sheet" role="dialog" aria-modal="true" aria-label="Move to Sleep" onClick={(e) => e.stopPropagation()}>
+        <div className="quick-head">
+          <h2>
+            <span aria-hidden>🌙</span> Move to Sleep
+          </h2>
+          <button className="btn icon small" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+        </div>
+        {books.length === 0 ? (
+          <p className="muted small-text">There are no books on Someday right now.</p>
+        ) : (
+          <>
+            <p className="muted small-text">Tick the books you want to listen to as sleep reads. They move to the Sleep bookcase; sleep reads use no tokens.</p>
+            <ul className="sleep-move-list" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '0.35rem', maxHeight: '55vh', overflowY: 'auto' }}>
+              {books.map((b) => (
+                <li key={b.id}>
+                  <label className="check" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                    <input type="checkbox" checked={picked.has(b.id)} onChange={() => toggle(b.id)} />
+                    <Cover book={b} small />
+                    <span>
+                      {b.title}
+                      {b.authors?.[0] && <span className="muted small-text"> · {b.authors[0]}</span>}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <div className="garden-tools" style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem' }}>
+              <button
+                type="button"
+                className="btn small primary"
+                disabled={n === 0}
+                onClick={() => {
+                  onMove([...picked])
+                  onClose()
+                }}
+              >
+                {n === 0 ? 'Move to Sleep' : `Move ${n} to Sleep`}
+              </button>
+              <button type="button" className="btn small" onClick={onClose}>
+                Cancel
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+    </div>
   )
 }
