@@ -47,7 +47,6 @@ import { PILE_ORDERS, sortPile } from '#/lib/pileOrder'
 import { START_VIEW, applyView } from '#/lib/shelfFilter'
 import { usePileOrder } from './usePileOrder'
 import { PileBalance } from './Someday'
-import { CottagePlot } from './CottagePlot'
 import type { Pet } from '#/lib/creatures/creature'
 import {
   audioLead,
@@ -669,7 +668,7 @@ function PileOrderRow({ books, onShowBook }: { books: Book[]; onShowBook?: (id: 
   )
 }
 
-export function PileCard({ books, onShowBook, pets }: { books: Book[]; onShowBook?: (id: string) => void; pets?: readonly Pet[] }) {
+export function PileCard({ books, onShowBook }: { books: Book[]; onShowBook?: (id: string) => void; pets?: readonly Pet[] }) {
   const pile = wantPile(books)
   const someday = useMemo(() => somedayBooks(books).length, [books])
   const heights = useMemo(() => pileHeights(books), [books])
@@ -726,7 +725,7 @@ export function PileCard({ books, onShowBook, pets }: { books: Book[]; onShowBoo
         </div>
       )}
       <PileOrderRow books={books} onShowBook={onShowBook} />
-      <PileMotivation books={books} pets={pets} onShowBook={onShowBook} />
+      <PileMotivation books={books} />
     </section>
   )
 }
@@ -856,15 +855,14 @@ function PilePaceLine({ books, shown }: { books: Book[]; shown: PileChoice }) {
  * pile against what she read from it, with her add tokens, and the line only shows the months
  * since then, once there are two of them.
  */
-function PileMotivation({ books, pets, onShowBook }: { books: Book[]; pets?: readonly Pet[]; onShowBook?: (id: string) => void }) {
+function PileMotivation({ books }: { books: Book[] }) {
   const today = localDay()
   const months = useMemo(() => pileMonths(books, today), [books, today])
   const since = months.filter((m) => `${m.year}-${String(m.month).padStart(2, '0')}` >= SOMEDAY_FROM.slice(0, 7))
   return (
     <div className="pile-motivation">
-      {/* the cottage builder (Hanna, 4 December; it replaced the pile monster) next to the running balance scale */}
+      {/* the running balance scale; the cottage builder has its own Village block below (Hanna, 5 Dec 2026) */}
       <div className="cottage-row">
-        <CottagePlot books={books} pets={pets} today={today} onShowBook={onShowBook} />
         <PileBalance books={books} today={today} />
       </div>
       {since.length >= 2 && <PileLine months={since} />}

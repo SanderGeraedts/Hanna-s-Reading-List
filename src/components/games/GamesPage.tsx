@@ -1,0 +1,114 @@
+import { useMemo } from 'react'
+import type { Book } from '#/lib/library'
+import { GAMES, gamesWaiting, waitingText, waitsIn } from '#/lib/games'
+import type { GameId, GamesState } from '#/lib/games'
+import { TidyPage } from '../tidy/TidyPage'
+import { GardenGame } from './GardenGame'
+import { KitchenGame } from './KitchenGame'
+import { PackingGame } from './PackingGame'
+
+interface Props {
+  books: readonly Book[]
+  /** her reading days (readingDays, with the kept days) */
+  days: ReadonlySet<string>
+  games: GamesState
+  /** a change to her games' saved state, made on it as it is now (saved with her shelf) */
+  onGamesChange: (change: (now: GamesState) => GamesState) => void
+  today: string
+  /** the game in the address (?game=), or null for the playroom */
+  game: GameId | null
+  /** Tidy up's room (?room=) */
+  room: string | null
+  onOpen: (game: GameId | null, room?: string | null) => void
+  /** 0 when her sounds are off */
+  volume?: number
+  onShowBook?: (id: string) => void
+}
+
+/**
+ * The 🎲 Games page (Hanna, 5 December 2026): the playroom with a card per game and a dot where
+ * something waits, and the game she opened.
+ */
+export function GamesPage({ books, days, games, onGamesChange, today, game, room, onOpen, volume = 0, onShowBook }: Props) {
+  const waiting = useMemo(() => gamesWaiting(books, days, games, today), [books, days, games, today])
+  const info = GAMES.find((g) => g.id === game)
+
+  if (game === 'tidy') {
+    return (
+      <TidyPage
+        books={books}
+        tidy={games.tidy}
+        onTidyChange={(f) => onGamesChange((now) => withKey(now, 'tidy', f(now.tidy)))}
+        room={room}
+        onRoom={(id) => onOpen('tidy', id)}
+        volume={volume}
+        onAllGames={() => onOpen(null)}
+      />
+    )
+  }
+
+  if (info) {
+    return (
+      <div className="dashboard">
+        <div className="games-page">
+          <header className="challenges-head games-head">
+            <button type="button" className="btn small" onClick={() => onOpen(null)}>
+              ← All games
+            </button>
+            <h1>
+              <span aria-hidden>{info.icon}</span> {info.name}
+            </h1>
+          </header>
+          {game === 'garden' && <GardenGame books={books} days={days} garden={games.garden} onChange={(f) => onGamesChange((now) => withKey(now, 'garden', f(now.garden)))} volume={volume} />}
+          {game === 'pack' && <PackingGame books={books} pack={games.pack} today={today} onChange={(f) => onGamesChange((now) => withKey(now, 'pack', f(now.pack)))} volume={volume} onShowBook={onShowBook} />}
+          {game === 'kitchen' && <KitchenGame books={books} bakes={games.bakes} onChange={(f) => onGamesChange((now) => withKey(now, 'bakes', f(now.bakes)))} volume={volume} onShowBook={onShowBook} />}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="dashboard">
+      <div className="games-page">
+        <header className="challenges-head">
+          <h1>🎲 Games</h1>
+        </header>
+        <ul className="games-cards">
+          {GAMES.map((g) => {
+            const dot = waitsIn(waiting, g.id)
+            const text = waitingText(waiting, g.id)
+            return (
+              <li key={g.id}>
+                <button type="button" className="games-card" onClick={() => onOpen(g.id)}>
+                  <span className="games-card-icon" aria-hidden>
+                    {g.icon}
+                  </span>
+                  <span className="games-card-text">
+                    <strong>
+                      {g.name}
+                      {dot && (
+                        <span className="games-dot" role="img" aria-label="something waits">
+                          {' '}
+                        </span>
+                      )}
+                    </strong>
+                    <span className="small-text muted">{g.blurb}</span>
+                    {text && <span className="small-text games-waits">{text}</span>}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+function withKey<K extends keyof GamesState>(now: GamesState, key: K, value: GamesState[K] | undefined): GamesState {
+  const next = { ...now }
+  if (value === undefined) delete next[key]
+  else next[key] = value
+  return next
+}
+

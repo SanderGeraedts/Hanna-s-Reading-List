@@ -44,6 +44,11 @@ import { mergeSint, sintToSaveBack } from '#/lib/sintStore'
 import { concertsToSaveBack, mergeConcerts } from '#/lib/concerts'
 import { arrangementToSaveBack, mergeArrangement } from '#/lib/arrangeStore'
 import { mergeRepaired, repairedToSaveBack } from '#/lib/repair'
+import { mergeTidy, tidyToSaveBack } from '#/lib/tidy'
+import { gardenToSaveBack, mergeGarden } from '#/lib/walledGarden'
+import { mergePack, packToSaveBack } from '#/lib/packing'
+import { bakesToSaveBack, mergeBakes } from '#/lib/kitchen'
+import { mergeGamesExtras } from '#/lib/games'
 import type { PendingPractice } from '#/lib/practice'
 import { loadChallenges, saveChallenges } from '#/server/shelf'
 
@@ -105,6 +110,8 @@ export function useOwnChallenges(accountId: string | null) {
   /** her challenge is kept here but hasn't reached the server at Sander's home (D-0088) */
   const [notSent, setNotSent] = useState(false)
   const [me] = useState(() => ({}))
+  /** the server's list has been read this visit (or there is no account): safe for a save nobody tapped */
+  const [heard, setHeard] = useState(false)
   useEffect(() => {
     const onChange = (e: Event) => {
       const d = (e as CustomEvent<{ key: string; from: object }>).detail
@@ -119,6 +126,7 @@ export function useOwnChallenges(accountId: string | null) {
   useEffect(() => {
     setList(readLocal(key))
     setDevice(readDevice(key))
+    setHeard(!accountId)
     if (!accountId) return
     let live = true
     loadChallenges()
@@ -149,11 +157,17 @@ export function useOwnChallenges(accountId: string | null) {
           const concertsBack = concertsToSaveBack(fromServer.concerts, mergeConcerts(extrasOf(local).concerts, device.concerts))
           // her arrangement of the shelf treasures (5 Dec 2026): the newest change wins, as a whole
           const arrangeBack = arrangementToSaveBack(fromServer.arrange, mergeArrangement(extrasOf(local).arrange, device.arrange))
+          // her tidy-up rooms (5 Dec 2026): opened or tidied on either device count, so one done here goes back up
+          const tidyBack = tidyToSaveBack(fromServer.tidy, mergeTidy(extrasOf(local).tidy, device.tidy))
+          // her games (5 Dec 2026): the newest garden, and packed months and bakes from either device, go back up
+          const gardenBack = gardenToSaveBack(fromServer.garden, mergeGarden(extrasOf(local).garden, device.garden))
+          const packBack = packToSaveBack(fromServer.pack, mergePack(extrasOf(local).pack, device.pack))
+          const bakesBack = bakesToSaveBack(fromServer.bakes, mergeBakes(extrasOf(local).bakes, device.bakes))
           writeLocal(key, remote)
           setList(remote)
           if (!tick) writePending(key, null)
-          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack) {
-            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }) }
+          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack || tidyBack || gardenBack || packBack || bakesBack) {
+            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }), ...(tidyBack && { tidy: tidyBack }), ...(gardenBack && { garden: gardenBack }), ...(packBack && { pack: packBack }), ...(bakesBack && { bakes: bakesBack }) }
             if (tick) {
               if (tick.practice) x.practice = tick.practice
               else delete x.practice
@@ -166,6 +180,7 @@ export function useOwnChallenges(accountId: string | null) {
             .then((ok) => ok && markSynced(key))
             .catch(() => {})
         }
+        setHeard(true)
       })
       // offline, or the server doesn't keep challenges yet
       .catch(() => {})
@@ -246,6 +261,16 @@ export function useOwnChallenges(accountId: string | null) {
     const arrange = mergeArrangement(before.arrange, next.arrange)
     if (arrange) x.arrange = arrange
     else delete x.arrange
+    // her tidy-up rooms only grow (5 Dec 2026), also against another view's save
+    const tidy = mergeTidy(before.tidy, next.tidy)
+    if (tidy) x.tidy = tidy
+    else delete x.tidy
+    // her games (5 Dec 2026): the newest garden, packed months and bakes only grow
+    const games = mergeGamesExtras(before, next)
+    delete x.garden
+    delete x.pack
+    delete x.bakes
+    Object.assign(x, games)
     keepDevice(x)
     if (withoutExtras(base).length < MAX_CHALLENGES) store(listToSave(base, x, year(), MAX_CHALLENGES))
   }
@@ -281,7 +306,7 @@ export function useOwnChallenges(accountId: string | null) {
   const challenges = useMemo(() => withoutExtras(list), [list])
   const extras = useMemo(() => extrasFrom(list, device, MAX_CHALLENGES), [list, device])
   const deviceOnly = extrasOnDeviceOnly(list, device, MAX_CHALLENGES)
-  return [challenges, save, notSent, extras, saveExtras, deviceOnly, keepDays, updateExtras] as const
+  return [challenges, save, notSent, extras, saveExtras, deviceOnly, keepDays, updateExtras, heard] as const
 }
 
 /** This device's practice change that may not have reached the server yet (T-0156). */

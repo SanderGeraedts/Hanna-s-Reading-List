@@ -362,7 +362,7 @@ describe('a calmer dashboard (T-0141, D-0109)', () => {
       ['readingtoday', 'upnext', 'podcasts', 'treehouse', 'yourweek', 'challenge', 'onthisday'],
       // the Advent calendar (T-0146) joins a saved layout after Waiting for you
       // …and the celebration days card too, and the pile block (back on 2 December 2026)
-      ['waiting', 'monthgoal', 'pile', 'celebration', 'advent', 'fact'],
+      ['waiting', 'monthgoal', 'pile', 'village', 'celebration', 'advent', 'fact'],
     ])
     expect(loaded.hidden).toEqual(['lent'])
     expect(loaded.favourites).toEqual(['fact', 'challenge'])

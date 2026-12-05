@@ -1,6 +1,22 @@
 import type { Book } from './library'
 import { localDay } from './library'
 import { pileBooks, pileFinishDays } from './someday'
+import { BUILDINGS, SHARED_PIECES, SURPRISE_FROM, surpriseBuilding, surpriseRoll } from './surprise'
+import type { BuildingKind, Piece } from './surprise'
+
+/**
+ * Dev server only: `?village=all` makes every plot after the first a surprise building, so Hanna can
+ * see them with the demo shelf (`?demo=1`). `?village=off` turns it off. Never in a production build.
+ */
+export const VILLAGE_PREVIEW_KEY = 'hrl-dev-village'
+function villagePreviewAll(): boolean {
+  if (!import.meta.env.DEV || import.meta.env.MODE === 'test') return false
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(VILLAGE_PREVIEW_KEY) === 'all'
+  } catch {
+    return false
+  }
+}
 
 /**
  * The cottage builder (Hanna, 4 December 2026), in place of the pile monster: every book she
@@ -57,6 +73,12 @@ export interface Cottage {
   /** the day its last piece went up */
   finishedOn?: string
   palette: CottagePalette
+  /** the day the plot began: its first book's day, or the day the plot before it was finished */
+  start?: string
+  /** a surprise building (5 Dec 2026) instead of a cottage: which, and which round of that kind (0 first) */
+  surprise?: { kind: BuildingKind; round: number }
+  /** for a cottage: how many cottages (not surprise buildings) came before it, for whose turn it is to move in */
+  home?: number
 }
 
 export interface Village {
@@ -75,29 +97,61 @@ export function buildSteps(books: readonly Book[], today = localDay()): BuildSte
   )
 }
 
-/** Splits build steps into cottages of PIECES_PER_COTTAGE: the finished ones and the one on the plot. */
-export function villageFrom(steps: readonly BuildStep[]): Village {
-  const done: Cottage[] = []
+/**
+ * Splits build steps into cottages of PIECES_PER_COTTAGE: the finished ones and the one on the plot.
+ * A plot that began on or after SURPRISE_FROM may be a surprise building (surprise.ts): fixed by its
+ * number, so nothing is saved, and a plot begun earlier always stays a cottage. An empty first plot
+ * begins `today`.
+ */
+export function villageFrom(steps: readonly BuildStep[], today = localDay()): Village {
+  const plots: BuildStep[][] = []
   let i = 0
-  for (; i + PIECES_PER_COTTAGE <= steps.length; i += PIECES_PER_COTTAGE) {
-    const part = steps.slice(i, i + PIECES_PER_COTTAGE)
-    const index = done.length
-    done.push({ index, steps: part, pieces: part.length, done: true, finishedOn: part.at(-1)!.day, palette: cottagePalette(index) })
-  }
-  const rest = steps.slice(i)
-  const index = done.length
-  return { done, current: { index, steps: rest, pieces: rest.length, done: false, palette: cottagePalette(index) }, total: steps.length }
+  for (; i + PIECES_PER_COTTAGE <= steps.length; i += PIECES_PER_COTTAGE) plots.push(steps.slice(i, i + PIECES_PER_COTTAGE))
+  plots.push(steps.slice(i))
+  let surprises = 0
+  let homes = 0
+  let prevEnd: string | undefined
+  const all = plots.map((part, index): Cottage => {
+    const done = part.length === PIECES_PER_COTTAGE
+    const start = index === 0 ? (part[0]?.day ?? today) : prevEnd
+    const devAll = villagePreviewAll()
+    const surprise = (devAll ? index > 0 : start !== undefined && start >= SURPRISE_FROM && surpriseRoll(index)) ? surpriseBuilding(surprises++) : undefined
+    const c: Cottage = {
+      index,
+      steps: part,
+      pieces: part.length,
+      done,
+      ...(done && { finishedOn: part.at(-1)!.day }),
+      palette: cottagePalette(index),
+      ...(start !== undefined && { start }),
+      ...(surprise ? { surprise } : { home: homes++ }),
+    }
+    prevEnd = c.finishedOn
+    return c
+  })
+  const current = all.pop()!
+  return { done: all, current, total: steps.length }
 }
 
 /** Her village right now, worked out from her books. */
 export function village(books: readonly Book[], today = localDay()): Village {
-  return villageFrom(buildSteps(books, today))
+  return villageFrom(buildSteps(books, today), today)
+}
+
+/** The pieces of this plot in build order: a cottage's, or a surprise building's (the shared 10, then its own). */
+export function piecesOf(c: Partial<Pick<Cottage, 'surprise'>>): readonly Piece[] {
+  if (!c.surprise) return PIECES
+  return [...PIECES.slice(0, SHARED_PIECES), ...BUILDINGS[c.surprise.kind].pieces]
 }
 
 /** The next piece to go up on the current plot (undefined never happens: a full cottage moves to the village). */
-export function nextPiece(current: Pick<Cottage, 'pieces'>) {
-  return PIECES[Math.min(current.pieces, PIECES_PER_COTTAGE - 1)]
+export function nextPiece(current: Pick<Cottage, 'pieces'> & Partial<Pick<Cottage, 'surprise'>>): Piece {
+  return piecesOf(current)[Math.min(current.pieces, PIECES_PER_COTTAGE - 1)]
 }
+
+/** The "Coming soon" sign stands on a surprise plot from its 10th piece until the building is done. */
+export const showsComingSoon = (c: Pick<Cottage, 'pieces' | 'done'> & Partial<Pick<Cottage, 'surprise'>>) =>
+  !!c.surprise && !c.done && c.pieces >= SHARED_PIECES
 
 /** "Piece 7 of 20" style progress for the plot, and a gentle next step. */
 export function plotLine(current: Pick<Cottage, 'pieces' | 'index'>): string {

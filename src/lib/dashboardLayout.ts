@@ -56,6 +56,8 @@ export const BLOCKS = {
   podcasts: 'Podcasts',
   // her podcast treehouse: a piece per episode heard (Hanna, 5 December 2026)
   treehouse: 'Treehouse',
+  // her village: the building plot, surprise buildings and the villagers' suggestion, right below the pile (Hanna, 5 December 2026)
+  village: 'Village',
 } as const
 
 export type BlockId = keyof typeof BLOCKS
@@ -127,7 +129,7 @@ export const DEFAULT_LAYOUT: DashboardLayout = {
     // Your week straight after Reading today, so on a phone it comes under Waiting for you (T-0137)
     today: [
       ['readingtoday', 'upnext', 'podcasts', 'treehouse', 'yourweek', 'challenge', 'onthisday'],
-      ['waiting', 'monthgoal', 'pile', 'celebration', 'advent', 'fact', 'lent'],
+      ['waiting', 'monthgoal', 'pile', 'village', 'celebration', 'advent', 'fact', 'lent'],
     ],
     challenges: [[], []],
     stats: [[], []],

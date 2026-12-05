@@ -1,10 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { readingDays } from '#/lib/keptDays'
 import type { Pet } from '#/lib/creatures/creature'
 import {
-  PIECES,
+  PIECES_PER_COTTAGE,
   builderMood,
   cottagePop,
   daysSinceReading,
@@ -13,12 +14,16 @@ import {
   nextPiece,
   plotLine,
   readCottageSeen,
+  showsComingSoon,
   village,
   writeCottageSeen,
 } from '#/lib/cottage'
 import type { CottagePop } from '#/lib/cottage'
+import { BUILDINGS, comingSoon, openedLine, villagerOf } from '#/lib/surprise'
+import { isNight } from '#/lib/garden/seasons'
 import { useStreakDays } from './StreakContext'
 import { CottageArt, MiniCottage } from './CottageArt'
+import { MiniBuilding } from './BuildingArt'
 import { cottageResident } from './VillageAlbum'
 import { openAlbum } from './albums/openAlbum'
 
@@ -33,28 +38,39 @@ const reducedMotion = () => {
   }
 }
 
-/** Village cottages shown in the little row under the plot; more show as "+N". */
-const ROW_MAX = 8
+/** The evening (windows light up) and the night (the lighthouse glows), by the clock here. */
+export function timeOfDay(hour = new Date().getHours()) {
+  return { evening: hour >= 17 || hour < 7, night: isNight(hour) }
+}
 
 /**
- * The cottage builder in the pile block (Hanna, 4 December 2026), in place of the pile monster:
- * a calm drawn building plot where every book finished from her pile adds the next piece, the
- * stack of materials beside it (one per pile book), a little builder who naps on days without
- * reading, and her village of finished cottages. A tap opens the village album on the 📚 Albums
- * page (Hanna, 5 Dec 2026). Worked out from
- * her books; only a device "seen" mark is kept, so a new piece pops in once (never with reduced
- * motion).
+ * The cottage builder (Hanna, 4 December 2026; in its own Village block since 5 December): a calm
+ * drawn building plot where every book finished from her pile adds the next piece, the stack of
+ * materials beside it (one per pile book), a little builder who naps on days without reading, and
+ * her village of finished buildings in a row that scrolls sideways, newest first. About one plot in
+ * five turns out to be a surprise building (surprise.ts). A tap on the plot or the album button
+ * opens the village album on the 📚 Albums page. Worked out from her books; only a device "seen"
+ * mark is kept, so a new piece pops in once (never with reduced motion).
  */
 export function CottagePlot({
   books,
   pets = [],
   today = localDay(),
+  aboveRow,
+  highlight,
+  keepsakes,
 }: {
   books: Book[]
   pets?: readonly Pet[]
   today?: string
   /** the village album (with its books) is on the 📚 Albums page now; kept for the callers */
   onShowBook?: (id: string) => void
+  /** shown just above the village row (the villager's suggestion) */
+  aboveRow?: ReactNode
+  /** the building (plot number) to scroll into view in the row */
+  highlight?: number
+  /** keepsakes per building (plot number) */
+  keepsakes?: ReadonlyMap<number, number>
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const v = useMemo(() => village(books, today), [books, today])
@@ -65,6 +81,8 @@ export function CottagePlot({
   const [pop, setPop] = useState<CottagePop | null>(null)
   const handled = useRef<{ total: number; pop: CottagePop } | null>(null)
   const loaded = books.length > 0
+  const row = useRef<HTMLUListElement>(null)
+  const clock = timeOfDay()
 
   useBrowserLayoutEffect(() => {
     if (!loaded) return
@@ -80,21 +98,34 @@ export function CottagePlot({
     setPop(p)
   }, [loaded, v])
 
+  // the suggesting villager's building scrolled into view in the row (sideways only)
+  useEffect(() => {
+    const list = row.current
+    if (!list || highlight === undefined) return
+    const item = list.querySelector<HTMLElement>(`[data-plot="${highlight}"]`)
+    if (item) list.scrollLeft = Math.max(0, item.offsetLeft - list.clientWidth / 2 + item.offsetWidth / 2)
+  }, [highlight, v.done.length])
+
   const current = v.current
   const newest = v.done.at(-1)
-  const newcomer = pop?.movedIn && newest ? cottageResident(newest, pets) : undefined
+  const newcomer = pop?.movedIn && newest ? (newest.surprise ? undefined : cottageResident(newest, pets)) : undefined
+  const opened = pop?.movedIn && newest?.surprise ? villagerOf(newest.surprise.kind, newest.surprise.round) : undefined
+  const soon = showsComingSoon(current) ? comingSoon(current.surprise!.kind) : ''
   const line = plotLine(current)
   const builderLine =
     mood === 'napping' ? 'Zzz… the little builder is napping on the bricks' : mood === 'drowsy' ? 'The little builder is having a rest' : ''
   const label = [
     `Your cottage: ${line}.`,
-    current.pieces > 0 && current.pieces < PIECES.length ? `Next: ${nextPiece(current).label}.` : '',
+    current.pieces > 0 && current.pieces < PIECES_PER_COTTAGE ? `Next: ${nextPiece(current).label}.` : '',
+    soon,
     `${materialLine(materials)}.`,
     builderLine && `${builderLine}.`,
     'Open your village album in your albums.',
   ]
     .filter(Boolean)
     .join(' ')
+  const homes = v.done.length
+  const rowItems = [...v.done].reverse()
 
   return (
     <div className={`cottage-plot mood-${mood}`}>
@@ -107,25 +138,53 @@ export function CottagePlot({
           popPiece={pop?.piece}
           materials={materials}
           builder={mood}
+          surprise={current.surprise}
+          evening={clock.evening}
+          night={clock.night}
         />
       </button>
       <p className="small-text cottage-line">{line}</p>
       {current.pieces > 0 && <p className="muted small-text">Next: {nextPiece(current).label}</p>}
+      {soon && <p className="small-text cottage-soon">🪧 {soon}</p>}
       {newcomer && (
         <p className="small-text cottage-newcomer" role="status">
           🏡 Cottage {newest!.index + 1} is finished: {newcomer.name} moved in and waves hello!
         </p>
       )}
+      {opened && (
+        <p className="small-text cottage-newcomer" role="status">
+          🎉 {openedLine(opened)}
+        </p>
+      )}
       <p className="muted small-text">{materialLine(materials)}</p>
       {builderLine && <p className="muted small-text">{builderLine}</p>}
-      {v.done.length === 0 && <p className="muted small-text cottage-hint">Tap the plot for your village album</p>}
-      {v.done.length > 0 && (
-        <button type="button" className="village-row" onClick={() => openAlbum('village')} aria-label={`Your village: ${v.done.length} ${v.done.length === 1 ? 'cottage' : 'cottages'}. Open the album.`}>
-          {v.done.slice(-ROW_MAX).map((c) => (
-            <MiniCottage key={c.index} palette={c.palette} />
-          ))}
-          {v.done.length > ROW_MAX && <span className="small-text">+{v.done.length - ROW_MAX}</span>}
-          <span className="small-text village-row-word">Your village</span>
+      {aboveRow}
+      {homes === 0 && <p className="muted small-text cottage-hint">Tap the plot for your village album</p>}
+      {homes > 0 && (
+        <ul className="village-row" ref={row} aria-label={`Your village: ${homes} ${homes === 1 ? 'building' : 'buildings'}, newest first`}>
+          {rowItems.map((c) => {
+            const name = c.surprise ? BUILDINGS[c.surprise.kind].name.replace(/^the /, 'The ') : `Cottage ${c.index + 1}`
+            const gifts = keepsakes?.get(c.index) ?? 0
+            return (
+              <li key={c.index} data-plot={c.index} className={`village-home${highlight === c.index ? ' active' : ''}`} title={name}>
+                {c.surprise ? <MiniBuilding kind={c.surprise.kind} palette={c.palette} /> : <MiniCottage palette={c.palette} />}
+                <span className="visually-hidden">
+                  {name}
+                  {gifts > 0 ? `, ${gifts} ${gifts === 1 ? 'keepsake' : 'keepsakes'}` : ''}
+                </span>
+                {gifts > 0 && (
+                  <span className="village-home-gift" aria-hidden="true">
+                    ✦
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {homes > 0 && (
+        <button type="button" className="btn village-album-btn" onClick={() => openAlbum('village')}>
+          🏡 Open the village album
         </button>
       )}
     </div>
