@@ -30,6 +30,7 @@ export const WALLPAPERS: Record<Wallpaper, string> = {
 
 export const DECOR_NAMES: Record<DecorKind, string> = {
   'shelf-pet': 'Favourite creature',
+  cassette: 'Podcast tapes',
   koala: 'Koala',
   cat: 'Sleeping cat',
   mug: 'Mug of tea',
@@ -239,7 +240,7 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
   const older = Array.isArray(r.decor) && !(typeof r.decorVersion === 'number' && r.decorVersion >= DECOR_VERSION)
   for (const d of Array.isArray(r.decor) ? r.decor : []) {
     const kind = (d as { kind?: unknown })?.kind
-    if (!isKey(DECOR_NAMES, kind) || seen.has(kind)) continue
+    if (!isKey(DECOR_NAMES, kind) || kind === 'cassette' || seen.has(kind)) continue
     if (isShopDecor(kind) && !owned.includes(kind)) continue
     seen.add(kind)
     const on = (d as { on?: unknown }).on !== false

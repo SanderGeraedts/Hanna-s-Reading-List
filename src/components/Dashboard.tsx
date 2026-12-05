@@ -45,6 +45,8 @@ import { BooksWorldMapCard } from './PictureBlocks'
 import { WrapUpCard } from './WrapUpCard'
 import { wrapKey, wrapUpDue } from '#/lib/wrapup'
 import { UpNextCard } from './UpNext'
+import { PodcastsCard } from './podcasts/PodcastsCard'
+import { withPodcasts } from '#/lib/podcasts/sheet'
 import { MonthGoalCard } from './MoreGoals'
 import { marksOf, newRecords, personalRecords } from '#/lib/personalRecords'
 import type { RecordMarks } from '#/lib/personalRecords'
@@ -690,6 +692,7 @@ export function Dashboard({
   const blocks: Record<BlockId, React.ReactNode> = {
     monthgoal: <MonthGoalCard books={books} goals={treatExtras.goals} onOpen={open('goal')} />,
     upnext: <UpNextCard books={books} onShowBook={onShowBook} onUpdate={onUpdate} />,
+    podcasts: <PodcastsCard podcasts={treatExtras.podcasts} onChange={(f) => updateExtras((now) => withPodcasts(now, f))} />,
     waiting: (
       <WaitingCard
         toRate={toRate}

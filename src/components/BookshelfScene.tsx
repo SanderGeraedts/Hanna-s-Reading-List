@@ -8,7 +8,7 @@ import { SHELF, computeLayout, fitShelf, rowFloorY, sagAt, topGap } from '#/lib/
 import { dropOrder } from '#/lib/shelfDrop'
 import type { Drop } from '#/lib/shelfDrop'
 import type { BookPose } from '#/lib/pose'
-import type { BookDims } from '#/lib/shelfLayout'
+import type { BookDims, DecorKind } from '#/lib/shelfLayout'
 import { FOV, aimCamera, cameraZ, frameCase, newAim, parallaxTarget, topShareFor } from './cameraAim'
 import { rowMiddleY, rowsToFill, shelfScrollY } from '#/lib/tallCase'
 import { LibraryLadder, ladderGrab } from './LibraryLadder'
@@ -88,6 +88,8 @@ import { DartsLookContext } from './darts/DartsLook'
 import type { DartsLookState } from './darts/DartsLook'
 import type { Board } from '#/lib/darts/board'
 import type { Room as RoomChoice, Wallpaper, Wood } from '#/lib/room'
+import { CassetteContext } from './podcasts/CassetteCorner'
+import type { CassetteShows } from './podcasts/CassetteCorner'
 
 export interface SceneDarts {
   /** the darts look is on (dartsLookOn): her flights and the nook trophies */
@@ -142,6 +144,8 @@ export interface BookshelfSceneProps {
   darts?: SceneDarts | null
   /** the lemon tree (D-0131): its stage and lemons, worked out from all her books, and what a tap does */
   lemon?: { stage: LemonStage; lemons: number; onTap?: () => void } | null
+  /** her podcasts (5 Dec 2026): a cassette player with a tape per podcast, its light on for a new episode */
+  podcasts?: CassetteShows | null
   /** another page lies over the shelf: stop drawing it until it's shown again */
   paused?: boolean
   /** the browser dropped the 3D drawing (WebGL context lost), e.g. when a phone runs out of memory */
@@ -355,6 +359,7 @@ function Scene({
   shelfPet = null,
   darts = null,
   lemon = null,
+  podcasts = null,
   lite = false,
   clock,
   weather = null,
@@ -457,7 +462,12 @@ function Scene({
   }, [ordered, aspect, separators, digital, size.width, size.height, portrait, topInset, lemonLeft])
   // the decorations only (not the wood or Detailed books), so switching those moves nothing
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const decorKinds = useMemo(() => (shelfPet ? (['shelf-pet' as const, ...drawnDecor(room)]) : drawnDecor(room)), [room.decor, room.mug, shelfPet])
+  // her podcasts' cassette player comes right after the shelf pet, so it always gets a shelf
+  const hasTapes = !!podcasts?.tapes.length
+  const decorKinds = useMemo<DecorKind[]>(
+    () => [...(shelfPet ? (['shelf-pet'] as const) : []), ...(hasTapes ? (['cassette'] as const) : []), ...drawnDecor(room)],
+    [room.decor, room.mug, shelfPet, hasTapes],
+  )
   // life on the shelf (BOOKS B): her just-read book face-out for a week, gap piles, leaning books,
   // bookends and slim CD cases, all worked out by the layout when drawn (never saved, D-0044)
   const lifeDay = localDay(clock)
@@ -1167,7 +1177,9 @@ function Scene({
       )}
       <StillDecorations.Provider value={lite}>
         <ShelfPetContext.Provider value={shelfPet}>
-          <Decorations items={layout.decor} />
+          <CassetteContext.Provider value={podcasts}>
+            <Decorations items={layout.decor} />
+          </CassetteContext.Provider>
         </ShelfPetContext.Provider>
       <StillDecorations.Provider value={lite}>
         <BookNooks items={layout.nooks} />
