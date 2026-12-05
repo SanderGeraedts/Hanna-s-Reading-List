@@ -87,38 +87,49 @@ describe('the dog model', () => {
     check({ pose: 'sit', headTilt: -1, earsUp: 1, eyesClosed: 1, lookYaw: 0.8, lookPitch: 0.4, lean: 1, wag: 1, wagT: 2 }, 'overlays')
   })
 
-  it('stands like a small retriever: about 0.32 m at the shoulder and 0.5 to 0.6 m long', () => {
+  it('stands like a small felt-toy retriever: a big round head as wide as her body, stubby legs, about 0.5 m tall (5 December 2026)', () => {
     const rig = buildDog('low')
     rig.apply({ pose: 'stand' })
     rig.root.updateMatrixWorld(true)
     const mesh = skinned(rig)
     const v = new THREE.Vector3()
-    let shoulder = 0
+    const pos = mesh.geometry.attributes.position
+    const skin = mesh.geometry.attributes.skinIndex
+    const names = mesh.skeleton.bones.map((b) => b.name)
+    let top = -Infinity
     let nose = -Infinity
     let rump = Infinity
     let minY = Infinity
-    const pos = mesh.geometry.attributes.position
-    const skin = mesh.geometry.attributes.skinIndex
-    const tail = new Set(mesh.skeleton.bones.map((b, i) => (b.name.startsWith('tail') ? i : -1)).filter((i) => i >= 0))
+    let head = 0
+    let body = 0
+    let belly = Infinity
     for (let i = 0; i < pos.count; i++) {
       mesh.getVertexPosition(i, v)
+      const bone = names[skin.getX(i)]
       minY = Math.min(minY, v.y)
-      if (v.z > -0.1 && v.z < 0.07) shoulder = Math.max(shoulder, v.y)
+      top = Math.max(top, v.y)
       nose = Math.max(nose, v.z)
-      if (!tail.has(skin.getX(i))) rump = Math.min(rump, v.z)
+      if (!bone.startsWith('tail')) rump = Math.min(rump, v.z)
+      if (bone === 'head') head = Math.max(head, Math.abs(v.x))
+      if (bone === 'hips' || bone === 'spine' || bone === 'chest') body = Math.max(body, Math.abs(v.x))
+      if (bone === 'spine') belly = Math.min(belly, v.y)
     }
-    console.info(`stand: shoulder ${shoulder.toFixed(3)} m, nose to rump ${(nose - rump).toFixed(3)} m, lowest ${minY.toFixed(3)}`)
-    expect(shoulder).toBeGreaterThan(0.3)
-    expect(shoulder).toBeLessThan(0.34)
-    expect(nose - rump).toBeGreaterThan(0.5)
+    console.info(`stand: ${top.toFixed(3)} m tall, nose to rump ${(nose - rump).toFixed(3)} m, head ${(head * 2).toFixed(3)} m wide, body ${(body * 2).toFixed(3)} m, belly ${belly.toFixed(3)} m up`)
+    expect(top).toBeGreaterThan(0.45)
+    expect(top).toBeLessThan(0.53)
+    expect(nose - rump).toBeGreaterThan(0.45)
     expect(nose - rump).toBeLessThan(0.6)
+    // the chibi head: at least as wide as her body
+    expect(head).toBeGreaterThanOrEqual(body)
+    // stubby legs: her tummy a hand above the floor
+    expect(belly).toBeLessThan(0.13)
     expect(Math.abs(minY)).toBeLessThan(0.01)
     // THREE's own precise box agrees that she stands on the floor
     const box = new THREE.Box3().setFromObject(rig.root, true)
     expect(box.min.y).toBeGreaterThan(-0.02)
   })
 
-  it('every pose keeps her on the floor; sitting and lying she stays under 0.45 m', () => {
+  it('every pose keeps her on the floor; sitting she stays under 0.52 m and lying under 0.46 m', () => {
     const rig = buildDog('low')
     const lines: string[] = []
     for (const pose of POSES) {
@@ -131,12 +142,12 @@ describe('the dog model', () => {
     console.info(lines.join('\n'))
     for (const pose of ['sit', 'lie', 'sleep', 'belly', 'playDead', 'peekaboo'] as DogPose[]) {
       const box = posedBox(rig, { pose })
-      // sitting, her head is a touch higher than standing (0.46 m), as a real dog's is
-      expect(box.max.y, pose).toBeLessThan(pose === 'sit' ? 0.48 : 0.45)
+      // sitting, her big head is a touch higher than standing (0.49 m)
+      expect(box.max.y, pose).toBeLessThan(pose === 'sit' ? 0.52 : 0.46)
       expect(box.min.y, pose).toBeLessThan(0.03) // she does not float
     }
     // lying flat she is low; curled asleep she is short
-    expect(posedBox(rig, { pose: 'playDead' }).max.y).toBeLessThan(0.3)
+    expect(posedBox(rig, { pose: 'playDead' }).max.y).toBeLessThan(0.37)
     expect(posedBox(rig, { pose: 'lie', lookPitch: 0.8 }).min.y).toBeGreaterThanOrEqual(-0.02)
     const asleep = posedBox(rig, { pose: 'sleep' })
     expect(Math.max(asleep.max.z - asleep.min.z, asleep.max.x - asleep.min.x)).toBeLessThan(0.52)
@@ -146,43 +157,53 @@ describe('the dog model', () => {
     }
   })
 
-  it('has a retriever’s head: a broad skull and a deep, medium muzzle (3 December 2026)', () => {
+  it('has a felt toy’s face: a big round head, a short cream muzzle and big glossy eyes (5 December 2026)', () => {
     const rig = buildDog('high')
     const mesh = skinned(rig)
     const pos = mesh.geometry.attributes.position
     const skin = mesh.geometry.attributes.skinIndex
-    const weight = mesh.geometry.attributes.skinWeight
-    const head = mesh.skeleton.bones.findIndex((b) => b.name === 'head')
+    const gloss = mesh.geometry.attributes.gloss
+    const names = mesh.skeleton.bones.map((b) => b.name)
     let skull = 0
-    let top = -Infinity
-    let bottom = Infinity
+    let front = -Infinity
+    let eyeGloss = 0
+    let eyeCount = 0
     for (let i = 0; i < pos.count; i++) {
-      if (skin.getX(i) !== head || weight.getX(i) < 0.99) continue
-      const z = pos.getZ(i)
-      if (z > 0.17 && z < 0.23) skull = Math.max(skull, Math.abs(pos.getX(i)))
-      if (z > 0.284 && z < 0.292) {
-        top = Math.max(top, pos.getY(i))
-        bottom = Math.min(bottom, pos.getY(i))
+      const bone = names[skin.getX(i)]
+      if (bone === 'head') {
+        skull = Math.max(skull, Math.abs(pos.getX(i)))
+        front = Math.max(front, pos.getZ(i))
+      }
+      if (bone === 'eyeL' || bone === 'eyeR') {
+        eyeCount++
+        eyeGloss += gloss.getX(i)
       }
     }
-    console.info(`skull ${(skull * 2).toFixed(3)} m wide, muzzle ${(top - bottom).toFixed(3)} m deep`)
-    expect(skull * 2).toBeGreaterThan(0.115)
-    expect(top - bottom).toBeGreaterThan(0.045)
+    const eyeL = rig.root.getObjectByName('eyeL')!.getWorldPosition(new THREE.Vector3())
+    const eyeR = rig.root.getObjectByName('eyeR')!.getWorldPosition(new THREE.Vector3())
+    const headBone = rig.root.getObjectByName('head')!.getWorldPosition(new THREE.Vector3())
+    console.info(`skull ${(skull * 2).toFixed(3)} m wide, eyes ${eyeL.distanceTo(eyeR).toFixed(3)} m apart, muzzle reaches ${(front - headBone.z).toFixed(3)} m forward`)
+    expect(skull * 2).toBeGreaterThan(0.25)
+    // big eyes set wide on the big head, glossy (one mesh: the felt's gloss is per vertex)
+    expect(eyeL.distanceTo(eyeR)).toBeGreaterThan(0.11)
+    expect(eyeGloss / eyeCount).toBe(1)
+    // a short muzzle: the face stays round
+    expect(front - headBone.z).toBeLessThan(0.2)
   })
 
-  it('moves like a dog: a tail carried low with a curve, a trot in diagonal pairs, and a relaxed down on one hip', () => {
+  it('moves like a dog: a fluffy tail curling up, a trot in diagonal pairs, and a relaxed down on one hip', () => {
     const rig = buildDog('low')
     const at = (name: string) => rig.root.getObjectByName(name)!.getWorldPosition(new THREE.Vector3())
     const pose = (f: DogFrame) => {
       rig.apply(f)
       rig.root.updateMatrixWorld(true)
     }
-    // standing, the tail hangs from the croup and curves up again towards the tip
+    // standing, the felt toy's fluffy tail curls softly up from the croup
     pose({ pose: 'stand' })
     const [t1, t3, t4] = [at('tail1'), at('tail3'), at('tail4')]
     const rest = Object.fromEntries(['pawL', 'pawR', 'footL', 'footR'].map((n) => [n, at(n).y]))
-    expect(t4.y).toBeLessThan(t1.y - 0.04)
-    expect(t3.y - t4.y).toBeLessThan(t1.y - t3.y)
+    expect(t4.y).toBeGreaterThan(t1.y + 0.03)
+    expect(t4.y - t3.y).toBeGreaterThan(0)
     // trotting, the diagonal feet rise and fall together, and the two fronts take turns
     const lift: Record<string, number[]> = { pawL: [], pawR: [], footL: [], footR: [] }
     let headLow = Infinity
@@ -215,6 +236,32 @@ describe('the dog model', () => {
     pose({ pose: 'lie' })
     expect((at('footL').x + at('footR').x) / 2).toBeGreaterThan(0.03)
     expect(Math.abs(at('pawL').x + at('pawR').x) / 2).toBeLessThan(0.05) // front legs straight ahead
+  })
+
+  it('breathes while resting: her middle swells and settles; without breathing (reduce motion) she keeps still', () => {
+    const rig = buildDog('low')
+    // the girth of her middle: the box of the vertices the breathing bone moves
+    const mesh = skinned(rig)
+    const breath = mesh.skeleton.bones.findIndex((b) => b.name === 'breath')
+    const sk = mesh.geometry.attributes.skinIndex
+    const sw = mesh.geometry.attributes.skinWeight
+    const middle: number[] = []
+    for (let i = 0; i < sk.count; i++) for (let k = 0; k < 4; k++) if (sk.getComponent(i, k) === breath && sw.getComponent(i, k) > 0.2) middle.push(i)
+    const width = (f: DogFrame) => {
+      rig.apply(f)
+      rig.root.updateMatrixWorld(true)
+      const box = new THREE.Box3()
+      const v = new THREE.Vector3()
+      for (const i of middle) box.expandByPoint(mesh.getVertexPosition(i, v))
+      return box.max.x - box.min.x + (box.max.y - box.min.y)
+    }
+    for (const pose of ['lie', 'sleep', 'sit'] as DogPose[]) {
+      const sizes = [0, 0.4, 0.8, 1.2, 1.6, 2.0, 2.4].map((t) => width({ pose, t, breathe: 1 }))
+      expect(Math.max(...sizes) - Math.min(...sizes), pose).toBeGreaterThan(0.002)
+      expect(Math.max(...sizes) - Math.min(...sizes), pose).toBeLessThan(0.03) // gentle
+      const still = [0, 0.4, 0.8, 1.2].map((t) => width({ pose, t, breathe: 0 }))
+      expect(Math.max(...still) - Math.min(...still), pose).toBeLessThan(1e-9)
+    }
   })
 
   it('a pose is the same whenever it is applied (no state leaks between frames)', () => {

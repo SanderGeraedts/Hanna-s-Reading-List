@@ -501,13 +501,14 @@ export function DogInRoom({
     let target = rest
     let facing = atOche ? OCHE_FACING : 0.35
     let frame: DogFrame
+    // resting, she breathes slowly (her middle swells and settles; slower asleep)
     const idle: DogFrame = atOche
-      ? { pose: 'sit', lookYaw: -0.55, lookPitch: -0.2, earsUp: 0.5, wag: 0.35, t, wagT: t }
+      ? { pose: 'sit', lookYaw: -0.55, lookPitch: -0.2, earsUp: 0.5, wag: 0.35, breathe: 1, t, wagT: t }
       : d.mood === 'longing'
-        ? { pose: 'sit', lookYaw: -0.8, earsUp: 0.3, wag: 0.3, t, wagT: t }
+        ? { pose: 'sit', lookYaw: -0.8, earsUp: 0.3, wag: 0.3, breathe: 1, t, wagT: t }
         : d.mood === 'happy' && !night
-          ? { pose: 'lie', lookPitch: 0.8, wag: 0.25, t, wagT: t }
-          : { pose: 'sleep', eyesClosed: 1, wag: 0.08, t, wagT: t }
+          ? { pose: 'lie', lookPitch: 0.8, wag: 0.25, breathe: 1, t, wagT: t }
+          : { pose: 'sleep', eyesClosed: 1, wag: 0.08, breathe: 1, t, wagT: t }
     frame = idle
     // walking between two spots: trot there, do something, trot back
     const trip = (spot: THREE.Vector3, k: number, there: DogFrame, go = 0.2) => {
@@ -627,8 +628,8 @@ export function DogInRoom({
     g.position.y = settleY(frame, inBasket)
     g.rotation.y += (facing - g.rotation.y) * (1 - Math.exp(-dt * 8))
     if (still) {
-      // reduce motion: she stays where she is; only the tail wags
-      frame = { ...idle, wag: frame.wag, wagT: t }
+      // reduce motion: she stays where she is (no breathing either); only the tail wags
+      frame = { ...idle, wag: frame.wag, wagT: t, breathe: 0 }
       g.position.copy(rest)
       g.rotation.y = atOche ? OCHE_FACING : 0.35
       g.position.y = settleY(frame, atOche ? 0 : 1)
@@ -742,7 +743,8 @@ export const LOGGED_FACING = 0.95
 export function loggedFrame(k: number, t: number, from: DogPose = 'lie'): DogFrame {
   // up into a sit and back down to her rest, a short ease at each end
   const up = Math.min(1, k * 5, (1 - k) * 5)
-  return { pose: from, to: 'sit', mix: up, wag: 1, wagT: t, t, earsUp: 0.6 * up, lookYaw: 0.6 * up, lookPitch: -0.1 * up }
+  // ...and tilts her big head to one side at the books, curious
+  return { pose: from, to: 'sit', mix: up, wag: 1, wagT: t, t, earsUp: 0.6 * up, lookYaw: 0.6 * up, lookPitch: -0.1 * up, headTilt: 0.75 * up }
 }
 /** On an upright phone she and her things are drawn at this size: about 0.8 was asked, but her resting pose then took 60 % of a 390 px screen; at 0.65 it is about 48 % (curled less), near the 45 % asked. */
 export const PHONE_SCALE = 0.65

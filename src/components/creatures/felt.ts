@@ -6,6 +6,7 @@
  * shapes only, no hard edges.
  *
  * Restyled so far: the red fox and the capybara (`models/red-fox.ts`, `models/capybara.ts`).
+ * The room's dog follows the same recipe in her own skinned model (`../dog/dogModel.ts`, 5 December 2026).
  *
  * HOW TO RESTYLE ANOTHER SPECIES (keep its parts, pivots and anchors; only the shapes change):
  * 1. `const root = feltCreature(new THREE.Group())`: its matte parts then wear the shared

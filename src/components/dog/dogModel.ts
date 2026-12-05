@@ -67,6 +67,8 @@ export interface DogFrame {
   lookPitch?: number
   /** -1..1: leans to her left (+x) when positive */
   lean?: number
+  /** 0..1: how much she breathes (a slow swell of her middle, slower asleep); 0 keeps her still */
+  breathe?: number
   /** tail wag amplitude 0..1 */
   wag?: number
   /** seconds on the tail's own clock */
@@ -93,42 +95,49 @@ const BONES = [
   'tail1', 'tail2', 'tail3', 'tail4',
   'armL', 'foreL', 'pawL', 'armR', 'foreR', 'pawR',
   'thighL', 'shinL', 'metaL', 'footL', 'thighR', 'shinR', 'metaR', 'footR',
+  // her middle swells a little with each breath (scaled, never turned)
+  'breath',
 ] as const
 type BoneName = (typeof BONES)[number]
 const NB = BONES.length
 const BI = Object.fromEntries(BONES.map((n, i) => [n, i])) as Record<BoneName, number>
 
-/** [parent, rest position in the standing dog]. Every bone's rest rotation is the identity. */
+/**
+ * [parent, rest position in the standing dog]. Every bone's rest rotation is the identity.
+ * The felt toy's proportions (5 December 2026): short stubby legs, a round body, and a big
+ * round head sitting right on it, with a very short neck.
+ */
 const REST: Record<BoneName, [BoneName | null, number, number, number]> = {
   root: [null, 0, 0, 0],
-  hips: ['root', 0, 0.27, -0.17],
-  spine: ['hips', 0, 0.275, -0.09],
-  chest: ['spine', 0, 0.27, -0.01],
-  neck: ['chest', 0, 0.3, 0.115],
-  head: ['neck', 0, 0.405, 0.165],
-  jaw: ['head', 0, 0.378, 0.214],
-  earL: ['head', 0.054, 0.452, 0.198],
-  earR: ['head', -0.054, 0.452, 0.198],
-  eyeL: ['head', 0.028, 0.42, 0.236], // replaced by the measured eye centre
-  eyeR: ['head', -0.028, 0.42, 0.236],
-  tail1: ['hips', 0, 0.272, -0.235],
-  tail2: ['tail1', 0, 0.262, -0.285],
-  tail3: ['tail2', 0, 0.248, -0.335],
-  tail4: ['tail3', 0, 0.24, -0.385],
-  armL: ['chest', 0.055, 0.23, 0.075],
-  foreL: ['armL', 0.055, 0.155, 0.058],
-  pawL: ['foreL', 0.055, 0.048, 0.06],
-  armR: ['chest', -0.055, 0.23, 0.075],
-  foreR: ['armR', -0.055, 0.155, 0.058],
-  pawR: ['foreR', -0.055, 0.048, 0.06],
-  thighL: ['hips', 0.058, 0.25, -0.165],
-  shinL: ['thighL', 0.058, 0.16, -0.125],
-  metaL: ['shinL', 0.058, 0.088, -0.2],
-  footL: ['metaL', 0.058, 0.03, -0.195],
-  thighR: ['hips', -0.058, 0.25, -0.165],
-  shinR: ['thighR', -0.058, 0.16, -0.125],
-  metaR: ['shinR', -0.058, 0.088, -0.2],
-  footR: ['metaR', -0.058, 0.03, -0.195],
+  hips: ['root', 0, 0.195, -0.12],
+  spine: ['hips', 0, 0.2, -0.03],
+  chest: ['spine', 0, 0.205, 0.05],
+  neck: ['chest', 0, 0.25, 0.09],
+  head: ['neck', 0, 0.29, 0.13],
+  jaw: ['head', 0, 0.32, 0.265],
+  earL: ['head', 0.135, 0.46, 0.13],
+  earR: ['head', -0.135, 0.46, 0.13],
+  eyeL: ['head', 0.074, 0.408, 0.27], // replaced by the measured eye centre
+  eyeR: ['head', -0.074, 0.408, 0.27],
+  tail1: ['hips', 0, 0.238, -0.19],
+  tail2: ['tail1', 0, 0.25, -0.24],
+  tail3: ['tail2', 0, 0.264, -0.285],
+  tail4: ['tail3', 0, 0.278, -0.325],
+  armL: ['chest', 0.062, 0.16, 0.07],
+  foreL: ['armL', 0.062, 0.095, 0.073],
+  pawL: ['foreL', 0.062, 0.032, 0.078],
+  armR: ['chest', -0.062, 0.16, 0.07],
+  foreR: ['armR', -0.062, 0.095, 0.073],
+  pawR: ['foreR', -0.062, 0.032, 0.078],
+  thighL: ['hips', 0.07, 0.165, -0.125],
+  shinL: ['thighL', 0.07, 0.095, -0.13],
+  metaL: ['shinL', 0.07, 0.06, -0.135],
+  footL: ['metaL', 0.07, 0.03, -0.13],
+  thighR: ['hips', -0.07, 0.165, -0.125],
+  shinR: ['thighR', -0.07, 0.095, -0.13],
+  metaR: ['shinR', -0.07, 0.06, -0.135],
+  footR: ['metaR', -0.07, 0.03, -0.13],
+  breath: ['spine', 0, 0.2, -0.03],
 }
 
 // ---- geometry builder ----------------------------------------------------------------------
@@ -223,6 +232,10 @@ class Builder {
   mud: number[] = []
   si: number[] = []
   sw: number[] = []
+  /** per vertex: 1 where the surface is glossy (eyes, nose), 0 for felt */
+  gl: number[] = []
+  /** the gloss of the vertices being added */
+  gloss = 0
 
   vert(p: V3, w: W, a: Role, b: Role, t: number, mud: number): number {
     const n = this.pos.length / 3
@@ -231,6 +244,7 @@ class Builder {
     this.rb.push(b)
     this.rt.push(t)
     this.mud.push(Math.min(1, mud))
+    this.gl.push(this.gloss)
     const s = [...w].sort((x, y) => y[1] - x[1]).slice(0, 4)
     let sum = 0
     for (const [, x] of s) sum += x
@@ -300,196 +314,201 @@ class Builder {
   }
 }
 
-// ---- the dog's shape -----------------------------------------------------------------------
+// ---- the dog's shape: a chibi felt toy (Hanna, 5 December 2026) --------------------------
+//
+// The felt-toy recipe of the creatures (`../creatures/felt.ts`), as one skinned mesh: a round
+// loaf of a body, a big round head about as big as the body with a cream lower face and a short
+// cream muzzle, a small dark rounded nose and a tiny smile, big glossy black eyes with a white
+// highlight (glossy: the felt material reads a per-vertex gloss), soft floppy rounded drop ears in
+// a warmer apricot, a fluffy cream chest, short stubby legs with rounded paws, and a fluffy
+// plume of a tail with a cream tip. Smooth rounded shapes only.
 
-const { coat: C, gold: G, feather: F, nose: N } = ROLE
+const { coat: C, gold: G, feather: F } = ROLE
+
+/** The whole felt toy is drawn at this size (her shape below is in its own units, scaled once). */
+const FELT_SCALE = 0.9
+/** The body's loaf: back to front, centre `zc`, half length `L`. */
+const BODY = { zc: -0.03, L: 0.175, y: 0.205, hh: 0.095, hw: 0.108 }
+/** The big round head: centre and radii. */
+const HEAD = { c: v3(0, 0.4, 0.15), rx: 0.158, ry: 0.145, rz: 0.145 }
+/** A superellipse: how wide a rounded loaf is a fraction `u` (-1..1) along it. */
+const loaf = (u: number, p: number) => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), p)), 1 / p)
+
+function bodyRing(u: number, scale = 1): Ring {
+  const { zc, L, y, hh, hw } = BODY
+  const k = loaf(u, 2.4)
+  const z = zc + u * L
+  const yc = y + 0.012 * u
+  const h = hh * (1 + 0.06 * u) * k * scale
+  // back to front: the hips, the middle (with the breathing bone), the chest
+  const f = Math.min(1, Math.max(0, -u / 0.45))
+  const g = Math.min(1, Math.max(0, u / 0.45))
+  const w = u < -0.45 ? wt('hips', 1) : u < 0 ? wt('hips', f, 'spine', 1 - f, 'breath', 0.6 * (1 - f)) : u < 0.45 ? wt('spine', 1 - g, 'chest', g, 'breath', 0.6 * (1 - g)) : wt('chest', 1)
+  return pr(0, z, yc + h, z, yc - h, hw * k * scale, w, G, F, 0, 0.45)
+}
+
+const BODY_U = [-0.985, -0.9, -0.75, -0.5, -0.22, 0, 0.22, 0.5, 0.75, 0.9, 0.985]
 
 function torsoRings(): Ring[] {
-  // a level topline from the croup to the withers, a deep chest with the breastbone forward, a
-  // soft tuck-up hidden a little by her belly fringe, and a thick, well-coated neck
-  return [
-    pr(0, -0.243, 0.283, -0.247, 0.218, 0.03, wt('hips', 1), G, C),
-    pr(0, -0.222, 0.297, -0.228, 0.186, 0.058, wt('hips', 1), G, C),
-    pr(0, -0.17, 0.304, -0.165, 0.172, 0.074, wt('hips', 1), G, C, 0, 0.4),
-    pr(0, -0.1, 0.306, -0.1, 0.172, 0.069, wt('hips', 0.4, 'spine', 0.6), G, F, 0, 0.9),
-    pr(0, -0.03, 0.308, -0.035, 0.148, 0.08, wt('spine', 0.5, 'chest', 0.5), G, F, 0, 0.9),
-    pr(0, 0.03, 0.312, 0.03, 0.127, 0.087, wt('chest', 1), G, C, 0, 0.9),
-    pr(0, 0.075, 0.318, 0.1, 0.128, 0.083, wt('chest', 1), G, F, 0, 0.8),
-    pr(0, 0.103, 0.337, 0.155, 0.16, 0.073, wt('chest', 0.8, 'neck', 0.2), G, F, 0, 0.3),
-    pr(0, 0.122, 0.37, 0.188, 0.24, 0.066, wt('chest', 0.4, 'neck', 0.6), G, F),
-    pr(0, 0.135, 0.405, 0.2, 0.314, 0.063, wt('neck', 1), C, F),
-    pr(0, 0.146, 0.435, 0.197, 0.365, 0.055, wt('neck', 0.55, 'head', 0.45), C, F),
-    pr(0, 0.16, 0.448, 0.2, 0.39, 0.043, wt('head', 1), C, C),
-  ]
+  return BODY_U.map((u) => bodyRing(u))
 }
 
-/**
- * Her head, side on (3 December 2026, a retriever's head): a broad, gently rounded skull, a soft
- * stop at the eyes, and a medium muzzle that tapers a little to the nose, about as long as the
- * skull. The top is a touch more golden, the muzzle's underside lighter.
- */
+/** The head, back to front: a round ball, a touch more golden on top. */
 function headRings(): Ring[] {
   const h = wt('head', 1)
-  return [
-    pr(0, 0.146, 0.452, 0.152, 0.392, 0.034, h, G, C),
-    pr(0, 0.168, 0.465, 0.17, 0.372, 0.056, h, G, C),
-    pr(0, 0.196, 0.468, 0.198, 0.366, 0.063, h, G, C),
-    pr(0, 0.224, 0.461, 0.224, 0.367, 0.057, h, C, C),
-    pr(0, 0.244, 0.449, 0.244, 0.373, 0.046, h, C, F),
-    pr(0, 0.261, 0.438, 0.261, 0.379, 0.037, h, C, F),
-    // the upper lips hang a little over the lower jaw, as a retriever's soft flews do
-    pr(0, 0.288, 0.433, 0.288, 0.378, 0.031, h, C, F),
-    pr(0, 0.31, 0.429, 0.31, 0.381, 0.027, h, C, F),
-  ]
+  const { c, rx, ry, rz } = HEAD
+  return [-0.97, -0.85, -0.6, -0.3, 0, 0.3, 0.6, 0.85, 0.97].map((v) => {
+    const k = Math.sqrt(1 - v * v)
+    const z = c.z + v * rz
+    return pr(0, z, c.y + ry * k, z, c.y - ry * k, rx * k, h, G, C)
+  })
 }
 
-function jawRings(): Ring[] {
-  const j = wt('jaw', 1)
-  const M = ROLE.mouth
-  return [
-    pr(0, 0.222, 0.388, 0.222, 0.36, 0.03, j, M, F),
-    pr(0, 0.256, 0.39, 0.258, 0.366, 0.024, j, M, F),
-    pr(0, 0.281, 0.392, 0.281, 0.373, 0.019, j, M, F),
-    pr(0, 0.295, 0.394, 0.295, 0.379, 0.013, j, M, F),
-  ]
-}
-
-/** A plumed tail: round over the bone, with the feathering hanging below it in a soft fan. */
+/** A fluffy plume of a tail from the croup, fattest in the middle, with a cream tip. */
 function tailRings(): Ring[] {
+  const t = (z: number, y: number, r: number, w: W, top: Role, bot: Role) => pr(0, z, y + r, z, y - r, r * 0.9, w, top, bot)
   return [
-    pr(0, -0.225, 0.292, -0.225, 0.25, 0.022, wt('hips', 1), G, C),
-    pr(0, -0.258, 0.289, -0.258, 0.238, 0.022, wt('tail1', 1), G, F),
-    pr(0, -0.29, 0.285, -0.29, 0.222, 0.023, wt('tail1', 0.5, 'tail2', 0.5), G, F),
-    pr(0, -0.335, 0.277, -0.335, 0.204, 0.021, wt('tail2', 0.5, 'tail3', 0.5), G, F),
-    pr(0, -0.382, 0.268, -0.382, 0.206, 0.016, wt('tail3', 0.5, 'tail4', 0.5), C, F),
-    pr(0, -0.418, 0.259, -0.418, 0.226, 0.009, wt('tail4', 1), F, F),
+    t(-0.16, 0.235, 0.028, wt('hips', 1), G, C),
+    t(-0.205, 0.24, 0.034, wt('tail1', 1), G, C),
+    t(-0.245, 0.252, 0.046, wt('tail1', 0.5, 'tail2', 0.5), G, C),
+    t(-0.29, 0.266, 0.052, wt('tail2', 0.5, 'tail3', 0.5), G, F),
+    t(-0.33, 0.278, 0.046, wt('tail3', 0.5, 'tail4', 0.5), F, F),
+    t(-0.362, 0.286, 0.032, wt('tail4', 1), F, F),
   ]
 }
 
-/**
- * Leg rings run from the body to the paw; "top" of a ring is its front, "bottom" its back. The
- * first ring sits inside the body, so the shoulder and thigh grow out of it without a ledge; the
- * backs of the forearm and the thigh reach further back: her feathering and her "trousers".
- */
-function frontLegRings(s: 1 | -1): Ring[] {
-  const x = 0.055 * s
-  const L = s > 0 ? 'L' : 'R'
-  const arm = `arm${L}` as BoneName
-  const fore = `fore${L}` as BoneName
-  const paw = `paw${L}` as BoneName
-  return [
-    pr(x * 0.78, 0.112, 0.255, 0.04, 0.262, 0.024, wt('chest', 1), C, C),
-    pr(x * 0.93, 0.112, 0.2, 0.03, 0.208, 0.028, wt(arm, 1), C, C),
-    pr(x, 0.086, 0.155, 0.01, 0.17, 0.026, wt(arm, 0.5, fore, 0.5), C, F, 0.15),
-    pr(x, 0.08, 0.1, 0.012, 0.118, 0.02, wt(fore, 1), C, F, 0.8),
-    pr(x, 0.078, 0.05, 0.034, 0.064, 0.018, wt(fore, 0.5, paw, 0.5), C, F, 1),
-    pr(x, 0.092, 0.022, 0.044, 0.025, 0.022, wt(paw, 1), C, C, 1),
-    pr(x, 0.096, 0.005, 0.046, 0.005, 0.023, wt(paw, 1), C, C, 1),
-  ]
-}
-
-function hindLegRings(s: 1 | -1): Ring[] {
-  const x = 0.058 * s
-  const L = s > 0 ? 'L' : 'R'
-  const thigh = `thigh${L}` as BoneName
-  const shin = `shin${L}` as BoneName
-  const meta = `meta${L}` as BoneName
-  const foot = `foot${L}` as BoneName
-  return [
-    pr(x * 0.8, -0.105, 0.272, -0.215, 0.272, 0.03, wt('hips', 0.5, thigh, 0.5), C, C),
-    pr(x * 0.93, -0.092, 0.21, -0.232, 0.212, 0.03, wt(thigh, 1), C, F),
-    pr(x, -0.09, 0.158, -0.214, 0.162, 0.027, wt(thigh, 0.5, shin, 0.5), C, F, 0.1),
-    pr(x, -0.135, 0.115, -0.216, 0.13, 0.021, wt(shin, 1), C, F, 0.6),
-    pr(x, -0.18, 0.08, -0.226, 0.09, 0.018, wt(shin, 0.5, meta, 0.5), C, F, 1),
-    pr(x, -0.183, 0.045, -0.218, 0.05, 0.016, wt(meta, 1), C, C, 1),
-    pr(x, -0.155, 0.022, -0.212, 0.025, 0.021, wt(meta, 0.3, foot, 0.7), C, C, 1),
-    pr(x, -0.15, 0.005, -0.21, 0.005, 0.022, wt(foot, 1), C, C, 1),
-  ]
-}
-
-/** Soft drop ears, set at eye level on the side of the skull, hanging close to the cheek to the jaw line. */
-function earRings(s: 1 | -1): Ring[] {
-  const w = wt(s > 0 ? 'earL' : 'earR', 1)
-  const mk = (x: number, y: number, z: number, hw: number, ax: number, ay: number): Ring => ({
-    c: v3(x * s, y, z), a: v3(ax * s, ay, 0), b: v3(0, 0, hw), w, top: ROLE.ear, bot: ROLE.ear, mud: 0, mudBot: 0,
+/** A stubby leg tube down its bones (a ring per point), its top hidden in the body, its foot in the paw. */
+function legRings(x: number, pts: Array<[number, number, W]>, r: number): Ring[] {
+  return pts.map(([y, z, w], i) => {
+    const rr = r * (i === 0 ? 1.15 : 1)
+    return pr(x, z + rr * 1.05, y, z - rr * 1.05, y, rr, w, C, C, i >= pts.length - 2 ? 1 : 0.6)
   })
-  return [
-    mk(0.045, 0.455, 0.194, 0.015, 0.006, 0.006),
-    mk(0.058, 0.448, 0.197, 0.025, 0.0075, 0.003),
-    mk(0.066, 0.428, 0.202, 0.031, 0.007, 0.001),
-    mk(0.069, 0.403, 0.207, 0.031, 0.0065, 0),
-    mk(0.068, 0.381, 0.21, 0.025, 0.006, 0),
-    mk(0.065, 0.366, 0.211, 0.014, 0.005, 0),
-  ]
 }
 
-interface Detail { sub: number; torso: number; head: number; leg: number; tail: number; ear: number; small: number; nSmall: number; stride: number }
+interface Detail { sub: number; legSub: number; torso: number; head: number; leg: number; tail: number; ear: number; small: number; nSmall: number; part: number; nPart: number; stride: number }
 const DETAIL: Record<DogQuality, Detail> = {
-  low: { sub: 2, torso: 14, head: 12, leg: 8, tail: 6, ear: 6, small: 6, nSmall: 4, stride: 3 },
-  high: { sub: 3, torso: 22, head: 20, leg: 14, tail: 10, ear: 10, small: 10, nSmall: 6, stride: 7 },
+  low: { sub: 2, legSub: 1, torso: 12, head: 12, leg: 8, tail: 8, ear: 8, small: 8, nSmall: 5, part: 9, nPart: 6, stride: 3 },
+  high: { sub: 3, legSub: 2, torso: 22, head: 22, leg: 12, tail: 14, ear: 12, small: 11, nSmall: 7, part: 16, nPart: 9, stride: 7 },
 }
 
-/** Sturdier legs: wider, and a little deeper front to back. */
-function thicken(rings: Ring[]): Ring[] {
-  rings.forEach((r, i) => {
-    if (i === 0) return
-    r.b.multiplyScalar(1.18)
-    r.a.multiplyScalar(1.1)
-  })
-  return rings
-}
+/** The collar: where her head meets her body, the band runs round her neck at an angle. */
+const COLLAR = { c: v3(0, 0.272, 0.118), n: v3(0, 0.86, 0.5).normalize(), front: 0.098, side: 0.108 }
 
-interface Built { b: Builder; eye: [V3, V3]; charm: V3 }
+interface Built { b: Builder; eye: [V3, V3]; eyeR: number; charm: V3 }
 
 function buildShape(d: Detail): Built {
   const b = new Builder()
-  const torso = torsoRings()
-  b.loft(torso, d.torso, d.sub, v3(0, 0.25, -0.252), null)
-  const head = headRings()
-  b.loft(head, d.head, d.sub, v3(0, 0.422, 0.139), v3(0, 0.409, 0.318))
-  b.loft(jawRings(), Math.max(6, d.head - 4), d.sub, v3(0, 0.373, 0.215), v3(0, 0.385, 0.3), undefined, F)
-  b.loft(tailRings(), d.tail, d.sub, null, v3(0, 0.243, -0.44), undefined, F)
+  const fwd = v3(0, 0, 1)
+  const up = v3(0, 1, 0)
+  // ---- body, chest ruff, haunches ----
+  const { zc, L, y: by } = BODY
+  b.loft(torsoRings(), d.torso, d.sub, v3(0, by - 0.012, zc - L), v3(0, by + 0.012, zc + L))
+  // the fluffy cream chest: a big soft ruff under the chin and a smaller tuft below it
+  const ruffAxis = v3(0, -0.45, 0.9).normalize()
+  const ruffUp = v3(0, 0.9, 0.45).normalize()
+  b.ellipsoid(v3(0, 0.235, 0.118), ruffAxis, ruffUp, 0.084, 0.082, 0.05, d.nPart, d.part, wt('chest', 0.7, 'neck', 0.3), () => F)
+  b.ellipsoid(v3(0, 0.17, 0.122), ruffAxis, ruffUp, 0.06, 0.05, 0.04, d.nSmall, d.small, wt('chest', 1), () => F)
   for (const s of [1, -1] as const) {
-    b.loft(thicken(frontLegRings(s)), d.leg, d.sub, null, v3(0.055 * s, 0, 0.07), undefined, N)
-    b.loft(thicken(hindLegRings(s)), d.leg, d.sub, null, v3(0.058 * s, 0, -0.18), undefined, N)
-    b.loft(earRings(s), d.ear, d.sub, null, v3(0.063 * s, 0.359, 0.211))
+    const thigh = s > 0 ? 'thighL' : 'thighR'
+    // the round felt haunch over each hind leg
+    b.ellipsoid(v3(0.072 * s, 0.17, -0.12), fwd, up, 0.05, 0.072, 0.074, d.nPart, d.part, wt(thigh, 0.8, 'hips', 0.2), (k) => (k < d.nPart / 2 ? C : C))
   }
-  // her nose: a broad dark leather tip, wider than tall, with darker nostril edges below
-  b.ellipsoid(v3(0, 0.416, 0.316), v3(0, -0.25, 0.97).normalize(), v3(0, 0.97, 0.25).normalize(), 0.0155, 0.0115, 0.0115, d.nSmall, d.small + 2, wt('head', 1), (k) => (k <= d.nSmall / 2 ? ROLE.noseEdge : N))
-  // the fluffy ruff on her chest, a little fuller and lower than her collar
-  b.ellipsoid(v3(0, 0.212, 0.138), v3(0, -0.4, 0.92).normalize(), v3(0, 0.92, 0.4).normalize(), 0.064, 0.078, 0.028, d.nSmall, d.small + 2, wt('chest', 0.75, 'neck', 0.25), () => F)
-  b.ellipsoid(v3(0, 0.386, 0.266), v3(0, 0, 1), v3(0, 1, 0), 0.012, 0.004, 0.028, d.nSmall, d.small, wt('jaw', 1), () => ROLE.pink)
-  // eyes: kind dark-brown almonds at the stop, set wide on the broad skull, looking forward and a
-  // touch out, the outer corner a little higher, each with a small highlight
-  const at = sampleRing(head, 3, 0.55)
+  // ---- legs: stubby tubes with round paws ----
+  for (const s of [1, -1] as const) {
+    const L1 = s > 0 ? 'L' : 'R'
+    const arm = `arm${L1}` as BoneName
+    const fore = `fore${L1}` as BoneName
+    const paw = `paw${L1}` as BoneName
+    const x = 0.062 * s
+    b.loft(legRings(x, [
+      [0.2, 0.07, wt('chest', 0.55, arm, 0.45)],
+      [0.14, 0.072, wt(arm, 1)],
+      [0.095, 0.073, wt(arm, 0.5, fore, 0.5)],
+      [0.06, 0.074, wt(fore, 1)],
+      [0.032, 0.076, wt(fore, 0.5, paw, 0.5)],
+    ], 0.034), d.leg, d.legSub)
+    const pawAtF = b.mud.length
+    b.ellipsoid(v3(x, 0.022, 0.088), fwd, up, 0.041, 0.024, 0.049, d.nSmall, d.small, wt(paw, 1), () => F)
+    b.mud.fill(1, pawAtF) // muddy paws on rainy walks
+    const thigh = `thigh${L1}` as BoneName
+    const shin = `shin${L1}` as BoneName
+    const meta = `meta${L1}` as BoneName
+    const foot = `foot${L1}` as BoneName
+    const hx = 0.07 * s
+    b.loft(legRings(hx, [
+      [0.17, -0.125, wt('hips', 0.4, thigh, 0.6)],
+      [0.125, -0.128, wt(thigh, 1)],
+      [0.09, -0.132, wt(thigh, 0.5, shin, 0.5)],
+      [0.06, -0.135, wt(shin, 0.5, meta, 0.5)],
+      [0.032, -0.132, wt(meta, 0.5, foot, 0.5)],
+    ], 0.035), d.leg, d.legSub)
+    const pawAtH = b.mud.length
+    b.ellipsoid(v3(hx, 0.022, -0.115), fwd, up, 0.042, 0.024, 0.05, d.nSmall, d.small, wt(foot, 1), () => F)
+    b.mud.fill(1, pawAtH) // muddy paws on rainy walks
+  }
+  // ---- tail ----
+  b.loft(tailRings(), d.tail, d.sub, null, v3(0, 0.292, -0.385), undefined, F)
+  // ---- head ----
+  const head = wt('head', 1)
+  const H = HEAD
+  b.loft(headRings(), d.head, d.sub, v3(0, H.c.y, H.c.z - H.rz), v3(0, H.c.y, H.c.z + H.rz))
+  // the cream lower face, nearly as wide as the head, bulging forward a little
+  b.ellipsoid(v3(0, 0.34, 0.2), fwd, up, 0.142, 0.072, 0.108, d.nPart, d.part, head, () => F)
+  // the short rounded muzzle
+  b.ellipsoid(v3(0, 0.345, 0.29), fwd, up, 0.056, 0.042, 0.046, d.nSmall, d.small, head, () => F)
+  // the mouth inside (seen when she opens it), and her chin and tongue on the jaw
+  b.ellipsoid(v3(0, 0.32, 0.292), fwd, up, 0.032, 0.012, 0.028, 3, d.small, head, () => ROLE.mouth)
+  b.ellipsoid(v3(0, 0.312, 0.283), fwd, up, 0.036, 0.018, 0.032, d.nSmall, d.small, wt('jaw', 1), () => F)
+  b.ellipsoid(v3(0, 0.318, 0.298), fwd, up, 0.018, 0.006, 0.021, 3, d.small - 2, wt('jaw', 1), () => ROLE.pink)
+  // the tiny smile: a thin stitched arc under the nose
+  const smile: Ring[] = []
+  const sw = 0.017
+  for (let i = 0; i <= 6; i++) {
+    const a = Math.PI * (0.12 + (0.76 * i) / 6)
+    const p = v3(Math.cos(a) * sw, 0.338 - Math.sin(a) * sw * 0.55, 0.334 - Math.sin(a) * 0.004)
+    smile.push({ c: p, a: v3(0, 0.0022, 0), b: v3(0, 0, 0.0022), w: head, top: ROLE.mouth, bot: ROLE.mouth, mud: 0, mudBot: 0 })
+  }
+  b.loft(smile, 4, 1)
+  // soft floppy rounded drop ears, warmer than her coat, hanging close at the sides of her head
+  for (const s of [1, -1] as const) {
+    const ear = wt(s > 0 ? 'earL' : 'earR', 1)
+    const eUp = v3(-0.32 * s, 1, 0).normalize()
+    b.ellipsoid(v3(0.166 * s, 0.37, 0.13), v3(0, 0, 1), eUp, 0.028, 0.098, 0.064, d.nPart, d.ear, ear, () => ROLE.ear)
+  }
+  // ---- the glossy bits: nose and eyes ----
+  b.gloss = 1
+  b.ellipsoid(v3(0, 0.364, 0.33), v3(0, 0.25, 0.97).normalize(), v3(0, 0.97, -0.25).normalize(), 0.024, 0.017, 0.016, d.nSmall, d.small, head, () => ROLE.nose)
   const eyes: V3[] = []
+  const r = 0.035
   for (const s of [1, -1] as const) {
-    const ang = 1.0
-    const radial = at.a.clone().multiplyScalar(Math.cos(ang)).addScaledVector(at.b, Math.sin(ang) * s)
-    const p = at.c.clone().add(radial)
-    const n = radial.clone().normalize().add(v3(0, 0, 1.05)).normalize()
-    const r = 0.0102
-    const centre = p.addScaledVector(n, -r * 0.42)
+    const ex = 0.074 * s
+    const ey = 0.408
+    const q = Math.sqrt(Math.max(0, 1 - (ex / H.rx) ** 2 - ((ey - H.c.y) / H.ry) ** 2))
+    const surf = v3(ex, ey, H.c.z + H.rz * q)
+    const n = v3(ex / H.rx ** 2, (ey - H.c.y) / H.ry ** 2, (surf.z - H.c.z) / H.rz ** 2).normalize()
+    // looking forward a little more than the surface faces, so the eyes read from the front
+    n.lerp(fwd, 0.35).normalize()
+    const centre = surf.clone().addScaledVector(n, -r * 0.22)
     eyes.push(centre)
-    const up = v3(0, 1, 0).addScaledVector(n, -n.y).normalize().applyAxisAngle(n, -0.2 * s)
+    const eUp = v3(0, 1, 0).addScaledVector(n, -n.y).normalize()
     const w = wt(s > 0 ? 'eyeL' : 'eyeR', 1)
-    b.ellipsoid(centre, n, up, r * 1.32, r * 0.78, r * 0.9, d.nSmall, d.small + 2, w, (k) => (k <= d.nSmall / 2 ? ROLE.rim : ROLE.eye))
-    const glint = centre.clone().addScaledVector(n, r * 0.7).addScaledVector(up, r * 0.3).add(v3(0.002, 0, 0))
-    b.ellipsoid(glint, n, up, r * 0.3, r * 0.28, r * 0.2, 2, 4, w, () => ROLE.white)
+    b.ellipsoid(centre, n, eUp, r, r * 1.06, r * 0.7, d.nPart, d.part, w, () => ROLE.eye)
+    const side = eUp.clone().cross(n).normalize()
+    // the highlight: up and toward the nose, just proud of the bead
+    const glint = centre.clone().addScaledVector(n, r * 0.62).addScaledVector(eUp, r * 0.4).addScaledVector(side, -s * r * 0.3)
+    b.ellipsoid(glint, n, eUp, r * 0.3, r * 0.3, r * 0.14, Math.max(3, d.nSmall - 2), d.small - 2, w, () => ROLE.white)
   }
-  // collar: a band that follows the neck
+  b.gloss = 0
+  // ---- the collar ----
+  const { c, n } = COLLAR
+  const front = v3(0, -n.z, n.y)
   const band: Ring[] = []
-  for (const [u, k] of [[0.36, 1.05], [0.5, 1.11], [0.64, 1.05]] as const) {
-    const r = sampleRing(torso, 8, u)
-    r.a.multiplyScalar(k)
-    r.b.multiplyScalar(k + 0.03)
-    r.top = r.bot = ROLE.collar
-    band.push(r)
+  for (const [o, k] of [[-0.009, 1], [0, 1.04], [0.009, 1]] as const) {
+    band.push({ c: c.clone().addScaledVector(n, o), a: front.clone().multiplyScalar(COLLAR.front * k), b: v3(COLLAR.side * k, 0, 0), w: wt('neck', 0.7, 'chest', 0.3), top: ROLE.collar, bot: ROLE.collar, mud: 0, mudBot: 0 })
   }
   b.loft(band, d.torso, 1)
-  const throat = sampleRing(torso, 8, 0.5)
-  const charm = throat.c.clone().addScaledVector(throat.a, -1.13)
-  return { b, eye: [eyes[0], eyes[1]], charm }
+  const charm = c.clone().addScaledVector(front, COLLAR.front * 1.06)
+  return { b, eye: [eyes[0], eyes[1]], eyeR: r, charm }
 }
 
 /**
@@ -499,13 +518,8 @@ function buildShape(d: Detail): Built {
  */
 function buildCoat(d: Detail): { b: Builder; ring: number[]; rings: number } {
   const b = new Builder()
-  const src = torsoRings()
-    .slice(2, 9)
-    .map((r, i, all) => {
-      // a touch wider at the ends, so the hems sit on the fur
-      const k = 1.08 + (i === 0 || i === all.length - 1 ? 0.03 : 0)
-      return { ...r, a: r.a.clone().multiplyScalar(k), b: r.b.clone().multiplyScalar(k + 0.04) }
-    })
+  const us = [-0.8, -0.55, -0.25, 0.05, 0.35, 0.6, 0.8]
+  const src = us.map((u, i) => bodyRing(u, 1.16 + (i === 0 || i === us.length - 1 ? 0.03 : 0)))
   const radial = Math.max(10, d.torso - 2)
   b.loft(src, radial, d.sub)
   const rings = b.pos.length / 3 / radial
@@ -589,14 +603,14 @@ function gait(S: Setter, p: number, amp: number) {
     const { x, lift, push } = step(ph)
     if (front) {
       // reach forward from the shoulder, fold the wrist under in the air, and roll over the toes
-      S(`arm${L}`, (-0.42 * x - 0.1 * lift) * amp)
-      S(`fore${L}`, (-0.8 * lift + 0.12 * push) * amp)
-      S(`paw${L}`, (1.05 * lift - 0.25 * push) * amp)
+      S(`arm${L}`, (-0.42 * x - 0.3 * lift) * amp)
+      S(`fore${L}`, (-1.1 * lift + 0.12 * push) * amp)
+      S(`paw${L}`, (1.25 * lift - 0.25 * push) * amp)
     } else {
       // the hind leg drives back further than it reaches, bending at stifle and hock in the air
-      S(`thigh${L}`, (-0.36 * x + 0.06) * amp)
-      S(`shin${L}`, (0.7 * lift + 0.1 * push) * amp)
-      S(`meta${L}`, (-0.55 * lift - 0.12 * push) * amp)
+      S(`thigh${L}`, (-0.36 * x + 0.06 - 0.4 * lift) * amp)
+      S(`shin${L}`, (1.4 * lift + 0.1 * push) * amp)
+      S(`meta${L}`, (-0.9 * lift - 0.12 * push) * amp)
       S(`foot${L}`, 0.3 * lift * amp)
     }
   }
@@ -607,12 +621,12 @@ function gait(S: Setter, p: number, amp: number) {
   leg('L', false, p + Math.PI + lead)
 }
 
-/** How she carries her tail at rest: hanging from the croup, with a soft upward curve to the tip. */
+/** How she carries her fluffy tail at rest: out from the croup and curling softly up, like a plush toy's. */
 function tailCarry(S: Setter, lift = 0) {
-  S('tail1', -0.42 + lift)
-  S('tail2', -0.1)
-  S('tail3', 0.14)
-  S('tail4', 0.2)
+  S('tail1', 0.12 + lift * 0.5)
+  S('tail2', 0.22)
+  S('tail3', 0.24)
+  S('tail4', 0.18)
 }
 
 function sitBase(S: Setter, both: Both, hip: number) {
@@ -633,14 +647,17 @@ function sitBase(S: Setter, both: Both, hip: number) {
   S('tail2', 0.1)
 }
 
+/**
+ * Lying down, felt-toy style: her stubby front legs stretched out flat in front, her hind legs
+ * tucked forward along her sides, so her round tummy rests on the floor.
+ */
 function lieBase(S: Setter, both: Both) {
-  both('arm', 0.3)
-  both('fore', -1.87)
-  both('paw', 0.55)
-  both('thigh', -0.65, 0, 0.12)
-  both('shin', 1.0)
-  both('meta', -1.66)
-  both('foot', 1.1)
+  both('arm', -1.3)
+  both('fore', -0.2)
+  both('paw', 1.45)
+  both('thigh', -1.3, 0, 0.18)
+  both('shin', 0.25)
+  both('foot', 1.0)
   S('tail1', -0.25)
 }
 
@@ -666,8 +683,8 @@ function poseInto(out: Float32Array, pose: DogPose, t: number, paw: PawVariant) 
       // a slight head nod twice a stride (her head dips as each pair lands), the shoulders and
       // hips rolling gently against each other, and her ears and tail swinging along
       const bob = Math.sin(2 * p + 0.6)
-      S('neck', 0.05 * bob)
-      S('head', -0.025 * bob)
+      S('neck', 0.09 * bob)
+      S('head', -0.045 * bob)
       S('hips', 0, 0.025 * Math.sin(p), 0.03 * Math.sin(p + 0.25))
       S('spine', 0, 0.03 * Math.sin(p), -0.05 * Math.sin(p + 0.25))
       S('chest', 0, 0, 0.02 * Math.sin(p))
@@ -708,40 +725,36 @@ function poseInto(out: Float32Array, pose: DogPose, t: number, paw: PawVariant) 
       // a relaxed down: front legs straight out in front, her hips rolled onto her right side
       // with both hind legs out to her left, the top one forward; chest and head stay upright
       lieBase(S, both)
-      S('hips', 0, 0.1, 0.5)
-      S('spine', 0, -0.05, -0.32)
-      S('chest', 0, -0.05, -0.16)
-      S('thighL', -0.3, 0, -0.38)
-      S('shinL', 0.1)
-      S('metaL', 0.25)
-      S('thighR', 0.15, 0, 0.22)
-      S('shinR', 0.15)
-      S('tail1', -0.1, 0.35, 0)
-      S('tail2', 0, 0.25, 0)
-      both('arm', -0.25)
-      both('fore', 0.35)
-      both('paw', -0.2)
+      S('hips', 0, 0.1, 0.22)
+      S('spine', 0, -0.05, -0.12)
+      S('chest', 0, -0.05, -0.08)
+      S('thighL', 0.1, 0, 0.25)
+      S('thighR', 0.15, 0, 0.12)
+      S('tail1', -0.1, 0.45, 0)
+      S('tail2', 0, 0.3, 0)
       break
     case 'peekaboo':
       lieBase(S, both)
       S('chest', 0.1)
       S('neck', 1.45)
       S('head', -0.95)
-      both('arm', -0.8)
-      both('fore', 0.2, 0, -0.7)
-      both('paw', 1.35)
+      both('arm', 0.8)
+      both('fore', -1.47, 0, -0.7)
+      both('paw', 0.45)
       break
     case 'sleep':
       lieBase(S, both)
-      S('hips', 0, -0.7, 0)
-      S('spine', 0, 0.55, 0)
-      S('chest', 0.1, 0.55, 0)
-      S('neck', 1.25, 0.55, 0)
-      S('head', -0.95, 0.75, 0.25)
-      S('tail1', -0.1, -0.75, 0)
-      S('tail2', 0, -0.65, 0)
-      S('tail3', 0, -0.6, 0)
-      S('tail4', 0, -0.5, 0)
+      // curled up towards her right (so her face shows in the room): her body bent round, her big head
+      // laid down sideways on her front paws, and her fluffy tail curled round along her side
+      S('hips', 0, 0.5, 0)
+      S('spine', 0, -0.32, 0)
+      S('chest', 0, -0.32, 0)
+      S('neck', 0.6, -0.35, 0)
+      S('head', -0.2, -0.5, -0.12)
+      S('tail1', -0.3, 1.15, 0)
+      S('tail2', 0, 0.95, 0)
+      S('tail3', 0, 0.85, 0)
+      S('tail4', 0, 0.5, 0)
       break
     case 'belly':
       S('root', 0, 0, Math.PI)
@@ -854,7 +867,11 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
 
 export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
   const d = DETAIL[quality]
-  const { b, eye, charm } = buildShape(d)
+  const { b, eye, eyeR: er, charm } = buildShape(d)
+  // the felt toy is drawn a little large; she is shrunk to about her old size in the room
+  for (let i = 0; i < b.pos.length; i++) b.pos[i] *= FELT_SCALE
+  for (const p of [eye[0], eye[1], charm]) p.multiplyScalar(FELT_SCALE)
+  const eyeR = er * FELT_SCALE
   const nv = b.pos.length / 3
 
   const geo = new THREE.BufferGeometry()
@@ -863,11 +880,12 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
   geo.setAttribute('color', colour)
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(b.si, 4))
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(b.sw, 4))
+  geo.setAttribute('gloss', new THREE.Float32BufferAttribute(b.gl, 1))
   geo.setIndex(b.idx)
   geo.computeVertexNormals()
 
   // bones
-  const rest: V3[] = BONES.map((n) => v3(REST[n][1], REST[n][2], REST[n][3]))
+  const rest: V3[] = BONES.map((n) => v3(REST[n][1], REST[n][2], REST[n][3]).multiplyScalar(FELT_SCALE))
   rest[BI.eyeL].copy(eye[0])
   rest[BI.eyeR].copy(eye[1])
   const parent: number[] = BONES.map((n) => (REST[n][0] ? BI[REST[n][0] as BoneName] : -1))
@@ -882,7 +900,20 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
     if (parent[i] >= 0) bones[parent[i]].add(bone)
   })
 
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 })
+  // soft matte felt with a pale sheen at the edges, like the felt creatures' (`../creatures/model.ts`)
+  const material = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, metalness: 0, sheen: 1, sheenRoughness: 0.55, sheenColor: new THREE.Color('#fff0dc') })
+  // her eyes and nose are glossy beads in the same mesh (one draw call): the felt reads a
+  // per-vertex `gloss` that lowers its roughness and takes away the sheen there
+  material.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', 'attribute float gloss;\nvarying float vGloss;\n#include <common>')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGloss = gloss;')
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', 'varying float vGloss;\n#include <common>')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.18, vGloss);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.sheenColor *= 1.0 - vGloss;')
+  }
+  material.customProgramCacheKey = () => 'dog-felt-gloss'
   const mesh = new THREE.SkinnedMesh(geo, material)
   mesh.name = 'dog'
   mesh.castShadow = true
@@ -896,7 +927,7 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
   mesh.bind(skeleton)
 
   // the charm on her collar: a round tag, or the gold heart at "best friend"
-  const tagGeo = new THREE.CylinderGeometry(0.0105, 0.0105, 0.003, quality === 'low' ? 10 : 16)
+  const tagGeo = new THREE.CylinderGeometry(0.016 * FELT_SCALE, 0.016 * FELT_SCALE, 0.004, quality === 'low' ? 10 : 16)
   tagGeo.rotateX(Math.PI / 2)
   const tagMat = new THREE.MeshStandardMaterial({ color: '#efe9f8', roughness: 0.35, metalness: 0.45 })
   const heartGeo = heartGeometry()
@@ -905,7 +936,8 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
   tag.name = 'dog-tag'
   const heart = new THREE.Mesh(heartGeo, heartMat)
   heart.name = 'dog-heart'
-  const charmAt = charm.clone().sub(rest[BI.neck]).add(v3(0, -0.012, 0.006))
+  heart.scale.setScalar(1.3)
+  const charmAt = charm.clone().sub(rest[BI.neck]).add(v3(0, -0.016, 0.006))
   tag.position.copy(charmAt)
   heart.position.copy(charmAt)
   bones[BI.neck].add(tag, heart)
@@ -913,7 +945,7 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
   // holiday sunglasses (30 November 2026): two dark round lenses and a bridge, on the head, hidden until a holiday
   const glasses = new THREE.Group()
   glasses.name = 'dog-sunglasses'
-  const lensR = 0.0165
+  const lensR = eyeR * 1.35
   const lensGeo = new THREE.CylinderGeometry(lensR, lensR, 0.004, quality === 'low' ? 12 : 20)
   lensGeo.rotateX(Math.PI / 2)
   const lensMat = new THREE.MeshStandardMaterial({ color: '#1f1b24', roughness: 0.15, metalness: 0.4 })
@@ -921,13 +953,13 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
   const headAt = rest[BI.head]
   for (const e of [eye[0], eye[1]]) {
     const lens = new THREE.Mesh(lensGeo, lensMat)
-    lens.position.copy(e).sub(headAt).add(v3(0, 0.002, 0.012))
+    lens.position.copy(e).sub(headAt).add(v3(0, 0.002, 0.024))
     glasses.add(lens)
   }
   const gap = Math.abs(eye[0].x - eye[1].x) - lensR * 2
   const bridgeGeo = new THREE.BoxGeometry(Math.max(0.004, gap + 0.004), 0.004, 0.004)
   const bridge = new THREE.Mesh(bridgeGeo, frameMat)
-  bridge.position.copy(eye[0]).add(eye[1]).multiplyScalar(0.5).sub(headAt).add(v3(0, 0.006, 0.012))
+  bridge.position.copy(eye[0]).add(eye[1]).multiplyScalar(0.5).sub(headAt).add(v3(0, 0.008, 0.03))
   glasses.add(bridge)
   glasses.visible = false
   bones[BI.head].add(glasses)
@@ -939,9 +971,12 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
   const bandana = new THREE.Mesh(kerchief.geo, bandanaMat)
   bandana.name = 'dog-bandana'
   bandana.position.copy(charm).sub(rest[BI.neck])
+  // sized for her round felt neck
+  bandana.scale.setScalar(1.55 * FELT_SCALE)
   bandana.visible = false
   bones[BI.neck].add(bandana)
   const coatShape = buildCoat(d)
+  for (let i = 0; i < coatShape.b.pos.length; i++) coatShape.b.pos[i] *= FELT_SCALE
   const coatGeo = new THREE.BufferGeometry()
   coatGeo.setAttribute('position', new THREE.Float32BufferAttribute(coatShape.b.pos, 3))
   const coatColour = new THREE.Float32BufferAttribute(new Float32Array(coatShape.b.pos.length), 3)
@@ -962,7 +997,7 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
 
   const mouth = new THREE.Object3D()
   mouth.name = 'dog-mouth'
-  mouth.position.set(0, 0.011, 0.068)
+  mouth.position.set(0, 0.012, 0.07).multiplyScalar(FELT_SCALE)
   bones[BI.jaw].add(mouth)
   const top = new THREE.Object3D()
   top.name = 'dog-top'
@@ -980,22 +1015,23 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
     pal[ROLE.coat].getHSL(hsl)
     // her saddle, the top of her head and her tail: a soft gold over the white-gold, so she reads
     // as a light golden and not as white
-    pal[ROLE.gold].setHSL(hsl.h, Math.min(1, hsl.s + 0.14), Math.max(0, hsl.l - 0.06))
+    pal[ROLE.gold].setHSL(hsl.h, Math.min(1, hsl.s + 0.16), Math.max(0, hsl.l - 0.035))
     // ears: a warmer golden apricot than the body
     pal[ROLE.ear].set(c.coat).lerp(apricot, 0.55)
     pal[ROLE.feather].set(c.feather)
-    // the nose leather: her nose colour, a little deeper, with darker nostrils
-    pal[ROLE.nose].set(c.nose).multiplyScalar(0.72)
+    // the small rounded nose button: her nose colour, a good deal deeper
+    pal[ROLE.nose].set(c.nose).multiplyScalar(0.5)
     pal[ROLE.noseEdge].set(c.nose).multiplyScalar(0.42)
     pal[ROLE.rim].set(c.nose).lerp(darkRim, 0.85)
-    pal[ROLE.eye].set('#3a2014')
+    // big glossy black bead eyes
+    pal[ROLE.eye].set('#17110f')
     // a bandana takes the charm's place (and colours the collar); a coat goes over her back
     const o = l.outfit ?? {}
     const neckCloth = o.darts ? DARTS_BANDANA.colour : o.bandana
     pal[ROLE.collar].set(neckCloth ?? l.scarf ?? '#c8b1ee')
     pal[ROLE.pink].set('#ee9aa8')
     pal[ROLE.white].set('#ffffff')
-    pal[ROLE.mouth].set('#8d7378') // lips: a grey-pink, a little darker than her muzzle
+    pal[ROLE.mouth].set(c.nose).multiplyScalar(0.55) // the stitched smile and the mouth inside
     const arr = colour.array as Float32Array
     const muddy = l.muddy === true
     for (let i = 0; i < nv; i++) {
@@ -1016,7 +1052,7 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
       arr[i * 3 + 2] = bl
     }
     colour.needsUpdate = true
-    material.roughness = l.shiny ? 0.42 : 0.86
+    material.roughness = l.shiny ? 0.42 : 1
     material.metalness = l.shiny ? 0.06 : 0
     bandana.visible = !!neckCloth
     heart.visible = !neckCloth && l.bestFriend === true
@@ -1057,7 +1093,7 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
   setLook(look)
 
   // ---- ground samples: a spread of body vertices, with their offsets from each bone ----
-  const skip = new Set<number>([BI.tail2, BI.tail3, BI.tail4, BI.earL, BI.earR])
+  const skip = new Set<number>([BI.tail2, BI.tail3, BI.tail4])
   const sBone: number[] = []
   const sWeight: number[] = []
   const sOff: number[] = []
@@ -1144,6 +1180,11 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
       post('tail4', 0, 0.3 * wag * sw(1.8), 0)
     }
     const closed = clamp01(Math.max(f.eyesClosed ?? 0, share(f, mix, 'sleep', 'playDead')))
+    // breathing: her middle swells a little and settles, slower when she sleeps
+    const br = clamp01(f.breathe ?? 0)
+    const asleep = share(f, mix, 'sleep')
+    const swell = br * (0.5 + 0.5 * Math.sin(t * (2.4 - 0.9 * asleep)))
+    scale[BI.breath].set(1 + 0.045 * swell, 1 + 0.06 * swell, 1 + 0.015 * swell)
     scale[BI.eyeL].y = scale[BI.eyeR].y = 1 - 0.86 * closed
 
     // forward kinematics in the rig's own space, to find the ground
