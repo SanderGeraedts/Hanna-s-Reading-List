@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { AlbumLink } from './albums/openAlbum'
+import { useEffect, useMemo } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { christmasDays } from '#/lib/christmas'
@@ -20,7 +21,6 @@ import {
   yearInOneLine,
 } from '#/lib/celebrationExtras'
 import { confetti } from './Confetti'
-import { CelebrationsCollection } from './CelebrationsCollection'
 
 /** The birthday's and the New Year's confetti show once per device and day. */
 const CONFETTI_KEY = 'hannas-reading-list:celebration-confetti'
@@ -63,7 +63,6 @@ export function CelebrationCard({
     [books, today, settings, loaded],
   )
   const count = useMemo(() => keepsakeCount(celebrationCollection(days, today, settings)), [days, today, settings])
-  const [open, setOpen] = useState(false)
 
   const party = on.some((o) => o.id === 'birthday' || (o.id === 'new-year' && today === o.to))
   useEffect(() => {
@@ -112,10 +111,8 @@ export function CelebrationCard({
           {bdayBook.inDays === 0 ? '. Finish a book today for a secret surprise.' : '.'}
         </p>
       )}
-      <button type="button" className="link-btn small-text" onClick={() => setOpen(true)}>
-        Celebrations collection ({count}) ›
-      </button>
-      {open && <CelebrationsCollection books={books} settings={settings} now={now} onClose={() => setOpen(false)} />}
+      {/* the collection is in 📚 Albums now (Hanna, 5 Dec 2026) */}
+      <AlbumLink id="celebrations" label={`Celebrations collection (${count})`} />
     </section>
   )
 }

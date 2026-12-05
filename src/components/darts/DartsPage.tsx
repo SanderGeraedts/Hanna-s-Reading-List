@@ -1,3 +1,4 @@
+import { AlbumLink } from '../albums/openAlbum'
 import { useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { nickOf, opponentOf } from '#/lib/darts/store'
@@ -9,7 +10,7 @@ import type { DartsSlotProps } from './slots'
 import { BoardSlot } from './BoardSlot'
 import { TournamentsSlot } from './TournamentsSlot'
 import { Kickoff } from './Kickoff'
-import { LuckyDart, Scoreboard, Stats, ThisMatch, Trophies } from './Sections'
+import { LuckyDart, Scoreboard, Stats, ThisMatch } from './Sections'
 import { Settings } from './Settings'
 import { WalkOn, markWalkOnSeen, walkOnSeen } from './WalkOn'
 
@@ -77,7 +78,11 @@ export function DartsPage({ books, accountId, onShowBook, today }: Props) {
             <ThisMatch match={game.matches.at(-1)!} nick={nick} worm={worm} books={byId} today={state.today} onShowBook={onShowBook} />
             <LuckyDart book={lucky} onShowBook={onShowBook} />
             <Stats stats={stats} />
-            <Trophies matches={game.matches} nick={nick} worm={worm} books={byId} onShowBook={onShowBook} />
+            {/* the trophy shelf is in 📚 Albums now (Hanna, 5 Dec 2026) */}
+            <section className="dash-card" aria-labelledby="darts-trophies-title">
+              <h2 id="darts-trophies-title">Trophies</h2>
+              <AlbumLink id="trophies" label={`🏆 Trophies · ${game.matches.filter((m) => m.winner === 'her').length} won`} />
+            </section>
             <BoardSlot {...slot} />
             <TournamentsSlot {...slot} />
             <Settings {...slot} />

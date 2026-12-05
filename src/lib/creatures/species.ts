@@ -94,6 +94,18 @@ export interface Species {
   shiny: true
   palette: CreaturePalette
   shinyPalette: CreaturePalette
+  /**
+   * The tummy in the flat garden's little drawing, when `belly` isn't a tummy colour on this
+   * creature (the unicorn's `belly` is the mint of its mane, Hanna 5 December 2026). The 3D
+   * model keeps its own palette.
+   */
+  flatBelly?: { normal: string; shiny: string }
+}
+
+/** The colours of a creature's flat-garden drawing: its palette, with its flat tummy if it has one. */
+export function flatPalette(s: Species, shiny: boolean): CreaturePalette {
+  const p = shiny ? s.shinyPalette : s.palette
+  return s.flatBelly ? { ...p, belly: shiny ? s.flatBelly.shiny : s.flatBelly.normal } : p
 }
 
 /** Shorthand for a palette row of Design §7: body, belly, accent, accent2, nose. */
@@ -123,7 +135,7 @@ export const SPECIES: readonly Species[] = [
       sources: ['https://canids.org/species/view/PREKLP237241', 'https://eunis.eea.europa.eu/species/11350'],
     },
     shiny: true,
-    palette: pal('#df7a35', '#f7efe4', '#3a2a24', '#3a2a24', '#2b2a2f'),
+    palette: pal('#d9733a', '#f2e6d0', '#5a4033', '#5a4033', '#2e2522'),
     shinyPalette: pal('#c9ccd6', '#fbfaf7', '#5a5f6e', '#5a5f6e', '#2b2a2f'),
   },
   {
@@ -140,8 +152,8 @@ export const SPECIES: readonly Species[] = [
       ],
     },
     shiny: true,
-    palette: pal('#a87a52', '#c49a70', '#6e4d33', '#6e4d33', '#4a3628'),
-    shinyPalette: pal('#d9a95e', '#efd3a0', '#a8763a', '#a8763a', '#4a3628'),
+    palette: pal('#a9774c', '#dcbf98', '#7a5538', '#7a5538', '#3e2b20'),
+    shinyPalette: pal('#d9a95e', '#f4e2bf', '#a8763a', '#a8763a', '#3e2b20'),
   },
   {
     id: 'red-squirrel',
@@ -150,7 +162,7 @@ export const SPECIES: readonly Species[] = [
     scientificName: 'Sciurus vulgaris',
     redList: { category: 'Least Concern', sources: ['https://www.mammaldiversity.org/taxon/1001701'] },
     shiny: true,
-    palette: pal('#b5481f', '#f3e6d2', '#8f3816', '#8f3816', '#3a2a24'),
+    palette: pal('#c05a2c', '#f3e6d2', '#8c3d1e', '#8c3d1e', '#3a2a24'),
     shinyPalette: pal('#3e3a48', '#f3e6d2', '#d9a85b', '#d9a85b', '#2b2a2f'),
   },
   {
@@ -163,7 +175,7 @@ export const SPECIES: readonly Species[] = [
       sources: ['https://datazone.birdlife.org/species/factsheet/adelie-penguin-pygoscelis-adeliae/summary'],
     },
     shiny: true,
-    palette: pal('#33343f', '#f7f7f4', '#f7f7f4', '#e7a3a0', '#2b2a2f'),
+    palette: pal('#1f2331', '#f5f1e8', '#fbf9f4', '#eaa59f', '#1c1c21'),
     shinyPalette: pal('#6e4f8f', '#fbf6ee', '#d9a85b', '#e7a3a0', '#2b2a2f'),
   },
   // ---- uncommon -----------------------------------------------------------
@@ -181,7 +193,7 @@ export const SPECIES: readonly Species[] = [
       ],
     },
     shiny: true,
-    palette: pal('#8a6a4e', '#e8d4b8', '#5e4634', '#5e4634', '#2b2a2f'),
+    palette: pal('#8c6d52', '#efe0c8', '#5e4636', '#5e4636', '#2e2522'),
     shinyPalette: pal('#e8c9a0', '#fff4ea', '#d9a85b', '#d9a85b', '#2b2a2f'),
   },
   {
@@ -209,7 +221,7 @@ export const SPECIES: readonly Species[] = [
       sources: ['https://mammaldiversity.org/taxon/1000001', 'https://australian.museum/Platypus'],
     },
     shiny: true,
-    palette: pal('#8a6440', '#c9a27a', '#5a5c66', '#5a5c66', '#2b2a2f'),
+    palette: pal('#8f6a48', '#d4b48e', '#8d8f96', '#6e7079', '#2b2a2f'),
     shinyPalette: pal('#5fa8a0', '#cfe8e2', '#d9a85b', '#d9a85b', '#2b2a2f'),
   },
   // ---- rare ---------------------------------------------------------------
@@ -227,8 +239,8 @@ export const SPECIES: readonly Species[] = [
       ],
     },
     shiny: true,
-    palette: pal('#9196a0', '#ece6dc', '#ece6dc', '#ece6dc', '#2b2a2f'),
-    shinyPalette: pal('#dcb882', '#fbf3e3', '#fbf3e3', '#fbf3e3', '#5a3e2a'),
+    palette: pal('#959aa3', '#efe9df', '#676b74', '#676b74', '#2e2b30'),
+    shinyPalette: pal('#dcb882', '#fbf3e3', '#a8814f', '#a8814f', '#5a3e2a'),
   },
   {
     id: 'giant-panda',
@@ -241,7 +253,7 @@ export const SPECIES: readonly Species[] = [
       sources: ['https://www.nationalzoo.si.edu/animals/news/giant-panda-status-upgraded-endangered-vulnerable'],
     },
     shiny: true,
-    palette: pal('#f4f1ea', '#f4f1ea', '#2e2c30', '#2e2c30', '#2b2a2f'),
+    palette: pal('#f1ede4', '#f8f3e8', '#29272b', '#29272b', '#1f1e22'),
     shinyPalette: pal('#fbf3e3', '#fbf3e3', '#b07a30', '#b07a30', '#2b2a2f'),
   },
   {
@@ -258,7 +270,7 @@ export const SPECIES: readonly Species[] = [
       ],
     },
     shiny: true,
-    palette: pal('#f3efe6', '#f3efe6', '#e3d9c6', '#e3d9c6', '#2b2a2f'),
+    palette: pal('#ece5d6', '#f7f2e8', '#b8ab96', '#e8d2c0', '#2b2a2f'),
     shinyPalette: pal('#cfe6e0', '#f3faf7', '#9d86d1', '#d9a85b', '#2b2a2f'),
   },
   // ---- very rare ----------------------------------------------------------
@@ -276,7 +288,7 @@ export const SPECIES: readonly Species[] = [
       ],
     },
     shiny: true,
-    palette: pal('#c1552a', '#f7efe4', '#3a2622', '#8a3a1c', '#2b2a2f'),
+    palette: pal('#c65f36', '#f4ebdd', '#4a302a', '#8a3d22', '#2e2522'),
     shinyPalette: pal('#e0a64e', '#fffaf0', '#5a3b2a', '#b07a30', '#2b2a2f'),
   },
   {
@@ -293,8 +305,8 @@ export const SPECIES: readonly Species[] = [
       ],
     },
     shiny: true,
-    palette: pal('#3a3d48', '#f7f5ef', '#f2b23e', '#fbe7b0', '#2b2a2f'),
-    shinyPalette: pal('#46508f', '#f7f5ef', '#f4d68c', '#fbe7b0', '#2b2a2f'),
+    palette: pal('#3b4c6a', '#f8efd2', '#efa53e', '#1d2029', '#1c1c21'),
+    shinyPalette: pal('#5a64a3', '#f7f3e6', '#f4c870', '#2c3160', '#2b2a2f'),
   },
   {
     id: 'ring-tailed-lemur',
@@ -310,8 +322,8 @@ export const SPECIES: readonly Species[] = [
       ],
     },
     shiny: true,
-    palette: pal('#a19a94', '#f4f1ea', '#2b2a2f', '#f4f1ea', '#2b2a2f'),
-    shinyPalette: pal('#8f7fa8', '#f4f1ea', '#4a3a5e', '#f4f1ea', '#2b2a2f'),
+    palette: pal('#a2a4aa', '#fbf9f4', '#2a2a2e', '#e0a23e', '#1f1e22'),
+    shinyPalette: pal('#9d8fb5', '#f6f3ec', '#4a3a5e', '#e8b85a', '#2b2a2f'),
   },
   // ---- epic ---------------------------------------------------------------
   {
@@ -328,7 +340,7 @@ export const SPECIES: readonly Species[] = [
       ],
     },
     shiny: true,
-    palette: pal('#33343f', '#f7f5ef', '#2b2a2f', '#e88a8a', '#2b2a2f'),
+    palette: pal('#1f2331', '#f5f1e8', '#1b1d25', '#ec9b96', '#1c1c21'),
     shinyPalette: pal('#7a5a2e', '#fbf3e3', '#d9a85b', '#e88a8a', '#2b2a2f'),
   },
   {
@@ -342,7 +354,7 @@ export const SPECIES: readonly Species[] = [
       sources: ['https://amphibiaweb.org/species/3842'],
     },
     shiny: true,
-    palette: pal('#f4b6c4', '#fbd9e0', '#e0607e', '#e0607e', '#d98a8a'),
+    palette: pal('#f6b4ca', '#fcdee8', '#e2668a', '#e2668a', '#d98a8a'),
     shinyPalette: pal('#f5d27a', '#fbebc0', '#e98a6a', '#e98a6a', '#d98a8a'),
   },
   // ---- legendary (fantasy) ------------------------------------------------
@@ -351,7 +363,7 @@ export const SPECIES: readonly Species[] = [
     name: 'Book dragon',
     tier: 'legendary',
     shiny: true,
-    palette: pal('#6f9a7c', '#f0e2c0', '#d9a85b', '#8a3a4a', '#2b2a2f'),
+    palette: pal('#7ccbb3', '#f8ebcd', '#e2b264', '#b04a55', '#2b2a2f'),
     shinyPalette: pal('#8f6fb8', '#f6ecd6', '#d9a85b', '#4a5aa8', '#2b2a2f'),
   },
   {
@@ -359,24 +371,26 @@ export const SPECIES: readonly Species[] = [
     name: 'Library owl',
     tier: 'legendary',
     shiny: true,
-    palette: pal('#8a6a52', '#efe2cc', '#5e4634', '#d9a85b', '#d9a85b'),
-    shinyPalette: pal('#3f4a7a', '#dfe3f5', '#2b2f4f', '#f4d68c', '#d9a85b'),
+    palette: pal('#94725a', '#f1e4cc', '#5e4634', '#d9a85b', '#dfa651'),
+    shinyPalette: pal('#4a5584', '#dfe3f5', '#2b2f4f', '#f4d68c', '#dfa651'),
   },
   {
     id: 'bookmark-fox',
     name: 'Bookmark fox',
     tier: 'legendary',
     shiny: true,
-    palette: pal('#f3e9d8', '#fffaf0', '#b0413e', '#d9a85b', '#2b2a2f'),
-    shinyPalette: pal('#f2d9a0', '#fbf0d6', '#9a5fb5', '#5f86d9', '#2b2a2f'),
+    palette: pal('#c7b3dd', '#fbf3e6', '#8a6fae', '#cf5f6d', '#3b3142'),
+    shinyPalette: pal('#efd7a2', '#fbf0d6', '#c48f4c', '#5f86d9', '#3b3142'),
   },
   {
     id: 'starlight-unicorn',
     name: 'Starlight unicorn',
     tier: 'legendary',
     shiny: true,
-    palette: pal('#fbf6ee', '#fbf6ee', '#d9a85b', '#9d86d1', '#e8a9a4'),
-    shinyPalette: pal('#4a5aa8', '#dfe3f5', '#f4d68c', '#f4d68c', '#e8a9a4'),
+    palette: pal('#f8f3ef', '#bfe3d2', '#e3b75e', '#bba5e3', '#f0a7bb'),
+    shinyPalette: pal('#55639f', '#a9d8e6', '#f4d68c', '#e0b6f0', '#f0a7bb'),
+    // a pearly tummy in the flat garden, not the mint of the mane
+    flatBelly: { normal: '#fffdfa', shiny: '#c9d0ec' },
   },
 ]
 

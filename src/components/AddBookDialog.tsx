@@ -5,6 +5,7 @@ import type { ChangeEvent, FormEvent } from 'react'
 import { getWorkDetails, lookupIsbn, searchBooks } from '#/server/openLibrary'
 import type { SearchResult } from '#/server/openLibrary'
 import type { Book, NewBook } from '#/lib/library'
+import { AuthorField } from './AuthorField'
 import { colorFromString, coverUrlForId } from '#/lib/cover'
 import { buildBook, bookWithCover } from '#/lib/buildBook'
 import type { PickedCover } from '#/lib/buildBook'
@@ -180,7 +181,7 @@ export function AddBookDialog({
           />
         )}
         {tab === 'isbn' && <IsbnTab onAdd={addFrom('isbn')} />}
-        {tab === 'manual' && <ManualTab onAdd={addFrom('manual')} isbn={manualIsbn} />}
+        {tab === 'manual' && <ManualTab onAdd={addFrom('manual')} isbn={manualIsbn} existing={existing} />}
         {/* a sleep read straight onto the Sleep shelf, like the wishlist (Hanna, 3 Dec): free, no token */}
         {tab === 'sleep' && (
           <>
@@ -436,10 +437,7 @@ function WishTab({
             <span>Title *</span>
             <input className="input" required value={form.title} onChange={set('title')} />
           </label>
-          <label className="field">
-            <span>Author(s)</span>
-            <input className="input" placeholder="Separate with commas" value={form.author} onChange={set('author')} />
-          </label>
+          <AuthorField value={form.author} onChange={(author) => setForm((f) => ({ ...f, author }))} books={existing} />
           <PriceInput
             label={
               <>
@@ -516,7 +514,7 @@ function IsbnTab({ onAdd }: { onAdd: (b: NewBook) => void }) {
   )
 }
 
-function ManualTab({ onAdd, isbn }: { onAdd: (b: NewBook) => void; isbn?: string }) {
+function ManualTab({ onAdd, isbn, existing }: { onAdd: (b: NewBook) => void; isbn?: string; existing: Book[] }) {
   const empty = { title: '', author: '', published: '', pages: '', isbn: isbn ?? '', description: '' }
   const [form, setForm] = useState(empty)
   const [problem, setProblem] = useState<string | null>(null)
@@ -561,10 +559,15 @@ function ManualTab({ onAdd, isbn }: { onAdd: (b: NewBook) => void; isbn?: string
         <span>Title *</span>
         <input className="input" autoFocus required value={form.title} onChange={set('title')} />
       </label>
-      <label className="field">
-        <span>Author(s)</span>
-        <input className="input" placeholder="Separate with commas" value={form.author} onChange={set('author')} />
-      </label>
+      <AuthorField
+        value={form.author}
+        onChange={(author) => {
+          setForm((f) => ({ ...f, author }))
+          setDone(false)
+          setProblem(null)
+        }}
+        books={existing}
+      />
       <div className="field-row">
         <label className="field">
           <span>Published</span>

@@ -94,3 +94,14 @@ describe('the darts night nudge', () => {
     expect(morningLines([], TODAY, new Set([TODAY]))).toEqual([DARTS_NIGHT_LINE])
   })
 })
+
+describe('her concert in the morning strip (Hanna, 5 December 2026)', () => {
+  const concerts = [{ i: 'cwinter1', d: '2026-12-13', t: '20:00', n: 'Winter concert', u: 1 }]
+  it('counts down first, before the darts nudge and the plan', () => {
+    expect(morningLines([], '2026-12-04', new Set(['2026-12-04']), concerts)).toEqual(['🎼 Winter concert in 9 days', DARTS_NIGHT_LINE])
+  })
+  it('wishes her good luck on the day and asks how it went the morning after', () => {
+    expect(morningLines([], '2026-12-13', undefined, concerts)).toEqual(['Good luck tonight! 🎼 Winter concert at 20:00.'])
+    expect(morningLines([], '2026-12-14', undefined, concerts)[0]).toMatch(/^How did it go\? 🎼/)
+  })
+})

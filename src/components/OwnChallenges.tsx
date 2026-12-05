@@ -40,6 +40,9 @@ import { addKeptDays, keptToSaveBack, mergeKeptDays } from '#/lib/keptDays'
 import { dogToSaveBack, mergeDog } from '#/lib/dog/store'
 import { cleanPending, practiceChange, practiceToSaveBack } from '#/lib/practice'
 import { checkoutToSaveBack, mergeCheckout } from '#/lib/darts/checkoutStore'
+import { mergeSint, sintToSaveBack } from '#/lib/sintStore'
+import { concertsToSaveBack, mergeConcerts } from '#/lib/concerts'
+import { arrangementToSaveBack, mergeArrangement } from '#/lib/arrangeStore'
 import { mergeRepaired, repairedToSaveBack } from '#/lib/repair'
 import type { PendingPractice } from '#/lib/practice'
 import { loadChallenges, saveChallenges } from '#/server/shelf'
@@ -139,11 +142,18 @@ export function useOwnChallenges(accountId: string | null) {
           const repairBack = repairedToSaveBack(fromServer.repaired, mergeRepaired(extrasOf(local).repaired, device.repaired))
           // the checkout puzzle only grows too (3 Dec 2026): a day played here that the server lacks goes back up
           const checkoutBack = checkoutToSaveBack(fromServer.checkout, mergeCheckout(extrasOf(local).checkout, device.checkout))
+          // her shoe evenings and pepernoten only grow too (5 Dec 2026)
+          const sintBack = sintToSaveBack(fromServer.sint, mergeSint(extrasOf(local).sint, device.sint))
+          // her concerts merge concert by concert, the newest change winning (5 Dec 2026): one added,
+          // changed or deleted here that never reached the server goes back up
+          const concertsBack = concertsToSaveBack(fromServer.concerts, mergeConcerts(extrasOf(local).concerts, device.concerts))
+          // her arrangement of the shelf treasures (5 Dec 2026): the newest change wins, as a whole
+          const arrangeBack = arrangementToSaveBack(fromServer.arrange, mergeArrangement(extrasOf(local).arrange, device.arrange))
           writeLocal(key, remote)
           setList(remote)
           if (!tick) writePending(key, null)
-          if (back || dogBack || tick || repairBack || checkoutBack) {
-            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }) }
+          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack) {
+            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }) }
             if (tick) {
               if (tick.practice) x.practice = tick.practice
               else delete x.practice
@@ -225,6 +235,17 @@ export function useOwnChallenges(accountId: string | null) {
     const checkout = mergeCheckout(before.checkout, next.checkout)
     if (checkout) x.checkout = checkout
     else delete x.checkout
+    // her shoe evenings and pepernoten only grow, her concerts and her arrangement keep their newest
+    // change (5 Dec 2026), also against a save from a view (or another tab) that hadn't seen it yet
+    const sint = mergeSint(before.sint, next.sint)
+    if (sint) x.sint = sint
+    else delete x.sint
+    const concerts = mergeConcerts(before.concerts, next.concerts)
+    if (concerts) x.concerts = concerts
+    else delete x.concerts
+    const arrange = mergeArrangement(before.arrange, next.arrange)
+    if (arrange) x.arrange = arrange
+    else delete x.arrange
     keepDevice(x)
     if (withoutExtras(base).length < MAX_CHALLENGES) store(listToSave(base, x, year(), MAX_CHALLENGES))
   }

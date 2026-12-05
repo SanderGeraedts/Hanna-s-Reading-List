@@ -295,6 +295,10 @@ export type RoomTouch =
   | 'sint-letter'
   | 'sint-shoe'
   | 'sint-surprise'
+  /** her shoe's small surprise on a morning after a shoe evening (sinterklaasShoe.ts) */
+  | 'sint-gift'
+  /** little felt Pieten on the bookcase and peeking from the chimney, in the Sinterklaas weeks */
+  | 'sint-pieten'
   | 'winter-start'
   | 'oliebollen'
   | 'fireworks'

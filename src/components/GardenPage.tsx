@@ -1,3 +1,4 @@
+import { AlbumLink } from './albums/openAlbum'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { GARDEN_ITEMS } from '#/lib/garden/numbers'
@@ -26,12 +27,11 @@ import { GARDEN_PREVIEW_KEY, gardenPreview } from '#/lib/devPreview'
 import { gardenVisits, visitLine, visitPlaces, visitPreviewOf } from '#/lib/garden/creatureVisits'
 import type { Visit } from '#/lib/garden/creatureVisits'
 import type { PetLike } from '#/lib/creatures/personality'
-import { speciesById } from '#/lib/creatures/species'
+import { flatPalette, speciesById } from '#/lib/creatures/species'
 import { useCreatures } from './creatures/CreaturesContext'
 import type { GardenVisitor } from './garden/GardenScene'
 import type { FlatVisitor } from './garden/CornerFlat'
 import type { Sky } from '#/lib/weather'
-import { GardenAlbum } from './garden/GardenAlbum'
 import { useDog } from './dog/DogContext'
 import { useSay } from './creatures/parts'
 import { usePhone, useReducedMotion, webglAvailable } from './creatures/pose'
@@ -47,7 +47,7 @@ import { useSheep } from './garden/useSheep'
 import { SheepHillFlat } from './garden/SheepFlat'
 import { hillPlace } from './garden/sheepModel'
 import { useSeen } from './garden/useSeen'
-import { BorderLayer, CollectionBox, GardenJobCard, HiddenFind, MemoryCards, useFuller, useGardenMore } from './garden/GardenMore'
+import { BorderLayer, GardenJobCard, HiddenFind, useFuller, useGardenMore } from './garden/GardenMore'
 import { StarStrip, useSkyDots } from './StarSky'
 
 /**
@@ -203,8 +203,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
     })
     const flatOnes: FlatVisitor[] = places.map((place) => {
       const p = byId.get(place.petId)!
-      const s = speciesById(p.species)
-      return { place, palette: p.shiny ? s.shinyPalette : s.palette, stage: p.stage }
+      return { place, palette: flatPalette(speciesById(p.species), p.shiny), stage: p.stage }
     })
     return { line: visitLine(list, garden.season, night), three, flat: flatOnes }
   }, [today, corner, pets, garden.today, garden.season, night, kindnessKey, layout])
@@ -411,7 +410,8 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
           )}
         </section>
         <GardenJobCard more={more} onSay={(line) => line && say(line)} />
-        <GardenAlbum books={books} garden={garden} year={current.year} />
+        {/* the garden album, the collection box and the memory cards moved to 📚 Albums (Hanna, 5 Dec 2026) */}
+        <AlbumLink id="garden" label="📸 Garden album" />
         <Look
           season={garden.season}
           weather={garden.weather}
@@ -434,8 +434,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
             if (line) say(line)
           }}
         />
-        <CollectionBox more={more} />
-        <MemoryCards books={books} more={more} onSay={say} />
+        <AlbumLink id="finds" label="Collection box and memory cards" />
         <section className="dash-card garden-items-card" aria-labelledby="garden-items-title">
           <h2 id="garden-items-title">Garden items</h2>
           <div className="chips garden-items">

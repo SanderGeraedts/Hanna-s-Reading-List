@@ -12,7 +12,7 @@ import {
   collectionCount,
   doorDate,
   doorState,
-  christmasSeason,
+  adventSeason,
   openDoors,
   openedToday,
 } from '#/lib/christmas'
@@ -80,7 +80,7 @@ export function AdventCard({
     confetti({ gold: true })
   }, [fresh, year])
 
-  if (!christmasSeason(today) || !batch) return null
+  if (!adventSeason(today) || !batch) return null
 
   // the soft swing of the door the status line names, on a computer without reduced motion (CSS decides)
   const swing = fresh ? fresh.to : 0

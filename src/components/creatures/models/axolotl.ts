@@ -1,32 +1,40 @@
 /**
- * Axolotl (T-0027 Design §8.16).
+ * Axolotl (T-0027 Design §8.16; restyled as a felt toy, Hanna 5 December 2026: `../felt.ts`).
  *
- * Primitives (22): body, tummy, 2 feet; wide head, 6 gill fronds (3 a side,
- * fanning out and up), 2 blush; 2 eyes + 2 glints; 2 arms; tail: core and a
- * soft upright fin, lying behind and out to +x.
- * Tagged `extra`: the gill fronds. Tagged `foot`: the feet. No `detail`, no
- * `satin`. No ears and no nose (the nose slot is unused).
- * Triangles: 2,524 on high, 1,208 on low; 7 draw calls after the merge
- * (body, head, head blush, eyes, arm L, arm R, tail).
+ * Sitting up like a plush toy: a soft pink body with a paler tummy, little stubby legs and
+ * arms, and a flat finned tail on the floor behind, its pale fin standing up along the top.
+ * The felt-toy look of Hanna's reference fox, as an axolotl: a big wide round pink head with a
+ * wide smile, tiny glossy eyes set far apart, and three feathery gill
+ * fronds a side in darker pink, each with a pale stitched vein up the middle like a feather.
+ *
+ * Primitives (28): body, tummy, 2 feet; head, smile; 6 fronds + 6 vein stitches;
+ * 2 eyes + 2 highlights; 2 arms + 2 paws; tail: core and fin.
+ * Tagged `detail` (dropped on low): the vein stitches. Tagged `extra`: the gill fronds (with
+ * their veins). Tagged `foot`: the feet. No `satin`. No ears and no nose (the nose slot is
+ * unused).
+ * Draw calls after the merge: 6 (body, head, eyes, arm L, arm R, tail).
  */
 import * as THREE from 'three'
 import { anchor, capsule, creatureMaterials, front, group, mesh, sphere } from '../model'
 import type { CreatureModel, CreatureParams } from '../model'
+import { feltCreature, feltEyes, feltSmile, feltStitch } from '../felt'
 
 type Vec3 = [number, number, number]
 
 export function buildAxolotl(p: CreatureParams): THREE.Group {
   const q = p.quality
   const m = creatureMaterials(p)
-  const root = new THREE.Group()
+  const root = feltCreature(new THREE.Group())
   root.name = 'axolotl'
 
-  // ---- body: pivot at the body centre (0, 0.31, 0) -------------------------------------
+  // ---- body: pivot at the body centre (0, 0.31, 0); a soft round plush body -----------------
   const body = group('part:body', [0, 0.31, 0])
-  body.add(mesh(sphere(0.29, 'L', q), m.body, [0, 0, 0], [0, 0, 0], [1, 1.08, 0.88]))
-  body.add(mesh(sphere(0.19, 'M', q), m.belly, [0, -0.02, 0.18], [0, 0, 0], [0.95, 1.15, 0.55]))
+  body.add(mesh(sphere(0.28, 'L', q), m.body, [0, -0.01, 0], [0, 0, 0], [1.04, 1.04, 0.9]))
+  // the paler tummy
+  body.add(mesh(sphere(0.18, 'M', q), m.belly, [0, -0.05, 0.17], [0, 0, 0], [0.95, 1.05, 0.56]))
+  // little stubby round feet in front
   for (const s of [-1, 1]) {
-    const foot = mesh(sphere(0.11, 'M', q), m.body, [s * 0.17, -0.235, 0.2], [0, 0, 0], [1, 0.7, 1.35])
+    const foot = mesh(sphere(0.095, 'S', q), m.body, [s * 0.16, -0.25, 0.18], [0, s * 0.2, 0], [1.1, 0.62, 1.3])
     foot.userData.stageRole = 'foot'
     body.add(foot)
   }
@@ -39,76 +47,80 @@ export function buildAxolotl(p: CreatureParams): THREE.Group {
   body.add(back)
   root.add(body)
 
-  // ---- head: wide and round, three gill fronds a side ----------------------------------
+  // ---- head: big, wide and round; pivot where head meets body -------------------------------
   const head = group('part:head', [0, 0.56, 0.02])
-  const hc: Vec3 = [0, 0.1, 0.01]
-  const hr: Vec3 = [0.27 * 1.2, 0.27 * 0.97, 0.27 * 0.95]
-  head.add(mesh(sphere(0.27, 'L', q), m.body, hc, [0, 0, 0], [1.2, 0.97, 0.95]))
+  const HC: Vec3 = [0, 0.095, 0.01]
+  const HR: Vec3 = [0.33, 0.25, 0.25]
+  head.add(mesh(sphere(0.26, 'L', q), m.body, HC, [0, 0, 0], [HR[0] / 0.26, HR[1] / 0.26, HR[2] / 0.26]))
+  // the wide smile, low on the face
+  head.add(feltSmile(m, q, [0, 0.04, front(HC, HR, 0, 0.04) + 0.03], 0.13, -0.25))
+  // three feathery gill fronds a side, fanning out and up from behind the cheeks
   const fronds: [number, number][] = [
-    [0.26, 0.115], // [angle from straight up, distance of the frond's centre from the root]
-    [0.87, 0.125],
-    [1.48, 0.11],
+    [0.35, 0.19], // [angle from straight up, length of the frond]
+    [0.98, 0.2],
+    [1.6, 0.16],
   ]
   for (const s of [-1, 1]) {
-    const gills = group('gills', [s * 0.25, 0.19, -0.04], [-0.12, 0, 0])
-    for (const [angle, d] of fronds) {
-      const frond = mesh(
-        sphere(0.042, 'S', q),
-        m.accent,
-        [s * Math.sin(angle) * d, Math.cos(angle) * d, 0],
-        [0, 0, -s * angle],
-        [1, (d + 0.005) / 0.042, 0.85],
-      )
+    const gills = group('gills', [s * 0.27, 0.215, 0.0], [-0.1, s * 0.25, 0])
+    for (const [angle, length] of fronds) {
+      const frond = group('frond', [0, 0, 0], [0, 0, -s * angle])
       frond.userData.stageRole = 'extra'
+      frond.add(mesh(sphere(0.05, 'S', q), m.accent, [0, length / 2, 0], [0, 0, 0], [1, (length / 2 + 0.01) / 0.05, 0.45]))
+      // the pale vein up the middle, on the frond's front, like a feather's
+      const lift = 0.05 * 0.45 + 0.002
+      const vein = feltStitch(
+        m,
+        'belly',
+        [
+          [0, length * 0.12, lift * 0.85],
+          [0, length * 0.86, lift * 0.85],
+        ],
+        0.0055,
+      )
+      vein.traverse((o) => (o.userData.detail = true))
+      frond.add(vein)
       gills.add(frond)
     }
     head.add(gills)
   }
-  for (const s of [-1, 1]) {
-    const z = front(hc, hr, s * 0.2, 0.06)
-    head.add(mesh(sphere(0.05, 'XS', q), m.blush, [s * 0.2, 0.06, z + 0.005], [0, s * 0.65, 0], [1, 0.7, 0.3]))
-  }
-  // eyes: same on all 20, a touch wider on the wide head
-  const eyeY = 0.12
-  const eyes = group('part:eyes', [0, eyeY, 0])
-  for (const s of [-1, 1]) {
-    const z = front(hc, hr, s * 0.115, eyeY) - 0.013
-    eyes.add(mesh(sphere(0.04, 'S', q), m.eye, [s * 0.115, 0, z]))
-    eyes.add(mesh(sphere(0.012, 'XS', q), m.glint, [s * 0.127, 0.014, z + 0.03]))
-  }
+  // eyes: tiny glossy beads with a white highlight, set far apart
+  const eyeY = 0.125
+  const eyeX = 0.165
+  const eyes = feltEyes(group('part:eyes', [0, eyeY, 0]), m, q, { x: eyeX, z: front(HC, HR, eyeX, eyeY) - 0.006, r: 0.033 })
   head.add(eyes)
   const headAnchor = anchor('head', 0.27)
-  headAnchor.position.set(...hc)
+  headAnchor.position.set(...HC)
   const hat = anchor('hat', 0.4)
-  hat.position.set(0, hc[1] + hr[1], 0.01)
+  hat.position.set(0, HC[1] + HR[1], 0.01)
   const face = anchor('face', 0.31)
-  face.position.set(0, eyeY, front(hc, hr, 0, eyeY))
+  face.position.set(0, eyeY, front(HC, HR, 0, eyeY))
   head.add(headAnchor, hat, face)
   root.add(head)
 
-  // ---- arms: resting on the tummy -----------------------------------------------------
+  // ---- arms: pivot at the shoulders, stubby, resting on the tummy, rounded paws -------------
   for (const s of [-1, 1]) {
-    const arm = group(s > 0 ? 'part:armL' : 'part:armR', [s * 0.21, 0.42, 0.13])
+    const arm = group(s > 0 ? 'part:armL' : 'part:armR', [s * 0.205, 0.42, 0.12])
     const limb = group('limb', [-s * 0.01, -0.06, 0.03], [-0.9, 0, s * 0.75])
-    limb.add(mesh(capsule(0.075, 0.18, q), m.body))
+    limb.add(mesh(capsule(0.066, 0.1, q), m.body))
+    limb.add(mesh(sphere(0.074, 'S', q), m.body, [0, -0.1, 0.005], [0, 0, 0], [1.1, 0.85, 1.05]))
     if (s < 0) {
       const paw = anchor('paw', 0.075)
-      paw.position.set(0, -0.165, 0)
+      paw.position.set(0, -0.12, 0)
       limb.add(paw)
     }
     arm.add(limb)
     root.add(arm)
   }
 
-  // ---- tail: on the floor behind, out to +x, with a soft upright fin -------------------
+  // ---- tail: flat and upright on the floor behind, out to +x, with a pale fin along the top -
   const tail = group('part:tail', [0.1, 0.09, -0.18])
   const sweep = group('tail-sweep', [0.12, 0, -0.06], [0, 2.18, 0])
-  sweep.add(mesh(sphere(0.09, 'M', q), m.body, [0, 0, 0], [0, 0, 0], [0.75, 0.8, 2.3]))
-  sweep.add(mesh(sphere(0.09, 'M', q), m.belly, [0, 0.05, 0.02], [0, 0, 0], [0.22, 1.5, 2.4]))
+  sweep.add(mesh(sphere(0.09, 'M', q), m.body, [0, 0, 0], [0, 0, 0], [0.5, 0.85, 2.3]))
+  sweep.add(mesh(sphere(0.09, 'M', q), m.belly, [0, 0.04, 0.03], [0, 0, 0], [0.2, 1.35, 2.35]))
   tail.add(sweep)
   root.add(tail)
 
-  // ---- seat ---------------------------------------------------------------------------
+  // ---- seat: on the floor under the hips ----------------------------------------------------
   root.add(anchor('seat', 0.58))
   return root
 }

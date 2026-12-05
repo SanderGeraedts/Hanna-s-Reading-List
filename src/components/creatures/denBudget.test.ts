@@ -219,6 +219,26 @@ describe('outfits on the anchors (Design §7)', () => {
     expect(any).toBe(false)
   })
 
+  it.each(['low', 'high'] as const)("hides the library owl's own spectacles while it wears glasses from the shop, and shows them again after (%s)", (q) => {
+    const owl = creatureFor('library-owl', 'grown', false, q)
+    const own: THREE.Object3D[] = []
+    owl.traverse((o) => o.userData.ownGlasses && own.push(o))
+    // the rims and bridge, merged on their own in the head
+    expect(own.map((o) => o.name)).toEqual(['mesh:head:satin:own-glasses'])
+    for (const face of ['reading-glasses', 'heart-glasses', 'star-glasses']) {
+      dressCreature(owl, { face, head: 'bobble-hat' }, q)
+      expect(own[0].visible, face).toBe(false)
+      dressCreature(owl, { head: 'bobble-hat' }, q)
+      expect(own[0].visible, `${face} off`).toBe(true)
+    }
+    // the shop glasses never hide anybody else's face
+    const cat = creatureFor('cat', 'grown', false, q)
+    dressCreature(cat, { face: 'star-glasses' }, q)
+    let hidden = false
+    cat.traverse((o) => (hidden ||= (o as THREE.Mesh).isMesh === true && !o.visible))
+    expect(hidden).toBe(false)
+  })
+
   it('never dresses the cached creature itself: every den gets its own clone', () => {
     const a = creatureFor('koala', 'grown', false, 'low')
     dressCreature(a, { head: 'big-bow' }, 'low')

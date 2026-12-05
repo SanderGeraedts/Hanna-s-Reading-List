@@ -10,6 +10,7 @@
  * object, and puts her lowest point on the ground itself.
  */
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { COAT_TRIM, DARTS_BANDANA, OUTFITS } from '#/lib/dog/outfits'
 import type { Worn } from '#/lib/dog/outfits'
 
@@ -910,6 +911,23 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
   heart.position.copy(charmAt)
   bones[BI.neck].add(tag, heart)
 
+  // a little black bow tie on her concert days (Hanna, 5 December 2026): two soft wings and a knot
+  // on the collar in the charm's place; its own small mesh, no body change, hidden until worn
+  const bowParts: THREE.BufferGeometry[] = []
+  const bowSeg = quality === 'low' ? 8 : 12
+  for (const s of [-1, 1]) bowParts.push(new THREE.SphereGeometry(0.011, bowSeg, 6).scale(1.25, 0.85, 0.45).rotateZ(s * 0.18).translate(s * 0.012, 0, 0))
+  bowParts.push(new THREE.SphereGeometry(0.0055, bowSeg, 6).scale(1, 1.1, 0.8).translate(0, 0, 0.002))
+  for (const p of bowParts) for (const name of Object.keys(p.attributes)) if (name !== 'position' && name !== 'normal') p.deleteAttribute(name)
+  const bowGeo = mergeGeometries(bowParts.map((p) => (p.index ? p.toNonIndexed() : p)), false)!
+  for (const p of bowParts) p.dispose()
+  const bowMat = new THREE.MeshStandardMaterial({ color: '#26212b', roughness: 0.45 })
+  const bowTie = new THREE.Mesh(bowGeo, bowMat)
+  bowTie.name = 'dog-bow-tie'
+  bowTie.position.copy(charm).sub(rest[BI.neck]).add(v3(0, 0.004, 0.01))
+  bowTie.castShadow = true
+  bowTie.visible = false
+  bones[BI.neck].add(bowTie)
+
   // holiday sunglasses (30 November 2026): two dark round lenses and a bridge, on the head, hidden until a holiday
   const glasses = new THREE.Group()
   glasses.name = 'dog-sunglasses'
@@ -931,6 +949,33 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
   glasses.add(bridge)
   glasses.visible = false
   bones[BI.head].add(glasses)
+
+  // a little Piet cap on 5 December (Hanna, 5 December 2026): a soft beret tipped to one side with
+  // a feather, on her head between her ears; hidden until worn. Its own small mesh, no body change.
+  const capParts: THREE.BufferGeometry[] = []
+  const capSeg = quality === 'low' ? 10 : 16
+  const capColour = (g: THREE.BufferGeometry, hex: string) => {
+    const c = new THREE.Color(hex)
+    const n = g.getAttribute('position').count
+    const a = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3)
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3))
+    return g.index ? g.toNonIndexed() : g
+  }
+  capParts.push(capColour(new THREE.SphereGeometry(0.034, capSeg, 8).scale(1, 0.34, 1).rotateZ(-0.22), '#7b5ea7'))
+  capParts.push(capColour(new THREE.CylinderGeometry(0.03, 0.031, 0.007, capSeg).translate(0, -0.006, 0), '#f5d76e'))
+  capParts.push(capColour(new THREE.ConeGeometry(0.006, 0.06, 6).rotateZ(0.75).rotateX(-0.25).translate(-0.03, 0.02, -0.006), '#fffaf0'))
+  for (const p of capParts) for (const name of Object.keys(p.attributes)) if (name !== 'position' && name !== 'color') p.deleteAttribute(name)
+  const capGeo = mergeGeometries(capParts, false)!
+  for (const p of capParts) p.dispose()
+  capGeo.computeVertexNormals()
+  const pietCap = new THREE.Mesh(capGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }))
+  pietCap.name = 'dog-piet-cap'
+  pietCap.position.copy(eye[0]).add(eye[1]).multiplyScalar(0.5).sub(headAt).add(v3(0.004, 0.05, -0.03))
+  pietCap.rotation.x = -0.25
+  pietCap.castShadow = true
+  pietCap.visible = false
+  bones[BI.head].add(pietCap)
 
   // her outfits (3 December 2026): the bandana on the collar in the charm's place, and one coat
   // shell for the raincoat and the Christmas sweater; both hidden until worn
@@ -991,7 +1036,7 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
     pal[ROLE.eye].set('#3a2014')
     // a bandana takes the charm's place (and colours the collar); a coat goes over her back
     const o = l.outfit ?? {}
-    const neckCloth = o.darts ? DARTS_BANDANA.colour : o.bandana
+    const neckCloth = o.bowTie ? undefined : o.darts ? DARTS_BANDANA.colour : o.bandana
     pal[ROLE.collar].set(neckCloth ?? l.scarf ?? '#c8b1ee')
     pal[ROLE.pink].set('#ee9aa8')
     pal[ROLE.white].set('#ffffff')
@@ -1020,8 +1065,11 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
     material.metalness = l.shiny ? 0.06 : 0
     bandana.visible = !!neckCloth
     heart.visible = !neckCloth && l.bestFriend === true
-    tag.visible = !neckCloth && !heart.visible
+    tag.visible = !neckCloth && !heart.visible && !o.bowTie
+    bowTie.visible = o.bowTie === true
+    if (o.bowTie) heart.visible = false
     glasses.visible = l.sunglasses === true
+    pietCap.visible = o.pietCap === true
     if (neckCloth) {
       const cloth = new THREE.Color(neckCloth)
       const ring = o.darts ? new THREE.Color(DARTS_BANDANA.ring) : cloth
@@ -1193,6 +1241,10 @@ export function buildDog(quality: DogQuality, look?: DogLook): DogRig {
       lensMat.dispose()
       frameMat.dispose()
       bridgeGeo.dispose()
+      capGeo.dispose()
+      bowGeo.dispose()
+      bowMat.dispose()
+      ;(pietCap.material as THREE.Material).dispose()
       kerchief.geo.dispose()
       bandanaMat.dispose()
       coatGeo.dispose()

@@ -25,15 +25,21 @@ import { useSomedayWaiting } from './Someday'
 import { useSleepLoopWaiting } from './SleepNight'
 import { useStarWaiting } from './StarSky'
 import { useCalendarWaiting } from './CalendarWaiting'
-import { birthdayLines, wishLine, wishOfTheDay } from '#/lib/creatures/personality'
+import { birthdayLines, wishOfTheDay } from '#/lib/creatures/personality'
+import { CreatureWish } from './CreatureWish'
+import { seasonSkyCardShows } from '#/lib/seasonStory'
+import { shoeAskLine } from '#/lib/sinterklaasShoe'
 import { AwardNightCard, AwardNominate, hasAwardNight } from './Awards'
 import { awardNightYear } from '#/lib/awards'
+import { DEFAULT_VOLUME } from '#/lib/sounds'
+import { useMusicWaiting } from './music/MusicWaiting'
+import { useSeasonStoryWaiting } from './SeasonStory'
 import { AdventCard } from './AdventCard'
 import { CelebrationCard } from './CelebrationCard'
 import { useCelebrationSettings } from './useCelebrations'
 import { celebrationOf, celebrationsOn, isOn } from '#/lib/celebrations'
 import { birthdayBook, keepsakeAskLine } from '#/lib/celebrationExtras'
-import { BATCH_TIME_LINE, batchLine, christmasSeason } from '#/lib/christmas'
+import { BATCH_TIME_LINE, adventSeason, batchLine } from '#/lib/christmas'
 import type { OfferRow } from './WaitingCard'
 import { BooksWorldMapCard } from './PictureBlocks'
 import { WrapUpCard } from './WrapUpCard'
@@ -192,6 +198,8 @@ interface DashboardProps extends Props {
   onOpenDarts?: () => void
   /** the 🎻 lines (Hanna, 3 Dec 2026): the Orchestra page */
   onOpenOrchestra?: () => void
+  /** her calm-sounds volume, for ▶ Listen on a new piece of the orchestra (Hanna, 5 Dec 2026) */
+  soundVolume?: number
   /** 'Night →' on the goodnight line after 22:00 (4 Dec 2026): the 🌙 Night page */
   onOpenNight?: () => void
   /** "Open ›" on My year: the Stats page (T-0080) */
@@ -214,6 +222,8 @@ interface DashboardProps extends Props {
   onOpenWishlist?: () => void
   /** Add to Up next (asks which to swap out when full), for the release reminders */
   onAddUpNext?: (book: Book) => void
+  /** the shelf filtered on a genre: a creature's wish for a kind of book with none on her pile (5 Dec 2026) */
+  onOpenGenre?: (genre: string) => void
 }
 
 export interface PeriodPick {
@@ -267,6 +277,7 @@ export function Dashboard({
   onOpenGarden,
   onOpenDarts,
   onOpenOrchestra,
+  soundVolume = DEFAULT_VOLUME,
   onOpenNight,
   onOpenStats,
   onOpenMap,
@@ -278,6 +289,7 @@ export function Dashboard({
   loaded = true,
   onOpenWishlist,
   onAddUpNext,
+  onOpenGenre,
 }: DashboardProps) {
   const open = (section: ChallengeSection) => (onOpenChallenges ? () => onOpenChallenges(section) : undefined)
   // the year wrap-up story she opened with ▶ Play (T-0081); null: no story open
@@ -397,8 +409,10 @@ export function Dashboard({
       return null
     }
   })
-  const ask = keepsakeAskLine(xmasToday, celebrationSettings)
-  const askKey = ask ? `${ask.id}:${ask.year}` : null
+  // the shoe surprises are a yearly batch too (Hanna, 5 December 2026): asked for with the keepsakes' line
+  const shoeAsk = isOn('sinterklaas', celebrationSettings) ? shoeAskLine(xmasToday) : null
+  const ask = keepsakeAskLine(xmasToday, celebrationSettings) ?? (shoeAsk && { id: 'sinterklaas' as const, year: shoeAsk.year, line: shoeAsk.line, shoe: true })
+  const askKey = ask ? `${ask.id}:${ask.year}${'shoe' in ask ? ':shoe' : ''}` : null
   const celebrationBatch =
     ask && askSeen !== askKey
       ? {
@@ -418,7 +432,7 @@ export function Dashboard({
     celebrationsOn(xmasToday, celebrationSettings).length === 0 &&
     !birthdayBook(books, xmasToday, isOn('birthday', celebrationSettings) ? celebrationSettings.birthday : undefined)
   const christmasBatch =
-    !christmasSeason(xmasToday) && batchLine(xmasToday, 0) === BATCH_TIME_LINE && xmasSeen !== xmasToday.slice(0, 4)
+    !adventSeason(xmasToday) && batchLine(xmasToday, 0) === BATCH_TIME_LINE && xmasSeen !== xmasToday.slice(0, 4)
       ? {
           line: BATCH_TIME_LINE,
           onDismiss: () => {
@@ -463,29 +477,33 @@ export function Dashboard({
   // her creature (T-0029): the welcome egg and the newest level-up wait here too, never in a pop-up
   const creatures = useCreatures(books)
   // her creatures' birthdays and the day's wish (Hanna, 3 December 2026): small lines, never sad
-  const creatureLines = useMemo(() => {
-    const pets = creatures.c.pets
-    const wish = wishOfTheDay(pets, books, today)
-    return [...birthdayLines(pets, today), ...(wish ? [wishLine(wish)] : [])]
-  }, [creatures.c.pets, books, today])
+  const creatureLines = useMemo(() => birthdayLines(creatures.c.pets, today), [creatures.c.pets, today])
+  // the wish opens the books she could use for it (Hanna, 5 December 2026)
+  const creatureWish = useMemo(() => wishOfTheDay(creatures.c.pets, books, today), [creatures.c.pets, books, today])
   // the sleep series loop (Hanna, 3 December 2026): "Next sleep series: X — start book 1?"
   const sleepLoop = useSleepLoopWaiting(books, onUpdate, onShowBook).node
   // her star sky (TODO LIST parts 13–14): "You finished Cassiopeia!" the morning after, and
   // "Your autumn sky" on the first day of a new season
-  const stars = useStarWaiting(books, onShowBook, today).node
+  // the first of a season shows only the season story, not "Your <season> sky" as well (Hanna, 5 December 2026)
+  const stars = useStarWaiting(books, onShowBook, today, { seasonSky: seasonSkyCardShows(today) }).node
   const somedayWaiting =
-    calendarWaiting || somedayOnly || sleepLoop || stars || creatureLines.length ? (
+    calendarWaiting || somedayOnly || sleepLoop || stars || creatureLines.length || creatureWish ? (
       <>
         {calendarWaiting}
         {stars}
         {sleepLoop}
-        {creatureLines.length > 0 && (
+        {(creatureLines.length > 0 || creatureWish) && (
           <ul className="waiting-list creature-lines">
             {creatureLines.map((l) => (
               <li key={l}>
                 <p className="small-text">{l}</p>
               </li>
             ))}
+            {creatureWish && (
+              <li>
+                <CreatureWish wish={creatureWish} books={books} onShowBook={onShowBook} onOpenGenre={onOpenGenre} />
+              </li>
+            )}
           </ul>
         )}
         {somedayOnly}
@@ -626,7 +644,12 @@ export function Dashboard({
     goals: allGoals,
     onOpenWishlist,
   })
+  const musicWaiting = useMusicWaiting(books, today, soundVolume)
+  // the season story (Hanna, 5 December 2026): the season just ended, from the new season's first day until seen
+  const seasonWaiting = useSeasonStoryWaiting(books, today, { onShowBook, darts: darts.darts, dog: treatExtras.dog, garden: garden.garden, sint: treatExtras.sint })
   const nothingWaiting =
+    !musicWaiting &&
+    !seasonWaiting &&
     toRate.length === 0 &&
     offers.length === 0 &&
     questions.length === 0 &&
@@ -703,6 +726,8 @@ export function Dashboard({
         repair={repair}
         holiday={holiday}
         someday={somedayWaiting}
+        music={musicWaiting}
+        season={seasonWaiting}
         awardNight={(() => {
           const y = awardNightYear(today)
           return hasAwardNight(books, y) ? <AwardNightCard books={books} year={y} accountId={accountId} onShowBook={onShowBook} /> : undefined
@@ -800,7 +825,7 @@ export function Dashboard({
     reading: <CurrentlyReadingCard books={books} onShowBook={onShowBook} />,
     series: <SeriesCard books={books} onShowBook={onShowBook} />,
     calendar: <Calendar books={books} onShowBook={onShowBook} onOpen={onOpenCalendar} onUpdate={onUpdate} />,
-    pile: <PileCard books={books} onShowBook={onShowBook} />,
+    pile: <PileCard books={books} onShowBook={onShowBook} pets={creatures.c.pets} />,
     onthisday: <OnThisDayCard books={books} onShowBook={onShowBook} />,
     // only the books away a month or more (T-0124)
     lent: <LentCard books={longLent(books)} onShowBook={onShowBook} />,
@@ -822,7 +847,7 @@ export function Dashboard({
     (id === 'onthisday' && onThisDay(books).length === 0) ||
     (id === 'lent' && longLent(books).length === 0) ||
     (id === 'tropes' && noTropes) ||
-    (id === 'advent' && !christmasSeason(localDay())) ||
+    (id === 'advent' && !adventSeason(localDay())) ||
     (id === 'celebration' && celebrationQuiet)
   /** shown: always while arranging, else unless quiet */
   const showing = (id: BlockId) => arranging || !quiet(id)
@@ -1098,6 +1123,7 @@ export function Dashboard({
           dogName={treatExtras.dog?.n}
           onOpenNight={onOpenNight}
           dartsDays={dartsDays}
+          concerts={treatExtras.concerts}
         />
       )}
       {!shown && foldedIds.length === 0 && <p className="muted dashboard-empty">Every block is hidden. Press Arrange to add some back.</p>}

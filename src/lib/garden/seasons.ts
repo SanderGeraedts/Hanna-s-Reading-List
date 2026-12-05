@@ -63,3 +63,71 @@ export function seasonOf(day: string): Season | null {
   if (month >= 9 && month <= 11) return 'autumn'
   return 'winter'
 }
+
+// ---- season spans (Hanna, 5 December 2026: SEASON STARTS AND ENDS) ------------------------------
+
+/**
+ * A season from its first day to its last: spring 1 March, summer 1 June, autumn 1 September and
+ * winter 1 December, each running to the day before the next starts. Winter runs over New Year,
+ * so `year` is the year of its first day ('Winter 2026' is December 2026 to February 2027).
+ * The same months as `seasonOf`, the one source of truth for every season look.
+ */
+export interface SeasonSpan {
+  season: Season
+  /** the year of its first day */
+  year: number
+  /** `2026-autumn`: stable, for a device "seen" mark */
+  id: string
+  from: string
+  to: string
+}
+
+/** The season after this one. */
+export const NEXT_SEASON: Record<Season, Season> = { spring: 'summer', summer: 'autumn', autumn: 'winter', winter: 'spring' }
+
+const START_MONTH: Record<Season, number> = { spring: 3, summer: 6, autumn: 9, winter: 12 }
+
+const lastOfMonth = (year: number, month: number) => {
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+  return month === 2 && leap ? 29 : DAYS_IN_MONTH[month - 1] - (month === 2 ? 1 : 0)
+}
+
+/** The season that starts in `year` (winter: in December of `year`). */
+export function seasonSpanOf(season: Season, year: number): SeasonSpan {
+  const m = START_MONTH[season]
+  const endYear = season === 'winter' ? year + 1 : year
+  const endMonth = season === 'winter' ? 2 : m + 2
+  return {
+    season,
+    year,
+    id: `${year}-${season}`,
+    from: `${year}-${String(m).padStart(2, '0')}-01`,
+    to: `${endYear}-${String(endMonth).padStart(2, '0')}-${String(lastOfMonth(endYear, endMonth)).padStart(2, '0')}`,
+  }
+}
+
+/** The season a real day is in (January and February belong to the winter that began the December before), or null. */
+export function seasonSpan(day: string): SeasonSpan | null {
+  const season = seasonOf(day)
+  if (!season) return null
+  const year = Number(day.slice(0, 4))
+  const month = Number(day.slice(5, 7))
+  return seasonSpanOf(season, season === 'winter' && month <= 2 ? year - 1 : year)
+}
+
+/** The season that ended just before the one `day` is in, or null for a day that doesn't exist. */
+export function previousSeasonSpan(day: string): SeasonSpan | null {
+  const now = seasonSpan(day)
+  if (!now) return null
+  const before = SEASONS[(SEASONS.indexOf(now.season) + 3) % 4]
+  // the season before spring is the winter that began the December before
+  return seasonSpanOf(before, before === 'winter' ? now.year - 1 : now.year)
+}
+
+/** Whether `day` is the first day of a season: 1 March, 1 June, 1 September or 1 December. */
+export const isSeasonFirstDay = (day: string) => realDay(day) && day.slice(8) === '01' && ['03', '06', '09', '12'].includes(day.slice(5, 7))
+
+/** "Autumn 2026", and "Winter 2026–27" for the winter that runs over New Year. */
+export function seasonSpanLabel(s: SeasonSpan): string {
+  return s.season === 'winter' ? `${SEASON_LABEL.winter} ${s.year}–${String(s.year + 1).slice(2)}` : `${SEASON_LABEL[s.season]} ${s.year}`
+}

@@ -359,7 +359,8 @@ export function outfitScale(slot: OutfitSlot, size: number): number {
 
 /**
  * Dresses a creature (a clone from `creatureFor`): takes off what it wore and puts each piece on
- * its anchor. Answers the pieces put on (for a small pop).
+ * its anchor; a creature's own glasses hide while it wears a pair from the shop. Answers the
+ * pieces put on (for a small pop).
  */
 export function dressCreature(root: THREE.Object3D, worn: Partial<Record<OutfitSlot, string>>, q: CreatureQuality): THREE.Mesh[] {
   const old: THREE.Object3D[] = []
@@ -367,6 +368,10 @@ export function dressCreature(root: THREE.Object3D, worn: Partial<Record<OutfitS
     if (o.name.startsWith('outfit:')) old.push(o)
   })
   for (const o of old) o.removeFromParent()
+  // a creature's own glasses (the library owl's spectacles) step aside for glasses from the shop
+  root.traverse((o) => {
+    if (o.userData.ownGlasses) o.visible = !worn.face
+  })
   const out: THREE.Mesh[] = []
   for (const slot of Object.keys(worn) as OutfitSlot[]) {
     const id = worn[slot]

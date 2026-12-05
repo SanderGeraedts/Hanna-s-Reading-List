@@ -3,6 +3,7 @@ import { timesRead } from './library'
 import { seriesGroups } from './series'
 import { sleepReadIds } from './sleepSeries'
 import { DOG_BEST_FRIEND } from './shelfLife'
+import type { KeepsakeModel } from './keepsakeModels'
 
 /**
  * Shelf treasures (Hanna, 29 November 2026, docs/handover-2026-11-29.md "The shelf — Hanna's
@@ -23,19 +24,27 @@ import { DOG_BEST_FRIEND } from './shelfLife'
 
 export type KeepsakeKind = 'sword' | 'teacup' | 'magnifier' | 'rocket' | 'ghost' | 'heart' | 'compass' | 'quill'
 export type MilestoneKind = 'lamp' | 'globe' | 'gold-books'
-export type TreasureKind = KeepsakeKind | MilestoneKind | 'trophy'
+/** what a treasure from her books is */
+export type BookTreasureKind = KeepsakeKind | MilestoneKind | 'trophy'
+/** what stands on the shelf: a treasure from her books, or a holiday keepsake (5 Dec 2026, keepsakeModels) */
+export type TreasureKind = BookTreasureKind | KeepsakeModel
 
 export interface Treasure {
   /** stable key */
   key: string
-  group: 'keepsake' | 'series' | 'milestone'
+  /** `celebration`: a holiday keepsake (shelfArrange, Hanna 5 Dec 2026) */
+  group: 'keepsake' | 'series' | 'milestone' | 'celebration'
   kind: TreasureKind
+  /** its emoji in the collection */
+  emoji: string
   /** what she sees in the collection, e.g. "A sword from The Hobbit" */
   label: string
   /** the book(s) it stands next to: one book, or every book of a finished series (the shelf puts it after the last) */
   bookIds: string[]
   /** the day she earned it (yyyy-mm-dd), '' when her books have no finish day for it */
   day: string
+  /** a holiday keepsake stands on the shelf by itself up to this day (the holiday + 2 weeks) */
+  until?: string
 }
 
 /** How many treasures stand on the shelf at once; the older ones are in the collection. */
@@ -48,7 +57,7 @@ export const MILESTONES: ReadonlyArray<readonly [number, MilestoneKind]> = [
   [100, 'gold-books'],
 ]
 
-export const TREASURE_NAMES: Record<TreasureKind, string> = {
+export const TREASURE_NAMES: Record<BookTreasureKind, string> = {
   sword: 'A sword',
   teacup: 'A teacup',
   magnifier: 'A magnifying glass',
@@ -63,7 +72,7 @@ export const TREASURE_NAMES: Record<TreasureKind, string> = {
   'gold-books': 'A stack of gold books',
 }
 
-export const TREASURE_EMOJI: Record<TreasureKind | 'dog', string> = {
+export const TREASURE_EMOJI: Record<BookTreasureKind | 'dog', string> = {
   sword: '⚔️',
   teacup: '🍵',
   magnifier: '🔍',
@@ -125,7 +134,7 @@ export function shelfTreasures(books: readonly Book[]): Treasure[] {
   for (const b of counted) {
     if ((b.rating ?? 0) < 5) continue
     const kind = keepsakeKind(b)
-    out.push({ key: `keepsake:${b.id}`, group: 'keepsake', kind, label: `${TREASURE_NAMES[kind]} from ${b.title}`, bookIds: [b.id], day: lastDay(b) })
+    out.push({ key: `keepsake:${b.id}`, group: 'keepsake', kind, emoji: TREASURE_EMOJI[kind], label: `${TREASURE_NAMES[kind]} from ${b.title}`, bookIds: [b.id], day: lastDay(b) })
   }
 
   // 2. a trophy for every finished series (at least two of its books on her shelf, all read)
@@ -145,7 +154,7 @@ export function shelfTreasures(books: readonly Book[]): Treasure[] {
   }
   for (const [key, s] of series) {
     if (!s.done || s.ids.length < 2) continue
-    out.push({ key: `series:${key}`, group: 'series', kind: 'trophy', label: `A trophy for finishing ${s.name}`, bookIds: s.ids, day: s.day })
+    out.push({ key: `series:${key}`, group: 'series', kind: 'trophy', emoji: TREASURE_EMOJI.trophy, label: `A trophy for finishing ${s.name}`, bookIds: s.ids, day: s.day })
   }
 
   // 3. milestone pieces, next to the book that made the number
@@ -153,7 +162,7 @@ export function shelfTreasures(books: readonly Book[]): Treasure[] {
   for (const [n, kind] of MILESTONES) {
     const b = inOrder[n - 1]
     if (!b) continue
-    out.push({ key: `milestone:${n}`, group: 'milestone', kind, label: `${TREASURE_NAMES[kind]} for ${n} finished books (${b.title})`, bookIds: [b.id], day: firstDay(b) })
+    out.push({ key: `milestone:${n}`, group: 'milestone', kind, emoji: TREASURE_EMOJI[kind], label: `${TREASURE_NAMES[kind]} for ${n} finished books (${b.title})`, bookIds: [b.id], day: firstDay(b) })
   }
 
   return out.sort((a, b) => b.day.localeCompare(a.day) || a.key.localeCompare(b.key))
@@ -167,31 +176,35 @@ export function splitTreasures(all: readonly Treasure[]): { shelf: Treasure[]; c
 /** Her dog's bookend, earned at Best friend (the bookend itself is drawn with the others, shelfLife). */
 export const dogBookendEarned = (dogPoints: number | undefined) => (dogPoints ?? 0) >= DOG_BEST_FRIEND
 
-/** What the shelf layout needs: where each treasure goes and what it is. */
+/** What the shelf layout needs: where each treasure goes, what it is and which one (to pick it up in Arrange treasures). */
 export interface TreasurePlace {
   kind: TreasureKind
-  /** it stands after the last of these books on the shelf */
+  /** it stands after the last of these books on the shelf; none: after the last book of the shelf */
   bookIds: string[]
+  /** the treasure's key (left out: the kind) */
+  key?: string
 }
 
-export const treasurePlaces = (shelf: readonly Treasure[]): TreasurePlace[] => shelf.map((t) => ({ kind: t.kind, bookIds: t.bookIds }))
+export const treasurePlaces = (shelf: readonly Treasure[]): TreasurePlace[] => shelf.map((t) => ({ kind: t.kind, bookIds: t.bookIds, key: t.key }))
 
 /**
  * Which book each treasure stands after, for books in shelf order: a one-book treasure after its
  * book, a series trophy after the series' last book on the shelf. Books that aren't on the shelf
- * (a filter, a different arrangement) simply take theirs with them. Up to two by one book.
+ * (a filter, a different arrangement) simply take theirs with them. Up to two by one book; the
+ * first ones in `places` win (Arrange treasures puts the ones she placed herself first). A
+ * treasure with no book (a holiday keepsake) stands after the shelf's last book.
  */
-export function treasureAnchors(order: readonly Book[], places: readonly TreasurePlace[], perBook = 2): Map<string, TreasureKind[]> {
+export function treasureAnchors(order: readonly Book[], places: readonly TreasurePlace[], perBook = 2): Map<string, TreasurePlace[]> {
   const index = new Map(order.map((b, i) => [b.id, i]))
-  const out = new Map<string, TreasureKind[]>()
+  const out = new Map<string, TreasurePlace[]>()
   for (const p of places) {
-    let best = -1
+    let best = p.bookIds.length ? -1 : order.length - 1
     for (const id of p.bookIds) best = Math.max(best, index.get(id) ?? -1)
     if (best < 0) continue
     const id = order[best].id
     const list = out.get(id) ?? []
     if (list.length >= perBook) continue
-    list.push(p.kind)
+    list.push(p)
     out.set(id, list)
   }
   return out

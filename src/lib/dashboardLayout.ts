@@ -104,7 +104,7 @@ export const OFF_DASHBOARD: readonly BlockId[] = [
   'myyear',
   'authors',
   'series',
-  // 'pile' came back on 2 December 2026 (Hanna): it holds the pile monster, the balance scale and her tokens
+  // 'pile' came back on 2 December 2026 (Hanna): it holds the cottage builder (the pile monster until 4 December), the balance scale and her tokens
   'top',
   'badges',
   'tropes',

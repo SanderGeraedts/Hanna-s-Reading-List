@@ -6,6 +6,8 @@ import { sleepReadIds } from './sleepSeries'
 import { upNextList } from './upNext'
 import type { Columns } from './dashboardLayout'
 import { DEFAULT_LAYOUT } from './dashboardLayout'
+import { concertLines } from './concerts'
+import type { Concert } from './concerts'
 
 /**
  * The dashboard's morning and evening view (Hanna, 29 November 2026): in the morning today's plan,
@@ -114,9 +116,13 @@ export function morningPlan(books: readonly Book[]): string | null {
  */
 export const DARTS_NIGHT_LINE = 'Darts night tonight: pages count double! 🎯'
 
-/** The morning strip's lines: the darts night nudge first on a darts day, then today's plan. */
-export function morningLines(books: readonly Book[], today = localDay(), dartsDays?: ReadonlySet<string>): string[] {
-  return [dartsDays?.has(today) ? DARTS_NIGHT_LINE : null, morningPlan(books)].filter((x): x is string => !!x)
+/**
+ * The morning strip's lines: her concert first (Hanna, 5 December 2026: "How did it go? 🎼" the
+ * morning after, "Good luck tonight! 🎼" on the day, a countdown from two weeks before), then the
+ * darts night nudge on a darts day, then today's plan.
+ */
+export function morningLines(books: readonly Book[], today = localDay(), dartsDays?: ReadonlySet<string>, concerts?: readonly Concert[]): string[] {
+  return [...concertLines(concerts, today), dartsDays?.has(today) ? DARTS_NIGHT_LINE : null, morningPlan(books)].filter((x): x is string => !!x)
 }
 
 // ---- goodnight (Hanna, 3 December 2026, TODO LIST part 5, item 17) ------------------------------

@@ -87,3 +87,20 @@ describe('her pick in the dog key', () => {
     expect(mergeDog({ n: 'Pip' }, { n: 'Pip', o: 'x' })?.o).toBe('x')
   })
 })
+
+describe('the Piet cap on 5 December (Hanna, 5 December 2026)', () => {
+  it('goes on by itself on 5 December, with whatever else she wears, and changes the look key', () => {
+    expect(wornOutfit({ pick: 'x', earned: ['x'], rainyWalk: false, dartsDay: false, sinterklaasEve: true })).toEqual({ coat: 'sweater', pietCap: true })
+    expect(wornOutfit({ earned: [], rainyWalk: false, dartsDay: true, sinterklaasEve: true })).toEqual({ darts: true, pietCap: true })
+    expect(wornOutfit({ earned: [], rainyWalk: false, dartsDay: false })).toEqual({})
+    expect(wornKey({ pietCap: true })).not.toBe(wornKey({}))
+  })
+})
+
+describe('the bow tie on her concert days (Hanna, 5 December 2026)', () => {
+  it('goes on by itself in place of a bandana, keeps a coat, and changes the look key', () => {
+    expect(wornOutfit({ pick: 'l', earned: ['l'], rainyWalk: false, dartsDay: true, concertDay: true })).toEqual({ bowTie: true })
+    expect(wornOutfit({ pick: 'x', earned: ['x'], rainyWalk: false, dartsDay: false, concertDay: true, sinterklaasEve: true })).toEqual({ coat: 'sweater', bowTie: true, pietCap: true })
+    expect(wornKey({ bowTie: true })).not.toBe(wornKey({}))
+  })
+})

@@ -85,12 +85,11 @@ export function ladderStep(x: number, target: number, dt: number, reduced: boole
 }
 
 /**
- * Whether the ladder shows: on a computer, when the case has more shelves than fill the view
- * (`fillRows`, tallCase's rowsToFill), so it is taller than the screen. Worked out from the shelf
- * count, not from the scroll, so moving her Now-reading books onto the tray (which lowers the
- * case's top) can never switch the ladder back off.
+ * Whether the ladder shows: whenever her ladder switch under 🎨 is on, on the phone and on a short
+ * computer case too (Hanna, 4 December 2026: "ladder not shown even though it is ticked"). Before,
+ * it showed only on a computer whose case was taller than the screen.
  */
-export const ladderShows = (portrait: boolean, rows: number, fillRows: number) => !portrait && rows > fillRows
+export const ladderShows = (ticked: boolean) => ticked
 
 /**
  * The tray on the ladder (Hanna, 2 December 2026): while the ladder shows, the books she is reading

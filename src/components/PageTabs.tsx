@@ -4,7 +4,7 @@ import { requestBookshop } from './bookshop/BookshopCard'
 import { DEFAULT_TABS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subscribeTabs, underMore, writeTabs } from '#/lib/pageTabs'
 import type { TabId } from '#/lib/pageTabs'
 
-export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'night' | 'darts' | 'orchestra'
+export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'night' | 'darts' | 'orchestra' | 'albums'
 
 export const VIEWS = [
   { view: 'shelf', icon: '📚', label: 'Bookshelf' },
@@ -20,6 +20,8 @@ export const VIEWS = [
   { view: 'night', icon: '🌙', label: 'Night' },
   // darts against The Bookworm (T-0150)
   { view: 'darts', icon: '🎯', label: 'Darts' },
+  // her twelve albums on one shelf (Hanna, 5 Dec 2026): under More, unless she pins it
+  { view: 'albums', icon: '📚', label: 'Albums' },
   // the bandstand and her musicians on a stage of their own (Hanna, 2 Dec 2026): after the Bookshop
   { view: 'orchestra', icon: '🎻', label: 'Orchestra' },
 ] as const

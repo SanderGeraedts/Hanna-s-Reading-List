@@ -104,17 +104,22 @@ describe('the Orchestra tab', () => {
     expect(screen.queryByText('2 new musicians joined 🎵')).toBeNull()
   })
 
-  it('plays nothing by itself; ▶ Play plays a short piece and then stops', () => {
+  it('plays nothing by itself; ▶ Play plays the newest piece of the year and then stops, and nothing on the stage moves meanwhile', () => {
     vi.useFakeTimers()
-    show()
+    const { container } = show()
     expect(made).toBe(0)
+    // two musicians this year: the orchestra knows Ode to Joy (Hanna, 5 December 2026)
+    expect(container.querySelector('.orchestra-today')?.textContent).toBe('Newest piece: Ode to Joy · Ludwig van Beethoven')
     const play = screen.getByRole('button', { name: '▶ Play' })
     fireEvent.click(play)
     expect(made).toBe(1)
     expect(screen.getByRole('button', { name: '■ Stop' }).getAttribute('aria-pressed')).toBe('true')
+    expect(container.querySelector('.orchestra-stage.orchestra-still')).toBeTruthy()
+    expect(container.querySelector('.concert-slide.playing')).toBeNull()
     act(() => {
-      vi.advanceTimersByTime(12_000)
+      vi.advanceTimersByTime(60_000)
     })
+    expect(container.querySelector('.orchestra-still')).toBeNull()
     expect(screen.getByRole('button', { name: '▶ Play' })).toBeTruthy()
     expect(made).toBe(1)
   })

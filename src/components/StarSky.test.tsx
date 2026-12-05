@@ -76,11 +76,11 @@ describe('the year story and the room window', () => {
     expect(screen.getByRole('img', { name: 'Winter sky' })).toBeTruthy()
   })
 
-  it('puts the season’s stars in the window: lit ones bright, the rest faint', () => {
+  it('puts only the stars she earned in the window (4 Dec 2026: the rest are hidden)', () => {
     const winter = constellationsOf('winter').map((c, i) => ({ c, nights: i === 0 ? ['2026-12-01'] : [], year: 2026 }))
     const dots = skyDots(winter)
-    expect(dots).toHaveLength(winter.reduce((n, l) => n + l.c.stars.length, 0))
-    expect(dots.filter((d) => d.lit)).toHaveLength(1)
+    expect(dots).toHaveLength(1)
+    expect(dots.every((d) => d.lit)).toBe(true)
     const pieces = windowStarPieces(dots, (u, v) => [u, v, 0])
     expect(pieces.filter((p) => p.color === '#fff6dc')).toHaveLength(1)
     for (const p of pieces) {

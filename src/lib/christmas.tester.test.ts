@@ -123,7 +123,8 @@ describe('tester: Christmas season and room', () => {
   })
   it('ends at the last minute of 31 December; the winter tree is back on 1 January', () => {
     expect(christmasRoom(new Date(2026, 11, 31, 23, 59, 59))).toBe(true)
-    expect(christmasRoom(new Date(2027, 0, 1, 0, 0, 0))).toBe(false)
+    expect(christmasRoom(new Date(2027, 0, 6, 23, 59, 59))).toBe(true)
+    expect(christmasRoom(new Date(2027, 0, 7, 0, 0, 0))).toBe(false)
     expect(seasonOf(new Date(2027, 0, 1, 0, 0, 0))).toBe('tree')
     expect(seasonOf(new Date(2027, 1, 15, 12))).toBe('tree')
   })
@@ -155,7 +156,8 @@ describe('tester: Advent Sundays and candles for several years', () => {
         expect(litCandles(sat.toISOString().slice(0, 10))).toBe(i === 0 ? null : i)
       })
       expect(litCandles(`${year}-12-31`)).toBe(4)
-      expect(litCandles(`${year + 1}-01-01`)).toBeNull()
+      expect(litCandles(`${year + 1}-01-06`)).toBe(4)
+      expect(litCandles(`${year + 1}-01-07`)).toBeNull()
     }
   })
 })

@@ -60,11 +60,20 @@ export const CELEBRATION_PREVIEWS: Record<
   'autumn-cosy': { at: [2027, 11, 3, 19, 0] },
   sinterklaas: { at: [2027, 12, 5, 19, 0] },
   'sinterklaas-morning': { at: [2027, 12, 6, 9, 0] },
+  // Sinterklaas extras (5 Dec 2026): a shoe evening (today counts as read), the morning after, and 5 December's present
+  'sinterklaas-evening': { at: [2027, 11, 25, 19, 0] },
+  'sinterklaas-shoe-morning': { at: [2027, 11, 26, 9, 0] },
+  'sinterklaas-5dec': { at: [2027, 12, 5, 10, 0] },
   'winter-start': { at: [2027, 12, 21, 18, 0] },
   'new-years-eve': { at: [2027, 12, 31, 23, 30] },
   'new-year': { at: [2028, 1, 1, 10, 0] },
   // year awards (2 Dec 2026): award night for this year's books
   'award-night': { at: [2026, 12, 21, 19, 0] },
+  // the first day of each season (Hanna, 5 Dec 2026): the book room, the window and the dashboard's accent switch
+  'season-spring': { at: [2027, 3, 1, 10, 0] },
+  'season-summer': { at: [2027, 6, 1, 10, 0] },
+  'season-autumn': { at: [2027, 9, 1, 10, 0] },
+  'season-winter': { at: [2027, 12, 1, 10, 0] },
   // the dashboard's morning and evening view (2 Dec 2026): today, at 08:00 or 20:00
   morning: { todayAt: [8, 0] },
   evening: { todayAt: [20, 0] },
@@ -192,3 +201,13 @@ export function nightSkyPreviewOf(search: string): NightSkyPreview | null {
 export function fullSky(list: readonly Constellation[], day: string): LitConstellation[] {
   return list.map((c) => ({ c, nights: c.stars.map(() => day), doneOn: day, year: Number(day.slice(0, 4)) }))
 }
+
+/**
+ * `?preview=season-story` (Hanna, 5 December 2026: SEASON STARTS AND ENDS): the season story card
+ * shows in Waiting for you on any day, for the season before today's, even when it has been seen.
+ * Read from the address only (nothing is kept or saved) and only behind `import.meta.env.DEV`.
+ * The look itself switching on a season's first day shows with `?preview=season-spring`,
+ * `season-summer`, `season-autumn` and `season-winter` (CELEBRATION_PREVIEWS: the page's clock on
+ * that first day, until `?preview=off`).
+ */
+export const seasonStoryPreviewOf = (search: string): boolean => new URLSearchParams(search).get('preview') === 'season-story'

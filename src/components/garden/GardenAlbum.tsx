@@ -12,7 +12,7 @@ import { shareBlob } from '#/lib/shareImage'
  * a "seen" mark on this device, so a new picture says so once. The pictures are only drawn when she
  * opens the album, so the garden page stays as light as it was.
  */
-export function GardenAlbum({ books, garden, year }: { books: readonly Book[]; garden: Garden; year: number }) {
+export function GardenAlbum({ books, garden, year, startOpen = false }: { books: readonly Book[]; garden: Garden; year: number; startOpen?: boolean }) {
   const path = garden.years.find((y) => y.year === year)?.path
   const pages = useMemo(() => yearAlbum(books, path, year, garden.today), [books, path, year, garden.today])
   const [fresh] = useState(() => newPage(pages, readSeen()))
@@ -20,7 +20,8 @@ export function GardenAlbum({ books, garden, year }: { books: readonly Book[]; g
   useEffect(() => {
     if (last) markSeen(last)
   }, [last])
-  const [open, setOpen] = useState(false)
+  // opened at once as a page of the 📚 Albums page (Hanna, 5 Dec 2026)
+  const [open, setOpen] = useState(startOpen)
   const [pics, setPics] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)

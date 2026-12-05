@@ -29,7 +29,7 @@ const { inBookcase, applyView, START_VIEW, BOOKCASES } = await import('./shelfFi
 const { pileHeights } = await import('./pileHeight')
 const { wantPile } = await import('./insights')
 const { pileProgress } = await import('./moreGoals')
-const { monsterNow } = await import('./pileMonster')
+const { materialCount, buildSteps } = await import('./cottage')
 
 /** a local moment on yyyy-mm-dd, as addedAt is kept */
 const at = (day: string) => new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10), 12).getTime()
@@ -98,10 +98,13 @@ describe('sleep reads leave the pile and Someday', () => {
     expect(oldSleep.pileFrom).toBeUndefined()
   })
 
-  it('never counts in the pile numbers, the monster, suggestions or the tournaments', () => {
+  it('never counts in the pile numbers, the cottage materials, suggestions or the tournaments', () => {
     expect(pileHeights(shelf).counts.all).toBe(1)
     expect(wantPile(shelf, new Date(2026, 11, 6)).books).toBe(1)
-    expect(monsterNow(shelf, '2026-12-06').count).toBe(1)
+    expect(materialCount(shelf)).toBe(1)
+    // a finished sleep read builds no cottage piece
+    const slept = { ...pileSleep, status: 'read' as const, started: ['2026-12-05'], finished: ['2026-12-05'] }
+    expect(buildSteps([slept, mine], '2026-12-06')).toEqual([])
     expect(readNextChoices(shelf, '2026-12-06').map((b) => b.id)).toEqual(['mine'])
     expect(somedayChoices(shelf, '2026-12-06').map((b) => b.id)).toEqual(['old'])
     expect(stillWantIt(shelf, '2026-12-06')).toEqual([])

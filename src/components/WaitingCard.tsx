@@ -90,6 +90,10 @@ interface Props {
   dartsWeek?: React.ReactNode
   /** Year awards (2 December 2026): "Award night is open!" from 20 December to 31 January */
   awardNight?: React.ReactNode
+  /** the orchestra learned a new piece, or a new music batch is due (Hanna, 5 December 2026) */
+  music?: React.ReactNode
+  /** the season story of the season just ended (Hanna, 5 December 2026), until seen */
+  season?: React.ReactNode
   /** Year awards: the optional "Nominate for an award?" step under a finished book's rating */
   nominate?: (book: Book) => React.ReactNode
   /**
@@ -156,6 +160,8 @@ export function WaitingCard({
   treats = [],
   dartsWeek,
   awardNight,
+  music,
+  season,
   nominate,
   repair,
   holiday,
@@ -217,6 +223,8 @@ export function WaitingCard({
         treats.length === 0 &&
         !dartsWeek &&
         !awardNight &&
+        !music &&
+        !season &&
         !repair &&
         !holiday &&
         !someday &&
@@ -248,7 +256,9 @@ export function WaitingCard({
           </li>
         </ul>
       )}
+      {season}
       {awardNight}
+      {music}
       {someday}
       {newRecord && (
         <ul className="waiting-list new-record">
