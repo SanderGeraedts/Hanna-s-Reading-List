@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import type { Extras } from '../extras'
 import type { Podcast } from './store'
+import { localDay } from '../library'
+import { earnPiece } from './treehouse'
+import type { Earn } from './treehouse'
 
 /**
  * Which podcast sheet is open: none, the list (`'list'`), adding one (`'add'`) or one podcast (its
@@ -28,14 +31,25 @@ export const usePodcastSheet = () =>
     () => null,
   )
 
-/** Her extras with the podcasts changed (the key left out when none are left). */
-export function withPodcasts(x: Extras, change: (list: Podcast[]) => Podcast[]): Extras {
+/**
+ * Her extras with the podcasts changed (the key left out when none are left). `earn`: the change
+ * was a one-by-one Heard (or +1), or an un-tick of one, so the treehouse gains or loses a piece.
+ */
+export function withPodcasts(x: Extras, change: (list: Podcast[]) => Podcast[], earn?: Earn, today = localDay()): Extras {
   const list = change(x.podcasts ?? [])
   const next = { ...x }
   if (list.length) next.podcasts = list
   else delete next.podcasts
+  if (earn) {
+    const tree = earnPiece(x.treehouse, earn, today)
+    if (tree) next.treehouse = tree
+    else delete next.treehouse
+  }
   return next
 }
+
+/** A change to her podcasts, with what it earned for the treehouse, if anything. */
+export type PodcastsChange = (change: (list: Podcast[]) => Podcast[], earn?: Earn) => void
 
 /** One podcast changed in the list. */
 export const changeOne = (list: Podcast[], id: string, change: (p: Podcast) => Podcast) => list.map((p) => (p.i === id ? change(p) : p))

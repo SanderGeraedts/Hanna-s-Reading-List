@@ -54,6 +54,8 @@ export const BLOCKS = {
   monthgoal: 'Goal this month',
   // her podcasts' Up next (Hanna, 5 December 2026)
   podcasts: 'Podcasts',
+  // her podcast treehouse: a piece per episode heard (Hanna, 5 December 2026)
+  treehouse: 'Treehouse',
 } as const
 
 export type BlockId = keyof typeof BLOCKS
@@ -124,7 +126,7 @@ export const DEFAULT_LAYOUT: DashboardLayout = {
     // the fact, On this day, Lent out (T-0124; calmer since T-0141, D-0109); on a Sunday
     // Your week straight after Reading today, so on a phone it comes under Waiting for you (T-0137)
     today: [
-      ['readingtoday', 'upnext', 'podcasts', 'yourweek', 'challenge', 'onthisday'],
+      ['readingtoday', 'upnext', 'podcasts', 'treehouse', 'yourweek', 'challenge', 'onthisday'],
       ['waiting', 'monthgoal', 'pile', 'celebration', 'advent', 'fact', 'lent'],
     ],
     challenges: [[], []],
