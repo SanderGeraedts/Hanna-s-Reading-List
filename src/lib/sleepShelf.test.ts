@@ -171,6 +171,15 @@ describe('tokens on the sleep shelf', () => {
     expect(addTokens([...shelf(), again], '2026-12-20')).toBe(base + 0.5)
   })
 
+  it('from 5 Dec a re-read earns ½ too, at most once a calendar month per book (Hanna, 5 Dec)', () => {
+    const old = book('loved', '2026-06-01', { sleepRead: true, status: 'read', readCount: 5, finished: ['2026-11-20', '2026-12-03', '2026-12-06', '2026-12-20', '2027-01-04', '2027-01-30'] })
+    // 20 Nov and 3 Dec come before the rule; 6 Dec earns (20 Dec is the same month); 4 Jan earns (30 Jan the same month)
+    expect(sleepFinishDays([old], '2027-02-01').map((f) => f.day)).toEqual(['2026-12-06', '2027-01-04'])
+    expect(addTokens([old], '2027-02-01')).toBe(addTokens([], '2027-02-01') + 1)
+    // nothing after today counts yet
+    expect(sleepFinishDays([old], '2026-12-31').map((f) => f.day)).toEqual(['2026-12-06'])
+  })
+
   it('an old sleep read from Someday earns ½ when she finishes it for the first time', () => {
     const old = book('old', '2026-06-01', { sleepRead: true, status: 'read', started: ['2026-12-06'], finished: ['2026-12-08'] })
     expect(sleepJoins([old], '2026-12-20')).toEqual([])

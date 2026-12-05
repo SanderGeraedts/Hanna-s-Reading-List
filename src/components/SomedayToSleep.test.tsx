@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { Book } from '#/lib/library'
 import { SomedayMove, SomedayToSleep } from './Someday'
 
-const book = (id: string): Book => ({ id, title: `Book ${id}`, authors: ['Someone'], color: '#333', status: 'want', addedAt: 0, someday: true })
+const book = (id: string): Book => ({ id, title: `Book ${id}`, authors: ['Someone'], color: '#333', status: 'want', addedAt: 0, someday: { since: '2026-12-01' } })
 
 afterEach(cleanup)
 
