@@ -136,6 +136,7 @@ None.
 - [T-0142 Draw every pet in the den as itself while she dresses another pet](T-0142-den-shows-every-pet-as-itself.md) (small): In the Shop's Outfits view, dressing a pet that isn't the current one drew that pet twice (on the cushion and walking) and left the current pet out; each pet now appears once, with its own species, age and outfit.
 - [T-0157 Keep Hanna's place in her podcasts, with cassette tapes on the shelf](T-0157-podcasts.md): Podcasts as a bookmark: a cassette player and tapes on the shelf, Up next per podcast, a dashboard block; plus the shelf switch in one row on a phone.
 - [T-0158 A treehouse that grows with every podcast episode Hanna hears](T-0158-podcast-treehouse.md): A Treehouse dashboard block: each episode marked heard one by one adds a piece; after 20 a forest animal moves in and a new tree starts.
+- [T-0159 A Someday tournament for a token, and podcast listening in darts](T-0159-someday-tournament-podcast-darts.md): On the Someday bookcase the tournament plays Someday books (winner to the pile for a token); heard podcast episodes give darts pages against the Bookworm.
 
 ## Dropped
 

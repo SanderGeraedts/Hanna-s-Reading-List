@@ -93,8 +93,8 @@ export function cleanTreehouse(raw: unknown): Treehouse | undefined {
   return out
 }
 
-/** What a podcast change earned: a piece for `add`, a piece back for `take` (when it earned one). */
-export type Earn = { add: string } | { take: string }
+/** What a podcast change earned: a piece for `add` (and `min` minutes of listening), a piece back for `take` (when it earned one). */
+export type Earn = { add: string; min?: number } | { take: string }
 
 /** The treehouse after one earn; `today` is the local day a treehouse finished on. */
 export function earnPiece(t: Treehouse | undefined, earn: Earn, today: string): Treehouse | undefined {

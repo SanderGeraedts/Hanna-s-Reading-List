@@ -21,6 +21,8 @@ import { cleanPodcasts } from './podcasts/store'
 import type { Podcast } from './podcasts/store'
 import { cleanTreehouse } from './podcasts/treehouse'
 import type { Treehouse } from './podcasts/treehouse'
+import { cleanListening } from './podcasts/listening'
+import type { Listening } from './podcasts/listening'
 import { cleanSint } from './sintStore'
 import type { SintRecord } from './sintStore'
 import { cleanConcerts } from './concerts'
@@ -115,6 +117,8 @@ export interface Extras {
   podcasts?: Podcast[]
   /** her podcast treehouse: pieces built, what earned the latest, finish days (5 Dec 2026), under 800 bytes */
   treehouse?: Treehouse
+  /** her podcast minutes per day, for darts (5 Dec 2026), about 730 bytes a year */
+  listen?: Listening
 }
 
 /** at most 10 treats at a time (Hanna's cap, 29 November 2026; D-0120 §1, D-0125 §6): room for the dog and the practice tick */
@@ -154,6 +158,7 @@ export function extrasOf(list: readonly OwnChallenge[]): Extras {
     ...(e.arrange !== undefined && { arrange: e.arrange }),
     ...(e.podcasts !== undefined && { podcasts: e.podcasts }),
     ...(e.treehouse !== undefined && { treehouse: e.treehouse }),
+    ...(e.listen !== undefined && { listen: e.listen }),
   }
 }
 
@@ -161,7 +166,7 @@ export const extrasEmpty = (x: Extras) =>
   x.treatEvery === undefined && !x.treats?.length && !Object.keys(x.keptDays ?? {}).length && !Object.keys(x.darts ?? {}).length &&
   !Object.keys(x.dog ?? {}).length && !Object.keys(x.practice ?? {}).length && !Object.keys(x.repaired ?? {}).length &&
   !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length && !Object.keys(x.awards ?? {}).length &&
-  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse
+  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen
 
 /** The entry that carries the extras, with its filler fields (D-0107 §1). */
 export function extrasEntry(x: Extras, year: number): OwnChallenge {
@@ -188,6 +193,7 @@ export function extrasEntry(x: Extras, year: number): OwnChallenge {
     ...(x.arrange && { arrange: x.arrange }),
     ...(x.podcasts?.length && { podcasts: x.podcasts }),
     ...(x.treehouse && { treehouse: x.treehouse }),
+    ...(x.listen && { listen: x.listen }),
   }
 }
 
@@ -251,7 +257,7 @@ export function cleanTreat(raw: unknown): Treat | null {
  */
 export function cleanExtras(raw: Record<string, unknown>, year: number): Extras {
   const out: Extras = {}
-  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse } = raw
+  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen } = raw
   if (
     isInt(treatEvery, TREAT_EVERY_MIN, TREAT_EVERY_MAX) &&
     typeof treatsFrom === 'number' &&
@@ -303,6 +309,9 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
   // her podcast treehouse (5 Dec 2026): under 800 bytes, kept before the treats
   const treehouseClean = cleanTreehouse(treehouse)
   if (treehouseClean) out.treehouse = treehouseClean
+  // her podcast listening for darts (5 Dec 2026): two characters a day, kept before the treats
+  const listenClean = cleanListening(listen)
+  if (listenClean) out.listen = listenClean
   if (Array.isArray(treats)) {
     const seen = new Set<string>()
     const list: Treat[] = []

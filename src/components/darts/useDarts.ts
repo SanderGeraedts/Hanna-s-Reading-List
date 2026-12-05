@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
-import { dartsFinishes, dartsPagesByDay, nextQuarter } from '#/lib/darts/pages'
+import { dartsFinishes, dartsPagesByDay, nextQuarter, withPodcastPages } from '#/lib/darts/pages'
+import { podcastPagesByDay } from '#/lib/podcasts/listening'
 import type { DartsFinish, DartsPages } from '#/lib/darts/pages'
 import { play501 } from '#/lib/darts/game'
 import type { Game } from '#/lib/darts/game'
@@ -62,8 +63,9 @@ export function useDartsFrom(
   // the genre of the night counts ×1.25 in 501, on top of the double (as in `season`)
   const gameByDay = useMemo(() => {
     const genres = nightGenres(books, [...days].filter((d) => d <= today))
-    return dartsPagesByDay(books, { ...(genres.size && { boost: genreBoost(genres) }), sleep: true })
-  }, [books, days, today, byDay])
+    // podcast listening counts in 501 too (Hanna, 5 December 2026)
+    return withPodcastPages(dartsPagesByDay(books, { ...(genres.size && { boost: genreBoost(genres) }), sleep: true }), podcastPagesByDay(extras.listen))
+  }, [books, days, today, byDay, extras.listen])
   const game = useMemo(
     () =>
       darts.k && darts.k <= today

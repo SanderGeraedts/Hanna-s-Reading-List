@@ -3,6 +3,7 @@ import type { Extras } from '../extras'
 import type { Podcast } from './store'
 import { localDay } from '../library'
 import { earnPiece } from './treehouse'
+import { addListen, takeListen } from './listening'
 import type { Earn } from './treehouse'
 
 /**
@@ -44,6 +45,10 @@ export function withPodcasts(x: Extras, change: (list: Podcast[]) => Podcast[], 
     const tree = earnPiece(x.treehouse, earn, today)
     if (tree) next.treehouse = tree
     else delete next.treehouse
+    // the same taps count as listening in darts (5 Dec 2026)
+    const listen = 'add' in earn ? addListen(x.listen, earn.add, earn.min, today) : takeListen(x.listen, earn.take)
+    if (listen) next.listen = listen
+    else delete next.listen
   }
   return next
 }

@@ -257,7 +257,8 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
     const raw = byDay[day]
     const double = opts.isDartsNight?.(day) ? 2 : 1
     // sleep reads count their pages from RULES_FROM, never doubled or boosted (Hanna, 30 November)
-    const pages = Math.round((raw?.pages ?? 0) * double + (day >= RULES_FROM ? (raw?.sleep ?? 0) : 0))
+    // podcast listening (5 Dec 2026) counts as it is too
+    const pages = Math.round((raw?.pages ?? 0) * double + (day >= RULES_FROM ? (raw?.sleep ?? 0) : 0) + (raw?.podcast ?? 0))
     const read = pages > 0
     leg.days++
     if (keptLeg !== leg) {

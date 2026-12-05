@@ -20,6 +20,8 @@ export interface DartsDay {
   books: Record<string, number>
   /** sleep reads' pages that day (only with `sleep: true`): they count in 501, never doubled or boosted */
   sleep?: number
+  /** podcast listening that day (Hanna, 5 December 2026): 5 pages per 15 minutes, counted in 501 and her usual day, never doubled or boosted */
+  podcast?: number
 }
 
 /** `yyyy-mm-dd` → that day's darts pages; days without darts pages are left out. */
@@ -205,7 +207,8 @@ function window(byDay: DartsPages, day: string) {
   let pages = 0
   let days = 0
   for (let i = 1; i <= WINDOW; i++) {
-    const p = byDay[addDays(day, -i)]?.pages ?? 0
+    const d = byDay[addDays(day, -i)]
+    const p = (d?.pages ?? 0) + (d?.podcast ?? 0)
     if (p > 0) {
       pages += p
       days++
@@ -244,4 +247,12 @@ export function pagesLeft(b: Book): number | null {
   const length = bookPages(b)
   if (!length) return null
   return Math.max(0, Math.round(length * (1 - Math.min(1, Math.max(0, b.progress ?? 0)))))
+}
+
+/** Her darts pages with her podcast pages per day added (Hanna, 5 December 2026; see podcasts/listening.ts). */
+export function withPodcastPages(byDay: DartsPages, podcast: Record<string, number>): DartsPages {
+  if (!Object.keys(podcast).length) return byDay
+  const out: DartsPages = { ...byDay }
+  for (const [day, pages] of Object.entries(podcast)) if (pages > 0) out[day] = { ...(out[day] ?? { pages: 0, books: {} }), podcast: pages }
+  return out
 }
