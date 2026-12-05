@@ -128,7 +128,7 @@ interface Props {
   /** Up next (upNext.ts), for a book on her pile: whether it is in it, and the button's action */
   upNext?: { on: boolean; onToggle: () => void }
   /** the Someday shelf (D-0133), for an unread want-to-read book: which side it is on, the tokens, and the move */
-  someday?: { on: boolean; tokens: number; onMove: () => void }
+  someday?: { on: boolean; tokens: number; onMove: () => void; onSleep?: () => void }
   /**
    * opened from the reminder's link (T-0133): focus goes to the Progress slider (or, without
    * one, to Status) and it is scrolled into view, so the next step is right there
@@ -640,7 +640,7 @@ export function BookPanel({
           {upNext.on ? '🎀 In Up next · remove' : '🎀 Add to Up next'}
         </button>
       )}
-      {someday && book.status === 'want' && !book.wish && <SomedayMove book={book} onSomeday={someday.on} tokens={someday.tokens} onMove={someday.onMove} />}
+      {someday && book.status === 'want' && !book.wish && <SomedayMove book={book} onSomeday={someday.on} tokens={someday.tokens} onMove={someday.onMove} onSleep={someday.onSleep} />}
 
       {/* put aside (#187): how far she got; the progress is kept for when she tries again */}
       {book.status === 'dnf' && stoppedAtText(book, true) && (
