@@ -16275,3 +16275,156 @@ html[data-season='winter'] {
 .podcast-ep-more {
   text-decoration: none;
 }
+
+/* the podcast treehouse (Hanna, 5 Dec 2026): the cottage's storybook style, in a tree */
+.treehouse {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  max-width: 21rem;
+  margin-inline: auto;
+  text-align: center;
+}
+.treehouse p {
+  margin: 0;
+}
+.treehouse-line,
+.treehouse-newcomer {
+  font-weight: 600;
+}
+.th-far path {
+  fill: #cfe5c6;
+}
+.th-leaves,
+.th-leaves circle {
+  fill: #a9d6a0;
+}
+.th-leaves-dark circle {
+  fill: #93c78b;
+}
+.th-trunk {
+  fill: #a87b5a;
+}
+.th-trunk-line,
+.th-wall-line {
+  fill: none;
+  stroke: rgba(80, 50, 40, 0.25);
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+.th-plank,
+.th-beam {
+  fill: #c49a74;
+}
+.th-beam-line {
+  stroke: #c49a74;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.th-rope,
+.th-rail path {
+  fill: none;
+  stroke: #9a7656;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.th-rail path {
+  stroke: #c49a74;
+  stroke-width: 1.8;
+}
+.th-wall-back {
+  fill: #ead2b0;
+}
+.th-wall {
+  fill: #d9b48c;
+}
+.th-door {
+  fill: #9c6b4a;
+}
+.th-knob {
+  fill: #f0cf86;
+}
+.th-resident {
+  font-size: 14px;
+}
+.th-glass {
+  fill: #fff6d6;
+}
+.th-roof {
+  fill: #d98c7a;
+}
+.th-roof-dark {
+  fill: #c97a6a;
+}
+.th-chimney {
+  fill: #b9a597;
+}
+.th-flag {
+  fill: #e9a3a0;
+}
+.th-bucket {
+  fill: #a7b7e3;
+}
+.th-birdhouse {
+  fill: #f0cf86;
+}
+.th-hole {
+  fill: #5c4868;
+}
+.th-flowers circle {
+  fill: #f4a3b5;
+}
+.th-stem {
+  stroke: #f3ead8;
+  stroke-width: 2;
+}
+.th-cap {
+  fill: #e06c6c;
+}
+.th-lights circle {
+  animation: th-twinkle 2.4s ease-in-out infinite;
+}
+.th-lights circle:nth-child(odd) {
+  animation-delay: 1.2s;
+}
+@keyframes th-twinkle {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .th-lights circle {
+    animation: none;
+  }
+}
+.treehouse-forest summary {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  list-style: none;
+}
+.treehouse-forest summary::-webkit-details-marker {
+  display: none;
+}
+.treehouse-row {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+.th-mini {
+  width: 22px;
+  height: 26px;
+}
+.treehouse-list {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.2rem;
+  text-align: left;
+}

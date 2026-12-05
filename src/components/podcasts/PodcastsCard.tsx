@@ -1,10 +1,10 @@
 import type { Podcast } from '#/lib/podcasts/store'
 import { countStep, hasNew, kindOf, markHeard, upNext } from '#/lib/podcasts/store'
 import { changeOne, openPodcasts } from '#/lib/podcasts/sheet'
+import type { PodcastsChange as Change } from '#/lib/podcasts/sheet'
 import { episodesOf, useFeeds } from '#/lib/podcasts/useFeeds'
 import { PodcastArt } from './PodcastSheet'
 
-type Change = (change: (list: Podcast[]) => Podcast[]) => void
 
 /**
  * The Podcasts block on the dashboard (Hanna, 5 December 2026): one line per podcast with its Up
@@ -55,12 +55,12 @@ export function PodcastsCard({ podcasts, onChange }: { podcasts: Podcast[] | und
                   </span>
                 </span>
                 {counter ? (
-                  <button type="button" className="btn small" onClick={() => onChange((l) => changeOne(l, p.i, (x) => countStep(x, 1)))}>
+                  <button type="button" className="btn small" onClick={() => onChange((l) => changeOne(l, p.i, (x) => countStep(x, 1)), { add: p.i })}>
                     +1
                   </button>
                 ) : (
                   next && (
-                    <button type="button" className="btn small" aria-label={`Heard ${next.t}`} onClick={() => onChange((l) => changeOne(l, p.i, (x) => markHeard(x, next, eps)))}>
+                    <button type="button" className="btn small" aria-label={`Heard ${next.t}`} onClick={() => onChange((l) => changeOne(l, p.i, (x) => markHeard(x, next, eps)), { add: next.k })}>
                       ✓ Heard
                     </button>
                   )

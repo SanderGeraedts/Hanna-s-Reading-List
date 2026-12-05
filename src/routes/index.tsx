@@ -156,8 +156,8 @@ import { setDartsShelfInfo } from '#/lib/darts/arrange'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import { PodcastSheet } from '#/components/podcasts/PodcastSheet'
 import { withPodcasts } from '#/lib/podcasts/sheet'
+import type { PodcastsChange } from '#/lib/podcasts/sheet'
 import { hasNew } from '#/lib/podcasts/store'
-import type { Podcast } from '#/lib/podcasts/store'
 import { episodesOf, useFeeds } from '#/lib/podcasts/useFeeds'
 
 export const Route = createFileRoute('/')({
@@ -411,7 +411,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       return next
     }), [])
   // her podcasts (5 Dec 2026): changed on the extras as they are now; the shelf gets a tape each
-  const podcastsChange = useCallback((change: (list: Podcast[]) => Podcast[]) => updateExtrasRef.current((now) => withPodcasts(now, change)), [])
+  const podcastsChange = useCallback<PodcastsChange>((change, earn) => updateExtrasRef.current((now) => withPodcasts(now, change, earn)), [])
   const podcastFeeds = useFeeds(treatExtras.podcasts)
   const podcastGlow = (treatExtras.podcasts ?? []).some((p) => hasNew(p, episodesOf(podcastFeeds, p)))
   const podcastTapes = JSON.stringify((treatExtras.podcasts ?? []).map((p) => ({ id: p.i, name: p.n })))

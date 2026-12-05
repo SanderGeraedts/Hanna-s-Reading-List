@@ -24,6 +24,7 @@ import type { SintRecord } from './sintStore'
 import type { Concert } from './concerts'
 import type { Arrangement } from './arrangeStore'
 import type { Podcast } from './podcasts/store'
+import type { Treehouse } from './podcasts/treehouse'
 
 /**
  * Her own challenges: a name, a goal and a rule, for one year, e.g. "5 fantasy
@@ -143,6 +144,8 @@ export interface OwnChallenge {
   arrange?: Arrangement
   /** only on the extras entry: her podcasts (5 Dec 2026) */
   podcasts?: Podcast[]
+  /** only on the extras entry: her podcast treehouse (5 Dec 2026) */
+  treehouse?: Treehouse
 }
 
 export const RULE_LABELS: Record<RuleKind, string> = {

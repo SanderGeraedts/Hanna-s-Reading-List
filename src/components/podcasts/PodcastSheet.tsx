@@ -21,13 +21,13 @@ import {
   upNext,
 } from '#/lib/podcasts/store'
 import { changeOne, openPodcasts, usePodcastSheet } from '#/lib/podcasts/sheet'
-import type { SheetOpen } from '#/lib/podcasts/sheet'
+import type { PodcastsChange as Change, SheetOpen } from '#/lib/podcasts/sheet'
+import type { Earn } from '#/lib/podcasts/treehouse'
 import { episodesOf, reloadFeed, useFeeds } from '#/lib/podcasts/useFeeds'
 import type { FeedState } from '#/lib/podcasts/useFeeds'
 import { podcastEpisodes, searchPodcasts } from '#/server/podcasts'
 import type { PodcastHit } from '#/server/podcasts'
 
-type Change = (change: (list: Podcast[]) => Podcast[]) => void
 
 /** "3 Dec 2026" */
 const dateOf = (d: number) => new Date(d * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -84,7 +84,7 @@ export function PodcastSheet({ podcasts, onChange }: { podcasts: Podcast[] | und
         </div>
         {shown === 'list' && <PodcastList list={list} feeds={feeds} />}
         {shown === 'add' && <AddPodcast count={list.length} onAdd={(p) => (onChange((l) => [...l, p].slice(0, MAX_PODCASTS)), openPodcasts({ id: p.i }))} />}
-        {one && <OnePodcast key={one.i} podcast={one} feed={feeds.get(one.i)} onChange={(f) => onChange((l) => changeOne(l, one.i, f))} onRemove={() => (onChange((l) => l.filter((p) => p.i !== one.i)), openPodcasts('list'))} />}
+        {one && <OnePodcast key={one.i} podcast={one} feed={feeds.get(one.i)} onChange={(f, earn) => onChange((l) => changeOne(l, one.i, f), earn)} onRemove={() => (onChange((l) => l.filter((p) => p.i !== one.i)), openPodcasts('list'))} />}
       </section>
     </div>,
     document.body,
@@ -242,7 +242,7 @@ function AddPodcast({ count, onAdd }: { count: number; onAdd: (p: Podcast) => vo
 
 const PAGE = 40
 
-function OnePodcast({ podcast: p, feed, onChange, onRemove }: { podcast: Podcast; feed?: FeedState; onChange: (f: (p: Podcast) => Podcast) => void; onRemove: () => void }) {
+function OnePodcast({ podcast: p, feed, onChange, onRemove }: { podcast: Podcast; feed?: FeedState; onChange: (f: (p: Podcast) => Podcast, earn?: Earn) => void; onRemove: () => void }) {
   const eps = feed?.status === 'ok' ? feed.feed.episodes : []
   const [shown, setShown] = useState(PAGE)
   const [menu, setMenu] = useState<string | null>(null)
@@ -266,11 +266,11 @@ function OnePodcast({ podcast: p, feed, onChange, onRemove }: { podcast: Podcast
 
       {kindOf(p) === 'counter' ? (
         <div className="podcast-counter">
-          <button type="button" className="btn" aria-label="One less" disabled={!p.c} onClick={() => onChange((x) => countStep(x, -1))}>
+          <button type="button" className="btn" aria-label="One less" disabled={!p.c} onClick={() => onChange((x) => countStep(x, -1), { take: p.i })}>
             −1
           </button>
           <span className="podcast-count">{p.c ?? 0}</span>
-          <button type="button" className="btn primary" onClick={() => onChange((x) => countStep(x, 1))}>
+          <button type="button" className="btn primary" onClick={() => onChange((x) => countStep(x, 1), { add: p.i })}>
             +1 heard
           </button>
         </div>
@@ -297,7 +297,7 @@ function OnePodcast({ podcast: p, feed, onChange, onRemove }: { podcast: Podcast
                       {next.m ? ` · ${next.m} min` : ''}
                     </span>
                     <div className="podcast-upnext-actions">
-                      <button type="button" className="btn primary" onClick={() => onChange((x) => markHeard(x, next, eps))}>
+                      <button type="button" className="btn primary" onClick={() => onChange((x) => markHeard(x, next, eps), { add: next.k })}>
                         ✓ Heard it
                       </button>
                       <button type="button" className="btn" onClick={() => onChange((x) => markSkipped(x, next, eps))}>
@@ -327,7 +327,7 @@ function OnePodcast({ podcast: p, feed, onChange, onRemove }: { podcast: Podcast
                         className="podcast-tick"
                         aria-pressed={state === 'heard'}
                         aria-label={state === 'new' ? `Mark ${e.t} as heard` : `Mark ${e.t} as not heard`}
-                        onClick={() => onChange((x) => (state === 'new' ? markHeard(x, e, eps) : markOpen(x, e, eps)))}
+                        onClick={() => onChange((x) => (state === 'new' ? markHeard(x, e, eps) : markOpen(x, e, eps)), state === 'new' ? { add: e.k } : state === 'heard' ? { take: e.k } : undefined)}
                       >
                         {state === 'heard' ? '✓' : state === 'skipped' ? '–' : ''}
                       </button>

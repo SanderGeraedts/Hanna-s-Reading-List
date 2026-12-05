@@ -359,7 +359,7 @@ describe('a calmer dashboard (T-0141, D-0109)', () => {
     // Your week (T-0137) joins an old layout straight after Reading today, after Up next (1 Dec 2026)
     // Podcasts (5 Dec 2026) joins after Up next
     expect(loaded.sections.today).toEqual([
-      ['readingtoday', 'upnext', 'podcasts', 'yourweek', 'challenge', 'onthisday'],
+      ['readingtoday', 'upnext', 'podcasts', 'treehouse', 'yourweek', 'challenge', 'onthisday'],
       // the Advent calendar (T-0146) joins a saved layout after Waiting for you
       // …and the celebration days card too, and the pile block (back on 2 December 2026)
       ['waiting', 'monthgoal', 'pile', 'celebration', 'advent', 'fact'],
