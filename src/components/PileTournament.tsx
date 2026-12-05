@@ -18,6 +18,7 @@ export function PileTournament({
   onOpen,
   onClose,
   mini,
+  someday,
 }: {
   /** what she could read next (readNextChoices), or her Someday books for the mini tournament */
   choices: Book[]
@@ -26,6 +27,12 @@ export function PileTournament({
    * the winner joins her pile, which uses an add token: `tokens` is how many she has before it.
    */
   mini?: { size: number; tokens: number }
+  /**
+   * The Someday tournament from the Someday bookcase (Hanna, 5 December 2026): she chooses the
+   * size like a pile tournament, but it plays her Someday books and the winner joins her pile for
+   * an add token. `tokens`: how many she has now (read again for each new tournament).
+   */
+  someday?: { tokens: number }
   /** the winner: to the top of Up next */
   onWinner: (book: Book) => void
   onOpen: (id: string) => void
@@ -36,6 +43,13 @@ export function PileTournament({
   const [size, setSize] = useState<number>(sizes.includes(8) ? 8 : (sizes.at(-1) ?? 4))
   const [wish, setWish] = useState<Wish>({})
   const [bracket, setBracket] = useState<Bracket | null>(() => (mini ? startBracket(tournamentPool(choices, {}, mini.size)) : null))
+  // the tokens before this tournament, fixed when it starts (the winner's move changes the live count)
+  const [tokensAtStart, setTokensAtStart] = useState(() => mini?.tokens ?? someday?.tokens ?? 0)
+  const forPile = !!(mini || someday)
+  const start = (next: Bracket) => {
+    setTokensAtStart(mini?.tokens ?? someday?.tokens ?? 0)
+    setBracket(next)
+  }
   const winner = bracket ? champion(bracket) : undefined
   const match = bracket ? currentMatch(bracket) : undefined
 
@@ -55,17 +69,19 @@ export function PileTournament({
 
   return (
     <div className="quick-backdrop" onClick={onClose}>
-      <section className="quick-sheet tournament-sheet" role="dialog" aria-modal="true" aria-label={mini ? 'Someday tournament' : 'Pile tournament'} onClick={(e) => e.stopPropagation()}>
+      <section className="quick-sheet tournament-sheet" role="dialog" aria-modal="true" aria-label={forPile ? 'Someday tournament' : 'Pile tournament'} onClick={(e) => e.stopPropagation()}>
         <div className="quick-head">
           <h2>
-            <span aria-hidden>🏆</span> {mini ? 'Someday tournament' : 'Pile tournament'}
+            <span aria-hidden>🏆</span> {forPile ? 'Someday tournament' : 'Pile tournament'}
           </h2>
           <button className="btn icon small" aria-label="Close" onClick={onClose}>
             ×
           </button>
         </div>
 
-        {!bracket && sizes.length === 0 && <p className="muted small-text">You need at least 4 books on your pile that you could read next.</p>}
+        {!bracket && sizes.length === 0 && (
+          <p className="muted small-text">{someday ? 'You need at least 4 books on Someday.' : 'You need at least 4 books on your pile that you could read next.'}</p>
+        )}
 
         {!bracket && sizes.length > 0 && (
           <div className="wish-form">
@@ -102,9 +118,10 @@ export function PileTournament({
                 </select>
               </label>
             )}
-            <button className="btn primary wish-grant" onClick={() => setBracket(startBracket(tournamentPool(choices, wish, size)))}>
+            <button className="btn primary wish-grant" onClick={() => start(startBracket(tournamentPool(choices, wish, size)))}>
               Start the tournament
             </button>
+            {someday && <p className="muted small-text">The winner joins your pile and uses a token · {tokensText(someday.tokens)}</p>}
           </div>
         )}
 
@@ -113,7 +130,7 @@ export function PileTournament({
             <p className="small-text tournament-round">
               <strong>{roundName(bracket)}</strong> · {matchText(bracket)}
             </p>
-            <p className="muted small-text">{mini ? 'Which one do you want on your pile more?' : 'Which one do you want to read more?'}</p>
+            <p className="muted small-text">{forPile ? 'Which one do you want on your pile more?' : 'Which one do you want to read more?'}</p>
             <div className="tournament-pair">
               {match.map((b) => (
                 <button key={b.id} className="tournament-book" onClick={() => choose(b.id)}>
@@ -137,7 +154,14 @@ export function PileTournament({
               {winner.authors[0] && <span className="muted small-text">{winner.authors[0]}</span>}
             </button>
             {mini ? (
-              <p className="small-text">It’s on your pile now · {tokensText(mini.tokens - 1)}</p>
+              <p className="small-text">It’s on your pile now · {tokensText(tokensAtStart - 1)}</p>
+            ) : someday ? (
+              <>
+                <p className="small-text">It’s on your pile now · {tokensText(tokensAtStart - 1)}</p>
+                <button className="btn small" onClick={() => setBracket(null)}>
+                  Another tournament
+                </button>
+              </>
             ) : (
               <>
                 <p className="small-text">It’s at the top of Up next 🎀</p>

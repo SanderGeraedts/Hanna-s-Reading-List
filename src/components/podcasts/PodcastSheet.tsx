@@ -297,7 +297,7 @@ function OnePodcast({ podcast: p, feed, onChange, onRemove }: { podcast: Podcast
                       {next.m ? ` · ${next.m} min` : ''}
                     </span>
                     <div className="podcast-upnext-actions">
-                      <button type="button" className="btn primary" onClick={() => onChange((x) => markHeard(x, next, eps), { add: next.k })}>
+                      <button type="button" className="btn primary" onClick={() => onChange((x) => markHeard(x, next, eps), { add: next.k, min: next.m })}>
                         ✓ Heard it
                       </button>
                       <button type="button" className="btn" onClick={() => onChange((x) => markSkipped(x, next, eps))}>
@@ -327,7 +327,7 @@ function OnePodcast({ podcast: p, feed, onChange, onRemove }: { podcast: Podcast
                         className="podcast-tick"
                         aria-pressed={state === 'heard'}
                         aria-label={state === 'new' ? `Mark ${e.t} as heard` : `Mark ${e.t} as not heard`}
-                        onClick={() => onChange((x) => (state === 'new' ? markHeard(x, e, eps) : markOpen(x, e, eps)), state === 'new' ? { add: e.k } : state === 'heard' ? { take: e.k } : undefined)}
+                        onClick={() => onChange((x) => (state === 'new' ? markHeard(x, e, eps) : markOpen(x, e, eps)), state === 'new' ? { add: e.k, min: e.m } : state === 'heard' ? { take: e.k } : undefined)}
                       >
                         {state === 'heard' ? '✓' : state === 'skipped' ? '–' : ''}
                       </button>

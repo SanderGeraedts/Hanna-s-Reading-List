@@ -30,7 +30,7 @@ import { useSession } from '#/lib/session'
 import type { Account } from '#/lib/session'
 import { SignIn } from '#/components/SignIn'
 import { detectSeries, seriesGroups } from '#/lib/series'
-import { readNextChoices } from '#/lib/readNext'
+import { readNextChoices, somedayChoices } from '#/lib/readNext'
 /**
  * The pages that are not the shelf come in files of their own (D-0080 §1), so
  * opening the app downloads the shelf and not Stats, the challenges, the
@@ -680,6 +680,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
 
   // what she could read next (#58): Make a wish grants from these; a genre picked at the top starts the wish
   const wishChoices = useMemo(() => readNextChoices(books), [books])
+  // on the Someday bookcase the tournament plays her Someday books; the winner joins the pile for a token (Hanna, 5 Dec 2026)
+  const somedayTournamentChoices = useMemo(() => somedayChoices(books), [books])
   // her creature choices once for the whole page: the Creatures tab, the dashboard block and Waiting for you share them
   const creatures = useCreaturesValue(account?.id ?? null)
   // how far along her facts are (D-0079): kept here, not in the block, so a reading day
@@ -1007,7 +1009,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const [wishing, setWishing] = useState(false)
   const pickNext = () => setWishing(true)
   // the pile tournament (Hanna, 29 November): its winner goes to the top of Up next
-  const [touring, setTouring] = useState(false)
+  const [touring, setTouring] = useState<false | 'pile' | 'someday'>(false)
+  const touringSomeday = touring === 'someday'
+  const tourKind = () => (shelfView.bookcase === 'someday' ? 'someday' : 'pile')
+  const tourChoices = shelfView.bookcase === 'someday' ? somedayTournamentChoices : wishChoices
   // several Someday books to the Sleep bookcase at once (Hanna, 5 December 2026)
   const [sleepPicking, setSleepPicking] = useState(false)
   const arrangeOptions = MENU_SORT_KEYS.filter((k) => k !== 'darts' || !!dartsGame).map((k) => (
@@ -1088,10 +1093,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                       <span aria-hidden>⭐</span> Make a wish
                     </button>
                     <button
-                      disabled={wishChoices.length < 4}
+                      disabled={tourChoices.length < 4}
                       onClick={() => {
                         close()
-                        setTouring(true)
+                        setTouring(tourKind())
                       }}
                     >
                       <span aria-hidden>🏆</span> Pile tournament
@@ -1158,9 +1163,17 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               </button>
               <button
                 className="btn header-pill desktop-only"
-                disabled={wishChoices.length < 4}
-                onClick={() => setTouring(true)}
-                title={wishChoices.length < 4 ? 'You need at least 4 books on your pile you could read next' : 'Two books at a time: pick the one you want more, until one wins'}
+                disabled={tourChoices.length < 4}
+                onClick={() => setTouring(tourKind())}
+                title={
+                  tourChoices.length < 4
+                    ? shelfView.bookcase === 'someday'
+                      ? 'You need at least 4 books on Someday'
+                      : 'You need at least 4 books on your pile you could read next'
+                    : shelfView.bookcase === 'someday'
+                      ? 'Your Someday books, two at a time: the winner joins your pile for a token'
+                      : 'Two books at a time: pick the one you want more, until one wins'
+                }
               >
                 <span aria-hidden>🏆</span> Pile tournament
               </button>
@@ -1604,8 +1617,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       )}
       {touring && (
         <PileTournament
-          choices={wishChoices}
-          onWinner={(winner) => addUpNext(winner, true)}
+          key={touringSomeday ? 'someday' : 'pile'}
+          choices={touringSomeday ? somedayTournamentChoices : wishChoices}
+          someday={touringSomeday ? { tokens: addTokens(books) } : undefined}
+          onWinner={(winner) => (touringSomeday ? updateBook(winner.id, toPilePatch()) : addUpNext(winner, true))}
           onOpen={(id) => {
             setTouring(false)
             select(id)

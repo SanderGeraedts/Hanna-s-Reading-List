@@ -25,6 +25,7 @@ import type { Concert } from './concerts'
 import type { Arrangement } from './arrangeStore'
 import type { Podcast } from './podcasts/store'
 import type { Treehouse } from './podcasts/treehouse'
+import type { Listening } from './podcasts/listening'
 
 /**
  * Her own challenges: a name, a goal and a rule, for one year, e.g. "5 fantasy
@@ -146,6 +147,8 @@ export interface OwnChallenge {
   podcasts?: Podcast[]
   /** only on the extras entry: her podcast treehouse (5 Dec 2026) */
   treehouse?: Treehouse
+  /** only on the extras entry: her podcast minutes per day, for darts (5 Dec 2026) */
+  listen?: Listening
 }
 
 export const RULE_LABELS: Record<RuleKind, string> = {

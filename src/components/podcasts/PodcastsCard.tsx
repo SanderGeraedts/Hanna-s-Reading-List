@@ -60,7 +60,7 @@ export function PodcastsCard({ podcasts, onChange }: { podcasts: Podcast[] | und
                   </button>
                 ) : (
                   next && (
-                    <button type="button" className="btn small" aria-label={`Heard ${next.t}`} onClick={() => onChange((l) => changeOne(l, p.i, (x) => markHeard(x, next, eps)), { add: next.k })}>
+                    <button type="button" className="btn small" aria-label={`Heard ${next.t}`} onClick={() => onChange((l) => changeOne(l, p.i, (x) => markHeard(x, next, eps)), { add: next.k, min: next.m })}>
                       ✓ Heard
                     </button>
                   )
