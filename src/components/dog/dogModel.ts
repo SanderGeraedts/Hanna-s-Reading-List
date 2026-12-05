@@ -1044,9 +1044,10 @@ totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.94, 1.0, 1.1 ) * ( ${LIGHT_F
   // a little black bow tie on her concert days (Hanna, 5 December 2026): two soft wings and a knot
   // on the collar in the charm's place; its own small mesh, no body change, hidden until worn
   const bowParts: THREE.BufferGeometry[] = []
-  const bowSeg = quality === 'low' ? 8 : 12
-  for (const s of [-1, 1]) bowParts.push(new THREE.SphereGeometry(0.011, bowSeg, 6).scale(1.25, 0.85, 0.45).rotateZ(s * 0.18).translate(s * 0.012, 0, 0))
-  bowParts.push(new THREE.SphereGeometry(0.0055, bowSeg, 6).scale(1, 1.1, 0.8).translate(0, 0, 0.002))
+  const bowSeg = quality === 'low' ? 6 : 12
+  const bowRings = quality === 'low' ? 4 : 6
+  for (const s of [-1, 1]) bowParts.push(new THREE.SphereGeometry(0.011, bowSeg, bowRings).scale(1.25, 0.85, 0.45).rotateZ(s * 0.18).translate(s * 0.012, 0, 0))
+  bowParts.push(new THREE.SphereGeometry(0.0055, bowSeg, bowRings).scale(1, 1.1, 0.8).translate(0, 0, 0.002))
   for (const p of bowParts) for (const name of Object.keys(p.attributes)) if (name !== 'position' && name !== 'normal') p.deleteAttribute(name)
   const bowGeo = mergeGeometries(bowParts.map((p) => (p.index ? p.toNonIndexed() : p)), false)!
   for (const p of bowParts) p.dispose()
@@ -1086,7 +1087,8 @@ totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.94, 1.0, 1.1 ) * ( ${LIGHT_F
   // a little Piet cap on 5 December (Hanna, 5 December 2026): a soft beret tipped to one side with
   // a feather, on her head between her ears; hidden until worn. Its own small mesh, no body change.
   const capParts: THREE.BufferGeometry[] = []
-  const capSeg = quality === 'low' ? 10 : 16
+  const capSeg = quality === 'low' ? 8 : 16
+  const capRings = quality === 'low' ? 5 : 8
   const capColour = (g: THREE.BufferGeometry, hex: string) => {
     const c = new THREE.Color(hex)
     const n = g.getAttribute('position').count
@@ -1095,7 +1097,7 @@ totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.94, 1.0, 1.1 ) * ( ${LIGHT_F
     g.setAttribute('color', new THREE.BufferAttribute(a, 3))
     return g.index ? g.toNonIndexed() : g
   }
-  capParts.push(capColour(new THREE.SphereGeometry(0.034, capSeg, 8).scale(1, 0.34, 1).rotateZ(-0.22), '#7b5ea7'))
+  capParts.push(capColour(new THREE.SphereGeometry(0.034, capSeg, capRings).scale(1, 0.34, 1).rotateZ(-0.22), '#7b5ea7'))
   capParts.push(capColour(new THREE.CylinderGeometry(0.03, 0.031, 0.007, capSeg).translate(0, -0.006, 0), '#f5d76e'))
   capParts.push(capColour(new THREE.ConeGeometry(0.006, 0.06, 6).rotateZ(0.75).rotateX(-0.25).translate(-0.03, 0.02, -0.006), '#fffaf0'))
   for (const p of capParts) for (const name of Object.keys(p.attributes)) if (name !== 'position' && name !== 'color') p.deleteAttribute(name)
@@ -1177,7 +1179,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.94, 1.0, 1.1 ) * ( ${LIGHT_F
     pal[ROLE.eye].set('#17110f')
     // a bandana takes the charm's place (and colours the collar); a coat goes over her back
     const o = l.outfit ?? {}
-    const neckCloth = o.bowTie ? undefined : o.darts ? DARTS_BANDANA.colour : o.bandana
+    // the bow tie and the Piet cap each take the bandana's place, so a coat, a cloth and a hat never
+    // add up past the phone's 8 draw calls (5 December 2026)
+    const neckCloth = o.bowTie || o.pietCap ? undefined : o.darts ? DARTS_BANDANA.colour : o.bandana
     pal[ROLE.collar].set(neckCloth ?? l.scarf ?? '#c8b1ee')
     pal[ROLE.pink].set('#ee9aa8')
     pal[ROLE.white].set('#ffffff')
@@ -1205,8 +1209,9 @@ totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.94, 1.0, 1.1 ) * ( ${LIGHT_F
     material.roughness = l.shiny ? 0.42 : 1
     material.metalness = l.shiny ? 0.06 : 0
     bandana.visible = !!neckCloth
-    heart.visible = !neckCloth && l.bestFriend === true
-    tag.visible = !neckCloth && !heart.visible && !o.bowTie
+    // the cap day keeps her collar plain too: the cap is the day's one extra (phone budget)
+    heart.visible = !neckCloth && !o.pietCap && l.bestFriend === true
+    tag.visible = !neckCloth && !heart.visible && !o.bowTie && !o.pietCap
     bowTie.visible = o.bowTie === true
     if (o.bowTie) heart.visible = false
     glasses.visible = l.sunglasses === true

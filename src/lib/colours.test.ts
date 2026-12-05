@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest'
  * there that makes something hard to read fails here.
  */
 
-const css = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8')
+// line endings as on the build server, so the test reads the same on Windows (CRLF checkouts)
+const css = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8').replace(/\r\n/g, '\n')
 const root = css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {')))
 const token = (name: string): string => {
   const m = root.match(new RegExp(`--${name}:\s*([^;]+);`))
