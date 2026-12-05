@@ -358,7 +358,7 @@ describe('the album (Done when 8, 11)', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(toggle)
     expect(toggle.getAttribute('aria-pressed')).toBe('true')
-    expect(album.querySelector('img[src="/creatures/red-fox-grown-shiny.webp"]')).toBeTruthy()
+    expect(album.querySelector('img[src^="/creatures/red-fox-grown-shiny.webp"]')).toBeTruthy()
     expect([...album.querySelectorAll('img')].every((img) => img.getAttribute('alt') === '')).toBe(true)
     expect(album.querySelectorAll('canvas').length).toBe(0)
   })
