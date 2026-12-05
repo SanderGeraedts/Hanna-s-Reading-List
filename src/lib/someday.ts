@@ -250,8 +250,15 @@ export function pileJoins(books: readonly Book[], today = localDay()): Array<{ b
 }
 
 /**
- * Every first read of a sleep read finished from the sleep shelf, from SLEEP_SHELF_FROM up to
- * `today`: it had waited there unread. A re-read earns nothing (she re-reads them to fall asleep).
+ * From this day (Hanna, 5 December 2026) a re-read of a sleep read earns half a token too, at most
+ * once a calendar month per book; re-reads before it never did, so no count already made changes.
+ */
+export const SLEEP_REREAD_FROM = '2026-12-05'
+
+/**
+ * Every sleep-read finish that earns half a token, up to `today`: the first read of a sleep read
+ * finished from the sleep shelf (from SLEEP_SHELF_FROM; it had waited there unread), and from
+ * SLEEP_REREAD_FROM every re-read too, at most one earning finish per book per calendar month.
  */
 export function sleepFinishDays(books: readonly Book[], today = localDay()): Array<{ book: Book; day: string }> {
   const sleep = sleepShelfIds(books)
@@ -259,10 +266,22 @@ export function sleepFinishDays(books: readonly Book[], today = localDay()): Arr
     if (!sleep.has(book.id)) return []
     const dated = validDays(book.finished).sort()
     const first = dated[0]
+    if (!first) return []
+    const out: Array<{ book: Book; day: string }> = []
+    const months = new Set<string>()
     // read before without a day noted: every dated finish is a re-read
-    if (!first || (book.readCount ?? 0) > dated.length) return []
-    if (first < SLEEP_SHELF_FROM || first > today || pileStateAt(book, first, true) !== 'sleep') return []
-    return [{ book, day: first }]
+    const firstRead = (book.readCount ?? 0) <= dated.length
+    if (firstRead && first >= SLEEP_SHELF_FROM && first <= today && pileStateAt(book, first, true) === 'sleep') {
+      out.push({ book, day: first })
+      months.add(first.slice(0, 7))
+    }
+    for (const day of new Set(dated)) {
+      if (day === first && firstRead) continue
+      if (day < SLEEP_REREAD_FROM || day > today || months.has(day.slice(0, 7))) continue
+      out.push({ book, day })
+      months.add(day.slice(0, 7))
+    }
+    return out
   })
 }
 
