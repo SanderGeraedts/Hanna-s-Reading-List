@@ -23,6 +23,9 @@ describe('her dog on a phone', () => {
     ['no outfit', undefined],
     ['the raincoat and the darts bandana', { outfit: { coat: 'raincoat', darts: true }, bestFriend: true }],
     ['the sweater and a bandana', { outfit: { coat: 'sweater', bandana: '#c8b1ee' } }],
+    // 5 December: the Piet cap takes the bandana's place, so a coat + cloth + cap stays within 8
+    ['the raincoat, the darts bandana and the Piet cap', { outfit: { coat: 'raincoat', darts: true, pietCap: true }, bestFriend: true }],
+    ['the raincoat, a bandana and the bow tie', { outfit: { coat: 'raincoat', bandana: '#c8b1ee', bowTie: true } }],
   ]
 
   for (const [name, look] of looks)

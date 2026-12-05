@@ -145,6 +145,9 @@ describe('logging pages: she sits up in her basket and wags, looking towards the
     expect(LOGGED_FACING).toBeGreaterThan(BASKET_TURN)
     expect(LOGGED_FACING).toBeLessThan(Math.PI / 2)
     expect(loggedFrame(0.5, 1).lookYaw!).toBeGreaterThan(0)
+    // and tilts her head, curious (5 December 2026); none before she has sat up
+    expect(Math.abs(loggedFrame(0.5, 1).headTilt!)).toBeGreaterThan(0.5)
+    expect(loggedFrame(0, 1).headTilt).toBe(0)
     // the books are right of her basket in the room: her facing points towards +x
     const dir = new THREE.Vector3(Math.sin(LOGGED_FACING), 0, Math.cos(LOGGED_FACING))
     expect(dir.x).toBeGreaterThan(0.5)

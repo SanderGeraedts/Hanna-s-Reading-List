@@ -26,6 +26,7 @@
  * well forward. `feltPatch` lays a marking flat on a curved surface. Dark felt stays near-black:
  * the felt material fades its pale warm sheen out on very dark colours (`FELT_DARK` in
  * `./model.ts`, Hanna 5 December 2026), so a black can be a real black (`#1f2331` or so).
+ * The room's dog follows the same recipe in her own skinned model (`../dog/dogModel.ts`, 5 December 2026).
  *
  * HOW TO MAKE A SPECIES IN FELT (a new one, or reworking one; keep its parts, pivots and
  * anchors, only the shapes change):
