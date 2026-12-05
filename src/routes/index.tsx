@@ -154,6 +154,11 @@ import type { CabinetTrophy } from '#/lib/darts/part2'
 import { chosenFlight } from '#/lib/darts/rewards'
 import { setDartsShelfInfo } from '#/lib/darts/arrange'
 import { sleepReadIds } from '#/lib/sleepSeries'
+import { PodcastSheet } from '#/components/podcasts/PodcastSheet'
+import { withPodcasts } from '#/lib/podcasts/sheet'
+import { hasNew } from '#/lib/podcasts/store'
+import type { Podcast } from '#/lib/podcasts/store'
+import { episodesOf, useFeeds } from '#/lib/podcasts/useFeeds'
 
 export const Route = createFileRoute('/')({
   component: Home,
@@ -405,6 +410,15 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       else delete next.concerts
       return next
     }), [])
+  // her podcasts (5 Dec 2026): changed on the extras as they are now; the shelf gets a tape each
+  const podcastsChange = useCallback((change: (list: Podcast[]) => Podcast[]) => updateExtrasRef.current((now) => withPodcasts(now, change)), [])
+  const podcastFeeds = useFeeds(treatExtras.podcasts)
+  const podcastGlow = (treatExtras.podcasts ?? []).some((p) => hasNew(p, episodesOf(podcastFeeds, p)))
+  const podcastTapes = JSON.stringify((treatExtras.podcasts ?? []).map((p) => ({ id: p.i, name: p.n })))
+  const podcastScene = useMemo(() => {
+    const tapes = JSON.parse(podcastTapes) as Array<{ id: string; name: string }>
+    return tapes.length ? { tapes, glow: podcastGlow } : null
+  }, [podcastTapes, podcastGlow])
   const sintChange = useCallback((change: (rec: SintRecord | undefined) => SintRecord) => updateExtrasRef.current((now) => ({ ...now, sint: change(now.sint) })), [])
   const sintScene = useMemo(
     () => ({
@@ -1243,8 +1257,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             }
             lemon={{ stage: lemon.stage, lemons: lemon.lemons, onTap: tapLemon }}
             sint={sintScene}
+            podcasts={podcastScene}
           />
         </ClientOnly>
+        <PodcastSheet podcasts={treatExtras.podcasts} onChange={podcastsChange} />
         {/* the lit fire's still amber warmth at the lower right of the room: no light, no draw call */}
         {!offShelf && !selected && fireGlow !== 'off' && <div className={`cosy-fire-glow${fireGlow === 'cold' ? ' cold-day' : ''}`} aria-hidden />}
         {!offShelf && !selected && books.length > 0 && <ShelfPanButtons pan={pan} onStep={panStep} />}

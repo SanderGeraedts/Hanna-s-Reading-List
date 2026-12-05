@@ -17,6 +17,8 @@ import type { Awards } from './awardsStore'
 import type { Holiday } from './holidayStore'
 import { cleanCheckout } from './darts/checkoutStore'
 import type { CheckoutRecord } from './darts/checkoutStore'
+import { cleanPodcasts } from './podcasts/store'
+import type { Podcast } from './podcasts/store'
 import { cleanSint } from './sintStore'
 import type { SintRecord } from './sintStore'
 import { cleanConcerts } from './concerts'
@@ -37,6 +39,9 @@ import type { Arrangement } from './arrangeStore'
  * It also keeps her kept days (T-0143, D-0110): reading days of books she removed.
  *
  * And her real concerts (5 December 2026): one `concerts` key, at most 16 entries (concerts.ts).
+ * And her podcasts (5 December 2026): one `podcasts` key, a bookmark per podcast, at most 6 and
+ * under 2.5 kB (podcasts/store.ts, no imports).
+ *
  * And her own arrangement of the shelf treasures (5 December 2026): one `arrange` key, at most 12
  * placed and 24 moved back (arrangeStore.ts), usually a few hundred bytes.
  *
@@ -104,6 +109,8 @@ export interface Extras {
   concerts?: Concert[]
   /** her own arrangement of the shelf treasures (Arrange treasures, 5 Dec 2026), under 3 kB */
   arrange?: Arrangement
+  /** her podcasts: a bookmark per podcast (Podcasts, 5 Dec 2026), under 2.5 kB */
+  podcasts?: Podcast[]
 }
 
 /** at most 10 treats at a time (Hanna's cap, 29 November 2026; D-0120 §1, D-0125 §6): room for the dog and the practice tick */
@@ -141,6 +148,7 @@ export function extrasOf(list: readonly OwnChallenge[]): Extras {
     ...(e.sint !== undefined && { sint: e.sint }),
     ...(e.concerts !== undefined && { concerts: e.concerts }),
     ...(e.arrange !== undefined && { arrange: e.arrange }),
+    ...(e.podcasts !== undefined && { podcasts: e.podcasts }),
   }
 }
 
@@ -148,7 +156,7 @@ export const extrasEmpty = (x: Extras) =>
   x.treatEvery === undefined && !x.treats?.length && !Object.keys(x.keptDays ?? {}).length && !Object.keys(x.darts ?? {}).length &&
   !Object.keys(x.dog ?? {}).length && !Object.keys(x.practice ?? {}).length && !Object.keys(x.repaired ?? {}).length &&
   !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length && !Object.keys(x.awards ?? {}).length &&
-  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange
+  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length
 
 /** The entry that carries the extras, with its filler fields (D-0107 §1). */
 export function extrasEntry(x: Extras, year: number): OwnChallenge {
@@ -173,6 +181,7 @@ export function extrasEntry(x: Extras, year: number): OwnChallenge {
     ...(x.sint && { sint: x.sint }),
     ...(x.concerts?.length && { concerts: x.concerts }),
     ...(x.arrange && { arrange: x.arrange }),
+    ...(x.podcasts?.length && { podcasts: x.podcasts }),
   }
 }
 
@@ -236,7 +245,7 @@ export function cleanTreat(raw: unknown): Treat | null {
  */
 export function cleanExtras(raw: Record<string, unknown>, year: number): Extras {
   const out: Extras = {}
-  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange } = raw
+  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts } = raw
   if (
     isInt(treatEvery, TREAT_EVERY_MIN, TREAT_EVERY_MAX) &&
     typeof treatsFrom === 'number' &&
@@ -282,6 +291,9 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
   // her own arrangement of the shelf treasures (5 Dec 2026): under 3 kB, kept before the treats
   const arrangeClean = cleanArrangement(arrange)
   if (arrangeClean) out.arrange = arrangeClean
+  // her podcasts (5 Dec 2026): under 2.5 kB, kept before the treats
+  const podcastsClean = cleanPodcasts(podcasts)
+  if (podcastsClean) out.podcasts = podcastsClean
   if (Array.isArray(treats)) {
     const seen = new Set<string>()
     const list: Treat[] = []

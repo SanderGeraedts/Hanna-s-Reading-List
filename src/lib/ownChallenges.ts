@@ -23,6 +23,7 @@ import type { CheckoutRecord } from './darts/checkoutStore'
 import type { SintRecord } from './sintStore'
 import type { Concert } from './concerts'
 import type { Arrangement } from './arrangeStore'
+import type { Podcast } from './podcasts/store'
 
 /**
  * Her own challenges: a name, a goal and a rule, for one year, e.g. "5 fantasy
@@ -140,6 +141,8 @@ export interface OwnChallenge {
   concerts?: Concert[]
   /** only on the extras entry: her own arrangement of the shelf treasures (5 Dec 2026) */
   arrange?: Arrangement
+  /** only on the extras entry: her podcasts (5 Dec 2026) */
+  podcasts?: Podcast[]
 }
 
 export const RULE_LABELS: Record<RuleKind, string> = {

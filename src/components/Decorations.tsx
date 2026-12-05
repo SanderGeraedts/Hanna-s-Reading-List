@@ -8,6 +8,7 @@ import { buildRoomDecor } from './creatures/shopModels'
 import type { RoomDecorId } from '#/lib/creatures/shop'
 import { ShelfPet } from './creatures/ShelfPet'
 import type { ShelfPetShows } from './creatures/ShelfPet'
+import { CassetteCorner } from './podcasts/CassetteCorner'
 
 /** What creature (if any) is on the shelf right now; read by the shelf-pet slot. */
 export const ShelfPetContext = createContext<ShelfPetShows | null>(null)
@@ -34,6 +35,8 @@ const BACK_Z = -SHELF.depth / 2 + 0.045
 
 const PLACEMENT: Record<DecorKind, { z: number; rotY: number }> = {
   'shelf-pet': { z: FRONT_Z, rotY: -0.25 },
+  // the podcast corner stands a little further back: the player is deeper than a plush
+  cassette: { z: FRONT_Z - 0.03, rotY: -0.12 },
   koala: { z: FRONT_Z, rotY: -0.25 },
   succulent: { z: FRONT_Z - 0.02, rotY: 0.4 },
   frame: { z: BACK_Z, rotY: -0.08 },
@@ -64,6 +67,7 @@ function Placed({ slot }: { slot: DecorSlot }) {
   return (
     <group ref={group} position={[slot.x, slot.floorY, z]} rotation={[0, rotY, 0]}>
       {slot.kind === 'shelf-pet' && <ShelfPetSlot />}
+      {slot.kind === 'cassette' && <CassetteSlot />}
       {slot.kind === 'koala' && <Koala />}
       {slot.kind === 'succulent' && <Succulent />}
       {slot.kind === 'frame' && <PictureFrame />}
@@ -81,6 +85,12 @@ function Placed({ slot }: { slot: DecorSlot }) {
 function ShopDecor({ id }: { id: RoomDecorId }) {
   const g = useMemo(() => buildRoomDecor(id), [id])
   return <primitive object={g} />
+}
+
+/** Her podcasts' cassette player and tapes (Podcasts, 5 Dec 2026). Driven by the cassette context. */
+function CassetteSlot() {
+  const still = useContext(StillDecorations)
+  return <CassetteCorner still={still} />
 }
 
 /** The favourite creature on the top shelf (T-0033 §8). Driven by the shelf-pet context. */

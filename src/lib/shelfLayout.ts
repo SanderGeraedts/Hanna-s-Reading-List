@@ -140,7 +140,7 @@ export const stackRoom = () => SHELF.rowHeight - SHELF.board - SHELF.gap
 /** A flat book in a stack is nudged a couple of millimetres along the shelf, alternately. */
 export const STACK_SHIFT = 0.002
 
-export type DecorKind = 'shelf-pet' | 'koala' | 'succulent' | 'frame' | 'candle' | 'vase' | 'cat' | 'mug' | 'ivy' | ShopDecorKind
+export type DecorKind = 'shelf-pet' | 'cassette' | 'koala' | 'succulent' | 'frame' | 'candle' | 'vase' | 'cat' | 'mug' | 'ivy' | ShopDecorKind
 /** Decorations she buys in the creature shop (T-0031): on the shelves only once bought. */
 export type ShopDecorKind = 'dragon-plush' | 'pennant' | 'egg-display' | 'snow-globe'
 
@@ -169,7 +169,9 @@ export const SHOP_DECOR: Array<{ kind: ShopDecorKind; width: number }> = [
   { kind: 'egg-display', width: 0.13 },
   { kind: 'snow-globe', width: 0.11 },
 ]
-const ALL_DECOR = [...DECOR, ...SHOP_DECOR]
+/** Her podcasts' cassette player and tape stack (Podcasts, 5 Dec 2026): only while she has a podcast. */
+export const PODCAST_DECOR: Array<{ kind: DecorKind; width: number }> = [{ kind: 'cassette', width: 0.21 }]
+const ALL_DECOR = [...DECOR, ...SHOP_DECOR, ...PODCAST_DECOR]
 /** at most one decoration per shelf, so the books stay the main thing */
 const DECOR_PER_ROW = 1
 const DECOR_GAP = 0.05
