@@ -114,30 +114,39 @@ describe('more to do in the garden', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Play with your covers' }))
     const cards = () => screen.getAllByRole('button', { name: /^Card \d+, face down$|^(Older|Fresh|Third)$/ })
     expect(cards()).toHaveLength(6)
-    // try every pair: a match stays open, a miss turns back on the next tap
-    for (let i = 0; i < 6; i++)
-      for (let j = i + 1; j < 6; j++) {
+    // play it like a person who remembers what she saw (the deck is shuffled at random, so trying
+    // fixed pairs could miss a match): a match stays open, a miss turns back on the next tap
+    const solve = () => {
+      const seen = new Map<number, string>()
+      const tap = (i: number) => {
         act(() => {
           fireEvent.click(cards()[i])
         })
-        act(() => {
-          fireEvent.click(cards()[j])
-        })
+        const name = cards()[i].getAttribute('aria-label') ?? ''
+        if (!/face down/.test(name)) seen.set(i, name)
+        return name
       }
+      // cards still in play: not matched; a pair that missed is turned back by the next card's tap
+      const unmatched = () => cards().flatMap((c, i) => (c.classList.contains('matched') ? [] : [i]))
+      for (let guard = 0; guard < 40 && !screen.queryByText(/Done in \d+ moves/); guard++) {
+        const left = unmatched()
+        if (left.length < 2) break
+        // start with a face-down card (tapping an open one does nothing), one she hasn't seen yet first
+        const shut = left.filter((i) => cards()[i].getAttribute('aria-pressed') !== 'true')
+        const a = shut.find((i) => !seen.has(i)) ?? shut[0] ?? left[0]
+        const name = tap(a)
+        const twin = [...seen].find(([i, n]) => i !== a && n === name && unmatched().includes(i))
+        tap(twin ? twin[0] : (unmatched().find((i) => i !== a && !seen.has(i)) ?? unmatched().find((i) => i !== a) ?? a))
+      }
+    }
+    solve()
     expect(screen.getByText(/Done in \d+ moves/)).toBeTruthy()
     expect(keyed('g:mc')).toHaveLength(1)
     expect(keyed('g:mc')[0]).toMatchObject({ day: TODAY, n: 1 })
     // a second game the same day: no second cookie
     fireEvent.click(screen.getByRole('button', { name: 'Play again' }))
-    for (let i = 0; i < 6; i++)
-      for (let j = i + 1; j < 6; j++) {
-        act(() => {
-          fireEvent.click(cards()[i])
-        })
-        act(() => {
-          fireEvent.click(cards()[j])
-        })
-      }
+    solve()
+    expect(screen.getByText(/Done in \d+ moves/)).toBeTruthy()
     expect(keyed('g:mc')).toHaveLength(1)
   })
 })
