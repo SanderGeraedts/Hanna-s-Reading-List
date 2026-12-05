@@ -511,13 +511,14 @@ export function DogInRoom({
     let target = rest
     let facing = atOche ? OCHE_FACING : 0.35
     let frame: DogFrame
+    // resting, she breathes slowly (her middle swells and settles; slower asleep)
     const idle: DogFrame = atOche
-      ? { pose: 'sit', lookYaw: -0.55, lookPitch: -0.2, earsUp: 0.5, wag: 0.35, t, wagT: t }
+      ? { pose: 'sit', lookYaw: -0.55, lookPitch: -0.2, earsUp: 0.5, wag: 0.35, breathe: 1, t, wagT: t }
       : d.mood === 'longing'
-        ? { pose: 'sit', lookYaw: -0.8, earsUp: 0.3, wag: 0.3, t, wagT: t }
+        ? { pose: 'sit', lookYaw: -0.8, earsUp: 0.3, wag: 0.3, breathe: 1, t, wagT: t }
         : d.mood === 'happy' && !night
-          ? { pose: 'lie', lookPitch: 0.8, wag: 0.25, t, wagT: t }
-          : { pose: 'sleep', eyesClosed: 1, wag: 0.08, t, wagT: t }
+          ? { pose: 'lie', lookPitch: 0.8, wag: 0.25, breathe: 1, t, wagT: t }
+          : { pose: 'sleep', eyesClosed: 1, wag: 0.08, breathe: 1, t, wagT: t }
     frame = idle
     // walking between two spots: trot there, do something, trot back
     const trip = (spot: THREE.Vector3, k: number, there: DogFrame, go = 0.2) => {
@@ -626,7 +627,11 @@ export function DogInRoom({
     }
     // the cushion's top: a hair above the bed point, so her paws press into it a little, never float
     const settleY = (f: DogFrame, basketShare: number) => {
-      const sp = supOf(f)
+      // in her basket the felt toy is drawn a little smaller, so she fits in it (Hanna, 5 December 2026)
+      const size = 1 - (1 - BASKET_DOG_SIZE) * basketShare
+      g.scale.setScalar(size)
+      const s0 = supOf(f)
+      const sp = { low: s0.low * size, x: s0.x * size, z: s0.z * size }
       // centred over the cushion while in the basket (a sit moves her middle backwards)
       const c = Math.cos(g.rotation.y)
       const sn = Math.sin(g.rotation.y)
@@ -637,8 +642,8 @@ export function DogInRoom({
     g.position.y = settleY(frame, inBasket)
     g.rotation.y += (facing - g.rotation.y) * (1 - Math.exp(-dt * 8))
     if (still) {
-      // reduce motion: she stays where she is; only the tail wags
-      frame = { ...idle, wag: frame.wag, wagT: t }
+      // reduce motion: she stays where she is (no breathing either); only the tail wags
+      frame = { ...idle, wag: frame.wag, wagT: t, breathe: 0 }
       g.position.copy(rest)
       g.rotation.y = atOche ? OCHE_FACING : 0.35
       g.position.y = settleY(frame, atOche ? 0 : 1)
@@ -722,6 +727,8 @@ export const SHOE_DOG: readonly [number, number] = [-0.2, 0.16]
 export const basketHome = (side: number, front: number): [number, number, number] => [-side - 0.38, 0, front + 0.06]
 /** the basket's turn towards the room, and its oval's half sizes (buildBasket) */
 export const BASKET_TURN = 0.35
+/** How big she is drawn while in her basket (she grows back to 1 as she steps out), so her big felt head and paws stay inside it. */
+export const BASKET_DOG_SIZE = 0.88
 export const BASKET_RX = 0.25
 export const BASKET_RZ = 0.19
 /** Where her things stand around the basket: offsets from its centre on the floor (x, z), the envelope's in the toys' own space. */
@@ -754,7 +761,8 @@ export const LOGGED_FACING = 0.95
 export function loggedFrame(k: number, t: number, from: DogPose = 'lie'): DogFrame {
   // up into a sit and back down to her rest, a short ease at each end
   const up = Math.min(1, k * 5, (1 - k) * 5)
-  return { pose: from, to: 'sit', mix: up, wag: 1, wagT: t, t, earsUp: 0.6 * up, lookYaw: 0.6 * up, lookPitch: -0.1 * up }
+  // ...and tilts her big head to one side at the books, curious
+  return { pose: from, to: 'sit', mix: up, wag: 1, wagT: t, t, earsUp: 0.6 * up, lookYaw: 0.6 * up, lookPitch: -0.1 * up, headTilt: 0.75 * up }
 }
 /** On an upright phone she and her things are drawn at this size: about 0.8 was asked, but her resting pose then took 60 % of a 390 px screen; at 0.65 it is about 48 % (curled less), near the 45 % asked. */
 export const PHONE_SCALE = 0.65
