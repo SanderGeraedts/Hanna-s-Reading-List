@@ -135,6 +135,7 @@ None.
 - [T-0119 Let the shelf pet nod off sitting up instead of tipping into the shelf](T-0119-shelf-pet-sleeps-sitting-up.md) (small): At night (22:30–07:00) the shelf pet stays sitting on the plank with its head drooped, eyes shut and books beside it, instead of falling sideways half into the wood.
 - [T-0142 Draw every pet in the den as itself while she dresses another pet](T-0142-den-shows-every-pet-as-itself.md) (small): In the Shop's Outfits view, dressing a pet that isn't the current one drew that pet twice (on the cushion and walking) and left the current pet out; each pet now appears once, with its own species, age and outfit.
 - [T-0157 Keep Hanna's place in her podcasts, with cassette tapes on the shelf](T-0157-podcasts.md): Podcasts as a bookmark: a cassette player and tapes on the shelf, Up next per podcast, a dashboard block; plus the shelf switch in one row on a phone.
+- [T-0158 A treehouse that grows with every podcast episode Hanna hears](T-0158-podcast-treehouse.md): A Treehouse dashboard block: each episode marked heard one by one adds a piece; after 20 a forest animal moves in and a new tree starts.
 
 ## Dropped
 
