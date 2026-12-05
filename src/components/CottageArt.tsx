@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
-import { PIECES } from '#/lib/cottage'
+import { piecesOf, showsComingSoon } from '#/lib/cottage'
 import type { BuilderMood, CottagePalette, PieceId } from '#/lib/cottage'
+import type { BuildingKind, VillagerInfo } from '#/lib/surprise'
+import { BuildingPieces, ComingSoonSign, Keepsakes } from './BuildingArt'
+import { FeltFilter, VillagerFigure } from './VillagerArt'
 
 /**
  * The cottage builder's drawing (Hanna, 4 December 2026): a flat, pastel storybook plot in one
@@ -40,15 +43,27 @@ export interface CottageArtProps {
   /** the building materials on the right: one per pile book (undefined: no stack, no builder) */
   materials?: number
   builder?: BuilderMood
+  /** a surprise building (5 Dec 2026): its kind; the first 10 pieces are a cottage's */
+  surprise?: { kind: BuildingKind; round: number }
+  /** a finished surprise building's villager, in the open doorway */
+  villager?: VillagerInfo
+  /** keepsakes from its villager, on the window sills */
+  keepsakes?: number
+  /** evening: the windows light up; night: the lighthouse glows */
+  evening?: boolean
+  night?: boolean
 }
 
 /** The most materials drawn; more shows as a little "+N" sign. */
 export const MAX_MATERIALS = 21
 
-export function CottageArt({ uid, palette, pieces, ghostNext, popPiece, resident, wave, materials, builder }: CottageArtProps) {
-  const built = (id: PieceId) => PIECES.findIndex((p) => p.id === id)
-  const show = (id: PieceId, node: ReactNode) => {
+export function CottageArt({ uid, palette, pieces, ghostNext, popPiece, resident, wave, materials, builder, surprise, villager, keepsakes, evening, night }: CottageArtProps) {
+  const list = piecesOf({ surprise })
+  const built = (id: string) => list.findIndex((p) => p.id === id)
+  const show = (id: PieceId | (string & {}), node: ReactNode) => {
     const i = built(id)
+    // a cottage piece a surprise building doesn't have
+    if (i < 0) return null
     if (i < pieces) return (
       <g key={id} className={`ck-piece ck-${id}${i === popPiece ? ' ck-pop' : ''}`}>
         {node}
@@ -64,8 +79,13 @@ export function CottageArt({ uid, palette, pieces, ghostNext, popPiece, resident
   const p = palette
   const tiles = `ck-tiles-${uid}`
   return (
-    <svg className="ck-svg" viewBox={`0 0 ${ART_W} ${ART_H}`} aria-hidden="true">
+    <svg
+      className={`ck-svg${surprise ? ` ck-building ck-${surprise.kind}` : ''}${surprise && evening ? ' ck-evening' : ''}${surprise && night ? ' ck-night' : ''}`}
+      viewBox={`0 0 ${ART_W} ${ART_H}`}
+      aria-hidden="true"
+    >
       <defs>
+        {villager && <FeltFilter id={`felt-${uid}`} />}
         <pattern id={tiles} patternUnits="userSpaceOnUse" width={10} height={8}>
           {p.tiles === 'scallop' ? (
             <path d="M0 8 a5 5 0 0 1 10 0" className="ck-tile-line" />
@@ -226,6 +246,15 @@ export function CottageArt({ uid, palette, pieces, ghostNext, popPiece, resident
           <ellipse cx={88} cy={112} rx={3.6} ry={4.4} className="ck-paw" />
         </g>
       )}
+      {villager && pieces > built('door') && (
+        <g className="ck-resident ck-villager">
+          <path d="M101 130 V113 a9 9 0 0 1 18 0 V130 Z" className="ck-room" stroke={LINE} />
+          <path d="M119 130 V108 L126 111 V132 Z" fill={p.door} stroke={LINE} />
+          <svg x={86} y={95} width={48} height={48} viewBox="0 0 100 100">
+            <VillagerFigure villager={villager} filter={`felt-${uid}`} wave={wave} />
+          </svg>
+        </g>
+      )}
       {show('flowers-left', <Flowers xs={[73, 81, 89]} palette={p} />)}
       {show('flowers-right', <Flowers xs={[131, 139, 147]} palette={p} />)}
       {show(
@@ -245,6 +274,9 @@ export function CottageArt({ uid, palette, pieces, ghostNext, popPiece, resident
           <path d="M177 113 V106 h5 v3 h-5" fill={p.flowers[0]} stroke={p.flowers[0]} />
         </>,
       )}
+      {surprise && <BuildingPieces kind={surprise.kind} show={show} palette={p} />}
+      {surprise && keepsakes ? <Keepsakes kind={surprise.kind} count={keepsakes} /> : null}
+      {surprise && showsComingSoon({ surprise, pieces, done: pieces >= list.length }) && <ComingSoonSign kind={surprise.kind} />}
 
       {materials !== undefined && <Materials count={materials} mood={builder ?? 'busy'} />}
     </svg>
@@ -254,7 +286,7 @@ export function CottageArt({ uid, palette, pieces, ghostNext, popPiece, resident
 function Window({ x, trim }: { x: number; trim: string }) {
   return (
     <>
-      <rect x={x} y={84} width={18} height={16} rx={2} fill={GLASS} stroke={trim} strokeWidth={2.5} />
+      <rect x={x} y={84} width={18} height={16} rx={2} fill={GLASS} stroke={trim} strokeWidth={2.5} className="ck-glass" />
       <path d={`M${x + 9} 84 V100 M${x} 92 H${x + 18}`} stroke={trim} strokeWidth={1.5} />
       <rect x={x - 2} y={99} width={22} height={3.5} rx={1} fill={trim} stroke={LINE} />
     </>

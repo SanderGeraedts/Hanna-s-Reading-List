@@ -381,3 +381,32 @@ describe('An open album is cream scrapbook paper with dark ink (Hanna, 5 Dec 202
     })
   }
 })
+
+describe('Tidy up stays readable (Hanna, 5 Dec 2026)', () => {
+  it('a box sign is dark ink on cream paper (at least 4.5:1)', () => {
+    const m = rule('.tidy-sign').match(/\bfill:\s*([^;]+);/)
+    expect(contrast(parse(m![1]), parse('#fffaf0'))).toBeGreaterThanOrEqual(4.5)
+  })
+  it('the "ask for new rooms" line reads on a card (at least 4.5:1)', () => {
+    const m = rule('.tidy-ask').match(/\bcolor:\s*([^;]+);/)
+    for (const card of cardsOnWall) expect(contrast(parse(m![1]), card)).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe('Games stay readable (Hanna, 5 Dec 2026)', () => {
+  const colourOf = (sel: string, prop: 'color' | 'fill') => parse(rule(sel).match(new RegExp(`\\b${prop}:\\s*([^;]+);`))![1])
+  it('what waits on a game card reads on a card (at least 4.5:1)', () => {
+    for (const card of cardsOnWall) expect(contrast(colourOf('.games-waits', 'color'), card)).toBeGreaterThanOrEqual(4.5)
+  })
+  it('the empty garden line is dark green on the lawn', () => {
+    expect(contrast(colourOf('.wg-empty-text', 'fill'), parse('#b2dba6'))).toBeGreaterThanOrEqual(4.5)
+  })
+  it('box labels are dark ink on cream paper', () => {
+    expect(contrast(colourOf('.pk-label', 'color'), parse('#fffaf0'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(colourOf('.pk-lid-label', 'fill'), parse('#fffaf0'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(colourOf('.pk-table-text', 'fill'), parse('#f7efe3'))).toBeGreaterThanOrEqual(4.5)
+  })
+  it('the empty attic line reads on the attic wall', () => {
+    expect(contrast(colourOf('.pk-attic-empty', 'color'), parse('#5a4232'))).toBeGreaterThanOrEqual(4.5)
+  })
+})

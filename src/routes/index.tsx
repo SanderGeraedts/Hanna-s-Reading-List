@@ -87,6 +87,7 @@ const CreaturesPage = lazy(() => import('#/components/CreaturesPage').then((m) =
 const GardenPage = lazy(() => import('#/components/GardenPage').then((m) => ({ default: m.GardenPage })))
 const DartsPage = lazy(() => import('#/components/darts/DartsPage').then((m) => ({ default: m.DartsPage })))
 const NightPage = lazy(() => import('#/components/night/NightPage').then((m) => ({ default: m.NightPage })))
+const GamesPage = lazy(() => import('#/components/games/GamesPage').then((m) => ({ default: m.GamesPage })))
 const AlbumsPage = lazy(() => import('#/components/albums/AlbumsPage').then((m) => ({ default: m.AlbumsPage })))
 const OrchestraPage = lazy(() => import('#/components/music/OrchestraPage').then((m) => ({ default: m.OrchestraPage })))
 import { CreaturesProvider, useCreaturesValue } from '#/components/creatures/CreaturesContext'
@@ -131,6 +132,10 @@ import { DartsLookOn } from '#/components/darts/lookContext'
 import { TrophyCard } from '#/components/darts/TrophyCard'
 import { useOpenAlbumRequests } from '#/components/albums/openAlbum'
 import { isAlbumId } from '#/lib/albums'
+import { isRoomId } from '#/lib/tidy'
+import { isGameId } from '#/lib/games'
+import type { GameId, GamesState } from '#/lib/games'
+import { readingDays } from '#/lib/keptDays'
 import type { AlbumId } from '#/lib/albums'
 import { dartsLookOn, lookNote } from '#/lib/darts/look'
 import { dartsDays, nickOf, opponentOf } from '#/lib/darts/store'
@@ -167,7 +172,9 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'night' | 'darts' | 'orchestra' | 'albums'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games'
+    game?: GameId
+    room?: string
     focus?: ChallengeSection
     album?: AlbumId
     month?: string
@@ -187,9 +194,14 @@ export const Route = createFileRoute('/')({
       search.view === 'night' ||
       search.view === 'darts' ||
       search.view === 'orchestra' ||
-      search.view === 'albums'
+      search.view === 'albums' ||
+      search.view === 'games'
         ? search.view
-        : undefined
+        : // ?view=tidy (Tidy up's own page before 🎲 Games) still opens it, under Games now
+          search.view === 'tidy'
+          ? 'games'
+          : undefined
+    const game = search.view === 'tidy' ? 'tidy' : isGameId(search.game) ? search.game : undefined
     const focus = FOCUS.find((f) => f === search.focus)
     // &month=2026-11 opens the Calendar page at that month
     const month = typeof search.month === 'string' && /^\d{4}-\d{2}$/.test(search.month) ? search.month : undefined
@@ -212,6 +224,9 @@ export const Route = createFileRoute('/')({
       ...(view === 'creatures' && shop && { shop }),
       // &album=stars opens the Albums page at that album (an "In your albums →" link, 5 Dec 2026)
       ...(view === 'albums' && isAlbumId(search.album) && { album: search.album }),
+      // &game=garden opens that game of 🎲 Games, &game=tidy&room=kitchen that room of Tidy up (Hanna, 5 Dec 2026)
+      ...(view === 'games' && game && { game }),
+      ...(view === 'games' && game === 'tidy' && isRoomId(search.room) && { room: search.room }),
     }
   },
 })
@@ -419,6 +434,20 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     const tapes = JSON.parse(podcastTapes) as Array<{ id: string; name: string }>
     return tapes.length ? { tapes, glow: podcastGlow } : null
   }, [podcastTapes, podcastGlow])
+  // her games (Hanna, 5 Dec 2026): tidy-up rooms, the walled garden, packed months and bakes, saved with her shelf
+  const gamesChange = useCallback(
+    (change: (now: GamesState) => GamesState) =>
+      updateExtrasRef.current((now) => {
+        const was: GamesState = { tidy: now.tidy, garden: now.garden, pack: now.pack, bakes: now.bakes }
+        const games = change(was)
+        const next = { ...now }
+        for (const k of ['tidy', 'garden', 'pack', 'bakes'] as const) delete next[k]
+        return { ...next, ...(games.tidy && { tidy: games.tidy }), ...(games.garden && { garden: games.garden }), ...(games.pack && { pack: games.pack }), ...(games.bakes && { bakes: games.bakes }) }
+      }),
+    [],
+  )
+  const games = useMemo<GamesState>(() => ({ tidy: treatExtras.tidy, garden: treatExtras.garden, pack: treatExtras.pack, bakes: treatExtras.bakes }), [treatExtras.tidy, treatExtras.garden, treatExtras.pack, treatExtras.bakes])
+  const gameDays = useMemo(() => readingDays(books, keptDays), [books, keptDays])
   const sintChange = useCallback((change: (rec: SintRecord | undefined) => SintRecord) => updateExtrasRef.current((now) => ({ ...now, sint: change(now.sint) })), [])
   const sintScene = useMemo(
     () => ({
@@ -1460,6 +1489,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             onOpenOrchestra={() => showView('orchestra')}
             soundVolume={room.soundVolume}
             onOpenNight={() => showView('night')}
+            onOpenGames={() => showView('games')}
             onOpenStats={openStats}
             onOpenMap={openMap}
             factMark={factMark}
@@ -1552,6 +1582,26 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 treasures={{ all: treasures, dogPoints: badgeExtras.dogPoints, shelf: arranged.shelf }}
                 swaps={badgeExtras.swaps}
                 concerts={treatExtras.concerts}
+                villageNote={treatExtras.village}
+              />
+            </PageWhileLoading>
+          </ClientOnly>
+        )}
+        {/* the playroom: Tidy up, the walled garden, Packing and the Kitchen (Hanna, 5 Dec 2026) */}
+        {view === 'games' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <GamesPage
+                books={books}
+                days={gameDays}
+                games={games}
+                onGamesChange={gamesChange}
+                today={holidayToday}
+                game={search.game ?? null}
+                room={search.room ?? null}
+                onOpen={(game, roomId) => navigate({ search: game ? { view: 'games', game, ...(roomId && { room: roomId }) } : { view: 'games' } })}
+                volume={room.calmSounds ? room.soundVolume : 0}
+                onShowBook={showBook}
               />
             </PageWhileLoading>
           </ClientOnly>

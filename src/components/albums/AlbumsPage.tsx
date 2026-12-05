@@ -38,6 +38,7 @@ import { RainbowBow } from './RainbowBow'
 import { ConcertTickets } from '../ConcertTickets'
 import { concertTickets } from '#/lib/concerts'
 import type { Concert } from '#/lib/concerts'
+import type { VillageRecord } from '#/lib/villageStore'
 
 interface Props {
   books: Book[]
@@ -52,6 +53,8 @@ interface Props {
   swaps?: ReadonlyMap<string, string>
   /** her concerts: each one's ticket, from the morning after, on the Celebrations album's Concerts page */
   concerts?: Concert[]
+  /** her villagers' suggestions (the `village` extras note), for their keepsakes */
+  villageNote?: VillageRecord
   today?: string
 }
 
@@ -69,7 +72,7 @@ const ALL_FINDS = (['spring', 'summer', 'autumn', 'winter'] as const).reduce((n,
  * one with something new since she last opened it (this device). An album opens like a book, page
  * by page with ‹ › or a swipe; its pages are the album cards that used to sit on their own pages.
  */
-export function AlbumsPage({ books, start = null, onShowBook, darts = null, treasures, swaps, concerts, today = localDay() }: Props) {
+export function AlbumsPage({ books, start = null, onShowBook, darts = null, treasures, swaps, concerts, villageNote, today = localDay() }: Props) {
   const { c } = useCreatures(books)
   const { garden } = useGarden(books)
   const more = useGardenMore(books, garden)
@@ -190,7 +193,7 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
           ...(tickets.length ? [{ key: 'concerts', title: '🎼 Concerts', node: <ConcertTickets tickets={tickets} /> }] : []),
         ]
       case 'village':
-        return [{ key: 'all', title: '', node: <VillageAlbum books={books} pets={c.pets} today={today} onShowBook={onShowBook} headingLevel={3} /> }]
+        return [{ key: 'all', title: '', node: <VillageAlbum books={books} pets={c.pets} today={today} onShowBook={onShowBook} headingLevel={3} suggestions={villageNote} /> }]
     }
   }
 

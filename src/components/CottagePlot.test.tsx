@@ -65,7 +65,9 @@ describe('CottagePlot', () => {
     render(<CottagePlot books={many(PIECES_PER_COTTAGE)} pets={[pet('p1', 'Pip')]} today={TODAY} />)
     expect(screen.getByRole('status').textContent).toContain('Pip moved in and waves hello')
     expect(screen.getByText(/A fresh plot/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Your village: 1 cottage/ })).toBeTruthy()
+    // the village row scrolls sideways now (5 Dec 2026), with its own album button
+    expect(screen.getByRole('list', { name: /Your village: 1 building, newest first/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Open the village album/ })).toBeTruthy()
   })
 
   it('lets the builder nap after 4 days without reading, never nagging', () => {

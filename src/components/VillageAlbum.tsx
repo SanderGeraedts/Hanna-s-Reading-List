@@ -2,25 +2,34 @@ import { useId, useMemo } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import type { Pet } from '#/lib/creatures/creature'
-import { PIECES_PER_COTTAGE, longDay, nextPiece, residentFor, village } from '#/lib/cottage'
+import { PIECES_PER_COTTAGE, longDay, nextPiece, residentFor, showsComingSoon, village } from '#/lib/cottage'
 import type { Cottage } from '#/lib/cottage'
+import { BUILDINGS, comingSoon, villagerOf } from '#/lib/surprise'
+import { keepsakeLine, keepsakes as keepsakesOf, tasteLine } from '#/lib/villagers'
+import type { Keepsake } from '#/lib/villagers'
+import type { VillageRecord } from '#/lib/villageStore'
 import { creatureStill } from './creatures/stillPaths'
 import { CottageArt } from './CottageArt'
 import type { Resident } from './CottageArt'
 
 /** A finished cottage's resident: the pet whose turn it was, as its still picture. */
 export function cottageResident(cottage: Cottage, pets: readonly Pet[]): Resident | undefined {
-  if (!cottage.done) return undefined
-  const pet = residentFor(cottage.index, cottage.finishedOn, pets)
+  if (!cottage.done || cottage.surprise) return undefined
+  const pet = residentFor(cottage.home ?? cottage.index, cottage.finishedOn, pets)
   if (!pet) return { name: 'A little visitor' }
   return { src: creatureStill(pet.species, pet.stage, pet.shiny), name: pet.name }
 }
 
+/** "Cottage 3", or "The bookshop" for a surprise building. */
+export const placeName = (c: Pick<Cottage, 'index' | 'surprise'>) =>
+  c.surprise ? BUILDINGS[c.surprise.kind].name.replace(/^the /, 'The ') : `Cottage ${c.index + 1}`
+
 /**
- * The village album (Hanna, 4 December 2026): the cottage being built and every finished one,
- * newest first, each with its resident, the day it was finished and the books that built it (a
- * tap opens the book). Self-contained: it works everything out from the books and pets it is given,
- * so an albums page can show it as it is.
+ * The village album (Hanna, 4 December 2026): the plot being built and every finished building,
+ * newest first, each with who lives there, the day it was finished and the books that built it (a
+ * tap opens the book). Surprise buildings (5 December 2026) show their villager, their taste and
+ * the keepsakes they left. Self-contained: it works everything out from the books, pets and the
+ * suggestions note it is given, so an albums page can show it as it is.
  */
 export function VillageAlbum({
   books,
@@ -28,14 +37,18 @@ export function VillageAlbum({
   today = localDay(),
   onShowBook,
   headingLevel = 2,
+  suggestions,
 }: {
   books: Book[]
   pets?: readonly Pet[]
   today?: string
   onShowBook?: (id: string) => void
   headingLevel?: 2 | 3
+  /** her villagers' suggestions (the `village` extras note), for their keepsakes */
+  suggestions?: VillageRecord
 }) {
   const v = useMemo(() => village(books, today), [books, today])
+  const gifts = useMemo(() => keepsakesOf(books, suggestions), [books, suggestions])
   const H = headingLevel === 2 ? 'h2' : 'h3'
   const done = v.done.length
   return (
@@ -44,33 +57,60 @@ export function VillageAlbum({
       <p className="muted small-text village-sum">
         {done === 0
           ? 'Your first cottage is going up. Every book you finish from your pile adds a piece.'
-          : `${done} ${done === 1 ? 'cottage' : 'cottages'} finished · ${v.total} ${v.total === 1 ? 'book' : 'books'} from your pile`}
+          : `${done} ${v.done.some((c) => c.surprise) ? (done === 1 ? 'building' : 'buildings') : done === 1 ? 'cottage' : 'cottages'} finished · ${v.total} ${v.total === 1 ? 'book' : 'books'} from your pile`}
       </p>
       <ul className="village-list">
         <AlbumCottage cottage={v.current} pets={pets} onShowBook={onShowBook} />
         {[...v.done].reverse().map((c) => (
-          <AlbumCottage key={c.index} cottage={c} pets={pets} onShowBook={onShowBook} />
+          <AlbumCottage key={c.index} cottage={c} pets={pets} onShowBook={onShowBook} gifts={gifts.get(c.index)} />
         ))}
       </ul>
     </section>
   )
 }
 
-function AlbumCottage({ cottage, pets, onShowBook }: { cottage: Cottage; pets: readonly Pet[]; onShowBook?: (id: string) => void }) {
+function AlbumCottage({ cottage, pets, onShowBook, gifts = [] }: { cottage: Cottage; pets: readonly Pet[]; onShowBook?: (id: string) => void; gifts?: Keepsake[] }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const resident = cottageResident(cottage, pets)
+  const villager = cottage.done && cottage.surprise ? villagerOf(cottage.surprise.kind, cottage.surprise.round) : undefined
   const left = PIECES_PER_COTTAGE - cottage.pieces
+  // a surprise stays a secret until its "Coming soon" sign goes up
+  const name = cottage.done || showsComingSoon(cottage) ? placeName(cottage) : placeName({ index: cottage.index })
+  const lower = name.charAt(0).toLowerCase() + name.slice(1)
   return (
     <li className={`village-cottage${cottage.done ? ' done' : ' building'}`}>
       <div className="village-pic">
-        <CottageArt uid={uid} palette={cottage.palette} pieces={cottage.pieces} ghostNext={!cottage.done} resident={resident} wave />
+        <CottageArt
+          uid={uid}
+          palette={cottage.palette}
+          pieces={cottage.pieces}
+          ghostNext={!cottage.done}
+          resident={resident}
+          villager={villager}
+          keepsakes={gifts.length}
+          surprise={cottage.surprise}
+          wave
+        />
       </div>
       <div className="village-about">
         <p className="village-name">
-          Cottage {cottage.index + 1}
+          {name}
           {!cottage.done && <span className="village-tag">being built</span>}
         </p>
-        {cottage.done ? (
+        {villager ? (
+          <>
+            <p className="small-text">
+              {villager.name}
+              {villager.cousinOf ? ` (${villager.cousinOf})` : ''} lives here · opened {cottage.finishedOn ? longDay(cottage.finishedOn) : ''}
+            </p>
+            <p className="muted small-text">{tasteLine(villager)}</p>
+            {gifts.length > 0 && (
+              <p className="small-text village-gifts">
+                🎁 {keepsakeLine(villager, gifts.length)}: for {gifts.map((g) => g.book.title).join(', ')}
+              </p>
+            )}
+          </>
+        ) : cottage.done ? (
           <p className="small-text">
             {resident?.name ?? 'Someone'} lives here · finished {cottage.finishedOn ? longDay(cottage.finishedOn) : ''}
           </p>
@@ -79,11 +119,12 @@ function AlbumCottage({ cottage, pets, onShowBook }: { cottage: Cottage; pets: r
             {cottage.pieces} of {PIECES_PER_COTTAGE} pieces · next: {nextPiece(cottage).label} · {left} {left === 1 ? 'book' : 'books'} to go
           </p>
         )}
+        {!cottage.done && showsComingSoon(cottage) && <p className="small-text cottage-soon">🪧 {comingSoon(cottage.surprise!.kind)}</p>}
         {cottage.steps.length > 0 ? (
           <>
             <p className="muted small-text village-built-by">Built from</p>
             {/* a compact row of spines, one per book (Hanna, 5 Dec 2026): a tap opens the book */}
-            <ul className="village-books" aria-label={`The ${cottage.steps.length} books that built cottage ${cottage.index + 1}`}>
+            <ul className="village-books" aria-label={`The ${cottage.steps.length} books that built ${lower}`}>
               {cottage.steps.map((s) => (
                 <li key={`${s.book.id}-${s.day}`}>
                   <button

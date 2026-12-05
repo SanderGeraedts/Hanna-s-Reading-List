@@ -47,6 +47,9 @@ import { wrapKey, wrapUpDue } from '#/lib/wrapup'
 import { UpNextCard } from './UpNext'
 import { PodcastsCard } from './podcasts/PodcastsCard'
 import { TreehouseCard } from './podcasts/TreehouseCard'
+import { VillageCard } from './VillageCard'
+import { noteSuggestion } from '#/lib/villagers'
+import { gamesWaitingLine } from './games/GamesWaiting'
 import { withPodcasts } from '#/lib/podcasts/sheet'
 import { MonthGoalCard } from './MoreGoals'
 import { marksOf, newRecords, personalRecords } from '#/lib/personalRecords'
@@ -205,6 +208,8 @@ interface DashboardProps extends Props {
   soundVolume?: number
   /** 'Night →' on the goodnight line after 22:00 (4 Dec 2026): the 🌙 Night page */
   onOpenNight?: () => void
+  /** opens 🎲 Games ("Something is waiting in Games", Hanna 5 Dec 2026) */
+  onOpenGames?: () => void
   /** "Open ›" on My year: the Stats page (T-0080) */
   onOpenStats?: () => void
   /** the 📍 line: Stats, at the map (T-0128) */
@@ -282,6 +287,7 @@ export function Dashboard({
   onOpenOrchestra,
   soundVolume = DEFAULT_VOLUME,
   onOpenNight,
+  onOpenGames,
   onOpenStats,
   onOpenMap,
   factMark = 0,
@@ -553,7 +559,7 @@ export function Dashboard({
   const gardenLine = waitingLine(gardenSeen.plants, gardenSeen.unlocked, gardenSeen.scenery)
   const gardenWaiting = gardenLine && onOpenGarden ? { line: gardenLine, onVisit: onOpenGarden } : undefined
   // her challenges without the extras entry; the extras feed Treat yourself's lines (T-0139)
-  const [ownChallenges, , extrasNotSent, treatExtras, saveTreatExtras, , , updateExtras] = useOwnChallenges(accountId)
+  const [ownChallenges, , extrasNotSent, treatExtras, saveTreatExtras, , , updateExtras, extrasHeard] = useOwnChallenges(accountId)
   // a new personal record (1 Dec 2026): a gold line in Waiting for you until she says Nice; what
   // this device last showed is kept on this device only
   const records = useMemo(() => marksOf(personalRecords(books, new Date(), kept)), [books, kept])
@@ -648,6 +654,8 @@ export function Dashboard({
     onOpenWishlist,
   })
   const musicWaiting = useMusicWaiting(books, today, soundVolume)
+  // a key for Tidy up and a closed room to open with it (Hanna, 5 December 2026): one quiet line
+  const tidyLine = gamesWaitingLine(books, readingDays(books, kept), treatExtras, today, onOpenGames)
   // the season story (Hanna, 5 December 2026): the season just ended, from the new season's first day until seen
   const seasonWaiting = useSeasonStoryWaiting(books, today, { onShowBook, darts: darts.darts, dog: treatExtras.dog, garden: garden.garden, sint: treatExtras.sint })
   const nothingWaiting =
@@ -673,6 +681,7 @@ export function Dashboard({
     !repair &&
     !holiday &&
     !somedayWaiting &&
+    !tidyLine &&
     !dartsWeek
 
   // nothing noted anywhere yet: the Tropes & characters block keeps out of the way
@@ -730,7 +739,14 @@ export function Dashboard({
         treats={treatLines}
         repair={repair}
         holiday={holiday}
-        someday={somedayWaiting}
+        someday={
+          somedayWaiting || tidyLine ? (
+            <>
+              {somedayWaiting}
+              {tidyLine}
+            </>
+          ) : undefined
+        }
         music={musicWaiting}
         season={seasonWaiting}
         awardNight={(() => {
@@ -831,6 +847,17 @@ export function Dashboard({
     series: <SeriesCard books={books} onShowBook={onShowBook} />,
     calendar: <Calendar books={books} onShowBook={onShowBook} onOpen={onOpenCalendar} onUpdate={onUpdate} />,
     pile: <PileCard books={books} onShowBook={onShowBook} pets={creatures.c.pets} />,
+    village: (
+      <VillageCard
+        books={books}
+        pets={creatures.c.pets}
+        onShowBook={onShowBook}
+        onAddUpNext={onAddUpNext}
+        record={treatExtras.village}
+        onNote={(s) => updateExtras((now) => ({ ...now, village: noteSuggestion(now.village, s, books) }))}
+        canNote={extrasHeard}
+      />
+    ),
     onthisday: <OnThisDayCard books={books} onShowBook={onShowBook} />,
     // only the books away a month or more (T-0124)
     lent: <LentCard books={longLent(books)} onShowBook={onShowBook} />,

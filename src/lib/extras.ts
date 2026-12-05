@@ -23,6 +23,14 @@ import { cleanTreehouse } from './podcasts/treehouse'
 import type { Treehouse } from './podcasts/treehouse'
 import { cleanListening } from './podcasts/listening'
 import type { Listening } from './podcasts/listening'
+import { cleanVillage } from './villageStore'
+import type { VillageRecord } from './villageStore'
+import { cleanTidy } from './tidy'
+import type { Tidy } from './tidy'
+import { cleanGarden } from './walledGarden'
+import type { Garden } from './walledGarden'
+import { cleanPack } from './packing'
+import { cleanBakes } from './kitchen'
 import { cleanSint } from './sintStore'
 import type { SintRecord } from './sintStore'
 import { cleanConcerts } from './concerts'
@@ -119,6 +127,16 @@ export interface Extras {
   treehouse?: Treehouse
   /** her podcast minutes per day, for darts (5 Dec 2026), about 730 bytes a year */
   listen?: Listening
+  /** her villagers' suggestions, for their keepsakes (Surprise buildings, 5 Dec 2026), under 600 bytes */
+  village?: VillageRecord
+  /** her tidy-up rooms: opened and tidied, by id (Tidy up, 5 Dec 2026), a few hundred bytes at most */
+  tidy?: Tidy
+  /** her walled garden: a stamp, packets opened, the board, placed things (Games, 5 Dec 2026), under 1 kB */
+  garden?: Garden
+  /** her packed months, '2026-11' (Packing, 5 Dec 2026), about 100 bytes a year */
+  pack?: string[]
+  /** her bakes, a short key per book and the newest few decorations (Kitchen, 5 Dec 2026) */
+  bakes?: string[]
 }
 
 /** at most 10 treats at a time (Hanna's cap, 29 November 2026; D-0120 §1, D-0125 §6): room for the dog and the practice tick */
@@ -159,6 +177,11 @@ export function extrasOf(list: readonly OwnChallenge[]): Extras {
     ...(e.podcasts !== undefined && { podcasts: e.podcasts }),
     ...(e.treehouse !== undefined && { treehouse: e.treehouse }),
     ...(e.listen !== undefined && { listen: e.listen }),
+    ...(e.village !== undefined && { village: e.village }),
+    ...(e.tidy !== undefined && { tidy: e.tidy }),
+    ...(e.garden !== undefined && { garden: e.garden }),
+    ...(e.pack !== undefined && { pack: e.pack }),
+    ...(e.bakes !== undefined && { bakes: e.bakes }),
   }
 }
 
@@ -166,7 +189,7 @@ export const extrasEmpty = (x: Extras) =>
   x.treatEvery === undefined && !x.treats?.length && !Object.keys(x.keptDays ?? {}).length && !Object.keys(x.darts ?? {}).length &&
   !Object.keys(x.dog ?? {}).length && !Object.keys(x.practice ?? {}).length && !Object.keys(x.repaired ?? {}).length &&
   !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length && !Object.keys(x.awards ?? {}).length &&
-  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen
+  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen && !x.village?.length && !x.tidy && !x.garden && !x.pack?.length && !x.bakes?.length
 
 /** The entry that carries the extras, with its filler fields (D-0107 §1). */
 export function extrasEntry(x: Extras, year: number): OwnChallenge {
@@ -194,6 +217,11 @@ export function extrasEntry(x: Extras, year: number): OwnChallenge {
     ...(x.podcasts?.length && { podcasts: x.podcasts }),
     ...(x.treehouse && { treehouse: x.treehouse }),
     ...(x.listen && { listen: x.listen }),
+    ...(x.village?.length && { village: x.village }),
+    ...(x.tidy && { tidy: x.tidy }),
+    ...(x.garden && { garden: x.garden }),
+    ...(x.pack?.length && { pack: x.pack }),
+    ...(x.bakes?.length && { bakes: x.bakes }),
   }
 }
 
@@ -257,7 +285,7 @@ export function cleanTreat(raw: unknown): Treat | null {
  */
 export function cleanExtras(raw: Record<string, unknown>, year: number): Extras {
   const out: Extras = {}
-  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen } = raw
+  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen, village, tidy, garden, pack, bakes } = raw
   if (
     isInt(treatEvery, TREAT_EVERY_MIN, TREAT_EVERY_MAX) &&
     typeof treatsFrom === 'number' &&
@@ -312,6 +340,19 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
   // her podcast listening for darts (5 Dec 2026): two characters a day, kept before the treats
   const listenClean = cleanListening(listen)
   if (listenClean) out.listen = listenClean
+  // her villagers' suggestions (5 Dec 2026): under 600 bytes, kept before the treats
+  const villageClean = cleanVillage(village)
+  if (villageClean) out.village = villageClean
+  // her tidy-up rooms (5 Dec 2026): a few hundred bytes at most, kept before the treats
+  const tidyClean = cleanTidy(tidy)
+  if (tidyClean) out.tidy = tidyClean
+  // her games (5 Dec 2026): the walled garden, packed months and bakes, kept before the treats
+  const gardenClean = cleanGarden(garden)
+  if (gardenClean) out.garden = gardenClean
+  const packClean = cleanPack(pack)
+  if (packClean) out.pack = packClean
+  const bakesClean = cleanBakes(bakes)
+  if (bakesClean) out.bakes = bakesClean
   if (Array.isArray(treats)) {
     const seen = new Set<string>()
     const list: Treat[] = []

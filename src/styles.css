@@ -13897,22 +13897,184 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
     opacity: 1;
   }
 }
+/* her village in a row that scrolls sideways, newest first (Village block, 5 Dec 2026) */
 .village-row {
-  display: inline-flex;
+  list-style: none;
+  margin: 0;
+  display: flex;
   align-items: flex-end;
-  gap: 2px;
+  gap: 4px;
+  width: 100%;
+  max-width: 100%;
   min-height: 44px;
-  padding: 0.25rem 0.6rem;
+  padding: 0.3rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
 }
-.village-row-word {
-  margin-left: 0.4rem;
-  align-self: center;
+.village-home {
+  position: relative;
+  flex: 0 0 auto;
+  padding: 2px;
+  border-radius: 6px;
+}
+.village-home.active {
+  background: var(--pastel-lilac, #d9ccf2);
+}
+.village-home-gift {
+  position: absolute;
+  top: -2px;
+  right: -1px;
+  font-size: 0.6rem;
+  line-height: 1;
+  color: #a5577a;
+}
+.village-album-btn {
+  min-height: 44px;
+}
+.village-card .cottage-plot {
+  max-width: 24rem;
+  margin: 0 auto;
+}
+.cottage-soon {
+  font-weight: 600;
+}
+/* the surprise buildings (5 Dec 2026): signs, living details, evening lights */
+.ck-shop-sign text {
+  font: 800 7px var(--font-body, system-ui), sans-serif;
+  letter-spacing: 0.06em;
+}
+.ck-soon text {
+  font: 700 5.6px var(--font-body, system-ui), sans-serif;
+  fill: #6b4a2c;
+}
+.ck-soon .ck-soon-name {
+  font-size: 6.4px;
+}
+.ck-ghost .ck-shop-sign text,
+.ck-ghost text {
+  display: none;
+}
+.ck-puff circle {
+  fill: #fff6e6;
+  opacity: 0.95;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: ck-smoke 3s ease-in-out infinite;
+}
+.ck-puff circle:nth-child(2) {
+  animation-delay: 0.5s;
+}
+.ck-puff circle:nth-child(3) {
+  animation-delay: 1s;
+}
+.ck-sails {
+  transform-box: view-box;
+  transform-origin: 110px 60px;
+  animation: ck-sails 14s linear infinite;
+}
+@keyframes ck-sails {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ck-beam path {
+  fill: #fff1b0;
+  opacity: 0.35;
+}
+.ck-lantern {
+  fill: #fff6d6;
+}
+.ck-night .ck-beam path {
+  opacity: 0.9;
+}
+.ck-night .ck-beam {
+  animation: ck-glow 3.5s ease-in-out infinite;
+}
+@keyframes ck-glow {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.ck-evening .ck-glass,
+.ck-night .ck-lantern {
+  fill: #ffd98a;
+}
+.ck-evening .ck-sky {
+  fill: #e6e2f4;
+}
+/* the villager's suggestion: a bubble above the village row */
+.village-bubble {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  width: 100%;
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 18px 18px 18px 6px;
+  background: var(--card-soft, var(--card, #fff));
+}
+.village-bubble p {
+  margin: 0 0 0.35rem;
+}
+.villager-peek,
+.villager-art {
+  flex: 0 0 auto;
+  display: block;
+}
+.village-bubble-body {
+  min-width: 0;
+  flex: 1;
+}
+.village-bubble-book {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.village-bubble-book .cover-btn {
+  flex: 0 0 auto;
+}
+.village-bubble-title {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.village-bubble-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 0.4rem;
+}
+.village-bubble-actions .link-btn {
+  min-height: 44px;
+}
+.village-welcome {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--pastel-lilac, #d9ccf2);
+  color: #3d2f52;
+}
+.village-welcome p {
+  margin: 0 0 0.4rem;
+}
+.village-welcome-title {
+  font-weight: 700;
+}
+.village-gifts {
+  font-weight: 600;
 }
 .ck-mini {
   display: block;
@@ -14030,7 +14192,10 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   .ck-smoke circle,
   .ck-wave .ck-paw,
   .ck-hammer,
-  .ck-zzz text {
+  .ck-zzz text,
+  .ck-sails,
+  .ck-puff circle,
+  .ck-night .ck-beam {
     animation: none !important;
   }
 }
@@ -16427,4 +16592,888 @@ html[data-season='winter'] {
   display: grid;
   gap: 0.2rem;
   text-align: left;
+}
+
+/* Tidy up (Hanna, 5 Dec 2026): our own calm tidying game, flat pastel rooms in the cottage's style */
+.tidy-page {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 60rem;
+  margin-inline: auto;
+}
+.tidy-keys {
+  margin: 0;
+}
+.tidy-ask {
+  margin: 0;
+  color: var(--pastel-butter);
+  font-weight: 600;
+}
+.tidy-rooms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-3);
+}
+.tidy-card {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.tidy-card h2 {
+  font-size: 1rem;
+  margin: 0;
+}
+.tidy-card p {
+  margin: 0;
+}
+.tidy-card-text {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+.tidy-thumb {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  display: block;
+}
+.tidy-thumb-open {
+  filter: saturate(0.75) brightness(0.92);
+}
+.tidy-play {
+  display: grid;
+  gap: var(--space-1);
+}
+.tidy-play-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.tidy-play-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.15rem;
+}
+.tidy-play-line,
+.tidy-said {
+  margin: 0;
+  min-height: 1.2em;
+}
+.tidy-room {
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: #f3e7d6;
+}
+.tidy-sign {
+  font: 700 9px/1 system-ui, sans-serif;
+  fill: #5a4458;
+}
+.tidy-outline path,
+.tidy-outline rect,
+.tidy-outline circle,
+.tidy-outline ellipse {
+  fill: rgba(255, 255, 255, 0.35);
+  stroke: rgba(90, 68, 88, 0.45);
+  stroke-dasharray: 2 2;
+}
+.tidy-zone rect {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 2.5;
+}
+.tidy-holding .tidy-zone {
+  cursor: pointer;
+}
+.tidy-zone:focus-visible {
+  outline: none;
+}
+.tidy-zone:focus-visible rect,
+.tidy-zone.tidy-hint rect {
+  stroke: #9b6fd6;
+  stroke-dasharray: 6 4;
+  fill: rgba(200, 177, 238, 0.18);
+}
+.tidy-item {
+  cursor: grab;
+  transition: transform 0.45s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.tidy-item:focus-visible {
+  outline: none;
+}
+.tidy-grab {
+  fill: transparent;
+}
+.tidy-item:focus-visible .tidy-grab,
+.tidy-selected .tidy-grab {
+  fill: rgba(255, 255, 255, 0.55);
+  stroke: #9b6fd6;
+  stroke-width: 2;
+}
+.tidy-item.tidy-hint .tidy-grab {
+  fill: rgba(242, 220, 142, 0.6);
+  stroke: #d9a85b;
+  stroke-width: 2;
+  animation: tidy-hint-pulse 1.4s ease-in-out infinite;
+}
+.tidy-dragging {
+  cursor: grabbing;
+  transition: none;
+  filter: drop-shadow(0 3px 2px rgba(60, 40, 60, 0.25));
+}
+.tidy-home {
+  cursor: default;
+  pointer-events: none;
+}
+.tidy-dim,
+.tidy-glow {
+  pointer-events: none;
+  transition: opacity 1.2s ease;
+}
+.tidy-dim {
+  fill: rgba(45, 32, 56, 0.16);
+}
+.tidy-glow {
+  fill: rgba(255, 214, 120, 0.16);
+  opacity: 0;
+}
+.tidy-done .tidy-dim {
+  opacity: 0;
+}
+.tidy-done .tidy-glow {
+  opacity: 1;
+}
+.tidy-lamp-shade {
+  fill: #e8dcc6;
+  transition: fill 1.2s ease;
+}
+.tidy-lamp-glow {
+  fill: rgba(255, 222, 140, 0.45);
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.tidy-done .tidy-lamp-shade {
+  fill: #ffe3a3;
+}
+.tidy-done .tidy-lamp-glow {
+  opacity: 1;
+}
+.tidy-oven-fire {
+  fill: #f2a06b;
+}
+.tidy-movein {
+  animation: tidy-move-in 0.9s ease-out both;
+}
+.tidy-wave {
+  transform-box: fill-box;
+  transform-origin: 30% 90%;
+  animation: tidy-wave 0.9s ease-in-out 0.9s 4 alternate;
+}
+.tidy-finished {
+  display: grid;
+  gap: var(--space-1);
+}
+.tidy-finished p {
+  margin: 0;
+}
+@keyframes tidy-hint-pulse {
+  50% {
+    stroke-width: 4;
+  }
+}
+@keyframes tidy-move-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes tidy-wave {
+  to {
+    transform: rotate(-40deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tidy-item,
+  .tidy-dim,
+  .tidy-glow,
+  .tidy-lamp-shade,
+  .tidy-lamp-glow {
+    transition: none;
+  }
+  .tidy-movein,
+  .tidy-wave,
+  .tidy-item.tidy-hint .tidy-grab {
+    animation: none;
+  }
+}
+
+/* 🎲 Games (Hanna, 5 Dec 2026): the playroom, the walled garden, Packing and the Kitchen */
+.games-page {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 60rem;
+  margin-inline: auto;
+}
+.games-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.games-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-3);
+}
+.games-card {
+  width: 100%;
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  text-align: left;
+  padding: var(--space-3);
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+.games-card:hover,
+.games-card:focus-visible {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+.games-card-icon {
+  font-size: 2rem;
+  line-height: 1;
+}
+.games-card-text {
+  display: grid;
+  gap: 0.25rem;
+}
+.games-dot {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-left: 0.4rem;
+  border-radius: 50%;
+  background: #f4a6c4;
+  vertical-align: middle;
+}
+.games-waits {
+  color: var(--pastel-butter);
+  font-weight: 600;
+}
+
+/* the walled garden */
+.wg {
+  display: grid;
+  gap: var(--space-2);
+}
+.wg-basket {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.wg-basket p {
+  margin: 0;
+}
+.wg-basket-art {
+  width: 3rem;
+  height: 2.5rem;
+}
+.wg-play {
+  display: grid;
+  grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+@media (max-width: 720px) {
+  .wg-play {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.wg-board {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 14px;
+  background: #cfe6c4;
+  touch-action: none;
+}
+.wg-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.wg-cell {
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 2px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background: #b6d9a9;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wg-cell svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.wg-empty {
+  background: #c3e0b7;
+  cursor: pointer;
+}
+.wg-top {
+  background: #f6e3b2;
+}
+.wg-cell:focus-visible,
+.wg-selected {
+  outline: none;
+  border-color: #9b6fd6;
+  background: #e7dcf7;
+}
+.wg-twin {
+  border-color: #d9a85b;
+  border-style: dashed;
+}
+.wg-lifted {
+  opacity: 0.35;
+}
+.wg-garden {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+.wg-picture {
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wg-planting {
+  cursor: copy;
+  outline: 3px dashed #9b6fd6;
+  outline-offset: 2px;
+}
+.wg-placed {
+  cursor: grab;
+}
+.wg-placed:focus-visible {
+  outline: none;
+}
+.wg-placed:focus-visible > g {
+  filter: drop-shadow(0 0 2px #9b6fd6);
+}
+.wg-empty-text {
+  font: 600 13px/1 system-ui, sans-serif;
+  fill: #3f5a3a;
+}
+.wg-said {
+  margin: 0;
+  min-height: 1.2em;
+}
+.wg-ghost {
+  position: fixed;
+  width: 3rem;
+  height: 3rem;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 60;
+  filter: drop-shadow(0 3px 2px rgba(60, 40, 60, 0.25));
+}
+.wg-wander {
+  animation: wg-wander-a 9s ease-in-out infinite alternate;
+}
+.wg-wander-1 {
+  animation-name: wg-wander-b;
+  animation-duration: 11s;
+}
+.wg-wander-2 {
+  animation-duration: 13s;
+  animation-delay: -4s;
+}
+@keyframes wg-wander-a {
+  50% {
+    transform: translate(10px, -2px);
+  }
+  to {
+    transform: translate(-8px, 3px);
+  }
+}
+@keyframes wg-wander-b {
+  50% {
+    transform: translate(-9px, 4px);
+  }
+  to {
+    transform: translate(6px, -3px);
+  }
+}
+
+/* Packing */
+.pk {
+  display: grid;
+  gap: var(--space-2);
+}
+.pk-months,
+.pk-books,
+.pk-stack {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pk-months {
+  display: grid;
+  gap: var(--space-1);
+}
+.pk-month {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.pk-attic-title {
+  margin: var(--space-2) 0 0;
+  font-size: 1rem;
+}
+.pk-attic {
+  position: relative;
+  min-height: 9rem;
+  padding: 3.5rem var(--space-3) var(--space-2);
+  border-radius: 14px;
+  background:
+    linear-gradient(160deg, transparent 0 48%, #7a5a44 48% 51%, transparent 51%),
+    linear-gradient(20deg, transparent 0 48%, #7a5a44 48% 51%, transparent 51%),
+    linear-gradient(#5a4232, #6e5240 70%, #8a6a52 70%);
+  overflow: hidden;
+}
+.pk-attic-empty {
+  margin: 0;
+  color: #fff3df;
+}
+.pk-stack {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: 4px;
+  align-items: flex-end;
+}
+.pk-crate {
+  min-width: 7.5rem;
+  min-height: 3.6rem;
+  padding: 0.4rem;
+  border-radius: 4px;
+  border: 2px solid #b8834f;
+  background: linear-gradient(90deg, #d9a873 0 46%, #c28f5a 46% 54%, #d9a873 54%);
+  cursor: pointer;
+  font: inherit;
+}
+.pk-crate:focus-visible,
+.pk-crate-open {
+  outline: 3px solid #c8b1ee;
+  outline-offset: 2px;
+}
+.pk-label {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  border-radius: 3px;
+  background: #fffaf0;
+  color: #4a3528;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.pk-contents {
+  padding: var(--space-2);
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.pk-contents h4 {
+  margin: 0 0 var(--space-1);
+}
+.pk-books {
+  display: grid;
+  gap: 0.3rem;
+}
+.pk-books li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.pk-swatch {
+  width: 0.5rem;
+  height: 1.2rem;
+  border-radius: 2px;
+}
+.pk-play {
+  display: grid;
+  gap: var(--space-1);
+}
+.pk-svg {
+  width: 100%;
+  max-width: 44rem;
+  height: auto;
+  border-radius: 14px;
+  background: #f7efe3;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pk-gridline {
+  stroke: rgba(150, 110, 70, 0.25);
+  stroke-width: 1;
+}
+.pk-box:focus-visible {
+  outline: none;
+}
+.pk-cursor {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 2;
+}
+.pk-box:focus-visible .pk-cursor {
+  stroke: #9b6fd6;
+}
+.pk-hint {
+  fill: rgba(242, 220, 142, 0.35);
+  stroke: #d9a85b;
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+  pointer-events: none;
+}
+.pk-table-text {
+  font: 600 11px/1 system-ui, sans-serif;
+  fill: #5a4458;
+}
+.pk-piece {
+  cursor: grab;
+  transition: transform 0.35s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.pk-piece:focus-visible {
+  outline: none;
+}
+.pk-grab {
+  fill: transparent;
+}
+.pk-piece:focus-visible .pk-grab,
+.pk-selected .pk-grab {
+  fill: rgba(200, 177, 238, 0.3);
+  stroke: #9b6fd6;
+  stroke-width: 2;
+}
+.pk-hinted .pk-grab {
+  stroke: #d9a85b;
+  stroke-width: 2;
+}
+.pk-dragging {
+  cursor: grabbing;
+  transition: none;
+  filter: drop-shadow(0 3px 2px rgba(60, 40, 60, 0.25));
+}
+.pk-lid {
+  animation: pk-lid 0.6s ease-out both;
+}
+.pk-lid-label {
+  font: 700 13px/1 system-ui, sans-serif;
+  fill: #4a3528;
+}
+@keyframes pk-lid {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+/* the Kitchen */
+.kt {
+  display: grid;
+  gap: var(--space-2);
+}
+.kt-list,
+.kt-recipes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-2);
+}
+.kt-card,
+.kt-recipe {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2);
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.kt-card-text {
+  display: grid;
+  gap: 0.3rem;
+  justify-items: start;
+}
+.kt-thumb {
+  width: 4.5rem;
+  height: 4.5rem;
+  flex: none;
+  border-radius: 10px;
+  background: #fbeee0;
+}
+.kt-book-title {
+  margin: var(--space-2) 0 0;
+  font-size: 1rem;
+}
+.kt-bake {
+  display: grid;
+  gap: var(--space-1);
+}
+.kt-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+.kt-steps li {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.kt-steps .kt-step-now {
+  color: var(--text);
+  border-color: var(--pastel-butter);
+}
+.kt-steps .kt-step-done {
+  color: var(--text);
+}
+.kt-step-line {
+  margin: 0;
+}
+.kt-scene {
+  max-width: 26rem;
+}
+.kt-svg {
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.kt-svg:focus-visible {
+  outline: 3px solid #c8b1ee;
+  outline-offset: 2px;
+}
+.kt-svg-decorate {
+  cursor: copy;
+}
+.kt-svg-stir,
+.kt-svg-roll,
+.kt-svg-pour {
+  cursor: grab;
+}
+.kt-oven-window {
+  fill: #4a3f3a;
+  transition: fill 1.2s ease;
+}
+.kt-oven-on .kt-oven-window {
+  fill: #f2b278;
+}
+.kt-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+}
+.kt-toppings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.kt-topping {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.kt-topping svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.kt-topping-on {
+  border-color: var(--pastel-butter);
+  background: var(--pastel-butter-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wg-wander,
+  .pk-lid {
+    animation: none;
+  }
+  .pk-piece,
+  .kt-oven-window {
+    transition: none;
+  }
+/* Tidy up v2 (Hanna, 5 Dec 2026): outlines switch, counters, rows that sparkle when sorted,
+   hideaways that open and tap-only cleaning jobs; no animation with reduced motion */
+.tidy-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+.tidy-counters {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+.tidy-help {
+  margin: 0;
+}
+.tidy-sign-small {
+  font-size: 7px;
+}
+.tidy-item.tidy-in-row {
+  pointer-events: auto;
+  cursor: grab;
+}
+.tidy-hide-button[role='button'],
+.tidy-job-button[role='button'] {
+  cursor: pointer;
+}
+.tidy-hide-button:focus-visible,
+.tidy-job-button:focus-visible {
+  outline: none;
+}
+.tidy-hide-button:focus-visible .tidy-hideaway,
+.tidy-hide-button.tidy-hint .tidy-hideaway,
+.tidy-job-button:focus-visible .tidy-job,
+.tidy-job-button.tidy-hint .tidy-job {
+  filter: drop-shadow(0 0 3px #9b6fd6);
+}
+.tidy-job-hit {
+  fill: transparent;
+}
+.tidy-job-button:focus-visible .tidy-job-hit,
+.tidy-job-button.tidy-hint .tidy-job-hit {
+  fill: rgba(242, 220, 142, 0.35);
+  stroke: #d9a85b;
+  stroke-width: 1.5;
+}
+.tidy-hide-move {
+  transform-box: fill-box;
+  transition: transform 0.6s ease;
+}
+.tidy-hide-drawer .tidy-hide-move {
+  transform-origin: 50% 100%;
+}
+.tidy-hide-drawer.tidy-open .tidy-hide-move {
+  transform: translateY(14px) scaleY(0.6);
+}
+.tidy-hide-rug .tidy-hide-move {
+  transform-origin: 0% 50%;
+}
+.tidy-hide-rug.tidy-open .tidy-hide-move {
+  transform: scaleX(0.22) translateY(-4px);
+}
+.tidy-hide-curtain .tidy-hide-move {
+  transform-origin: 0% 0%;
+}
+.tidy-hide-curtain.tidy-open .tidy-hide-move {
+  transform: scaleX(0.25);
+}
+.tidy-hide-cushion.tidy-open .tidy-hide-move {
+  transform: translate(30px, -6px) rotate(14deg);
+}
+.tidy-job-before,
+.tidy-job-after {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s ease;
+}
+.tidy-job-after {
+  opacity: 0;
+  transform: scale(0.4);
+}
+.tidy-job-done .tidy-job-before {
+  opacity: 0;
+  transform: scale(0.4);
+}
+.tidy-job-done .tidy-job-after {
+  opacity: 1;
+  transform: none;
+}
+.tidy-sparkle path {
+  fill: #fff2b8;
+  stroke: #e8c86a;
+  stroke-width: 0.8;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tidy-twinkle 1.6s ease-in-out infinite alternate;
+}
+.tidy-sparkle path:nth-child(2) {
+  animation-delay: 0.5s;
+}
+.tidy-sparkle path:nth-child(3) {
+  animation-delay: 1s;
+}
+.tidy-zone.tidy-sorted rect {
+  stroke: rgba(232, 200, 106, 0.7);
+  stroke-dasharray: none;
+}
+@keyframes tidy-twinkle {
+  from {
+    opacity: 0.45;
+    transform: scale(0.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tidy-hide-move,
+  .tidy-job-before,
+  .tidy-job-after {
+    transition: none;
+  }
+  .tidy-sparkle path {
+    animation: none;
+  }
 }
