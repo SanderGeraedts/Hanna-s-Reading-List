@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { SPECIES, TIERS } from '#/lib/creatures/species'
 import { SPARKLE_SPOTS, drawStar, makeEgg } from './eggModel'
 import { creatureFor, poseStill, rigOf } from './pose'
-import { STAGES, STILL_SIZE, creatureStill, eggStill } from './stillPaths'
+import { STAGES, STILL_SIZE, eggStill, stillFile } from './stillPaths'
 
 export { stillNames } from './stillPaths'
 
@@ -98,7 +98,7 @@ export function renderAllStills(): Record<string, string> {
         g.add(rig.root)
         holder.add(g)
         renderer.render(scene, camera)
-        out[creatureStill(s.id, stage, shiny).slice('/creatures/'.length)] = toWebp(renderer.domElement, shiny ? sparkle : undefined)
+        out[stillFile(s.id, stage, shiny)] = toWebp(renderer.domElement, shiny ? sparkle : undefined)
       }
   for (const t of TIERS) {
     holder.clear()
