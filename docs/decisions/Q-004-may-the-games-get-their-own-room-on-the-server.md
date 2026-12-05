@@ -5,7 +5,7 @@ description: "Her extras entry (5 kB inside the 20 kB challenges field) is nearl
 status: Open
 raised_on: 2026-12-05
 raised_by: architect
-issue: ""
+issue: "https://github.com/SanderGeraedts/Hanna-s-Reading-List/issues/335"
 blocks: []
 resolved_by: []
 tags: [games, storage, needs-sander]
