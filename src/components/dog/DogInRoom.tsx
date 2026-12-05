@@ -627,7 +627,11 @@ export function DogInRoom({
     }
     // the cushion's top: a hair above the bed point, so her paws press into it a little, never float
     const settleY = (f: DogFrame, basketShare: number) => {
-      const sp = supOf(f)
+      // in her basket the felt toy is drawn a little smaller, so she fits in it (Hanna, 5 December 2026)
+      const size = 1 - (1 - BASKET_DOG_SIZE) * basketShare
+      g.scale.setScalar(size)
+      const s0 = supOf(f)
+      const sp = { low: s0.low * size, x: s0.x * size, z: s0.z * size }
       // centred over the cushion while in the basket (a sit moves her middle backwards)
       const c = Math.cos(g.rotation.y)
       const sn = Math.sin(g.rotation.y)
@@ -723,6 +727,8 @@ export const SHOE_DOG: readonly [number, number] = [-0.2, 0.16]
 export const basketHome = (side: number, front: number): [number, number, number] => [-side - 0.38, 0, front + 0.06]
 /** the basket's turn towards the room, and its oval's half sizes (buildBasket) */
 export const BASKET_TURN = 0.35
+/** How big she is drawn while in her basket (she grows back to 1 as she steps out), so her big felt head and paws stay inside it. */
+export const BASKET_DOG_SIZE = 0.88
 export const BASKET_RX = 0.25
 export const BASKET_RZ = 0.19
 /** Where her things stand around the basket: offsets from its centre on the floor (x, z), the envelope's in the toys' own space. */

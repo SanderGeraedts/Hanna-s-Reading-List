@@ -233,9 +233,11 @@ describe('the dog model', () => {
     expect(corr(lift.pawL, lift.pawR)).toBeLessThan(-0.3)
     expect(headHigh - headLow).toBeGreaterThan(0.004) // a slight nod
     // lying down, her hips roll over: both hind feet lie out to her left
+    // (in her own frame: lying, she turns across her basket, 5 December 2026)
     pose({ pose: 'lie' })
-    expect((at('footL').x + at('footR').x) / 2).toBeGreaterThan(0.03)
-    expect(Math.abs(at('pawL').x + at('pawR').x) / 2).toBeLessThan(0.05) // front legs straight ahead
+    const own = (n: string) => rig.root.getObjectByName('root')!.worldToLocal(at(n))
+    expect((own('footL').x + own('footR').x) / 2).toBeGreaterThan(0.03)
+    expect(Math.abs(own('pawL').x + own('pawR').x) / 2).toBeLessThan(0.05) // front legs straight ahead
   })
 
   it('breathes while resting: her middle swells and settles; without breathing (reduce motion) she keeps still', () => {
