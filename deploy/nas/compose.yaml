@@ -44,6 +44,10 @@ services:
       SIGNUP_EMAILS: hanna@example.com
       # the same long random value as NIGHTLY_SECRET on Netlify, for the 23:00 Storytel sync; empty = off
       NIGHTLY_SECRET: ""
+      # Claude playing along in her darts brackets (D-0137): the same long random value as
+      # BRACKET_MCP_SECRET on Netlify, and the one account it may reach (user id or email); empty = off
+      BRACKET_MCP_SECRET: ""
+      BRACKET_MCP_ACCOUNT: ""
     volumes:
       - /mnt/POOL/apps/reading-list/pb_data:/pb_data
     labels:

@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react'
 import type { ReactNode } from 'react'
 import { countryName } from '#/lib/darts/countries'
+import { TOP32 } from '#/lib/darts/top32'
+import type { TopList } from '#/lib/darts/top32'
 
 /**
  * Small drawn flags (Hanna, 6 Dec 2026): Windows shows flag emoji as letters, so these are simple
@@ -274,6 +276,9 @@ export const FlagsContext = createContext<(name?: string) => string | null>(() =
 
 /** A draw slot's seed (Hanna, 6 Dec 2026), given by the bracket page and the dashboard block. */
 export const SeedsContext = createContext<(slot: number) => number | null>(() => null)
+
+/** The top 32 in use (`activeTop`: a newer saved one, else the built-in one; D-0137), given by the bracket page. */
+export const TopContext = createContext<TopList>(TOP32)
 
 /** A player's seed as a small number before the name, if one was typed in. */
 export function SlotSeed({ slot }: { slot: number }) {

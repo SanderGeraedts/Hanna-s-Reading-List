@@ -91,6 +91,7 @@ None.
 - [T-0164 Add the Kitchen: a calm bake for every finished book, in her recipe book](T-0164-kitchen.md): A baking game on the Games page: each finished book unlocks a bake named after it in its cover colours; five calm steps; each bake goes into her recipe book.
 - [T-0170 Darts predictions: a bracket tab around big real tournaments, picks for her and up to three others](T-0170-darts-predictions.md): A 🔮 bracket tab from 7 days before to 3 days after a ticked tournament: the real draw, picks round by round for her and up to 3 people, real results, points + right picks, last-16 archive for 2 years, a trophy when she wins.
 - [T-0171 Keep 30 special editions and 30 postcards by moving Bookbinding and Book post into the games field](T-0171-games-room-bind-post.md): Bookbinding and Book post move from the extras entry into the server's `games` field (D-0136 point 4) once it exists, with room for 30 each; without the field everything stays as now (12 each, in the extras).
+- [T-0172 Let Claude play along in her darts prediction brackets through an MCP server](T-0172-bracket-mcp.md): A token-guarded MCP server at /api/bracket-mcp: Claude reads her running brackets, sets its own picks as "Claude", fills only what is still empty (draw names, match days, results) and can save a newer PDC top 32; a secret-guarded hook on the account server reaches only games.predict of one account.
 
 ## Done
 

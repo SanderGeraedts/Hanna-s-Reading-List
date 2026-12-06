@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
   MAX_PEOPLE,
   NONE,
+  activeTop,
   SIZES,
   TEAMS,
   bracketOf,
@@ -39,9 +40,8 @@ import { dayDiff, tournamentOf } from '#/lib/darts/tournaments'
 import { addDaysIso } from '#/lib/darts/ical'
 import { usePredict } from './usePredict'
 import { BracketTree } from './BracketTree'
-import { Flag, FlagsContext, NameFlag, SeedsContext, SlotSeed } from './Flag'
+import { Flag, FlagsContext, NameFlag, SeedsContext, SlotSeed, TopContext } from './Flag'
 import { COUNTRIES } from '#/lib/darts/countries'
-import { TOP32 } from '#/lib/darts/top32'
 
 /** "Thu 12 Dec" */
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -63,6 +63,7 @@ export function BracketPage({ window: w, nick, today }: { window: BracketWindow;
   const kept = bracketOf(p, w)
   const b = useMemo(() => kept ?? newBracket(w.code, w.start, { end: w.end, hand: w.hand }), [kept, w])
   const save = (next: Bracket) => setP(withBracket(p, next))
+  const top = activeTop(p)
   const [editing, setEditing] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const setup = !b.go || editing
@@ -70,7 +71,8 @@ export function BracketPage({ window: w, nick, today }: { window: BracketWindow;
     <div className="dashboard">
       {/* darts on TV for every tournament, with snow and fairy lights on top for the Worlds (Hanna, 6 Dec 2026) */}
       <FlagsContext.Provider value={(n) => flagOf(p, n)}>
-      <SeedsContext.Provider value={(slot) => seedOf(b, slot)}>
+      <TopContext.Provider value={top}>
+      <SeedsContext.Provider value={(slot) => seedOf(b, slot, top)}>
       <div className={w.code === 'w' ? 'bracket-page bracket-tv bracket-xmas' : 'bracket-page bracket-tv'}>
         {w.code === 'w' && (
           <div className="bracket-lights" aria-hidden>
@@ -107,6 +109,7 @@ export function BracketPage({ window: w, nick, today }: { window: BracketWindow;
         )}
       </div>
       </SeedsContext.Provider>
+      </TopContext.Provider>
       </FlagsContext.Provider>
     </div>
   )
@@ -637,7 +640,8 @@ function FlagPick({ name, code, onPick }: { name: string; code: string | null; o
 
 /** A player's seed in the draw (Hanna, 6 Dec 2026): typed in by her, since the Order of Merit isn't fetched. */
 function SeedField({ bracket: b, slot, onChange }: { bracket: Bracket; slot: number; onChange: (b: Bracket) => void }) {
-  const saved = seedOf(b, slot)
+  const top = useContext(TopContext)
+  const saved = seedOf(b, slot, top)
   const [text, setText] = useState(saved ? String(saved) : '')
   useEffect(() => setText(saved ? String(saved) : ''), [saved])
   return (
@@ -652,20 +656,21 @@ function SeedField({ bracket: b, slot, onChange }: { bracket: Bracket; slot: num
       onChange={(e) => setText(e.target.value.replace(/\D/g, ''))}
       onBlur={() => {
         const n = text ? Number(text) : null
-        if (n !== saved) onChange(setSeed(b, slot, n))
+        if (n !== saved) onChange(setSeed(b, slot, n, top))
       }}
     />
   )
 }
 
-/** The Order of Merit's top 32 (Hanna, 6 Dec 2026), scrollable; updated weekly in `top32.ts`. */
+/** The Order of Merit's top 32 (Hanna, 6 Dec 2026), scrollable; updated in `top32.ts`, or newer through the bracket MCP server (D-0137). */
 function Top32Card() {
+  const top = useContext(TopContext)
   return (
     <section className="dash-card" aria-labelledby="bracket-top32-title">
       <h2 id="bracket-top32-title">Top 32</h2>
-      <p className="small-text muted">{`PDC Order of Merit · ${short(TOP32.updated)}`}</p>
+      <p className="small-text muted">{`PDC Order of Merit · ${short(top.updated)}`}</p>
       <ol className="bracket-top32" tabIndex={0} aria-label="The top 32 of the Order of Merit">
-        {TOP32.players.map(([n], i) => (
+        {top.players.map(([n], i) => (
           <li key={n}>
             <span className="bracket-seed">{i + 1}</span>
             <NameFlag name={n} />

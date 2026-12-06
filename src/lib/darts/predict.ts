@@ -1,6 +1,7 @@
 import { addDaysIso } from './ical'
 import { isCountry } from './countries'
-import { top32Country, top32Seed } from './top32'
+import { TOP32, plainName, top32Country, top32Seed } from './top32'
+import type { TopList } from './top32'
 import { cleanName } from './store'
 import { TOURNAMENTS, tournamentOf } from './tournaments'
 import type { Window } from './tournaments'
@@ -111,7 +112,15 @@ export interface Predict {
   kept: KeptBracket[]
   /** a player's country per name, picked once and remembered, newest last (Hanna, 6 Dec 2026) */
   flags?: Record<string, string>
+  /** a newer PDC top 32 than the built-in one, set through the bracket MCP server (D-0137) */
+  top?: TopList
 }
+
+export const TOP_SIZE = 32
+
+/** The top 32 in use: the saved one when it is as new as the built-in one or newer, else the built-in one. */
+export const activeTop = (p?: Pick<Predict, 'top'> | null): TopList => (p?.top && p.top.updated >= TOP32.updated ? p.top : TOP32)
+export const topSource = (p?: Pick<Predict, 'top'> | null): 'saved' | 'built-in' => (activeTop(p) === TOP32 ? 'built-in' : 'saved')
 
 export const MAX_FLAGS = 200
 
@@ -124,8 +133,8 @@ export function shortName(name: string): string {
 }
 
 /** A name's remembered country, or null. */
-export const flagOf = (p: Pick<Predict, 'flags'>, name: string | undefined) =>
-  (name && Object.hasOwn(p.flags ?? {}, name.trim()) ? p.flags![name.trim()] : null) || (name ? top32Country(name) : null)
+export const flagOf = (p: Pick<Predict, 'flags' | 'top'>, name: string | undefined) =>
+  (name && Object.hasOwn(p.flags ?? {}, name.trim()) ? p.flags![name.trim()] : null) || (name ? top32Country(name, activeTop(p)) : null)
 
 /** A player's country set, changed (a player can switch countries) or taken away; the newest go last. */
 export function setFlag(p: Predict, name: string, code: string | null): Predict {
@@ -219,24 +228,24 @@ export function resize(b: Bracket, size: number): Bracket {
  * top-32 player's place in the Order of Merit by itself (`top32.ts`), unless she typed that number
  * for someone else or the draw is smaller.
  */
-export function seedOf(b: Pick<Bracket, 'seeds' | 'names' | 'size'>, slot: number): number | null {
+export function seedOf(b: Pick<Bracket, 'seeds' | 'names' | 'size'>, slot: number, top: TopList = TOP32): number | null {
   if (slot < 0) return null
   const typed = b.seeds?.[String(slot)]
   if (typed !== undefined) return typed || null
-  const auto = top32Seed(b.names?.[slot] ?? '')
+  const auto = top32Seed(b.names?.[slot] ?? '', top)
   if (!auto || auto > b.size || Object.values(b.seeds ?? {}).includes(auto)) return null
   return auto
 }
 
 /** A seed set or taken away (empty or 0); a seed number is used once, so it moves from any other slot. */
-export function setSeed(b: Bracket, slot: number, seed: number | null): Bracket {
+export function setSeed(b: Bracket, slot: number, seed: number | null, top: TopList = TOP32): Bracket {
   if (slot < 0 || slot >= b.size) return b
   if (seed !== null && !(Number.isInteger(seed) && seed >= 1 && seed <= b.size)) return b
   const seeds: Record<string, number> = {}
   for (const [k, v] of Object.entries(b.seeds ?? {})) if (k !== String(slot) && (v !== seed || v === 0)) seeds[k] = v
   if (seed) seeds[String(slot)] = seed
   // clearing a top-32 player's seed is kept as 0, so the automatic seed doesn't come back
-  else if (top32Seed(b.names[slot] ?? '')) seeds[String(slot)] = 0
+  else if (top32Seed(b.names[slot] ?? '', top)) seeds[String(slot)] = 0
   const next: Bracket = { ...b, seeds }
   if (!Object.keys(seeds).length) delete next.seeds
   return next
@@ -602,6 +611,21 @@ function cleanBracket(raw: unknown): Bracket | null {
   return b
 }
 
+/** A top 32: a day and exactly 32 different names, each with a known country; else none. */
+export function cleanTop(raw: unknown): TopList | null {
+  if (!isObj(raw) || !isDay(raw.updated) || !Array.isArray(raw.players) || raw.players.length !== TOP_SIZE) return null
+  const players: [string, string][] = []
+  const seen = new Set<string>()
+  for (const x of raw.players) {
+    const name = Array.isArray(x) ? cleanName(x[0]) : undefined
+    const code: unknown = Array.isArray(x) ? x[1] : undefined
+    if (!name || !isCountry(code) || seen.has(plainName(name))) return null
+    seen.add(plainName(name))
+    players.push([name, code])
+  }
+  return { updated: raw.updated, players }
+}
+
 const cleanCount = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 100_000 ? (v as number) : 0)
 
 function cleanKept(raw: unknown): KeptBracket | null {
@@ -648,6 +672,8 @@ export function cleanPredict(raw: unknown): Predict {
     const keys = Object.keys(flags).slice(-MAX_FLAGS)
     if (keys.length) out.flags = Object.fromEntries(keys.map((k) => [k, flags[k]]))
   }
+  const top = cleanTop(raw.top)
+  if (top) out.top = top
   while (byteSize(out) > PREDICT_BUDGET) {
     const i = out.kept.findIndex((k) => k.names)
     if (i >= 0) {
