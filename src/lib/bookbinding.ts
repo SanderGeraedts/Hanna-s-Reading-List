@@ -6,7 +6,8 @@ import { hash, seeded } from './seeded'
  * she rebinds a finished book as a special edition. The binder suggests a random finished book;
  * she picks the cloth (a colour from a bookbinder palette of 16, or the book's own colour, in
  * linen, velvet, leather or a floral print) and the finishing (the title in foil, a ribbon
- * bookmark, plain or metal corners, a small emblem). Her newest 12 special editions stand on a
+ * bookmark, plain or metal corners, a small emblem). Her newest 12 special editions (30 once the
+ * server has the `games` field, T-0171) stand on a
  * special shelf; "Use this colour on my shelf" puts the cloth colour on the real book's spine and
  * "Back to old colour" takes it off again.
  *
@@ -14,7 +15,8 @@ import { hash, seeded } from './seeded'
  * two come back later). When a whole collection (cloth colours, cloth looks, foils, corners,
  * emblems) is unlocked, the dashboard says so until she taps Got it.
  *
- * Saved with her shelf in the extras entry (D-0107) as `bind`, kept compact: indexes into the
+ * Saved in the `games` field on the server when it has one (D-0136, T-0171), otherwise with her
+ * shelf in the extras entry (D-0107) as `bind`; kept compact either way: indexes into the
  * fixed lists below and a short key per book (the first 6 characters of its id).
  *
  * Only a type import from the library, so extras.ts can import the cleaner without a cycle.
@@ -139,7 +141,10 @@ export interface Bind {
   g?: number
 }
 
+/** Kept in the extras entry: the newest 12 (room for the other keys there). */
 export const MAX_EDITIONS = 12
+/** Kept in the `games` field on the server once it has one (Q-004, D-0136, T-0171): the newest 30. */
+export const MAX_EDITIONS_ROOM = 30
 
 /** One special edition. */
 export interface Edition {
@@ -191,8 +196,8 @@ export function normHex(c: string | undefined): string | null {
   return `#${h.length === 3 ? [...h].map((d) => d + d).join('') : h}`
 }
 
-/** A saved `bind` made safe: numbers in range, editions each once per book (the newest), the newest 12; undefined when empty. */
-export function cleanBind(raw: unknown): Bind | undefined {
+/** A saved `bind` made safe: numbers in range, editions each once per book (the newest), the newest `max`; undefined when empty. */
+export function cleanBind(raw: unknown, max = MAX_EDITIONS): Bind | undefined {
   if (!raw || typeof raw !== 'object') return undefined
   const r = raw as Record<string, unknown>
   const s = typeof r.s === 'number' && Number.isFinite(r.s) && r.s >= 0 ? Math.round(r.s) : 0
@@ -212,24 +217,24 @@ export function cleanBind(raw: unknown): Bind | undefined {
       list.unshift(editionCode(x))
     }
   }
-  const e = list.slice(-MAX_EDITIONS)
+  const e = list.slice(-max)
   if (n === 0 && u === 0 && e.length === 0 && g === 0) return undefined
   return { s, n, u, e, ...(g && { g }) }
 }
 
 /** Phone and computer: the newest change wins as a whole; at the same moment, the one with more books rebound. */
-export function mergeBind(a: Bind | undefined, b: Bind | undefined): Bind | undefined {
-  const x = cleanBind(a)
-  const y = cleanBind(b)
+export function mergeBind(a: Bind | undefined, b: Bind | undefined, max = MAX_EDITIONS): Bind | undefined {
+  const x = cleanBind(a, max)
+  const y = cleanBind(b, max)
   if (!x || !y) return x ?? y
   if (x.s !== y.s) return x.s > y.s ? x : y
   return y.n > x.n ? y : x
 }
 
 /** What to save back after loading: this device's bindery, when it is newer than the server's. */
-export function bindToSaveBack(server: Bind | undefined, here: Bind | undefined): Bind | undefined {
-  const merged = mergeBind(server, here)
-  return JSON.stringify(merged ?? null) === JSON.stringify(cleanBind(server) ?? null) ? undefined : merged
+export function bindToSaveBack(server: Bind | undefined, here: Bind | undefined, max = MAX_EDITIONS): Bind | undefined {
+  const merged = mergeBind(server, here, max)
+  return JSON.stringify(merged ?? null) === JSON.stringify(cleanBind(server, max) ?? null) ? undefined : merged
 }
 
 const stamp = (b: Bind | undefined, now: number) => Math.max(now, (b?.s ?? 0) + 1)
@@ -325,14 +330,15 @@ export function canUse(b: Bind | undefined, d: Design): boolean {
 
 /**
  * Bind a book: a new special edition at the end of the shelf, replacing that book's old one (its
- * old colour carried over, so "Back to old colour" still works); the oldest goes when a 13th comes.
+ * old colour carried over, so "Back to old colour" still works); the oldest goes when one more than
+ * `max` comes (12 in the extras entry, 30 in the `games` field).
  */
-export function bindBook(b: Bind | undefined, bookId: string, d: Design, now: number): Bind {
+export function bindBook(b: Bind | undefined, bookId: string, d: Design, now: number, max = MAX_EDITIONS): Bind {
   const base = b ?? fresh()
   const key = bookKey(bookId)
   const before = base.e.map(readEdition).find((x) => x?.key === key)
   const edition: Edition = { key, ...d, ...(before?.old && { old: before.old }) }
-  const e = [...base.e.filter((c) => readEdition(c)?.key !== key), editionCode(edition)].slice(-MAX_EDITIONS)
+  const e = [...base.e.filter((c) => readEdition(c)?.key !== key), editionCode(edition)].slice(-max)
   return { ...base, n: base.n + 1, e, s: stamp(b, now) }
 }
 

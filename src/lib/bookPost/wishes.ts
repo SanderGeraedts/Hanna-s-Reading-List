@@ -366,14 +366,14 @@ export interface Sent {
   newFriend: number | null
 }
 
-/** Post the parcel for card `i`: the postcard comes back, a new wish takes the card's place. */
-export function sendParcel(post: Post | undefined, i: number, book: Pick<Book, 'id'>, wrap: Wrapping, senders: readonly Sender[], ctx: Ctx, today: string): Sent | null {
+/** Post the parcel for card `i`: the postcard comes back, a new wish takes the card's place; the newest `max` postcards stay (12 in the extras entry, 30 in the `games` field, T-0171). */
+export function sendParcel(post: Post | undefined, i: number, book: Pick<Book, 'id'>, wrap: Wrapping, senders: readonly Sender[], ctx: Ctx, today: string, max = MAX_POSTCARDS): Sent | null {
   const board = [...(post?.w ?? [])]
   const wish = unpackWish(board[i] ?? '')
   if (!wish) return null
   const n = (post?.n ?? 0) + 1
   const card: Postcard = { who: wish.who, ...wrap, day: today, book: book.id }
-  const cards = [...(post?.c ?? []), packPostcard(card)].slice(-MAX_POSTCARDS)
+  const cards = [...(post?.c ?? []), packPostcard(card)].slice(-max)
   let k = post?.k ?? 0
   const next = makeWish(++k, senders, ctx, board)
   if (next) board[i] = next

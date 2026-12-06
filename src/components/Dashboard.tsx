@@ -105,6 +105,7 @@ import { useEntries } from './darts/useEntries'
 import { FieldSize } from './darts/FieldSizeCard'
 import { ThisMonthChallenges } from './ChallengeCard'
 import { useOwnChallenges } from './OwnChallenges'
+import { useGamesRoom } from './games/useGamesRoom'
 import { useTreatsWaiting } from './useTreatsWaiting'
 import { useAllGoals } from './useYearGoal'
 import { isMonthly } from '#/lib/ownChallenges'
@@ -663,13 +664,21 @@ export function Dashboard({
   })
   const musicWaiting = useMusicWaiting(books, today, soundVolume)
   // something waiting in 🎲 Games (Hanna, 5 December 2026): one quiet line
-  const tidyLine = gamesWaitingLine(books, readingDays(books, kept), treatExtras, today, onOpenGames)
+  // Bookbinding and Book post: in the `games` field once the server keeps it, else in the extras (T-0171)
+  const gamesRoom = useGamesRoom(accountId)
+  const gameBind = gamesRoom.kept ? gamesRoom.bind : treatExtras.bind
+  const gamePost = gamesRoom.kept ? gamesRoom.post : treatExtras.post
+  const tidyLine = gamesWaitingLine(books, readingDays(books, kept), { garden: treatExtras.garden, pack: treatExtras.pack, bind: gameBind, post: gamePost }, today, onOpenGames)
   // a Bookbinding collection complete (Hanna, T-0167): a line until she taps Got it
-  const bindLines = bindingCompleteLines(treatExtras.bind, (k) => updateExtras((now) => ({ ...now, bind: gotIt(now.bind, k, Date.now()) })))
+  const bindLines = bindingCompleteLines(gameBind, (k) =>
+    gamesRoom.kept ? gamesRoom.change((r) => ({ ...r, bind: gotIt(r.bind, k, Date.now()) })) : updateExtras((now) => ({ ...now, bind: gotIt(now.bind, k, Date.now()) })),
+  )
   // Packing's attic is full (Hanna, 5 Dec 2026): a line until she taps Got it
   const atticLine = atticFullLines(treatExtras.pack, treatExtras.attic === 1, () => updateExtras((now) => ({ ...now, attic: 1 })))
   // Book post's complete collections, each until she taps Got it (Hanna, T-0168)
-  const postDone = bookPostDoneLines(treatExtras.post, (id) => updateExtras((now) => ({ ...now, post: postGotIt(now.post, id) })))
+  const postDone = bookPostDoneLines(gamePost, (id) =>
+    gamesRoom.kept ? gamesRoom.change((r) => ({ ...r, post: postGotIt(r.post, id) })) : updateExtras((now) => ({ ...now, post: postGotIt(now.post, id) })),
+  )
   // the season story (Hanna, 5 December 2026): the season just ended, from the new season's first day until seen
   const seasonWaiting = useSeasonStoryWaiting(books, today, { onShowBook, darts: darts.darts, dog: treatExtras.dog, garden: garden.garden, sint: treatExtras.sint })
   const nothingWaiting =

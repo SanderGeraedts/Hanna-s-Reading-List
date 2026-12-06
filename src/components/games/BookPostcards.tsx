@@ -70,7 +70,7 @@ export function BookPostcard({ packed, post, books, flipped, onFlip, onShowBook,
   )
 }
 
-/** Her postcards, newest first (the newest 12 are kept); each flips on its own. */
+/** Her postcards, newest first (the newest 12 are kept, 30 in the `games` field, T-0171); each flips on its own. */
 export function BookPostcardAlbum({ post, books, onShowBook }: { post: Post | undefined; books: readonly Book[]; onShowBook?: (id: string) => void }) {
   const [open, setOpen] = useState<number | null>(null)
   const cards = [...(post?.c ?? [])].reverse()

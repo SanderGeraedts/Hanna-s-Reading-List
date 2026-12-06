@@ -152,6 +152,7 @@ import { tournamentRunning, tournamentTrophies, tournamentWins } from '#/lib/dar
 import { bracketLabel, bracketOf, bracketOn, bracketTrophies, picksForTomorrow, tidyPredict, winnersToEnter } from '#/lib/darts/predict'
 import { decodeWindows } from '#/lib/darts/tournaments'
 import { usePredict, usePredictSync } from '#/components/darts/predict/usePredict'
+import { useGamesRoom, useGamesRoomSync } from '#/components/games/useGamesRoom'
 import { BracketPage } from '#/components/darts/predict/BracketPage'
 import { christmasDays, christmasRoom } from '#/lib/christmas'
 import { allShelfTreasures, arrangeShelf, celebrationTreasures } from '#/lib/shelfArrange'
@@ -456,9 +457,37 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     const tapes = JSON.parse(podcastTapes) as Array<{ id: string; name: string }>
     return tapes.length ? { tapes, glow: podcastGlow } : null
   }, [podcastTapes, podcastGlow])
+  // Bookbinding and Book post in the `games` field once the server keeps it (T-0171, D-0136): 30 each,
+  // their old copies in the extras moved over; without the field they stay in the extras, 12 each
+  const gamesRoom = useGamesRoom(account?.id ?? null)
+  const roomRef = useRef(gamesRoom)
+  roomRef.current = gamesRoom
+  const treatExtrasRef = useRef(treatExtras)
+  treatExtrasRef.current = treatExtras
+  useGamesRoomSync(account?.id ?? null, treatExtras, updateExtras)
   // her games (Hanna, 5 Dec 2026): the walled garden and packed months, saved with her shelf
   const gamesChange = useCallback(
-    (change: (now: GamesState) => GamesState) =>
+    (change: (now: GamesState) => GamesState) => {
+      if (roomRef.current.kept) {
+        // Bookbinding and Book post change in the room; the extras only for the garden and Packing
+        const ex = treatExtrasRef.current
+        let touched = false
+        roomRef.current.change((r) => {
+          const was: GamesState = { garden: ex.garden, pack: ex.pack, ...r }
+          const games = change(was)
+          touched = games.garden !== was.garden || games.pack !== was.pack
+          return { ...(games.bind && { bind: games.bind }), ...(games.post && { post: games.post }) }
+        })
+        if (!touched) return
+        updateExtrasRef.current((now) => {
+          const games = change({ garden: now.garden, pack: now.pack, ...roomRef.current.read() })
+          const next = { ...now }
+          delete next.garden
+          delete next.pack
+          return { ...next, ...(games.garden && { garden: games.garden }), ...(games.pack && { pack: games.pack }) }
+        })
+        return
+      }
       updateExtrasRef.current((now) => {
         const was: GamesState = { garden: now.garden, pack: now.pack, bind: now.bind }
         if (now.post) was.post = now.post // Book post (Hanna, T-0168)
@@ -466,12 +495,15 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         const next = { ...now }
         for (const k of ['garden', 'pack', 'bind', 'post'] as const) delete next[k]
         return { ...next, ...(games.garden && { garden: games.garden }), ...(games.pack && { pack: games.pack }), ...(games.bind && { bind: games.bind }), ...(games.post && { post: games.post }) }
-      }),
+      })
+    },
     [],
   )
+  const gameBind = gamesRoom.kept ? gamesRoom.bind : treatExtras.bind
+  const gamePost = gamesRoom.kept ? gamesRoom.post : treatExtras.post
   const games = useMemo<GamesState>(
-    () => ({ garden: treatExtras.garden, pack: treatExtras.pack, bind: treatExtras.bind, ...(treatExtras.post && { post: treatExtras.post }) }),
-    [treatExtras.garden, treatExtras.pack, treatExtras.bind, treatExtras.post],
+    () => ({ garden: treatExtras.garden, pack: treatExtras.pack, bind: gameBind, ...(gamePost && { post: gamePost }) }),
+    [treatExtras.garden, treatExtras.pack, gameBind, gamePost],
   )
   const gameDays = useMemo(() => readingDays(books, keptDays), [books, keptDays])
   const sintChange = useCallback((change: (rec: SintRecord | undefined) => SintRecord) => updateExtrasRef.current((now) => ({ ...now, sint: change(now.sint) })), [])
@@ -1621,8 +1653,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 swaps={badgeExtras.swaps}
                 concerts={treatExtras.concerts}
                 villageNote={treatExtras.village}
-                bind={treatExtras.bind}
-                bookPost={treatExtras.post}
+                bind={gameBind}
+                bookPost={gamePost}
               />
             </PageWhileLoading>
           </ClientOnly>
@@ -1635,6 +1667,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 books={books}
                 days={gameDays}
                 games={games}
+                caps={gamesRoom.caps}
                 onGamesChange={gamesChange}
                 today={holidayToday}
                 game={search.game ?? null}

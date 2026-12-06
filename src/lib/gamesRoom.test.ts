@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest'
+import { MAX_EDITIONS, MAX_EDITIONS_ROOM, UNLOCKS, bindBook, cleanBind, editionCode } from './bookbinding'
+import type { Bind } from './bookbinding'
+import { FRIENDS, MAX_ARG, MAX_NAME, MAX_POSTCARDS, MAX_POSTCARDS_ROOM, cleanPost, packPostcard } from './bookPost/store'
+import type { Post } from './bookPost/store'
+import { PREDICT_BUDGET } from './darts/predict'
+import { byteSize } from './extras'
+import { ROOM_BUDGET, cleanRoom, mergeRoom, moveBack, moveIn, roomBytes, roomToSaveBack } from './gamesRoom'
+
+/** Bookbinding and Book post in the `games` field (T-0171, D-0136): caps of 30, move-over, merge, size. */
+
+const code = (i: number, old = true) =>
+  editionCode({ key: i.toString(36).padStart(6, 'k'), colour: i % 17, look: i % 4, foil: i % 4, ribbon: i % 8, corner: i % 2, emblem: i % 6, ...(old && { old: '#a1b2c3' }) })
+const bindOf = (n: number, s: number, from = 0): Bind => ({ s, n, u: 0, e: Array.from({ length: n }, (_, i) => code(from + i)) })
+const card = (i: number) => packPostcard({ who: 'abcdefghijklmnop'[i % 16], paper: i % 16, ribbon: i % 6, stamp: i % 24, seal: i % 6, day: '2026-12-06', book: `b${String(i).padStart(7, '0')}` })
+const postOf = (n: number, cards: number, from = 0): Post => ({ n, c: Array.from({ length: cards }, (_, i) => card(from + i)) })
+
+describe('the caps (T-0171)', () => {
+  it('the room keeps 30 special editions and 30 postcards; the extras entry still 12', () => {
+    expect(MAX_EDITIONS_ROOM).toBe(30)
+    expect(MAX_POSTCARDS_ROOM).toBe(30)
+    const bind = bindOf(40, 5)
+    expect(cleanBind(bind)!.e).toHaveLength(MAX_EDITIONS)
+    expect(cleanBind(bind, MAX_EDITIONS_ROOM)!.e).toEqual(bind.e.slice(-30))
+    const post = postOf(40, 40)
+    expect(cleanPost(post)!.c).toHaveLength(MAX_POSTCARDS)
+    expect(cleanPost(post, MAX_POSTCARDS_ROOM)!.c).toEqual(post.c!.slice(-30))
+    const room = cleanRoom({ bind, post, predict: { x: 1 } })
+    expect(room.bind!.e).toHaveLength(30)
+    expect(room.post!.c).toHaveLength(30)
+    expect(room).not.toHaveProperty('predict')
+  })
+
+  it('binding a 31st book in the room drops only the oldest', () => {
+    const b = bindBook(bindOf(30, 5), 'a-new-book', { colour: 1, look: 0, foil: 0, ribbon: 0, corner: 0, emblem: 0 }, 10, MAX_EDITIONS_ROOM)
+    expect(b.e).toHaveLength(30)
+    expect(b.e[0]).toBe(code(1))
+    // and in the extras entry still 12
+    expect(bindBook(bindOf(12, 5), 'a-new-book', { colour: 1, look: 0, foil: 0, ribbon: 0, corner: 0, emblem: 0 }, 10).e).toHaveLength(12)
+  })
+})
+
+describe('moving over from the extras entry', () => {
+  it('nothing is lost: what only the extras hold comes into an empty room', () => {
+    const extras = { bind: bindOf(12, 50), post: postOf(9, 9) }
+    const room = moveIn({}, extras)
+    expect(room.bind).toEqual(cleanBind(extras.bind, 30))
+    expect(room.post).toEqual(cleanPost(extras.post, 30))
+  })
+
+  it('an old copy in the extras never beats newer games data', () => {
+    const newer = { bind: bindOf(20, 200, 100), post: postOf(25, 25, 100) }
+    const old = { bind: bindOf(12, 100), post: postOf(12, 12) }
+    expect(moveIn(newer, old)).toEqual(cleanRoom(newer))
+    expect(mergeRoom(old, newer)).toEqual(cleanRoom(newer))
+    expect(roomToSaveBack(newer, old)).toBeUndefined()
+  })
+
+  it('names and Got its from the old Book post copy are kept', () => {
+    const room = moveIn({ post: { n: 20, c: [card(1)] } }, { post: { n: 12, f: ['Fern', 'Puddle'], g: 4 } })
+    expect(room.post).toMatchObject({ n: 20, f: ['Fern', 'Puddle'], g: 4 })
+  })
+
+  it('without the field (any more), the room goes back into the extras, newest 12', () => {
+    const back = moveBack<{ treatEvery: number; bind?: Bind; post?: Post }>({ treatEvery: 5, bind: bindOf(3, 10) }, { bind: bindOf(30, 300), post: postOf(30, 30) })
+    expect(back.treatEvery).toBe(5)
+    expect(back.bind!.e).toEqual(bindOf(30, 300).e.slice(-12))
+    expect(back.post!.c).toHaveLength(12)
+  })
+})
+
+describe('two devices', () => {
+  it('Bookbinding: the newest change wins as a whole, at a tie the one with more books rebound', () => {
+    const phone = bindOf(25, 300)
+    const laptop = bindOf(28, 200, 50)
+    expect(mergeRoom({ bind: laptop }, { bind: phone }).bind).toEqual(cleanBind(phone, 30))
+    expect(mergeRoom({ bind: phone }, { bind: laptop }).bind).toEqual(cleanBind(phone, 30))
+    const more = { ...bindOf(29, 300), n: 40 }
+    expect(mergeRoom({ bind: phone }, { bind: more }).bind!.n).toBe(40)
+  })
+
+  it('Book post: the copy with more parcels wins, its 30 postcards with it', () => {
+    const phone = postOf(30, 30)
+    const laptop = postOf(31, 30, 1)
+    expect(mergeRoom({ post: phone }, { post: laptop }).post!.c).toEqual(laptop.c)
+    expect(roomToSaveBack({ post: phone }, { post: laptop })).toEqual({ post: cleanPost(laptop, 30) })
+  })
+})
+
+describe('size (T-0171 Done when)', () => {
+  const pad = (s: string, n: number) => s.padEnd(n, 'x').slice(0, n)
+  const FULLEST_BIND: Bind = { s: 9_999_999_999_999, n: 100_000, u: (1 << UNLOCKS.length) - 1, e: Array.from({ length: 30 }, (_, i) => code(i)), g: 31 }
+  const FULLEST_POST: Post = {
+    n: 999_999,
+    k: 9_999_999,
+    // emoji names: 4 bytes a character
+    f: Array.from({ length: FRIENDS }, () => '🦊'.repeat(MAX_NAME)),
+    w: ['ag' + pad('Fantasy', MAX_ARG), 'Bt' + pad('Enemies to lovers', MAX_ARG), 'fm' + pad('winter', MAX_ARG)],
+    s: '2026-12-06',
+    c: Array.from({ length: 30 }, (_, i) => card(i)),
+    g: 15,
+  }
+
+  it('both games at their most stay inside the room budget', () => {
+    const room = cleanRoom({ bind: FULLEST_BIND, post: FULLEST_POST })
+    expect(room.bind!.e).toHaveLength(30)
+    expect(room.post!.c).toHaveLength(30)
+    expect(roomBytes(room)).toBeLessThan(ROOM_BUDGET)
+  })
+
+  it('the whole games field (brackets at their 24 kB most, both games at their most) stays well under 64 kB', () => {
+    const games = { predict: 'p'.repeat(PREDICT_BUDGET), ...cleanRoom({ bind: FULLEST_BIND, post: FULLEST_POST }) }
+    const bytes = byteSize(games)
+    expect(bytes).toBeLessThan(PREDICT_BUDGET + ROOM_BUDGET + 100)
+    expect(bytes).toBeLessThan(32 * 1024)
+  })
+})

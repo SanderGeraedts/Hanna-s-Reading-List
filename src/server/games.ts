@@ -1,8 +1,10 @@
 import { createServerFn } from '@tanstack/react-start'
 import { PREDICT_BUDGET, cleanPredict, predictBytes } from '#/lib/darts/predict'
 import type { Predict } from '#/lib/darts/predict'
-import { readPredict, writePredict } from './gamesStore'
-import type { AccountPredict } from './gamesStore'
+import { ROOM_BUDGET, cleanRoom, roomBytes } from '#/lib/gamesRoom'
+import type { Room } from '#/lib/gamesRoom'
+import { readPredict, readRoom, writePredict, writeRoom } from './gamesStore'
+import type { AccountPredict, AccountRoom } from './gamesStore'
 import { asUser } from './pocketbase'
 
 /**
@@ -23,3 +25,20 @@ export const savePredict = createServerFn({ method: 'POST' })
     return clean
   })
   .handler(({ data }): Promise<AccountPredict> => asUser((token) => writePredict(token, data)))
+
+/**
+ * Bookbinding and Book post in the same `games` field (T-0171), under `bind` and `post` with room
+ * for 30 each. A save is merged on the server with what is there (gamesStore.writeRoom), so an old
+ * copy never overwrites newer games data; the answer is what the field holds afterwards.
+ */
+export type { AccountRoom }
+
+export const loadRoom = createServerFn({ method: 'GET' }).handler((): Promise<AccountRoom> => asUser((token) => readRoom(token)))
+
+export const saveRoom = createServerFn({ method: 'POST' })
+  .validator((input: unknown): Room => {
+    const clean = cleanRoom(input)
+    if (roomBytes(clean) > ROOM_BUDGET) throw new Error('Invalid games.')
+    return clean
+  })
+  .handler(({ data }): Promise<AccountRoom> => asUser((token) => writeRoom(token, data)))

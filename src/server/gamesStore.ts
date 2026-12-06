@@ -1,5 +1,7 @@
 import { cleanPredict } from '#/lib/darts/predict'
 import type { Predict } from '#/lib/darts/predict'
+import { cleanRoom, mergeRoom, sameRoom } from '#/lib/gamesRoom'
+import type { Room } from '#/lib/gamesRoom'
 import { pb } from './pocketbase'
 
 /**
@@ -34,6 +36,36 @@ export async function readPredict(token: string): Promise<AccountPredict> {
   if (!row || !keepsGames(row)) return NOT_KEPT
   const raw = asObject(row.games).predict
   return { kept: true, predict: raw === undefined ? null : cleanPredict(raw) }
+}
+
+/** Bookbinding and Book post (T-0171): `kept: false` like the brackets. */
+export type AccountRoom = { kept: true; room: Room } | { kept: false }
+
+/** Bookbinding (`bind`) and Book post (`post`) in `games`, each cleaned with the room's caps (30). */
+export async function readRoom(token: string): Promise<AccountRoom> {
+  const row = await findRow(token)
+  if (!row || !keepsGames(row)) return { kept: false }
+  return { kept: true, room: cleanRoom(asObject(row.games)) }
+}
+
+/**
+ * Lays `room` on what `games` holds now with the games' own merge (an old copy can't overwrite newer
+ * games data, two devices don't lose each other's), and saves `bind` and `post`; the other keys
+ * (the brackets) stay as they are. Never writes when the server doesn't keep the field.
+ */
+export async function writeRoom(token: string, room: Room): Promise<AccountRoom> {
+  const row = await findRow(token)
+  if (!row || !keepsGames(row)) return { kept: false }
+  const games = asObject(row.games)
+  const before = cleanRoom(games)
+  const merged = mergeRoom(before, room)
+  if (!sameRoom(merged, before)) {
+    const next: Record<string, unknown> = { ...games }
+    delete next.bind
+    delete next.post
+    await pb(`/api/collections/libraries/records/${row.id}`, { method: 'PATCH', token, body: { games: { ...next, ...merged } } })
+  }
+  return { kept: true, room: merged }
 }
 
 /** Saves the brackets under `predict`; the other keys in `games` stay as they are. */
