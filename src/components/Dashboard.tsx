@@ -22,7 +22,7 @@ import { finishCards, laterPatch, notLater, readLater, writeLater } from '#/lib/
 import { answerSleepAsk, seriesQuestions, sleepAsks, sleepReadIds } from '#/lib/sleepSeries'
 import { WaitingCard } from './WaitingCard'
 import { useSomedayWaiting } from './Someday'
-import { useSleepLoopWaiting } from './SleepNight'
+import { NightDashCard, useSleepLoopWaiting } from './SleepNight'
 import { useStarWaiting } from './StarSky'
 import { useCalendarWaiting } from './CalendarWaiting'
 import { birthdayLines, wishOfTheDay } from '#/lib/creatures/personality'
@@ -715,6 +715,7 @@ export function Dashboard({
     upnext: <UpNextCard books={books} onShowBook={onShowBook} onUpdate={onUpdate} />,
     podcasts: <PodcastsCard podcasts={treatExtras.podcasts} onChange={(f, earn) => updateExtras((now) => withPodcasts(now, f, earn))} />,
     treehouse: <TreehouseCard treehouse={treatExtras.treehouse} hasPodcasts={!!treatExtras.podcasts?.length} />,
+    night: <NightDashCard books={books} onOpenStats={onOpenStats} />,
     waiting: (
       <WaitingCard
         toRate={toRate}

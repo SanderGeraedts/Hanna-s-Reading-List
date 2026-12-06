@@ -67,7 +67,7 @@ export function NightCard({ books, today = localDay() }: { books: Book[]; today?
   const n = useMemo(() => nightStats(books, today), [books, today])
   if (!n.any) return null
   return (
-    <section className="dash-card night-card" aria-labelledby="night-title">
+    <section className="dash-card night-stats-card" aria-labelledby="night-title">
       <h2 id="night-title">Night 🌙</h2>
       <dl className="records">
         <div>
@@ -110,6 +110,46 @@ export function NightCard({ books, today = localDay() }: { books: Book[]; today?
             ))}
           </ul>
         </>
+      )}
+    </section>
+  )
+}
+
+/**
+ * The Night block on the dashboard (Hanna, 6 December 2026): the short version of the Night card
+ * on Stats, with a way there. Before her first sleep read, a quiet line.
+ */
+export function NightDashCard({ books, today = localDay(), onOpenStats }: { books: Book[]; today?: string; onOpenStats?: () => void }) {
+  const n = useMemo(() => nightStats(books, today), [books, today])
+  return (
+    <section className="dash-card night-stats-card" aria-labelledby="night-dash-title">
+      <h2 id="night-dash-title">Night 🌙</h2>
+      {n.any ? (
+        <dl className="records">
+          <div>
+            <dt>Sleep listening this week</dt>
+            <dd>{minutesText(n.week)}</dd>
+          </div>
+          <div>
+            <dt>Nights this month</dt>
+            <dd>{n.monthNights.toLocaleString('en-GB')}</dd>
+          </div>
+          {n.favourite && (
+            <div>
+              <dt>Favourite sleep series</dt>
+              <dd>{n.favourite.name}</dd>
+            </div>
+          )}
+        </dl>
+      ) : (
+        <p className="muted small-text">Mark a book as a sleep read and your nights show up here.</p>
+      )}
+      {n.any && onOpenStats && (
+        <p className="small-text">
+          <button type="button" className="link-btn" onClick={onOpenStats}>
+            All your night numbers ›
+          </button>
+        </p>
       )}
     </section>
   )
