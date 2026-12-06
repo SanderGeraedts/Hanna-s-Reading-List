@@ -2,12 +2,12 @@
 id: Q-004
 title: "May the games get their own saved field on the server, so their collections can grow?"
 description: "Her extras entry (5 kB inside the 20 kB challenges field) is nearly full; Bookbinding and Book post keep only 12 each for now."
-status: Open
+status: Resolved
 raised_on: 2026-12-05
 raised_by: architect
 issue: "https://github.com/SanderGeraedts/Hanna-s-Reading-List/issues/335"
 blocks: []
-resolved_by: []
+resolved_by: [D-0136]
 tags: [games, storage, needs-sander]
 ---
 
@@ -36,3 +36,5 @@ for 30 of each, and agreed to 12 for now on condition that Sander is asked for m
 3. **Keep 12**: nothing for Sander; the collections stay small.
 
 # Answer
+
+Resolved on 2026-12-06: **option 1.** Sander agreed on issue #335 (5 Dec 2026, "Yeah, sure."). A `games` JSON field (64 kB) on `libraries`, first used by the darts prediction brackets (T-0170) under `predict`; the other game keys move there in a later task. Recorded in [D-0136](D-0136-a-games-field-for-prediction-brackets-with-a-device-fallback.md).

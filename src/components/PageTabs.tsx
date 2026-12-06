@@ -4,7 +4,7 @@ import { requestBookshop } from './bookshop/BookshopCard'
 import { DEFAULT_TABS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subscribeTabs, underMore, writeTabs } from '#/lib/pageTabs'
 import type { TabId } from '#/lib/pageTabs'
 
-export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games'
+export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games' | 'bracket'
 
 export const VIEWS = [
   { view: 'shelf', icon: '📚', label: 'Bookshelf' },
@@ -59,7 +59,15 @@ interface NavProps {
   view: View
   onView: (view: View) => void
   onBookshop: () => void
+  /**
+   * The 🔮 bracket tab (T-0170): shown after her tabs only while a prediction bracket's window is
+   * on; never one of her five, never in Pick my tabs.
+   */
+  bracket?: { label: string; due?: number } | null
 }
+
+/** The extra 🔮 tab's view. */
+export const BRACKET_VIEW = 'bracket' as const
 
 /** Close a little menu on Escape or a press anywhere outside it. */
 function useCloseOutside(open: boolean, close: () => void, inside: React.RefObject<HTMLElement | null>) {
@@ -128,7 +136,7 @@ function useMore(view: View, tabs: TabId[], onView: (view: View) => void, onBook
     />
   ) : null
   const sheet = picking ? <PickTabs onClose={() => setPicking(false)} /> : null
-  const inMore = !tabs.includes(view)
+  const inMore = view !== BRACKET_VIEW && !tabs.includes(view as TabId)
   return { open, setOpen, close, menu, sheet, inMore }
 }
 
@@ -136,7 +144,7 @@ function useMore(view: View, tabs: TabId[], onView: (view: View) => void, onBook
  * The pages at the top on a computer (hidden on a phone, where the page bar does this): her five
  * tabs, one click each, and ⋯ More for the rest (Hanna, 3 Dec 2026).
  */
-export function PageTabs({ view, onView, onBookshop }: NavProps) {
+export function PageTabs({ view, onView, onBookshop, bracket = null }: NavProps) {
   const [tabs] = useMyTabs()
   const wrap = useRef<HTMLDivElement>(null)
   const more = useMore(view, tabs, onView, onBookshop, 'page-more')
@@ -161,6 +169,21 @@ export function PageTabs({ view, onView, onBookshop }: NavProps) {
           </button>
         )
       })}
+      {bracket && (
+        <button
+          type="button"
+          className={view === BRACKET_VIEW ? 'page-tab active' : 'page-tab'}
+          aria-current={view === BRACKET_VIEW ? 'page' : undefined}
+          aria-label={bracket.due ? `${bracket.label}: something to fill in` : bracket.label}
+          title={bracket.label}
+          onClick={() => onView(BRACKET_VIEW)}
+        >
+          <span aria-hidden className="bracket-tab-icon">
+            🔮{!!bracket.due && <span className="bracket-due-dot" />}
+          </span>
+          <span className="page-tab-label">{bracket.label}</span>
+        </button>
+      )}
       <div className="page-more-wrap" ref={wrap}>
         <button
           type="button"
@@ -185,7 +208,7 @@ export function PageTabs({ view, onView, onBookshop }: NavProps) {
  * The phone's page bar (T-0121): her five tabs in reach of her thumb, and More for the rest. On a
  * computer the tabs at the top do this; this bar is only shown on a phone.
  */
-export function BottomBar({ view, onView, onBookshop }: NavProps) {
+export function BottomBar({ view, onView, onBookshop, bracket = null }: NavProps) {
   const [tabs] = useMyTabs()
   const more = useMore(view, tabs, onView, onBookshop, 'bottom-more')
   return (
@@ -212,6 +235,23 @@ export function BottomBar({ view, onView, onBookshop }: NavProps) {
             </button>
           )
         })}
+        {bracket && (
+          <button
+            type="button"
+            className={view === BRACKET_VIEW ? 'bottom-tab active' : 'bottom-tab'}
+            aria-current={view === BRACKET_VIEW ? 'page' : undefined}
+            aria-label={bracket.due ? `${bracket.label}: something to fill in` : bracket.label}
+            onClick={() => {
+              more.close()
+              onView(BRACKET_VIEW)
+            }}
+          >
+            <span aria-hidden className="bracket-tab-icon">
+              🔮{!!bracket.due && <span className="bracket-due-dot" />}
+            </span>
+            <span className="bottom-tab-label">Bracket</span>
+          </button>
+        )}
         <button
           type="button"
           className={more.inMore || more.open ? 'bottom-tab active' : 'bottom-tab'}

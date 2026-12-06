@@ -17,6 +17,7 @@ import { useKeptDays } from './KeptDaysContext'
 import { useHoliday, useStreakDays } from './StreakContext'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import { DartsLine } from './darts/DartsLine'
+import { BracketLine } from './darts/predict/BracketLine'
 import { DogLine } from './dog/DogLine'
 import type { DartsState } from './darts/useDarts'
 import { PracticeLine } from './music/PracticeLine'
@@ -40,6 +41,7 @@ export function ReadingTodayCard({
   pet = null,
   darts,
   onOpenDarts,
+  onOpenBracket,
   onOpenOrchestra,
 }: {
   books: Book[]
@@ -56,6 +58,8 @@ export function ReadingTodayCard({
   /** darts (T-0150): one line under the streak, never a block (D-0093) */
   darts?: DartsState
   onOpenDarts?: () => void
+  /** the 🔮 bracket line while a bracket tab shows (T-0170) */
+  onOpenBracket?: () => void
   /** the 🎻 beside the practice line: the Orchestra page */
   onOpenOrchestra?: () => void
 }) {
@@ -120,6 +124,7 @@ export function ReadingTodayCard({
         <PracticeLine today={today} />
       )}
       {darts && <DartsLine state={darts} onOpen={onOpenDarts} books={books} />}
+      {darts && onOpenBracket && <BracketLine state={darts} onOpen={onOpenBracket} />}
       <DogLine />
 
       {reading.length === 0 ? (

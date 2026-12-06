@@ -12,6 +12,7 @@ import { TournamentsSlot } from './TournamentsSlot'
 import { Kickoff } from './Kickoff'
 import { LuckyDart, Scoreboard, Stats, ThisMatch } from './Sections'
 import { Settings } from './Settings'
+import { PastBrackets } from './predict/PastBrackets'
 import { WalkOn, markWalkOnSeen, walkOnSeen } from './WalkOn'
 
 /**
@@ -85,6 +86,7 @@ export function DartsPage({ books, accountId, onShowBook, today }: Props) {
             </section>
             <BoardSlot {...slot} />
             <TournamentsSlot {...slot} />
+            <PastBrackets />
             <Settings {...slot} />
           </div>
         )}

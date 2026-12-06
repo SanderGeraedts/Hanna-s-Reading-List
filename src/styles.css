@@ -17888,3 +17888,941 @@ html[data-season='winter'] {
 .bp-card strong {
   color: #3d2a1e;
 }
+
+/* 🔮 Darts prediction brackets (T-0170): the page's own bits; cards, buttons and colours are the darts ones */
+.bracket-page {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.bracket-when {
+  margin: 0;
+}
+.bracket-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: var(--space-2) 0;
+}
+.bracket-chips .darts-week-day {
+  min-width: 3rem;
+  padding: 0.3rem 0.6rem;
+}
+.bracket-people {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+.bracket-draw {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  margin: var(--space-2) 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.bracket-draw-match {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.bracket-draw-match .input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.bracket-score {
+  width: 100%;
+  border-collapse: collapse;
+}
+.bracket-score th,
+.bracket-score td {
+  padding: 0.35rem 0.4rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.bracket-score td {
+  white-space: nowrap;
+}
+.bracket-score tr.lead th {
+  font-weight: 700;
+}
+.bracket-lead {
+  font-weight: 400;
+  font-size: var(--fs-small, 0.875rem);
+}
+.bracket-matches {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bracket-match {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.5rem);
+  background: var(--surface-sunken);
+}
+.bracket-match-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+}
+.bracket-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+.bracket-who-btn {
+  min-height: 2rem;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-small, 0.875rem);
+  cursor: pointer;
+}
+.bracket-who-btn.on {
+  background: var(--darts-lilac);
+  border-color: var(--darts-lilac);
+  color: var(--darts-plum);
+  font-weight: 600;
+}
+.bracket-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.4rem;
+}
+.bracket-player {
+  display: grid;
+  align-content: center;
+  gap: 0.1rem;
+  min-height: 2.75rem;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius, 0.5rem);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.bracket-player.on {
+  background: var(--darts-lilac);
+  border-color: var(--darts-lilac);
+  color: var(--darts-plum);
+  font-weight: 600;
+}
+.bracket-player.won {
+  border-width: 2px;
+  font-weight: 700;
+}
+.bracket-player:disabled {
+  cursor: default;
+}
+.bracket-player:focus-visible,
+.bracket-who-btn:focus-visible {
+  outline: 2px solid var(--darts-lilac);
+  outline-offset: 2px;
+}
+.bracket-picked {
+  font-weight: 400;
+}
+.bracket-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.bracket-result .btn {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.bracket-tree-box {
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+.bracket-tree-box:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.bracket-tree {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(8.5rem, 1fr);
+  gap: var(--space-2);
+  min-width: max-content;
+}
+.bracket-tree-round {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+.bracket-tree-round h4 {
+  margin: 0 0 0.25rem;
+}
+.bracket-tree-round ul {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bracket-tree-match {
+  display: grid;
+  padding: 0.2rem 0.4rem;
+  border-left: 2px solid var(--border-strong);
+  font-size: var(--fs-small, 0.875rem);
+}
+.bracket-tree-name {
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bracket-tree-name.won {
+  font-weight: 700;
+}
+.past-brackets {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.past-brackets > li {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.past-bracket-btn {
+  display: grid;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.5rem);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+button.past-bracket-btn {
+  cursor: pointer;
+}
+.predict-ticks {
+  display: grid;
+  gap: 0.2rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.predict-ticks label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2rem;
+}
+.predict-hand {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.5rem);
+}
+.predict-hand p {
+  margin: 0;
+}
+.predict-hand-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+}
+.predict-hand-row label {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.predict-hand-row .input {
+  max-width: 100%;
+}
+.predict-hand-list {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.predict-hand-list .link-btn {
+  margin-left: 0.5rem;
+}
+
+/* 🔮 The bracket's look (Hanna, 6 Dec 2026): darts on TV (board green and red, gold winners), with
+   snow and fairy lights on top for the Worlds; one "Picking for" bar at the top, coloured initials */
+.bracket-tv {
+  --bt-green: #0f3b2a;
+  --bt-green-2: #15523a;
+  --bt-red: #c8323c;
+  --bt-gold: #f2c14e;
+  --bt-ink: #f7f3e8;
+  --bt-dark: #1a1712;
+  position: relative;
+}
+.bracket-tv .bracket-score thead th {
+  white-space: nowrap;
+}
+.bracket-tv .dash-card {
+  background: var(--bt-green);
+  border-color: var(--bt-red);
+  color: var(--bt-ink);
+  box-shadow: 0 0 0 1px rgba(200, 50, 60, 0.35), 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+.bracket-tv .dash-card h2 {
+  color: var(--bt-gold);
+  letter-spacing: 0.02em;
+}
+.bracket-tv .dash-card .muted {
+  color: #cfe3d6;
+}
+.bracket-tv .bracket-score th,
+.bracket-tv .bracket-score td {
+  border-bottom-color: rgba(247, 243, 232, 0.18);
+  color: var(--bt-ink);
+}
+.bracket-tv .bracket-score thead th {
+  color: var(--bt-gold);
+}
+.bracket-tv .bracket-score tr.lead th,
+.bracket-tv .bracket-score tr.lead td {
+  color: var(--bt-gold);
+}
+.bracket-tv .darts-week-day {
+  background: transparent;
+  border-color: rgba(247, 243, 232, 0.45);
+  color: var(--bt-ink);
+}
+.bracket-tv .darts-week-day.on {
+  background: var(--bt-red);
+  border-color: var(--bt-red);
+  color: #fff;
+}
+.bracket-tv .bracket-match {
+  background: var(--bt-green-2);
+  border-color: rgba(247, 243, 232, 0.2);
+}
+.bracket-tv .bracket-match.done {
+  background: rgba(21, 82, 58, 0.55);
+}
+.bracket-match-no {
+  color: #cfe3d6;
+}
+.bracket-tv .bracket-player {
+  border-color: rgba(247, 243, 232, 0.45);
+  color: var(--bt-ink);
+  font-size: 1.02rem;
+}
+.bracket-tv .bracket-player.on {
+  background: var(--bt-ink);
+  border-color: var(--bt-ink);
+  color: var(--bt-dark);
+}
+.bracket-tv .bracket-player.won {
+  background: var(--bt-gold);
+  border-color: var(--bt-gold);
+  color: var(--bt-dark);
+}
+.bracket-tv .bracket-player.lost {
+  opacity: 0.5;
+}
+.bracket-tv .bracket-player:focus-visible,
+.bracket-tv .bracket-mode:focus-visible,
+.bracket-tv .bracket-who-btn:focus-visible {
+  outline: 2px solid var(--bt-gold);
+}
+
+/* the bar that stays at the top: Picks / 🏁 Results, and whose picks */
+.bracket-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--bt-red, #c8323c);
+  border-radius: var(--radius, 0.5rem);
+  background: #0b2c20;
+  color: #f7f3e8;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+.bracket-modes {
+  display: flex;
+  gap: 0.25rem;
+}
+.bracket-mode {
+  min-height: 2.25rem;
+  padding: 0.2rem 0.85rem;
+  border: 1px solid rgba(247, 243, 232, 0.45);
+  border-radius: 999px;
+  background: transparent;
+  color: #f7f3e8;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bracket-mode.on {
+  background: #c8323c;
+  border-color: #c8323c;
+  color: #fff;
+}
+.bracket-bar .bracket-who {
+  align-items: center;
+  gap: 0.3rem;
+}
+.bracket-bar .bracket-who-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-color: rgba(247, 243, 232, 0.45);
+  color: #f7f3e8;
+}
+.bracket-bar .bracket-who-btn.on {
+  background: var(--who);
+  border-color: var(--who);
+  color: #1a1712;
+}
+.bracket-bar-hint {
+  margin: 0;
+}
+.bracket-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+.bracket-badge {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: var(--who, #ffd166);
+  color: #1a1712;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.bracket-badge-mark {
+  position: absolute;
+  right: -0.35rem;
+  bottom: -0.3rem;
+  display: grid;
+  place-items: center;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  background: #1a1712;
+  color: #fff;
+  font-size: 0.6rem;
+}
+
+/* the Worlds at Christmas: falling snow and a string of fairy lights */
+.bracket-xmas {
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.85) 1.5px, transparent 2px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.55) 1px, transparent 1.5px);
+  background-size: 90px 90px, 55px 55px;
+  background-position: 0 0, 20px 30px;
+  animation: bracket-snow 18s linear infinite;
+  border-radius: var(--radius, 0.5rem);
+}
+@keyframes bracket-snow {
+  to {
+    background-position: 30px 900px, 60px 580px;
+  }
+}
+.bracket-lights {
+  display: flex;
+  justify-content: space-between;
+  overflow: hidden;
+  height: 1rem;
+  padding: 0 0.4rem;
+  border-top: 2px solid #23402f;
+}
+.bracket-lights span {
+  flex: none;
+  width: 0.55rem;
+  height: 0.75rem;
+  margin-top: -1px;
+  border-radius: 50% 50% 45% 45%;
+  background: #ff4d5e;
+  box-shadow: 0 0 6px currentColor;
+  color: #ff4d5e;
+  animation: bracket-twinkle 2.4s ease-in-out infinite;
+}
+.bracket-lights span:nth-child(4n + 2) {
+  background: #ffd166;
+  color: #ffd166;
+  animation-delay: 0.6s;
+}
+.bracket-lights span:nth-child(4n + 3) {
+  background: #5ee08f;
+  color: #5ee08f;
+  animation-delay: 1.2s;
+}
+.bracket-lights span:nth-child(4n) {
+  background: #6ec6ff;
+  color: #6ec6ff;
+  animation-delay: 1.8s;
+}
+@keyframes bracket-twinkle {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bracket-xmas,
+  .bracket-lights span {
+    animation: none;
+  }
+}
+/* the chosen person's button is their colour, so its initial turns dark with the colour as letter (Hanna, 6 Dec 2026) */
+.bracket-bar .bracket-who-btn.on .bracket-badge {
+  background: #1a1712;
+  color: var(--who);
+}
+/* Latest results next to the score (Hanna, 6 Dec 2026) */
+.bracket-latest {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bracket-latest > li {
+  display: grid;
+  gap: 0.2rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid rgba(247, 243, 232, 0.18);
+}
+.bracket-latest > li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.bracket-tv .bracket-latest strong {
+  color: var(--bt-gold);
+}
+.darts-cards > .bracket-bar {
+  grid-column: 1 / -1;
+}
+/* match days (Hanna, 6 Dec 2026): a date on 🏁 Results, the day or 🔒 on the picks card */
+.bracket-day-field {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.bracket-day-field .input {
+  min-height: 2rem;
+  padding: 0.15rem 0.4rem;
+  color-scheme: dark;
+}
+.bracket-match-day {
+  color: #f7f3e8;
+}
+.bracket-tv .bracket-match.closed {
+  border-color: rgba(242, 193, 78, 0.55);
+}
+/* the morning after a match day: a red dot on the 🔮 tab until the winners are in (Hanna, 6 Dec 2026) */
+.bracket-tab-icon {
+  position: relative;
+  display: inline-block;
+}
+.bracket-due-dot {
+  position: absolute;
+  top: -0.15rem;
+  right: -0.3rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: #d62839;
+}
+.bracket-later-days {
+  margin: var(--space-3) 0;
+}
+.bracket-later-days h3 {
+  margin: 0 0 0.25rem;
+}
+.bracket-day-list {
+  display: grid;
+  gap: 0.4rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bracket-day-list > li {
+  display: grid;
+  gap: 0.2rem;
+}
+.bracket-day-field > span {
+  flex: none;
+  white-space: nowrap;
+}
+.bracket-day-field .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Today's games (Hanna, 6 Dec 2026): on the bracket page and as a dashboard block on match days */
+.bracket-today {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.bracket-today > li {
+  display: grid;
+  gap: 0.15rem;
+}
+.bracket-today-match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+.bracket-today-side {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+.bracket-today-name {
+  font-weight: 600;
+}
+.bracket-today-name.won {
+  color: var(--accent);
+}
+.bracket-tv .bracket-today-name.won {
+  color: var(--bt-gold);
+}
+/* the tree's lines (Hanna, 6 Dec 2026): each match a small box, a pair joined by a bracket line to its next match */
+.bracket-tree {
+  gap: 0;
+  --tree-line: rgba(247, 243, 232, 0.55);
+}
+.bracket-tree-round ul {
+  justify-content: stretch;
+  gap: 0;
+  height: 100%;
+}
+.bracket-tree-match {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.3rem 1rem;
+  border-left: 0;
+}
+.bracket-tree-pair {
+  display: grid;
+  padding: 0.25rem 0.45rem;
+  border: 1.5px solid var(--tree-line);
+  border-radius: 0.35rem;
+  background: rgba(0, 0, 0, 0.15);
+}
+/* out to the right of each match, and the vertical joining a pair */
+.bracket-tree-round:not(.last) .bracket-tree-match::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 1rem;
+  border-top: 1.5px solid var(--tree-line);
+}
+.bracket-tree-round:not(.last) .bracket-tree-match::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  border-right: 1.5px solid var(--tree-line);
+}
+.bracket-tree-round:not(.last) .bracket-tree-match:nth-child(odd)::before {
+  top: 50%;
+  bottom: 0;
+}
+.bracket-tree-round:not(.last) .bracket-tree-match:nth-child(even)::before {
+  top: 0;
+  bottom: 50%;
+}
+/* in from the left of every match after the first round */
+.bracket-tree-round + .bracket-tree-round .bracket-tree-pair {
+  position: relative;
+}
+.bracket-tree-round + .bracket-tree-round .bracket-tree-pair::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(-1rem - 1.5px);
+  width: 1rem;
+  border-top: 1.5px solid var(--tree-line);
+}
+/* picking in the tree (Hanna, 6 Dec 2026) */
+.bracket-tree.playing {
+  grid-auto-columns: minmax(11rem, 1fr);
+}
+.bracket-tree-btn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+  width: 100%;
+  max-width: none;
+  margin: 0.05rem 0;
+  padding: 0.15rem 0.3rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.bracket-tree-btn:disabled {
+  cursor: default;
+}
+.bracket-tree-btn:not(:disabled):hover {
+  background: rgba(247, 243, 232, 0.12);
+}
+.bracket-tree-btn.mine {
+  background: #f7f3e8;
+  color: #1a1712;
+}
+.bracket-tree-btn.won {
+  background: #f2c14e;
+  color: #1a1712;
+  font-weight: 700;
+}
+.bracket-tree-btn.lost {
+  opacity: 0.55;
+}
+.bracket-tree-btn:focus-visible {
+  outline: 2px solid #f2c14e;
+  outline-offset: 1px;
+}
+.bracket-tree-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bracket-badge.small {
+  width: 1.15rem;
+  height: 1.15rem;
+  font-size: 0.65rem;
+}
+.bracket-tree-day {
+  font-size: 0.72rem;
+  opacity: 0.8;
+}
+.bracket-tree-pair.closed {
+  border-color: rgba(242, 193, 78, 0.7);
+}
+.bracket-quarters {
+  display: grid;
+  gap: var(--space-3);
+}
+.bracket-quarter h3 {
+  margin: 0 0 0.25rem;
+  color: #f2c14e;
+}
+/* the quarters fold open and shut, a line between them (Hanna, 6 Dec 2026) */
+.bracket-quarters {
+  gap: 0;
+}
+.bracket-quarter {
+  padding: 0.6rem 0;
+  border-top: 1.5px solid rgba(242, 193, 78, 0.5);
+}
+.bracket-quarter:last-child {
+  border-bottom: 1.5px solid rgba(242, 193, 78, 0.5);
+}
+.bracket-quarter > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  cursor: pointer;
+  list-style: none;
+}
+.bracket-quarter > summary::-webkit-details-marker {
+  display: none;
+}
+.bracket-quarter > summary::before {
+  content: '▸';
+  color: #f2c14e;
+  transition: transform 0.15s;
+}
+.bracket-quarter[open] > summary::before {
+  transform: rotate(90deg);
+}
+.bracket-quarter > summary h3 {
+  margin: 0;
+}
+.bracket-quarter[open] > summary {
+  margin-bottom: 0.4rem;
+}
+
+/* players' flags (Hanna, 6 Dec 2026) */
+.bracket-flag {
+  display: inline-block;
+  flex: none;
+  width: 1.2rem;
+  height: 0.8rem;
+  margin-right: 0.3rem;
+  vertical-align: -0.05rem;
+  border-radius: 1.5px;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.45);
+}
+.bracket-draw-slot {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.bracket-draw-slot .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bracket-flag-pick {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.2rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius, 0.5rem);
+  cursor: pointer;
+}
+.bracket-flag-pick .bracket-flag {
+  margin: 0;
+}
+.bracket-flag-pick select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.bracket-flag-pick select:disabled {
+  cursor: default;
+}
+.bracket-flag-pick:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* seeds she types in (Hanna, 6 Dec 2026) */
+.bracket-seed {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  margin-right: 0.3rem;
+  padding: 0 0.2rem;
+  border-radius: 999px;
+  background: #c8323c;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 0.05rem;
+}
+.bracket-seed-field.input {
+  flex: none;
+  width: 3.4rem;
+  min-width: 0;
+  padding-left: 0.35rem;
+  padding-right: 0.35rem;
+  text-align: center;
+}
+/* the top 32 beside Today's games (Hanna, 6 Dec 2026) */
+.bracket-top32 {
+  display: grid;
+  gap: 0.15rem;
+  max-height: 18rem;
+  margin: 0;
+  padding: 0 0.25rem 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.bracket-top32 > li {
+  display: flex;
+  align-items: center;
+  min-height: 1.7rem;
+  border-bottom: 1px solid rgba(247, 243, 232, 0.12);
+}
+.bracket-top32:focus-visible {
+  outline: 2px solid #f2c14e;
+  outline-offset: 2px;
+}
+
+/* match cards all the same width, each name and its flag on one row (Hanna, 6 Dec 2026) */
+.bracket-matches {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 700px) {
+  .bracket-matches {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1200px) {
+  .bracket-matches {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.bracket-player-name,
+.bracket-tree-label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bracket-player {
+  align-content: start;
+}
+@media (max-width: 480px) {
+  .bracket-tv .bracket-player {
+    padding: 0.3rem 0.35rem;
+    font-size: 0.9rem;
+  }
+  .bracket-player-name .bracket-flag {
+    width: 1rem;
+    height: 0.67rem;
+    margin-right: 0.2rem;
+  }
+  .bracket-player-name .bracket-seed {
+    margin-right: 0.2rem;
+  }
+}

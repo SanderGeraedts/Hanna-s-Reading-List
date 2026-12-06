@@ -89,6 +89,7 @@ None.
 - [T-0162 Add a 🎲 Games page with Tidy up and our own walled merge garden](T-0162-games-page-merge-garden.md): One playroom under More with a card per game and a dot when something waits; Tidy up moves in; a new walled garden where two of a kind grow into the next.
 - [T-0163 Add Packing: a month's finished books into a snug box, stacked in the attic](T-0163-packing.md): A packing puzzle on the Games page: books sized by pages in their spine colours, a few reading things, a box made to fit; packed boxes get a label in the attic.
 - [T-0164 Add the Kitchen: a calm bake for every finished book, in her recipe book](T-0164-kitchen.md): A baking game on the Games page: each finished book unlocks a bake named after it in its cover colours; five calm steps; each bake goes into her recipe book.
+- [T-0170 Darts predictions: a bracket tab around big real tournaments, picks for her and up to three others](T-0170-darts-predictions.md): A 🔮 bracket tab from 7 days before to 3 days after a ticked tournament: the real draw, picks round by round for her and up to 3 people, real results, points + right picks, last-16 archive for 2 years, a trophy when she wins.
 
 ## Done
 
