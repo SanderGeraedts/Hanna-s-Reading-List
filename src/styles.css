@@ -17878,3 +17878,13 @@ html[data-season='winter'] {
 .bp-panel strong {
   color: var(--text);
 }
+/* names and titles on Book post's cream cards keep the card's dark ink (Hanna, 6 Dec 2026: the
+   friends' names on the wish cards were light on cream) */
+.bp-panel .bp-card strong,
+.bp-panel .bp-swap strong,
+.bp-panel .bp-letter :is(h2, h3, strong),
+.bp-panel .bp-postcard-face :is(h2, h3, strong),
+.bp-panel .bp-back :is(h2, h3, strong),
+.bp-card strong {
+  color: #3d2a1e;
+}
