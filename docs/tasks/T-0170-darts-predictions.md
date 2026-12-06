@@ -160,3 +160,5 @@ card styles (`dash-card`, darts cards) and checks colour contrast with the exist
   2 skipped (6167 tests passed, 22 skipped); `pnpm run build`: built. Hanna said push.
 - Remaining: the `games` field (PR #341) for Sander to merge; until then the brackets stay on
   the device they are filled in on.
+- 2026-12-06 developer: merged as #342 (squash 94ed20e); the `games` field (#341) was merged by
+  Sander the same evening, so the brackets now also save on the server. This docs-only PR deploys #342.
