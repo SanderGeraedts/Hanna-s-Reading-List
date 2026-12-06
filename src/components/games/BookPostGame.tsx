@@ -4,7 +4,7 @@ import type { Book } from '#/lib/library'
 import { village } from '#/lib/cottage'
 import { villagersOf } from '#/lib/villagers'
 import { FRIEND_LIST, PAPERS, RIBBONS, SEALS, STAMPS, paperAt } from '#/lib/bookPost/catalog'
-import { ALL, FRIENDS, canSwap, friendsNamed, friendsToName, unlocked } from '#/lib/bookPost/store'
+import { ALL, FRIENDS, MAX_POSTCARDS, canSwap, friendsNamed, friendsToName, unlocked } from '#/lib/bookPost/store'
 import type { Post, Unlock } from '#/lib/bookPost/store'
 import { choicesFor, fillBoard, fittingBooks, nameFriend, senderOf, sendersOf, sendParcel, swapWish, unpackWish, wishCtx, wishPhrase, wishText } from '#/lib/bookPost/wishes'
 import type { Wrapping } from '#/lib/bookPost/wishes'
@@ -19,6 +19,8 @@ interface Props {
   onChange: (change: (now: Post | undefined) => Post | undefined) => void
   volume: number
   onShowBook?: (id: string) => void
+  /** the postcards kept: 12 in the extras entry, 30 in the `games` field (T-0171) */
+  max?: number
 }
 
 type Step =
@@ -47,7 +49,7 @@ const reducedMotion = () => {
  * a wax seal, and posts the parcel in the red postbox; a thank-you postcard comes back. On a phone
  * one step per screen with Next; on a wide screen the scene and the choices side by side.
  */
-export function BookPostGame({ books, post, today, onChange, volume, onShowBook }: Props) {
+export function BookPostGame({ books, post, today, onChange, volume, onShowBook, max = MAX_POSTCARDS }: Props) {
   const villagers = useMemo(() => villagersOf(village(books, today)).map((v) => v.info), [books, today])
   const postmaster = villagers.find((v) => v.kind === 'postoffice')
   const ctx = useMemo(() => wishCtx(books, today), [books, today])
@@ -76,7 +78,7 @@ export function BookPostGame({ books, post, today, onChange, volume, onShowBook 
           </button>
           <h2>📬 Your postcards</h2>
         </div>
-        <p className="muted small-text">Tap a postcard to turn it over. The newest 12 are kept.</p>
+        <p className="muted small-text">Tap a postcard to turn it over. The newest {max} are kept.</p>
         <BookPostcardAlbum post={post} books={books} onShowBook={onShowBook} />
       </div>
     )
@@ -171,10 +173,10 @@ export function BookPostGame({ books, post, today, onChange, volume, onShowBook 
     const shown: Partial<Wrapping> = { paper: wrap.paper, ...(part >= 1 && { ribbon: wrap.ribbon }), ...(part >= 2 && { stamp: wrap.stamp }), ...(part >= 3 && { seal: wrap.seal }) }
     const go = (p: number) => setStep({ ...step, part: p })
     const post_ = (where: 'drag' | 'tap') => {
-      const sent = sendParcel(post, step.card, { id: step.book }, wrap, senders, ctx, today)
+      const sent = sendParcel(post, step.card, { id: step.book }, wrap, senders, ctx, today, max)
       if (!sent) return
       playPop(volume)
-      onChange((now) => sendParcel(now, step.card, { id: step.book }, wrap, sendersOf(now, villagers), ctx, today)?.post ?? now)
+      onChange((now) => sendParcel(now, step.card, { id: step.book }, wrap, sendersOf(now, villagers), ctx, today, max)?.post ?? now)
       setSaid(where === 'drag' ? 'Into the postbox it goes!' : 'Posted!')
       const show = () => {
         playChime(volume)

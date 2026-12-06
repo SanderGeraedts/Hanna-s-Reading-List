@@ -90,6 +90,7 @@ None.
 - [T-0163 Add Packing: a month's finished books into a snug box, stacked in the attic](T-0163-packing.md): A packing puzzle on the Games page: books sized by pages in their spine colours, a few reading things, a box made to fit; packed boxes get a label in the attic.
 - [T-0164 Add the Kitchen: a calm bake for every finished book, in her recipe book](T-0164-kitchen.md): A baking game on the Games page: each finished book unlocks a bake named after it in its cover colours; five calm steps; each bake goes into her recipe book.
 - [T-0170 Darts predictions: a bracket tab around big real tournaments, picks for her and up to three others](T-0170-darts-predictions.md): A 🔮 bracket tab from 7 days before to 3 days after a ticked tournament: the real draw, picks round by round for her and up to 3 people, real results, points + right picks, last-16 archive for 2 years, a trophy when she wins.
+- [T-0171 Keep 30 special editions and 30 postcards by moving Bookbinding and Book post into the games field](T-0171-games-room-bind-post.md): Bookbinding and Book post move from the extras entry into the server's `games` field (D-0136 point 4) once it exists, with room for 30 each; without the field everything stays as now (12 each, in the extras).
 
 ## Done
 

@@ -43,6 +43,8 @@ interface Props {
   volume: number
   /** a fixed suggestion (tests); otherwise any finished book at random */
   rand?: () => number
+  /** the special editions kept: 12 in the extras entry, 30 in the `games` field (T-0171) */
+  max?: number
 }
 
 type Step = 'pick' | 'cloth' | 'finish' | 'done'
@@ -57,7 +59,7 @@ const STEPS: { id: Exclude<Step, 'done'>; label: string }[] = [
  * Bookbinding (Hanna, T-0167): the bindery with the book on the bench, one step at a time (the
  * book, the cloth, the finishing), the parcels every second book, and her special shelf.
  */
-export function BookbindingGame({ books, bind, onChange, onSetColour, volume, rand }: Props) {
+export function BookbindingGame({ books, bind, onChange, onSetColour, volume, rand, max = MAX_EDITIONS }: Props) {
   const [bookId, setBookId] = useState<string | null>(() => suggest(books, null, rand)?.id ?? null)
   const [step, setStep] = useState<Step>('pick')
   const [design, setDesign] = useState<Design>(defaultDesign)
@@ -75,8 +77,8 @@ export function BookbindingGame({ books, bind, onChange, onSetColour, volume, ra
   const choose = (patch: Partial<Design>) => setDesign((d) => ({ ...d, ...patch }))
   const bindIt = () => {
     if (!book) return
-    const next = bindBook(bind, book.id, design, Date.now())
-    onChange((now) => bindBook(now, book.id, design, Date.now()))
+    const next = bindBook(bind, book.id, design, Date.now(), max)
+    onChange((now) => bindBook(now, book.id, design, Date.now(), max))
     playChime(volume)
     setStep('done')
     setSaid(
@@ -230,6 +232,7 @@ export function BookbindingGame({ books, bind, onChange, onSetColour, volume, ra
 
       <SpecialShelf
         shelf={shelf}
+        max={max}
         open={open}
         onOpen={(k) => setOpen(open === k ? null : k)}
         onUse={(b) => {
@@ -321,18 +324,19 @@ interface ShelfProps {
   onUse: (book: Book) => void
   onBack: (book: Book) => void
   canSetColour: boolean
+  max: number
 }
 
 /** Her special shelf: spines in a row, the newest face-out at the end. Tap one for its front. */
-function SpecialShelf({ shelf, open, onOpen, onUse, onBack, canSetColour }: ShelfProps) {
+function SpecialShelf({ shelf, open, onOpen, onUse, onBack, canSetColour, max }: ShelfProps) {
   const shown = shelf.find((x) => x.edition.key === open)
   return (
     <section className="bb-shelf-wrap" aria-label="Your special shelf">
       <h3 className="bb-shelf-title">Your special shelf</h3>
-      {shelf.length > 0 && <p className="bb-muted small-text bb-shelf-note">Your newest {MAX_EDITIONS} special editions stay here.</p>}
+      {shelf.length > 0 && <p className="bb-muted small-text bb-shelf-note">Your newest {max} special editions stay here.</p>}
       {shelf.length === 0 ? (
         <div className="bb-shelf">
-          <p className="bb-shelf-empty">Your special editions will stand here. The newest 12 stay.</p>
+          <p className="bb-shelf-empty">Your special editions will stand here. The newest {max} stay.</p>
         </div>
       ) : (
         <div className="bb-shelf">

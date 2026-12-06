@@ -12,6 +12,8 @@ interface Props {
   /** her reading days (readingDays, with the kept days) */
   days: ReadonlySet<string>
   games: GamesState
+  /** the special editions and postcards kept: 12 each in the extras entry, 30 in the `games` field (T-0171) */
+  caps?: { bind: number; post: number }
   /** a change to her games' saved state, made on it as it is now (saved with her shelf) */
   onGamesChange: (change: (now: GamesState) => GamesState) => void
   today: string
@@ -29,7 +31,7 @@ interface Props {
  * The 🎲 Games page (Hanna, 5 December 2026): the playroom with a card per game and a dot where
  * something waits, and the game she opened.
  */
-export function GamesPage({ books, days, games, onGamesChange, today, game, onOpen, volume = 0, onShowBook, onSetColour }: Props) {
+export function GamesPage({ books, days, games, caps, onGamesChange, today, game, onOpen, volume = 0, onShowBook, onSetColour }: Props) {
   const waiting = useMemo(() => gamesWaiting(books, days, games, today), [books, days, games, today])
   const info = GAMES.find((g) => g.id === game)
 
@@ -47,8 +49,8 @@ export function GamesPage({ books, days, games, onGamesChange, today, game, onOp
           </header>
           {game === 'garden' && <GardenGame books={books} days={days} garden={games.garden} onChange={(f) => onGamesChange((now) => withKey(now, 'garden', f(now.garden)))} volume={volume} />}
           {game === 'pack' && <PackingGame books={books} pack={games.pack} today={today} onChange={(f) => onGamesChange((now) => withKey(now, 'pack', f(now.pack)))} volume={volume} onShowBook={onShowBook} />}
-          {game === 'bind' && <BookbindingGame books={books} bind={games.bind} onChange={(f) => onGamesChange((now) => withKey(now, 'bind', f(now.bind)))} onSetColour={onSetColour} volume={volume} />}
-          {game === 'post' && <BookPostGame books={books} post={games.post} today={today} onChange={(f) => onGamesChange((now) => withKey(now, 'post', f(now.post)))} volume={volume} onShowBook={onShowBook} />}
+          {game === 'bind' && <BookbindingGame books={books} bind={games.bind} onChange={(f) => onGamesChange((now) => withKey(now, 'bind', f(now.bind)))} onSetColour={onSetColour} volume={volume} max={caps?.bind} />}
+          {game === 'post' && <BookPostGame books={books} post={games.post} today={today} onChange={(f) => onGamesChange((now) => withKey(now, 'post', f(now.post)))} volume={volume} onShowBook={onShowBook} max={caps?.post} />}
         </div>
       </div>
     )

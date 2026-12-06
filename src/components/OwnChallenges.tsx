@@ -231,7 +231,8 @@ export function useOwnChallenges(accountId: string | null) {
     store(listToSave(next, x, year(), MAX_CHALLENGES))
   }
   /** the treats and small settings: kept on this device, and saved with her challenges when they fit */
-  const saveExtras = (next: Extras) => {
+  /** `drop`: game keys moved to the `games` field on the server (T-0171), taken out after the merge */
+  const saveExtras = (next: Extras, drop?: readonly ('bind' | 'post')[]) => {
     const base = latest()
     // kept days are only ever added (D-0110 §3): another view may have kept a day since this one loaded
     const before = extrasFrom(base, readDevice(key), MAX_CHALLENGES)
@@ -269,6 +270,7 @@ export function useOwnChallenges(accountId: string | null) {
     delete x.bind
     delete x.post
     Object.assign(x, games)
+    for (const k of drop ?? []) delete x[k]
     keepDevice(x)
     if (withoutExtras(base).length < MAX_CHALLENGES) store(listToSave(base, x, year(), MAX_CHALLENGES))
   }
@@ -281,15 +283,15 @@ export function useOwnChallenges(accountId: string | null) {
   /**
    * One small change to the extras, made on them as they are at this moment (the latest saved
    * list, then the device copy, D-0110 §3), so a tick from another device is never undone
-   * (T-0156, D-0125 §3).
+   * (T-0156, D-0125 §3). `drop`: game keys moved to the `games` field (T-0171), taken out.
    */
-  const updateExtras = (change: (now: Extras) => Extras) => {
+  const updateExtras = (change: (now: Extras) => Extras, drop?: readonly ('bind' | 'post')[]) => {
     const now = extrasFrom(latest(), readDevice(key), MAX_CHALLENGES)
     const next = change(now)
     // remember a practice tick or untick until it reaches the server (T-0156 tester send-back)
     const moved = practiceChange(now.practice, next.practice)
     if (moved && accountId) writePending(key, moved)
-    saveExtras(next)
+    saveExtras(next, drop)
   }
   const keepDevice = (x: Extras) => {
     setDevice(x)

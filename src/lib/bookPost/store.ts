@@ -3,7 +3,8 @@
  * where animal friends and her villagers pin wish cards at the village post office, and she wraps
  * one of her finished books for them.
  *
- * Saved with her shelf in the extras entry (D-0107) as one small `post` key, kept compact: counts,
+ * Saved in the `games` field on the server when it has one (D-0136, T-0171; 30 postcards), otherwise
+ * with her shelf in the extras entry (D-0107) as one small `post` key, kept compact: counts,
  * one character per choice, short book keys, the newest 12 postcards and the names she gives her
  * post friends (at most 12 characters each). Everything else (which friends have written, what is unlocked, which
  * collections are complete) is worked out from the number of parcels posted.
@@ -121,6 +122,8 @@ export const canSwap = (p: Post | undefined, today: string) => p?.s !== today
 
 /** The postcard album keeps the newest 12 (Hanna, 5 Dec 2026: room in the extras for Bookbinding too). */
 export const MAX_POSTCARDS = 12
+/** In the `games` field on the server once it has one (Q-004, D-0136, T-0171): the newest 30. */
+export const MAX_POSTCARDS_ROOM = 30
 export const MAX_NAME = 12
 export const MAX_WISHES = 3
 /** a genre or trope longer than this is never wished for */
@@ -177,7 +180,7 @@ const upTo = (s: string, n: number) => Array.from(s).slice(0, n).join('')
 export const cleanName = (raw: unknown): string => (typeof raw === 'string' ? upTo(raw.replace(/\s+/g, ' ').trim(), MAX_NAME).trim() : '')
 
 /** A saved `post` made safe, or undefined when there is nothing in it. */
-export function cleanPost(raw: unknown): Post | undefined {
+export function cleanPost(raw: unknown, max = MAX_POSTCARDS): Post | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
   const { n, k, f, w, s, c, g } = raw as Record<string, unknown>
   const out: Post = { n: isInt(n, 0, 1_000_000) ? n : 0 }
@@ -197,7 +200,7 @@ export function cleanPost(raw: unknown): Post | undefined {
   }
   if (isDay(s)) out.s = s
   if (Array.isArray(c)) {
-    const list = c.filter((x): x is string => typeof x === 'string' && POSTCARD_RE.test(x)).slice(-MAX_POSTCARDS)
+    const list = c.filter((x): x is string => typeof x === 'string' && POSTCARD_RE.test(x)).slice(-max)
     if (list.length) out.c = list
   }
   if (isInt(g, 1, 15)) out.g = g
@@ -208,9 +211,9 @@ export function cleanPost(raw: unknown): Post | undefined {
  * Phone and computer agree: the copy with more parcels posted wins (its board and postcards), the
  * names fill in from either, the Got its from both, the latest swap day stays.
  */
-export function mergePost(a: Post | undefined, b: Post | undefined): Post | undefined {
-  const x = cleanPost(a)
-  const y = cleanPost(b)
+export function mergePost(a: Post | undefined, b: Post | undefined, max = MAX_POSTCARDS): Post | undefined {
+  const x = cleanPost(a, max)
+  const y = cleanPost(b, max)
   if (!x || !y) return x ?? y
   const [base, other] = y.n >= x.n ? [y, x] : [x, y]
   const out: Post = { ...base }
@@ -227,11 +230,11 @@ export function mergePost(a: Post | undefined, b: Post | undefined): Post | unde
   if (g) out.g = g
   const s = [base.s, other.s].filter(isDay).sort().at(-1)
   if (s) out.s = s
-  return cleanPost(out)
+  return cleanPost(out, max)
 }
 
 /** What to save back after loading: the merge, when it holds something the server's copy lacks. */
-export function postToSaveBack(server: Post | undefined, here: Post | undefined): Post | undefined {
-  const merged = mergePost(server, here)
-  return JSON.stringify(merged ?? null) === JSON.stringify(cleanPost(server) ?? null) ? undefined : merged
+export function postToSaveBack(server: Post | undefined, here: Post | undefined, max = MAX_POSTCARDS): Post | undefined {
+  const merged = mergePost(server, here, max)
+  return JSON.stringify(merged ?? null) === JSON.stringify(cleanPost(server, max) ?? null) ? undefined : merged
 }
