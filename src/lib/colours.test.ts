@@ -407,4 +407,9 @@ describe('Games stay readable (Hanna, 5 Dec 2026)', () => {
     // the postcard back's ruled lines are a touch darker than cream
     for (const bg of [cream, parse('#efe2cf')]) expect(contrast(colourOf('.bp-back', 'color'), bg)).toBeGreaterThanOrEqual(4.5)
   })
+  it("the friends' names on the wish cards are dark ink on cream (Hanna, 6 Dec 2026)", () => {
+    expect(contrast(colourOf('.bp-card strong', 'color'), parse('#fffaf0'))).toBeGreaterThanOrEqual(4.5)
+    // and the card panel's light ink never wins on a card: the card rule comes after it
+    expect(css.lastIndexOf('.bp-card strong {')).toBeGreaterThan(css.indexOf('.bp-panel strong {'))
+  })
 })
