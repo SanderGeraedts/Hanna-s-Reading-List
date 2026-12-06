@@ -4,6 +4,7 @@ import type { Darts } from '#/lib/darts/store'
 import { NameField } from './Kickoff'
 import { LookSetting } from './LookSetting'
 import { CalendarSetting } from './CalendarSetting'
+import { PredictSettings } from './predict/PredictSettings'
 import type { DartsSlotProps } from './slots'
 
 /**
@@ -57,6 +58,8 @@ export function Settings(props: DartsSlotProps) {
           {/* Flights and barrels: part 2 (T-0151) in LookSetting, with every earned flight */}
           <LookSetting {...props} />
           <CalendarSetting {...props} />
+          {/* prediction brackets around real tournaments (T-0170) */}
+          <PredictSettings today={state.today} />
         </div>
       )}
       <p role="status" className="small-text muted darts-saved">

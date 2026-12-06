@@ -29,20 +29,24 @@ export function TrophyCard({
   // a tournament she won (T-0152): its name from the trophy's id, "t-<code>-<start>"
   // a Perfect board (Hanna, 29 November): "pb-<year>-<board>"
   const perfect = trophy?.id.startsWith('pb-') ? trophy.id.split('-')[2] : undefined
-  const cup = trophy?.shelf === 'tournament' && !perfect ? tournamentOf(trophy.id.split('-')[1] ?? '') : undefined
+  // a prediction bracket she won (T-0170): "bk-<code>-<start>"
+  const bracket = trophy?.id.startsWith('bk-') ? tournamentOf(trophy.id.split('-')[1] ?? '') : undefined
+  const cup = trophy?.shelf === 'tournament' && !perfect && !bracket ? tournamentOf(trophy.id.split('-')[1] ?? '') : undefined
   const book = trophy?.bookId ? books.find((b) => b.id === trophy.bookId) : undefined
   return (
     <div className="quick-backdrop" onClick={onClose}>
       <section className="quick-sheet dart-trophy-card" role="dialog" aria-modal="true" aria-label="Trophy" onClick={(e) => e.stopPropagation()}>
         <div className="quick-head">
-          <h2>{trophy ? (perfect ? `Perfect board ${trophy.end.slice(0, 4)}${perfect !== '1' ? ` · ${perfect}` : ''}` : cup ? `${cup.full} ${trophy.end.slice(0, 4)}` : `Match ${trophy.match}`) : 'Trophy cabinet'}</h2>
+          <h2>{trophy ? (bracket ? `${bracket.short} bracket ${trophy.start.slice(0, 4)}` : perfect ?`Perfect board ${trophy.end.slice(0, 4)}${perfect !== '1' ? ` · ${perfect}` : ''}` : cup ? `${cup.full} ${trophy.end.slice(0, 4)}` : `Match ${trophy.match}`) : 'Trophy cabinet'}</h2>
           <button className="btn icon small" aria-label="Close" onClick={onClose}>
             ✕
           </button>
         </div>
         {trophy ? (
           <>
-            {perfect ? (
+            {bracket ? (
+              <p>{`Best predictions! 🔮 · ${bracket.full}, ${day(trophy.start)}`}</p>
+            ) : perfect ? (
               <p>{`All 62 rings! 🎯 · ${day(trophy.start)} – ${day(trophy.end)}`}</p>
             ) : cup ? (
               <p>{`Champion! 🏆 · ${day(trophy.start)} – ${day(trophy.end)}`}</p>

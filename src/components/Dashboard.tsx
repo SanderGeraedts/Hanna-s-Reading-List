@@ -94,6 +94,7 @@ import { DayStrip, useDayPart } from './DayStrip'
 import { timeOfDayColumns } from '#/lib/dayPart'
 import { foldedAway, loadUses, noteShown, noteUsed, saveUses } from '#/lib/blockFold'
 import { useDartsFrom } from './darts/useDarts'
+import { TodaysGamesCard, useTodaysGames } from './darts/predict/TodaysGames'
 import { useDartsCalendar } from './darts/useDartsCalendar'
 import { DartsWeekCard, answeredNone } from './darts/DartsWeekCard'
 import { dartsDays as dartsDaysOf } from '#/lib/darts/store'
@@ -204,6 +205,8 @@ interface DashboardProps extends Props {
   onOpenGarden?: () => void
   /** the darts line in Reading today: the Darts tab (T-0150) */
   onOpenDarts?: () => void
+  /** the 🔮 bracket line under the darts line (T-0170): opens the bracket tab */
+  onOpenBracket?: () => void
   /** the 🎻 lines (Hanna, 3 Dec 2026): the Orchestra page */
   onOpenOrchestra?: () => void
   /** her calm-sounds volume, for ▶ Listen on a new piece of the orchestra (Hanna, 5 Dec 2026) */
@@ -286,6 +289,7 @@ export function Dashboard({
   seasonal = true,
   onOpenGarden,
   onOpenDarts,
+  onOpenBracket,
   onOpenOrchestra,
   soundVolume = DEFAULT_VOLUME,
   onOpenNight,
@@ -585,6 +589,8 @@ export function Dashboard({
     : undefined
   // the one darts line in Reading today (T-0150), from the same extras
   const darts = useDartsFrom({ signedIn: !!accountId, notSent: extrasNotSent, extras: treatExtras, saveExtras: saveTreatExtras }, books)
+  // Today's games hides on days without matches in her running bracket (Hanna, 6 Dec 2026)
+  const gamesToday = useTodaysGames(darts).games.length
   // her darts calendar (T-0152): darts days, and Monday's ticks in a week it leaves empty
   const dartsCal = useDartsCalendar(darts)
   const dartsDays = useMemo(() => dartsDaysOf(darts.darts), [darts.darts])
@@ -716,6 +722,7 @@ export function Dashboard({
     podcasts: <PodcastsCard podcasts={treatExtras.podcasts} onChange={(f, earn) => updateExtras((now) => withPodcasts(now, f, earn))} />,
     treehouse: <TreehouseCard treehouse={treatExtras.treehouse} hasPodcasts={!!treatExtras.podcasts?.length} />,
     night: <NightDashCard books={books} onOpenStats={onOpenStats} />,
+    todaysgames: <TodaysGamesCard state={darts} onOpen={onOpenBracket} />,
     waiting: (
       <WaitingCard
         toRate={toRate}
@@ -805,6 +812,7 @@ export function Dashboard({
         pet={creatures.c.pets.find((p) => p.id === creatures.c.shelfPetId) ?? creatures.c.pet}
         darts={darts}
         onOpenDarts={onOpenDarts}
+        onOpenBracket={onOpenBracket}
         onOpenOrchestra={onOpenOrchestra}
       />
     ),
@@ -895,7 +903,8 @@ export function Dashboard({
     (id === 'lent' && longLent(books).length === 0) ||
     (id === 'tropes' && noTropes) ||
     (id === 'advent' && !adventSeason(localDay())) ||
-    (id === 'celebration' && celebrationQuiet)
+    (id === 'celebration' && celebrationQuiet) ||
+    (id === 'todaysgames' && gamesToday === 0)
   /** shown: always while arranging, else unless quiet */
   const showing = (id: BlockId) => arranging || !quiet(id)
   // folding away by itself (Hanna, 3 Dec 2026): the blocks with something to say today, on the

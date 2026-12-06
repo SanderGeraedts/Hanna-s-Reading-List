@@ -149,6 +149,10 @@ import { CROWD_SIGNS, FINAL_SIGN, cheerSign, worldsFinal } from '#/lib/darts/wor
 import { worldsPreview } from '#/lib/devPreview'
 import { DEFAULT_NICK } from '#/lib/darts/store'
 import { tournamentRunning, tournamentTrophies, tournamentWins } from '#/lib/darts/tournamentRewards'
+import { bracketLabel, bracketOf, bracketOn, bracketTrophies, picksForTomorrow, tidyPredict, winnersToEnter } from '#/lib/darts/predict'
+import { decodeWindows } from '#/lib/darts/tournaments'
+import { usePredict, usePredictSync } from '#/components/darts/predict/usePredict'
+import { BracketPage } from '#/components/darts/predict/BracketPage'
 import { christmasDays, christmasRoom } from '#/lib/christmas'
 import { allShelfTreasures, arrangeShelf, celebrationTreasures } from '#/lib/shelfArrange'
 import { clearArrangement, placeTreasure, treasureToCollection } from '#/lib/arrangeStore'
@@ -171,7 +175,7 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games' | 'bracket'
     game?: GameId
     focus?: ChallengeSection
     album?: AlbumId
@@ -193,7 +197,9 @@ export const Route = createFileRoute('/')({
       search.view === 'darts' ||
       search.view === 'orchestra' ||
       search.view === 'albums' ||
-      search.view === 'games'
+      search.view === 'games' ||
+      // the 🔮 prediction bracket (T-0170): the dashboard instead while no bracket window is on
+      search.view === 'bracket'
         ? search.view
         : // ?view=tidy (Tidy up's own page, taken out on 5 Dec 2026, T-0166) opens the playroom
           search.view === 'tidy'
@@ -343,6 +349,24 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     return wf?.bigNight ? [...CROWD_SIGNS.slice(0, 2), cheerSign(dartsState.darts.n || DEFAULT_NICK), ...CROWD_SIGNS.slice(2)] : null
   }, [dartsSeason, dartsState.today, dartsState.darts.n])
   const dartsTournament = tournamentRunning(dartsState.darts, dartsState.today)
+  // prediction brackets around real tournaments (T-0170, D-0136): on this device, and on the server once it keeps them
+  const [predict, setPredict] = usePredict()
+  usePredictSync(account?.id ?? null)
+  const dartsWindows = useMemo(() => decodeWindows(dartsState.darts.t), [dartsState.darts.t])
+  const bracketWindow = useMemo(() => bracketOn(predict, dartsWindows, dartsState.today), [predict, dartsWindows, dartsState.today])
+  const dartsNick = nickOf(dartsState.darts)
+  // a bracket whose window has passed is archived (its last 16 and the score line)
+  useEffect(() => {
+    const tidy = tidyPredict(predict, dartsWindows, dartsState.today, dartsNick)
+    if (tidy !== predict) setPredict(tidy)
+  }, [predict, dartsWindows, dartsState.today, dartsNick, setPredict])
+  // a cup for each bracket she won or shared; the same list while that doesn't change, so a pick doesn't redraw the room
+  const bracketCupsKey = JSON.stringify(bracketTrophies(predict, dartsNick))
+  const bracketCups = useMemo(() => JSON.parse(bracketCupsKey) as CabinetTrophy[], [bracketCupsKey])
+  // ?bracket=demo on the dev server only: a filled-in example bracket on this browser, until ?bracket=off
+  useEffect(() => {
+    if (import.meta.env.DEV) void import('#/lib/darts/predictDemo').then((m) => m.applyBracketDemo(window.location, window.localStorage, localDay()))
+  }, [])
   const dartsMore = useMemo(() => {
     if (!dartsGame) {
       setDartsShelfInfo(null)
@@ -351,7 +375,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     const record = { ...dartsRecord(dartsGame), tournamentWins: tournamentWins(dartsSeason?.tournaments ?? []), puzzlesSolved: solvedCount() }
     const board = dartboard(books, Number(dartsState.today.slice(0, 4)), dartsState.darts.b, sleepReadIds(books), dartsState.today)
     // a Perfect board cup for each board of the year she filled (Hanna, 29 November)
-    const trophies = [...perfectBoardTrophies(board), ...tournamentTrophies(dartsSeason?.tournaments ?? []), ...cabinetTrophies(dartsGame)]
+    // and a cup for each prediction bracket she won or shared (T-0170)
+    const trophies = [...perfectBoardTrophies(board), ...tournamentTrophies(dartsSeason?.tournaments ?? []), ...bracketCups, ...cabinetTrophies(dartsGame)]
     // set before the shelf sorts by darts, so the groups are there when it does
     setDartsShelfInfo(shelfInfo(dartsGame, dartsState.byDay, books, dartsState.darts.k))
     return {
@@ -360,7 +385,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       nook: nookTrophyNames(dartsGame),
       board,
     }
-  }, [dartsGame, dartsState.byDay, dartsState.darts, dartsState.today, books, dartsSeason])
+  }, [dartsGame, dartsState.byDay, dartsState.darts, dartsState.today, books, dartsSeason, bracketCups])
   // the lit scoreboard in the room every day after the kick-off (Hanna, 3 December); the oche mat on a darts night from 18:00 (T-0152 Design §4)
   const dartsNight = useMemo(
     () => {
@@ -845,7 +870,11 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
 
   // the shelf, the dashboard (#59) or the Challenges page
   const search = Route.useSearch()
-  const view: View = search.view ?? 'shelf'
+  // the 🔮 bracket tab only while a bracket window is on (T-0170); otherwise ?view=bracket is the dashboard
+  const view: View = search.view === 'bracket' && !bracketWindow ? 'dashboard' : (search.view ?? 'shelf')
+  // a red dot the morning after a match day, until the winners are in (Hanna, 6 Dec 2026)
+  const bracketDue = bracketWindow ? (bracketOf(predict, bracketWindow) ? winnersToEnter(bracketOf(predict, bracketWindow)!, dartsState.today).n + picksForTomorrow(bracketOf(predict, bracketWindow)!, dartsState.today) : 0) : 0
+  const bracketTab = bracketWindow ? { label: bracketLabel(bracketWindow.code), due: bracketDue } : null
   const onDashboard = view === 'dashboard'
   const offShelf = view !== 'shelf'
   const navigate = useNavigate({ from: '/' })
@@ -1159,7 +1188,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               the shelf says only what a filter shows, or that it is empty (D-0109) */}
           {headerLine && <p className="muted">{headerLine}</p>}
           {/* on a phone the brand's children sit in the header's grid: the tabs get a row of their own (#181) */}
-          <PageTabs view={view} onView={showView} onBookshop={openBookshop(showView)} />
+          <PageTabs view={view} onView={showView} onBookshop={openBookshop(showView)} bracket={bracketTab} />
         </div>
         <div className="toolbar">
           <SearchBox
@@ -1487,6 +1516,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             seasonal={room.seasonal}
             onOpenGarden={openGarden}
             onOpenDarts={openDarts}
+            onOpenBracket={() => showView('bracket')}
             onOpenOrchestra={() => showView('orchestra')}
             soundVolume={room.soundVolume}
             onOpenNight={() => showView('night')}
@@ -1568,6 +1598,13 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           <ClientOnly fallback={null}>
             <PageWhileLoading>
               <DartsPage books={books} accountId={account?.id ?? null} onShowBook={showBook} />
+            </PageWhileLoading>
+          </ClientOnly>
+        )}
+        {view === 'bracket' && bracketWindow && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <BracketPage window={bracketWindow} nick={dartsNick} today={dartsState.today} />
             </PageWhileLoading>
           </ClientOnly>
         )}
@@ -1702,6 +1739,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           view={view}
           onView={showView}
           onBookshop={openBookshop(showView)}
+          bracket={bracketTab}
         />
       )}
 
