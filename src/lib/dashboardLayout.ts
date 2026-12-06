@@ -56,6 +56,8 @@ export const BLOCKS = {
   podcasts: 'Podcasts',
   // her podcast treehouse: a piece per episode heard (Hanna, 5 December 2026)
   treehouse: 'Treehouse',
+  // her sleep reads in numbers, the short version of Stats' Night card (Hanna, 6 December 2026)
+  night: 'Night',
   // her village: the building plot, surprise buildings and the villagers' suggestion, right below the pile (Hanna, 5 December 2026)
   village: 'Village',
 } as const
@@ -128,7 +130,7 @@ export const DEFAULT_LAYOUT: DashboardLayout = {
     // the fact, On this day, Lent out (T-0124; calmer since T-0141, D-0109); on a Sunday
     // Your week straight after Reading today, so on a phone it comes under Waiting for you (T-0137)
     today: [
-      ['readingtoday', 'upnext', 'podcasts', 'treehouse', 'yourweek', 'challenge', 'onthisday'],
+      ['readingtoday', 'upnext', 'podcasts', 'treehouse', 'night', 'yourweek', 'challenge', 'onthisday'],
       ['waiting', 'monthgoal', 'pile', 'village', 'celebration', 'advent', 'fact', 'lent'],
     ],
     challenges: [[], []],
