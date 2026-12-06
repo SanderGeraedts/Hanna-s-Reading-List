@@ -126,3 +126,4 @@ As above (from the grill). UX review after the build.
   6087 passed, 23 skipped; budget 5071 of 5120 B.
 - Remaining: Hanna tries it in the local app and says it's right; UX review.
 - 2026-12-05 developer: Hanna said push (without trying it locally); merged with T-0165..T-0169 and pushed together.
+- 2026-12-06 developer: Hanna saw the friends' names on the wish cards light on cream (phone screenshot); fixed in #337 with a contrast test.
