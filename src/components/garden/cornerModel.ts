@@ -378,7 +378,8 @@ const HEAD = flat(new THREE.SphereGeometry(0.5, 6, 4))
 const EAR = flat(new THREE.ConeGeometry(0.5, 1, 4, 1, true))
 const TAIL = flat(new THREE.ConeGeometry(0.5, 1, 5, 1, true))
 const COLLAR = flat(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true))
-const PAW = openBox(['bottom', 'back'])
+// closed underneath: when she rolls on her back her paw pads show (Hanna, 9 December 2026)
+const PAW = openBox(['back'])
 
 /**
  * Her dog lying in the grass by the bench, in her own colours: a small low-poly stand-in for the
@@ -400,7 +401,11 @@ export function gardenDogGeometry(colours: readonly string[]): THREE.BufferGeome
   for (const side of [-1, 1]) {
     parts.push({ geometry: EAR, colour: ear, matrix: at(side * 0.07, 0.2, 0.17, 0.045, 0.11, 0.03, 0, 0, side * 2.8) })
     parts.push({ geometry: BIT, colour: nose, matrix: at(side * 0.035, 0.235, 0.26, 0.014) })
-    parts.push({ geometry: PAW, colour: feather, matrix: at(side * 0.07, 0.025, 0.22, 0.055, 0.05, 0.16) })
+    // her front legs run from under her chest, so they never float loose in front of her (Hanna,
+    // 9 December 2026); their open back end is hidden inside her body
+    parts.push({ geometry: PAW, colour: feather, matrix: at(side * 0.07, 0.03, 0.13, 0.055, 0.055, 0.22) })
+    // a tucked hind paw at each side of her back end
+    parts.push({ geometry: PAW, colour: feather, matrix: at(side * 0.085, 0.03, -0.17, 0.06, 0.055, 0.13) })
   }
   return mergeParts(parts)
 }
