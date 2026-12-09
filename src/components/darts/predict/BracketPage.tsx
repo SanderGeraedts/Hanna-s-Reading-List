@@ -42,6 +42,7 @@ import { BracketTree } from './BracketTree'
 import { Flag, FlagsContext, NameFlag, SeedsContext, SlotSeed } from './Flag'
 import { COUNTRIES } from '#/lib/darts/countries'
 import { TOP32 } from '#/lib/darts/top32'
+import { fillOfficialDraw, officialDrawFits } from '#/lib/darts/worldsDraw'
 
 /** "Thu 12 Dec" */
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -90,6 +91,10 @@ export function BracketPage({ window: w, nick, today }: { window: BracketWindow;
         {setup ? (
           <BracketSetup
             flagFor={(n) => flagOf(p, n)}
+            onFill={() => {
+              const r = fillOfficialDraw(p, b)
+              setP(withBracket(r.predict, r.bracket))
+            }}
             onFlag={(n, code) => setP(setFlag(p, n, code))}
             bracket={b}
             nick={nick}
@@ -122,7 +127,9 @@ function BracketSetup({
   onDone,
   flagFor,
   onFlag,
+  onFill,
 }: {
+  onFill: () => void
   flagFor: (name: string) => string | null
   onFlag: (name: string, code: string | null) => void
   bracket: Bracket
@@ -185,6 +192,15 @@ function BracketSetup({
       </section>
       <section className="dash-card darts-wide" aria-labelledby="bracket-draw-title">
         <h2 id="bracket-draw-title">The draw</h2>
+        {/* the official Worlds draw in one go (Hanna, 9 Dec 2026): names, countries and days, only where nothing is filled in yet */}
+        {officialDrawFits(b) && (
+          <p>
+            <button type="button" className="btn primary" onClick={onFill}>
+              📋 Fill in the official draw
+            </button>{' '}
+            <span className="small-text muted">All 128 players, their countries and the match days. What you filled in yourself stays.</span>
+          </p>
+        )}
         <p className="small-text muted">Type the {word}s in draw order: 1 meets 2, 3 meets 4, and so on.</p>
         <datalist id={listId}>
           {suggestions.map((s) => (
