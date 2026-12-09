@@ -51,6 +51,9 @@ export function FeedButton({ name, balance, onFeed }: { name: string; balance: n
   const shown = amount || FEED_SIZE
   const disabled = amount === 0
   const [hops, setHops] = useState<number[]>([])
+  // the cookie hops' timers stop when the button goes, so none fires after it is gone
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  useEffect(() => () => timers.current.forEach(clearTimeout), [])
   return (
     <span className="feed-wrap">
       <button
@@ -62,7 +65,7 @@ export function FeedButton({ name, balance, onFeed }: { name: string; balance: n
           if (disabled) return
           const id = Date.now() + Math.random()
           setHops((h) => [...h, id])
-          setTimeout(() => setHops((h) => h.filter((x) => x !== id)), 520)
+          timers.current.push(setTimeout(() => setHops((h) => h.filter((x) => x !== id)), 520))
           onFeed()
         }}
       >
