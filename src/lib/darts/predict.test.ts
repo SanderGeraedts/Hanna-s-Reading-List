@@ -307,10 +307,13 @@ describe('the cleaner', () => {
     })
     // nine knock-outs a year for two years, and four more started by hand
     const kept = Array.from({ length: 22 }, (_, i) => keptOne(`2025-${String((i % 12) + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`))
-    const raw = { at: Date.now(), tick: ['w', 'u', 'm', 'f', 'g', 's', 'e', 'a', 'c'], open: [big], kept }
+    // and a saved top 32 of 30-letter names (D-0137)
+    const top = { updated: '2027-01-01', players: Array.from({ length: 32 }, (_, i) => [long(1000 + i), 'eng'] as [string, string]) }
+    const raw = { at: Date.now(), tick: ['w', 'u', 'm', 'f', 'g', 's', 'e', 'a', 'c'], open: [big], kept, top }
     expect(predictBytes(raw)).toBeGreaterThan(PREDICT_BUDGET)
     const c = cleanPredict(raw)
     expect(predictBytes(c)).toBeLessThanOrEqual(PREDICT_BUDGET)
+    expect(c.top).toEqual(top)
     expect(c.open[0]).toEqual(big)
     expect(c.kept).toHaveLength(22)
     expect(c.kept[0].names).toBeUndefined()

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as StyleRouteImport } from './routes/style'
+import { Route as ApiBracketMcpRouteImport } from './routes/api/bracket-mcp'
 import { Route as ApiNightlyStorytelRouteImport } from './routes/api/nightly-storytel'
 import { Route as ApiReadingReminderRouteImport } from './routes/api/reading-reminder'
 import { Route as ApiRemoteCoverRouteImport } from './routes/api/remote-cover'
@@ -24,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const StyleRoute = StyleRouteImport.update({
   id: '/style',
   path: '/style',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBracketMcpRoute = ApiBracketMcpRouteImport.update({
+  id: '/api/bracket-mcp',
+  path: '/api/bracket-mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiNightlyStorytelRoute = ApiNightlyStorytelRouteImport.update({
@@ -50,6 +56,7 @@ const ApiCoverKindValueRoute = ApiCoverKindValueRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/style': typeof StyleRoute
+  '/api/bracket-mcp': typeof ApiBracketMcpRoute
   '/api/nightly-storytel': typeof ApiNightlyStorytelRoute
   '/api/reading-reminder': typeof ApiReadingReminderRoute
   '/api/remote-cover': typeof ApiRemoteCoverRoute
@@ -58,6 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/style': typeof StyleRoute
+  '/api/bracket-mcp': typeof ApiBracketMcpRoute
   '/api/nightly-storytel': typeof ApiNightlyStorytelRoute
   '/api/reading-reminder': typeof ApiReadingReminderRoute
   '/api/remote-cover': typeof ApiRemoteCoverRoute
@@ -67,6 +75,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/style': typeof StyleRoute
+  '/api/bracket-mcp': typeof ApiBracketMcpRoute
   '/api/nightly-storytel': typeof ApiNightlyStorytelRoute
   '/api/reading-reminder': typeof ApiReadingReminderRoute
   '/api/remote-cover': typeof ApiRemoteCoverRoute
@@ -77,6 +86,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/style'
+    | '/api/bracket-mcp'
     | '/api/nightly-storytel'
     | '/api/reading-reminder'
     | '/api/remote-cover'
@@ -85,6 +95,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/style'
+    | '/api/bracket-mcp'
     | '/api/nightly-storytel'
     | '/api/reading-reminder'
     | '/api/remote-cover'
@@ -93,6 +104,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/style'
+    | '/api/bracket-mcp'
     | '/api/nightly-storytel'
     | '/api/reading-reminder'
     | '/api/remote-cover'
@@ -102,6 +114,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   StyleRoute: typeof StyleRoute
+  ApiBracketMcpRoute: typeof ApiBracketMcpRoute
   ApiNightlyStorytelRoute: typeof ApiNightlyStorytelRoute
   ApiReadingReminderRoute: typeof ApiReadingReminderRoute
   ApiRemoteCoverRoute: typeof ApiRemoteCoverRoute
@@ -122,6 +135,13 @@ declare module '@tanstack/react-router' {
       path: '/style'
       fullPath: '/style'
       preLoaderRoute: typeof StyleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/bracket-mcp': {
+      id: '/api/bracket-mcp'
+      path: '/api/bracket-mcp'
+      fullPath: '/api/bracket-mcp'
+      preLoaderRoute: typeof ApiBracketMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/nightly-storytel': {
@@ -158,6 +178,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   StyleRoute: StyleRoute,
+  ApiBracketMcpRoute: ApiBracketMcpRoute,
   ApiNightlyStorytelRoute: ApiNightlyStorytelRoute,
   ApiReadingReminderRoute: ApiReadingReminderRoute,
   ApiRemoteCoverRoute: ApiRemoteCoverRoute,

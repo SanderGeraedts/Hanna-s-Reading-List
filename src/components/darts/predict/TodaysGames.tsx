@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { NONE, flagOf, seedOf, bracketOf, bracketOn, playersOf, roundLabels, roundOf, todaysGames } from '#/lib/darts/predict'
+import { NONE, activeTop, flagOf, seedOf, bracketOf, bracketOn, playersOf, roundLabels, roundOf, todaysGames } from '#/lib/darts/predict'
 import type { Bracket } from '#/lib/darts/predict'
 import { decodeWindows, tournamentOf } from '#/lib/darts/tournaments'
 import { nickOf } from '#/lib/darts/store'
@@ -11,13 +11,13 @@ import { FlagsContext, NameFlag, SeedsContext, SlotSeed } from './Flag'
 const initial = (n: string) => Array.from(n.trim())[0]?.toUpperCase() ?? '?'
 
 /** The running bracket and today's games in it, for the dashboard block (Hanna, 6 Dec 2026). */
-export function useTodaysGames(state: DartsState): { flagFor: (n?: string) => string | null; bracket: Bracket | null; games: number[]; people: string[]; title: string } {
+export function useTodaysGames(state: DartsState): { flagFor: (n?: string) => string | null; seedFor: (slot: number) => number | null; bracket: Bracket | null; games: number[]; people: string[]; title: string } {
   const [p] = usePredict()
   const windows = useMemo(() => decodeWindows(state.darts.t), [state.darts.t])
   const w = bracketOn(p, windows, state.today)
   const b = w ? (bracketOf(p, w) ?? null) : null
   const games = b?.go ? todaysGames(b, state.today) : []
-  return { flagFor: (n?: string) => flagOf(p, n), bracket: b, games, people: b ? [nickOf(state.darts), ...b.people] : [], title: w ? (tournamentOf(w.code)?.short ?? 'Darts') : '' }
+  return { flagFor: (n?: string) => flagOf(p, n), seedFor: (slot: number) => (b ? seedOf(b, slot, activeTop(p)) : null), bracket: b, games, people: b ? [nickOf(state.darts), ...b.people] : [], title: w ? (tournamentOf(w.code)?.short ?? 'Darts') : '' }
 }
 
 /** The list itself: "Littler v Cross", everyone's pick as coloured initials, the winner once it's in. */
@@ -61,13 +61,13 @@ export function TodaysGamesList({ bracket: b, games, people }: { bracket: Bracke
 
 /** The dashboard block: only on a day with games in the running bracket; a tap opens the bracket. */
 export function TodaysGamesCard({ state, onOpen }: { state: DartsState; onOpen?: () => void }) {
-  const { bracket, games, people, title, flagFor } = useTodaysGames(state)
+  const { bracket, games, people, title, flagFor, seedFor } = useTodaysGames(state)
   if (!bracket || games.length === 0) return null
   return (
     <section className="dash-card bracket-today-card" aria-labelledby="todays-games-title">
       <h2 id="todays-games-title">{`🔮 Today's games · ${title}`}</h2>
       <FlagsContext.Provider value={flagFor}>
-        <SeedsContext.Provider value={(slot) => seedOf(bracket, slot)}>
+        <SeedsContext.Provider value={seedFor}>
           <TodaysGamesList bracket={bracket} games={games} people={people} />
         </SeedsContext.Provider>
       </FlagsContext.Provider>
