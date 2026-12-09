@@ -403,8 +403,15 @@ const DETAIL: Record<DogQuality, Detail> = {
   high: { sub: 3, torsoSub: 2, coatSub: 2, legSub: 2, torso: 22, head: 28, leg: 12, tail: 14, ear: 12, small: 11, nSmall: 7, part: 14, nPart: 8, face: 24, nFace: 11, stride: 7 },
 }
 
-/** The collar: where her head meets her body, the band runs round her neck at an angle. */
-const COLLAR = { c: v3(0, 0.272, 0.118), n: v3(0, 0.86, 0.5).normalize(), front: 0.098, side: 0.108 }
+/**
+ * The collar: where her head meets her body, the band runs round her neck at an angle. Her neck
+ * there is deeper behind than in front and narrow at the sides, so the band's middle sits a little
+ * back (`back`, against the band's "front" direction) and it hugs her all round instead of
+ * floating in front of her chest and out at her sides (Hanna, 9 December 2026).
+ */
+const COLLAR = { c: v3(0, 0.272, 0.118), n: v3(0, 0.86, 0.5).normalize(), back: 0.018, front: 0.092, side: 0.072 }
+/** The collar band's middle: `COLLAR.c` moved back by `COLLAR.back`. */
+const collarCentre = () => COLLAR.c.clone().addScaledVector(v3(0, -COLLAR.n.z, COLLAR.n.y), -COLLAR.back)
 
 interface Built { b: Builder; eye: [V3, V3]; eyeR: number; charm: V3 }
 
@@ -526,14 +533,16 @@ function buildShape(d: Detail): Built {
   }
   b.gloss = 0
   // ---- the collar ----
-  const { c, n } = COLLAR
+  const { n } = COLLAR
+  const c = collarCentre()
   const front = v3(0, -n.z, n.y)
   const band: Ring[] = []
   for (const [o, k] of [[-0.009, 1], [0, 1.04], [0.009, 1]] as const) {
     band.push({ c: c.clone().addScaledVector(n, o), a: front.clone().multiplyScalar(COLLAR.front * k), b: v3(COLLAR.side * k, 0, 0), w: wt('neck', 0.7, 'chest', 0.3), top: ROLE.collar, bot: ROLE.collar, mud: 0, mudBot: 0 })
   }
   b.loft(band, d.torso, 1)
-  const charm = c.clone().addScaledVector(front, COLLAR.front * 1.06)
+  // the charm (and a bandana or bow tie in its place) hangs just in front of the band, on her fluffy chest
+  const charm = c.clone().addScaledVector(front, COLLAR.front * 1.06 + 0.014)
   return { b, eye: [eyes[0], eyes[1]], eyeR: r, charm }
 }
 
@@ -548,7 +557,8 @@ function buildCoat(d: Detail): { b: Builder; ring: number[]; rings: number; body
   // her chest to a turned-up collar just under her own collar, so it reads as a coat, not a band
   const us = [-0.8, -0.55, -0.25, 0.05, 0.35, 0.62]
   const src = us.map((u, i) => bodyRing(u, 1.16 + (i === 0 ? 0.03 : 0)))
-  const { c, n } = COLLAR
+  const { n } = COLLAR
+  const c = collarCentre()
   const front = v3(0, -n.z, n.y)
   const neck = wt('neck', 0.6, 'chest', 0.4)
   const neckRing = (o: number, k: number, w: W): Ring => ({
