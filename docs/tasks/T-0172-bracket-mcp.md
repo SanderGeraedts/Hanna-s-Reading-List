@@ -72,3 +72,5 @@ Nothing visible in the app beyond what Claude enters (its picks show as one more
 
 - 2026-12-06 developer: built the MCP route, the tools (list_brackets, get_round, set_picks, set_draw, set_match_days, set_results, get_top32, set_top32), the `keepsHerData` guarantee, the account-server hook and the saved top 32 (D-0137); `pnpm exec vitest run --exclude ".claude/**"`: "Test Files  507 passed | 2 skipped (509)", "Tests  6218 passed | 22 skipped (6240)"; `pnpm run build`: "✓ built"; `pnpm exec tsc --noEmit`: no errors. Committed locally on `bracket-mcp`, not pushed.
 - Remaining: Sander's steps under *Needs Sander*, then Hanna adds the server to Claude and confirms Claude's picks show on her bracket page.
+- 2026-12-09 developer: merged as #346 (Sander set the token and secret on Netlify and the NAS); its title carried `[skip netlify]`, so this docs-only PR deploys it.
+  Remaining: check `/api/bracket-mcp` answers 401 without the token, then Hanna adds the server to Claude.
