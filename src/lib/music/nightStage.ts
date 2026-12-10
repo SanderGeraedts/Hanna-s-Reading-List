@@ -120,6 +120,20 @@ export function nightStageLine(stage: NightStage): string {
   return `${n} night ${n === 1 ? 'instrument' : 'instruments'} from ${stage.nights} sleep-read nights in ${stage.year}. ${next}`
 }
 
+/**
+ * The countdown under the Night page's Lullabies (Hanna, 10 December 2026): how many more
+ * sleep-read nights bring the next night instrument, and with it one more lullaby while there
+ * are lullabies left to learn.
+ */
+export function nightLullabyLine(stage: NightStage, moreLullabies: boolean): string {
+  const n = stage.instruments.length
+  const nights = `${stage.toNext} more ${stage.toNext === 1 ? 'night' : 'nights'} with a sleep read ${stage.toNext === 1 ? 'brings' : 'bring'}`
+  const lullaby = moreLullabies ? ', and one more lullaby' : ''
+  if (!n) return `${nights} your first night instrument${lullaby}.`
+  const have = `${n} night ${n === 1 ? 'instrument' : 'instruments'} from ${stage.nights} sleep-read nights in ${stage.year}.`
+  return `${have} ${nights} the next one${lullaby}.${moreLullabies ? '' : ' The night stage knows every lullaby.'}`
+}
+
 /** After 22:00 (and until morning) the night instruments glow and sway. */
 export const isLate = (hour: number) => hour >= 22 || hour < 6
 

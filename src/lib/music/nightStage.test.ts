@@ -18,7 +18,21 @@ const {
   nightOrder,
   nightStage,
   nightStageLine,
+  nightLullabyLine,
 } = await import('./nightStage')
+
+describe('the Night page countdown under Lullabies (Hanna, 10 Dec 2026)', () => {
+  const stage = (nights: number, instruments: number) =>
+    ({ year: 2026, nights, instruments: Array.from({ length: instruments }, () => NIGHT_INSTRUMENTS[0]), toNext: 30 - (nights % 30) }) as never
+  it('counts down to the first instrument and lullaby', () => {
+    expect(nightLullabyLine(stage(0, 0), true)).toBe('30 more nights with a sleep read bring your first night instrument, and one more lullaby.')
+    expect(nightLullabyLine(stage(29, 0), true)).toBe('1 more night with a sleep read brings your first night instrument, and one more lullaby.')
+  })
+  it('counts down to the next one, and says when every lullaby is known', () => {
+    expect(nightLullabyLine(stage(65, 2), true)).toBe('2 night instruments from 65 sleep-read nights in 2026. 25 more nights with a sleep read bring the next one, and one more lullaby.')
+    expect(nightLullabyLine(stage(250, 8), false)).toBe('8 night instruments from 250 sleep-read nights in 2026. 20 more nights with a sleep read bring the next one. The night stage knows every lullaby.')
+  })
+})
 const { addDays } = await import('../creatures/days')
 const { orchestraYears } = await import('./orchestra')
 const { comboDays } = await import('../garden/music')

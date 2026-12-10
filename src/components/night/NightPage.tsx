@@ -5,7 +5,7 @@ import { localDay } from '#/lib/library'
 import { addDays } from '#/lib/creatures/days'
 import { SHEEP_HOW, SHEEP_NAME, fullDay, newestSheep, sheepName, yearFlock } from '#/lib/garden/sheep'
 import type { Sheep, SheepKind } from '#/lib/garden/sheep'
-import { LULLABY_BEAT, lullaby, lullabyLength, nightStage } from '#/lib/music/nightStage'
+import { LULLABY_BEAT, lullaby, lullabyLength, nightLullabyLine, nightStage } from '#/lib/music/nightStage'
 import { nightLullabies } from '#/lib/music/lullabies'
 import type { Lullaby } from '#/lib/music/lullabies'
 import type { NightStage as Stage } from '#/lib/music/nightStage'
@@ -353,7 +353,7 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
         <section className="dash-card night-lullabies" aria-labelledby="night-lullabies-title">
           <h2 id="night-lullabies-title">Lullabies</h2>
           <p className="small-text">
-            {lullabies.length < 9 ? 'Every new night instrument brings one more lullaby.' : 'The night stage knows every lullaby.'}
+            {nightLullabyLine(stage, lullabies.length < 9)}
           </p>
           <ul className="repertoire-list">
             {[...lullabies].reverse().map((l) => {
