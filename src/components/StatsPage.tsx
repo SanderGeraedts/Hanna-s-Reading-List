@@ -5,6 +5,7 @@ import { localDay } from '#/lib/library'
 import { breakdown } from '#/lib/insights'
 import type { BreakdownKind } from '#/lib/insights'
 import { readingYears } from '#/lib/stats'
+import { blindDateCount } from '#/lib/blindDate'
 import { compareChoices, compareLine, statsPeriod, yearNumbers } from '#/lib/yearCompare'
 import type { StatsYear } from '#/lib/yearCompare'
 import { CompareNote } from './CompareNote'
@@ -91,6 +92,14 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, focusMap =
       label: numbers.readingDays === 1 ? 'reading day' : 'reading days',
       now: numbers.readingDays,
       then: other?.readingDays,
+    },
+    // finished blind dates (T-0179): shown once there is one
+    {
+      key: 'blind',
+      value: `💝 ${blindDateCount(books, year).toLocaleString('en-GB')}`,
+      label: blindDateCount(books, year) === 1 ? 'blind date' : 'blind dates',
+      now: blindDateCount(books, year),
+      then: against === undefined ? undefined : blindDateCount(books, against),
     },
   ].filter((r) => r.now > 0 || (r.then ?? 0) > 0 || r.key === 'books')
 

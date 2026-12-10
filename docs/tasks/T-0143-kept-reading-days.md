@@ -2,13 +2,13 @@
 id: T-0143
 title: "Keep her reading days when a book is removed"
 description: "A day she read only in a book she later removes keeps counting everywhere (streak, calendar, garden path, Your week, reminder, badges, stats), kept as a small yearly bitmap in the extras entry (D-0110), without touching the server."
-status: Doing
+status: Done
 size: small
 depends_on: [T-0139]
 decisions: [D-0110, D-0107, D-0002, D-0003, D-0077, G-0019, G-0031]
 raised_on: 2026-11-29
-done_on: ""
-result: ["local branch T-0143-kept-reading-days (not pushed, on Hanna's say-so)"]
+done_on: 2026-12-01
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302"]
 ---
 
 # Goal
@@ -111,3 +111,4 @@ Verdict: **passed** locally (nothing pushed, on Hanna's say-so). The task stays 
 - 2026-11-29 tester: sent back: a kept day written while offline, or when the save to the server fails, is lost at the next reload, because the server's list wins on load (against D-0110 §3), so the streak breaks after all. Also fix (c) the mark in the dashboard's month calendar and (d) the "treats" wording. For the architect: the server reminder misses kept days every evening the streak lasts, not only on the evening of the removal.
 - 2026-11-29 developer (send-back): on load, when the server's list wins, `useOwnChallenges` now ORs this browser's kept days (its saved copy and the device copy) into the server's (`keptToSaveBack` in `keptDays.ts`) and saves the list back only when that added a bit, so a day kept offline or during a failed save survives the reload (D-0110 §3). Test `src/components/OwnChallenges.kept.test.tsx`: a fake server fails the first save, the hook is mounted again, the day is still there and saved back once; a third mount saves nothing. It fails without the fix ("1 failed | 1 passed") and passes with it. (c) the dashboard's week calendar shows the same quiet ✓ on a kept day (and "you read" to a screen reader). (d) `challengesFullLine` says "your saved extras use one place" when no treat is set, with a test. The 20:00 reminder: `src/server/reminders.ts` gets each person's books from the account server's nightly route (`deploy/nas/pb_hooks/reminders.pb.js`), which sends no challenges, so reading kept days there needs a change in `deploy/nas/` (Sander's). Not done; for a follow-up task. Check: `pnpm test` → "Test Files 236 passed | 2 skipped (238); Tests 2948 passed | 22 skipped (2970)"; typecheck clean; `pnpm run build` → "✓ built"; `git diff T-0139-treats --stat` on shelf.ts, shelfMerge.ts, deploy/nas/, library.ts, reminders.ts → empty; `harness check` → "✓ tasks: 100 tasks, index in step; ✓ decisions: 95 records, index complete, 4 overrules valid; ✓ engineers: 2 listed; ✓ generated files: current". Remaining: Hanna's local check (Done when 3) on demo data; the reminder follow-up.
 - 2026-11-29 tester: passed (re-check after the send-back: after a failed save and a reload the day is still there and is saved back once; tests, build and harness check green; protected files untouched). Remaining: Hanna's local check on demo data (Done when 3); the follow-up task for the server reminder (needs deploy/nas/, Sander's); pushing and the pull request, on Hanna's say-so.
+- 2026-12-09 lead: went live in the combined squash #302 on 1 Dec 2026; in daily use on the live site since; closed in the to-do tidy-up Hanna asked for on 9 Dec 2026. Done.

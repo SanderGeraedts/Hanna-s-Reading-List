@@ -2,13 +2,13 @@
 id: T-0164
 title: "Add the Kitchen: a calm bake for every finished book, in her recipe book"
 description: "A baking game on the Games page: each finished book unlocks a bake named after it in its cover colours; five calm steps; each bake goes into her recipe book."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0162]
 decisions: [D-0002, D-0107, D-0129]
 raised_on: 2026-12-05
-done_on: ""
-result: []
+done_on: 2026-12-05
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/332"]
 ---
 
 # Goal
@@ -53,3 +53,4 @@ Built from Hanna's grilled choices. UX review after the build is still to do.
 - 2026-12-05: Hanna tried it in the local app and said push; it goes live in one squashed PR with the village, Tidy up and the Games page.
 - Remaining: the UX designer's review after the build; Hanna checks it on the live site.
 - 2026-12-05 developer: taken out again at Hanna's request, with her saved data (T-0166).
+- 2026-12-09 lead: went live in #332; the game was removed again with her saved bakes in T-0166 (her choice), so Hazel's window and the UX review are no longer needed. Done.

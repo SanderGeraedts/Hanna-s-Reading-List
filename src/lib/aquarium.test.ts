@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest'
+import type { Book } from './library'
+import { SLEEPY_SIZE, aquariumTanks, fishColours, fishKind, fishOf, fishSize, tankHeight, tankLine } from './aquarium'
+
+const book = (id: string, extra: Partial<Book> = {}): Book => ({
+  id,
+  title: `Book ${id}`,
+  authors: ['A'],
+  color: '#cc4466',
+  status: 'want',
+  addedAt: new Date(2024, 4, 10).getTime(),
+  ...extra,
+})
+const read = (id: string, days: string[], extra: Partial<Book> = {}) => book(id, { status: 'read', finished: days, ...extra })
+
+describe('the kind of fish for a genre (T-0177)', () => {
+  it('gives each of her genres its own fish', () => {
+    expect(fishKind(['Fantasy'])).toBe('seahorse')
+    expect(fishKind(['Romance'])).toBe('angelfish')
+    expect(fishKind(['Thriller'])).toBe('pufferfish')
+    expect(fishKind(['Crime'])).toBe('pufferfish')
+    expect(fishKind(['Cozy'])).toBe('clownfish')
+    expect(fishKind(['Cosy mystery'])).toBe('clownfish')
+    expect(fishKind(['Mystery'])).toBe('clownfish')
+    expect(fishKind(['Classics'])).toBe('goldfish')
+    expect(fishKind(['Literary fiction'])).toBe('goldfish')
+    expect(fishKind(['Science fiction'])).toBe('jellyfish')
+    expect(fishKind(['Non-fiction'])).toBe('turtle')
+  })
+  it('reads a cosy murder mystery as a clownfish, not a thriller', () => {
+    expect(fishKind(['Cozy murder mystery'])).toBe('clownfish')
+  })
+  it('takes the first genre that has a fish, and a minnow when none has', () => {
+    expect(fishKind(['Young adult', 'Romance', 'Fantasy'])).toBe('angelfish')
+    expect(fishKind(['Young adult'])).toBe('minnow')
+    expect(fishKind([])).toBe('minnow')
+    expect(fishKind(undefined)).toBe('minnow')
+  })
+})
+
+describe('a fish’s size and colours (T-0177)', () => {
+  it('grows with the pages, from small to big, and is usual without pages', () => {
+    expect(fishSize(300)).toBe(1)
+    expect(fishSize(80)).toBe(0.71)
+    expect(fishSize(40)).toBe(0.7)
+    expect(fishSize(600)).toBe(1.4)
+    expect(fishSize(1200)).toBe(1.4)
+    expect(fishSize(150)).toBeLessThan(fishSize(450))
+    expect(fishSize(undefined)).toBe(1)
+    expect(fishSize(0)).toBe(1)
+  })
+  it('softens the cover colour to pastel, with fins from the second colour', () => {
+    const { body, fin } = fishColours({ color: '#000000', accent: '#ff0000' })
+    expect(body).toBe('#808080')
+    expect(fin).toBe('#ff6666')
+    // without a second colour the fins are a deeper shade of the body
+    const plain = fishColours({ color: '#000000' })
+    expect(plain.fin).toBe('#333333')
+  })
+  it('is a little sleepy fish near the bottom for a sleep read', () => {
+    const awake = fishOf(book('a', { pages: 300 }), false)
+    const sleepy = fishOf(book('a', { pages: 300 }), true)
+    expect(sleepy.size).toBe(SLEEPY_SIZE)
+    expect(sleepy.sleepy).toBe(true)
+    expect(sleepy.y).toBeGreaterThanOrEqual(74)
+    expect(awake.y).toBeLessThanOrEqual(66)
+  })
+  it('swims in the same place every visit, inside the tank', () => {
+    const a = fishOf(book('same'), false)
+    expect(fishOf(book('same'), false)).toEqual(a)
+    for (let i = 0; i < 200; i++) {
+      const f = fishOf(book(`b${i}`), i % 3 === 0)
+      expect(f.x).toBeGreaterThanOrEqual(8)
+      expect(f.x).toBeLessThanOrEqual(92)
+      expect(f.y).toBeGreaterThanOrEqual(12)
+      expect(f.y).toBeLessThanOrEqual(82)
+    }
+  })
+})
+
+describe('her tanks, one per reading year (T-0177)', () => {
+  it('has a tank per year she finished books, newest first, fish in the order she finished them', () => {
+    const tanks = aquariumTanks([
+      read('a', ['2025-03-01']),
+      read('b', ['2026-02-10']),
+      read('c', ['2026-01-05']),
+      book('pile'),
+      book('wish', { status: 'read', wish: true, finished: ['2026-01-01'] }),
+    ])
+    expect(tanks.map((t) => t.year)).toEqual([2026, 2025])
+    expect(tanks[0].fish.map((f) => f.bookId)).toEqual(['c', 'b'])
+    expect(tanks[1].fish.map((f) => f.bookId)).toEqual(['a'])
+  })
+  it('counts a finish without a day in the year the book was added', () => {
+    const tanks = aquariumTanks([read('old', []), read('new', ['2026-05-01'])])
+    expect(tanks.map((t) => t.year)).toEqual([2026, 2024])
+    expect(tanks[1].fish[0].bookId).toBe('old')
+    expect(tanks[1].months).toEqual([5])
+  })
+  it('puts a re-read in each year’s tank, but only once in a tank', () => {
+    const tanks = aquariumTanks([read('again', ['2025-01-02', '2026-03-04', '2026-09-09'], { readCount: 3 })])
+    expect(tanks.map((t) => [t.year, t.fish.length])).toEqual([
+      [2026, 1],
+      [2025, 1],
+    ])
+    expect(tanks[0].fish[0].day).toBe('2026-09-09')
+  })
+  it('grows a plant for every month she read that year', () => {
+    const [t] = aquariumTanks([read('a', ['2026-01-05']), read('b', ['2026-01-20']), read('c', ['2026-07-01']), read('d', ['2026-12-31'])])
+    expect(t.months).toEqual([1, 7, 12])
+  })
+  it('puts a treasure chest in a year whose book goal she reached, and none without a goal or short of it', () => {
+    const books = [read('a', ['2026-01-05']), read('b', ['2026-02-05']), read('c', ['2025-02-05'])]
+    const tanks = aquariumTanks(books, { 2026: 2, 2025: 3 })
+    expect(tanks.find((t) => t.year === 2026)!.chest).toBe(true)
+    expect(tanks.find((t) => t.year === 2025)!.chest).toBe(false)
+    expect(aquariumTanks(books).every((t) => !t.chest)).toBe(true)
+  })
+  it('counts a sleep read as half a book for the chest, as the goal ring does', () => {
+    const books = [read('a', ['2026-01-05']), read('s', ['2026-02-05'], { sleepRead: true })]
+    expect(aquariumTanks(books, { 2026: 2 })[0].chest).toBe(false)
+    expect(aquariumTanks(books, { 2026: 1 })[0].chest).toBe(true)
+  })
+  it('builds a castle for the series she finished most books of that year (at least two)', () => {
+    const s = (id: string, n: number, day: string, series: string) => read(id, [day], { series, seriesIndex: n })
+    const books = [
+      s('m1', 1, '2026-01-01', 'Moonlight'),
+      s('m2', 2, '2026-02-01', 'Moonlight'),
+      s('m3', 3, '2026-03-01', 'Moonlight'),
+      s('d1', 1, '2026-04-01', 'Dragons'),
+      s('d2', 2, '2026-05-01', 'Dragons'),
+      s('x1', 1, '2025-04-01', 'Lonely'),
+      s('x2', 2, '2024-04-01', 'Lonely'),
+    ]
+    const tanks = aquariumTanks(books)
+    expect(tanks.find((t) => t.year === 2026)!.castle).toBe('Moonlight')
+    // one book of a series in a year is no favourite
+    expect(tanks.find((t) => t.year === 2025)!.castle).toBeUndefined()
+  })
+  it('makes a sleep read a sleepy fish', () => {
+    const [t] = aquariumTanks([read('s', ['2026-02-05'], { sleepRead: true }), read('a', ['2026-02-06'])])
+    expect(t.fish.map((f) => [f.bookId, f.sleepy])).toEqual([
+      ['s', true],
+      ['a', false],
+    ])
+  })
+  it('has no tanks when she has finished nothing', () => {
+    expect(aquariumTanks([book('a'), book('b', { status: 'reading' })])).toEqual([])
+  })
+  it('says what each tank holds and earned', () => {
+    expect(tankLine({ year: 2026, fish: [fishOf(book('a'), false)], months: [3], chest: false })).toBe('1 fish · 1 plant for the months you read')
+    expect(tankLine({ year: 2026, fish: [], months: [1, 2], chest: true, goal: 30, castle: 'Moonlight' })).toBe(
+      '0 fish · 2 plants for the months you read · a treasure chest for reaching your goal of 30 books · a castle for Moonlight',
+    )
+  })
+  it('draws a busier tank taller, up to a limit', () => {
+    expect(tankHeight(1, false)).toBeLessThan(tankHeight(20, false))
+    expect(tankHeight(500, false)).toBe(640)
+    expect(tankHeight(500, true)).toBe(520)
+  })
+})

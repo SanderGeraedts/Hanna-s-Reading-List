@@ -2,13 +2,13 @@
 id: T-0149
 title: "Let the 20:00 reminder count kept reading days"
 description: "The nightly reminder route also sends each person's kept days (D-0115) and the app's server counts them in the reminder's read-today check and streak, so the evening reminder agrees with the streak the app shows; held for Sander."
-status: Doing
+status: Done
 size: small
 depends_on: [T-0143]
 decisions: [D-0115, D-0110, D-0107, D-0101, D-0005, D-0077, D-0003, G-0019, G-0026, G-0031]
 raised_on: 2026-11-29
-done_on: ""
-result: []
+done_on: 2026-12-02
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302", "https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/303"]
 ---
 
 # Goal
@@ -114,3 +114,4 @@ Verdict: **passed** locally (nothing pushed, on Hanna's say-so). The task stays 
 - 2026-11-29 developer: built locally on T-0149-reminder-kept-days (not pushed, no PR yet: Hanna says when). `reminders.pb.js` adds `kept` per item (the extras entry's `keptDays`, else `null`; unreadable challenges give `null`; secret check unchanged); `src/server/reminders.ts` cleans it (`keptOf` = `keptDaySet(cleanKeptDays(kept))`) and passes it to `readOn` and `reminderMessage`, which passes it to `streakBefore`. New tests: `src/lib/reminder.test.ts` (kept 26 Nov gives "🔥 6 days in a row", without it not) and `src/server/reminders.test.ts` (kept today: sent 0, readToday 1; kept null / missing / rubbish / array / string as today); 3 of them fail without the change. Check: `pnpm test` 236 files passed, 2958 tests passed (22 skipped); `pnpm run build` passed; `tsc --noEmit` clean; `git diff --name-only T-0143-kept-reading-days` lists only the hook, reminder(s).ts, their tests and docs (D-0115, the decision and task indexes, this task); `harness check` passed.
 - Remaining: Hanna says to push; then the draft needs-sander PR (Closes #301); for **Sander**: review and merge, Backend image workflow and Watchtower restart PocketBase, the next 20:00 run shows no errors.
 - 2026-11-29 tester: passed (tests run twice, pnpm test, build, harness check green; the diff touches only the hook, reminder(s).ts, their tests and docs; hook read line by line: secret check unchanged, only keptDays sent, null on any read problem, the route never fails). Remaining: Hanna says to push; then the draft needs-sander pull request (Closes #301); for Sander: review and merge, the Backend image workflow and Watchtower restart PocketBase, the next 20:00 run shows no errors.
+- 2026-12-09 lead: the app side went live in #302; Sander merged the server half (#303) on 2 Dec 2026. Done.

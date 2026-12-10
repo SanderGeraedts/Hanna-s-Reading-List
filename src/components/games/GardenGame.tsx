@@ -45,6 +45,8 @@ interface Drag {
   moved: boolean
 }
 
+/** "acorn" -> "Acorn", for a line that starts with the name (UX review, T-0176) */
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const a = (code: Code) => (/^[aeiou]/.test(nameOf(code)) ? `an ${nameOf(code)}` : `a ${nameOf(code)}`)
 const plural = (code: Code) => {
   const n = nameOf(code)
@@ -134,7 +136,7 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
     const code = cells[i]
     if (!code) return
     setSelected({ kind: 'cell', i })
-    setSaid(isTop(code) ? `${nameOf(code)} picked up: tap a spot in the garden, or a cell.` : `${nameOf(code)} picked up: now tap its twin, or a free cell.`)
+    setSaid(isTop(code) ? `${cap(nameOf(code))} picked up: tap a spot in the garden, or a cell.` : `${cap(nameOf(code))} picked up: now tap its twin, or a free cell.`)
   }
 
   const onCellKey = (i: number, e: KeyboardEvent<HTMLButtonElement>) => {
@@ -231,6 +233,7 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
           </button>
         )}
         {waiting > 0 && !canOpen(garden, earned) && <p className="muted small-text">Make room for {PACKET_SIZE} things first: grow some together, or place the biggest in the garden. The packets wait.</p>}
+        {cells.every((code) => !code) && <p className="small-text wg-hint">New here? Open a packet, then drag two the same together to grow them into something new.</p>}
       </div>
 
       <div className="wg-play">

@@ -2,13 +2,13 @@
 id: T-0145
 title: "Bring Hanna's pastels into the app as accents"
 description: "Six shared pastel colour tokens (lilac first, then pink, mint, baby blue, peach, butter yellow) used for selection, progress and highlights, readable in light and night mode."
-status: Doing
+status: Done
 size: small
 depends_on: []
 decisions: [D-0112, D-0022, D-0027, D-0085, D-0087]
 raised_on: 2026-11-29
-done_on: ""
-result: []
+done_on: 2026-12-01
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302"]
 ---
 
 # Goal
@@ -155,3 +155,4 @@ request yet, so there is no CI run to read). No dev server and no account server
 - 2026-11-29 ux-designer: reviewed: matches. Lilac tab and chips, pastel bars and rings, peach Waiting for you, gold kept on buttons; readable by day and at night. To the tester; Hanna's look remains.
 - 2026-11-29 tester: passed (contrast tests for all 13 tokens in every look, pnpm test, build and harness check green; no spine, wood or wallpaper code changed).
 - Remaining: a draft PR when Hanna says to push; Hanna looks on pnpm run dev that the lilac tab and chips, pastel bars and rings, peach Waiting for you and butter treats look right and every text is as easy to read, by day and at night.
+- 2026-12-09 lead: went live in the combined squash #302 on 1 Dec 2026; in daily use on the live site since; closed in the to-do tidy-up Hanna asked for on 9 Dec 2026. Done.

@@ -2,13 +2,13 @@
 id: T-0170
 title: "Darts predictions: a bracket tab around big real tournaments, picks for her and up to three others"
 description: "A 🔮 bracket tab from 7 days before to 3 days after a ticked tournament: the real draw, picks round by round for her and up to 3 people, real results, points + right picks, last-16 archive for 2 years, a trophy when she wins."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0107, D-0117, D-0118, D-0136, G-0019]
 raised_on: 2026-12-06
-done_on: ""
-result: []
+done_on: 2026-12-09
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/342", "https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/347"]
 ---
 
 # Goal
@@ -162,3 +162,4 @@ card styles (`dash-card`, darts cards) and checks colour contrast with the exist
   the device they are filled in on.
 - 2026-12-06 developer: merged as #342 (squash 94ed20e); the `games` field (#341) was merged by
   Sander the same evening, so the brackets now also save on the server. This docs-only PR deploys #342.
+- 2026-12-09 lead: Sander merged the games field (#341); the brackets went live in #342 and the official draw in #347. Hanna confirmed on 9 Dec that her bracket page works, with Claude's column. Done.

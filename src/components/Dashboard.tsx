@@ -22,6 +22,8 @@ import { finishCards, laterPatch, notLater, readLater, writeLater } from '#/lib/
 import { answerSleepAsk, seriesQuestions, sleepAsks, sleepReadIds } from '#/lib/sleepSeries'
 import { WaitingCard } from './WaitingCard'
 import { useSomedayWaiting } from './Someday'
+import { FreshStartCard } from './FreshStartCard'
+import { freshStartYear } from '#/lib/freshStart'
 import { NightDashCard, useSleepLoopWaiting } from './SleepNight'
 import { useStarWaiting } from './StarSky'
 import { useCalendarWaiting } from './CalendarWaiting'
@@ -216,6 +218,8 @@ interface DashboardProps extends Props {
   onOpenNight?: () => void
   /** opens 🎲 Games ("Something is waiting in Games", Hanna 5 Dec 2026) */
   onOpenGames?: () => void
+  /** "Visit the village →" on the Village strip and the Treehouse block's line: the 🏡 Village page (T-0173) */
+  onOpenVillage?: () => void
   /** "Open ›" on My year: the Stats page (T-0080) */
   onOpenStats?: () => void
   /** the 📍 line: Stats, at the map (T-0128) */
@@ -295,6 +299,7 @@ export function Dashboard({
   soundVolume = DEFAULT_VOLUME,
   onOpenNight,
   onOpenGames,
+  onOpenVillage,
   onOpenStats,
   onOpenMap,
   factMark = 0,
@@ -674,6 +679,12 @@ export function Dashboard({
     gamesRoom.kept ? gamesRoom.change((r) => ({ ...r, bind: gotIt(r.bind, k, Date.now()) })) : updateExtras((now) => ({ ...now, bind: gotIt(now.bind, k, Date.now()) })),
   )
   // Packing's attic is full (Hanna, 5 Dec 2026): a line until she taps Got it
+  // the New Year goal card (T-0174): from 1 January, once her saved goals have been read
+  const freshYear = extrasHeard ? freshStartYear(treatExtras.goals, today) : null
+  const freshStart =
+    freshYear !== null ? (
+      <FreshStartCard books={books} goals={treatExtras.goals} year={freshYear} accountId={accountId} today={today} onGoals={(f) => updateExtras((now) => ({ ...now, goals: f(now.goals) }))} />
+    ) : null
   const atticLine = atticFullLines(treatExtras.pack, treatExtras.attic === 1, () => updateExtras((now) => ({ ...now, attic: 1 })))
   // Book post's complete collections, each until she taps Got it (Hanna, T-0168)
   const postDone = bookPostDoneLines(gamePost, (id) =>
@@ -704,6 +715,7 @@ export function Dashboard({
     !repair &&
     !holiday &&
     !somedayWaiting &&
+    !freshStart &&
     !tidyLine &&
     !bindLines &&
     !atticLine &&
@@ -729,7 +741,7 @@ export function Dashboard({
     monthgoal: <MonthGoalCard books={books} goals={treatExtras.goals} onOpen={open('goal')} />,
     upnext: <UpNextCard books={books} onShowBook={onShowBook} onUpdate={onUpdate} />,
     podcasts: <PodcastsCard podcasts={treatExtras.podcasts} onChange={(f, earn) => updateExtras((now) => withPodcasts(now, f, earn))} />,
-    treehouse: <TreehouseCard treehouse={treatExtras.treehouse} hasPodcasts={!!treatExtras.podcasts?.length} />,
+    treehouse: <TreehouseCard treehouse={treatExtras.treehouse} hasPodcasts={!!treatExtras.podcasts?.length} onOpenVillage={onOpenVillage} />,
     night: <NightDashCard books={books} onOpenStats={onOpenStats} />,
     todaysgames: <TodaysGamesCard state={darts} onOpen={onOpenBracket} />,
     waiting: (
@@ -768,8 +780,9 @@ export function Dashboard({
         repair={repair}
         holiday={holiday}
         someday={
-          somedayWaiting || tidyLine || bindLines || atticLine || postDone ? (
+          freshStart || somedayWaiting || tidyLine || bindLines || atticLine || postDone ? (
             <>
+              {freshStart}
               {somedayWaiting}
               {tidyLine}
               {bindLines}
@@ -882,7 +895,7 @@ export function Dashboard({
     village: (
       <VillageCard
         books={books}
-        pets={creatures.c.pets}
+        onOpenVillage={onOpenVillage}
         onShowBook={onShowBook}
         onAddUpNext={onAddUpNext}
         record={treatExtras.village}

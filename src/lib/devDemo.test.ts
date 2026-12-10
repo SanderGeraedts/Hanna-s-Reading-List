@@ -183,6 +183,34 @@ describe('the holiday preview (dev only)', () => {
   })
 })
 
+describe('the finished-holiday preview for Packing (dev only, T-0182)', () => {
+  it('puts in a holiday that just ended around her newest finish, so the suitcase waits; ?preview=off gives hers back', async () => {
+    const m = new Map<string, string>()
+    const s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }
+    const { extrasOf, listToSave } = await import('./extras')
+    const { localDay } = await import('./library')
+    const { addDays } = await import('./creatures/days')
+    const { suitcaseWaiting } = await import('./packingHoliday')
+    const { SIGNED_OUT_SHELF_KEY } = await import('./devDemoLoader')
+    const today = localDay()
+    const shelf = [
+      { id: 'a', title: 'A', authors: ['x'], color: '#888888', status: 'read', addedAt: 0, finished: [addDays(today, -3)] },
+      { id: 'b', title: 'B', authors: ['x'], color: '#888888', status: 'read', addedAt: 0, finished: [addDays(today, -40)] },
+    ]
+    s.setItem(SIGNED_OUT_SHELF_KEY, JSON.stringify(shelf))
+    const key = 'hannas-reading-list:own-challenges:local'
+    const before = listToSave([], { holiday: { w: ['2026-07-01'] }, treatEvery: 5 }, 2026, 50)
+    s.setItem(key, JSON.stringify(before))
+    expect(await applyPreviewIfAsked({ dev: false, search: '?preview=holiday-over', storage: s, reload: vi.fn() })).toBe(false)
+    await applyPreviewIfAsked({ dev: true, search: '?preview=holiday-over', storage: s, reload: vi.fn() })
+    const h = extrasOf(JSON.parse(s.getItem(key)!)).holiday
+    expect(h).toEqual({ w: ['2026-07-01'], f: addDays(today, -10), t: addDays(today, -3) })
+    expect(suitcaseWaiting(h, shelf as never, today, undefined)?.books.map((b) => b.id)).toEqual(['a'])
+    await applyPreviewIfAsked({ dev: true, search: '?preview=off', storage: s, reload: vi.fn() })
+    expect(extrasOf(JSON.parse(s.getItem(key)!))).toEqual(extrasOf(before))
+  })
+})
+
 describe('the holiday preview in a browser with the demo open (UX review)', () => {
   it('a save from the open page before the reload does not undo it', async () => {
     const m = new Map<string, string>()

@@ -6,6 +6,7 @@ import { ratingText, spiceText, NO_SPICE } from '#/lib/ratings'
 import { StarRating } from './StarRating'
 import { ReactionStickers } from './ReactionStickers'
 import { Cover } from './common'
+import { BLIND_DATE_STICKER, finishedBlindDate } from '#/lib/blindDate'
 
 interface Props {
   book: Book
@@ -53,6 +54,15 @@ export function FinishCard({ book, onShowBook, onSave, onSkip, onLater, nominate
           </button>
           <span className="muted small-text"> · {again ? 'You read it again!' : 'You finished it!'} How was it?</span>
         </p>
+        {/* a finished blind date (T-0179): its heart-and-ribbon sticker, also in the Celebrations album */}
+        {finishedBlindDate(book) && (
+          <p className="blind-date-sticker small-text">
+            <span className="blind-date-sticker-art" aria-hidden>
+              {BLIND_DATE_STICKER}
+            </span>{' '}
+            A blind date, finished! Its sticker is in your Celebrations album.
+          </p>
+        )}
         {ask.stars && (
           <div className="waiting-rate finish-part">
             <span className="finish-part-label small-text">Stars</span>

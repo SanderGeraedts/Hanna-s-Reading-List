@@ -2,13 +2,13 @@
 id: T-0147
 title: "Small fixes: the 3D garden's Share picture, the book panel's starting tab, the reminder's shortened titles, the garden stones' name"
 description: "Four small fixes found on 28–29 November: an empty garden Share picture on the computer, Missing details not opening on Details, shortened titles running into the reminder's next sentence, and a scenery item named like the stepping-stone path."
-status: Doing
+status: Done
 size: small
 depends_on: []
 decisions: [G-0019, G-0031, D-0002, D-0041, D-0101]
 raised_on: 2026-11-29
-done_on: ""
-result: ["local commit on branch T-0147-small-fixes (no pull request yet: Hanna's instance, local until she says)"]
+done_on: 2026-12-01
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302"]
 ---
 
 # Goal
@@ -183,3 +183,4 @@ Verdict: matches; on to the tester.
 - 2026-11-29 tester: passed (task check, new/affected tests twice, `pnpm test` twice, build and
   `harness check` green; Share path, starting tab under StrictMode, reminder endings and the
   `stones` id tried). Remaining: Hanna's say-so before any push, then CI on the pull request.
+- 2026-12-09 lead: went live in the combined squash #302 on 1 Dec 2026; in daily use on the live site since; closed in the to-do tidy-up Hanna asked for on 9 Dec 2026. Done.

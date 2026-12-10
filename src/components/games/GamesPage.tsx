@@ -2,10 +2,15 @@ import { useMemo } from 'react'
 import type { Book } from '#/lib/library'
 import { GAMES, gamesWaiting, waitingText, waitsIn } from '#/lib/games'
 import type { GameId, GamesState } from '#/lib/games'
+import type { Holiday } from '#/lib/holidayStore'
+import { PaperBoatsGame } from './PaperBoatsGame'
+import { SpineSortGame } from './SpineSortGame'
+import { TreasureMapGame } from './TreasureMapGame'
 import { GardenGame } from './GardenGame'
 import { PackingGame } from './PackingGame'
 import { BookbindingGame } from './BookbindingGame'
 import { BookPostGame } from './BookPostGame'
+import { CoverJigsawGame } from './CoverJigsawGame'
 
 interface Props {
   books: readonly Book[]
@@ -25,13 +30,15 @@ interface Props {
   onShowBook?: (id: string) => void
   /** Bookbinding's "Use this colour on my shelf": the book's spine colour (updateBook) */
   onSetColour?: (id: string, color: string) => void
+  /** her holiday (holiday mode): Packing's suitcase once it is over (T-0182) */
+  holiday?: Holiday
 }
 
 /**
  * The 🎲 Games page (Hanna, 5 December 2026): the playroom with a card per game and a dot where
  * something waits, and the game she opened.
  */
-export function GamesPage({ books, days, games, caps, onGamesChange, today, game, onOpen, volume = 0, onShowBook, onSetColour }: Props) {
+export function GamesPage({ books, days, games, caps, onGamesChange, today, game, onOpen, volume = 0, onShowBook, onSetColour, holiday }: Props) {
   const waiting = useMemo(() => gamesWaiting(books, days, games, today), [books, days, games, today])
   const info = GAMES.find((g) => g.id === game)
 
@@ -48,8 +55,12 @@ export function GamesPage({ books, days, games, caps, onGamesChange, today, game
             </h1>
           </header>
           {game === 'garden' && <GardenGame books={books} days={days} garden={games.garden} onChange={(f) => onGamesChange((now) => withKey(now, 'garden', f(now.garden)))} volume={volume} />}
-          {game === 'pack' && <PackingGame books={books} pack={games.pack} today={today} onChange={(f) => onGamesChange((now) => withKey(now, 'pack', f(now.pack)))} volume={volume} onShowBook={onShowBook} />}
+          {game === 'pack' && <PackingGame books={books} pack={games.pack} today={today} onChange={(f) => onGamesChange((now) => withKey(now, 'pack', f(now.pack)))} volume={volume} onShowBook={onShowBook} holiday={holiday} />}
           {game === 'bind' && <BookbindingGame books={books} bind={games.bind} onChange={(f) => onGamesChange((now) => withKey(now, 'bind', f(now.bind)))} onSetColour={onSetColour} volume={volume} max={caps?.bind} />}
+          {game === 'map' && <TreasureMapGame days={days} today={today} />}
+          {game === 'boats' && <PaperBoatsGame books={books} />}
+          {game === 'jigsaw' && <CoverJigsawGame books={books} today={today} volume={volume} onShowBook={onShowBook} />}
+          {game === 'sort' && <SpineSortGame books={books} />}
           {game === 'post' && <BookPostGame books={books} post={games.post} today={today} onChange={(f) => onGamesChange((now) => withKey(now, 'post', f(now.post)))} volume={volume} onShowBook={onShowBook} max={caps?.post} />}
         </div>
       </div>

@@ -2,13 +2,13 @@
 id: T-0161
 title: "Add Tidy up: our own calm tidying game with ten rooms, keys from finished books"
 description: "A 🧹 Tidy up page under More: keys from finished books open rooms she picks, drag things home or into boxes, a resident moves in when it's tidy."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0002, D-0107, D-0129]
 raised_on: 2026-12-05
-done_on: ""
-result: []
+done_on: 2026-12-05
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/332"]
 ---
 
 # Goal
@@ -75,3 +75,4 @@ pick, snap and slide-back. UX review after the build is still to do.
 - Remaining: the UX designer's review after the build; Hanna checks it on the live site.
 - Remaining (T-0160/T-0164 link): Hazel's bakery window does not show latestBake yet; the Tidy cottage room still has the stand-in resident instead of villageResidents.
 - 2026-12-05 developer: taken out again at Hanna's request, with her saved data (T-0166).
+- 2026-12-09 lead: went live in #332; the game was removed again with her saved rooms in T-0166 (her choice), so the UX review is no longer needed. Done.

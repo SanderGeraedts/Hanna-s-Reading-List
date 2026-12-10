@@ -23,9 +23,8 @@ const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 describe('celebration previews', () => {
   it('each dated preview lands on its own celebration', () => {
     for (const [name, p] of Object.entries(CELEBRATION_PREVIEWS)) {
-      // award night (year awards) is a date preview, not a celebration
-      // award night (year awards) and the seasons' first days are date previews, not celebrations
-      if (!p.at || name === 'award-night' || name.startsWith('season-')) continue
+      // award night (year awards), the New Year goal card and the seasons' first days are date previews, not celebrations
+      if (!p.at || name === 'award-night' || name === 'fresh-start' || name.startsWith('season-')) continue
       const day = `${p.at[0]}-${String(p.at[1]).padStart(2, '0')}-${String(p.at[2]).padStart(2, '0')}`
       const id = (name.startsWith('sinterklaas') ? 'sinterklaas' : name === 'new-years-eve' ? 'new-year' : name) as CelebrationId
       expect(celebrationsOn(day).map((o) => o.id), name).toContain(id)

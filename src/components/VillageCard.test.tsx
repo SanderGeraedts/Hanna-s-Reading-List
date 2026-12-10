@@ -85,8 +85,25 @@ describe('VillageCard', () => {
     expect(onAddUpNext.mock.calls[0][0].id).toBe('p-old')
     act(() => fireEvent.click(screen.getByRole('button', { name: 'Another one' })))
     expect(onNote).toHaveBeenLastCalledWith({ day: TODAY, v: FIRST, id: 'p-new' })
-    // the suggesting villager's building is marked in the row
-    expect(document.querySelector(`.village-home.active[data-plot="${FIRST}"]`)).not.toBeNull()
+    // the village itself lives on its own page now: no row on the strip (T-0173)
+    expect(document.querySelector('.village-row')).toBeNull()
+  })
+
+  it('is a slim strip: the plot’s progress and "Visit the village →" (T-0173)', () => {
+    const onOpenVillage = vi.fn()
+    // 5 pieces on the first plot
+    render(<VillageCard books={[...finishes(5), book('p')]} today={TODAY} onOpenVillage={onOpenVillage} />)
+    expect(screen.getByText(`Cottage 1: 5 of ${PIECES_PER_COTTAGE} pieces`)).toBeTruthy()
+    expect(document.querySelector('.ck-svg')).toBeNull()
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Visit the village →' })))
+    expect(onOpenVillage).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells of a building finished since this device last looked, without using up its wave on the page', () => {
+    localStorage.setItem('cottage.seen', String(PIECES_PER_COTTAGE - 1))
+    render(<VillageCard books={[...finishes(PIECES_PER_COTTAGE + 1), book('p')]} today={TODAY} />)
+    expect(screen.getByRole('status').textContent).toContain('Cottage 1 is finished: visit the village to say hello!')
+    expect(localStorage.getItem('cottage.seen')).toBe(String(PIECES_PER_COTTAGE - 1))
   })
 
   it('notes nothing by itself until her saved extras have been read', () => {

@@ -1,4 +1,6 @@
 import { useId, useMemo } from 'react'
+import { festivalKeepsakes, keepsakeLine as festivalKeepsakeLine, readDays } from '#/lib/festivals'
+import { FestivalKeepsakeArt } from './FestivalScene'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import type { Pet } from '#/lib/creatures/creature'
@@ -11,6 +13,10 @@ import type { VillageRecord } from '#/lib/villageStore'
 import { creatureStill } from './creatures/stillPaths'
 import { CottageArt } from './CottageArt'
 import type { Resident } from './CottageArt'
+import { TreehouseArt } from './podcasts/TreehouseArt'
+import { PIECES_PER_TREEHOUSE } from '#/lib/podcasts/treehouse'
+import type { FinishedTreehouse } from '#/lib/podcasts/treehouse'
+import { treehouseBuiltLine } from '#/lib/villagePage'
 
 /** A finished cottage's resident: the pet whose turn it was, as its still picture. */
 export function cottageResident(cottage: Cottage, pets: readonly Pet[]): Resident | undefined {
@@ -51,6 +57,8 @@ export function VillageAlbum({
   const gifts = useMemo(() => keepsakesOf(books, suggestions), [books, suggestions])
   const H = headingLevel === 2 ? 'h2' : 'h3'
   const done = v.done.length
+  // festival keepsakes (T-0175): one per festival that is over, fancier with more reading days
+  const festivals = useMemo(() => festivalKeepsakes(readDays(books), today), [books, today])
   return (
     <section className="village-album" aria-label="Your village">
       <H className="village-title">Your village</H>
@@ -65,6 +73,19 @@ export function VillageAlbum({
           <AlbumCottage key={c.index} cottage={c} pets={pets} onShowBook={onShowBook} gifts={gifts.get(c.index)} />
         ))}
       </ul>
+      {festivals.length > 0 && (
+        <>
+          <H className="village-title fs-album-title">Festival keepsakes</H>
+          <ul className="fs-album">
+            {festivals.map((k) => (
+              <li key={k.festival.start}>
+                <FestivalKeepsakeArt id={k.festival.info.id} tier={k.tier} />
+                <span className="small-text">{festivalKeepsakeLine(k)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   )
 }
@@ -145,5 +166,30 @@ function AlbumCottage({ cottage, pets, onShowBook, gifts = [] }: { cottage: Cott
         )}
       </div>
     </li>
+  )
+}
+
+/**
+ * A finished treehouse's page in the village album (T-0173, 9 December 2026): the drawing with its
+ * forest animal, the day it was finished (while still kept), "Built from 20 episodes" and, for the
+ * newest only, the podcasts of its remembered episodes.
+ */
+export function TreehouseAlbumPage({ tree, podcasts = [] }: { tree: FinishedTreehouse; podcasts?: readonly string[] }) {
+  return (
+    <section className="village-album village-tree-page" aria-label={`Treehouse ${tree.index + 1}`}>
+      <div className="village-pic">
+        <TreehouseArt pieces={PIECES_PER_TREEHOUSE} resident={tree.animal.emoji} />
+      </div>
+      <div className="village-about">
+        <p className="village-name">
+          <span aria-hidden>🌳 </span>Treehouse {tree.index + 1}
+        </p>
+        <p className="small-text">
+          {tree.animal.name} lives here{tree.day ? ` · finished ${longDay(tree.day)}` : ''}
+        </p>
+        <p className="muted small-text">{treehouseBuiltLine()}</p>
+        {podcasts.length > 0 && <p className="small-text">🎧 {podcasts.join(', ')}</p>}
+      </div>
+    </section>
   )
 }

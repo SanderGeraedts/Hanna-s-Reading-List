@@ -2,13 +2,13 @@
 id: T-0156
 title: "Music: a daily practice tick, a music corner in the book room, golden notes and a bandstand in the garden, an orchestra of finished series, and calm reading sounds"
 description: "Three parts delivered in order: (A) the 🎵 practice tick in Reading today, Your week and the Calendar, the Fable-made music corner that ticks it, golden notes on garden stones and the bandstand; (B) a cute musician per finished series in the garden, silent concerts, the year-end concert and programme leaflet in the wrap-up; (C) calm reading sounds behind a switch, off by default."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0135, T-0137, T-0139, T-0141, T-0143]
 decisions: [D-0125, D-0126, D-0127, D-0128, D-0107, D-0110, D-0103, D-0105, D-0102, D-0061, D-0051, D-0045, D-0106, D-0112, D-0013, D-0002, G-0019, G-0031]
 raised_on: 2026-11-29
-done_on: ""
-result: []
+done_on: 2026-12-01
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302"]
 ---
 
 # Goal
@@ -606,3 +606,4 @@ Verdict: **passed.** Hanna's own check (Done when 5) remains, so the task stays 
 - Remaining: the tester's re-check, then Hanna's local check (Done when 5); when the dog branch is combined, check the basket and the instrument stand side by side.
 - 2026-11-29 tester: passed (re-check of `bbde3ae`): the offline tick and untick survive a reload (my failing test passes; reload and practice tests 61 passed, 3 runs, one shuffled); affected tests 691 passed; `pnpm test` 3,949 passed; build and `harness check` pass; protected files untouched after the merge; the music corner beside the reading chair is in view with its note at 450 ms. Not blocking: the 📖 button covers the start of the focused "Music corner" keyboard button (for the UX designer).
 - Remaining: Hanna's local check (Done when 5: phone and computer; she checks the instrument choices and the sounds); when the dog branch is combined, check the basket and the instrument stand side by side.
+- 2026-12-09 lead: went live in the combined squash #302 on 1 Dec 2026; in daily use on the live site since; closed in the to-do tidy-up Hanna asked for on 9 Dec 2026. Done.

@@ -227,13 +227,14 @@ export function TreehouseArt({ pieces, ghostNext, popPiece, resident }: Treehous
 }
 
 /** A small finished treehouse for the forest row, with its animal. */
-export function MiniTreehouse({ animal }: { animal: string }) {
+export function MiniTreehouse({ animal, snow }: { animal: string; snow?: boolean }) {
   return (
     <svg className="th-mini" viewBox="0 0 28 32" aria-hidden="true">
       <circle className="th-leaves" cx={14} cy={10} r={9} />
       <rect className="th-trunk" x={12} y={14} width={4} height={16} />
       <rect className="th-wall" x={7} y={13} width={14} height={7} />
       <path className="th-roof" d="M5 13.5 L14 7 L23 13.5 Z" />
+      {snow && <path className="ck-mini-snow" d="M4.6 13.6 L14 6.6 L23.4 13.6 Q21.6 12.4 19.8 13.2 Q17.8 11.8 15.8 13 Q13.6 11.7 11.6 13 Q9.4 11.9 7.4 13.1 Q6 12.6 4.6 13.6 Z" />}
       <text x={14} y={30} textAnchor="middle" fontSize={9}>
         {animal}
       </text>

@@ -576,7 +576,7 @@ export function KeepsakeIcon({ kind, x, y }: { kind: BuildingKind; x: number; y:
 }
 
 /** A tiny surprise building for the village row: the cottage shape plus what it is known by. */
-export function MiniBuilding({ kind, palette, size = 30 }: { kind: BuildingKind; palette: CottagePalette; size?: number }) {
+export function MiniBuilding({ kind, palette, size = 30, snow, lit }: { kind: BuildingKind; palette: CottagePalette; size?: number; snow?: boolean; lit?: boolean }) {
   return (
     <svg className="ck-mini" viewBox="0 0 30 26" width={size} height={(size * 26) / 30} aria-hidden="true">
       {kind === 'lighthouse' && (
@@ -596,7 +596,9 @@ export function MiniBuilding({ kind, palette, size = 30 }: { kind: BuildingKind;
         <rect x={14} y={16} width={6} height={1.6} fill={kind === 'library' ? '#b39ad8' : kind === 'flowershop' ? '#f49ab3' : kind === 'bakery' ? '#f2a7b8' : '#8fb8d9'} />
       )}
       {kind === 'flowershop' && <circle cx={11} cy={23.5} r={1.4} fill="#e85d75" />}
-      {kind === 'library' && <rect x={10.5} y={16} width={3} height={3} fill="#fff6d6" />}
+      {kind === 'library' && <rect x={10.5} y={16} width={3} height={3} fill={lit ? '#ffd36e' : '#fff6d6'} />}
+      {lit && <rect className="ck-mini-lit" x={20.5} y={19} width={3} height={3} fill="#ffd36e" />}
+      {snow && <path className="ck-mini-snow" d="M5.6 13.6 L17 4.2 L28.4 13.6 Q26.4 12.2 24.4 13.2 Q22.2 11.6 20 12.9 Q17.6 11.4 15.2 12.9 Q12.8 11.5 10.6 13.1 Q8 12 5.6 13.6 Z" />}
     </svg>
   )
 }

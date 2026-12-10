@@ -71,6 +71,8 @@ import { lemonTree } from '#/lib/lemonTree'
 import { CalmSounds } from '#/components/music/CalmSounds'
 import { wishlistTreats } from '#/lib/treats'
 import { WishCard } from '#/components/WishCard'
+import { BlindDateCard } from '#/components/BlindDateCard'
+import { acceptPatch } from '#/lib/blindDate'
 import { PileTournament } from '#/components/PileTournament'
 import { RoomPanel, useRoom } from '#/components/RoomPanel'
 import { useWeather } from '#/components/useWeather'
@@ -87,6 +89,8 @@ const CreaturesPage = lazy(() => import('#/components/CreaturesPage').then((m) =
 const GardenPage = lazy(() => import('#/components/GardenPage').then((m) => ({ default: m.GardenPage })))
 const DartsPage = lazy(() => import('#/components/darts/DartsPage').then((m) => ({ default: m.DartsPage })))
 const NightPage = lazy(() => import('#/components/night/NightPage').then((m) => ({ default: m.NightPage })))
+const VillagePage = lazy(() => import('#/components/VillagePage').then((m) => ({ default: m.VillagePage })))
+const AquariumPage = lazy(() => import('#/components/AquariumPage').then((m) => ({ default: m.AquariumPage })))
 const GamesPage = lazy(() => import('#/components/games/GamesPage').then((m) => ({ default: m.GamesPage })))
 const AlbumsPage = lazy(() => import('#/components/albums/AlbumsPage').then((m) => ({ default: m.AlbumsPage })))
 const OrchestraPage = lazy(() => import('#/components/music/OrchestraPage').then((m) => ({ default: m.OrchestraPage })))
@@ -133,6 +137,7 @@ import { TrophyCard } from '#/components/darts/TrophyCard'
 import { useOpenAlbumRequests } from '#/components/albums/openAlbum'
 import { isAlbumId } from '#/lib/albums'
 import { isGameId } from '#/lib/games'
+import { noteSuggestion } from '#/lib/villagers'
 import type { GameId, GamesState } from '#/lib/games'
 import { readingDays } from '#/lib/keptDays'
 import type { AlbumId } from '#/lib/albums'
@@ -176,7 +181,7 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games' | 'bracket'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games' | 'bracket'
     game?: GameId
     focus?: ChallengeSection
     album?: AlbumId
@@ -194,6 +199,8 @@ export const Route = createFileRoute('/')({
       search.view === 'calendar' ||
       search.view === 'creatures' ||
       search.view === 'garden' ||
+      search.view === 'village' ||
+      search.view === 'aquarium' ||
       search.view === 'night' ||
       search.view === 'darts' ||
       search.view === 'orchestra' ||
@@ -314,7 +321,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   /** her own challenges, bingo swaps and goals, for the challenges-N medals (D-0064 §6) */
   const badgeExtras = useChallengeExtras(account?.id ?? null)
   // Treat yourself (T-0139): the wishlist books her reading has earned and she hasn't bought yet
-  const [, , dartsNotSent, treatExtras, saveExtras, , keepDays, updateExtras] = useOwnChallenges(account?.id ?? null)
+  const [, , dartsNotSent, treatExtras, saveExtras, , keepDays, updateExtras, extrasHeard] = useOwnChallenges(account?.id ?? null)
   // Skip days: days she repaired keep every streak going (never pages, colour or rewards)
   const repairedDays = useMemo(() => repairedDaySet(treatExtras.repaired), [treatExtras.repaired])
   // darts (T-0150, T-0151): the 501 timeline for the room, the darts look and Arrange by darts
@@ -1099,6 +1106,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   // make a wish (version 2): she wishes for a length, genre or language, and the star grants three books
   const [wishing, setWishing] = useState(false)
   const pickNext = () => setWishing(true)
+  // a blind date with a book (T-0179): one wrapped parcel from the same choices
+  const [blindDating, setBlindDating] = useState(false)
   // the pile tournament (Hanna, 29 November): its winner goes to the top of Up next
   const [touring, setTouring] = useState<false | 'pile' | 'someday'>(false)
   const touringSomeday = touring === 'someday'
@@ -1149,7 +1158,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
 
   // swiping on a phone between the Dashboard, the Shelf and Darts (Hanna, 3 Dec 2026), not while
   // a book or a sheet is open; it goes through showView like a tab, so Back keeps working
-  useSwipePages(view, showView, !selected && adding === null && !wishing && !touring && !missingOpen && !walking)
+  useSwipePages(view, showView, !selected && adding === null && !wishing && !blindDating && !touring && !missingOpen && !walking)
 
   const shelfBar = <ShelfBar view={shelfView} options={filterChoices} onView={setShelfView} empty={shown.length === 0} books={allBooks} />
   return (
@@ -1182,6 +1191,15 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                       }}
                     >
                       <span aria-hidden>⭐</span> Make a wish
+                    </button>
+                    <button
+                      disabled={wishChoices.length === 0}
+                      onClick={() => {
+                        close()
+                        setBlindDating(true)
+                      }}
+                    >
+                      <span aria-hidden>📦</span> Blind date
                     </button>
                     <button
                       disabled={tourChoices.length < 4}
@@ -1251,6 +1269,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 }
               >
                 <span aria-hidden>⭐</span> Make a wish
+              </button>
+              <button
+                className="btn header-pill desktop-only"
+                disabled={wishChoices.length === 0}
+                onClick={() => setBlindDating(true)}
+                title={wishChoices.length ? 'Blind date: a wrapped book from your pile, with only its length as a clue' : 'No unread books waiting on the shelf'}
+              >
+                <span aria-hidden>📦</span> Blind date
               </button>
               <button
                 className="btn header-pill desktop-only"
@@ -1553,6 +1579,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             soundVolume={room.soundVolume}
             onOpenNight={() => showView('night')}
             onOpenGames={() => showView('games')}
+            onOpenVillage={() => showView('village')}
             onOpenStats={openStats}
             onOpenMap={openMap}
             factMark={factMark}
@@ -1653,9 +1680,37 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 swaps={badgeExtras.swaps}
                 concerts={treatExtras.concerts}
                 villageNote={treatExtras.village}
+                treehouse={treatExtras.treehouse}
+                podcasts={treatExtras.podcasts}
                 bind={gameBind}
                 bookPost={gamePost}
               />
+            </PageWhileLoading>
+          </ClientOnly>
+        )}
+        {/* her village on a drawn hillside, with the finished treehouses (T-0173, 9 Dec 2026) */}
+        {view === 'village' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <VillagePage
+                books={books}
+                record={treatExtras.village}
+                treehouse={treatExtras.treehouse}
+                podcasts={treatExtras.podcasts}
+                onNote={(s) => updateExtras((now) => ({ ...now, village: noteSuggestion(now.village, s, books) }))}
+                canNote={extrasHeard}
+                onShowBook={showBook}
+                onAddUpNext={addUpNext}
+                darts={dartsSeason}
+              />
+            </PageWhileLoading>
+          </ClientOnly>
+        )}
+        {/* a fish for every finished book, one tank per reading year (T-0177, 9 Dec 2026) */}
+        {view === 'aquarium' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <AquariumPage books={books} accountId={account?.id ?? null} />
             </PageWhileLoading>
           </ClientOnly>
         )}
@@ -1675,6 +1730,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 volume={room.calmSounds ? room.soundVolume : 0}
                 onShowBook={showBook}
                 onSetColour={(id, color) => updateBook(id, { color })}
+                holiday={treatExtras.holiday}
               />
             </PageWhileLoading>
           </ClientOnly>
@@ -1727,6 +1783,18 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             sparkle()
           }}
           onClose={() => setWishing(false)}
+        />
+      )}
+      {blindDating && (
+        <BlindDateCard
+          choices={wishChoices}
+          onAccept={(book) => {
+            // the bow first, then Up next as for any book (a full Up next asks which goes)
+            updateBook(book.id, acceptPatch())
+            addUpNext(book)
+            sparkle()
+          }}
+          onClose={() => setBlindDating(false)}
         />
       )}
       {sleepPicking && (

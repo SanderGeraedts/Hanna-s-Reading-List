@@ -2,13 +2,13 @@
 id: T-0171
 title: "Keep 30 special editions and 30 postcards by moving Bookbinding and Book post into the games field"
 description: "Bookbinding and Book post move from the extras entry into the server's `games` field (D-0136 point 4) once it exists, with room for 30 each; without the field everything stays as now (12 each, in the extras)."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0107, D-0136]
 raised_on: 2026-12-06
-done_on: ""
-result: []
+done_on: 2026-12-09
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/344"]
 ---
 
 # Goal
@@ -62,3 +62,4 @@ stay." and "The newest 12 are kept." follow the real cap (30 once the server kee
 - 2026-12-06 developer: Remaining: needs PR #341 (Sander) merged before the room is used on the live site; until then the app runs exactly as before (12 each, in the extras). Hanna checks 30 kept in both games after that. Two saves of `games` at the same moment (brackets and room) are each a read-then-PATCH, so one can briefly miss the other's key; both keep a device copy and send it up again at the next load (noted for the architect, not fixed here).
 - 2026-12-06 developer: merged as #344 (Hanna: "just put it live"); this docs-only PR deploys it.
   Remaining: Hanna checks on the live site that her special editions and postcards are all still there.
+- 2026-12-09 lead: Hanna confirmed on 9 Dec 2026 on the live site that her special editions and postcards are all still there. Done.

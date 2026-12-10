@@ -276,6 +276,23 @@ describe('colour check: everything stays readable', () => {
   it('keeps the ☰ menu’s helper text on the card’s cream, not the header’s plum (T-0115)', () => {
     expect(rule('.topbar .view-menu-list .muted')).toContain('color: var(--muted)')
   })
+  it('gives the games’ text straight on the wallpaper its dark ink, and Packing’s buttons a card (T-0176)', () => {
+    // helper text on the lilac wallpaper was the cards' pale grey: 1.6:1 by day (UX review, 9 Dec 2026)
+    expect(rule('.bp > p.muted')).toContain('color: var(--header-muted)')
+    expect(rule('.wg-hint')).toContain('color: var(--header-ink)')
+    // the box view's ← All months / Hint / Turn were cream on lilac (1.2:1): now on a card
+    expect(rule('.pk-play > .tidy-play-head')).toContain('background: var(--surface)')
+  })
+  it('puts More Packing’s text on cards with their own ink (T-0182)', () => {
+    // the open box's heading and its tapes were dark on the night card
+    expect(rule('.pk-contents')).toContain('color: var(--text)')
+    // the Cosy/Tricky choice and the finished box with its tapes sit on a card, not the wallpaper
+    const cards = css.slice(css.indexOf('\n.pk-choose,'), css.indexOf('}', css.indexOf('\n.pk-choose,')))
+    expect(cards).toContain('.pk-play > .tidy-finished')
+    expect(cards).toContain('background: var(--surface)')
+    expect(cards).toContain('color: var(--text)')
+    expect(rule('.pk-mode span')).toContain('color: var(--muted)')
+  })
   it('gives the bookcase switch its white pill whatever the order of the file (T-0115)', () => {
     // .segmented comes later and would otherwise put its sunken dark fill back
     expect(rule('.segmented.shelf-cases')).toContain('background: var(--pill-bg)')
@@ -411,5 +428,62 @@ describe('Games stay readable (Hanna, 5 Dec 2026)', () => {
     expect(contrast(colourOf('.bp-card strong', 'color'), parse('#fffaf0'))).toBeGreaterThanOrEqual(4.5)
     // and the card panel's light ink never wins on a card: the card rule comes after it
     expect(css.lastIndexOf('.bp-card strong {')).toBeGreaterThan(css.indexOf('.bp-panel strong {'))
+  })
+})
+
+describe('The 🏡 Village page stays readable, by day and by night (T-0173)', () => {
+  it('the name pills and hello bubbles are dark ink on light paper by day, light on dark at night', async () => {
+    const { SCENE_COLOURS } = await import('./villagePage')
+    for (const [part, s] of Object.entries(SCENE_COLOURS)) expect(contrast(parse(s.pillInk), parse(s.pill)), part).toBeGreaterThanOrEqual(4.5)
+  })
+  it('a line written straight on the hillside reads in every season', async () => {
+    const { GROUND, SCENE_COLOURS } = await import('./villagePage')
+    for (const [season, g] of Object.entries(GROUND)) {
+      for (const part of ['morning', 'day', 'evening'] as const) expect(contrast(parse(SCENE_COLOURS[part].groundInk), parse(g.day)), `${season} ${part}`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(parse(SCENE_COLOURS.night.groundInk), parse(g.night)), `${season} night`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+  it('the keepsake star is gold with a dark outline that stands out on a card and on the lilac highlight', () => {
+    const star = rule('.village-gift-star')
+    const fill = parse(star.match(/\bcolor:\s*([^;]+);/)![1])
+    const outline = parse(star.match(/-webkit-text-stroke:\s*[\d.]+px\s+([^;]+);/)![1])
+    for (const bg of ['#d9ccf2', '#ffffff', '#fffaf3']) expect(contrast(outline, parse(bg)), bg).toBeGreaterThanOrEqual(3)
+    expect(contrast(fill, outline)).toBeGreaterThanOrEqual(3)
+    expect(Number(star.match(/font-size:\s*([\d.]+)rem/)![1])).toBeGreaterThanOrEqual(1)
+  })
+})
+
+describe('The 🐠 Aquarium page stays readable (T-0177)', () => {
+  it('the line under the title is the wallpaper’s dark ink, the tanks’ text sits on cards', () => {
+    expect(rule('.aq-sum.muted')).toContain('color: var(--header-muted)')
+    const card = rule('.aq-card')
+    expect(card).toContain('background: var(--surface)')
+    expect(card).toContain('color: var(--text)')
+    expect(rule('.aq-line')).toContain('color: var(--muted)')
+    for (const bg of cardsOnWall) expect(contrast(c('muted'), bg)).toBeGreaterThanOrEqual(4.5)
+  })
+  it('a fish’s title label is dark ink on cream, and a sleepy fish’s z is dark on the water', () => {
+    const label = rule('.aq-label')
+    const ink = parse(label.match(/\bcolor:\s*([^;]+);/)![1])
+    const paper = parse(label.match(/\bbackground:\s*([^;]+);/)![1])
+    expect(contrast(ink, paper)).toBeGreaterThanOrEqual(4.5)
+    const zz = parse(rule('.aq-zz').match(/\bcolor:\s*([^;]+);/)![1])
+    for (const water of ['#d9f3f4', '#bfe8ec', '#a9dbe3']) expect(contrast(zz, parse(water)), water).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe('styles.css is whole', () => {
+  it('closes every block it opens, so no page’s rules end up inside another rule or a media query', () => {
+    // a merge left the Spine sort's reduced-motion block open (9 Dec 2026): every rule after it,
+    // More Packing's and the Aquarium's, then only applied with reduced motion on
+    const plain = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/'[^'\n]*'|"[^"\n]*"/g, '""')
+    let depth = 0
+    let lowest = 0
+    for (const ch of plain) {
+      if (ch === '{') depth++
+      if (ch === '}') lowest = Math.min(lowest, --depth)
+    }
+    expect(lowest).toBe(0)
+    expect(depth).toBe(0)
   })
 })
