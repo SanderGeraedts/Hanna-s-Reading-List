@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { UP_NEXT_MAX, addToUpNext, earlierInSeries, isUpNext, moveInUpNext, nextInSeries, orderPatches, upNextList } from './upNext'
+import { UP_NEXT_MAX, addToUpNext, earlierInSeries, isUpNext, moveInUpNext, nextInSeries, orderPatches, upNextList, upNextNeedsSwap } from './upNext'
 
 const book = (id: string, extra: Partial<Book> = {}): Book => ({ id, title: `Book ${id}`, authors: ['A'], color: '#335577', status: 'want', addedAt: 1, pileFrom: '2026-12-01', ...extra })
 const saga = (n: number, extra: Partial<Book> = {}) => book(`s${n}`, { title: `Saga, #${n}`, series: 'Saga', seriesIndex: n, ...extra } as Partial<Book>)
@@ -35,5 +35,20 @@ describe('Up next (Hanna, 29 November)', () => {
     expect(patches.get('c')!.upNext).toBe(2)
     expect(patches.get('c')!.dust?.off).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(patches.get('a')).toEqual({ upNext: undefined })
+  })
+})
+
+describe('Up next on a full pile (D-0138)', () => {
+  const pile = (n: number) => Array.from({ length: n }, (_, i) => book(`p${i}`))
+  const dream = book('dream', { pileFrom: undefined, someday: { since: '2026-12-05' } })
+  it('a Someday book on a full pile asks the swap question first; below the cap it just joins', () => {
+    const full = [...pile(15), dream]
+    expect(upNextNeedsSwap(full, addToUpNext(full, dream))!.id).toBe('dream')
+    const room = [...pile(14), dream]
+    expect(upNextNeedsSwap(room, addToUpNext(room, dream))).toBeUndefined()
+  })
+  it('a book already on the pile never asks, full or not', () => {
+    const full = pile(16)
+    expect(upNextNeedsSwap(full, addToUpNext(full, full[3]))).toBeUndefined()
   })
 })

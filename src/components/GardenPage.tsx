@@ -49,6 +49,9 @@ import { hillPlace } from './garden/sheepModel'
 import { useSeen } from './garden/useSeen'
 import { BorderLayer, GardenJobCard, HiddenFind, useFuller, useGardenMore } from './garden/GardenMore'
 import { StarStrip, useSkyDots } from './StarSky'
+import { GreenhouseCard, GreenhouseDoor, GreenhouseInside, PlantingOut } from './garden/Greenhouse'
+import { useGreenhouse } from './garden/useGreenhouse'
+import { plantedOutLine } from '#/lib/garden/greenhouse'
 
 /**
  * The 🌱 Garden tab (T-0061 Design §1–§5, T-0063, T-0064, T-0066): the year's
@@ -232,12 +235,20 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
   useEffect(() => setPeek(null), [shown, bed])
   useEffect(() => setBed(null), [shown])
 
+  // the greenhouse in the corner (T-0188): her pile as seedlings, Someday as seed packets, and a
+  // finished book's pot carried out to its plant on the next visit
+  const planted = useMemo(() => new Set(garden.years.flatMap((y) => y.plants.map((p) => p.id))), [garden.years])
+  const gh = useGreenhouse(books, planted, garden.today)
+  const [ghOpen, setGhOpen] = useState(false)
+  const plantedLine = plantedOutLine(gh.plantOut.map((b) => b.title))
+
   if (!garden.years.length || !current || !drawn) {
     return (
       <div className="dashboard">
         <div className="garden-page">
           <Head garden={garden} year={null} news="" night={night} />
           <p className="creatures-empty">{EMPTY_GARDEN}</p>
+          <GreenhouseCard state={gh} onShowBook={onShowBook} reduce={reduce} />
         </div>
       </div>
     )
@@ -298,7 +309,10 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
         )}
         <section className="dash-card garden-card" aria-label={`${current.label} garden`}>
           {drawn.plants.length === 0 && !path ? (
-            <p className="creatures-empty">{emptyYear(current.label)}</p>
+            <>
+              <p className="creatures-empty">{emptyYear(current.label)}</p>
+              <GreenhouseCard state={gh} onShowBook={onShowBook} reduce={reduce} />
+            </>
           ) : (
             <>
               {/* the phone's flat garden is seen from above: tonight's sky is a small strip over it */}
@@ -336,7 +350,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
                       season={garden.season}
                       night={night}
                       reduce={reduce}
-                      paused={paused}
+                      paused={paused || ghOpen}
                       weather={garden.weather}
                       scenery={garden.scenery}
                       path={path}
@@ -391,6 +405,37 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
                 {peeked && (
                   <PlantPeek plant={peeked} at={place(peeked.bed, peeked.spot)} onClose={() => setPeek(null)} onShowBook={onShowBook} />
                 )}
+                {/* the greenhouse (T-0188): drawn flat over both gardens, never 3D (the 3D garden is at its cap) */}
+                {!ghOpen && (
+                  <GreenhouseDoor
+                    state={gh}
+                    onOpen={() => {
+                      setPeek(null)
+                      setGhOpen(true)
+                    }}
+                  />
+                )}
+                {gh.plantOut.length > 0 && !ghOpen && (
+                  <PlantingOut
+                    books={gh.plantOut}
+                    reduce={reduce}
+                    target={(id) => {
+                      const p = drawn.plants.find((x) => x.id === id)
+                      return p ? place(p.bed, p.spot) : null
+                    }}
+                  />
+                )}
+                {ghOpen && (
+                  <GreenhouseInside
+                    state={gh}
+                    reduce={reduce}
+                    onShowBook={onShowBook}
+                    onClose={() => {
+                      // Escape on the book's card over the garden closes the card, not the greenhouse
+                      if (!paused) setGhOpen(false)
+                    }}
+                  />
+                )}
               </div>
               <p className="visually-hidden">
                 {[gardenSentence(drawn, garden.season, garden.weather, garden.scenery), pathSentence(path), cornerSentence(corner, !!dog), todayLine, creaturesLine, hill?.line ?? ''].filter(Boolean).join(' ')}
@@ -405,6 +450,12 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
               {hill?.line && <p className="small-text garden-arrived garden-sheep-line">{hill.line}</p>}
               {/* a piece of scenery that has arrived says so here, once, quietly: no pop-up (D-0013) */}
               {arrived && <p className="small-text garden-arrived">{arrived}</p>}
+              {/* a finished book's pot carried out to its plant (T-0188); with reduced motion, this line alone */}
+              {plantedLine && (
+                <p className="small-text garden-arrived garden-planted-line" role="status">
+                  🪴 {plantedLine}
+                </p>
+              )}
               <p className="small-text garden-coming">{nextSceneryLine(garden)}</p>
             </>
           )}

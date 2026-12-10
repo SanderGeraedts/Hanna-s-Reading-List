@@ -10,7 +10,7 @@ import { nextInSeries } from './upNext'
 /**
  * The mini tournament after a finish (Hanna, 2 December 2026, D-0133): once she has rated (or
  * skipped) her latest finish, Waiting for you offers four Someday books in the calm pile
- * tournament; the winner joins the pile (one add token). "Not now" skips it, and it asks again at
+ * tournament; the winner joins the pile (free; a full pile asks which book makes room, D-0138). "Not now" skips it, and it asks again at
  * her next finish. When the finish moved the next book of its series from Someday to the pile, it
  * isn't offered for that finish. This device remembers which finish it was answered for.
  */

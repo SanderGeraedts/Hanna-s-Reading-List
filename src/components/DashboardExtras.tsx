@@ -41,12 +41,11 @@ import {
 } from '#/lib/insights'
 import { goalPace, goalPaceText } from '#/lib/insightsMore'
 import { localDay } from '#/lib/library'
-import { pileMonths, signed } from '#/lib/pile'
-import { SOMEDAY_FROM, somedayBooks } from '#/lib/someday'
 import { PILE_ORDERS, sortPile } from '#/lib/pileOrder'
 import { START_VIEW, applyView } from '#/lib/shelfFilter'
 import { usePileOrder } from './usePileOrder'
-import { PileBalance } from './Someday'
+import { PileMeter } from './Someday'
+import { useWeekDream } from './SomedayDreams'
 import type { Pet } from '#/lib/creatures/creature'
 import {
   audioLead,
@@ -65,7 +64,6 @@ import {
   timeText,
 } from '#/lib/pileHeight'
 import type { Pile as HeightPile, PileKind } from '#/lib/pileHeight'
-import type { PileMonth } from '#/lib/pile'
 import { goalForecast } from '#/lib/finishEstimate'
 import type { BreakdownKind } from '#/lib/insights'
 import { goalBooks, halfText, periodStats } from '#/lib/stats'
@@ -668,9 +666,9 @@ function PileOrderRow({ books, onShowBook }: { books: Book[]; onShowBook?: (id: 
   )
 }
 
-export function PileCard({ books, onShowBook }: { books: Book[]; onShowBook?: (id: string) => void; pets?: readonly Pet[] }) {
+export function PileCard({ books, onShowBook, onOpenSomeday }: { books: Book[]; onShowBook?: (id: string) => void; onOpenSomeday?: () => void; pets?: readonly Pet[] }) {
+  const dream = useWeekDream(books)
   const pile = wantPile(books)
-  const someday = useMemo(() => somedayBooks(books).length, [books])
   const heights = useMemo(() => pileHeights(books), [books])
   const kinds = pileKinds(heights)
   // the switch's choice reaches the height line and the pace line (T-0024); not saved anywhere
@@ -685,21 +683,10 @@ export function PileCard({ books, onShowBook }: { books: Book[]; onShowBook?: (i
       <p className="big-number">
         <strong>{pile.books}</strong> {pile.books === 1 ? 'book' : 'books'} <span className="muted">waiting</span>
       </p>
-      {someday > 0 && (
-        <p className="muted small-text">
-          🌙 {someday} more resting on Someday
-        </p>
-      )}
-      {(pile.pages > 0 || pile.minutes > 0) && (
-        <p className="muted small-text">
-          {[
-            pile.pages > 0 && `${pile.pages.toLocaleString('en-GB')} pages`,
-            pile.minutes > 0 && `${listenText(pile.minutes)} to listen`,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-      )}
+      {/* the pile meter in place of the Someday, length, scale and token lines (Hanna, 10 December 2026) */}
+      <p className="pile-card-meter">
+        <PileMeter books={books} />
+      </p>
       {hasSwitch && (
         <div className="segmented pile-kinds" role="group" aria-label="Which part of the pile">
           {PILE_BUTTONS.filter((b) => b.kind === 'all' || kinds.includes(b.kind)).map((b) => (
@@ -725,7 +712,17 @@ export function PileCard({ books, onShowBook }: { books: Book[]; onShowBook?: (i
         </div>
       )}
       <PileOrderRow books={books} onShowBook={onShowBook} />
-      <PileMotivation books={books} />
+      {/* this week's dream from Someday (T-0192): a tap goes to the Someday bookcase */}
+      {dream &&
+        (onOpenSomeday ? (
+          <button type="button" className="link-btn pile-dream-line" onClick={onOpenSomeday}>
+            <span aria-hidden>☁️</span> This week’s dream: {dream.title}
+          </button>
+        ) : (
+          <p className="small-text pile-dream-line">
+            <span aria-hidden>☁️</span> This week’s dream: {dream.title}
+          </p>
+        ))}
     </section>
   )
 }
@@ -846,66 +843,6 @@ function PilePaceLine({ books, shown }: { books: Book[]; shown: PileChoice }) {
       <span className="visually-hidden">{hoursSpoken(hours)}</span>
       {after}
     </p>
-  )
-}
-
-/**
- * This month's balance and the 6-month line (T-0014); the coin jars are gone (Hanna, 2 December
- * 2026). Since the Someday shelf (D-0133) the pile starts fresh: the balance shows what joined the
- * pile against what she read from it, with her add tokens, and the line only shows the months
- * since then, once there are two of them.
- */
-function PileMotivation({ books }: { books: Book[] }) {
-  const today = localDay()
-  const months = useMemo(() => pileMonths(books, today), [books, today])
-  const since = months.filter((m) => `${m.year}-${String(m.month).padStart(2, '0')}` >= SOMEDAY_FROM.slice(0, 7))
-  return (
-    <div className="pile-motivation">
-      {/* the running balance scale; the cottage builder has its own Village block below (Hanna, 5 Dec 2026) */}
-      <div className="cottage-row">
-        <PileBalance books={books} today={today} />
-      </div>
-      {since.length >= 2 && <PileLine months={since} />}
-    </div>
-  )
-}
-
-/** The net change per month as a small line: up is grew, down is shrank, each point with its number. */
-function PileLine({ months }: { months: PileMonth[] }) {
-  const W = 300
-  const H = 96
-  const pad = 18
-  const mid = 42
-  const half = 24
-  const scale = Math.max(2, ...months.map((m) => Math.abs(m.net)))
-  const x = (i: number) => pad + (i * (W - pad * 2)) / (months.length - 1)
-  const y = (v: number) => mid - (v / scale) * half
-  const last = months.length - 1
-  const points = months.map((m, i) => `${x(i)},${y(m.net)}`).join(' ')
-  return (
-    <div className="pile-line">
-      <p className="muted small-text">{months.length === 6 ? 'Last 6 months' : `Last ${months.length} months`}</p>
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="pile-spark"
-        role="img"
-        aria-label={`Pile change per month: ${months.map((m) => `${monthName(m.month)} ${signed(m.net)}`).join(', ')}`}
-      >
-        <line className="zero" x1={4} x2={W - 4} y1={mid} y2={mid} />
-        <polyline className="trend" points={points} />
-        {months.map((m, i) => (
-          <g key={`${m.year}-${m.month}`}>
-            <circle className={i === last ? 'dot now' : 'dot'} cx={x(i)} cy={y(m.net)} r={i === last ? 4.5 : 3.2} />
-            <text className="value" x={x(i)} y={m.net >= 0 ? y(m.net) - 8 : y(m.net) + 15} textAnchor="middle">
-              {signed(m.net)}
-            </text>
-            <text className={i === last ? 'axis now' : 'axis'} x={x(i)} y={H - 4} textAnchor="middle">
-              {monthName(m.month, 'short').slice(0, 3)}
-            </text>
-          </g>
-        ))}
-      </svg>
-    </div>
   )
 }
 

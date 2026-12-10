@@ -54,7 +54,7 @@ export function useShelfPet(books: Book[], api: CreaturesApi): ShelfPetShows | n
     window.addEventListener(PARTY_CHEER, on)
     return () => window.removeEventListener(PARTY_CHEER, on)
   }, [])
-  const c = deriveCreatures(books, api.choices.log, now, { forceShiny: api.forceShiny, challenges: api.challenges })
+  const c = deriveCreatures(books, api.choices.log, now, { forceShiny: api.forceShiny, challenges: api.challenges, tree: api.tree })
   const id = c.shelfPetId
   if (!id) return null
   const pet = c.pets.find((p) => p.id === id)

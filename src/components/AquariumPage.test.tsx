@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '#/lib/library'
 import { AquariumPage } from './AquariumPage'
 
@@ -33,7 +33,7 @@ describe('the 🐠 Aquarium page (T-0177)', () => {
     const tank2026 = document.querySelector<HTMLElement>('.aq-tank[data-year="2026"]')!
     expect(within(tank2026).getAllByRole('button')).toHaveLength(2)
     expect(within(tank2026).getByRole('button', { name: 'Book b, a seahorse' })).toBeTruthy()
-    expect(screen.getByText('3 fish in 2 tanks, one for every book you finished, newest year on top. Tap a fish to say hello.')).toBeTruthy()
+    expect(screen.getByText('3 fish in 2 tanks, one for every book you finished, newest year on top. Tap a fish to say hello, tap the water to feed them.')).toBeTruthy()
   })
 
   it('a tap makes the fish wiggle and blow bubbles, and shows its title on a small label', () => {
@@ -73,11 +73,86 @@ describe('the 🐠 Aquarium page (T-0177)', () => {
     expect([...document.querySelectorAll<HTMLElement>('.aq-plant')].map((p) => p.dataset.month)).toEqual(['1', '3'])
     expect(document.querySelector('[data-decor="chest"]')).not.toBeNull()
     expect(document.querySelector('[data-decor="castle"]')).not.toBeNull()
-    expect(screen.getByText('3 fish · 2 plants for the months you read · a treasure chest for reaching your goal of 3 books · a castle for Moonlight')).toBeTruthy()
+    expect(screen.getByText('3 fish · 2 plants for the months you read · a treasure chest for reaching your goal of 3 books · a castle for Moonlight · 1 shell · 1 starfish')).toBeTruthy()
   })
 
   it('has no chest when the goal is not reached yet', () => {
     render(<AquariumPage books={[read('a', '2026-01-04')]} goals={{ 2026: 30 }} />)
     expect(document.querySelector('[data-decor="chest"]')).toBeNull()
+  })
+})
+
+describe('the 🐠 Aquarium, round 2 (T-0185)', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('a tap on empty water sprinkles food flakes, which go again after a while', () => {
+    vi.useFakeTimers()
+    render(<AquariumPage books={[read('a', '2026-03-01')]} goals={{}} />)
+    const tank = document.querySelector<HTMLElement>('.aq-tank')!
+    expect(document.querySelectorAll('.aq-flake')).toHaveLength(0)
+    fireEvent.click(tank, { clientX: 40, clientY: 30 })
+    expect(document.querySelectorAll('.aq-flake')).toHaveLength(5)
+    fireEvent.click(tank, { clientX: 80, clientY: 30 })
+    expect(document.querySelectorAll('.aq-flake')).toHaveLength(10)
+    act(() => vi.advanceTimersByTime(12_500))
+    expect(document.querySelectorAll('.aq-flake')).toHaveLength(0)
+  })
+
+  it('a tap on a fish is not food', () => {
+    render(<AquariumPage books={[read('a', '2026-03-01')]} goals={{}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Book a, a minnow' }))
+    expect(document.querySelectorAll('.aq-flake')).toHaveLength(0)
+  })
+
+  it('the first tap says hello, the second tap on the same fish opens its book', () => {
+    const shown: string[] = []
+    render(<AquariumPage books={[read('a', '2026-03-01', { title: 'Piranesi' }), read('b', '2026-03-02')]} goals={{}} onShowBook={(id) => shown.push(id)} />)
+    const fish = screen.getByRole('button', { name: 'Piranesi, a minnow' })
+    fireEvent.click(fish)
+    expect(shown).toEqual([])
+    expect(screen.getByRole('status').textContent).toBe('Piranesitap again to open')
+    expect(fish.getAttribute('aria-label')).toBe('Piranesi, a minnow, tap again to open the book')
+    fireEvent.click(fish)
+    expect(shown).toEqual(['a'])
+  })
+
+  it('a tap on another fish first says hello to that one, without opening a book', () => {
+    const shown: string[] = []
+    render(<AquariumPage books={[read('a', '2026-03-01'), read('b', '2026-03-02')]} goals={{}} onShowBook={(id) => shown.push(id)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Book a, a minnow' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Book b, a minnow' }))
+    expect(shown).toEqual([])
+    expect(screen.getByRole('status').textContent).toContain('Book b')
+  })
+
+  it('draws a 5-star book as a golden fish that glints', () => {
+    render(<AquariumPage books={[read('g', '2026-03-01', { rating: 5 })]} goals={{}} />)
+    const fish = screen.getByRole('button', { name: 'Book g, a golden minnow' })
+    expect(fish.classList.contains('golden')).toBe(true)
+    expect(fish.querySelectorAll('.aq-glint').length).toBeGreaterThan(0)
+  })
+
+  it('draws the fish in felt: one felt filter on the page, stitched seams on every fish', () => {
+    render(<AquariumPage books={[read('a', '2026-03-01'), read('b', '2026-03-02', { genres: ['Romance'] })]} goals={{}} />)
+    const filters = document.querySelectorAll('filter')
+    expect(filters).toHaveLength(1)
+    for (const fish of document.querySelectorAll('.aq-fish')) {
+      expect(fish.querySelector('g[filter]')?.getAttribute('filter')).toBe(`url(#${filters[0].id})`)
+      expect(fish.querySelector('[stroke-dasharray]')).not.toBeNull()
+    }
+  })
+
+  it('puts shells, starfish and a diver in the tank, and lists them on its line', () => {
+    const days = Array.from({ length: 14 }, (_, i) => `2026-05-${String(i + 1).padStart(2, '0')}`)
+    const books = [
+      read('a1', '2026-01-04', { authors: ['Hobb'], series: 'Farseer', seriesIndex: 1 }),
+      read('a2', '2026-02-04', { authors: ['Hobb'], series: 'Farseer', seriesIndex: 2 }),
+      read('a3', '2026-05-20', { authors: ['Hobb'], readingLog: Object.fromEntries(days.map((d) => [d, 0.05])) }),
+    ]
+    render(<AquariumPage books={books} goals={{}} />)
+    expect(document.querySelectorAll('[data-decor="shell"]')).toHaveLength(1)
+    expect(document.querySelectorAll('[data-decor="starfish"]')).toHaveLength(1)
+    expect(document.querySelector('[data-decor="diver"]')).not.toBeNull()
+    expect(screen.getByText('3 fish · 3 plants for the months you read · a castle for Farseer · 1 shell · 1 starfish · diver')).toBeTruthy()
   })
 })

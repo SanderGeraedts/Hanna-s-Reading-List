@@ -43,6 +43,8 @@ import type { YearMusic } from './music'
 import { readingDays } from '../keptDays'
 import { yearCorner } from './corner'
 import type { YearCorner } from './corner'
+import { pathGifts, treeGifts } from '../tree/choiceTree'
+import type { Tree } from '../tree/store'
 
 /**
  * The reading garden, worked out from her shelf and her reading log (T-0060,
@@ -146,6 +148,8 @@ export interface GardenOptions {
   practice?: ReadonlySet<string>
   /** her repaired days (skip days): a pale stone with a shield on the path, keeping the benches' run */
   repaired?: ReadonlySet<string>
+  /** her 🌳 Choice tree picks (T-0190): its garden path steps stand by their finish's stone */
+  tree?: Tree
   /** the device's day; the season follows it */
   today?: string
   /** a phone sees fewer visitors (D-0051) */
@@ -292,7 +296,8 @@ export function deriveGarden(books: readonly Book[], log: readonly ChoiceEvent[]
   // the stepping-stone path (D-0103): each year garden gets its own, and a year she read in but
   // finished nothing in still gets a garden, with one empty bed and the path
   const combo = comboDays(books, opts.practice ?? new Set(), today)
-  for (const [year, path] of yearPaths(pathStones(books, today, opts.kept, combo, opts.repaired))) {
+  const treeSteps = opts.tree ? pathGifts(treeGifts(opts.tree, books, today)) : undefined
+  for (const [year, path] of yearPaths(pathStones(books, today, opts.kept, combo, opts.repaired, treeSteps))) {
     const had = years.find((y) => y.year === year)
     if (had) had.path = path
     else

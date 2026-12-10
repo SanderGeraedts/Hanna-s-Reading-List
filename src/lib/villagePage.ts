@@ -10,6 +10,8 @@ import { pagesRead } from './moreGoals'
 import { PIECES_PER_TREEHOUSE } from './podcasts/treehouse'
 import type { FinishedTreehouse, Forest, Treehouse } from './podcasts/treehouse'
 import type { Podcast } from './podcasts/store'
+import { shopName } from './shops'
+import type { Shop, Shops } from './shops'
 
 /**
  * The 🏡 Village page (Hanna, 9 December 2026, T-0173): one drawn hillside whose lane winds down the
@@ -23,6 +25,8 @@ import type { Podcast } from './podcasts/store'
 export type LaneStop =
   | { kind: 'building'; key: string; day?: string; cottage: Cottage }
   | { kind: 'treehouse'; key: string; day?: string; tree: FinishedTreehouse }
+  | { kind: 'shop'; key: string; day?: string; shop: Shop }
+  | { kind: 'signpost'; key: string; day?: string; year: number }
 
 /**
  * Every finished building and treehouse, newest first by the day it was finished. On the same day a
@@ -34,13 +38,44 @@ export function villageTimeline(v: Pick<Village, 'done'>, forest: Pick<Forest, '
     ...v.done.map((c): LaneStop => ({ kind: 'building', key: `c${c.index}`, day: c.finishedOn, cottage: c })),
     ...forest.done.map((t): LaneStop => ({ kind: 'treehouse', key: `t${t.index}`, day: t.day, tree: t })),
   ]
-  const index = (s: LaneStop) => (s.kind === 'building' ? s.cottage.index : s.tree.index)
+  const index = (s: LaneStop) => (s.kind === 'building' ? s.cottage.index : s.kind === 'treehouse' ? s.tree.index : 0)
   return stops.sort((a, b) => {
     if (!a.day !== !b.day) return a.day ? -1 : 1
     if (a.day && b.day && a.day !== b.day) return b.day.localeCompare(a.day)
     if (a.kind !== b.kind) return a.kind === 'building' ? -1 : 1
     return index(b) - index(a)
   })
+}
+
+/**
+ * The whole lane (T-0187): the buildings and treehouses by finish date with her shops among them,
+ * and a signpost at the top of every reading year's street. This year's shop in progress stands
+ * first, under this year's signpost. On the same day a shop stands after that day's buildings and
+ * treehouses; undated treehouses stay at the old end, after the oldest street.
+ */
+export function villageLane(v: Pick<Village, 'done'>, forest: Pick<Forest, 'done'>, s: Pick<Shops, 'done' | 'current'>): LaneStop[] {
+  const shopStops = [...s.done].reverse().map((shop): LaneStop => ({ kind: 'shop', key: `s${shop.index}`, day: shop.finishedOn, shop }))
+  const merged: LaneStop[] = []
+  let i = 0
+  for (const stop of villageTimeline(v, forest)) {
+    while (i < shopStops.length && (stop.day === undefined || shopStops[i].day! > stop.day)) merged.push(shopStops[i++])
+    merged.push(stop)
+  }
+  merged.push(...shopStops.slice(i))
+  const out: LaneStop[] = [
+    { kind: 'signpost', key: `y${s.current.year}`, year: s.current.year },
+    { kind: 'shop', key: `s${s.current.index}`, shop: s.current },
+  ]
+  let year = s.current.year
+  for (const stop of merged) {
+    const y = stop.day ? Number(stop.day.slice(0, 4)) : year
+    if (y !== year) {
+      out.push({ kind: 'signpost', key: `y${y}`, year: y })
+      year = y
+    }
+    out.push(stop)
+  }
+  return out
 }
 
 /** The lane in rows of `cols` stops; the drawing runs every other row the other way, like a zigzag. */
@@ -64,6 +99,8 @@ export function laneCols(width: number): number {
 /** "Cottage 3", "The bakery", "Treehouse 2". */
 export function stopName(s: LaneStop): string {
   if (s.kind === 'treehouse') return `Treehouse ${s.tree.index + 1}`
+  if (s.kind === 'shop') return shopName(s.shop)
+  if (s.kind === 'signpost') return String(s.year)
   const c = s.cottage
   return c.surprise ? BUILDINGS[c.surprise.kind].name.replace(/^the /, 'The ') : `Cottage ${c.index + 1}`
 }
@@ -166,6 +203,8 @@ export interface HelloInput {
   builtBy?: string
   /** a treehouse: built from podcast episodes */
   treehouse?: boolean
+  /** a shop (T-0187): its name, "the bakery" */
+  shop?: string
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -203,7 +242,7 @@ export function seasonLines(today: string, hour: number): string[] {
 }
 
 /** What her reading makes a resident say (nothing when there is nothing to tell). */
-export function readingLines(input: Pick<HelloInput, 'today' | 'books' | 'builtBy' | 'treehouse'>): string[] {
+export function readingLines(input: Pick<HelloInput, 'today' | 'books' | 'builtBy' | 'treehouse' | 'shop'>): string[] {
   const { today, books } = input
   const lines: string[] = []
   const now = pagesRead(books, (d) => d === today)
@@ -216,7 +255,8 @@ export function readingLines(input: Pick<HelloInput, 'today' | 'books' | 'builtB
   if (fromPile > 0) lines.push(`${plural(fromPile, 'book')} from your pile finished this month!`)
   const pile = pileBooks(books).length
   if (pile > 0) lines.push(`${plural(pile, 'book')} ${pile === 1 ? 'is' : 'are'} waiting on your pile. I counted!`)
-  if (input.builtBy) lines.push(`My house was built from ${input.builtBy}. I think of it every day.`)
+  if (input.shop) lines.push(`Welcome to ${input.shop}! Your finished books built it, piece by piece.`)
+  else if (input.builtBy) lines.push(`My house was built from ${input.builtBy}. I think of it every day.`)
   if (input.treehouse) lines.push(`My treehouse was built from ${PIECES_PER_TREEHOUSE} podcast episodes!`)
   return lines
 }

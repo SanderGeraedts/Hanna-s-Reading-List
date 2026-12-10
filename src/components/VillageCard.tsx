@@ -1,4 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
+import { shopStripLine, shops as shopsOf } from '#/lib/shops'
+import { ShopArt } from './ShopArt'
+import { treeGifts, villageGifts } from '#/lib/tree/choiceTree'
+import type { Tree } from '#/lib/tree/store'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { cottagePop, readCottageSeen, showsComingSoon, village } from '#/lib/cottage'
@@ -27,6 +31,7 @@ export function VillageCard({
   onNote,
   canNote = false,
   onOpenVillage,
+  tree,
 }: {
   books: Book[]
   today?: string
@@ -40,12 +45,17 @@ export function VillageCard({
   canNote?: boolean
   /** opens the 🏡 Village page */
   onOpenVillage?: () => void
+  /** her 🌳 Choice tree picks (T-0190): its extra shop pieces */
+  tree?: Tree
 }) {
   const v = useMemo(() => village(books, today), [books, today])
   const vs = useMemo(() => villagersOf(v), [v])
   const sug = useTodaysSuggestion({ books, villagers: vs, record, today, onNote, canNote })
   const current = v.current
   const newest = v.done.at(-1)
+  // this year's shop in progress (T-0187)
+  const shop = useMemo(() => shopsOf(books, today, villageGifts(treeGifts(tree, books, today))).current, [books, today, tree])
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   // a festival week in the village (T-0175)
   const fest = festivalOn(today)
   const festRead = useMemo(() => (fest ? festivalReadDays(fest, readDays(books), today) : 0), [fest, books, today])
@@ -71,6 +81,10 @@ export function VillageCard({
             </p>
           )}
         </div>
+      </div>
+      <div className="village-strip-plot village-strip-shop">
+        <ShopArt uid={uid} kind={shop.kind} round={shop.round} palette={shop.palette} pieces={shop.pieces} ghostNext size={40} />
+        <p className="small-text village-strip-line">{shopStripLine(shop)}</p>
       </div>
       {fest && <p className="small-text village-strip-festival">{festivalStripLine(fest, festRead)}</p>}
       {sug && <SuggestionBubble sug={sug} today={today} onShowBook={onShowBook} onAddUpNext={onAddUpNext} onNote={onNote} />}

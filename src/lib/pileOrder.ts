@@ -83,21 +83,27 @@ export function sortPile(pile: readonly Book[], order: PileOrder, shelf: readonl
     }
     case 'waiting':
       return [...pile].sort((a, b) => waitingSince(a).localeCompare(waitingSince(b)) || keep(a, b))
-    case 'series': {
-      // first the next book of a series she can start, then the books with no series she can
-      // start, then the rest (later in a series, or not out yet); each group in series order
-      const series = detectSeries([...shelf])
-      const startable = new Set(readNextChoices([...shelf]).map((b) => b.id))
-      const tier = (b: Book) => (startable.has(b.id) ? (series.has(b.id) ? 0 : 1) : 2)
-      const name = (b: Book) => series.get(b.id)?.name.toLowerCase() ?? ''
-      const index = (b: Book) => series.get(b.id)?.index ?? Number.POSITIVE_INFINITY
-      return [...pile].sort(
-        (a, b) =>
-          tier(a) - tier(b) ||
-          name(a).localeCompare(name(b)) ||
-          (index(a) === index(b) ? 0 : index(a) < index(b) ? -1 : 1) ||
-          keep(a, b),
-      )
-    }
+    case 'series':
+      return sortBySeries(pile, shelf, new Set(readNextChoices([...shelf]).map((b) => b.id)))
   }
+}
+
+/**
+ * Series order: first the next book of a series she can start (`startable`), then the books with
+ * no series she can start, then the rest (later in a series, or not out yet); each group in series
+ * order, ties in the order they came in. The Someday bookcase (T-0192) passes its own startable books.
+ */
+export function sortBySeries(pile: readonly Book[], shelf: readonly Book[], startable: ReadonlySet<string>): Book[] {
+  const at = new Map(pile.map((b, i) => [b.id, i]))
+  const series = detectSeries([...shelf])
+  const tier = (b: Book) => (startable.has(b.id) ? (series.has(b.id) ? 0 : 1) : 2)
+  const name = (b: Book) => series.get(b.id)?.name.toLowerCase() ?? ''
+  const index = (b: Book) => series.get(b.id)?.index ?? Number.POSITIVE_INFINITY
+  return [...pile].sort(
+    (a, b) =>
+      tier(a) - tier(b) ||
+      name(a).localeCompare(name(b)) ||
+      (index(a) === index(b) ? 0 : index(a) < index(b) ? -1 : 1) ||
+      at.get(a.id)! - at.get(b.id)!,
+  )
 }

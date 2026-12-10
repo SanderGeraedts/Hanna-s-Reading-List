@@ -154,6 +154,8 @@ export function eggReason(e: Egg): string {
       return 'For a full bingo card'
     case 'shop':
       return 'From the shop'
+    case 'tree':
+      return `From your ${e.label ?? ''} Choice tree`.replace('  ', ' ')
     default:
       return 'A welcome egg'
   }

@@ -49,6 +49,8 @@ import { mergePack, packToSaveBack } from '#/lib/packing'
 import { bindToSaveBack, mergeBind } from '#/lib/bookbinding'
 import { mergeGamesExtras } from '#/lib/games'
 import { mergePost, postToSaveBack } from '#/lib/bookPost/store'
+import { mergeVeg, vegToSaveBack } from '#/lib/veg/store'
+import { mergeTree, treeToSaveBack } from '#/lib/tree/store'
 import type { PendingPractice } from '#/lib/practice'
 import { loadChallenges, saveChallenges } from '#/server/shelf'
 
@@ -164,11 +166,15 @@ export function useOwnChallenges(accountId: string | null) {
           const bindBack = bindToSaveBack(fromServer.bind, mergeBind(extrasOf(local).bind, device.bind))
           // Book post (T-0168): parcels posted, names and Got its from either device go back up
           const postBack = postToSaveBack(fromServer.post, mergePost(extrasOf(local).post, device.post))
+          // the Veg patch (T-0189): picks and recipes from either device go back up
+          const vegBack = vegToSaveBack(fromServer.veg, mergeVeg(extrasOf(local).veg, device.veg))
+          // the Choice tree (T-0190): picks from either device go back up
+          const treeBack = treeToSaveBack(fromServer.tree, mergeTree(extrasOf(local).tree, device.tree))
           writeLocal(key, remote)
           setList(remote)
           if (!tick) writePending(key, null)
-          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack || gardenBack || packBack || bindBack || postBack) {
-            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }), ...(gardenBack && { garden: gardenBack }), ...(packBack && { pack: packBack }), ...(postBack && { post: postBack }), ...(bindBack && { bind: bindBack }) }
+          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack || gardenBack || packBack || bindBack || postBack || vegBack || treeBack) {
+            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }), ...(gardenBack && { garden: gardenBack }), ...(packBack && { pack: packBack }), ...(postBack && { post: postBack }), ...(bindBack && { bind: bindBack }), ...(vegBack && { veg: vegBack }), ...(treeBack && { tree: treeBack }) }
             if (tick) {
               if (tick.practice) x.practice = tick.practice
               else delete x.practice
@@ -263,6 +269,14 @@ export function useOwnChallenges(accountId: string | null) {
     const arrange = mergeArrangement(before.arrange, next.arrange)
     if (arrange) x.arrange = arrange
     else delete x.arrange
+    // the Veg patch only grows (T-0189): a pick or a recipe from another view is never undone
+    const veg = mergeVeg(next.veg, before.veg)
+    if (veg) x.veg = veg
+    else delete x.veg
+    // the Choice tree only grows (T-0190): a pick from another view is never undone
+    const tree = mergeTree(next.tree, before.tree)
+    if (tree) x.tree = tree
+    else delete x.tree
     // her games (5 Dec 2026): the newest garden and packed months only grow
     const games = mergeGamesExtras(before, next)
     delete x.garden

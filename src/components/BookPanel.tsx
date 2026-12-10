@@ -101,7 +101,7 @@ interface Props {
   onSleepSeries?: (on: boolean) => void
   /**
    * a sleep series she has listened to all of, and isn't on now (Hanna, 3 December 2026): "Again
-   * from book 1" starts its book 1 again (a re-read, no tokens)
+   * from book 1" starts its book 1 again (a re-read)
    */
   sleepAgain?: { title: string; onAgain: () => void }
   /** a new book by a series author, not asked yet: "Part of a series?" (#131) */
@@ -127,8 +127,8 @@ interface Props {
   next?: { offer: NextOffer; onStart: () => void; onAddWish: () => void }
   /** Up next (upNext.ts), for a book on her pile: whether it is in it, and the button's action */
   upNext?: { on: boolean; onToggle: () => void }
-  /** the Someday shelf (D-0133), for an unread want-to-read book: which side it is on, the tokens, and the move */
-  someday?: { on: boolean; tokens: number; onMove: () => void; onSleep?: () => void }
+  /** the Someday shelf (D-0133), for an unread want-to-read book: which side it is on, whether the pile is full (D-0138), and the move */
+  someday?: { on: boolean; full?: boolean; onMove: () => void; onSleep?: () => void }
   /**
    * opened from the reminder's link (T-0133): focus goes to the Progress slider (or, without
    * one, to Status) and it is scrolled into view, so the next step is right there
@@ -640,7 +640,7 @@ export function BookPanel({
           {upNext.on ? '🎀 In Up next · remove' : '🎀 Add to Up next'}
         </button>
       )}
-      {someday && book.status === 'want' && !book.wish && <SomedayMove book={book} onSomeday={someday.on} tokens={someday.tokens} onMove={someday.onMove} onSleep={someday.onSleep} />}
+      {someday && book.status === 'want' && !book.wish && <SomedayMove book={book} onSomeday={someday.on} full={someday.full} onMove={someday.onMove} onSleep={someday.onSleep} />}
 
       {/* put aside (#187): how far she got; the progress is kept for when she tries again */}
       {book.status === 'dnf' && stoppedAtText(book, true) && (
@@ -854,7 +854,7 @@ export function BookPanel({
             <button type="button" className="btn small" aria-label={`Again from book 1: start ${sleepAgain.title}`} onClick={sleepAgain.onAgain}>
               🌙 Again from book 1
             </button>
-            <span className="muted small-text"> A re-read, no tokens.</span>
+            <span className="muted small-text"> A re-read.</span>
           </p>
         )}
       </div>

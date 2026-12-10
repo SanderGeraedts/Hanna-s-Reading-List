@@ -150,7 +150,6 @@ describe('PileCard: the switch and the lines (T-0023)', () => {
     expect(container.querySelector('.big-number')?.textContent).toBe('0 books waiting')
     expect(heightLine(container)).toBeUndefined()
     expect(theSwitch()).toBeNull()
-    expect(screen.getByText('This month')).toBeTruthy()
   })
 
   it('starts on All again after the card is rendered again', () => {
@@ -188,7 +187,7 @@ describe('PileCard: the switch and the lines (T-0023)', () => {
     // T-0024: the height line and the pace line share one live region right after the switch
     const said = group.nextElementSibling!
     expect([...said.children]).toEqual([line, paceLine(container)])
-    expect(group.previousElementSibling?.textContent).toMatch(/pages · .* to listen/)
+    expect(group.previousElementSibling?.className).toBe('pile-card-meter')
     expect(said.getAttribute('aria-live')).toBe('polite')
     expect(said.getAttribute('aria-atomic')).toBe('true')
     expect(line.hasAttribute('aria-live')).toBe(false)
@@ -228,9 +227,8 @@ describe('PileCard: the switch and the lines (T-0023)', () => {
   it('the rest of the block shows the whole pile and does not change with the switch (the pace line does, T-0024)', () => {
     const { container } = render(<PileCard books={mixed()} />)
     expect(container.textContent).toContain('6 books waiting')
-    expect(screen.getByText(/pages · .* to listen/)).toBeTruthy()
+    expect(screen.getByRole('meter')).toBeTruthy()
     expect(screen.getByText(/At your pace of/)).toBeTruthy()
-    expect(screen.getByText('This month')).toBeTruthy()
     const before = rest(container)
     const paces = new Set<string>()
     for (const name of ['Paper', 'E-book', 'Audiobook', 'All']) {
@@ -241,71 +239,23 @@ describe('PileCard: the switch and the lines (T-0023)', () => {
     expect(paces.size).toBe(4)
   })
 
-  it('keeps the block’s order: pages line, switch, height line, pace line', () => {
+  it('keeps the block’s order: pile meter, switch, height line, pace line', () => {
     const { container } = render(<PileCard books={mixed()} />)
     const kids = [...container.querySelector('section')!.children]
-    const pages = kids.findIndex((el) => /pages · .* to listen/.test(el.textContent ?? ''))
+    const pages = kids.findIndex((el) => el.classList.contains('pile-card-meter'))
     const sw = kids.indexOf(theSwitch()!)
     const said = kids.indexOf(heightLine(container)!.parentElement!)
     expect([sw, said]).toEqual([pages + 1, pages + 2])
     expect([...kids[said].children]).toEqual([heightLine(container), paceLine(container)])
-    expect(kids[said + 1].textContent).toMatch(/This month/i)
+    expect(kids[said + 1]).toBeUndefined()
   })
 })
 
-describe('PileCard: the grey line has the 🎧 line’s hours (T-0036, D-0036)', () => {
-  /** The grey line: the paragraph right after “N books waiting”, if it is the pages and hours line. */
-  const grey = (container: HTMLElement) => {
-    const p = container.querySelector('.big-number')?.nextElementSibling
-    return p?.matches('p.muted.small-text') ? p : null
-  }
-
-  it('on the mixed shelf: “1,200 pages · 22 h to listen”, the same hours as 🎧 Audiobook', () => {
+describe('PileCard: trimmed (Hanna, 10 December 2026)', () => {
+  it('shows the pile meter and no Someday, pages, listening, scale or token lines', () => {
     const { container } = render(<PileCard books={mixed()} />)
-    expect(grey(container)!.textContent).toBe('1,200 pages · ~754 pages (22 h) to listen')
-    press('Audiobook')
-    expect(seen(heightLine(container)!)).toContain(`22${nb}h`)
-    expect(grey(container)!.textContent).toBe('1,200 pages · ~754 pages (22 h) to listen')
-  })
-
-  it('one Storytel book without a length: “9 h 20 min to listen” and no pages half', () => {
-    const { container } = render(<PileCard books={[book('s', { formats: ['storytel'] })]} />)
-    expect(grey(container)!.textContent).toBe('~320 pages (9 h 20 min) to listen')
-  })
-
-  it('one paperback without pages: no grey line', () => {
-    const { container } = render(<PileCard books={[book('p', { formats: ['paperback'] })]} />)
-    expect(grey(container)).toBeNull()
-    expect(container.textContent).not.toMatch(/\d pages|to listen/)
-  })
-
-  /** The hours in the grey line, with regular spaces: "22 h", "9 h 20 min". */
-  const greyHours = (container: HTMLElement) => grey(container)!.textContent!.split(' · ').pop()!.replace(/ to listen$/, '').replace(/^~[\d,]+ pages \((.*)\)$/, '$1')
-
-  it('a huge pile (tester): the grey line and 🎧 Audiobook show the same hours', () => {
-    const shelf = Array.from({ length: 600 }, (_, i) =>
-      book(`h${i}`, i % 3 === 0 ? { formats: ['paperback'], pages: 350 } : i % 3 === 1 ? { formats: ['storytel'], minutes: 613 } : { formats: ['ebook', 'storytel'] }),
-    )
-    const { container } = render(<PileCard books={[finished, ...shelf]} />)
-    // 200 × 613 + 200 × 560 = 234,600 min; the hours have no thousands comma, as formatDuration writes them
-    expect(grey(container)!.textContent).toBe('70,000 pages · ~134,057 pages (3910 h) to listen')
-    press('Audiobook')
-    expect(seen(heightLine(container)!)).toContain(greyHours(container).replace(/ /g, nb))
-  })
-
-  it('only books she listens to (tester): no pages half, the 🎧 line’s hours', () => {
-    const { container } = render(
-      <PileCard books={[finished, book('a', { formats: ['storytel'], pages: 600, minutes: 600 }), book('b', { formats: ['audiobook'] })]} />,
-    )
-    // 600 + 560 min; with one kind there is no switch, so no 🎧 line to compare with on screen
-    expect(grey(container)!.textContent).toBe('~663 pages (19 h 20 min) to listen')
-    expect(theSwitch()).toBeNull()
-  })
-
-  it('no audiobooks at all (tester): pages only, no hours anywhere', () => {
-    const { container } = render(<PileCard books={[finished, book('p', { formats: ['paperback'], pages: 320 }), book('e', { formats: ['ebook'], pages: 180 })]} />)
-    expect(grey(container)!.textContent).toBe('500 pages')
-    expect(container.textContent).not.toMatch(/to listen|Audiobook/)
+    expect(screen.getByRole('meter', { name: /Your pile: \d+ of 15 books/ })).toBeTruthy()
+    expect(container.textContent).not.toMatch(/resting on Someday|to listen|This month|token|added to your pile/)
   })
 })
 

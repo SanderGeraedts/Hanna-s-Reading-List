@@ -468,6 +468,8 @@ describe('the reading corner in the fullest garden (Garden part 1)', () => {
 describe('today in the fullest garden (Garden part 2)', () => {
   const noted = fullYearPath()
   for (const s of noted.stones) s.marks.push({ kind: 'note' })
+  // the Choice tree (T-0190): every garden path step of a year, by five gold stones, in one more draw call
+  noted.stones.filter((s) => s.marks.some((m) => m.kind === 'gold')).slice(0, 5).forEach((s, i) => s.marks.push({ kind: 'tree', steps: [i + 1] }))
   const musicians = Array.from({ length: 24 }, (_, i) => ({
     id: `s${i}`,
     series: `Series ${i}`,
@@ -478,6 +480,13 @@ describe('today in the fullest garden (Garden part 2)', () => {
   }))
   const music: YearMusic = { bandstand: '2026-06-07', musicians, herSeat: true, practiceDays: 300, notes: 366 }
   const DOG = ['#f6eee2', '#fbf7f0', '#8a5a4e']
+
+  it('draws the Choice tree’s path steps in one draw call (T-0190)', () => {
+    const group = buildPath(pathFit(10, sceneColumns(10)), noted, 'summer', false)!
+    const gifts = group.getObjectByName('path-tree') as THREE.InstancedMesh
+    expect(gifts.count).toBe(5)
+    expect(drawCost(group, false).calls).toBeLessThanOrEqual(7)
+  })
   const fullest = (season: (typeof SEASONS)[number]): YearCorner => ({
     tree: {
       books: 200,

@@ -36,7 +36,8 @@ import type { SpeciesId, Tier } from './species'
 
 /** `shop`: bought in the shop (T-0031), id `shop:<purchase id>`, its tier from the purchase */
 /** `seriesEgg`: a series egg ready to hatch (T-0136, D-0104 §6–8), id `m:segg-…`, its tier from its creature */
-export type EggKind = 'welcome' | 'books' | 'hours' | 'streak' | 'series' | 'seriesEgg' | 'challenge' | 'month' | 'bingo' | 'shop'
+/** `tree`: step 4 of the Choice tree's Cookies & creatures branch (T-0190), id `m:tree-<year>`, its tier from its id */
+export type EggKind = 'welcome' | 'books' | 'hours' | 'streak' | 'series' | 'seriesEgg' | 'challenge' | 'month' | 'bingo' | 'shop' | 'tree'
 
 export interface Egg {
   id: string
@@ -53,7 +54,7 @@ export interface Egg {
 }
 
 /** Order on one day: books, hours, streak, series, challenge, month, bingo. */
-const KIND_ORDER: Record<EggKind, number> = { welcome: 0, books: 1, hours: 2, streak: 3, series: 4, seriesEgg: 4, challenge: 5, month: 6, bingo: 7, shop: 8 }
+const KIND_ORDER: Record<EggKind, number> = { welcome: 0, books: 1, hours: 2, streak: 3, series: 4, seriesEgg: 4, challenge: 5, month: 6, bingo: 7, shop: 8, tree: 9 }
 
 const booksTier = (n: number): Tier => (n % BOOKS_LEGENDARY === 0 ? 'legendary' : n % BOOKS_RARE === 0 ? 'rare' : 'common')
 const hoursTier = (n: number): Tier => (n % HOURS_RARE === 0 ? 'rare' : 'common')
@@ -72,6 +73,8 @@ export function eggTier(id: string): Tier | null {
   if (isSeriesEggId(id)) return SERIES_TIER
   if (/^m:challenge-[A-Za-z0-9_-]+$/.test(id)) return CHALLENGE_TIER
   if (/^m:bingo-\d{4}-\d+$/.test(id)) return BINGO_TIER
+  // the Choice tree's egg (T-0190): rare one time in two, else uncommon, from its id alone
+  if (/^m:tree-\d{4}$/.test(id)) return mixedHash(`tier:${id}`) % 2 === 0 ? 'rare' : 'uncommon'
   return null
 }
 

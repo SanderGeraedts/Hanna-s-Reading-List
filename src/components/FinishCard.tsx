@@ -19,6 +19,8 @@ interface Props {
   onLater?: () => void
   /** the optional award nomination, under the questions */
   nominate?: React.ReactNode
+  /** "Choose your bonus" from her 🌳 Choice tree (T-0190), when this finish still has a choice waiting */
+  bonus?: React.ReactNode
   /** a sleep read: the card asks only for stars (Hanna, 3 December 2026) */
   sleep?: boolean
 }
@@ -28,7 +30,7 @@ interface Props {
  * on one card, only the parts still missing on the book. Her taps stay on the card until Save,
  * so a part she has just answered doesn't jump away while she is still choosing.
  */
-export function FinishCard({ book, onShowBook, onSave, onSkip, onLater, nominate, sleep = false }: Props) {
+export function FinishCard({ book, onShowBook, onSave, onSkip, onLater, nominate, bonus, sleep = false }: Props) {
   // what was missing when the card came: fixed, so the card doesn't change shape under her
   const [ask] = useState(() => missingParts(book, sleep))
   const [rating, setRating] = useState<number | undefined>(undefined)
@@ -92,6 +94,7 @@ export function FinishCard({ book, onShowBook, onSave, onSkip, onLater, nominate
           </div>
         )}
         {nominate}
+        {bonus}
         <div className="chips">
           <button type="button" className="btn small primary" aria-label={`Save: ${book.title}`} onClick={save}>
             Save

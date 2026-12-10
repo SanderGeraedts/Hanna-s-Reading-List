@@ -29,12 +29,12 @@ export const SLEEP_SHELF_FROM = '2026-12-03'
 export const KEPT_ON_PILE = '2026-12-01'
 /** A Storytel save asks "Still want it?" after this many days on Someday. */
 export const ASK_AFTER_DAYS = 14
-/** Add tokens she starts with on SOMEDAY_FROM. */
-export const START_TOKENS = 3
-/** Add tokens a book finished from the pile earns. */
-export const TOKENS_PER_FINISH = 2
-/** a sleep read finished from the sleep shelf earns half a token; joining it is free (Hanna, 3 December) */
-export const SLEEP_TOKENS_PER_FINISH = 0.5
+/**
+ * The pile cap (Hanna, 10 December 2026, D-0138, in place of D-0133's add tokens): her pile holds at
+ * most this many books, Up next included, the sleep shelf not. A book joins freely while the pile has
+ * fewer; when it is full she picks a pile book to go back to Someday first (the swap question).
+ */
+export const PILE_CAP = 15
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 const dayNumber = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86_400_000
@@ -70,7 +70,7 @@ export function pileJoinDay(b: Book, sleep = false): string | undefined {
 
 /**
  * The day a sleep read joined the sleep shelf, from SLEEP_SHELF_FROM on: what would have been a
- * join to the pile (added by hand and waiting, moved over with a token, or moved up by its series).
+ * join to the pile (added by hand and waiting, moved over, or moved up by its series).
  * The sleep reads already on the pile or Someday at the move, Storytel saves and books that become
  * a sleep read later come in free.
  */
@@ -119,7 +119,7 @@ function rawStateAt(b: Book, day: string): 'pile' | 'someday' | undefined {
 /**
  * The day she started a book while it rested on Someday (Hanna, 2 December 2026: most of her
  * books come from Storytel, which starts them by itself). Starting it moves it onto the pile that
- * day: it uses a token, and finishing it earns 2 and counts as read from the pile. A brand-new
+ * day: it counts as a join, and finishing it counts as read from the pile. A brand-new
  * Storytel save she starts skips "Still want it?" the same way. Worked out, never written.
  */
 export function somedayStartDay(b: Book, sleep = false): string | undefined {
@@ -160,7 +160,7 @@ export const onThePile = (b: Book) => b.status === 'want' && !b.wish && !isSomed
 /** The ids of her sleep reads: all of them stand on the '🌙 Sleep' bookcase. */
 export function sleepShelfIds(books: readonly Book[]): Set<string> {
   // working out series is slow on a big shelf: skip it when nothing is marked, and work it out
-  // once per shelf (the tokens, joins and finishes all ask)
+  // once per shelf (the cap, joins and finishes all ask)
   if (!books.some((b) => b.sleepRead || b.sleepSeries)) return new Set()
   let ids = sleepCache.get(books)
   if (!ids) sleepCache.set(books, (ids = sleepReadIds(books as Book[])))
@@ -187,8 +187,8 @@ export function pileBooks(books: readonly Book[], sleep: ReadonlySet<string> = s
 
 /**
  * Finishing a sleep-series book moves the next book of that series up to the sleep shelf by itself,
- * using a token, like the series move to the pile: the patch, or undefined when it already joined
- * (a token was counted for it before) or isn't an unread sleep read.
+ * like the series move to the pile: the patch, or undefined when it already joined (counted
+ * before) or isn't an unread sleep read.
  */
 export function sleepMoveUpPatch(next: Book, sleep: ReadonlySet<string>, day = localDay()): Pick<Book, 'pileFrom' | 'someday'> | undefined {
   if (!waitsOnSleepShelf(next, sleep) || timesRead(next) > 0) return undefined
@@ -196,7 +196,7 @@ export function sleepMoveUpPatch(next: Book, sleep: ReadonlySet<string>, day = l
   return toPilePatch(day)
 }
 
-/** The patch that puts a book on the pile today (it uses a token). */
+/** The patch that puts a book on the pile today (a join; mind the cap, D-0138). */
 export const toPilePatch = (day = localDay()): Pick<Book, 'pileFrom' | 'someday'> => ({ pileFrom: day, someday: undefined })
 
 /** The patch that puts a pile book on Someday: it leaves Up next too. An earlier `pileFrom` is kept. */
@@ -210,7 +210,7 @@ export const storytelSavePatch = (day = localDay()): Pick<Book, 'someday'> => ({
 
 /**
  * A book leaving Up next that only stood on the pile because it was in Up next at the big move:
- * it stays on the pile (marked as kept, which uses no token).
+ * it stays on the pile (marked as kept, not a new join).
  */
 export function leaveUpNextPatch(b: Book): Pick<Book, 'pileFrom'> | Record<string, never> {
   if (b.pileFrom || b.someday || addedDay(b) >= SOMEDAY_FROM || !unreadWant(b)) return {}
@@ -228,7 +228,7 @@ export function stillWantIt(books: readonly Book[], today = localDay()): Book[] 
     .sort((a, b) => a.someday!.since.localeCompare(b.someday!.since) || a.id.localeCompare(b.id))
 }
 
-// ---- finishes from the pile, joins and tokens ---------------------------------------------------
+// ---- finishes from the pile and joins ---------------------------------------------------------
 
 /** Every finish day from SOMEDAY_FROM up to `today` of a book that was on the pile then. */
 export function pileFinishDays(books: readonly Book[], today = localDay()): Array<{ book: Book; day: string }> {
@@ -250,13 +250,13 @@ export function pileJoins(books: readonly Book[], today = localDay()): Array<{ b
 }
 
 /**
- * From this day (Hanna, 5 December 2026) a re-read of a sleep read earns half a token too, at most
+ * From this day (Hanna, 5 December 2026) a re-read of a sleep read counted too (for the old add tokens), at most
  * once a calendar month per book; re-reads before it never did, so no count already made changes.
  */
 export const SLEEP_REREAD_FROM = '2026-12-05'
 
 /**
- * Every sleep-read finish that earns half a token, up to `today`: the first read of a sleep read
+ * Every sleep-read finish that counted (it earned half an add token before D-0138), up to `today`: the first read of a sleep read
  * finished from the sleep shelf (from SLEEP_SHELF_FROM; it had waited there unread), and from
  * SLEEP_REREAD_FROM every re-read too, at most one earning finish per book per calendar month.
  */
@@ -294,30 +294,56 @@ export function sleepJoins(books: readonly Book[], today = localDay()): Array<{ 
   })
 }
 
+// ---- the pile cap (D-0138) ----------------------------------------------------------------------
+
+/** How full her pile is: `count` books of `cap`. */
+export interface PileFill {
+  count: number
+  cap: number
+  /** a book may join without sending one back */
+  room: boolean
+  /** more than the cap (from before the cap, or the series move): nothing moves by itself */
+  over: boolean
+}
+
+/** How full her pile is now: the pile books (Up next included, sleep reads not) against PILE_CAP. */
+export function pileFill(books: readonly Book[]): PileFill {
+  const count = pileBooks(books).length
+  return { count, cap: PILE_CAP, room: count < PILE_CAP, over: count > PILE_CAP }
+}
+
+/** "Pile 12 / 15": the meter's words. */
+export const pileMeterText = ({ count, cap }: Pick<PileFill, 'count' | 'cap'>) => `Pile ${count} / ${cap}`
+
 /**
- * Her add tokens: 3 to start, 2 for every book finished from the pile, minus 1 for every book that
- * joined the pile. Sleep reads (Hanna, 3 December, later): joining the sleep shelf is always free,
- * the sleep-series move up too, and a first read finished from it earns half a token
- * (SLEEP_TOKENS_PER_FINISH), so the count can show halves. Worked out from her books, so every device agrees; it can go
- * below zero (she can always add a book, the counter just shows she is in the red).
+ * The swap question's first line, said plainly: "Your pile is full: 15 of 15." or, over the cap,
+ * "Your pile has 17 of 15." with what a swap does then.
  */
-export function addTokens(books: readonly Book[], today = localDay()): number {
-  const pile = TOKENS_PER_FINISH * pileFinishDays(books, today).length - pileJoins(books, today).length
-  const sleep = SLEEP_TOKENS_PER_FINISH * sleepFinishDays(books, today).length
-  return START_TOKENS + pile + sleep
+export function swapLine({ count, cap }: Pick<PileFill, 'count' | 'cap'>): string {
+  if (count <= cap) return `Your pile is full: ${count} of ${cap}.`
+  return `Your pile has ${count} of ${cap}. A swap keeps it at ${count}: one goes back, one joins.`
 }
 
-/** A token count with halves: 2, ½, 2½. */
-const tokenNumber = (n: number) => {
-  const whole = Math.floor(n + 1e-9)
-  const half = n - whole >= 0.5 - 1e-9
-  return half ? (whole ? `${whole}½` : '½') : String(whole)
+/**
+ * The swap (D-0138): `out` goes back to Someday and `incoming` joins the pile, one for one. The
+ * patches, in order; the caller saves both.
+ */
+export function swapPatches(incoming: Book, out: Book, day = localDay()): Array<[string, Partial<Book>]> {
+  return [
+    [out.id, toSomedayPatch(day)],
+    [incoming.id, toPilePatch(day)],
+  ]
 }
 
-/** "🎟️ 2 tokens left", "🎟️ 1 token left", "🎟️ 2½ tokens left", "🎟️ 2 tokens in the red". */
-export function tokensText(n: number): string {
-  if (n < 0) return `🎟️ ${tokenNumber(-n)} ${-n === 1 ? 'token' : 'tokens'} in the red`
-  return `🎟️ ${tokenNumber(n)} ${n === 1 ? 'token' : 'tokens'} left`
+/**
+ * A book she just added that landed on the pile while it was already full (D-0138): it goes to
+ * Someday for now, and the swap question offers to make room. Undefined when it may stay: not on
+ * the pile, a sleep read, or there was room before it.
+ */
+export function fullPileAddPatch(books: readonly Book[], added: Book, day = localDay()): Pick<Book, 'someday'> | undefined {
+  if (!onThePile(added) || sleepShelfIds(books).has(added.id)) return undefined
+  const before = pileBooks(books).filter((b) => b.id !== added.id).length
+  return before >= PILE_CAP ? { someday: { since: day } } : undefined
 }
 
 // ---- this month's balance ----------------------------------------------------------------------
@@ -343,7 +369,7 @@ export function balanceLine({ added, read }: PileBalance): string {
   if (added === 0 && read === 0) return 'A fresh start: nothing added or read from your pile yet this month.'
   if (read > added) return `Your pile is ${read - added} smaller than at the start of the month 🎉`
   if (read === added) return 'In balance: as many out as in.'
-  return `Your pile grew by ${added - read} this month. A finish earns 2 tokens.`
+  return `Your pile grew by ${added - read} this month.`
 }
 
 /**
@@ -386,5 +412,5 @@ export function stillOnPile(books: readonly Book[], today = localDay()): Book[] 
     .sort((a, b) => onPileSince(a).localeCompare(onPileSince(b)) || a.id.localeCompare(b.id))
 }
 
-/** "Keep it on my pile": asked again a year later; no token, no new join. */
+/** "Keep it on my pile": asked again a year later; no new join. */
 export const keepOnPilePatch = (day = localDay()): Pick<Book, 'pileAsked'> => ({ pileAsked: day })

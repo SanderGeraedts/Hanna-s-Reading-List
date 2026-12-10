@@ -64,6 +64,25 @@ describe('buildSteps and village', () => {
     expect(buildSteps(books, TODAY).map((s) => s.book.id)).toEqual(['pile'])
   })
 
+  it('since 10 December a finished Someday book builds a piece too, a sleep read never (T-0191)', () => {
+    const someday = (id: string, day: string, extra: Partial<Book> = {}) =>
+      done(id, day, { pileFrom: undefined, started: undefined, someday: { since: '2026-12-02' }, ...extra })
+    const books = [
+      done('pile', '2026-12-05'),
+      someday('before', '2026-12-09'),
+      someday('from', '2026-12-10'),
+      someday('later', '2026-12-12'),
+      someday('future', '2026-12-25'),
+      someday('sleep', '2026-12-12', { sleepRead: true }),
+    ]
+    const ids = buildSteps(books, TODAY).map((s) => s.book.id)
+    expect(ids).toEqual(expect.arrayContaining(['pile', 'from', 'later']))
+    expect(ids).not.toContain('before')
+    expect(ids).not.toContain('future')
+    expect(ids).not.toContain('sleep')
+    expect(ids.slice(0, 3)).toEqual(['pile', 'from', 'later'])
+  })
+
   it('builds in finishing order, each finish one piece', () => {
     const books = [done('b', '2026-12-09'), done('a', '2026-12-04'), done('c', '2026-12-15')]
     const v = village(books, TODAY)

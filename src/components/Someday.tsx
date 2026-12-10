@@ -2,10 +2,12 @@ import { useMemo, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { somedayChoices } from '#/lib/readNext'
-import { addTokens, keepOnPilePatch, letGoPatch, monthBalance, balanceLine, onPileSince, scaleTilt, stillOnPile, stillWantIt, toSomedayPatch, totalBalance, toPilePatch, tokensText } from '#/lib/someday'
+import { keepOnPilePatch, letGoPatch, monthBalance, balanceLine, onPileSince, pileFill, pileMeterText, scaleTilt, stillOnPile, stillWantIt, toSomedayPatch, totalBalance } from '#/lib/someday'
 import type { PileBalance as Balance } from '#/lib/someday'
+import { noteLetGo } from '#/lib/somedayDreams'
 import { MINI_SIZE, miniTournamentDue, readMiniAnswer, writeMiniAnswer } from '#/lib/miniTournament'
 import { PileTournament } from './PileTournament'
+import { usePileJoin } from './PileSwap'
 import { Cover } from './common'
 
 type Update = (id: string, patch: Partial<Book>) => void
@@ -37,9 +39,11 @@ export function useSomedayWaiting(books: Book[], onUpdate: Update, onShowBook: (
   // a year on the pile (Hanna, 3 December 2026): stay on the pile, or back to Someday?
   const long = useMemo(() => stillOnPile(books, today).slice(0, 3), [books, today])
   const due = useMemo(() => miniTournamentDue(books, answered, today), [books, answered, today])
-  const tokens = useMemo(() => addTokens(books, today), [books, today])
-  /** the tournament being played: its books and tokens are fixed when it starts */
-  const [playing, setPlaying] = useState<{ key: string; choices: Book[]; tokens: number } | null>(null)
+  const fill = useMemo(() => pileFill(books), [books])
+  // joining the pile minds the cap: when it is full she picks a book to make room (D-0138)
+  const pile = usePileJoin(books, onUpdate, today)
+  /** the tournament being played: its books, and whether the pile had room, are fixed when it starts */
+  const [playing, setPlaying] = useState<{ key: string; choices: Book[]; room: boolean } | null>(null)
 
   const answer = (key: string) => {
     writeMiniAnswer(key)
@@ -47,7 +51,7 @@ export function useSomedayWaiting(books: Book[], onUpdate: Update, onShowBook: (
   }
 
   const node =
-    asks.length > 0 || long.length > 0 || due || playing ? (
+    asks.length > 0 || long.length > 0 || due || playing || pile.node ? (
       <>
         {long.length > 0 && (
           <ul className="waiting-list still-on-pile">
@@ -91,14 +95,18 @@ export function useSomedayWaiting(books: Book[], onUpdate: Update, onShowBook: (
                     You saved it on Storytel {agoText(b.someday!.since, today)}. It’s waiting on Someday.
                   </p>
                   <div className="chips">
-                    <button type="button" className="btn small primary tall" aria-label={`Yes, put ${b.title} on my pile`} onClick={() => onUpdate(b.id, toPilePatch(today))}>
+                    <button type="button" className="btn small primary tall" aria-label={`Yes, put ${b.title} on my pile`} onClick={() => pile.join(b)}>
                       Yes, to my pile
                     </button>
-                    <button type="button" className="btn small tall" aria-label={`No, let ${b.title} go`} onClick={() => onUpdate(b.id, letGoPatch(b, today))}>
+                    <button type="button" className="btn small tall" aria-label={`No, let ${b.title} go`} onClick={() => {
+                        noteLetGo(b.id, today)
+                        onUpdate(b.id, letGoPatch(b, today))
+                      }}
+                    >
                       No, let it go
                     </button>
                   </div>
-                  <p className="muted small-text">Yes uses a token · {tokensText(tokens)}</p>
+                  {!fill.room && <p className="muted small-text">Your pile is full ({pileMeterText(fill)}): Yes asks which book makes room.</p>}
                 </div>
               </li>
             ))}
@@ -114,12 +122,12 @@ export function useSomedayWaiting(books: Book[], onUpdate: Update, onShowBook: (
                 <p className="waiting-title">
                   You finished <strong>{due.book.title}</strong>! Pick a book from Someday for your pile?
                 </p>
-                <p className="muted small-text">A mini tournament of {MINI_SIZE} · the winner uses a token · {tokensText(tokens)}</p>
+                <p className="muted small-text">A mini tournament of {MINI_SIZE} · free · {pileMeterText(fill)}</p>
                 <div className="chips">
                   <button
                     type="button"
                     className="btn small primary tall"
-                    onClick={() => setPlaying({ key: due.key, choices: somedayChoices(books, today), tokens })}
+                    onClick={() => setPlaying({ key: due.key, choices: somedayChoices(books, today), room: fill.room })}
                   >
                     Play
                   </button>
@@ -134,9 +142,9 @@ export function useSomedayWaiting(books: Book[], onUpdate: Update, onShowBook: (
         {playing && (
           <PileTournament
             choices={playing.choices}
-            mini={{ size: MINI_SIZE, tokens: playing.tokens }}
+            mini={{ size: MINI_SIZE, room: playing.room }}
             onWinner={(winner) => {
-              onUpdate(winner.id, toPilePatch(today))
+              pile.join(winner)
               answer(playing.key)
             }}
             onOpen={(id) => {
@@ -146,6 +154,7 @@ export function useSomedayWaiting(books: Book[], onUpdate: Update, onShowBook: (
             onClose={() => setPlaying(null)}
           />
         )}
+        {pile.node}
       </>
     ) : undefined
   return { node }
@@ -153,12 +162,11 @@ export function useSomedayWaiting(books: Book[], onUpdate: Update, onShowBook: (
 
 /**
  * This month's balance under the pile (D-0133): books that joined the pile against books read
- * from it, the add tokens, and a little lemon when the pile shrank.
+ * from it, how full the pile is (D-0138), and a little lemon when the pile shrank.
  */
 export function PileBalance({ books, today = localDay() }: { books: Book[]; today?: string }) {
   const balance = useMemo(() => monthBalance(books, today), [books, today])
   const total = useMemo(() => totalBalance(books, today), [books, today])
-  const tokens = useMemo(() => addTokens(books, today), [books, today])
   return (
     <div className="pile-balance">
       {/* the scale keeps running since 2 December, it never starts over (Hanna, 2 December) */}
@@ -174,15 +182,38 @@ export function PileBalance({ books, today = localDay() }: { books: Book[]; toda
       </div>
       <p className="small-text">{balanceLine(balance)}</p>
       {balance.read > balance.added && <p className="small-text">🍋 Your lemon tree grew this month</p>}
-      <p className={tokens < 0 ? 'small-text pile-tokens in-red' : 'small-text pile-tokens'}>
-        {tokensText(tokens)}
-      </p>
+      <PileMeter books={books} />
     </div>
   )
 }
 
-/** "Move to my pile" / "Move to Someday" in the book panel (D-0133). */
-export function SomedayMove({ book, onSomeday, tokens, onMove, onSleep }: { book: Book; onSomeday: boolean; tokens: number; onMove: () => void; onSleep?: () => void }) {
+/**
+ * "Pile 12 / 15" with a little fill bar (Hanna, 10 December 2026, D-0138): on the pile bookcase,
+ * the dashboard's pile block and the Add a book dialog.
+ */
+export function PileMeter({ books, className = '' }: { books: readonly Book[]; className?: string }) {
+  const fill = useMemo(() => pileFill(books), [books])
+  const share = Math.min(1, fill.count / fill.cap)
+  const state = fill.over ? ' over' : fill.room ? '' : ' full'
+  return (
+    <span
+      className={`pile-meter${state}${className ? ` ${className}` : ''}`}
+      role="meter"
+      aria-valuemin={0}
+      aria-valuemax={fill.cap}
+      aria-valuenow={fill.count}
+      aria-label={`Your pile: ${fill.count} of ${fill.cap} books`}
+    >
+      <span className="pile-meter-text">{pileMeterText(fill)}</span>
+      <span className="pile-meter-bar" aria-hidden>
+        <span style={{ width: `${Math.round(share * 100)}%` }} />
+      </span>
+    </span>
+  )
+}
+
+/** "Move to my pile" / "Move to Someday" in the book panel (D-0133); joining minds the cap (D-0138). */
+export function SomedayMove({ book, onSomeday, full, onMove, onSleep }: { book: Book; onSomeday: boolean; full?: boolean; onMove: () => void; onSleep?: () => void }) {
   return (
     <div className="someday-move">
       {/* a Someday book straight to the Sleep bookcase (Hanna, 5 December 2026) */}
@@ -194,7 +225,7 @@ export function SomedayMove({ book, onSomeday, tokens, onMove, onSleep }: { book
       <button type="button" className="btn small" onClick={onMove} aria-label={onSomeday ? `Move ${book.title} to my pile` : `Move ${book.title} to Someday`}>
         {onSomeday ? '📚 Move to my pile' : '🌙 Move to Someday'}
       </button>
-      {onSomeday && <span className="muted small-text"> uses a token · {tokensText(tokens)}</span>}
+      {onSomeday && full && <span className="muted small-text"> your pile is full: you choose which book makes room</span>}
     </div>
   )
 }
@@ -240,7 +271,7 @@ function BalanceScale({ balance }: { balance: Balance }) {
 /**
  * Several Someday books to the 🌙 Sleep bookcase at once (Hanna, 5 December 2026): a list of her
  * Someday books with tick boxes, then one button moves the ticked ones. A sleep read waits on the
- * Sleep bookcase only (shelfFilter.inBookcase) and costs no token, so nothing else changes.
+ * Sleep bookcase only (shelfFilter.inBookcase), so nothing else changes.
  */
 export function SomedayToSleep({ books, onMove, onClose }: { books: readonly Book[]; onMove: (ids: string[]) => void; onClose: () => void }) {
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
@@ -267,7 +298,7 @@ export function SomedayToSleep({ books, onMove, onClose }: { books: readonly Boo
           <p className="muted small-text">There are no books on Someday right now.</p>
         ) : (
           <>
-            <p className="muted small-text">Tick the books you want to listen to as sleep reads. They move to the Sleep bookcase; sleep reads use no tokens.</p>
+            <p className="muted small-text">Tick the books you want to listen to as sleep reads. They move to the Sleep bookcase; sleep reads don’t count on your pile.</p>
             <ul className="sleep-move-list" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '0.35rem', maxHeight: '55vh', overflowY: 'auto' }}>
               {books.map((b) => (
                 <li key={b.id}>

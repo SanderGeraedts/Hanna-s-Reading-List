@@ -1,12 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { tokensText } from './someday'
 import type { Book } from './library'
 
 vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async () => ({ updated: 't' }) }))
 
 const {
   SLEEP_SHELF_FROM,
-  addTokens,
   isSomeday,
   pileBooks,
   pileFinishDays,
@@ -135,7 +133,7 @@ describe('tokens on the sleep shelf', () => {
   it('her count on 3 December is exactly what it was before the switch', () => {
     const books = shelf()
     for (const day of ['2026-12-02', SLEEP_SHELF_FROM]) {
-      expect(addTokens(books, day)).toBe(addTokens(withoutSleep(books), day))
+      expect(pileJoins(books, day).map((j) => [j.book.id, j.day])).toEqual(pileJoins(withoutSleep(books), day).map((j) => [j.book.id, j.day]))
       expect(totalBalance(books, day)).toEqual(totalBalance(withoutSleep(books), day))
       expect(monthBalance(books, day)).toEqual(monthBalance(withoutSleep(books), day))
     }
@@ -153,29 +151,26 @@ describe('tokens on the sleep shelf', () => {
 
   it('moves the sleep reads from Someday over for free', () => {
     const books = shelf()
-    expect(addTokens(books, '2026-12-20')).toBe(addTokens(books, SLEEP_SHELF_FROM))
+    expect(pileJoins(books, '2026-12-20')).toEqual(pileJoins(books, SLEEP_SHELF_FROM))
   })
 
-  it('a new sleep read waiting on the shelf is free; its first finish from there gives ½; a re-read nothing (Hanna, 3 Dec)', () => {
+  it('a new sleep read waiting on the shelf never joins the pile; its first finish from there counts once a month (Hanna, 3 Dec)', () => {
     const added = book('new', '2026-12-05', { sleepRead: true })
-    const base = addTokens(shelf(), '2026-12-20')
-    expect(addTokens([...shelf(), added], '2026-12-20')).toBe(base)
     expect(sleepJoins([added], '2026-12-20').map((j) => j.day)).toEqual(['2026-12-05'])
     expect(pileJoins([added], '2026-12-20')).toEqual([])
 
     const read = apply(added, { status: 'read', started: ['2026-12-08'], finished: ['2026-12-10'] })
-    expect(addTokens([...shelf(), read], '2026-12-20')).toBe(base + 0.5)
+    expect(sleepFinishDays([read], '2026-12-20').map((f) => f.day)).toEqual(['2026-12-10'])
     expect(pileFinishDays([read], '2026-12-20')).toEqual([])
 
     const again = apply(read, { finished: ['2026-12-10', '2026-12-15'], readCount: 2 })
-    expect(addTokens([...shelf(), again], '2026-12-20')).toBe(base + 0.5)
+    expect(sleepFinishDays([again], '2026-12-20').map((f) => f.day)).toEqual(['2026-12-10'])
   })
 
   it('from 5 Dec a re-read earns ½ too, at most once a calendar month per book (Hanna, 5 Dec)', () => {
     const old = book('loved', '2026-06-01', { sleepRead: true, status: 'read', readCount: 5, finished: ['2026-11-20', '2026-12-03', '2026-12-06', '2026-12-20', '2027-01-04', '2027-01-30'] })
     // 20 Nov and 3 Dec come before the rule; 6 Dec earns (20 Dec is the same month); 4 Jan earns (30 Jan the same month)
     expect(sleepFinishDays([old], '2027-02-01').map((f) => f.day)).toEqual(['2026-12-06', '2027-01-04'])
-    expect(addTokens([old], '2027-02-01')).toBe(addTokens([], '2027-02-01') + 1)
     // nothing after today counts yet
     expect(sleepFinishDays([old], '2026-12-31').map((f) => f.day)).toEqual(['2026-12-06'])
   })
@@ -184,15 +179,15 @@ describe('tokens on the sleep shelf', () => {
     const old = book('old', '2026-06-01', { sleepRead: true, status: 'read', started: ['2026-12-06'], finished: ['2026-12-08'] })
     expect(sleepJoins([old], '2026-12-20')).toEqual([])
     expect(sleepFinishDays([old], '2026-12-20').map((f) => f.day)).toEqual(['2026-12-08'])
-    expect(addTokens([old], '2026-12-20')).toBe(addTokens([], '2026-12-20') + 0.5)
   })
 
   it('a Storytel save and a book that becomes a sleep read later come in free', () => {
     const save = book('save', '2026-12-05', { sleepRead: true, ...storytelSavePatch('2026-12-05') })
     expect(sleepJoins([save], '2026-12-20')).toEqual([])
-    // a pile book she ticks as a sleep read: sleep reads never cost a token, so its token comes back
+    // a pile book she ticks as a sleep read: it leaves the pile's joins
     const hand = book('hand', '2026-12-05')
-    expect(addTokens([apply(hand, { sleepRead: true })], '2026-12-20')).toBe(addTokens([hand], '2026-12-20') + 1)
+    expect(pileJoins([hand], '2026-12-20')).toHaveLength(1)
+    expect(pileJoins([apply(hand, { sleepRead: true })], '2026-12-20')).toEqual([])
   })
 })
 
@@ -205,7 +200,6 @@ describe('sleep series move up by themselves', () => {
     const patch = sleepMoveUpPatch(shelf[1], sleep, '2026-12-06')
     expect(patch).toEqual({ pileFrom: '2026-12-06', someday: undefined })
     const moved = [shelf[0], apply(shelf[1], patch!), shelf[2]]
-    expect(addTokens(moved, '2026-12-06')).toBe(addTokens(shelf, '2026-12-06'))
     expect(sleepJoins(moved, '2026-12-06').map((j) => j.book.id)).toEqual(['p2'])
     expect(pileJoins(moved, '2026-12-06')).toEqual([])
     expect(pileBooks(moved)).toEqual([])
@@ -219,14 +213,5 @@ describe('sleep series move up by themselves', () => {
     const hand = book('hand', '2026-12-05', { series: 'Percy Jackson', seriesIndex: 2, sleepSeries: 'percy jackson' })
     expect(sleepMoveUpPatch(hand, new Set(['hand']), '2026-12-08')).toBeUndefined()
     expect(sleepMoveUpPatch(book('x', '2026-06-01'), new Set(), '2026-12-08')).toBeUndefined()
-  })
-})
-
-describe('half tokens (Hanna, 3 Dec)', () => {
-  it('shows halves in the token line', () => {
-    expect(tokensText(2.5)).toBe('🎟️ 2½ tokens left')
-    expect(tokensText(0.5)).toBe('🎟️ ½ tokens left')
-    expect(tokensText(1)).toBe('🎟️ 1 token left')
-    expect(tokensText(-1.5)).toBe('🎟️ 1½ tokens in the red')
   })
 })

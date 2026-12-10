@@ -38,6 +38,10 @@ import { cleanConcerts } from './concerts'
 import type { Concert } from './concerts'
 import { cleanArrangement } from './arrangeStore'
 import type { Arrangement } from './arrangeStore'
+import { cleanVeg } from './veg/store'
+import type { Veg } from './veg/store'
+import { cleanTree } from './tree/store'
+import type { Tree } from './tree/store'
 
 /**
  * The extras entry (D-0107): small settings that ride in her own challenges, so the server at
@@ -50,6 +54,12 @@ import type { Arrangement } from './arrangeStore'
  * and round-trip test.
  *
  * It also keeps her kept days (T-0143, D-0110): reading days of books she removed.
+ *
+ * And her Veg patch (T-0189, 10 December 2026): one `veg` key, beds, vegetables picked and
+ * recipes cooked, about 400 bytes at most (veg/store.ts, which imports only its catalogue).
+ *
+ * And her 🌳 Choice tree (T-0190, 10 December 2026): one `tree` key, her bonus picks per year,
+ * about 190 bytes at most (tree/store.ts, no imports). Every bonus is worked out from it.
  *
  * And her real concerts (5 December 2026): one `concerts` key, at most 16 entries (concerts.ts).
  * And her podcasts (5 December 2026): one `podcasts` key, a bookmark per podcast, at most 6 and
@@ -140,6 +150,10 @@ export interface Extras {
   bind?: Bind
   /** her Book post: parcels, friends' names, wish cards, postcards (Book post, 5 Dec 2026, T-0168), about 1 kB at most */
   post?: Post
+  /** her Veg patch: beds, vegetables picked, recipes cooked (T-0189, 10 Dec 2026), about 400 bytes at most */
+  veg?: Veg
+  /** her Choice tree: her bonus picks per reading year (T-0190, 10 Dec 2026), about 190 bytes at most */
+  tree?: Tree
 }
 
 /** at most 10 treats at a time (Hanna's cap, 29 November 2026; D-0120 §1, D-0125 §6): room for the dog and the practice tick */
@@ -186,6 +200,8 @@ export function extrasOf(list: readonly OwnChallenge[]): Extras {
     ...(e.attic !== undefined && { attic: e.attic }),
     ...(e.bind !== undefined && { bind: e.bind }),
     ...(e.post !== undefined && { post: e.post }),
+    ...(e.veg !== undefined && { veg: e.veg }),
+    ...(e.tree !== undefined && { tree: e.tree }),
   }
 }
 
@@ -193,7 +209,7 @@ export const extrasEmpty = (x: Extras) =>
   x.treatEvery === undefined && !x.treats?.length && !Object.keys(x.keptDays ?? {}).length && !Object.keys(x.darts ?? {}).length &&
   !Object.keys(x.dog ?? {}).length && !Object.keys(x.practice ?? {}).length && !Object.keys(x.repaired ?? {}).length &&
   !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length && !Object.keys(x.awards ?? {}).length &&
-  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen && !x.village?.length && !x.garden && !x.pack?.length && !x.attic && !x.bind && !x.post
+  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen && !x.village?.length && !x.garden && !x.pack?.length && !x.attic && !x.bind && !x.post && !x.veg && !x.tree
 
 /** The entry that carries the extras, with its filler fields (D-0107 §1). */
 export function extrasEntry(x: Extras, year: number): OwnChallenge {
@@ -227,6 +243,8 @@ export function extrasEntry(x: Extras, year: number): OwnChallenge {
     ...(x.attic && { attic: x.attic }),
     ...(x.bind && { bind: x.bind }),
     ...(x.post && { post: x.post }),
+    ...(x.veg && { veg: x.veg }),
+    ...(x.tree && { tree: x.tree }),
   }
 }
 
@@ -290,7 +308,7 @@ export function cleanTreat(raw: unknown): Treat | null {
  */
 export function cleanExtras(raw: Record<string, unknown>, year: number): Extras {
   const out: Extras = {}
-  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen, village, garden, pack, bind, post } = raw
+  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen, village, garden, pack, bind, post, veg, tree } = raw
   if (
     isInt(treatEvery, TREAT_EVERY_MIN, TREAT_EVERY_MAX) &&
     typeof treatsFrom === 'number' &&
@@ -362,6 +380,12 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
   // Book post (5 Dec 2026, T-0168): about 1 kB at most, kept before the treats
   const postClean = cleanPost(post)
   if (postClean) out.post = postClean
+  // the Veg patch (T-0189): about 400 bytes at most, kept before the treats
+  const vegClean = cleanVeg(veg)
+  if (vegClean) out.veg = vegClean
+  // the Choice tree (T-0190): about 190 bytes at most, kept before the treats
+  const treeClean = cleanTree(tree, year)
+  if (treeClean) out.tree = treeClean
   if (Array.isArray(treats)) {
     const seen = new Set<string>()
     const list: Treat[] = []

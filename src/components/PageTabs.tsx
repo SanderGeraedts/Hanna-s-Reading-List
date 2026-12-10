@@ -4,7 +4,7 @@ import { requestBookshop } from './bookshop/BookshopCard'
 import { DEFAULT_TABS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subscribeTabs, underMore, writeTabs } from '#/lib/pageTabs'
 import type { TabId } from '#/lib/pageTabs'
 
-export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games' | 'bracket'
+export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games' | 'bracket'
 
 export const VIEWS = [
   { view: 'shelf', icon: '📚', label: 'Bookshelf' },
@@ -20,6 +20,10 @@ export const VIEWS = [
   { view: 'village', icon: '🏡', label: 'Village' },
   // a fish for every finished book, one tank per reading year (T-0177, 9 Dec 2026)
   { view: 'aquarium', icon: '🐠', label: 'Aquarium' },
+  // pages read grow surprise vegetables she cooks into felt recipe cards (T-0189, 10 Dec 2026)
+  { view: 'veg', icon: '🥕', label: 'Veg patch' },
+  // a bonus to choose after every finished book, growing a yearly tree (T-0190, 10 Dec 2026)
+  { view: 'tree', icon: '🌳', label: 'Choice tree' },
   // her nights: the sky, the sheep, the night stage and tonight's sleep read (Hanna, 4 Dec 2026)
   { view: 'night', icon: '🌙', label: 'Night' },
   // darts against The Bookworm (T-0150)
