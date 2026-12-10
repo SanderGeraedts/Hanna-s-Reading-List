@@ -65,3 +65,4 @@ no motion with reduced motion.
 - Remaining: Hanna tries the Village block in the local app; tasks index to be regenerated after merging; no PR yet (local branch village-2026-12-05).
 - 2026-12-05: Hanna tried it in the local app and said push; it goes live in one squashed PR with the village, Tidy up and the Games page.
 - Remaining: the UX designer's review after the build; Hanna checks it on the live site.
+- 2026-12-09 ux-designer: reviewed: matches the design (Village block, empty state, sign, row, album, reduced motion); one small fix: the ✦ keepsake star is too faint and small (3.3:1, 2.6:1 on the lilac highlight); can pass. The fix rides along with T-0173.

@@ -7,9 +7,10 @@ import type { BuildingKind, Piece } from './surprise'
 /**
  * Dev server only: `?village=all` makes every plot after the first a surprise building, so Hanna can
  * see them with the demo shelf (`?demo=1`). `?village=off` turns it off. Never in a production build.
+ * The 🏡 Village page also lends a few finished treehouses then (villagePage.ts, T-0173).
  */
 export const VILLAGE_PREVIEW_KEY = 'hrl-dev-village'
-function villagePreviewAll(): boolean {
+export function villagePreviewAll(): boolean {
   if (!import.meta.env.DEV || import.meta.env.MODE === 'test') return false
   try {
     return typeof localStorage !== 'undefined' && localStorage.getItem(VILLAGE_PREVIEW_KEY) === 'all'

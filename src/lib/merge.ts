@@ -66,6 +66,8 @@ export function mergeBooks(keep: Book, other: Book): Book {
     accent: keep.accent,
     badgeColor: keep.badgeColor,
     signed: keep.signed || other.signed || undefined,
+    // a blind date's bow (T-0179): the earlier yes, so the merged copy keeps it
+    blindDate: [keep.blindDate, other.blindDate].filter(Boolean).sort()[0],
     sleepRead: keep.sleepRead || other.sleepRead || undefined,
     sleepSeries: keep.sleepSeries ?? other.sleepSeries,
     seriesAsked: keep.seriesAsked || other.seriesAsked || undefined,

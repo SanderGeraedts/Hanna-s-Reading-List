@@ -44,8 +44,8 @@ describe('the Games page (Hanna, 5 Dec 2026)', () => {
     // Tidy up and the Kitchen were taken out (Hanna, 5 Dec 2026, T-0166)
     expect(cards.some((t) => t.includes('Tidy up') || t.includes('Kitchen'))).toBe(false)
     expect(cards.some((t) => t.includes('Walled garden'))).toBe(true)
-    expect(screen.getByRole('button', { name: /^Packing/ }).textContent).toContain('1 month ready to pack')
-    expect(within(screen.getByRole('button', { name: /^Packing/ })).getByRole('img', { name: 'something waits' })).toBeTruthy()
+    // Packing never has a dot: she packs when she feels like it (Hanna, 9 Dec 2026, T-0176)
+    expect(within(screen.getByRole('button', { name: /^Packing/ })).queryByRole('img', { name: 'something waits' })).toBeNull()
     expect(within(screen.getByRole('button', { name: /^Walled garden/ })).queryByRole('img', { name: 'something waits' })).toBeNull()
   })
 
@@ -61,7 +61,7 @@ describe('the Games page (Hanna, 5 Dec 2026)', () => {
     let opened = false
     render(<>{gamesWaitingLine([book('a', ['2026-12-06'])], ['2026-12-06'], {}, TODAY, () => (opened = true))}</>)
     expect(screen.getByText('Something is waiting in Games')).toBeTruthy()
-    expect(screen.getByText(/2 seed packets in the basket, 1 month ready to pack|seed packets in the basket/)).toBeTruthy()
+    expect(screen.getByText(/seed packets in the basket/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Play ›' }))
     expect(opened).toBe(true)
   })
@@ -110,6 +110,8 @@ describe('packing', () => {
   it('packs a month by keyboard, puts the box in the attic and shows its books', () => {
     render(<Page game="pack" books={books} />)
     fireEvent.click(screen.getByRole('button', { name: /Pack it November 2026/ }))
+    // Cosy or Tricky first (T-0182)
+    fireEvent.click(screen.getByRole('button', { name: /Cosy/ }))
     const box = makeBox(booksOfMonth(books, '2026-11'), '2026-11')
     const boxEl = screen.getByRole('button', { name: /^The box,/ })
     let cursor = { x: 0, y: 0 }
@@ -128,9 +130,10 @@ describe('packing', () => {
       enter(boxEl)
     }
     expect(screen.getByText('All packed.')).toBeTruthy()
-    expect(saved().pack).toEqual(['2026-11'])
+    // every piece in: a perfect pack, its gold star in the marks entry (T-0182)
+    expect(saved().pack).toEqual(['2026-11', '~2611b'])
     fireEvent.click(screen.getByRole('button', { name: 'To the attic' }))
-    fireEvent.click(screen.getByRole('button', { name: 'November 2026' }))
+    fireEvent.click(screen.getByRole('button', { name: /^November 2026/ }))
     expect(screen.getByRole('heading', { name: 'In the box: November 2026' })).toBeTruthy()
     expect(screen.getByText('Book b')).toBeTruthy()
   })
@@ -138,6 +141,7 @@ describe('packing', () => {
   it("a piece that doesn't fit slides back", () => {
     render(<Page game="pack" books={books} />)
     fireEvent.click(screen.getByRole('button', { name: /Pack it November 2026/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Cosy/ }))
     const boxEl = screen.getByRole('button', { name: /^The box,/ })
     const first = screen.getAllByRole('button').find((b) => /^(Book: |a )/.test(b.getAttribute('aria-label') ?? ''))!
     enter(first)

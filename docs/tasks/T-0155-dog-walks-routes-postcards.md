@@ -2,13 +2,13 @@
 id: T-0155
 title: "Her dog part 2: reading walks along real routes, the map, postcards, toys found on walks, route badges and one dashboard line"
 description: "She picks her first route on the first day (Dutch coast, Camino de Santiago, West Highland Way or past her books' countries); a usual reading day walks about 8 km at her friendship pace, sleep reads never count, Storytel by estimate; the walk is drawn on the world map; towns send app-drawn postcards into an album; finished routes give their badge, a trick and a scarf; one small line in Reading today."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0154]
 decisions: [D-0123, D-0120, D-0122, D-0121, D-0116, D-0110, D-0093, D-0109, D-0112, D-0002, G-0019, G-0026, G-0031]
 raised_on: 2026-11-29
-done_on: ""
-result: ["local branch T-0155-dog-walks (no pull request yet: Hanna's standing rule, local first)"]
+done_on: 2026-12-01
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302"]
 ---
 
 # Goal
@@ -428,3 +428,4 @@ Server stopped afterwards. The developer added no Log line for the fix; noted he
 - 2026-11-30 tester: sent back: on a 390 px phone, tapping the envelope opens her panel at its head, and "A postcard from …" is about 105 px below the bottom of the screen (Design §2 says "opens her panel at the postcard"; it was checked only at 1280). Everything else passes (vitest, tsc, harness check, dog tests stable over 3 runs, sleep reads, a long walk, an empty shelf, dog and practice both kept when saved).
 - 2026-11-30 tester: passed (re-check of the send-back at c16b644: at 390×844 the dashboard line opens her panel with "A postcard from …" in view; at 1280 only the side card scrolls; vitest 326 files passed, tsc clean, harness check passed).
 - Remaining: Hanna's local try (Done when 5).
+- 2026-12-09 lead: went live in the combined squash #302 on 1 Dec 2026; in daily use on the live site since; closed in the to-do tidy-up Hanna asked for on 9 Dec 2026. Done.

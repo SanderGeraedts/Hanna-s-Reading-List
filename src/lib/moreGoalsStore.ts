@@ -9,6 +9,8 @@ export interface MoreGoals {
   p?: Record<string, number>
   /** pile goal per year: how many books smaller the pile should be by the year's end */
   pile?: Record<string, number>
+  /** the last year whose New Year goal card she finished or skipped (fresh start, T-0174) */
+  fs?: number
 }
 
 const isInt = (x: unknown, min: number, max: number): x is number => Number.isInteger(x) && (x as number) >= min && (x as number) <= max
@@ -36,5 +38,6 @@ export function cleanMoreGoals(raw: unknown): MoreGoals | undefined {
   if (p) out.p = p
   const pile = cleanYears(r.pile, 1000)
   if (pile) out.pile = pile
+  if (isInt(r.fs, 2000, 3000)) out.fs = r.fs
   return Object.keys(out).length ? out : undefined
 }

@@ -59,6 +59,8 @@ export function CottagePlot({
   aboveRow,
   highlight,
   keepsakes,
+  rowless = false,
+  hour,
 }: {
   books: Book[]
   pets?: readonly Pet[]
@@ -71,6 +73,10 @@ export function CottagePlot({
   highlight?: number
   /** keepsakes per building (plot number) */
   keepsakes?: ReadonlyMap<number, number>
+  /** on the 🏡 Village page (T-0173): only the plot; the village stands along the lane */
+  rowless?: boolean
+  /** the hour the drawing goes by (the Village page's clock); else now */
+  hour?: number
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const v = useMemo(() => village(books, today), [books, today])
@@ -82,7 +88,7 @@ export function CottagePlot({
   const handled = useRef<{ total: number; pop: CottagePop } | null>(null)
   const loaded = books.length > 0
   const row = useRef<HTMLUListElement>(null)
-  const clock = timeOfDay()
+  const clock = timeOfDay(hour)
 
   useBrowserLayoutEffect(() => {
     if (!loaded) return
@@ -159,8 +165,8 @@ export function CottagePlot({
       <p className="muted small-text">{materialLine(materials)}</p>
       {builderLine && <p className="muted small-text">{builderLine}</p>}
       {aboveRow}
-      {homes === 0 && <p className="muted small-text cottage-hint">Tap the plot for your village album</p>}
-      {homes > 0 && (
+      {!rowless && homes === 0 && <p className="muted small-text cottage-hint">Tap the plot for your village album</p>}
+      {!rowless && homes > 0 && (
         <ul className="village-row" ref={row} aria-label={`Your village: ${homes} ${homes === 1 ? 'building' : 'buildings'}, newest first`}>
           {rowItems.map((c) => {
             const name = c.surprise ? BUILDINGS[c.surprise.kind].name.replace(/^the /, 'The ') : `Cottage ${c.index + 1}`
@@ -182,7 +188,7 @@ export function CottagePlot({
           })}
         </ul>
       )}
-      {homes > 0 && (
+      {!rowless && homes > 0 && (
         <button type="button" className="btn village-album-btn" onClick={() => openAlbum('village')}>
           🏡 Open the village album
         </button>

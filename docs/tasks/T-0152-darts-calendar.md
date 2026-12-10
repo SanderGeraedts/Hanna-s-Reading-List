@@ -2,13 +2,13 @@
 id: T-0152
 title: "Darts part 3: her darts calendar and Monday ticks, darts days and nights, tournaments with a countdown, the Order of Merit, the year in darts, a darts ranking of her books, and darts facts on darts days"
 description: "Darts days from her darts-only Google calendar (read by a server function, failing quietly) or Monday ticks, with a ✓; darts nights with double pages, a room look and a between-legs goal; tournaments from her calendar (knock-outs and a Premier League table of creature players), a countdown, the Order of Merit, a darts page in the year wrap-up, a ranking bracket of her books, the December rule and darts facts or a checkout of the day on darts days."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0150]
 decisions: [D-0116, D-0117, D-0118, D-0119, D-0013, D-0045, D-0093, D-0002, G-0019, G-0026, G-0031]
 raised_on: 2026-11-29
-done_on: ""
-result: []
+done_on: 2026-12-01
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302"]
 ---
 
 # Goal
@@ -501,3 +501,4 @@ must then be read green before the pull request is marked ready.
 - 2026-11-29 developer: tester's send-back fixed. (1) A window longer than 35 days is now saved as its 4 characters with length `z` plus an **end piece** of 4 more (the same code, the end day of the year, `0`), so a Premier League ends on its real last night (across New Year too); nothing stretches through later darts days any more. It passes `cleanDarts` unchanged and stays inside the 64 characters a year, so the 800-byte budget holds (`store.test.ts` passes). (2) A coming darts day that was in the last calendar answer this device read and is gone from the new one is cleared, also in a week left with no event; a day she ticked was never in an answer and stays, and past days never change. (3) "World Darts Championship" (so "PDC World Darts Championship") is read as the Worlds; "PDC World Championship" already was. Also: "You've seen every darts fact!" shows on darts days only. Tests in `src/lib/darts/part3.test.ts` ("tester send-back": weekly darts nights all year around a Premier League, the Worlds countdown in November, exact lengths up to 330 days, a lone event removed, ticks and past days kept, the official names). For the architect: D-0117's `t` row needs a note for the end piece (8 characters for a long window, still at most 64 a year), and D-0118 §5 for the extra Worlds name. The bitmap still can't tell a ticked day from a calendar one, so another device that never read the old answer keeps a removed day until a later answer replaces its week (a separate "ticked" bitmap would break the 800-byte budget). Checks: affected tests 186 passed; `pnpm test` 271 files passed, 2 skipped; 3319 tests passed, 22 skipped; `pnpm run build` exit 0; `pnpm exec harness check` all ✓.
 - 2026-11-29 tester: passed (re-check, local: long windows keep their real end, a removed coming calendar night is cleared, the Worlds' official name is read; task tests twice, pnpm test, build and harness check pass).
 - Remaining: Hanna pasting her own darts calendar link on her own device and seeing her darts days (Done when 4); pushing, the pull request and its CI run wait for her say-so.
+- 2026-12-09 lead: went live in the combined squash #302 on 1 Dec 2026; in daily use on the live site since; closed in the to-do tidy-up Hanna asked for on 9 Dec 2026. Done.

@@ -125,7 +125,7 @@ export function readLocalGoal(key: string): number | null {
   }
 }
 
-function writeLocalGoal(key: string, goal: number | null) {
+export function writeLocalGoal(key: string, goal: number | null) {
   try {
     if (goal) localStorage.setItem(key, String(goal))
     else localStorage.removeItem(key)

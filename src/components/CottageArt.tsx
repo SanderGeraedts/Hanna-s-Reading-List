@@ -20,6 +20,8 @@ export const ART_H = 170
 const STONE = '#ddd2c6'
 const BEAM = '#c49a74'
 const GLASS = '#fff6d6'
+/** a lit window in the evening (the 🏡 Village page) */
+export const LIT = '#ffd36e'
 const LINE = 'rgba(92, 72, 104, 0.32)'
 
 export interface Resident {
@@ -407,14 +409,15 @@ function Builder({ x, y, mood }: { x: number; y: number; mood: BuilderMood }) {
   )
 }
 
-/** A tiny cottage for the village row: walls, roof and door in its own palette. */
-export function MiniCottage({ palette, size = 26 }: { palette: CottagePalette; size?: number }) {
+/** A tiny cottage for the village row: walls, roof and door in its own palette (on the 🏡 Village page with snow on the roof in winter and lit windows in the evening). */
+export function MiniCottage({ palette, size = 26, snow, lit }: { palette: CottagePalette; size?: number; snow?: boolean; lit?: boolean }) {
   return (
     <svg className="ck-mini" viewBox="0 0 26 24" width={size} height={(size * 24) / 26} aria-hidden="true">
       <rect x={5} y={11} width={16} height={12} fill={palette.wall} stroke={LINE} />
       <path d="M2 12 L13 3 L24 12 Z" fill={palette.roof} stroke={LINE} />
       <rect x={11} y={16} width={4} height={7} rx={1.5} fill={palette.door} />
-      <rect x={7} y={14} width={3} height={3} fill={GLASS} />
+      <rect x={7} y={14} width={3} height={3} fill={lit ? LIT : GLASS} className={lit ? 'ck-mini-lit' : undefined} />
+      {snow && <path className="ck-mini-snow" d="M2.6 11.6 L13 3.2 L23.4 11.6 Q21.5 10.2 19.6 11.2 Q17.6 9.6 15.6 10.9 Q13.4 9.4 11.2 10.9 Q9 9.5 7 11.1 Q4.8 10 2.6 11.6 Z" />}
     </svg>
   )
 }

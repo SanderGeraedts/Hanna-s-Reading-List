@@ -2,13 +2,13 @@
 id: T-0148
 title: "Make the red fox and the capybara look and move more like the real animals, while staying cute"
 description: "The red fox and the capybara get true animal shapes (snout, ears, paws, tail) with big friendly eyes and soft round bodies, and natural poses (walk, sit, sleep, tail swish, ear twitch); outfits still fit every growth stage, the den budget holds and phones stay light."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0114, D-0033, D-0040, D-0043, D-0034, D-0089, G-0019, G-0031]
 raised_on: 2026-11-29
-done_on: ""
-result: []
+done_on: 2026-12-01
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302"]
 ---
 
 # Goal
@@ -444,3 +444,4 @@ at 1280 and 390 px with and without reduce motion), and Hanna's own look (Done w
 - 2026-11-29 ux-designer: reviewed: matches (all five send-back points fixed; den motion on computer, phone and reduce motion checked on the running app)
 - 2026-11-29 tester: passed (pnpm test, build, harness check green; creature tests twice; per-species caps, colours, other species, outfit anchors, phone and reduce-motion rules checked; only the two species' stills changed; no pet names)
 - Remaining: Hanna looks at both on her own computer and says they are right (Done when 4); then push and PR when she says so.
+- 2026-12-09 lead: went live in the combined squash #302 on 1 Dec 2026; in daily use on the live site since; closed in the to-do tidy-up Hanna asked for on 9 Dec 2026. Done.

@@ -2,13 +2,13 @@
 id: T-0172
 title: "Let Claude play along in her darts prediction brackets through an MCP server"
 description: "A token-guarded MCP server at /api/bracket-mcp: Claude reads her running brackets, sets its own picks as \"Claude\", fills only what is still empty (draw names, match days, results) and can save a newer PDC top 32; a secret-guarded hook on the account server reaches only games.predict of one account."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0170]
 decisions: [D-0003, D-0005, D-0077, D-0136, D-0137, G-0019, G-0026]
 raised_on: 2026-12-06
-done_on: ""
-result: []
+done_on: 2026-12-09
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/346", "https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/349"]
 ---
 
 # Goal
@@ -74,3 +74,4 @@ Nothing visible in the app beyond what Claude enters (its picks show as one more
 - Remaining: Sander's steps under *Needs Sander*, then Hanna adds the server to Claude and confirms Claude's picks show on her bracket page.
 - 2026-12-09 developer: merged as #346 (Sander set the token and secret on Netlify and the NAS); its title carried `[skip netlify]`, so this docs-only PR deploys it.
   Remaining: check `/api/bracket-mcp` answers 401 without the token, then Hanna adds the server to Claude.
+- 2026-12-09 lead: Sander merged #346 and #349 deployed it; Hanna added the server to Claude and confirmed on 9 Dec 2026 that Claude's picks show on her bracket page (Claude has picks for all 64 first-round matches). Done.

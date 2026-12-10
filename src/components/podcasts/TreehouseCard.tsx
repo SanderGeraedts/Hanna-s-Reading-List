@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PIECES_PER_TREEHOUSE, forestOf, nextPiece, readTreeSeen, treeLine, treePop, writeTreeSeen } from '#/lib/podcasts/treehouse'
 import type { TreePop, Treehouse } from '#/lib/podcasts/treehouse'
-import { longDay } from '#/lib/cottage'
+import { treehousesLine } from '#/lib/villagePage'
 import { openPodcasts } from '#/lib/podcasts/sheet'
-import { MiniTreehouse, TreehouseArt } from './TreehouseArt'
+import { TreehouseArt } from './TreehouseArt'
 
 const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
@@ -15,16 +15,14 @@ const reducedMotion = () => {
   }
 }
 
-/** Finished treehouses shown in the forest row; more show as "+N". */
-const ROW_MAX = 8
-
 /**
  * The Treehouse block on the dashboard (Hanna, 5 December 2026): every podcast episode she marks
  * as heard one by one adds a piece; after 20 a forest animal moves in and a new tree starts. The
  * treehouse is saved with her podcasts (treehouse.ts); only a device "seen" mark is kept here, so a
- * new piece pops in once (never with reduced motion).
+ * new piece pops in once (never with reduced motion). Finished treehouses live in the 🏡 Village
+ * (T-0173, 9 Dec 2026): this block keeps only the tree in progress and one line to the village.
  */
-export function TreehouseCard({ treehouse, hasPodcasts }: { treehouse: Treehouse | undefined; hasPodcasts: boolean }) {
+export function TreehouseCard({ treehouse, hasPodcasts, onOpenVillage }: { treehouse: Treehouse | undefined; hasPodcasts: boolean; onOpenVillage?: () => void }) {
   const forest = useMemo(() => forestOf(treehouse), [treehouse])
   const [pop, setPop] = useState<TreePop | null>(null)
   const handled = useRef<{ total: number; pop: TreePop } | null>(null)
@@ -80,25 +78,15 @@ export function TreehouseCard({ treehouse, hasPodcasts }: { treehouse: Treehouse
             </p>
           ))}
         {forest.done.length > 0 && (
-          <details className="treehouse-forest">
-            <summary aria-label={`Your forest: ${forest.done.length} ${forest.done.length === 1 ? 'treehouse' : 'treehouses'}. Show who lives there.`}>
-              <span className="treehouse-row">
-                {forest.done.slice(-ROW_MAX).map((t) => (
-                  <MiniTreehouse key={t.index} animal={t.animal.emoji} />
-                ))}
-                {forest.done.length > ROW_MAX && <span className="small-text">+{forest.done.length - ROW_MAX}</span>}
-              </span>
-              <span className="small-text">Your forest</span>
-            </summary>
-            <ul className="treehouse-list small-text">
-              {[...forest.done].reverse().map((t) => (
-                <li key={t.index}>
-                  <span aria-hidden>{t.animal.emoji}</span> Treehouse {t.index + 1}: {t.animal.name}
-                  {t.day && <span className="muted"> · {longDay(t.day)}</span>}
-                </li>
-              ))}
-            </ul>
-          </details>
+          <p className="small-text treehouse-village">
+            {onOpenVillage ? (
+              <button type="button" className="link-btn" onClick={onOpenVillage}>
+                🏡 {treehousesLine(forest.done.length)} →
+              </button>
+            ) : (
+              <>🏡 {treehousesLine(forest.done.length)}</>
+            )}
+          </p>
         )}
       </div>
     </section>

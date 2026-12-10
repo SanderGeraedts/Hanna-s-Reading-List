@@ -2,13 +2,13 @@
 id: T-0144
 title: "Make the bookshelf a cosy book room: a weather window, a lilac mug, favourite covers in frames and a fireplace"
 description: "Four more cosy extras in 🎨 (D-0111): a window with the real weather in the town she types (Open-Meteo, keyless, falls back to the app's day/night), a steaming lilac mug by her current book, up to three top-rated covers framed on the wall, and a fireplace lit on autumn/winter evenings or when it's cold; a still glow with no light on a phone."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0111, D-0045, D-0022, D-0035, D-0002, D-0003, D-0077, G-0019, G-0026, G-0031]
 raised_on: 2026-11-29
-done_on: ""
-result: ["local branch T-0144-cosy-room (no pull request this round: everything local)"]
+done_on: 2026-12-01
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302"]
 ---
 
 # Goal
@@ -377,3 +377,4 @@ Developer's run, 2026-11-29 (the tester runs it again independently):
   dimmed with the room at night. Plant left as is. Check: vitest src/lib src/server + affected
   components 2055 passed; `pnpm test` 3002 passed; build passes; `harness check` passes. Lesson
   added. Back to the UX designer.
+- 2026-12-09 lead: went live in the combined squash #302 on 1 Dec 2026; in daily use on the live site since; closed in the to-do tidy-up Hanna asked for on 9 Dec 2026. Done.

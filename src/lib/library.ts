@@ -157,6 +157,12 @@ export interface Book {
   dust?: { off: string; blown?: number }
   /** its place in Up next (upNext.ts), 1 first; left out = not in Up next. Only counts on the pile. */
   upNext?: number
+  /**
+   * a blind date she said yes to (blindDate.ts, T-0179): the day (yyyy-mm-dd) she unwrapped it and
+   * said "Let's read it"; a little bow in Up next, a heart-and-ribbon sticker once finished.
+   * Left out = not a blind date (D-0002)
+   */
+  blindDate?: string
   /** the day (yyyy-mm-dd) she planned to start this pile book, from the Calendar (plannedDays.ts); left out = none */
   planned?: string
   /** the day she last said "Keep it on my pile" after a year on it (someday.ts, stillOnPile); left out = never asked */

@@ -4,6 +4,7 @@ import type { Book } from '#/lib/library'
 import { UP_NEXT_MAX, moveInUpNext, orderPatches, upNextList } from '#/lib/upNext'
 import type { AddResult } from '#/lib/upNext'
 import { Cover } from './common'
+import { BLIND_DATE_BOW, isBlindDate } from '#/lib/blindDate'
 
 type Update = (id: string, patch: Partial<Book>) => void
 
@@ -52,9 +53,15 @@ export function UpNextCard({ books, onShowBook, onUpdate }: { books: Book[]; onS
               <span className="up-next-place" aria-hidden>
                 {i + 1}
               </span>
-              <button className="cover-btn" title={b.title} aria-label={`${i + 1}. ${b.title}`} onClick={() => onShowBook(b.id)}>
+              <button className="cover-btn" title={b.title} aria-label={`${i + 1}. ${b.title}${isBlindDate(b) ? ' (a blind date)' : ''}`} onClick={() => onShowBook(b.id)}>
                 <Cover book={b} small />
               </button>
+              {/* a blind date she said yes to wears a little bow (T-0179) */}
+              {isBlindDate(b) && (
+                <span className="up-next-bow" title="A blind date" aria-hidden>
+                  {BLIND_DATE_BOW}
+                </span>
+              )}
               <span className="up-next-moves">
                 <button type="button" className="link-btn" aria-label={`Move ${b.title} earlier`} disabled={i === 0} onClick={() => move(b.id, i - 1)}>
                   ‹

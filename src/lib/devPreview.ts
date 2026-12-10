@@ -67,6 +67,8 @@ export const CELEBRATION_PREVIEWS: Record<
   'winter-start': { at: [2027, 12, 21, 18, 0] },
   'new-years-eve': { at: [2027, 12, 31, 23, 30] },
   'new-year': { at: [2028, 1, 1, 10, 0] },
+  // the New Year goal card (T-0174): 2 January 2027, so last year is 2026
+  'fresh-start': { at: [2027, 1, 2, 10, 0] },
   // year awards (2 Dec 2026): award night for this year's books
   'award-night': { at: [2026, 12, 21, 19, 0] },
   // the first day of each season (Hanna, 5 Dec 2026): the book room, the window and the dashboard's accent switch
@@ -84,7 +86,7 @@ export const CELEBRATION_PREVIEWS: Record<
  * and, while the darts-night preview is on, sets the page's clock to that evening (time still runs).
  * A function, so a production build, which never calls it, drops it.
  */
-export const previewClockScript = () => `(function(){try{var V=new URLSearchParams(location.search).get('village');if(V==='off')localStorage.removeItem('hrl-dev-village');else if(V)localStorage.setItem('hrl-dev-village',V)}catch(e){}})();(function(){try{var G=new URLSearchParams(location.search).get('garden');if(G==='off')localStorage.removeItem(${JSON.stringify(GARDEN_PREVIEW_KEY)});else if(G)localStorage.setItem(${JSON.stringify(GARDEN_PREVIEW_KEY)},G)}catch(e){}})();(function(){try{var W=new URLSearchParams(location.search).get('worlds');if(!W)return;${JSON.stringify(WORLDS_SEEN_KEYS)}.forEach(function(k){localStorage.removeItem(k)});if(W==='off')localStorage.removeItem(${JSON.stringify(WORLDS_PREVIEW_KEY)});else localStorage.setItem(${JSON.stringify(WORLDS_PREVIEW_KEY)},W)}catch(e){}})();(function(){try{var K=${JSON.stringify(PREVIEW_KEY)};var M=${JSON.stringify(CELEBRATION_PREVIEWS)};var q=new URLSearchParams(location.search).get('preview');
+export const previewClockScript = () => `(function(){try{var V=new URLSearchParams(location.search).get('village');if(V==='off')localStorage.removeItem('hrl-dev-village');else if(V)localStorage.setItem('hrl-dev-village',V)}catch(e){}})();(function(){try{var D=new URLSearchParams(location.search).get('villageDay');if(D==='off')localStorage.removeItem('hrl-dev-village-day');else if(D)localStorage.setItem('hrl-dev-village-day',D)}catch(e){}})();(function(){try{var G=new URLSearchParams(location.search).get('garden');if(G==='off')localStorage.removeItem(${JSON.stringify(GARDEN_PREVIEW_KEY)});else if(G)localStorage.setItem(${JSON.stringify(GARDEN_PREVIEW_KEY)},G)}catch(e){}})();(function(){try{var W=new URLSearchParams(location.search).get('worlds');if(!W)return;${JSON.stringify(WORLDS_SEEN_KEYS)}.forEach(function(k){localStorage.removeItem(k)});if(W==='off')localStorage.removeItem(${JSON.stringify(WORLDS_PREVIEW_KEY)});else localStorage.setItem(${JSON.stringify(WORLDS_PREVIEW_KEY)},W)}catch(e){}})();(function(){try{var K=${JSON.stringify(PREVIEW_KEY)};var M=${JSON.stringify(CELEBRATION_PREVIEWS)};var q=new URLSearchParams(location.search).get('preview');
 if(q==='darts-night'||(q&&M[q]))localStorage.setItem(K,q);if(q==='off')localStorage.removeItem(K);
 var p=localStorage.getItem(K),R=Date,t;
 if(p==='darts-night')t=[${+DARTS_NIGHT_DAY.slice(0, 4)},${+DARTS_NIGHT_DAY.slice(5, 7)},${+DARTS_NIGHT_DAY.slice(8, 10)},${DARTS_NIGHT_HOUR},${DARTS_NIGHT_MINUTE}];
@@ -181,6 +183,16 @@ export const PREVIEW_HOLIDAY_BACKUP_KEY = 'hrl-dev-preview:holiday-backup'
 export function previewHoliday(h: Holiday | undefined, today: string): Holiday {
   const at = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
   return { ...(h?.w && { w: h.w }), f: at(-2), t: at(7), ...(h?.p && { p: h.p }) }
+}
+
+/**
+ * `?preview=holiday-over` (More Packing, T-0182): a holiday of eight days that ended on `last`
+ * (a day before today on which she finished a book, picked by the loader), so it is over and
+ * Packing's holiday suitcase waits with the books she finished on it. Her beach badges are kept;
+ * `?preview=off` gives her own holiday back.
+ */
+export function previewHolidayOver(h: Holiday | undefined, last: string): Holiday {
+  return { ...(h?.w && { w: h.w }), f: addDaysIso(last, -7), t: last }
 }
 
 /**

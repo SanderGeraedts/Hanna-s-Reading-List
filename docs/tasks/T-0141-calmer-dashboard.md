@@ -2,13 +2,13 @@
 id: T-0141
 title: "Make the dashboard calmer: drop Hidden today, the counts line and three cards, and give the Bookshop a tab"
 description: "Removes the Hidden today line, the plain counts line under the shelf title, and the Added today, Pick of the day and Today in your world cards (old layouts still load), and adds a Bookshop tab on the computer so the shop keeps a way in."
-status: Doing
+status: Done
 size: small
 depends_on: []
 decisions: [D-0109, D-0093, D-0092, D-0002, G-0019, G-0031]
 raised_on: 2026-11-28
-done_on: ""
-result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/300"]
+done_on: 2026-12-01
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302"]
 ---
 
 # Goal
@@ -249,3 +249,4 @@ Verdict: **passed**. Only *Done when* 5 (Hanna on the deploy preview) remains.
   facts before 1 December, no duplicates, Bookshop tab and More › Bookshop tried in the browser).
   Not pushed or marked ready: the pull request needs a CI run on this code first.
   Remaining: Done when 5, Hanna on the deploy preview (computer and phone).
+- 2026-12-09 lead: went live in the combined squash #302 on 1 Dec 2026; in daily use on the live site since; closed in the to-do tidy-up Hanna asked for on 9 Dec 2026. Done.

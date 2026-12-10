@@ -2,13 +2,13 @@
 id: T-0151
 title: "Darts part 2: the dartboard challenge, the wall board and trophy cabinet, earned flights, around the clock, Shanghai, a darts challenge pack, darts sayings, the darts look and Arrange by darts"
 description: "A yearly dartboard of reading goals with single, double, treble and bull; a wall dartboard and trophy cabinet in the book room; flights and barrels earned only; around the clock and a daily Shanghai; darts-named challenges; darts sayings; the darts look (flight bookmarks, dartboard medals, trophies in the nooks) with its switch and December rule; Arrange by darts."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0150]
 decisions: [D-0116, D-0117, D-0119, D-0045, D-0013, D-0027, D-0002, G-0019, G-0031]
 raised_on: 2026-11-29
-done_on: ""
-result: ["Darts part 2 built and tested locally: dartboard with swaps, wall board and trophy cabinet, earned flights and barrels, around the clock, Shanghai, the darts challenge pack, the darts look with its switch and December rule, Arrange by darts"]
+done_on: 2026-12-01
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302"]
 ---
 
 # Goal
@@ -432,3 +432,4 @@ is passed as `christmasOn = false` until T-0146 is merged.
 - 2026-11-29 ux-designer: reviewed: matches (second look: phone sheet above the bar with swap tappable at 360 and 390, full-width Dartboard and side-by-side cards at 1280, dashboard line wraps whole at 360, cabinet in her wood).
 - 2026-11-29 tester: passed (darts tests twice 90/90, pnpm test 3109 passed, build, harness check, budget tests; protected files untouched; 26 extra break-it tests all passed). Local only, no pull request.
 - Remaining: Hanna tries it on the local app and says when to push (then a pull request and CI); wire `christmasOn` once T-0146 is merged.
+- 2026-12-09 lead: went live in the combined squash #302 on 1 Dec 2026; in daily use on the live site since; closed in the to-do tidy-up Hanna asked for on 9 Dec 2026. Done.

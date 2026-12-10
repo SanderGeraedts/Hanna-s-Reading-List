@@ -2,13 +2,13 @@
 id: T-0140
 title: "Make the spines readable in the evening room, and keep it cosy"
 description: "In the room's evening look (Day & night, 19:00–07:00) the dark spines, their titles and the books on the lower shelves are lifted by the evening light itself, so every title reads on her phone while the room stays clearly dimmer and warmer than by day; checked by a test on the evening light and by measured screenshots at phone size."
-status: Doing
+status: Done
 size: small
 depends_on: []
 decisions: [D-0045, D-0027, D-0022, D-0020, D-0087, G-0019]
 raised_on: 2026-11-28
-done_on: ""
-result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/299"]
+done_on: 2026-12-01
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302"]
 ---
 
 # Goal
@@ -415,3 +415,4 @@ retry.
 - 2026-11-29 developer (second review): the spine light is unchanged. The evening's warmth comes back as two night-only layers over the canvas (`EveningGlow.tsx`, styled in `styles.css`): an amber soft-light glow (`#ffb070`-ish, alpha 0.2 over the shelves up to 0.4 in the corners, plus 0.16 from the top) and a light warm multiply "dusk" (0.18 to 0.3), both `pointer-events: none`. They add no light and no draw call, and recolour no spine, wood or wallpaper. The soft-light alone made the room as bright as the day (97 %), so the dusk layer keeps it dimmer. The fairy-light bulbs turn a deeper amber at night (`BULB_NIGHT` 1/0.6/0.2, twinkling around 0.9 instead of 0.78). The clock moved up into `BookshelfScene` so the scene and the glow share it. Merged `origin/main` (docs-only conflicts in `lessons.md` and the generated index). Re-shot the eight after-screens and measured against `main` at 13:00 (`measure.mjs` now also prints the room's mean luminance and red/blue over rows 470–1570). **Room red/blue at 21:00 vs 13:00: walnut/lavender 4.13/2.37 = 1.74×, ebony/midnight 3.42/2.16 = 1.58×** (walnut/midnight 1.67×, ebony/lavender 1.67×; at least 1.3× needed). Room brightness 85–91 % of the day. Spines: brightness 85–106 %, ink vs spine 3.37–6.93, spine vs bookcase 0.91–1.03× (at least 0.88× needed). 13:00: room 100–101 %, red/blue 1.00× (no change by day). Tests: `EveningGlow.test.tsx` (3 tests; it fails without this change because the component does not exist), affected files 32 passed; `pnpm test` 2948 passed, 22 skipped; `tsc` and build pass. `measure-shelf` not re-run: the glow is HTML, and the bulbs keep their one instanced mesh. Local commit, not pushed.
 - 2026-11-29 ux-designer: reviewed: matches (glow build fead86d: titles read at 21:00, room 85-87 % of day, red/blue 1.52-1.56x day, koala/wall/bulbs visibly warm; header untouched)
 - 2026-11-29 tester: passed (glow build fead86d, locally): ink 3.37–6.93, spines 85–106 % of day, spine vs case 0.91–1.03× of day, room red/blue 1.58–1.74× of 13:00, 13:00 unchanged; tests, build, harness check pass, draw calls as on `main`. Committed locally only, not pushed. Remaining: push and a green CI run without retry before marking ready; Hanna checks on her phone in the evening that she can read the spines and see the books.
+- 2026-12-09 lead: went live in the combined squash #302 on 1 Dec 2026; in daily use on the live site since; closed in the to-do tidy-up Hanna asked for on 9 Dec 2026. Done.

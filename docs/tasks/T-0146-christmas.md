@@ -2,13 +2,13 @@
 id: T-0146
 title: "Christmas: an Advent calendar, an Advent wreath and a Christmas room"
 description: "December's Advent calendar (24 doors opened by reading days, each with a room decoration, a Christmas book fact and 5 cookies; door 24 a Christmas outfit and the tree fully lit), an Advent wreath that lights a candle each Advent Sunday, and a Christmas room (pastel-lit tree, stockings, garlands, snow at the window, candles), all worked out with nothing new saved (D-0113)."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0144]
 decisions: [D-0113, D-0111, D-0045, D-0033, D-0081, D-0079, D-0022, D-0020, D-0002, D-0003, D-0077, G-0019, G-0031]
 raised_on: 2026-11-29
-done_on: ""
-result: ["local branch T-0146-christmas (no pull request: everything stays local until Hanna says so)"]
+done_on: 2026-12-01
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302"]
 ---
 
 # Goal
@@ -555,3 +555,4 @@ No code change is asked for. After that, the tester re-checks only the record an
 - 2026-11-29 tester: sent back: record only. Hanna's season start (first Advent Sunday, 29 Nov 2026) contradicts D-0113 §3 and Done when 1 ("30 November → D-0045 seasons") and 6 ("1 to 31 December") with no decision recording it; to the architect for a decision and the Done when wording. All checks otherwise pass (vitest src/lib 2043, pnpm test 3081, build, harness check, protected diff empty, no new kind, phone +2 draw calls / +0.307 MB, no light, no pictures); 32 tester tests added, including the outfit tile words.
 - Remaining: the decision for Hanna's season start and the Done when wording (architect), then the tester's record re-check; the UX check is done; Hanna's check on her local run and her phone (Done when 7).
 - 2026-11-29 lead: brought D-0113 §3 and Done when 1 and 6 in line with Hanna's season start (first Advent Sunday when before 1 December; doors still 1–24 December) — the tester's only remaining point. harness check passes. Test passed. Remaining: Hanna's own check on her local run and phone (Done when 7); push when she says.
+- 2026-12-09 lead: went live in the combined squash #302 on 1 Dec 2026; in daily use on the live site since; closed in the to-do tidy-up Hanna asked for on 9 Dec 2026. Done.

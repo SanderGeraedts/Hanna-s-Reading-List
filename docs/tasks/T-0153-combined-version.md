@@ -2,13 +2,13 @@
 id: T-0153
 title: "Combine the tested branches into one local version for Hanna to try"
 description: "One local branch with T-0135 to T-0148 and T-0150 to T-0152 merged, their meeting points fixed, for Hanna to test before anything is pushed."
-status: Doing
+status: Done
 size: small
 depends_on: [T-0135, T-0136, T-0137, T-0138, T-0139, T-0140, T-0141, T-0142, T-0143, T-0144, T-0145, T-0146, T-0147, T-0148, T-0150, T-0151, T-0152]
 decisions: [D-0103, D-0104, D-0105, D-0106, D-0109, D-0110, D-0111, D-0112, D-0113, D-0114, D-0116, D-0119]
 raised_on: 2026-11-29
-done_on: ""
-result: []
+done_on: 2026-12-01
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302"]
 ---
 
 # Goal
@@ -107,3 +107,4 @@ review: the Bookshop button after Darts, and icon-only tabs from 721 to 1100 px.
 - 2026-11-29 developer: Hanna's choice: the Checkout of the day is a puzzle, on the Darts tab and in the Fact card on darts days: only the number; she throws up to three darts with a small keyboard-reachable picker (Single / Double / Treble, 1–20, 25, Bull), Check says "Game shot! ✓" for any real checkout (right total, last dart a double or the bullseye) or a gentle "Not quite — that's N…"; Undo; "Show a way" reveals one route; a solved day is remembered on this device (`checkoutPuzzle.ts`, `CheckoutPuzzle.tsx`). Numbers with no checkout are never chosen (they are not in the table). Tests: doubles and bull finish, outer bull and treble last refused, bust and short, three darts at most, solving and remembering. Darts and dashboard tests: 179 passed.
 - 2026-11-29 developer: Hanna's choice, the darts-day room: on a darts day the fireplace is not drawn (her setting stays), the trophy cabinet stands in its place, and under the wall board hang a sign and, from 18:00, the lit scoreboard (`dartsDayRoomOn`, `dartsDaySign`, `underBoard`). The sign names the tournament running that day ("UK Open", "Premier League · Night 3"; when two overlap, the one that started last), else "Darts night" from 18:00, else nothing. In December with the Christmas room the fireplace stays until 14:00; from then the stockings are put away and the Advent wreath stands on top of the cabinet (four candles apart, lit per Sunday); on an upright phone it keeps its shelf spot. The growing plant never stands in front of the fireplace opening (`plantSpot`): on the mantel's left end with the fireplace on, right of the cabinet on a darts day, by the case's right foot with no fireplace. Tests: on/off by day and hour, December from 14:00, sign per case, sign and scoreboard between board and cabinet, plant clear of opening and cabinet, wreath on the cabinet, stockings away; 194 passed. Headless with the darts-night preview at 1280: no fireplace, "Darts night" sign and scoreboard under the board, cabinet in the fireplace's place.
 - Remaining: Hanna tries the combined version locally; the UX designer reviews the tab rule (721–1100 px) and the wreath beside the stack.
+- 2026-12-09 lead: went live in the combined squash #302 on 1 Dec 2026; in daily use on the live site since; closed in the to-do tidy-up Hanna asked for on 9 Dec 2026. Done.

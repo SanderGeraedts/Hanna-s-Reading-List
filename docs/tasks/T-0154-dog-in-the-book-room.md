@@ -2,13 +2,13 @@
 id: T-0154
 title: "Her dog part 1: her golden retriever girl in the book room, care, tricks, petting, friendship and the companion choice"
 description: "A realistic, nearly white-gold golden retriever girl (3D model by a Fable agent) with lilac things lives in the book room: basket, armchair on logged pages, brings the next book, a daily mood, tap for tricks, stroke for petting, toys; six care actions with daily caps grow a friendship that only grows to Best friend; a Dog / Shelf pet choice in the room panel; her settings in one 'dog' key of the extras, with treats capped at 10 to make room."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0120, D-0121, D-0122, D-0107, D-0110, D-0117, D-0112, D-0102, D-0103, D-0105, D-0104, D-0093, D-0033, D-0040, D-0045, D-0002, G-0019, G-0026, G-0031]
 raised_on: 2026-11-29
-done_on: ""
-result: []
+done_on: 2026-12-01
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/302"]
 ---
 
 # Goal
@@ -517,3 +517,4 @@ together with T-0155, which is sent back (see there).
 - 2026-11-30 ux-designer: reviewed: PASS (music corner clear of the basket; follow-up for the architect: at 1280×800 the camera lift with the reading stack cuts the basket's front rim).
 - 2026-11-30 tester: passed (vitest 4,109 passed, tsc clean, harness check passed, dog tests stable over 3 runs; dog and practice both kept when saved); goes in with T-0155, which is sent back.
 - Remaining: Hanna confirms on her local test that the dog looks like her dog (Done when 5); before any push, the lead checks the older local commits for the real name (handover note).
+- 2026-12-09 lead: went live in the combined squash #302 on 1 Dec 2026; in daily use on the live site since; closed in the to-do tidy-up Hanna asked for on 9 Dec 2026. Done.

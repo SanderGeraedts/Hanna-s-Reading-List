@@ -33,7 +33,11 @@ import { Trophies } from '../darts/Sections'
 import { ShelfTreasuresCollection } from '../ShelfTreasuresCollection'
 import { CelebrationsCollection } from '../CelebrationsCollection'
 import { useCelebrationSettings } from '../useCelebrations'
-import { VillageAlbum } from '../VillageAlbum'
+import { TreehouseAlbumPage, VillageAlbum } from '../VillageAlbum'
+import { forestOf } from '#/lib/podcasts/treehouse'
+import type { Treehouse } from '#/lib/podcasts/treehouse'
+import type { Podcast } from '#/lib/podcasts/store'
+import { newestTreehousePodcasts, villageTreehouse } from '#/lib/villagePage'
 import { RainbowBow } from './RainbowBow'
 import { ConcertTickets } from '../ConcertTickets'
 import { concertTickets } from '#/lib/concerts'
@@ -44,6 +48,8 @@ import { SpecialEditionsAlbum } from '../games/BindingArt'
 import type { VillageRecord } from '#/lib/villageStore'
 import type { Post } from '#/lib/bookPost/store'
 import { BookPostcardAlbum } from '../games/BookPostcards'
+import { BlindDateStickers } from '../BlindDateCard'
+import { finishedBlindDates } from '#/lib/blindDate'
 
 interface Props {
   books: Book[]
@@ -60,6 +66,10 @@ interface Props {
   concerts?: Concert[]
   /** her villagers' suggestions (the `village` extras note), for their keepsakes */
   villageNote?: VillageRecord
+  /** her podcast treehouse: a page per finished treehouse in the village album (T-0173) */
+  treehouse?: Treehouse
+  /** her podcasts, to name the newest treehouse's */
+  podcasts?: readonly Podcast[]
   /** her bindery (Bookbinding, T-0167), for the Special editions album */
   bind?: Bind
   /** her Book post (the `post` extras key), for the thank-you postcards */
@@ -81,7 +91,7 @@ const ALL_FINDS = (['spring', 'summer', 'autumn', 'winter'] as const).reduce((n,
  * one with something new since she last opened it (this device). An album opens like a book, page
  * by page with ‹ › or a swipe; its pages are the album cards that used to sit on their own pages.
  */
-export function AlbumsPage({ books, start = null, onShowBook, darts = null, treasures, swaps, concerts, villageNote, bind, bookPost, today = localDay() }: Props) {
+export function AlbumsPage({ books, start = null, onShowBook, darts = null, treasures, swaps, concerts, villageNote, treehouse, podcasts, bind, bookPost, today = localDay() }: Props) {
   const { c } = useCreatures(books)
   const { garden } = useGarden(books)
   const more = useGardenMore(books, garden)
@@ -98,6 +108,8 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
   const homes = useMemo(() => village(books, today), [books, today])
   const tickets = useMemo(() => concertTickets(concerts, today), [concerts, today])
   const specials = useMemo(() => editions(bind, books), [bind, books])
+  // finished blind dates' heart-and-ribbon stickers, a page of the Celebrations album (T-0179)
+  const blindDates = useMemo(() => finishedBlindDates(books), [books])
   const pictures = useMemo(
     () => garden.years.reduce((n, y) => n + yearAlbum(books, y.path, y.year, garden.today).length, 0),
     [books, garden.years, garden.today],
@@ -117,12 +129,12 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
       trophies: { have: won },
       souvenirs: { have: treasures?.all.length ?? 0 },
       finds: { have: more.treasures.found.size, total: ALL_FINDS },
-      celebrations: { have: keepsakes.reduce((n, g) => n + g.entries.filter((e) => e.state === 'found').length, 0) + tickets.length },
+      celebrations: { have: keepsakes.reduce((n, g) => n + g.entries.filter((e) => e.state === 'found').length, 0) + tickets.length + blindDates.length },
       village: { have: homes.done.length },
       editions: { have: specials.length },
       bookpost: { have: bookPost?.c?.length ?? 0 },
     }
-  }, [bookPost,c.found.size, pictures, bingo.length, dog, sky.finished, sheep, quilts, darts, treasures, more.treasures.found.size, keepsakes, tickets.length, homes.done.length, specials.length])
+  }, [bookPost,c.found.size, pictures, bingo.length, dog, sky.finished, sheep, quilts, darts, treasures, more.treasures.found.size, keepsakes, tickets.length, homes.done.length, specials.length, blindDates.length])
 
   const [seen, setSeen] = useState<SeenAlbums>(() => readSeenAlbums())
   const shelf = useMemo(() => albumShelf(counts, seen), [counts, seen])
@@ -203,9 +215,19 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
           { key: 'all', title: 'Keepsakes', node: <CelebrationsCollection books={books} settings={celebrations} inline /> },
           // her concert tickets (Hanna, 5 December 2026): a page of their own once the first is kept
           ...(tickets.length ? [{ key: 'concerts', title: '🎼 Concerts', node: <ConcertTickets tickets={tickets} /> }] : []),
+          ...(blindDates.length ? [{ key: 'blind-dates', title: '💝 Blind dates', node: <BlindDateStickers books={blindDates} onShowBook={onShowBook} /> }] : []),
         ]
       case 'village':
-        return [{ key: 'all', title: '', node: <VillageAlbum books={books} pets={c.pets} today={today} onShowBook={onShowBook} headingLevel={3} suggestions={villageNote} /> }]
+      {
+        // a simple page per finished treehouse after the village, newest first (T-0173)
+        const trees = villageTreehouse(treehouse, today)
+        const done = forestOf(trees).done
+        const names = newestTreehousePodcasts(trees, podcasts)
+        return [
+          { key: 'all', title: '', node: <VillageAlbum books={books} pets={c.pets} today={today} onShowBook={onShowBook} headingLevel={3} suggestions={villageNote} /> },
+          ...[...done].reverse().map((t, i) => ({ key: `tree-${t.index}`, title: '', node: <TreehouseAlbumPage tree={t} podcasts={i === 0 ? names : []} /> })),
+        ]
+      }
       case 'editions':
         return specials.length
           ? [{ key: 'shelf', title: 'Your special shelf', node: <SpecialEditionsAlbum items={specials} onShowBook={onShowBook} /> }]

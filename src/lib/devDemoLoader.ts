@@ -47,7 +47,8 @@ export async function loadDemoIfAsked(opts: {
 /**
  * `?preview=darts-night` / `?preview=off` on the dev server (T-0153): puts the preview's darts
  * (or, with `?preview=holiday`, a holiday that is on today: holiday mode, 30 November 2026)
- * settings into this browser's signed-out extras (keeping the old ones), or gives them back,
+ * settings into this browser's signed-out extras (keeping the old ones), or, with
+ * `?preview=holiday-over`, a holiday that has just ended (Packing's suitcase, T-0182), or gives them back,
  * then reloads without the parameter. The clock itself is set by previewClockScript().
  */
 export async function applyPreviewIfAsked(opts: {
@@ -59,8 +60,8 @@ export async function applyPreviewIfAsked(opts: {
   if (!opts.dev) return false
   const params = new URLSearchParams(opts.search)
   const asked = params.get('preview')
-  if (asked !== 'darts-night' && asked !== 'world-cup' && asked !== 'holiday' && asked !== 'off') return false
-  const { PREVIEW_BACKUP_KEY, PREVIEW_HOLIDAY_BACKUP_KEY, previewDarts, previewHoliday, previewWorldCup } = await import('./devPreview')
+  if (asked !== 'darts-night' && asked !== 'world-cup' && asked !== 'holiday' && asked !== 'holiday-over' && asked !== 'off') return false
+  const { PREVIEW_BACKUP_KEY, PREVIEW_HOLIDAY_BACKUP_KEY, previewDarts, previewHoliday, previewHolidayOver, previewWorldCup } = await import('./devPreview')
   const { extrasFrom, listToSave } = await import('./extras')
   const { MAX_CHALLENGES } = await import('./ownChallenges')
   // her extras (darts settings among them) ride in one entry of her signed-out challenges list
@@ -92,6 +93,17 @@ export async function applyPreviewIfAsked(opts: {
     const d = new Date()
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     next = listToSave(list, { ...extras, holiday: previewHoliday(extras.holiday, today) }, year, MAX_CHALLENGES)
+  } else if (asked === 'holiday-over') {
+    // More Packing (T-0182): a holiday that ended on the newest day before today with a book
+    // finished on it, so Packing's suitcase waits; the old settings kept for ?preview=off
+    if (opts.storage.getItem(PREVIEW_HOLIDAY_BACKUP_KEY) === null) opts.storage.setItem(PREVIEW_HOLIDAY_BACKUP_KEY, JSON.stringify(extras.holiday ?? null))
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const { holidayFinished } = await import('./holiday')
+    const shelf = parse(SIGNED_OUT_SHELF_KEY, []) as Parameters<typeof holidayFinished>[1]
+    const days = [...new Set((Array.isArray(shelf) ? shelf : []).flatMap((b) => b?.finished ?? []).filter((x) => typeof x === 'string' && x < today))].sort().reverse()
+    const last = days.find((day) => holidayFinished(previewHolidayOver(undefined, day), shelf, today).length > 0) ?? days[0]
+    if (last) next = listToSave(list, { ...extras, holiday: previewHolidayOver(extras.holiday, last) }, year, MAX_CHALLENGES)
   } else {
     const back = { ...extras }
     let changed = false
