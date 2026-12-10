@@ -43,6 +43,27 @@ const FELT: Record<string, Felt[]> = {
     { main: '#a8a08f', belly: '#efebe2', dark: '#6b6455' },
     { main: '#97a3a8', belly: '#e6ecee', dark: '#5a666b' },
   ],
+  // the shopkeepers (T-0187)
+  bear: [
+    { main: '#c49a74', belly: '#f2dfc8', dark: '#8f6a4c' },
+    { main: '#d9b99a', belly: '#f8ecdd', dark: '#a3825f' },
+    { main: '#b9a3c9', belly: '#efe7f6', dark: '#8a76a0' },
+  ],
+  cat: [
+    { main: '#e9c9a8', belly: '#fbf1e6', dark: '#b08a66' },
+    { main: '#c9c4d0', belly: '#f3f1f6', dark: '#8f899a' },
+    { main: '#f0d0c4', belly: '#fcf1ec', dark: '#b98a7c' },
+  ],
+  fox: [
+    { main: '#eaa376', belly: '#fbefe4', dark: '#b86f47' },
+    { main: '#e7b58c', belly: '#fcf3ea', dark: '#ad7a50' },
+    { main: '#d9a0a0', belly: '#fbeeee', dark: '#a66a6a' },
+  ],
+  squirrel: [
+    { main: '#d2946c', belly: '#f6e4d2', dark: '#9c6544' },
+    { main: '#c7a487', belly: '#f4e9de', dark: '#937259' },
+    { main: '#b7a8a0', belly: '#f0ebe8', dark: '#857670' },
+  ],
 }
 
 const PINK = '#f4b8c6'
@@ -113,6 +134,36 @@ export function VillagerFigure({ villager, filter, wave }: { villager: Pick<Vill
             <path d="M69 30 L67 13 L56 24 Z" fill={f.dark} />
           </>
         )}
+        {a === 'bear' && (
+          <>
+            <circle cx={33} cy={26} r={8} fill={f.main} />
+            <circle cx={67} cy={26} r={8} fill={f.main} />
+            <circle cx={33} cy={26} r={4} fill={f.belly} />
+            <circle cx={67} cy={26} r={4} fill={f.belly} />
+          </>
+        )}
+        {(a === 'cat' || a === 'fox') && (
+          <>
+            <path d="M31 34 L32 14 L46 26 Z" fill={f.main} />
+            <path d="M69 34 L68 14 L54 26 Z" fill={f.main} />
+            <path d="M34 29 L34.5 19 L42 26 Z" fill={a === 'fox' ? f.dark : PINK} />
+            <path d="M66 29 L65.5 19 L58 26 Z" fill={a === 'fox' ? f.dark : PINK} />
+          </>
+        )}
+        {a === 'cat' && <path d="M72 92 q16 2 14 -14 q-1 -8 5 -12" fill="none" stroke={f.dark} strokeWidth={4} strokeLinecap="round" />}
+        {a === 'fox' && (
+          <>
+            <path d="M70 90 Q94 86 90 62 Q84 76 70 80 Z" fill={f.main} />
+            <path d="M88 70 Q91 64 90 62 Q86 68 84 72 Z" fill={f.belly} />
+          </>
+        )}
+        {a === 'squirrel' && (
+          <>
+            <path d="M68 92 Q96 92 92 60 Q90 40 76 40 Q86 52 80 64 Q76 76 66 80 Z" fill={f.dark} />
+            <path d="M32 28 L34 16 L42 25 Z" fill={f.main} />
+            <path d="M68 28 L66 16 L58 25 Z" fill={f.main} />
+          </>
+        )}
         {/* body and head */}
         <ellipse cx={50} cy={74} rx={a === 'seal' ? 22 : 25} ry={a === 'seal' ? 26 : 23} fill={f.main} />
         <ellipse cx={50} cy={80} rx={14} ry={15} fill={f.belly} />
@@ -164,11 +215,12 @@ export function VillagerFigure({ villager, filter, wave }: { villager: Pick<Vill
         </>
       ) : (
         <>
-          <ellipse cx={50} cy={47.5} rx={2.4} ry={1.8} fill={a === 'mouse' || a === 'rabbit' ? '#e68ea6' : EYE} />
+          {(a === 'bear' || a === 'fox') && <ellipse cx={50} cy={49} rx={7} ry={5} fill={f.belly} />}
+          <ellipse cx={50} cy={47.5} rx={2.4} ry={1.8} fill={a === 'mouse' || a === 'rabbit' || a === 'cat' ? '#e68ea6' : EYE} />
           <path d="M47 51 q3 2.5 6 0" fill="none" stroke={EYE} strokeWidth={1} strokeLinecap="round" />
         </>
       )}
-      {(a === 'mouse' || a === 'seal' || a === 'rabbit') && (
+      {(a === 'mouse' || a === 'seal' || a === 'rabbit' || a === 'cat') && (
         <path d="M40 49 H28 M40 51.5 L29 54 M60 49 H72 M60 51.5 L71 54" stroke={f.dark} strokeWidth={0.7} strokeLinecap="round" />
       )}
       {/* a little paw waving hello */}

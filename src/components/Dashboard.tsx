@@ -52,6 +52,9 @@ import { TreehouseCard } from './podcasts/TreehouseCard'
 import { VillageCard } from './VillageCard'
 import { noteSuggestion } from '#/lib/villagers'
 import { atticFullLines, bindingCompleteLines, bookPostDoneLines, gamesWaitingLine } from './games/GamesWaiting'
+import { vegAllCookedLine } from './veg/VegWaiting'
+import { FinishBonus } from './tree/ChoiceOffer'
+import { pickBranch } from '#/lib/tree/choiceTree'
 import { gotIt } from '#/lib/bookbinding'
 import { gotIt as postGotIt } from '#/lib/bookPost/store'
 import { withPodcasts } from '#/lib/podcasts/sheet'
@@ -218,6 +221,8 @@ interface DashboardProps extends Props {
   onOpenNight?: () => void
   /** opens 🎲 Games ("Something is waiting in Games", Hanna 5 Dec 2026) */
   onOpenGames?: () => void
+  /** opens the 🥕 Veg patch (its "you cooked every recipe" line, T-0189) */
+  onOpenVeg?: () => void
   /** "Visit the village →" on the Village strip and the Treehouse block's line: the 🏡 Village page (T-0173) */
   onOpenVillage?: () => void
   /** "Open ›" on My year: the Stats page (T-0080) */
@@ -242,6 +247,8 @@ interface DashboardProps extends Props {
   onAddUpNext?: (book: Book) => void
   /** the shelf filtered on a genre: a creature's wish for a kind of book with none on her pile (5 Dec 2026) */
   onOpenGenre?: (genre: string) => void
+  /** the shelf on the Someday bookcase: "☁️ This week's dream" in the pile block (T-0192) */
+  onOpenSomeday?: () => void
 }
 
 export interface PeriodPick {
@@ -299,6 +306,7 @@ export function Dashboard({
   soundVolume = DEFAULT_VOLUME,
   onOpenNight,
   onOpenGames,
+  onOpenVeg,
   onOpenVillage,
   onOpenStats,
   onOpenMap,
@@ -311,6 +319,7 @@ export function Dashboard({
   onOpenWishlist,
   onAddUpNext,
   onOpenGenre,
+  onOpenSomeday,
 }: DashboardProps) {
   const open = (section: ChallengeSection) => (onOpenChallenges ? () => onOpenChallenges(section) : undefined)
   // the year wrap-up story she opened with ▶ Play (T-0081); null: no story open
@@ -685,6 +694,8 @@ export function Dashboard({
     freshYear !== null ? (
       <FreshStartCard books={books} goals={treatExtras.goals} year={freshYear} accountId={accountId} today={today} onGoals={(f) => updateExtras((now) => ({ ...now, goals: f(now.goals) }))} />
     ) : null
+  // every Veg patch recipe cooked (T-0189): a line until the cookbook grows
+  const vegLine = vegAllCookedLine(treatExtras.veg, onOpenVeg)
   const atticLine = atticFullLines(treatExtras.pack, treatExtras.attic === 1, () => updateExtras((now) => ({ ...now, attic: 1 })))
   // Book post's complete collections, each until she taps Got it (Hanna, T-0168)
   const postDone = bookPostDoneLines(gamePost, (id) =>
@@ -720,6 +731,7 @@ export function Dashboard({
     !bindLines &&
     !atticLine &&
     !postDone &&
+    !vegLine &&
     !dartsWeek
 
   // nothing noted anywhere yet: the Tropes & characters block keeps out of the way
@@ -780,7 +792,7 @@ export function Dashboard({
         repair={repair}
         holiday={holiday}
         someday={
-          freshStart || somedayWaiting || tidyLine || bindLines || atticLine || postDone ? (
+          freshStart || somedayWaiting || tidyLine || bindLines || atticLine || postDone || vegLine ? (
             <>
               {freshStart}
               {somedayWaiting}
@@ -788,6 +800,7 @@ export function Dashboard({
               {bindLines}
               {atticLine}
               {postDone}
+              {vegLine}
             </>
           ) : undefined
         }
@@ -798,6 +811,17 @@ export function Dashboard({
           return hasAwardNight(books, y) ? <AwardNightCard books={books} year={y} accountId={accountId} onShowBook={onShowBook} /> : undefined
         })()}
         nominate={(b) => <AwardNominate book={b} accountId={accountId} prompt />}
+        bonus={(b) => (
+          // 🌳 Choice tree (T-0190): this finish's choice, while it waits
+          <FinishBonus
+            tree={treatExtras.tree}
+            books={books}
+            book={b}
+            today={today}
+            canSave={extrasHeard}
+            onPick={(year, branch) => updateExtras((now) => ({ ...now, tree: pickBranch(now.tree, books, year, branch, today) }))}
+          />
+        )}
         dartsWeek={
           dartsWeek || dartsSize ? (
             <>
@@ -891,7 +915,7 @@ export function Dashboard({
     reading: <CurrentlyReadingCard books={books} onShowBook={onShowBook} />,
     series: <SeriesCard books={books} onShowBook={onShowBook} />,
     calendar: <Calendar books={books} onShowBook={onShowBook} onOpen={onOpenCalendar} onUpdate={onUpdate} />,
-    pile: <PileCard books={books} onShowBook={onShowBook} pets={creatures.c.pets} />,
+    pile: <PileCard books={books} onShowBook={onShowBook} onOpenSomeday={onOpenSomeday} pets={creatures.c.pets} />,
     village: (
       <VillageCard
         books={books}
@@ -901,6 +925,7 @@ export function Dashboard({
         record={treatExtras.village}
         onNote={(s) => updateExtras((now) => ({ ...now, village: noteSuggestion(now.village, s, books) }))}
         canNote={extrasHeard}
+        tree={treatExtras.tree}
       />
     ),
     onthisday: <OnThisDayCard books={books} onShowBook={onShowBook} />,

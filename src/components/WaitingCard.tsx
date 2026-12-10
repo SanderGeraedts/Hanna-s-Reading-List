@@ -96,6 +96,8 @@ interface Props {
   season?: React.ReactNode
   /** Year awards: the optional "Nominate for an award?" step under a finished book's rating */
   nominate?: (book: Book) => React.ReactNode
+  /** 🌳 Choice tree (T-0190): "Choose your bonus" on a finished book's card, when its choice is waiting */
+  bonus?: (book: Book) => React.ReactNode
   /**
    * Skip days (30 November 2026): a missed day she can repair with a skip day, on the 3 days
    * after it. "Repair Tuesday? 🛡️ · 3 left". No guilt: Not now hides it, and it goes by itself.
@@ -163,6 +165,7 @@ export function WaitingCard({
   music,
   season,
   nominate,
+  bonus,
   repair,
   holiday,
   someday,
@@ -696,6 +699,7 @@ export function WaitingCard({
               sleep={sleepIds?.has(b.id)}
               onShowBook={onShowBook}
               nominate={nominate?.(b)}
+              bonus={bonus?.(b)}
               onSave={(patch) => answer(b, patch)}
               onSkip={() => answer(b)}
               onLater={

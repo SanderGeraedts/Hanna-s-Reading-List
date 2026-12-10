@@ -19,6 +19,8 @@ export const TAB_IDS = [
   'garden',
   'village',
   'aquarium',
+  'veg',
+  'tree',
   'night',
   'darts',
   'albums',

@@ -7795,6 +7795,304 @@ button.today-item:hover {
   position: absolute !important;
   inset: 0;
 }
+/* the greenhouse in the garden's corner (T-0188): flat over both gardens, never 3D */
+.gh-door {
+  position: absolute;
+  left: 1.5%;
+  top: 1.5%;
+  z-index: 3;
+  width: clamp(48px, 9%, 76px);
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  cursor: pointer;
+  filter: drop-shadow(0 2px 3px rgba(20, 30, 20, 0.35));
+}
+.gh-door:hover .gh-house,
+.gh-door:focus-visible .gh-house {
+  transform: translateY(-2px);
+}
+.gh-door:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.gh-door.inline {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: auto;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  filter: none;
+}
+.gh-door.inline .gh-house {
+  width: 56px;
+}
+.gh-house {
+  display: block;
+  width: 100%;
+  height: auto;
+  transition: transform 0.2s ease;
+}
+.gh-inside {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  color: #2f3b2c;
+  /* glass panes over a warm, green inside */
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.55) 0 2px, transparent 2px 25%),
+    linear-gradient(#e3f3ee, #cfe7d4 60%, #b9d3a8);
+}
+.gh-inside.inline {
+  position: static;
+  border-radius: var(--radius-small);
+}
+.gh-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.gh-title {
+  margin: 0;
+  margin-right: auto;
+  font-size: 1.05rem;
+  color: #2f3b2c;
+}
+.gh-inside .gh-head .btn {
+  color: #2f3b2c;
+  background: rgba(255, 255, 255, 0.75);
+  border-color: rgba(47, 59, 44, 0.25);
+}
+.gh-water.done {
+  opacity: 0.85;
+}
+.gh-line {
+  margin: 0;
+  color: #2f3b2c;
+}
+.gh-shelf-row {
+  display: grid;
+  gap: 2px;
+}
+.gh-shelf-name {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #46573f;
+}
+.gh-shelf {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 4px 6px;
+  /* the wooden shelf board under the pots */
+  background: linear-gradient(transparent calc(100% - 6px), #a77b55 calc(100% - 6px));
+}
+.gh-item {
+  position: relative;
+}
+.gh-item-btn {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+}
+.gh-item-btn:focus-visible {
+  outline: 2px solid #2f6b4a;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.gh-pot-art {
+  display: block;
+  width: 44px;
+  height: auto;
+}
+.gh-pot.big .gh-pot-art {
+  width: 84px;
+}
+.gh-pot.empty .gh-pot-art {
+  opacity: 0.7;
+}
+.gh-packet-art {
+  display: block;
+  width: 34px;
+  height: auto;
+  margin: 0 5px;
+}
+.gh-seedling {
+  transition: transform 0.4s ease;
+}
+.gh-perk .gh-pot-art {
+  animation: gh-perk 0.9s ease-out;
+  transform-origin: 50% 100%;
+}
+@keyframes gh-perk {
+  0% {
+    transform: scaleY(0.92);
+  }
+  45% {
+    transform: scaleY(1.12);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+.gh-item.active .gh-item-btn {
+  transform: translateY(-3px);
+}
+.gh-label {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  width: max-content;
+  max-width: 11rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #fffaf0;
+  color: #3b2b45;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(59, 43, 69, 0.25);
+  pointer-events: none;
+}
+.gh-label-title,
+.gh-label-hint {
+  display: block;
+}
+.gh-label-hint {
+  color: #6b5577;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+.gh-empty {
+  margin: 0;
+  color: #46573f;
+}
+/* planting out: the pot is carried from the greenhouse to the book's plant */
+.gh-carry-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.gh-carry {
+  position: absolute;
+  width: clamp(28px, 6%, 48px);
+  transform: translate(-50%, -50%);
+  animation: gh-carry 2.4s ease-in-out forwards;
+}
+.gh-carry-pot {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@keyframes gh-carry {
+  0% {
+    left: 6%;
+    top: 7%;
+    opacity: 0;
+  }
+  12% {
+    left: 6%;
+    top: 7%;
+    opacity: 1;
+  }
+  70% {
+    left: var(--gh-to-l);
+    top: var(--gh-to-t);
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    left: var(--gh-to-l);
+    top: var(--gh-to-t);
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+}
+.gh-carry-ring {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid #fff6c9;
+  transform: translate(-50%, -50%) scale(0.3);
+  opacity: 0;
+  animation: gh-ring 2.4s ease-out forwards;
+}
+@keyframes gh-ring {
+  0%,
+  68% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.6);
+  }
+}
+.gh-carry-say {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 18px));
+  width: max-content;
+  max-width: 12rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #fffaf0;
+  color: #2f3b2c;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(20, 30, 20, 0.3);
+  opacity: 0;
+  animation: gh-say 2.4s ease-out forwards;
+}
+@keyframes gh-say {
+  0%,
+  65% {
+    opacity: 0;
+  }
+  78%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-carry-layer {
+    display: none;
+  }
+  .gh-perk .gh-pot-art,
+  .gh-house,
+  .gh-seedling {
+    animation: none;
+    transition: none;
+  }
+}
 /* the buttons: one per spot, placed by the view, as wide as a spot */
 .garden-spots {
   position: absolute;
@@ -13347,8 +13645,79 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
 .pile-balance-numbers strong {
   font-size: 1.4em;
 }
-.pile-tokens.in-red {
+/* the pile meter, "Pile 12 / 15" with a little fill bar (D-0138): the dashboard, the pile bookcase, Add a book */
+.pile-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.pile-meter-bar {
+  display: inline-block;
+  width: 4.5rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--pastel-blue-soft);
+  box-shadow: inset 0 0 0 1px var(--pastel-blue);
+  overflow: hidden;
+}
+.pile-meter-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pastel-mint);
+  transition: width 0.3s ease;
+}
+.pile-meter.full .pile-meter-bar > span {
+  background: var(--pastel-lilac);
+}
+.pile-meter.over .pile-meter-bar > span {
+  background: var(--danger, #b4415a);
+}
+.pile-meter.over .pile-meter-text {
   color: var(--danger, #b4415a);
+}
+.header-pile-meter {
+  margin-top: 0.1rem;
+}
+/* the swap question: the pile books to send back to Someday (D-0138) */
+.pile-swap-line {
+  margin: 0 0 var(--space-1);
+  font-weight: 600;
+}
+.pile-swap-list {
+  list-style: none;
+  margin: var(--space-2) 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.pile-swap-book {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pile-swap-title {
+  flex: 1;
+  min-width: 0;
+}
+.pile-swap-book:hover,
+.pile-swap-book:focus-visible {
+  border-color: var(--pastel-lilac);
+  background: var(--pastel-blue-soft);
 }
 .btn.up-next-toggle.active {
   background: var(--pastel-lilac);
@@ -14351,6 +14720,34 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   display: flex;
   flex-wrap: wrap;
   gap: 0.15rem 0.75rem;
+}
+
+/* the shops (T-0187): one street per reading year, a signpost at its top */
+.shop-sign-text {
+  font: 700 6.5px var(--font-body, system-ui), sans-serif;
+  fill: #6b4f7a;
+  letter-spacing: 0.04em;
+}
+.vp-night .shop-lamp-lit {
+  filter: drop-shadow(0 0 2px #ffd36e);
+}
+.vp-shop-building .vp-house {
+  outline: 2px dashed rgba(157, 143, 181, 0.55);
+  outline-offset: -2px;
+}
+.vp-signpost .vp-art {
+  margin-bottom: 2px;
+}
+.vp-year {
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.vp-shop-books {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: grid;
+  gap: 0.15rem;
 }
 .vp-foot {
   display: flex;
@@ -17258,7 +17655,7 @@ html[data-season='winter'] {
   -webkit-user-select: none;
 }
 .wg-planting {
-  cursor: copy;
+  cursor: pointer;
   outline: 3px dashed #9b6fd6;
   outline-offset: 2px;
 }
@@ -20309,12 +20706,33 @@ button.past-bracket-btn {
   background: linear-gradient(180deg, #d9f3f4 0%, #bfe8ec 45%, #a9dbe3 100%);
   --aq-fish-w: 46px;
 }
-.aq-light {
+/* soft light rays from the surface (T-0185), slowly brightening and fading */
+.aq-ray {
   position: absolute;
-  inset: 0 0 auto;
-  height: 40%;
-  background: repeating-linear-gradient(100deg, rgba(255, 255, 255, 0.22) 0 18px, rgba(255, 255, 255, 0) 18px 60px);
+  top: -10%;
+  width: 18%;
+  height: 85%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0));
+  transform: skewX(-14deg);
   pointer-events: none;
+  animation: aq-ray 9s ease-in-out infinite alternate;
+}
+.aq-ray-1 {
+  left: 12%;
+}
+.aq-ray-2 {
+  left: 44%;
+  width: 11%;
+  animation-delay: -3s;
+  animation-duration: 11s;
+}
+.aq-ray-3 {
+  left: 72%;
+  width: 15%;
+  animation-delay: -6s;
+}
+.aq-tank {
+  cursor: pointer;
 }
 .aq-sand {
   position: absolute;
@@ -20381,6 +20799,97 @@ button.past-bracket-btn {
   left: 88%;
   animation-delay: -5s;
 }
+.aq-ambient-4 {
+  left: 30%;
+  width: 6px;
+  height: 6px;
+  animation-delay: -1.2s;
+  animation-duration: 8s;
+}
+.aq-ambient-5 {
+  left: 70%;
+  width: 5px;
+  height: 5px;
+  animation-delay: -4s;
+  animation-duration: 6.5s;
+}
+.aq-ambient-6 {
+  left: 22%;
+  width: 10px;
+  height: 10px;
+  animation-delay: -6.2s;
+  animation-duration: 10s;
+}
+/* food flakes from a tap on the water: they sink a little and go after a while */
+.aq-food {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.aq-flake {
+  position: absolute;
+  width: 6px;
+  height: 4px;
+  margin: -2px 0 0 -3px;
+  border-radius: 2px;
+  background: #e8a06a;
+  box-shadow: 2px 1px 0 -1px #f6d27a;
+  rotate: var(--aq-fr, 0deg);
+  animation: aq-flake 12s ease-out forwards;
+}
+/* the tank's finds (T-0185): shells on the sand, starfish on the glass, a little diver */
+.aq-shell {
+  position: absolute;
+  bottom: 5px;
+  width: 22px;
+  transform: translateX(-50%);
+}
+.aq-star {
+  position: absolute;
+  width: 26px;
+}
+.aq-star-left {
+  left: 2px;
+  rotate: -12deg;
+}
+.aq-star-right {
+  right: 2px;
+  rotate: 14deg;
+}
+.aq-diver {
+  position: absolute;
+  left: 16%;
+  bottom: 22px;
+  width: 34px;
+  animation: aq-bob 4s ease-in-out infinite alternate;
+}
+.aq-shell svg,
+.aq-star svg,
+.aq-diver svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.aq-diver-bubbles {
+  position: absolute;
+  left: 55%;
+  top: -4px;
+}
+.aq-diver-bubbles i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  opacity: 0;
+  animation: aq-pop 3s ease-out infinite;
+}
+.aq-diver-bubbles i:nth-child(2) {
+  left: 5px;
+  width: 4px;
+  height: 4px;
+  animation-delay: 1.4s;
+}
 .aq-fishes {
   position: absolute;
   inset: 0;
@@ -20391,6 +20900,7 @@ button.past-bracket-btn {
 .aq-fish-spot {
   position: absolute;
   transform: translate(-50%, -50%);
+  will-change: transform;
 }
 .aq-fish-spot.active {
   z-index: 2;
@@ -20410,18 +20920,39 @@ button.past-bracket-btn {
   outline: 3px solid #6b4fa8;
   outline-offset: 2px;
 }
+/* the swimming itself is the page's script (it also turns the fish at the glass); here only a soft paddle */
 .aq-swim {
   display: block;
-  animation: aq-drift var(--aq-speed, 7s) ease-in-out var(--aq-delay, 0s) infinite alternate;
 }
-.aq-fish.sleepy .aq-swim {
-  animation-name: aq-doze;
+.aq-fish.to-left .aq-swim {
+  transform: scaleX(-1);
+}
+.aq-paddle {
+  display: block;
+  transform-origin: 40% 50%;
+  animation: aq-paddle 1.8s ease-in-out var(--aq-delay, 0s) infinite alternate;
+}
+.aq-fish.sleepy .aq-paddle {
+  animation: aq-doze 4s ease-in-out var(--aq-delay, 0s) infinite;
 }
 .aq-body {
   display: block;
 }
-.aq-fish.to-left .aq-body {
-  transform: scaleX(-1);
+/* a 5-star book: a golden fish with glints that twinkle in turn */
+.aq-glint {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: aq-glint 2.4s ease-in-out infinite;
+}
+.aq-glint-2 {
+  animation-delay: 0.8s;
+}
+.aq-glint-3 {
+  animation-delay: 1.6s;
+}
+.aq-fish.golden .aq-svg {
+  filter: drop-shadow(0 0 3px rgba(255, 226, 140, 0.9));
 }
 .aq-svg {
   display: block;
@@ -20487,6 +21018,15 @@ button.past-bracket-btn {
   box-shadow: 0 1px 4px rgba(59, 43, 69, 0.25);
   pointer-events: none;
 }
+.aq-label-title,
+.aq-label-hint {
+  display: block;
+}
+.aq-label-hint {
+  color: #6b5577;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
 .aq-label-left {
   left: 0;
   transform: none;
@@ -20496,15 +21036,64 @@ button.past-bracket-btn {
   right: 0;
   transform: none;
 }
-@keyframes aq-drift {
-  0% {
-    transform: translate(-14px, 0);
+@keyframes aq-paddle {
+  from {
+    transform: rotate(-2.5deg) translateY(-1px);
   }
-  50% {
-    transform: translate(0, -5px);
+  to {
+    transform: rotate(2.5deg) translateY(1px);
+  }
+}
+@keyframes aq-ray {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes aq-flake {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  8% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
   }
   100% {
-    transform: translate(14px, 0);
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes aq-flake-still {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes aq-bob {
+  from {
+    transform: translateY(0) rotate(-3deg);
+  }
+  to {
+    transform: translateY(-8px) rotate(3deg);
+  }
+}
+@keyframes aq-glint {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 @keyframes aq-doze {
@@ -20582,16 +21171,33 @@ button.past-bracket-btn {
     padding: var(--space-3) var(--space-4, 1.25rem);
   }
 }
-/* reduced motion: a still tank; a tap still shows the title, without the wiggle and the bubbles */
+/* a tank scrolled off screen rests: its animations pause (the page's script stops its swimming too) */
+.aq-tank.aq-paused *,
+.aq-tank.aq-paused *::before,
+.aq-tank.aq-paused *::after {
+  animation-play-state: paused !important;
+}
+/* reduced motion: a still tank; a tap still shows the title and food still appears, without anything moving */
 @media (prefers-reduced-motion: reduce) {
-  .aq-swim,
+  .aq-paddle,
+  .aq-fish.sleepy .aq-paddle,
   .aq-plant,
   .aq-wiggle .aq-svg,
-  .aq-zz {
+  .aq-zz,
+  .aq-ray,
+  .aq-diver,
+  .aq-glint {
     animation: none;
   }
+  .aq-glint {
+    opacity: 0.9;
+  }
+  .aq-flake {
+    animation-name: aq-flake-still;
+  }
   .aq-ambient,
-  .aq-bubbles {
+  .aq-bubbles,
+  .aq-diver-bubbles {
     display: none;
   }
 }
@@ -21025,5 +21631,749 @@ button.past-bracket-btn {
   100% {
     transform: scale(0.6) rotate(10deg) translateY(-1rem);
     opacity: 0;
+  }
+}
+
+/* ---- Someday, round 2 (T-0192): the dream sky, the ☁️ cloud, Tidy Someday, this week's dream.
+   Flat HTML and SVG over the Someday bookcase, no 3D geometry. ---- */
+.someday-corner {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--header-h, 0px) + var(--space-3));
+  left: var(--space-4);
+  width: min(300px, calc(100% - 2 * var(--space-4) - var(--tap) - var(--space-3)));
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-card);
+  background: rgba(36, 28, 70, 0.82);
+  color: #f3ecff;
+  box-shadow: 0 6px 20px rgba(20, 10, 50, 0.35);
+}
+.someday-corner.folded {
+  width: auto;
+  background: rgba(36, 28, 70, 0.6);
+}
+.someday-corner-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+.someday-cloud-btn,
+.someday-tidy-btn,
+.someday-fold {
+  font: inherit;
+  min-height: 2.2rem;
+  min-width: 2.2rem;
+  padding: 0 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: inherit;
+  cursor: pointer;
+}
+.someday-cloud-btn:focus-visible,
+.someday-tidy-btn:focus-visible,
+.someday-fold:focus-visible,
+.dream-star:focus-visible,
+.dream-cover:focus-visible {
+  outline: 2px solid #ffe08a;
+  outline-offset: 2px;
+}
+.dream-sky {
+  position: relative;
+}
+.someday-tidy-btn {
+  flex: 1;
+}
+.someday-tidy-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dream-sky-art {
+  display: block;
+  width: 100%;
+  height: 5.5rem;
+}
+@media (max-width: 720px) {
+  /* on a phone the corner stays small over the top shelf */
+  .dream-sky-art {
+    height: 3.2rem;
+  }
+  .dream-card {
+    padding: var(--space-1) var(--space-2);
+  }
+  .dream-card .muted {
+    display: none;
+  }
+}
+.dream-sky-line {
+  stroke: rgba(255, 255, 255, 0.45);
+  stroke-width: 0.6;
+}
+.dream-sky-empty {
+  position: absolute;
+  inset: auto var(--space-2) var(--space-2);
+  margin: 0;
+  font-size: 0.72rem;
+  color: rgba(243, 236, 255, 0.8);
+  text-align: center;
+}
+.dream-star {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 1.8rem;
+  height: 1.8rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.dream-star.gold {
+  color: #ffd45e;
+  text-shadow: 0 0 6px rgba(255, 212, 94, 0.9);
+}
+.dream-star.silver {
+  color: #e4e8f2;
+  text-shadow: 0 0 5px rgba(228, 232, 242, 0.8);
+}
+.dream-star.on {
+  font-size: 1.3rem;
+}
+.dream-star-label {
+  margin: var(--space-1) 0 0;
+  display: grid;
+  font-size: 0.78rem;
+}
+.dream-star-hint {
+  font-size: 0.68rem;
+  color: rgba(243, 236, 255, 0.75);
+}
+.dream-count {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+.dream-card {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.dream-card p {
+  margin: 0;
+}
+.dream-card .muted {
+  color: rgba(243, 236, 255, 0.75);
+}
+.dream-card-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #ffe08a;
+}
+.dream-card-title {
+  font-size: var(--fs-small);
+}
+.dream-card .btn {
+  margin-top: var(--space-1);
+}
+.dream-cover {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.dream-float {
+  display: block;
+  animation: dream-float 3.2s ease-in-out infinite;
+}
+.dream-sparkles span {
+  position: absolute;
+  color: #ffe08a;
+  font-size: 0.7rem;
+  animation: dream-sparkle 2.4s ease-in-out infinite;
+}
+.dream-sparkles span:nth-child(1) {
+  top: -0.3rem;
+  left: -0.3rem;
+}
+.dream-sparkles span:nth-child(2) {
+  top: 30%;
+  right: -0.45rem;
+  animation-delay: 0.8s;
+}
+.dream-sparkles span:nth-child(3) {
+  bottom: 0;
+  left: 20%;
+  animation-delay: 1.6s;
+}
+@keyframes dream-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes dream-sparkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.dream-true {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  padding: var(--space-2);
+  border-radius: 12px;
+  background: rgba(255, 224, 138, 0.16);
+  text-align: center;
+}
+.dream-true p {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+.dream-true-art {
+  position: relative;
+  height: 4.5rem;
+  width: 100%;
+}
+.dream-true-book {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  animation: dream-drift 2.6s ease-in forwards;
+}
+.dream-true-star {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  color: #ffd45e;
+  font-size: 1.4rem;
+  text-shadow: 0 0 8px rgba(255, 212, 94, 0.9);
+  opacity: 0;
+  animation: dream-land 1.2s ease-out 1.8s forwards;
+}
+@keyframes dream-drift {
+  to {
+    transform: translate(-50%, -3rem) scale(0.5);
+    opacity: 0;
+  }
+}
+@keyframes dream-land {
+  from {
+    transform: translate(-50%, -1rem) scale(2);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-50%, 0) scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dream-float,
+  .dream-sparkles span {
+    animation: none;
+  }
+  .dream-sparkles span {
+    opacity: 1;
+  }
+  /* only the note: no drifting book, no landing star */
+  .dream-true-art {
+    display: none;
+  }
+}
+.tidy-book {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
+  text-align: center;
+}
+.tidy-book p {
+  margin: 0;
+}
+.tidy-progress {
+  margin: 0;
+}
+.tidy-choices {
+  justify-content: center;
+  margin-bottom: var(--space-2);
+}
+.cloud-search {
+  width: 100%;
+  margin: var(--space-2) 0;
+}
+.cloud-list {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.cloud-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cloud-line {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.cloud-title {
+  overflow-wrap: anywhere;
+}
+.cloud-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+.pile-dream-line {
+  display: block;
+  margin-top: var(--space-2);
+  text-align: left;
+}
+
+
+/* ---- 🥕 Veg patch (T-0189, 10 December 2026): felt beds, a pantry and a cookbook of felt recipe cards ---- */
+.veg-page {
+  display: grid;
+  gap: var(--space-3);
+}
+.veg-defs {
+  position: absolute;
+}
+/* the line under the title sits on the wallpaper: its dark ink */
+.veg-sum.muted {
+  margin: 0;
+  color: var(--header-muted);
+}
+.veg-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.veg-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.3rem;
+}
+.veg-line {
+  margin: -0.2rem 0 0;
+  color: var(--muted);
+}
+.veg-beds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.veg-bed {
+  position: relative;
+  display: grid;
+  gap: 0.2rem;
+  align-content: start;
+  min-width: 0;
+}
+.veg-bed-btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0.25rem;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: #eaf6dc;
+  cursor: default;
+}
+.veg-ripe .veg-bed-btn:not(:disabled) {
+  cursor: pointer;
+  border-color: #f6d36b;
+  background: #fbf3d2;
+}
+.veg-ripe .veg-bed-btn:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+.veg-bed-btn:focus-visible {
+  outline: 3px solid var(--accent, #8f82c2);
+  outline-offset: 2px;
+}
+.veg-bed-btn:disabled {
+  opacity: 1;
+}
+.veg-bed-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.veg-bed-line {
+  margin: 0;
+  color: var(--text);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.veg-grow {
+  display: block;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.veg-grow > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #7fbf78;
+}
+.veg-locked-plot {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 100 / 70;
+  border: 2px dashed var(--border);
+  border-radius: 14px;
+  font-size: 1.3rem;
+}
+.veg-locked .veg-bed-line {
+  color: var(--muted);
+}
+/* a ripe vegetable sparkles until she picks it (no animation with reduced motion) */
+.veg-sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.veg-sparkles i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: #ffd25e;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: veg-sparkle 1.8s ease-in-out infinite;
+}
+.veg-sparkles i:nth-child(1) {
+  top: 8%;
+  left: 12%;
+}
+.veg-sparkles i:nth-child(2) {
+  top: 4%;
+  right: 14%;
+  animation-delay: -0.6s;
+}
+.veg-sparkles i:nth-child(3) {
+  top: 40%;
+  left: 48%;
+  width: 7px;
+  height: 7px;
+  animation-delay: -1.2s;
+}
+@keyframes veg-sparkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .veg-sparkles i {
+    animation: none;
+    opacity: 1;
+  }
+}
+.veg-said {
+  margin: 0;
+  padding: 0.4rem 0.7rem;
+  border-radius: 10px;
+  background: #fbf3d2;
+  color: #3b2b45;
+}
+.veg-pantry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.veg-jar {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.6rem 0.15rem 0.25rem;
+  border-radius: 999px;
+  background: #f4f0e6;
+  color: #3b2b45;
+}
+.veg-jar.rare {
+  background: #ece6fb;
+}
+.veg-icon {
+  display: block;
+  flex: none;
+}
+.veg-party {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0.6rem 0.8rem;
+  border-radius: 12px;
+  background: #fde7ef;
+  color: #3b2b45;
+}
+.veg-party p {
+  margin: 0;
+}
+.veg-note {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+.veg-recipes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.veg-recipe {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  padding: 0.7rem 0.8rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+/* a cooked recipe is a felt card: its own pastel, a stitched seam inside the edge, dark ink */
+.veg-recipe.cooked {
+  border: 2px solid rgba(74, 58, 85, 0.12);
+  background: var(--veg-card, #f4f0e6);
+  color: #3b2b45;
+  box-shadow:
+    inset 0 0 0 4px var(--veg-card, #f4f0e6),
+    inset 0 0 0 5.5px rgba(255, 255, 255, 0.95);
+  outline: 1.5px dashed rgba(255, 255, 255, 0.95);
+  outline-offset: -7px;
+}
+.veg-recipe-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.veg-recipe-emoji {
+  font-size: 1.3rem;
+}
+.veg-recipe-name {
+  flex: 1;
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1rem;
+}
+.veg-recipe-times {
+  font-weight: 700;
+}
+.veg-needs {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.veg-needs li {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.veg-needs li.enough span {
+  font-weight: 700;
+}
+.veg-unlocks {
+  margin: 0;
+}
+.veg-recipe.cooked .veg-unlocks {
+  color: #3b2b45;
+}
+.veg-cook {
+  justify-self: start;
+}
+@media (min-width: 700px) {
+  .veg-card {
+    padding: var(--space-3) var(--space-4, 1.25rem);
+  }
+  .veg-beds {
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 13rem));
+    gap: var(--space-3);
+  }
+}
+
+/* 🌳 Choice tree (T-0190): felt pastel options on the finish card and the tree's own page */
+.tree-offer {
+  display: grid;
+  gap: 0.4rem;
+}
+.tree-offer-title {
+  margin: 0;
+  font-size: 1rem;
+}
+.tree-offer-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.5rem;
+}
+.tree-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  padding: 0.5rem 0.7rem;
+  text-align: left;
+  border: 0;
+  border-radius: 14px;
+  background: var(--tree-branch, #e4f1dc);
+  color: #3b2b45;
+  font: inherit;
+  cursor: pointer;
+  box-shadow:
+    inset 0 0 0 3px var(--tree-branch, #e4f1dc),
+    inset 0 0 0 4.5px rgba(255, 255, 255, 0.9);
+  outline: 1.5px dashed rgba(255, 255, 255, 0.9);
+  outline-offset: -6px;
+}
+.tree-option:hover:not(:disabled) {
+  filter: brightness(1.04) saturate(1.08);
+}
+.tree-option:focus-visible {
+  outline: 3px solid var(--accent, #6b4fa0);
+  outline-offset: 2px;
+}
+.tree-option:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.tree-option-emoji {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.tree-option-words {
+  display: grid;
+  gap: 0.05rem;
+}
+.tree-option-words .muted {
+  color: #5d4b66;
+}
+.tree-offer-done {
+  margin: 0;
+}
+.tree-page {
+  display: grid;
+  gap: var(--space-3);
+}
+.tree-defs {
+  position: absolute;
+}
+.tree-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.tree-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.tree-art {
+  width: 100%;
+  max-width: 26rem;
+  height: auto;
+  justify-self: center;
+  /* a light felt sky of its own, so the pastels read the same in a light and a dark theme */
+  background: linear-gradient(#f3eefb, #fbf6ec);
+  border-radius: 18px;
+}
+.tree-crown {
+  font-size: 20px;
+}
+.tree-line,
+.tree-said,
+.tree-other {
+  margin: 0;
+}
+.tree-branches,
+.tree-picks {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+.tree-branches {
+  list-style: none;
+  padding: 0;
+}
+.tree-picks {
+  padding-left: 1.4rem;
+}
+.tree-branch-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 12px;
+  border-left: 6px solid var(--tree-branch, #e4f1dc);
+}
+.tree-branch-emoji {
+  font-size: 1.3rem;
+}
+.vp-tree-keepsakes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.75);
+  color: #3b2b45;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tree-art.bloom .tree-blossom {
+    animation: tree-blossom 3.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes tree-blossom {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 1;
   }
 }

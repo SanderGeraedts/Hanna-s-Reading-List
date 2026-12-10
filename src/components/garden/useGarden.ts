@@ -44,9 +44,11 @@ export function useGarden(
   const kept = useKeptDays()
   const practice = usePractice().days
   const repaired = useRepairedDays()
+  // the Choice tree's garden path steps (T-0190)
+  const tree = api.tree
   const garden = useMemo(
-    () => deriveGarden(books, log, { today, phone, season, weather, kept, practice, repaired }),
-    [books, log, today, phone, season, weather, kept, practice, repaired],
+    () => deriveGarden(books, log, { today, phone, season, weather, kept, practice, repaired, tree }),
+    [books, log, today, phone, season, weather, kept, practice, repaired, tree],
   )
 
   const write = useCallback(

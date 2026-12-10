@@ -132,6 +132,42 @@ function shieldMaterial(): THREE.Material {
   return shieldMaterialCache
 }
 
+let treeMaterialCache: THREE.Material | null = null
+/**
+ * A Choice tree gift on the path (T-0190): a small lilac blossom ✿ as a canvas picture, the same for
+ * every step, so a year of them is one draw call (D-0051); the flat garden shows each step's own
+ * picture. Without a canvas (tests) a plain lilac triangle.
+ */
+function treeMaterial(): THREE.Material {
+  if (treeMaterialCache) return treeMaterialCache
+  let map: THREE.Texture | null = null
+  try {
+    const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null
+    const ctx = canvas?.getContext('2d')
+    if (canvas && ctx) {
+      canvas.width = canvas.height = 64
+      ctx.clearRect(0, 0, 64, 64)
+      ctx.font = 'bold 54px serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.lineWidth = 5
+      ctx.strokeStyle = '#7a5fa8'
+      ctx.strokeText('✿', 32, 34)
+      ctx.fillStyle = '#c9b8e8'
+      ctx.fillText('✿', 32, 34)
+      map = new THREE.CanvasTexture(canvas)
+      map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping
+      map.colorSpace = THREE.SRGBColorSpace
+    }
+  } catch {
+    map = null
+  }
+  treeMaterialCache = map
+    ? new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, depthWrite: false })
+    : new THREE.MeshBasicMaterial({ color: '#c9b8e8', side: THREE.DoubleSide })
+  return treeMaterialCache
+}
+
 const SNOW = new THREE.Color('#f1f4fa')
 
 /** The year's path as up to six instanced meshes in one group; null when there are no stones. */
@@ -145,6 +181,7 @@ export function buildPath(fit: PathFit, path: GardenPath, season: Season, night 
   const benches = path.stones.filter((s) => markOf(s, 'bench'))
   const notes = path.stones.filter((s) => markOf(s, 'note'))
   const shields = path.stones.filter((s) => markOf(s, 'shield'))
+  const gifts = path.stones.filter((s) => markOf(s, 'tree'))
   // marks stand in the places their stones keep free, sized to fit them (T-0135 review, fix 4)
   const k = markScale(fit)
   const colour = new THREE.Color()
@@ -238,6 +275,21 @@ export function buildPath(fit: PathFit, path: GardenPath, season: Season, night 
     })
     mesh.instanceMatrix.needsUpdate = true
     mesh.name = 'path-shields'
+    group.add(mesh)
+  }
+  if (gifts.length) {
+    const mesh = new THREE.InstancedMesh(NOTE_TRIANGLE, treeMaterial(), gifts.length)
+    // like a note, on the other side of the stone; a bigger step stands a little bigger
+    const lean = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.55, 0, 0))
+    gifts.forEach((s, i) => {
+      const p = pathPoint(fit, s.place)
+      const d = stoneSize(fit, isGold(s))
+      const step = Math.max(1, ...(markOf(s, 'tree')!.steps ?? [1]))
+      const size = d * (0.36 + step * 0.04)
+      mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(p.x - d * 0.24, 0.03, p.z + d * 0.1), lean, new THREE.Vector3(size, size, size)))
+    })
+    mesh.instanceMatrix.needsUpdate = true
+    mesh.name = 'path-tree'
     group.add(mesh)
   }
   return group

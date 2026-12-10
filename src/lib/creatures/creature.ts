@@ -18,6 +18,8 @@ import { deriveShop } from './shop'
 import { christmasGifts } from '../christmas'
 import { memoryBonus } from '../garden/memoryGame'
 import { shelfPetId as deriveShelfPetId } from './shelfPet'
+import { treeCookies, treeEggGifts, treeGifts } from '../tree/choiceTree'
+import type { Tree } from '../tree/store'
 import type { ShopState } from './shop'
 import {
   CREATURES_START,
@@ -276,6 +278,8 @@ export interface Options {
   sleep?: Set<string>
   /** her own challenges (a challenge done gives an egg) */
   challenges?: readonly OwnChallenge[]
+  /** her 🌳 Choice tree picks (T-0190): its cookies and its egg, worked out, never stored (D-0033) */
+  tree?: Tree
 }
 
 interface Hatched {
@@ -316,7 +320,14 @@ export function deriveCreatures(books: Book[], log: readonly ChoiceEvent[], now:
   const shopEggs: Egg[] = shop.eggs.map((e) => ({ id: e.id, tier: e.tier, kind: 'shop', day: localDay(new Date(e.at)) }))
   const started = today >= CREATURES_START
   const welcome = hatchOf(log, WELCOME_EGG)
-  const earnedList = started ? earnedEggs(books, days, today, opts.challenges) : []
+  // the Choice tree (T-0190): its Cookies & creatures steps, worked out from her picks
+  const treeGiven = opts.tree ? treeGifts(opts.tree, books, today) : []
+  const treeEggs: Egg[] = treeEggGifts(treeGiven)
+    .filter((e) => e.day >= CREATURES_START)
+    .map((e) => ({ id: e.id, tier: eggTier(e.id)!, kind: 'tree', day: e.day, label: e.id.slice(-4) }))
+  const earnedList = started
+    ? [...earnedEggs(books, days, today, opts.challenges), ...treeEggs].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
+    : []
   const dayList = [...days.keys()]
 
   // every hatched egg, in the order she hatched them (the welcome egg first)
@@ -365,7 +376,8 @@ export function deriveCreatures(books: Book[], log: readonly ChoiceEvent[], now:
   const pending = new Map<string, Hatched>()
   const decided = new Map<string, DuplicatePick>()
   // the garden's memory game gives a cookie once a day (handover TODO LIST part 2, item 10d)
-  let bonus = memoryBonus(log)
+  // the memory game's cookies, and the Choice tree's (T-0190): never taken back while the pick stands
+  let bonus = memoryBonus(log) + treeCookies(treeGiven, today)
   const events = [...log].sort(byTime)
   for (const e of events) {
     if (isHatch(e)) {

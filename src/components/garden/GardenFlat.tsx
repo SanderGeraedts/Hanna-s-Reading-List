@@ -14,6 +14,7 @@ import { hasMusic } from '#/lib/garden/music'
 import { musicPlaces } from '#/lib/garden/musicView'
 import { MusicFlat } from './MusicFlat'
 import { hasMark, isGold, markOf } from '#/lib/garden/path'
+import { branchOf } from '#/lib/tree/choiceTree'
 import { markAt, markScale, pathFit, pathPoint, stoneSize, yearLayout } from '#/lib/garden/pathView'
 import type { PathFit } from '#/lib/garden/pathView'
 import { PlantShape } from './plantSvg'
@@ -474,6 +475,26 @@ function PathLayer({ fit, path, season, night }: { fit: PathFit; path: GardenPat
               <rect x={-0.15} y={0.03} width={0.3} height={0.035} rx={0.015} fill="#6f4f32" />
               {snow && <rect x={-0.15} y={-0.07} width={0.3} height={0.03} rx={0.015} fill="#eef1f8" />}
             </g>,
+          )
+        }
+        // the Choice tree's garden path step (T-0190): its felt picture beside the stone, the biggest step when there are more
+        const tree = markOf(s, 'tree')
+        if (tree?.steps?.length) {
+          const p = pathPoint(fit, s.place)
+          const d = stoneSize(fit, isGold(s))
+          const step = Math.max(...tree.steps)
+          marks.push(
+            <text
+              key={`${s.day}-tree`}
+              x={p.x - d * 0.55}
+              y={p.z - d * 0.35}
+              fontSize={d * (0.7 + step * 0.08)}
+              textAnchor="middle"
+              className="garden-path-tree"
+              data-tree-step={step}
+            >
+              {branchOf('p').steps[step - 1].emoji}
+            </text>,
           )
         }
         return marks

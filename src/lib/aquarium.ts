@@ -1,7 +1,9 @@
 import type { Book } from './library'
 import { timesRead } from './library'
+import { readingDays } from './keptDays'
 import { pastel } from './paperBoats'
 import { seriesGroups } from './series'
+import { allSeries, splitCompleted } from './seriesPage'
 import { sleepReadIds } from './sleepSeries'
 import { goalBooks } from './stats'
 
@@ -97,6 +99,8 @@ export interface Fish {
   delay: number
   /** the day it was finished, when known */
   day?: string
+  /** rated 5 stars: a shimmering golden fish (T-0185) */
+  golden?: boolean
 }
 
 export interface Tank {
@@ -111,7 +115,20 @@ export interface Tank {
   castle?: string
   /** the year's book goal, when she set one */
   goal?: number
+  /** a seashell on the sand per author she finished 3+ books of that year (T-0185) */
+  shells?: string[]
+  /** a starfish on the glass per series she completed that year (T-0185) */
+  starfish?: string[]
+  /** she read 14+ days in a row that year: a little diver (T-0185) */
+  diver?: boolean
 }
+
+/** Books by one author in a year for a shell, and days in a row for the diver (Hanna, 10 December 2026). */
+export const SHELL_BOOKS = 3
+export const DIVER_DAYS = 14
+
+/** The golden fish's colours: the same kind, in pastel gold. */
+export const GOLDEN = { body: '#f6d77a', fin: '#e9b949' }
 
 interface Placed {
   book: Book
@@ -163,7 +180,8 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n
 export function fishOf(book: Book, sleepy: boolean, day?: string): Fish {
   const seed = seedOf(book.id)
   const r = (shift: number, mod: number) => ((seed >>> shift) % mod) / mod
-  const { body, fin } = fishColours(book)
+  const golden = (book.rating ?? 0) >= 5
+  const { body, fin } = golden ? GOLDEN : fishColours(book)
   const kind = fishKind(book.genres)
   return {
     key: book.id,
@@ -181,7 +199,59 @@ export function fishOf(book: Book, sleepy: boolean, day?: string): Fish {
     speed: Math.round((sleepy ? 9 : 6) + r(5, 89) * 5),
     delay: -Math.round(r(13, 83) * 8),
     ...(day && { day }),
+    ...(golden && { golden }),
   }
+}
+
+/** The authors she finished at least SHELL_BOOKS different books of among a year's fish, A–Z. */
+function shellAuthors(placed: readonly Placed[]): string[] {
+  const by = new Map<string, Set<string>>()
+  for (const p of placed) for (const a of new Set(p.book.authors ?? [])) if (a.trim()) by.set(a, (by.get(a) ?? new Set()).add(p.book.id))
+  return [...by.entries()]
+    .filter(([, ids]) => ids.size >= SHELL_BOOKS)
+    .map(([a]) => a)
+    .sort((a, b) => a.localeCompare(b))
+}
+
+const dayNumber = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86_400_000
+
+/** The longest run of reading days in a row within each year (a run over New Year counts in each year for its own days). */
+export function longestRunByYear(days: Iterable<string>): Map<number, number> {
+  const out = new Map<number, number>()
+  const sorted = [...new Set([...days].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort()
+  let run = 0
+  let prev: string | null = null
+  for (const d of sorted) {
+    const sameYear = prev !== null && prev.slice(0, 4) === d.slice(0, 4)
+    run = sameYear && dayNumber(d) === dayNumber(prev!) + 1 ? run + 1 : 1
+    const y = Number(d.slice(0, 4))
+    out.set(y, Math.max(out.get(y) ?? 0, run))
+    prev = d
+  }
+  return out
+}
+
+/** The day a book first counted as read: its first finish, or the day it was added when no finish day is noted. */
+function firstRead(b: Book): string {
+  const days = (b.finished ?? []).filter((d) => /^\d{4}-\d{2}-\d{2}/.test(d)).sort()
+  if (days[0]) return days[0].slice(0, 10)
+  const d = new Date(b.addedAt || 0)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** Each series she completed (the Series page's Completed shelf), in the year its last missing book was read. */
+export function completedSeriesByYear(books: readonly Book[]): Map<number, string[]> {
+  const out = new Map<number, string[]>()
+  for (const row of splitCompleted(allSeries(books)).completed) {
+    const last = row.slots
+      .flatMap((s) => (s.book ? [firstRead(s.book)] : []))
+      .sort()
+      .at(-1)
+    if (!last) continue
+    const y = Number(last.slice(0, 4))
+    out.set(y, [...(out.get(y) ?? []), row.name])
+  }
+  return out
 }
 
 /**
@@ -193,10 +263,14 @@ export function aquariumTanks(
   books: readonly Book[],
   goals: Readonly<Record<number, number>> = {},
   goalDone: (year: number) => number = (year) => goalBooks(books as Book[], year),
+  kept?: ReadonlySet<string>,
 ): Tank[] {
   const all = books as Book[]
   const sleep = sleepReadIds(all)
   const groups = seriesGroups(all)
+  // reading days as the streak counts them: a day with reading logged, or a kept day
+  const runs = longestRunByYear(readingDays(all, kept))
+  const completed = completedSeriesByYear(all)
   const byYear = new Map<number, Placed[]>()
   for (const p of placements(books)) byYear.set(p.year, [...(byYear.get(p.year) ?? []), p])
   return [...byYear.entries()]
@@ -207,6 +281,9 @@ export function aquariumTanks(
       for (const p of sorted) months.add(p.day ? Number(p.day.slice(5, 7)) : monthOfAdded(p.book))
       const goal = goals[year]
       const castle = favouriteSeries(sorted, groups)
+      const shells = shellAuthors(sorted)
+      const starfish = completed.get(year) ?? []
+      const diver = (runs.get(year) ?? 0) >= DIVER_DAYS
       return {
         year,
         fish: sorted.map((p) => fishOf(p.book, sleep.has(p.book.id), p.day)),
@@ -214,6 +291,9 @@ export function aquariumTanks(
         chest: !!goal && goal > 0 && goalDone(year) >= goal,
         ...(castle && { castle }),
         ...(goal && goal > 0 && { goal }),
+        ...(shells.length > 0 && { shells }),
+        ...(starfish.length > 0 && { starfish }),
+        ...(diver && { diver }),
       }
     })
 }
@@ -224,6 +304,14 @@ export function tankLine(t: Tank): string {
   if (t.months.length > 0) parts.push(`${t.months.length} ${t.months.length === 1 ? 'plant' : 'plants'} for the months you read`)
   if (t.chest) parts.push(`a treasure chest for reaching your goal of ${t.goal} books`)
   if (t.castle) parts.push(`a castle for ${t.castle}`)
+  // the finds of T-0185, short: "1 golden fish · 2 shells · 1 starfish · diver"
+  const golden = t.fish.filter((f) => f.golden).length
+  if (golden > 0) parts.push(`${golden} golden fish`)
+  const shells = t.shells?.length ?? 0
+  if (shells > 0) parts.push(`${shells} ${shells === 1 ? 'shell' : 'shells'}`)
+  const stars = t.starfish?.length ?? 0
+  if (stars > 0) parts.push(`${stars} starfish`)
+  if (t.diver) parts.push('diver')
   return parts.join(' · ')
 }
 

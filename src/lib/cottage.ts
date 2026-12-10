@@ -1,6 +1,6 @@
 import type { Book } from './library'
 import { localDay } from './library'
-import { pileBooks, pileFinishDays } from './someday'
+import { pileBooks, pileFinishDays, pileStateAt, sleepShelfIds } from './someday'
 import { BUILDINGS, SHARED_PIECES, SURPRISE_FROM, surpriseBuilding, surpriseRoll } from './surprise'
 import type { BuildingKind, Piece } from './surprise'
 
@@ -91,9 +91,25 @@ export interface Village {
   total: number
 }
 
-/** Her finishes from the pile in build order: by day, then by when the book was added, then id (stable). */
+/**
+ * Since the pile cap (D-0138, Hanna, 10 December 2026) a finished Someday book builds a cottage piece
+ * too (T-0191). From this day on, so cottages already built and who moved in stay as they were.
+ */
+export const COTTAGE_SOMEDAY_FROM = '2026-12-10'
+
+/** Finishes of books that were on Someday that day, from COTTAGE_SOMEDAY_FROM on (never sleep reads). */
+export function somedayFinishDays(books: readonly Book[], today = localDay()): Array<{ book: Book; day: string }> {
+  const sleep = sleepShelfIds(books)
+  return books.flatMap((book) =>
+    (book.finished ?? [])
+      .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= COTTAGE_SOMEDAY_FROM && d <= today && pileStateAt(book, d, sleep.has(book.id)) === 'someday')
+      .map((day) => ({ book, day })),
+  )
+}
+
+/** Her finishes from the pile, and from Someday since COTTAGE_SOMEDAY_FROM, in build order: by day, then by when the book was added, then id (stable). */
 export function buildSteps(books: readonly Book[], today = localDay()): BuildStep[] {
-  return pileFinishDays(books, today).sort(
+  return [...pileFinishDays(books, today), ...somedayFinishDays(books, today)].sort(
     (a, b) => a.day.localeCompare(b.day) || a.book.addedAt - b.book.addedAt || a.book.id.localeCompare(b.book.id),
   )
 }

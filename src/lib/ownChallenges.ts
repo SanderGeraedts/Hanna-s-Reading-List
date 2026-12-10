@@ -26,6 +26,8 @@ import type { Arrangement } from './arrangeStore'
 import type { Podcast } from './podcasts/store'
 import type { Treehouse } from './podcasts/treehouse'
 import type { Listening } from './podcasts/listening'
+import type { Veg } from './veg/store'
+import type { Tree } from './tree/store'
 import type { VillageRecord } from './villageStore'
 import type { Garden } from './walledGarden'
 import type { Bind } from './bookbinding'
@@ -165,6 +167,10 @@ export interface OwnChallenge {
   bind?: Bind
   /** only on the extras entry: her Book post (Games, 5 Dec 2026, T-0168) */
   post?: Post
+  /** only on the extras entry: her Veg patch (T-0189, 10 Dec 2026) */
+  veg?: Veg
+  /** only on the extras entry: her Choice tree picks (T-0190, 10 Dec 2026) */
+  tree?: Tree
 }
 
 export const RULE_LABELS: Record<RuleKind, string> = {

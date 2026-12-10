@@ -108,6 +108,11 @@ export interface BookshelfSceneProps {
    * Left out: the digital look.
    */
   digital?: boolean
+  /**
+   * The Someday bookcase's dreamy look (Hanna, 10 December 2026, T-0186): soft lilac wood, a
+   * sky-blue back and little clouds and stars on top. Left out: her own wood.
+   */
+  dreamy?: boolean
   /** what the shelf is filtered to and which bookcase shows (any string that changes with them): on a computer a change scrolls to its first book's shelf (D-0134) */
   viewKey?: string
   selectedId: string | null
@@ -369,6 +374,7 @@ function Scene({
   arrange = null,
   holdDrops = false,
   digital = true,
+  dreamy = false,
   viewKey = '',
   sint = null,
 }: BookshelfSceneProps & { lite?: boolean; clock: Date }) {
@@ -1139,7 +1145,7 @@ function Scene({
           season={windowLook}
         />
       )}
-      <Bookcase layout={caseLayout} wood={room.wood} />
+      <Bookcase layout={caseLayout} wood={room.wood} dreamy={dreamy} />
       <ShelfLightStrips rows={caseLayout.rows} innerWidth={caseLayout.innerWidth} night={night} />
       {/* her dog (T-0154): the basket where the armchair stood, left of the case (in front of its left foot on an upright phone) */}
       {/* on a darts day she sits by the oche, where the darts corner stands (computer only, like the corner) */}
@@ -1623,7 +1629,7 @@ function SagBoard({ y, width, depth, sag, innerWidth, children }: { y: number; w
   )
 }
 
-function Bookcase({ layout, wood: woodKind }: { layout: ShelfLayout; wood: Wood }) {
+function Bookcase({ layout, wood: woodKind, dreamy = false }: { layout: ShelfLayout; wood: Wood; dreamy?: boolean }) {
   const wood = useMemo(() => woodTexture(woodKind), [woodKind])
   // the texture tile is 1.6 m x 0.4 m of wood; repeat it on the tall back panel so grain isn't stretched
   const backWood = useMemo(() => {
@@ -1639,7 +1645,8 @@ function Bookcase({ layout, wood: woodKind }: { layout: ShelfLayout; wood: Wood 
   const outer = W + SHELF.side * 2
 
   // satin oil finish on walnut: fairly matte with a soft sheen
-  const mat = <meshStandardMaterial map={wood} color="#f3ece4" roughness={0.55} />
+  // the Someday bookcase: the same grain, tinted a soft lilac (T-0186)
+  const mat = <meshStandardMaterial map={wood} color={dreamy ? '#d9c8ff' : '#f3ece4'} roughness={0.55} />
   // the crown on top: stepped mouldings, a little wider each step (no moulding
   // at the bottom: it stood in front of the bottom row of books)
   const crown: Array<[number, number, number]> = [
@@ -1696,8 +1703,51 @@ function Bookcase({ layout, wood: woodKind }: { layout: ShelfLayout; wood: Wood 
       {/* back panel */}
       <mesh position={[0, caseHeight / 2, -D / 2 + 0.005]} receiveShadow>
         <boxGeometry args={[W, caseHeight, 0.01]} />
-        <meshStandardMaterial map={backWood} color="#c9b6a3" roughness={0.75} />
+        <meshStandardMaterial map={backWood} color={dreamy ? '#b4d4f7' : '#c9b6a3'} roughness={0.75} />
       </mesh>
+      {dreamy && <DreamyTop width={outer} top={crown.reduce((y, [, h]) => y + h, caseHeight)} depth={D} />}
+    </group>
+  )
+}
+
+/** each cloud: its x as a share of the width, and its puffs as [radius, dx, dy] */
+const CLOUD_PUFFS: Array<[number, Array<[number, number, number]>]> = [
+  [-0.34, [[0.045, -0.05, 0], [0.06, 0, 0.012], [0.042, 0.052, 0]]],
+  [0.04, [[0.038, -0.045, 0], [0.052, 0, 0.01], [0.04, 0.046, 0]]],
+  [0.36, [[0.05, -0.055, 0], [0.065, 0.005, 0.014], [0.046, 0.062, 0]]],
+]
+/** [x as a share of the width, height above the crown] for each little star */
+const DREAM_STARS: Array<[number, number]> = [
+  [-0.44, 0.1],
+  [-0.15, 0.13],
+  [0.2, 0.11],
+  [0.47, 0.14],
+]
+
+/**
+ * Little clouds and stars on top of the Someday bookcase (Hanna, 10 December 2026, T-0186). Cheap
+ * for her phone: one geometry and one material each for the clouds and the stars, no shadows, no animation.
+ */
+function DreamyTop({ width, top, depth }: { width: number; top: number; depth: number }) {
+  const puff = useMemo(() => new THREE.SphereGeometry(1, 12, 8), [])
+  const star = useMemo(() => new THREE.OctahedronGeometry(1, 0), [])
+  useEffect(() => () => puff.dispose(), [puff])
+  useEffect(() => () => star.dispose(), [star])
+  const cloudMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#e6dcff', emissiveIntensity: 0.35, roughness: 1 }), [])
+  const starMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffe28a', emissive: '#ffd34d', emissiveIntensity: 0.8, roughness: 0.4 }), [])
+  useEffect(() => () => cloudMat.dispose(), [cloudMat])
+  useEffect(() => () => starMat.dispose(), [starMat])
+  const z = depth * 0.05
+  return (
+    <group>
+      {CLOUD_PUFFS.map(([share, puffs], c) =>
+        puffs.map(([r, dx, dy], i) => (
+          <mesh key={`cloud-${c}-${i}`} geometry={puff} material={cloudMat} position={[share * width + dx, top + r * 0.75 + dy, z]} scale={[r, r * 0.8, r * 0.9]} />
+        )),
+      )}
+      {DREAM_STARS.map(([share, h], i) => (
+        <mesh key={`star-${i}`} geometry={star} material={starMat} position={[share * width, top + h, z]} scale={[0.016, 0.026, 0.008]} />
+      ))}
     </group>
   )
 }

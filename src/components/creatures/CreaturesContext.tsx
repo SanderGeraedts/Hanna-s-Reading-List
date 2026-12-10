@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react'
 import type { Book } from '#/lib/library'
 import type { OwnChallenge } from '#/lib/ownChallenges'
+import type { Tree } from '#/lib/tree/store'
 import { chooseEvent, deriveCreatures, feedAmount, levelOf, releaseEvent } from '#/lib/creatures/creature'
 import type { Creatures, Pet, Refusal } from '#/lib/creatures/creature'
 import type { DuplicatePick } from '#/lib/creatures/choices'
@@ -43,6 +44,8 @@ export interface CreaturesApi {
   seen: Record<string, number>
   see: (pet: string, level: number) => void
   challenges: readonly OwnChallenge[]
+  /** her 🌳 Choice tree picks (the `tree` extras key, T-0190): its cookies, its egg and its path steps */
+  tree?: Tree
   /** dev only: every hatch comes out shiny (to see one; never in a build) */
   forceShiny: boolean
   /** dev only: every milestone egg hatches her first pet's species again (never in a build) */
@@ -68,12 +71,13 @@ function devFlag(name: string): boolean {
 export function useCreaturesValue(accountId: string | null): CreaturesApi {
   const choices = useCreatureChoices(accountId)
   const [seen, see] = useSeenLevels(accountId)
-  const [challenges] = useOwnChallenges(accountId)
+  const [challenges, , , extras] = useOwnChallenges(accountId)
+  const tree = extras.tree
   const [forceShiny] = useState(() => devFlag('dev-shiny'))
   const [forceDuplicate] = useState(() => devFlag('dev-duplicate'))
   return useMemo(
-    () => ({ choices, seen, see, challenges, forceShiny, forceDuplicate }),
-    [choices, seen, see, challenges, forceShiny, forceDuplicate],
+    () => ({ choices, seen, see, challenges, tree, forceShiny, forceDuplicate }),
+    [choices, seen, see, challenges, tree, forceShiny, forceDuplicate],
   )
 }
 
@@ -129,8 +133,9 @@ export function useCreatures(books: Book[]) {
         forceShiny: api.forceShiny,
         forceDuplicate: api.forceDuplicate,
         challenges: api.challenges,
+        tree: api.tree,
       }),
-    [books, api.choices.log, now, api.forceShiny, api.forceDuplicate, api.challenges],
+    [books, api.choices.log, now, api.forceShiny, api.forceDuplicate, api.challenges, api.tree],
   )
   const pet = c.pet
   // the newest level-up not seen on this device; never on its first meeting with a level-1 pet

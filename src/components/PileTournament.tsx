@@ -4,7 +4,6 @@ import { wishOptions } from '#/lib/wish'
 import type { Length, Wish } from '#/lib/wish'
 import { champion, currentMatch, matchText, pick, roundName, sizesFor, startBracket, tournamentPool } from '#/lib/pileTournament'
 import type { Bracket } from '#/lib/pileTournament'
-import { tokensText } from '#/lib/someday'
 import { Cover } from './common'
 
 /**
@@ -24,15 +23,16 @@ export function PileTournament({
   choices: Book[]
   /**
    * The mini tournament after a finish (D-0133): four Someday books straight away, no choosing;
-   * the winner joins her pile, which uses an add token: `tokens` is how many she has before it.
+   * the winner joins her pile, free (D-0138). `room`: the pile had room when it started; when
+   * it was full, the winner asks which book makes room.
    */
-  mini?: { size: number; tokens: number }
+  mini?: { size: number; room: boolean }
   /**
    * The Someday tournament from the Someday bookcase (Hanna, 5 December 2026): she chooses the
-   * size like a pile tournament, but it plays her Someday books and the winner joins her pile for
-   * an add token. `tokens`: how many she has now (read again for each new tournament).
+   * size like a pile tournament, but it plays her Someday books and the winner joins her pile,
+   * free (D-0138). `room`: whether the pile has room now (read again for each new tournament).
    */
-  someday?: { tokens: number }
+  someday?: { room: boolean }
   /** the winner: to the top of Up next */
   onWinner: (book: Book) => void
   onOpen: (id: string) => void
@@ -43,11 +43,11 @@ export function PileTournament({
   const [size, setSize] = useState<number>(sizes.includes(8) ? 8 : (sizes.at(-1) ?? 4))
   const [wish, setWish] = useState<Wish>({})
   const [bracket, setBracket] = useState<Bracket | null>(() => (mini ? startBracket(tournamentPool(choices, {}, mini.size)) : null))
-  // the tokens before this tournament, fixed when it starts (the winner's move changes the live count)
-  const [tokensAtStart, setTokensAtStart] = useState(() => mini?.tokens ?? someday?.tokens ?? 0)
+  // whether the pile had room, fixed when it starts (the winner's move changes the live count)
+  const [roomAtStart, setRoomAtStart] = useState(() => mini?.room ?? someday?.room ?? true)
   const forPile = !!(mini || someday)
   const start = (next: Bracket) => {
-    setTokensAtStart(mini?.tokens ?? someday?.tokens ?? 0)
+    setRoomAtStart(mini?.room ?? someday?.room ?? true)
     setBracket(next)
   }
   const winner = bracket ? champion(bracket) : undefined
@@ -121,7 +121,7 @@ export function PileTournament({
             <button className="btn primary wish-grant" onClick={() => start(startBracket(tournamentPool(choices, wish, size)))}>
               Start the tournament
             </button>
-            {someday && <p className="muted small-text">The winner joins your pile and uses a token · {tokensText(someday.tokens)}</p>}
+            {someday && <p className="muted small-text">{someday.room ? 'The winner joins your pile, free.' : 'Your pile is full: the winner asks which book makes room.'}</p>}
           </div>
         )}
 
@@ -154,10 +154,10 @@ export function PileTournament({
               {winner.authors[0] && <span className="muted small-text">{winner.authors[0]}</span>}
             </button>
             {mini ? (
-              <p className="small-text">It’s on your pile now · {tokensText(tokensAtStart - 1)}</p>
+              <p className="small-text">{winnerLine(roomAtStart)}</p>
             ) : someday ? (
               <>
-                <p className="small-text">It’s on your pile now · {tokensText(tokensAtStart - 1)}</p>
+                <p className="small-text">{winnerLine(roomAtStart)}</p>
                 <button className="btn small" onClick={() => setBracket(null)}>
                   Another tournament
                 </button>
@@ -176,3 +176,6 @@ export function PileTournament({
     </div>
   )
 }
+
+/** Under the Someday winner: on the pile, or the swap question when the pile was full (D-0138). */
+const winnerLine = (room: boolean) => (room ? 'It’s on your pile now 🎉' : 'Your pile is full: pick which book goes back to Someday to make room.')

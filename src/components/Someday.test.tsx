@@ -46,6 +46,37 @@ describe('Waiting for you: the Someday shelf (D-0133)', () => {
     expect(screen.queryByText('Still want it?')).toBeNull()
   })
 
+  it('Yes on a full pile asks which pile book goes back to Someday (D-0138)', () => {
+    const patches: Array<[string, Partial<Book>]> = []
+    const pile = Array.from({ length: 15 }, (_, i) => book(`p${i}`, { addedAt: at('2026-12-04') }))
+    render(<Host start={[...pile, book('save', { addedAt: at('2026-12-03'), storytelId: 's', someday: { since: '2026-12-03', storytel: true } })]} patches={patches} />)
+    expect(screen.getByText(/Your pile is full \(Pile 15 \/ 15\)/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, put Title save on my pile' }))
+    // nothing moves until she picks
+    expect(patches).toEqual([])
+    expect(screen.getByText('Your pile is full: 15 of 15.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Send Title p3 back to Someday' }))
+    expect(patches).toEqual([
+      ['p3', { someday: { since: TODAY }, upNext: undefined }],
+      ['save', { pileFrom: TODAY, someday: undefined }],
+    ])
+    expect(screen.queryByText('Your pile is full: 15 of 15.')).toBeNull()
+  })
+
+  it('the mini tournament winner on a full pile gets the swap question; keeping it on Someday moves nothing', () => {
+    const patches: Array<[string, Partial<Book>]> = []
+    const finished = book('done', { status: 'read', readCount: 1, finished: ['2026-12-19'], ratingAsked: '2026-12-19', pileFrom: '2026-12-01' })
+    const pile = Array.from({ length: 16 }, (_, i) => book(`p${i}`, { addedAt: at('2026-12-04') }))
+    render(<Host start={[finished, ...pile, ...['a', 'b', 'c', 'd'].map((id) => book(id))]} patches={patches} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    for (let i = 0; i < 3; i++) fireEvent.click(document.querySelectorAll<HTMLButtonElement>('.tournament-pair .tournament-book')[0])
+    expect(patches).toEqual([])
+    // over the cap, said plainly
+    expect(screen.getByText(/Your pile has 16 of 15\. A swap keeps it at 16/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^Keep Title . on Someday$/ }))
+    expect(patches).toEqual([])
+  })
+
   it('No lets it go: it stays on Someday and is not asked again', () => {
     const patches: Array<[string, Partial<Book>]> = []
     render(<Host start={[book('save', { addedAt: at('2026-12-03'), storytelId: 's', someday: { since: '2026-12-03', storytel: true } })]} patches={patches} />)
@@ -80,12 +111,13 @@ describe('Waiting for you: the Someday shelf (D-0133)', () => {
 })
 
 describe('the balance under the pile', () => {
-  it('shows added against read this month and the tokens', () => {
+  it('shows added against read this month and how full the pile is (D-0138)', () => {
     const shelf = [book('hand', { addedAt: at('2026-12-04') }), book('u', { upNext: 1, status: 'read', started: ['2026-12-05'], finished: ['2026-12-08'] })]
     const { container } = render(<PileBalance books={shelf} today={TODAY} />)
     expect(container.textContent).toContain('1 added to your pile')
     expect(container.textContent).toContain('1 read from your pile')
     expect(container.textContent).toContain('In balance')
-    expect(container.textContent).toContain('🎟️ 4 tokens left')
+    expect(container.textContent).toContain('Pile 1 / 15')
+    expect(container.textContent).not.toMatch(/token/i)
   })
 })

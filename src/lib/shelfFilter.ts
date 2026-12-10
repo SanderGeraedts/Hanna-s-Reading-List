@@ -50,7 +50,8 @@ export function inBookcase(book: Book, bookcase: BookcaseId, sleep: ReadonlySet<
   if (bookcase === 'sleep') return sleep.has(book.id)
   if (sleep.has(book.id)) return false
   // a book on Someday (D-0133) is on the Someday bookcase and in no other
-  if (bookcase === 'someday') return isSomeday(book)
+  // a let-go book (T-0192) rests in the ☁️ Let go cloud, off the bookcase; it stays on Someday
+  if (bookcase === 'someday') return isSomeday(book) && !book.someday?.letGo
   if (isSomeday(book)) return false
   switch (bookcase) {
     case 'all':

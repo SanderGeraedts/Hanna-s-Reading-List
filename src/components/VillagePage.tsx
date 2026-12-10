@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
@@ -25,7 +25,7 @@ import {
   treehouseBuiltLine,
   villageClock,
   villageSeason,
-  villageTimeline,
+  villageLane,
   villagePreviewOf,
   villageTreehouse,
   windowsLit,
@@ -45,6 +45,46 @@ import { openAlbum } from './albums/openAlbum'
 import { Museum, MuseumTile } from './MuseumPage'
 import { curatorHello, museumOpen, museumTreasures, previewTreasures } from '#/lib/museum'
 import type { MuseumDarts } from '#/lib/museum'
+import { readShopSeen, shopInfo, shopNextLine, shopPop, shopkeeperOf, shops as shopsOf, writeShopSeen } from '#/lib/shops'
+import type { Shop, ShopPop, Shops } from '#/lib/shops'
+import { treeGifts, villageGifts, villageKeepsakes } from '#/lib/tree/choiceTree'
+import type { Tree } from '#/lib/tree/store'
+import { ShopArt, SignpostArt } from './ShopArt'
+
+/** useLayoutEffect in the browser (no flash before the pop-in), useEffect on the server. */
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
+const reducedMotion = () => {
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The shops' one-time pop-in (T-0187): a new piece pops in once on the next village visit, and a
+ * shop finished since lets its shopkeeper wave hello. Only a device "seen" mark is kept.
+ */
+function useShopPop(s: Shops, loaded: boolean): ShopPop | null {
+  const [pop, setPop] = useState<ShopPop | null>(null)
+  const handled = useRef<{ key: string; pop: ShopPop } | null>(null)
+  useBrowserLayoutEffect(() => {
+    if (!loaded) return
+    const key = `${s.total},${s.done.length}`
+    // worked out once per change, so StrictMode's second run doesn't lose the pop-in
+    if (handled.current?.key !== key) {
+      const p = shopPop(readShopSeen(), s)
+      writeShopSeen(p.seen)
+      handled.current = { key, pop: p }
+    }
+    const p = handled.current.pop
+    if (p.piece === undefined && p.opened === undefined) return
+    if (p.piece !== undefined && reducedMotion()) return
+    setPop(p)
+  }, [loaded, s])
+  return pop
+}
 
 interface Props {
   books: Book[]
@@ -65,6 +105,8 @@ interface Props {
   clock?: { day: string; hour: number }
   /** her darts season, for the museum's trophies (T-0178); null before her darts kick-off */
   darts?: MuseumDarts | null
+  /** her 🌳 Choice tree picks (the `tree` extras key, T-0190): extra shop pieces and the year's village keepsakes */
+  tree?: Tree
 }
 
 /** `?museum=1` opens the museum; on the dev server `?museum=all` also lends it treasures (T-0178). */
@@ -102,7 +144,7 @@ function useLaneCols(el: RefObject<HTMLElement | null>, shown = true): number {
  * The sky follows the time of day and the hillside the season (blossom, summer green, autumn
  * leaves, snow on the roofs, a little Christmas in December). Nothing new is saved.
  */
-export function VillagePage({ books, record, treehouse, podcasts, onNote, canNote = false, onShowBook, onAddUpNext, today = localDay(), clock: givenClock, darts }: Props) {
+export function VillagePage({ books, record, treehouse, podcasts, onNote, canNote = false, onShowBook, onAddUpNext, today = localDay(), clock: givenClock, darts, tree }: Props) {
   const clock = useMemo(() => givenClock ?? villageClock(), [givenClock])
   const part = dayPart(clock.hour)
   const season = villageSeason(clock.day)
@@ -122,7 +164,13 @@ export function VillagePage({ books, record, treehouse, podcasts, onNote, canNot
   const treeNames = useMemo(() => newestTreehousePodcasts(trees, podcasts), [trees, podcasts])
   // on the dev server, ?village=all lends a few buildings to the lane (villagePage.ts)
   const lane = useMemo(() => villagePreviewOf(v, books, today), [v, books, today])
-  const stops = useMemo(() => villageTimeline(lane, forest), [lane, forest])
+  // the shops (T-0187): every finished book, one street per reading year, signposts along the lane
+  // the Choice tree (T-0190): its village steps add shop pieces, and from step 2 a keepsake of the year
+  const treeGiven = useMemo(() => treeGifts(tree, books, today), [tree, books, today])
+  const treeKeepsakes = villageKeepsakes(treeGiven, Number(today.slice(0, 4)))
+  const shopRow = useMemo(() => shopsOf(books, today, villageGifts(treeGiven)), [books, today, treeGiven])
+  const shopPopped = useShopPop(shopRow, books.length > 0)
+  const stops = useMemo(() => villageLane(lane, forest, shopRow), [lane, forest, shopRow])
   // a festival week (T-0175): the day follows the village clock, so a preview day shows its festival
   const fest = festivalOn(clock.day)
   const festRead = useMemo(() => (fest ? (previewFestivalDays() ?? festivalReadDays(fest, readDays(books), clock.day)) : 0), [fest, books, clock.day])
@@ -154,6 +202,21 @@ export function VillagePage({ books, record, treehouse, podcasts, onNote, canNot
       setOpen(null)
     }
   }
+  // a shop: one tap brings out its shopkeeper and its card together; a second tap closes them
+  const tapShop = (key: string) => {
+    if (active === key && open === key) {
+      setActive(null)
+      setOpen(null)
+    } else {
+      setActive(key)
+      setOpen(key)
+    }
+  }
+  // a shop finished since this device last looked: its shopkeeper says hello by itself
+  const openedKey = shopPopped?.opened !== undefined ? `s${shopPopped.opened}` : null
+  useEffect(() => {
+    if (openedKey) setActive(openedKey)
+  }, [openedKey])
 
   if (showMuseum)
     return (
@@ -175,7 +238,8 @@ export function VillagePage({ books, record, treehouse, podcasts, onNote, canNot
 
   const buildings = lane.done.length
   const finishedTrees = forest.done.length
-  const empty = stops.length === 0 && v.current.pieces === 0
+  const finishedShops = shopRow.done.length
+  const empty = buildings === 0 && finishedTrees === 0 && finishedShops === 0 && v.current.pieces === 0 && shopRow.current.pieces === 0
   const newestTree = forest.done.at(-1)?.index
 
   return (
@@ -185,10 +249,13 @@ export function VillagePage({ books, record, treehouse, podcasts, onNote, canNot
           <h1>🏡 Village</h1>
         </header>
         <p className="muted small-text village-page-sum">
-          {stops.length === 0
+          {buildings + finishedTrees + finishedShops === 0
             ? 'Your village is just beginning.'
-            : [buildings > 0 && `${buildings} ${buildings === 1 ? 'building' : 'buildings'}`, finishedTrees > 0 && `${finishedTrees} ${finishedTrees === 1 ? 'treehouse' : 'treehouses'}`].filter(Boolean).join(' and ') +
-              ', newest at the top. Tap a house to say hello.'}
+            : listed([
+                buildings > 0 && `${buildings} ${buildings === 1 ? 'building' : 'buildings'}`,
+                finishedShops > 0 && `${finishedShops} ${finishedShops === 1 ? 'shop' : 'shops'}`,
+                finishedTrees > 0 && `${finishedTrees} ${finishedTrees === 1 ? 'treehouse' : 'treehouses'}`,
+              ]) + ', newest at the top. Tap a house to say hello.'}
         </p>
         <div ref={scene} className={`vp-scene vp-${part} vp-${season}${xmas ? ' vp-xmas' : ''}${lit ? ' vp-lit' : ''}`} style={style} data-part={part} data-season={season}>
           <VillageSky part={part} season={season} xmas={xmas} />
@@ -196,6 +263,16 @@ export function VillagePage({ books, record, treehouse, podcasts, onNote, canNot
             <VillagerWelcome villagers={vs} where="on this hill" />
             {sug && <SuggestionBubble sug={sug} today={today} onShowBook={onShowBook} onAddUpNext={onAddUpNext} onNote={onNote} />}
             {fest && <FestivalPanel week={fest} read={festRead} day={clock.day} stages={stagesUp(festRead)} stalls={stalls} />}
+            {treeKeepsakes.length > 0 && (
+              <p className="vp-tree-keepsakes small-text" data-tree-keepsakes={treeKeepsakes.length}>
+                🌳 From your Choice tree:{' '}
+                {treeKeepsakes.map((s) => (
+                  <span key={s.name} className="vp-tree-keepsake">
+                    <span aria-hidden="true">{s.emoji}</span> {s.name}
+                  </span>
+                ))}
+              </p>
+            )}
           </div>
           <div className="vp-top">
             <div className="dash-card vp-tile vp-plot">
@@ -234,17 +311,27 @@ export function VillagePage({ books, record, treehouse, podcasts, onNote, canNot
                         edge={edgeOf(rtl ? cols - 1 - i : i, cols)}
                         active={active === stop.key}
                         open={open === stop.key}
-                        onTap={() => tap(stop.key)}
+                        onTap={() => (stop.kind === 'shop' ? tapShop(stop.key) : tap(stop.key))}
                         pets={pets}
                         gifts={stop.kind === 'building' ? (gifts.get(stop.cottage.index) ?? []) : []}
-                        hello={helloLine({
-                          today,
-                          seasonDay: clock.day,
-                          hour: clock.hour,
-                          books,
-                          key: stop.key,
-                          ...(stop.kind === 'building' ? { builtBy: stop.cottage.steps.at(-1)?.book.title } : { treehouse: true }),
-                        })}
+                        hello={
+                          stop.kind === 'shop' && !stop.shop.done
+                            ? shopNextLine(stop.shop)
+                            : helloLine({
+                                today,
+                                seasonDay: clock.day,
+                                hour: clock.hour,
+                                books,
+                                key: stop.key,
+                                ...(stop.kind === 'building'
+                                  ? { builtBy: stop.cottage.steps.at(-1)?.book.title }
+                                  : stop.kind === 'shop'
+                                    ? { shop: shopInfo(stop.shop.kind).name }
+                                    : { treehouse: true }),
+                              })
+                        }
+                        popPiece={stop.kind === 'shop' && !stop.shop.done ? shopPopped?.piece : undefined}
+                        wave={stop.key === openedKey}
                         season={season}
                         snow={snow}
                         lit={lit}
@@ -256,14 +343,25 @@ export function VillagePage({ books, record, treehouse, podcasts, onNote, canNot
                 {opened && (
                   <div className={`vp-card-wrap${rtl ? ' vp-rtl' : ''}${last ? ' vp-last' : ''}`}>
                     {!last && <span className="vp-lane vp-lane-down" aria-hidden="true" />}
-                    <StopCard
-                      stop={opened}
-                      pets={pets}
-                      gifts={opened.kind === 'building' ? (gifts.get(opened.cottage.index) ?? []) : []}
-                      podcasts={opened.kind === 'treehouse' && opened.tree.index === newestTree ? treeNames : []}
-                      onShowBook={onShowBook}
-                      onClose={() => setOpen(null)}
-                    />
+                    {opened.kind === 'shop' ? (
+                      <ShopCard
+                        shop={opened.shop}
+                        onShowBook={onShowBook}
+                        onClose={() => {
+                          setOpen(null)
+                          setActive(null)
+                        }}
+                      />
+                    ) : opened.kind === 'signpost' ? null : (
+                      <StopCard
+                        stop={opened}
+                        pets={pets}
+                        gifts={opened.kind === 'building' ? (gifts.get(opened.cottage.index) ?? []) : []}
+                        podcasts={opened.kind === 'treehouse' && opened.tree.index === newestTree ? treeNames : []}
+                        onShowBook={onShowBook}
+                        onClose={() => setOpen(null)}
+                      />
+                    )}
                   </div>
                 )}
               </Fragment>
@@ -298,8 +396,14 @@ function Stop({
   snow,
   lit,
   xmas,
+  popPiece,
+  wave,
 }: {
   stop: LaneStop
+  /** a shop in progress: its newest piece pops in once */
+  popPiece?: number
+  /** a shop that just opened: its shopkeeper waves */
+  wave?: boolean
   side: 'left' | 'right'
   /** where it stands in the row as drawn, so its hello bubble stays inside the scene */
   edge: 'left' | 'middle' | 'right'
@@ -314,6 +418,7 @@ function Stop({
   lit: boolean
   xmas: boolean
 }) {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const name = stopName(stop)
   const label = [
     name,
@@ -322,18 +427,57 @@ function Stop({
   ]
     .filter(Boolean)
     .join(', ')
+  if (stop.kind === 'signpost')
+    return (
+      <li className="vp-stop vp-signpost" data-stop={stop.key}>
+        <span className="vp-art">
+          <SignpostArt snow={snow} />
+        </span>
+        <span className="vp-pill vp-name vp-year">
+          <span className="visually-hidden">The street of </span>
+          {stop.year}
+        </span>
+      </li>
+    )
+  const inProgress = stop.kind === 'shop' && !stop.shop.done
+  const shopLabel =
+    stop.kind === 'shop'
+      ? inProgress
+        ? `${name}, being built: ${stop.shop.pieces} of 10 pieces. Tap to see what comes next`
+        : `${label}. ${active ? 'Tap again to close' : 'Tap to meet the shopkeeper'}`
+      : ''
   return (
-    <li className={`vp-stop vp-${stop.kind}${active ? ' active' : ''}`} data-stop={stop.key}>
+    <li className={`vp-stop vp-${stop.kind}${inProgress ? ' vp-shop-building' : ''}${active ? ' active' : ''}`} data-stop={stop.key}>
       <DecoTree season={season} xmas={xmas} side={side} />
       {active && (
         <div className={`vp-hello vp-hello-${edge}`} role="status">
-          <Resident stop={stop} pets={pets} />
+          {!inProgress && <Resident stop={stop} pets={pets} />}
           <p>{hello}</p>
         </div>
       )}
-      <button type="button" className="vp-house" aria-label={`${label}. ${active ? 'Tap again for more' : 'Tap to say hello'}`} aria-expanded={active ? open : undefined} onClick={onTap}>
+      <button
+        type="button"
+        className="vp-house"
+        aria-label={stop.kind === 'shop' ? shopLabel : `${label}. ${active ? 'Tap again for more' : 'Tap to say hello'}`}
+        aria-expanded={active ? open : undefined}
+        onClick={onTap}
+      >
         <span className="vp-art">
-          {stop.kind === 'treehouse' ? (
+          {stop.kind === 'shop' ? (
+            <ShopArt
+              uid={`${uid}${stop.key}`}
+              kind={stop.shop.kind}
+              round={stop.shop.round}
+              palette={stop.shop.palette}
+              pieces={stop.shop.pieces}
+              ghostNext={inProgress}
+              popPiece={popPiece}
+              size={86}
+              snow={snow}
+              lit={lit}
+              wave={wave}
+            />
+          ) : stop.kind === 'treehouse' ? (
             <MiniTreehouse animal={stop.tree.animal.emoji} snow={snow} />
           ) : stop.cottage.surprise ? (
             <MiniBuilding kind={stop.cottage.surprise.kind} palette={stop.cottage.palette} size={86} snow={snow} lit={lit} />
@@ -357,12 +501,21 @@ function Stop({
 /** Who pops out: a cottage's creature, a surprise building's felt villager, a treehouse's forest animal. */
 function Resident({ stop, pets }: { stop: LaneStop; pets: readonly Pet[] }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  if (stop.kind === 'signpost') return null
   if (stop.kind === 'treehouse')
     return (
       <span className="vp-face vp-animal" role="img" aria-label={stop.tree.animal.name}>
         {stop.tree.animal.emoji}
       </span>
     )
+  if (stop.kind === 'shop') {
+    const keeper = shopkeeperOf(stop.shop.kind, stop.shop.round)
+    return (
+      <span className="vp-face" role="img" aria-label={keeper.name}>
+        <VillagerArt villager={keeper} uid={uid} size={52} wave />
+      </span>
+    )
+  }
   const c = stop.cottage
   if (c.surprise) {
     const info = villagerOf(c.surprise.kind, c.surprise.round)
@@ -391,7 +544,7 @@ function StopCard({
   onShowBook,
   onClose,
 }: {
-  stop: LaneStop
+  stop: Extract<LaneStop, { kind: 'building' | 'treehouse' }>
   pets: readonly Pet[]
   gifts: Keepsake[]
   podcasts: readonly string[]
@@ -438,6 +591,59 @@ function StopCard({
       <button type="button" className="link-btn" onClick={() => openAlbum('village')}>
         Open in the album →
       </button>
+    </section>
+  )
+}
+
+/** "a, b and c" */
+const listed = (parts: Array<string | false>) => {
+  const p = parts.filter((x): x is string => !!x)
+  return p.length <= 1 ? (p[0] ?? '') : `${p.slice(0, -1).join(', ')} and ${p.at(-1)}`
+}
+
+/** A shop's card (T-0187): its shopkeeper and the books that built it with their finish days; for the shop in progress, what comes next. */
+function ShopCard({ shop, onShowBook, onClose }: { shop: Shop; onShowBook?: (id: string) => void; onClose: () => void }) {
+  const name = stopName({ kind: 'shop', key: `s${shop.index}`, shop })
+  const keeper = shopkeeperOf(shop.kind, shop.round)
+  return (
+    <section className="dash-card vp-card vp-shop-card" aria-label={name}>
+      <button type="button" className="icon-btn vp-card-close" aria-label="Close" onClick={onClose}>
+        ×
+      </button>
+      <p className="village-name">{name}</p>
+      {shop.done ? (
+        <p className="small-text">
+          {keeper.name} runs it{shop.finishedOn ? ` · opened ${longDay(shop.finishedOn)}` : ''}
+        </p>
+      ) : (
+        <>
+          <p className="small-text">
+            Being built: {shop.pieces}
+            {shop.half ? '½' : ''} of 10 pieces
+          </p>
+          <p className="muted small-text">{shopNextLine(shop)}</p>
+        </>
+      )}
+      {shop.steps.length > 0 && (
+        <>
+          <p className="muted small-text village-built-by">{shop.done ? 'Built from' : 'Built so far from'}</p>
+          <ul className="vp-shop-books">
+            {shop.steps.map((s) => (
+              <li key={`${s.book.id}-${s.day}${s.bonus ? '-tree' : ''}`}>
+                <button type="button" className="link-btn" onClick={() => onShowBook?.(s.book.id)} disabled={!onShowBook}>
+                  {s.book.title}
+                </button>
+                <span className="muted small-text">
+                  {' '}
+                  · {longDay(s.day)}
+                  {s.sleep ? ' · half a piece (sleep read)' : ''}
+                  {s.bonus ? ` · 🌳 +${s.bonus} ${s.bonus === 1 ? 'piece' : 'pieces'} from your Choice tree` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   )
 }

@@ -28,11 +28,11 @@ describe('Someday books to the Sleep bookcase (5 Dec 2026)', () => {
 
   it('a Someday book has its own Move to Sleep button; a pile book does not', () => {
     const onSleep = vi.fn()
-    render(<SomedayMove book={book('a')} onSomeday tokens={2} onMove={() => {}} onSleep={onSleep} />)
+    render(<SomedayMove book={book('a')} onSomeday onMove={() => {}} onSleep={onSleep} />)
     fireEvent.click(screen.getByRole('button', { name: 'Move Book a to Sleep' }))
     expect(onSleep).toHaveBeenCalled()
     cleanup()
-    render(<SomedayMove book={book('a')} onSomeday={false} tokens={2} onMove={() => {}} onSleep={onSleep} />)
+    render(<SomedayMove book={book('a')} onSomeday={false} onMove={() => {}} onSleep={onSleep} />)
     expect(screen.queryByRole('button', { name: 'Move Book a to Sleep' })).toBeNull()
   })
 })

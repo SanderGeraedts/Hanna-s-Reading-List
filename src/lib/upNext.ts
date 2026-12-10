@@ -1,7 +1,7 @@
 import type { Book } from './library'
 import { localDay, timesRead } from './library'
 import { detectSeries } from './series'
-import { isSomeday, leaveUpNextPatch, sleepShelfIds, toPilePatch } from './someday'
+import { PILE_CAP, isSomeday, leaveUpNextPatch, pileFill, sleepShelfIds, toPilePatch } from './someday'
 
 /**
  * Up next (Hanna, 29 November 2026): her queue of up to five pile books, in her order, on the
@@ -68,7 +68,7 @@ export function orderPatches(books: readonly Book[], order: readonly Book[]): Ar
   order.forEach((b, i) => {
     const was = isUpNext(b)
     // moving a book to Up next starts its dust clock again (dust.ts)
-    // a book from Someday joins the pile with it (D-0133): that uses an add token
+    // a book from Someday joins the pile with it (D-0133)
     if (b.upNext !== i + 1 || !was) out.push([b.id, { upNext: i + 1, ...(!was && { dust: { ...b.dust, off: today } }), ...(isSomeday(b) && toPilePatch(today)) }])
   })
   const kept = new Set(order.map((b) => b.id))
@@ -107,4 +107,15 @@ export function moveInUpNext(list: readonly Book[], id: string, to: number): Boo
   const out = list.filter((b) => b.id !== id)
   out.splice(Math.max(0, Math.min(out.length, to)), 0, list[from])
   return out
+}
+
+/**
+ * Up next on a full pile (D-0138): a Someday book it adds joins the pile, so when the pile has no
+ * room for the Someday books an add brings, the swap question asks first. The book to ask about
+ * (the one she added when it is on Someday), or undefined when the add may go ahead.
+ */
+export function upNextNeedsSwap(books: readonly Book[], add: AddResult): Book | undefined {
+  const someday = add.added.filter(isSomeday)
+  if (someday.length === 0 || pileFill(books).count + someday.length <= PILE_CAP) return undefined
+  return someday.at(-1)
 }

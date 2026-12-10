@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { SLEEPY_SIZE, aquariumTanks, fishColours, fishKind, fishOf, fishSize, tankHeight, tankLine } from './aquarium'
+import { GOLDEN, SLEEPY_SIZE, aquariumTanks, completedSeriesByYear, fishColours, fishKind, fishOf, fishSize, longestRunByYear, tankHeight, tankLine } from './aquarium'
 
 const book = (id: string, extra: Partial<Book> = {}): Book => ({
   id,
@@ -157,5 +157,88 @@ describe('her tanks, one per reading year (T-0177)', () => {
     expect(tankHeight(1, false)).toBeLessThan(tankHeight(20, false))
     expect(tankHeight(500, false)).toBe(640)
     expect(tankHeight(500, true)).toBe(520)
+  })
+})
+
+describe('the new finds in a tank (T-0185)', () => {
+  const tank = (books: Book[], year: number, kept?: ReadonlySet<string>) => aquariumTanks(books, {}, () => 0, kept).find((t) => t.year === year)!
+  const logged = (days: string[]) => Object.fromEntries(days.map((d) => [d, 0.01]))
+  const run = (from: string, n: number) =>
+    Array.from({ length: n }, (_, i) => {
+      const d = new Date(`${from}T12:00:00Z`)
+      d.setUTCDate(d.getUTCDate() + i)
+      return d.toISOString().slice(0, 10)
+    })
+
+  it('a book rated 5 stars is a golden fish of its own kind', () => {
+    const t = tank([read('g', ['2026-02-01'], { rating: 5, genres: ['Fantasy'] }), read('h', ['2026-02-02'], { rating: 4.5 })], 2026)
+    const g = t.fish.find((f) => f.bookId === 'g')!
+    expect(g.golden).toBe(true)
+    expect(g.kind).toBe('seahorse')
+    expect({ body: g.body, fin: g.fin }).toEqual(GOLDEN)
+    expect(t.fish.find((f) => f.bookId === 'h')!.golden).toBeUndefined()
+  })
+
+  it('a shell per author with 3 or more books finished that year', () => {
+    const books = [
+      read('a1', ['2026-01-01'], { authors: ['Robin Hobb'] }),
+      read('a2', ['2026-02-01'], { authors: ['Robin Hobb'] }),
+      read('a3', ['2026-03-01'], { authors: ['Robin Hobb'] }),
+      read('b1', ['2026-01-01'], { authors: ['Agatha Christie'] }),
+      read('b2', ['2026-02-01'], { authors: ['Agatha Christie'] }),
+      read('b3', ['2025-03-01'], { authors: ['Agatha Christie'] }),
+    ]
+    expect(tank(books, 2026).shells).toEqual(['Robin Hobb'])
+    expect(tank(books, 2025).shells).toBeUndefined()
+  })
+
+  it('a re-read of the same book does not count twice for a shell', () => {
+    const books = [read('a1', ['2026-01-01', '2026-05-01'], { authors: ['X'] }), read('a2', ['2026-02-01'], { authors: ['X'] })]
+    expect(tank(books, 2026).shells).toBeUndefined()
+  })
+
+  it('a diver for 14 reading days in a row within that year, kept days counting too', () => {
+    const fourteen = run('2026-03-01', 14)
+    expect(tank([read('a', ['2026-03-20'], { readingLog: logged(fourteen) })], 2026).diver).toBe(true)
+    const thirteen = run('2026-03-01', 13)
+    expect(tank([read('a', ['2026-03-20'], { readingLog: logged(thirteen) })], 2026).diver).toBeUndefined()
+    // 13 logged days and the next one kept: 14 in a row
+    expect(tank([read('a', ['2026-03-20'], { readingLog: logged(thirteen) })], 2026, new Set(['2026-03-14'])).diver).toBe(true)
+  })
+
+  it('counts the run within the year: days over New Year are split', () => {
+    const runs = longestRunByYear(run('2025-12-25', 14))
+    expect(runs.get(2025)).toBe(7)
+    expect(runs.get(2026)).toBe(7)
+    expect(longestRunByYear(['2026-01-01', '2026-01-02', '2026-01-04']).get(2026)).toBe(2)
+  })
+
+  it('a starfish per series completed that year, in the year its last missing book was read', () => {
+    const books = [
+      read('m1', ['2025-05-01'], { series: 'Moonlight', seriesIndex: 1 }),
+      read('m2', ['2026-02-01'], { series: 'Moonlight', seriesIndex: 2 }),
+      read('s1', ['2026-01-01'], { series: 'Sunrise', seriesIndex: 1 }),
+      book('s2', { series: 'Sunrise', seriesIndex: 2 }),
+      read('d1', ['2026-01-01'], { series: 'Dawn', seriesIndex: 1 }),
+      read('d2', ['2026-04-01', '2024-01-01'], { series: 'Dawn', seriesIndex: 2 }),
+    ]
+    // Dawn was complete in 2026 (its book 2 was first read in 2024, book 1 in 2026)
+    expect(completedSeriesByYear(books).get(2026)?.sort()).toEqual(['Dawn', 'Moonlight'])
+    expect(tank(books, 2026).starfish?.sort()).toEqual(['Dawn', 'Moonlight'])
+    expect(tank(books, 2025).starfish).toBeUndefined()
+  })
+
+  it('the tank line lists the new finds', () => {
+    const t = {
+      year: 2026,
+      fish: [fishOf(read('g', ['2026-01-01'], { rating: 5 }), false)],
+      months: [],
+      chest: false,
+      shells: ['A', 'B'],
+      starfish: ['S'],
+      diver: true,
+    }
+    expect(tankLine(t)).toBe('1 fish · 1 golden fish · 2 shells · 1 starfish · diver')
+    expect(tankLine({ ...t, fish: [], shells: ['A'], starfish: undefined, diver: false })).toBe('0 fish · 1 shell')
   })
 })

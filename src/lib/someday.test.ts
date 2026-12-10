@@ -6,19 +6,25 @@ vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async
 const {
   KEPT_ON_PILE,
   SOMEDAY_FROM,
-  addTokens,
+  PILE_CAP,
   balanceLine,
+  fullPileAddPatch,
   isSomeday,
   leaveUpNextPatch,
   letGoPatch,
   monthBalance,
   onThePile,
+  pileFill,
+  pileFinishDays,
   pileJoinDay,
+  pileJoins,
+  pileMeterText,
   stillWantIt,
   storytelSavePatch,
+  swapLine,
+  swapPatches,
   toPilePatch,
   toSomedayPatch,
-  tokensText,
 } = await import('./someday')
 const { readNextChoices, somedayChoices } = await import('./readNext')
 const { inBookcase, applyView, START_VIEW } = await import('./shelfFilter')
@@ -155,32 +161,92 @@ describe('Still want it?', () => {
   })
 })
 
-describe('add tokens', () => {
-  it('start at 3', () => {
-    expect(addTokens([], '2026-12-02')).toBe(3)
-    expect(addTokens([book('old', '2026-01-01')], '2026-12-02')).toBe(3)
-  })
-
-  it('a finish from the pile earns 2, every book joining the pile uses 1, and they can go into the red', () => {
+describe('joins and finishes from the pile (the balance counts them; tokens are gone, D-0138)', () => {
+  it('counts a finish from the pile and every book joining it', () => {
     const shelf = [
-      book('hand', '2026-12-04'), // -1
-      book('moved', '2026-03-01', { pileFrom: '2026-12-06' }), // -1
-      book('upnext', '2026-03-01', { upNext: 1, status: 'read', started: ['2026-12-03'], finished: ['2026-12-08'] }), // +2
-      book('fromSomeday', '2026-03-01', { status: 'read', started: ['2026-12-03'], finished: ['2026-12-09'] }), // started while on Someday (2 Dec): joins the pile (-1), finishing earns 2 (+2)
-      book('save', '2026-12-05', { storytelId: 'x', ...storytelSavePatch('2026-12-05') }), // 0
-      book('loggedRead', '2026-12-07', { status: 'read', finished: ['2026-12-07'] }), // 0: never waited
+      book('hand', '2026-12-04'), // joins
+      book('moved', '2026-03-01', { pileFrom: '2026-12-06' }), // joins
+      book('upnext', '2026-03-01', { upNext: 1, status: 'read', started: ['2026-12-03'], finished: ['2026-12-08'] }), // a finish
+      book('fromSomeday', '2026-03-01', { status: 'read', started: ['2026-12-03'], finished: ['2026-12-09'] }), // started while on Someday: joins, and a finish
+      book('save', '2026-12-05', { storytelId: 'x', ...storytelSavePatch('2026-12-05') }), // neither
+      book('loggedRead', '2026-12-07', { status: 'read', finished: ['2026-12-07'] }), // neither: never waited
     ]
-    expect(addTokens(shelf, '2026-12-10')).toBe(3 - 1 - 1 + 2 - 1 + 2)
-    const many = Array.from({ length: 5 }, (_, i) => book(`n${i}`, '2026-12-05'))
-    expect(addTokens(many, '2026-12-10')).toBe(-2)
-    expect(tokensText(-2)).toBe('🎟️ 2 tokens in the red')
-    expect(tokensText(1)).toBe('🎟️ 1 token left')
-    expect(tokensText(0)).toBe('🎟️ 0 tokens left')
+    expect(pileJoins(shelf, '2026-12-10').map((j) => j.book.id).sort()).toEqual(['fromSomeday', 'hand', 'moved'])
+    expect(pileFinishDays(shelf, '2026-12-10').map((f) => f.book.id).sort()).toEqual(['fromSomeday', 'upnext'])
+  })
+})
+
+describe('the pile cap (Hanna, 10 December 2026, D-0138)', () => {
+  const pile = (n: number, from = 0) => Array.from({ length: n }, (_, i) => book(`p${from + i}`, '2026-12-04'))
+
+  it('holds 15: Up next counts, Someday, wishes and sleep reads don’t', () => {
+    expect(PILE_CAP).toBe(15)
+    const shelf = [
+      ...pile(12),
+      book('queued', '2026-03-01', { upNext: 1 }), // Up next: on the pile
+      book('someday', '2026-03-01'), // the big move: Someday
+      book('wish', '2026-12-04', { wish: true }),
+      book('sleep', '2026-12-04', { sleepRead: true }),
+    ]
+    expect(pileFill(shelf)).toEqual({ count: 13, cap: 15, room: true, over: false })
+    expect(pileMeterText(pileFill(shelf))).toBe('Pile 13 / 15')
   })
 
-  it('a hand-added book finished later from the pile costs 1 and earns 2', () => {
-    const b = book('b', '2026-12-04', { status: 'read', started: ['2026-12-06'], finished: ['2026-12-09'] })
-    expect(addTokens([b], '2026-12-10')).toBe(3 - 1 + 2)
+  it('has room below 15, is full at 15 and over above it', () => {
+    expect(pileFill(pile(14)).room).toBe(true)
+    expect(pileFill(pile(15))).toMatchObject({ count: 15, room: false, over: false })
+    expect(pileFill(pile(17))).toMatchObject({ count: 17, room: false, over: true })
+    expect(swapLine(pileFill(pile(15)))).toBe('Your pile is full: 15 of 15.')
+    expect(swapLine(pileFill(pile(17)))).toMatch(/^Your pile has 17 of 15\. A swap keeps it at 17/)
+  })
+
+  it('a new want-to-read book on a full pile waits on Someday; with room it stays', () => {
+    const fresh = book('new', '2026-12-10')
+    expect(fullPileAddPatch([...pile(14), fresh], fresh, '2026-12-10')).toBeUndefined()
+    const patch = fullPileAddPatch([...pile(15), fresh], fresh, '2026-12-10')
+    expect(patch).toEqual({ someday: { since: '2026-12-10' } })
+    const waiting = apply(fresh, patch!)
+    expect(isSomeday(waiting)).toBe(true)
+    expect(pileFill([...pile(15), waiting]).count).toBe(15)
+  })
+
+  it('over the cap nothing moves by itself, and adding stays blocked until it is below 15', () => {
+    const over = pile(17)
+    const fresh = book('new', '2026-12-10')
+    expect(fullPileAddPatch([...over, fresh], fresh, '2026-12-10')).toBeDefined()
+    // finishing three brings it to 14: then a book joins freely
+    const after = over.map((b, i) => (i < 3 ? { ...b, status: 'read' as const, finished: ['2026-12-10'] } : b))
+    expect(pileFill(after).count).toBe(14)
+    expect(fullPileAddPatch([...after, fresh], fresh, '2026-12-10')).toBeUndefined()
+  })
+
+  it('never asks about a book that doesn’t land on the pile', () => {
+    const shelf = pile(15)
+    for (const b of [
+      book('read', '2026-12-10', { status: 'read', finished: ['2026-12-10'] }),
+      book('save', '2026-12-10', storytelSavePatch('2026-12-10')),
+      book('wish', '2026-12-10', { wish: true }),
+      book('sleep', '2026-12-10', { sleepRead: true }),
+    ])
+      expect(fullPileAddPatch([...shelf, b], b, '2026-12-10')).toBeUndefined()
+  })
+
+  it('the swap sends one back to Someday and lets the other join: the pile stays the same size', () => {
+    const shelf = pile(15)
+    const incoming = book('dream', '2026-03-01') // on Someday
+    const out = shelf[0]
+    const patches = swapPatches(incoming, out, '2026-12-10')
+    expect(patches).toEqual([
+      [out.id, { someday: { since: '2026-12-10' }, upNext: undefined }],
+      [incoming.id, { pileFrom: '2026-12-10', someday: undefined }],
+    ])
+    const after = [...shelf, incoming].map((b) => {
+      const p = patches.find(([id]) => id === b.id)
+      return p ? apply(b, p[1]) : b
+    })
+    expect(pileFill(after).count).toBe(15)
+    expect(isSomeday(after.find((b) => b.id === out.id)!)).toBe(true)
+    expect(onThePile(after.find((b) => b.id === 'dream')!)).toBe(true)
   })
 })
 
@@ -215,18 +281,17 @@ describe('the balance scale (Hanna, 2 December)', () => {
 describe('a Someday book she starts (on Storytel) counts like a pile book (Hanna, 2 December)', () => {
   const at = (day: string) => new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10), 12).getTime()
   const base = { title: 'T', authors: ['A'], color: '#888888' }
-  it('an old pile book resting on Someday: starting uses a token, finishing earns 2', async () => {
-    const { addTokens, pileJoins, pileFinishDays, START_TOKENS } = await import('./someday')
+  it('an old pile book resting on Someday: starting joins the pile, finishing counts as read from it', async () => {
+    const { pileJoins, pileFinishDays } = await import('./someday')
     const b = { ...base, id: 'old', status: 'read' as const, addedAt: at('2025-05-01'), started: ['2026-12-05'], finished: ['2026-12-20'], readCount: 1 }
     expect(pileJoins([b], '2026-12-31').map((j) => j.day)).toEqual(['2026-12-05'])
     expect(pileFinishDays([b], '2026-12-31').map((f) => f.day)).toEqual(['2026-12-20'])
-    expect(addTokens([b], '2026-12-31')).toBe(START_TOKENS - 1 + 2)
   })
   it('a new Storytel save she starts in its wait joins the pile that day and is never asked about', async () => {
-    const { addTokens, stillWantIt, START_TOKENS } = await import('./someday')
+    const { pileJoins, stillWantIt } = await import('./someday')
     const b = { ...base, id: 'save', status: 'reading' as const, addedAt: at('2026-12-03'), someday: { since: '2026-12-03', storytel: true as const }, started: ['2026-12-04'] }
     expect(stillWantIt([b], '2026-12-30')).toEqual([])
-    expect(addTokens([b], '2026-12-30')).toBe(START_TOKENS - 1)
+    expect(pileJoins([b], '2026-12-30').map((j) => j.day)).toEqual(['2026-12-04'])
   })
 })
 

@@ -1,4 +1,5 @@
-import { addTokens, tokensText } from '#/lib/someday'
+import { pileFill } from '#/lib/someday'
+import { PileMeter } from './Someday'
 import { guessLanguage } from '#/lib/languages'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
@@ -110,8 +111,10 @@ export function AddBookDialog({
             ×
           </button>
         </header>
-        {/* the Someday shelf's tokens (D-0133): a book added to read goes on the pile and uses one */}
-        <p className="muted small-text add-tokens">A book you still want to read goes on your pile and uses a token · {tokensText(addTokens(existing))}</p>
+        {/* the pile cap (D-0138): a book added to read goes on the pile; when it is full she picks which book makes room */}
+        <p className="muted small-text add-pile">
+          {pileFill(existing).room ? 'A book you still want to read goes on your pile' : 'Your pile is full: a new book asks which one makes room'} · <PileMeter books={existing} />
+        </p>
         {followUp &&
           followUpBook &&
           (followUp.from === 'wish' ? (
@@ -182,10 +185,10 @@ export function AddBookDialog({
         )}
         {tab === 'isbn' && <IsbnTab onAdd={addFrom('isbn')} />}
         {tab === 'manual' && <ManualTab onAdd={addFrom('manual')} isbn={manualIsbn} existing={existing} />}
-        {/* a sleep read straight onto the Sleep shelf, like the wishlist (Hanna, 3 Dec): free, no token */}
+        {/* a sleep read straight onto the Sleep shelf, like the wishlist (Hanna, 3 Dec): it doesn't count on the pile */}
         {tab === 'sleep' && (
           <>
-            <p className="muted small-text">A sleep read goes straight onto your 🌙 Sleep shelf · free, no token</p>
+            <p className="muted small-text">A sleep read goes straight onto your 🌙 Sleep shelf · it doesn’t count on your pile</p>
             <SearchTab existing={existing} onAdd={onAdd} mode="sleep" />
           </>
         )}

@@ -1,0 +1,242 @@
+import { useId, useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
+import type { Book } from '#/lib/library'
+import { localDay } from '#/lib/library'
+import { KINDS, MAX_BEDS, RECIPES } from '#/lib/veg/catalogue'
+import type { Veg } from '#/lib/veg/store'
+import { MAX_SOWN_AT } from '#/lib/veg/store'
+import { NO_VEG_BONUS } from '#/lib/tree/choiceTree'
+import type { VegBonus } from '#/lib/tree/choiceTree'
+import {
+  allCooked,
+  bedLine,
+  bedsOf,
+  bedsOpen,
+  canCook,
+  celebrationDue,
+  cook,
+  countText,
+  needsText,
+  pagesReadInAll,
+  pantry,
+  pick,
+  raresPossible,
+  recipesToNextBed,
+  sawCelebration,
+  seedBox,
+  seedContext,
+} from '#/lib/veg/patch'
+import { FeltFilter } from '../VillagerArt'
+import { BedArt, VegIcon } from './VegArt'
+
+interface Props {
+  books: Book[]
+  /** her saved Veg patch (the `veg` extras key) */
+  veg: Veg | undefined
+  /** one change to it, made on it as it is at that moment */
+  onChange?: (change: (now: Veg | undefined) => Veg | undefined) => void
+  /** her saved extras have been read this visit: picking and cooking may save */
+  canSave?: boolean
+  today?: string
+  /** what her 🌳 Choice tree gives the Veg patch (T-0190): growth, rare seeds, a seed kind, a harvest, a bed */
+  bonus?: VegBonus
+}
+
+/**
+ * The 🥕 Veg patch page (Hanna, 10 December 2026, T-0189): pages read grow surprise vegetables in
+ * her beds (3 to start, one more for every 3 recipes cooked, up to 9). A ripe one sparkles until
+ * she taps it into the pantry; a surprise seed is sown in its place. The cookbook's recipes use
+ * the vegetables up and become felt recipe cards. Saved in the `veg` extras key.
+ */
+export function VegPatchPage({ books, veg, onChange, canSave = true, today = localDay(), bonus = NO_VEG_BONUS }: Props) {
+  const felt = `veg-felt-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  // the Choice tree's faster growing adds its pages to every bed (T-0190)
+  const total = useMemo(() => Math.min(MAX_SOWN_AT, pagesReadInAll(books) + bonus.pages), [books, bonus.pages])
+  const beds = bedsOf(veg, total, bonus)
+  const have = pantry(veg, bonus)
+  const box = seedBox(veg, bonus)
+  const toNext = recipesToNextBed(veg, bonus)
+  const [said, setSaid] = useState<string | null>(null)
+  const active = !!onChange && canSave
+
+  const pickBed = (index: number) => {
+    const bed = beds[index]
+    if (!active || bed?.stage !== 'ripe') return
+    const ctx = seedContext(books, today)
+    onChange!((now) => pick(now, index, total, ctx, bonus))
+    setSaid(`You picked ${countText(bed.kind, bed.kind.yield)}! A surprise seed is sown in its place.`)
+  }
+  const cookRecipe = (i: number) => {
+    if (!active || !canCook(veg, i, bonus)) return
+    const opensBed = bedsOpen(cook(veg, i, bonus), bonus) > bedsOpen(veg, bonus)
+    onChange!((now) => cook(now, i, bonus))
+    setSaid(`${RECIPES[i].emoji} You cooked ${RECIPES[i].name}! Its card is in your cookbook.${opensBed ? ' A new bed is ready for planting.' : ''}`)
+  }
+
+  const pantryRows = KINDS.map((kind, i) => ({ kind, n: have[i] })).filter((r) => r.n > 0)
+  const done = allCooked(veg)
+  const cookedCount = RECIPES.filter((_, i) => (veg?.c?.[i] ?? 0) > 0).length
+
+  return (
+    <div className="dashboard">
+      <div className="veg-page">
+        <svg className="veg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+          <defs>
+            <FeltFilter id={felt} />
+          </defs>
+        </svg>
+        <header className="challenges-head">
+          <h1>🥕 Veg patch</h1>
+        </header>
+        <p className="muted small-text veg-sum">
+          {total === 0 ? 'Read a few pages and something will sprout.' : `Every page you read grows your beds: ${total} pages so far. Tap a sparkling vegetable to pick it.`}
+        </p>
+
+        <section className="veg-card" aria-labelledby="veg-beds-title">
+          <h2 id="veg-beds-title" className="veg-title">
+            Your beds
+          </h2>
+          <p className="veg-line small-text">
+            {beds.length} {beds.length === 1 ? 'bed' : 'beds'}
+            {toNext !== null ? ` · cook ${toNext} more ${toNext === 1 ? 'recipe' : 'recipes'} for another bed` : ` · all ${MAX_BEDS} beds open`}
+          </p>
+          <ul className="veg-beds">
+            {beds.map((b) => {
+              const ripe = b.stage === 'ripe'
+              const pct = Math.round((b.grown / b.needs) * 100)
+              return (
+                <li key={b.index} className={`veg-bed veg-${b.stage}`} data-bed={b.index}>
+                  <button
+                    type="button"
+                    className="veg-bed-btn"
+                    disabled={!ripe || !active}
+                    onClick={() => pickBed(b.index)}
+                    aria-label={ripe ? `Pick the ${b.kind.many}` : `Bed ${b.index + 1}: ${bedLine(b)}`}
+                  >
+                    <BedArt kind={b.kind} stage={b.stage} felt={felt} />
+                    {ripe && (
+                      <span className="veg-sparkles" aria-hidden="true">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                    )}
+                  </button>
+                  <p className="small-text veg-bed-line">{bedLine(b)}</p>
+                  {!ripe && (
+                    <span className="veg-grow" aria-hidden="true">
+                      <span style={{ width: `${pct}%` } as CSSProperties} />
+                    </span>
+                  )}
+                </li>
+              )
+            })}
+            {toNext !== null && (
+              <li className="veg-bed veg-locked">
+                <span className="veg-locked-plot" aria-hidden="true">
+                  🔒
+                </span>
+                <p className="small-text veg-bed-line">
+                  Cook {toNext} more {toNext === 1 ? 'recipe' : 'recipes'} to open this bed
+                </p>
+              </li>
+            )}
+          </ul>
+          {said && (
+            <p className="veg-said small-text" role="status">
+              {said}
+            </p>
+          )}
+          {!active && onChange && <p className="muted small-text">Loading your veg patch…</p>}
+        </section>
+
+        <section className="veg-card" aria-labelledby="veg-pantry-title">
+          <h2 id="veg-pantry-title" className="veg-title">
+            Pantry
+          </h2>
+          {pantryRows.length === 0 ? (
+            <p className="veg-line small-text">Empty for now. Pick something ripe and it goes in here.</p>
+          ) : (
+            <ul className="veg-pantry">
+              {pantryRows.map(({ kind, n }) => (
+                <li key={kind.id} className={`veg-jar${kind.rare ? ' rare' : ''}`} title={kind.many}>
+                  <VegIcon kind={kind} felt={felt} size={34} />
+                  <span className="small-text">{countText(kind, n)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="veg-line small-text">
+            Seed box: {box.length} of {KINDS.filter((k) => !k.rare).length} kinds.{' '}
+            {raresPossible(veg) ? 'Rare seeds can turn up now, more often after a long reading day.' : 'Cook your first recipe and rare seeds can turn up too.'}
+          </p>
+        </section>
+
+        <section className="veg-card" aria-labelledby="veg-book-title">
+          <h2 id="veg-book-title" className="veg-title">
+            Cookbook
+          </h2>
+          <p className="veg-line small-text">
+            {cookedCount} of {RECIPES.length} recipes cooked. Most recipes add new seeds to your seed box the first time you cook them.
+          </p>
+          {celebrationDue(veg) && (
+            <div className="veg-party" role="status">
+              <p>
+                <strong>🎉 You cooked every recipe!</strong>
+              </p>
+              <button type="button" className="btn small" disabled={!active} onClick={() => active && onChange!((now) => sawCelebration(now))}>
+                Hooray!
+              </button>
+            </div>
+          )}
+          {done && <p className="veg-note small-text">Ask Claude for new recipes, and your cookbook grows.</p>}
+          <ul className="veg-recipes">
+            {RECIPES.map((r, i) => {
+              const times = veg?.c?.[i] ?? 0
+              const ready = canCook(veg, i, bonus)
+              return (
+                <li
+                  key={r.id}
+                  className={`veg-recipe${times > 0 ? ' cooked' : ''}${r.special ? ' special' : ''}`}
+                  style={times > 0 ? ({ '--veg-card': r.card } as CSSProperties) : undefined}
+                  data-recipe={r.id}
+                >
+                  <div className="veg-recipe-head">
+                    <span className="veg-recipe-emoji" aria-hidden="true">
+                      {r.emoji}
+                    </span>
+                    <h3 className="veg-recipe-name">{r.name}</h3>
+                    {times > 0 && <span className="veg-recipe-times small-text">{times === 1 ? 'cooked' : `cooked ${times}×`}</span>}
+                  </div>
+                  <ul className="veg-needs" aria-label={`Needs ${needsText(r)}`}>
+                    {r.needs.map(([k, n]) => {
+                      const kind = KINDS[k]
+                      const growing = kind.rare || box.includes(k)
+                      return (
+                        <li key={k} className={have[k] >= n ? 'enough' : ''}>
+                          <VegIcon kind={kind} felt={felt} size={22} />
+                          <span className="small-text">
+                            {Math.min(have[k], n)}/{n} {n === 1 ? kind.one : kind.many}
+                            {!growing && ' (not in your seed box yet)'}
+                            {kind.rare && have[k] < n && ' (rare)'}
+                          </span>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                  {r.unlocks.length > 0 && times === 0 && <p className="muted small-text veg-unlocks">Adds new seeds to your seed box.</p>}
+                  {/* a cooked card only offers Cook again when the pantry has enough */}
+                  {(times === 0 || ready) && (
+                    <button type="button" className="btn small veg-cook" disabled={!ready || !active} onClick={() => cookRecipe(i)}>
+                      {times > 0 ? 'Cook again' : 'Cook'}
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      </div>
+    </div>
+  )
+}

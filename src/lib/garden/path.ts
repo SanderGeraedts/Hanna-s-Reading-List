@@ -38,6 +38,8 @@ export interface StoneMark {
   inSeries?: boolean
   /** lantern, bench: the place on the route the mark stands in, kept free of stones (T-0135 review, fix 4) */
   place?: number
+  /** tree: the Choice tree's garden path steps picked for that day's finish (T-0190), 1 … 5 */
+  steps?: number[]
 }
 
 export interface Stone {
@@ -119,6 +121,7 @@ export function pathStones(
   kept?: ReadonlySet<string>,
   combo?: ReadonlySet<string>,
   repaired?: ReadonlySet<string>,
+  tree?: ReadonlyMap<string, readonly number[]>,
 ): Stone[] {
   const books = shelfBooks(all as Book[])
   const sleep = sleepReadIds(books)
@@ -188,6 +191,13 @@ export function pathStones(
 
   // golden notes (T-0156, D-0126 §2): a day she practised and read a book of her shelf that isn't a sleep read
   if (combo?.size) for (const s of stones) if (combo.has(s.day)) s.marks.push({ kind: 'note' })
+
+  // the Choice tree's garden path steps (T-0190): by the stone of the finish each was picked for
+  if (tree?.size)
+    for (const s of stones) {
+      const steps = tree.get(s.day)
+      if (steps?.length) s.marks.push({ kind: 'tree', steps: [...steps] })
+    }
 
   // benches: after every 7th stone day in a row; a missed day starts the count again
   let run = 0
