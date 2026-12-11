@@ -61,6 +61,8 @@ export interface MatchTime {
   of: number
   /** the session's start on this device's clock, `hh:mm` */
   from: string
+  /** sorts matches in playing order: earlier sessions first, then the place in the session */
+  order: number
 }
 
 /** A session's start on this device's clock (or in `timeZone`), `hh:mm`. */
@@ -79,10 +81,19 @@ export function matchTime(b: Pick<Bracket, 'code' | 'start' | 'size' | 'names' |
   for (const s of sessions) {
     const i = s.matches.findIndex(([x, y]) => [plain(x), plain(y)].sort().join('|') === pair)
     if (i < 0) continue
-    return { session: Number(s.gmt.slice(0, 2)) < 17 ? 'Afternoon' : 'Evening', no: i + 1, of: s.matches.length, from: localStart(s, timeZone) }
+    return { session: Number(s.gmt.slice(0, 2)) < 17 ? 'Afternoon' : 'Evening', no: i + 1, of: s.matches.length, from: localStart(s, timeZone), order: sessions.indexOf(s) * 100 + i }
   }
   return null
 }
+
+/** Matches in playing order (Hanna, 11 Dec 2026): those in the order of play first, in order; the rest after, as they were. */
+export function inPlayingOrder(b: Pick<Bracket, 'code' | 'start' | 'size' | 'names' | 'res'>, games: readonly number[], timeZone?: string): number[] {
+  const at = new Map(games.map((m) => [m, matchTime(b, m, timeZone)?.order ?? Infinity]))
+  return [...games].sort((x, y) => at.get(x)! - at.get(y)!)
+}
+
+/** "Evening · 20:00", short, for today's games */
+export const matchTimeShort = (t: MatchTime) => `${t.session} · ${t.from}`
 
 /** "Evening · match 3 of 4 · from 20:00" */
 export const matchTimeLine = (t: MatchTime) => `${t.session} · match ${t.no} of ${t.of} · from ${t.from}`

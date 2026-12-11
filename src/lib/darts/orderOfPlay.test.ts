@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ORDER_OF_PLAY_2027, localStart, matchTime, matchTimeLine } from './orderOfPlay'
+import { ORDER_OF_PLAY_2027, inPlayingOrder, localStart, matchTime, matchTimeLine } from './orderOfPlay'
 import { WORLDS_2027, fillOfficialDraw } from './worldsDraw'
 import { matchAt, newBracket, setResult } from './predict'
 import type { Predict } from './predict'
@@ -19,13 +19,13 @@ describe('the Worlds order of play (Hanna, 11 Dec 2026, T-0194)', () => {
   it('opening night: Littler v Kist is the evening session\'s third match, from 20:00 in the Netherlands', () => {
     const b = filled()
     const t = matchTime(b, 0, AMS)
-    expect(t).toEqual({ session: 'Evening', no: 3, of: 4, from: '20:00' })
+    expect(t).toMatchObject({ session: 'Evening', no: 3, of: 4, from: '20:00' })
     expect(matchTimeLine(t!)).toBe('Evening · match 3 of 4 · from 20:00')
   })
 
   it('an afternoon match starts 13:30 Dutch time', () => {
     // match 4 in bracket order: Scott Williams v Jeffrey de Zwaan, Saturday afternoon's first
-    expect(matchTime(filled(), 3, AMS)).toEqual({ session: 'Afternoon', no: 1, of: 4, from: '13:30' })
+    expect(matchTime(filled(), 3, AMS)).toMatchObject({ session: 'Afternoon', no: 1, of: 4, from: '13:30' })
   })
 
   it('shows nothing for a match whose order of play is not out yet, or whose players are not known', () => {
@@ -39,7 +39,7 @@ describe('the Worlds order of play (Hanna, 11 Dec 2026, T-0194)', () => {
     let b = filled()
     b = setResult(setResult(b, 0, 0, '2026-12-12'), 1, 2, '2026-12-12')
     const later = [{ day: '2026-12-20', gmt: '19:00', matches: [['Someone', 'Else'], ['Maik Kuivenhoven', 'Luke Littler']] as const }]
-    expect(matchTime(b, matchAt(128, 1, 0), AMS, later)).toEqual({ session: 'Evening', no: 2, of: 2, from: '20:00' })
+    expect(matchTime(b, matchAt(128, 1, 0), AMS, later)).toMatchObject({ session: 'Evening', no: 2, of: 2, from: '20:00' })
   })
 
   it('only for the official Worlds bracket', () => {
@@ -49,5 +49,14 @@ describe('the Worlds order of play (Hanna, 11 Dec 2026, T-0194)', () => {
   it('converts the UK start to the device clock', () => {
     expect(localStart({ day: '2027-01-03', gmt: '20:00' }, AMS)).toBe('21:00')
     expect(localStart({ day: '2027-01-03', gmt: '20:00' }, 'Europe/London')).toBe('20:00')
+  })
+})
+
+describe("today's games in playing order (Hanna, 11 Dec 2026)", () => {
+  it('opening night: Cullen, Hopp, Littler, De Graaf; a match without a time goes last', () => {
+    const b = filled()
+    // bracket order on 11 Dec: Littler (0), Cullen (2), De Graaf (11), Hopp (61); plus a round-2 match
+    const r2 = matchAt(128, 1, 0)
+    expect(inPlayingOrder(b, [0, 2, r2, 11, 61], AMS)).toEqual([2, 61, 0, 11, r2])
   })
 })

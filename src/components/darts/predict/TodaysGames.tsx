@@ -6,6 +6,7 @@ import { nickOf } from '#/lib/darts/store'
 import type { DartsState } from '../useDarts'
 import { usePredict } from './usePredict'
 import { PERSON_COLOURS } from './colours'
+import { inPlayingOrder, matchTime, matchTimeShort } from '#/lib/darts/orderOfPlay'
 import { FlagsContext, NameFlag, SeedsContext, SlotSeed } from './Flag'
 
 const initial = (n: string) => Array.from(n.trim())[0]?.toUpperCase() ?? '?'
@@ -25,12 +26,14 @@ export function TodaysGamesList({ bracket: b, games, people }: { bracket: Bracke
   const labels = roundLabels(b.size)
   return (
     <ul className="bracket-today">
-      {games.map((m) => {
+      {/* in playing order on a Worlds day (Hanna, 11 Dec 2026, T-0194) */}
+      {inPlayingOrder(b, games).map((m) => {
         const [x, y] = playersOf(b, m)
         const win = b.res[m]
+        const time = matchTime(b, m)
         return (
           <li key={m}>
-            <span className="small-text muted">{labels[roundOf(b.size, m).r]}</span>
+            <span className="small-text muted">{labels[roundOf(b.size, m).r]}{time ? ` · ${matchTimeShort(time)}` : ''}</span>
             <span className="bracket-today-match">
               {[x, y].map((s, j) => {
                 const by = people.map((n, i) => ({ n, i })).filter(({ i }) => s >= 0 && b.picks[i]?.[m] === s)
