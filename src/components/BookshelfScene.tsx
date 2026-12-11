@@ -54,7 +54,7 @@ import { ShelfLightStrips } from './ShelfLight'
 import { RoomExtras, lemonDecemberSpot, plantSpot } from './RoomExtras'
 import { AlbumWallShelf, albumShelfSpot } from './AlbumWallShelf'
 import { openAlbum } from './albums/openAlbum'
-import { DogInRoom, dogGrab, ocheSpot } from './dog/DogInRoom'
+import { DogInRoom, dogGrab } from './dog/DogInRoom'
 import { HolidaySuitcase } from './HolidaySuitcase'
 import { GardenVase } from './garden/GardenVase'
 import { ReadingStack } from './ReadingStack'
@@ -82,7 +82,7 @@ import type { SintRecord } from '#/lib/sintStore'
 import { useCelebrationSettings } from './useCelebrations'
 import { isOn, roomTouches } from '#/lib/celebrations'
 import type { Weather } from '#/lib/weather'
-import { CABINET, DartsRoom, cabinetTop } from './darts/DartsRoom'
+import { DartsRoom, cabinetTop } from './darts/DartsRoom'
 import type { DartsNightRoom, RoomTrophy } from './darts/DartsRoom'
 import { DartsLookContext } from './darts/DartsLook'
 import type { DartsLookState } from './darts/DartsLook'
@@ -1148,7 +1148,7 @@ function Scene({
       <Bookcase layout={caseLayout} wood={room.wood} dreamy={dreamy} />
       <ShelfLightStrips rows={caseLayout.rows} innerWidth={caseLayout.innerWidth} night={night} />
       {/* her dog (T-0154): the basket where the armchair stood, left of the case (in front of its left foot on an upright phone) */}
-      {/* on a darts day she sits by the oche, where the darts corner stands (computer only, like the corner) */}
+      {/* she stays in her basket on a darts day too (Hanna, 11 December 2026): no longer by the oche */}
       <DogInRoom
         books={books}
         caseWidth={caseLayout.caseWidth}
@@ -1157,7 +1157,6 @@ function Scene({
         lite={lite}
         night={night}
         onOpenBook={onSelect}
-        oche={darts?.room && !portrait ? ocheSpot(caseLayout.caseWidth / 2 + CABINET.x, -SHELF.depth / 2 - 0.02) : null}
         shoe={sintEve && !portrait ? shoeSpot({ caseWidth: caseLayout.caseWidth, fireplace: room.fireplace, dartsDay: dayRoom || cabinetAtFire, cabinetTop: cabinetTopAt, christmas: xmas }) : null}
       />
       {/* holiday mode (30 November 2026): a suitcase by the case's right foot while a holiday is on */}
