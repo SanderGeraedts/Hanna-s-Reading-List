@@ -47,4 +47,6 @@ A small cream line under "Match N · day", on phone and computer alike.
 # Log
 
 - 2026-12-11 lead: grilled with Hanna (session + order, on each match, she asks for updates); built.
-- 2026-12-11 lead: Remaining: Hanna tries it locally, then it goes live; later rounds added on her ask.
+- 2026-12-11 lead: live as #355 (Hanna chose to check it live).
+- 2026-12-11 lead: Hanna asked for today's games in playing order: the list sorts by the order of play and shows "Evening · 20:00" by the round; tests 58 passed, tsc clean.
+- 2026-12-11 lead: Remaining: Hanna checks the bracket lines and today's games on the site; later rounds added on her ask.
