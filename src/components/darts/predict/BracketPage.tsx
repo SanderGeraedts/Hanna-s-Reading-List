@@ -43,6 +43,7 @@ import { BracketTree } from './BracketTree'
 import { Flag, FlagsContext, NameFlag, SeedsContext, SlotSeed, TopContext } from './Flag'
 import { COUNTRIES } from '#/lib/darts/countries'
 import { fillOfficialDraw, officialDrawFits } from '#/lib/darts/worldsDraw'
+import { matchTime, matchTimeLine } from '#/lib/darts/orderOfPlay'
 
 /** "Thu 12 Dec" */
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -476,6 +477,7 @@ function MatchCard({
   const results = mode === 'results'
   // the match's day (Hanna, 6 Dec 2026): picks can change until midnight before it
   const day = matchDay(b, m)
+  const time = matchTime(b, m)
   const closed = !locked && pickClosed(b, m, today)
   const when = day
     ? `${dayName(day)}${closed ? ' · 🔒 picks closed' : addDaysIso(today, 1) === day ? ' · picks close tonight' : ''}`
@@ -486,6 +488,8 @@ function MatchCard({
         {locked ? `Match ${no} · played` : `Match ${no}`}
         {!results && when && <span className="bracket-match-day">{` · ${when}`}</span>}
       </span>
+      {/* the official order of play (Hanna, 11 Dec 2026, T-0194): session, place and start time */}
+      {!locked && time && <span className="small-text bracket-match-time">{matchTimeLine(time)}</span>}
 
       <div className="bracket-pair">
         {[a, c].map((s, j) => {
