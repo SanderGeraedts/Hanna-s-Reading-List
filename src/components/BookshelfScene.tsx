@@ -1148,7 +1148,7 @@ function Scene({
       <Bookcase layout={caseLayout} wood={room.wood} dreamy={dreamy} />
       <ShelfLightStrips rows={caseLayout.rows} innerWidth={caseLayout.innerWidth} night={night} />
       {/* her dog (T-0154): the basket where the armchair stood, left of the case (in front of its left foot on an upright phone) */}
-      {/* she stays in her basket on a darts day too (Hanna, 11 December 2026): no longer by the oche */}
+      {/* she stays in her basket on a darts day too (Hanna, 11 December 2026, T-0193): no longer by the oche */}
       <DogInRoom
         books={books}
         caseWidth={caseLayout.caseWidth}
