@@ -91,6 +91,7 @@ None.
 - [T-0190 Offer a choice of two bonuses after each finished book, growing a yearly Choice tree of four five-step branches](T-0190-choice-tree.md): After a finish, pick one of two offered branch steps (garden path, cookies & creatures, village, veg patch); five growing steps per branch with a crown at the end; the tree blooms when all four are done and a new one starts each 1 January; 🌳 Choice tree page under More.
 - [T-0191 Let finished Someday books build cottage pieces too, now the pile is capped at 15](T-0191-cottages-count-someday.md) (small): Cottages keep 20 pieces, but a finished Someday book now adds a piece like a pile book does (from 10 December 2026, so built cottages and their residents don't shift); sleep reads still don't count. Also: the dashboard pile block trimmed to the count, the meter and the height/pace lines.
 - [T-0192 Give the Someday bookcase order choices, a Tidy Someday session, a Let go cloud, Dream of the week and a growing dream sky](T-0192-someday-round-2.md): Someday round 2: six order choices; a 10-book Keep / Let go / To my pile session; let-go books kept in a searchable ☁️ cloud; a random weekly dream book (one swap) with a 'dream came true' moment; a night sky of gold (dream started) and silver (Someday finished) stars; a count line and a dashboard dream line.
+- [T-0193 Keep Luna in her basket on darts days](T-0193-luna-basket-on-darts-days.md) (small): Luna no longer moves to the oche on a darts day; she stays in her basket on the bookshelf.
 
 ## Done
 
