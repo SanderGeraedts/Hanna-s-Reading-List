@@ -3,6 +3,7 @@ import { HER, countdownText, playerName, resultText, roundShort } from '#/lib/da
 import type { Game, Knockout, PremierLeague, TournamentResult, Window } from '#/lib/darts/tournaments'
 import { RivalName } from './Rivals'
 import { KM_POINTS } from '#/lib/darts/worldCup'
+import { scoreboard } from '#/lib/darts/scoreboard'
 
 /**
  * Tournaments on the Darts tab (T-0152 Design §5): the countdown, a running knock-out (her path,
@@ -22,6 +23,34 @@ function Score({ g, nick, partner }: { g: Game; nick: string; partner?: string }
       {partner ? `You & ${partner}` : 'You'} {her} – {theirs} <RivalName p={opp} nick={nick} />
       {g.winner === HER && ' ✓'}
     </>
+  )
+}
+
+/** Her match today as a TV-style scoreboard (Hanna, 11 December 2026, T-0197): both scores big, the round's day and her lead. */
+function LiveScore({ g, days, today, nick, label, partner, note = 'Scores are pages read in this round' }: { g: Game; days: readonly string[]; today: string; nick: string; label: string; partner?: string; note?: string }) {
+  const s = scoreboard(g, days, today)
+  const where = s.days > 1 ? `${label} · day ${s.day} of ${s.days}${s.lastDay ? ` · ends ${weekday(s.lastDay)}` : ''}` : `${label} · tonight`
+  return (
+    <div className="darts-live" role="group" aria-label={`Live score: you ${s.her}, ${playerName(s.opponent, nick)} ${s.theirs}`}>
+      <p className="darts-live-where small-text">
+        <span className="darts-live-dot" aria-hidden="true" /> LIVE · {where}
+      </p>
+      <div className="darts-live-board">
+        <div className={s.lead >= 0 ? 'darts-live-side her ahead' : 'darts-live-side her'}>
+          <span className="darts-live-name">{partner ? `You & ${partner}` : 'You'}</span>
+          <span className="darts-live-score">{s.her}</span>
+        </div>
+        <span className="darts-live-dash" aria-hidden="true">–</span>
+        <div className={s.lead < 0 ? 'darts-live-side ahead' : 'darts-live-side'}>
+          <span className="darts-live-name">
+            <RivalName p={s.opponent} nick={nick} />
+          </span>
+          <span className="darts-live-score">{s.theirs}</span>
+        </div>
+      </div>
+      <p className="darts-live-status">{s.status}</p>
+      <p className="muted small-text">{note}</p>
+    </div>
   )
 }
 
@@ -45,18 +74,23 @@ function MatchBox({ g, nick, seeds, partner }: { g: Game; nick: string; seeds?: 
   )
 }
 
-function KnockoutView({ ko, nick, year }: { ko: Knockout; nick: string; year: string }) {
+function KnockoutView({ ko, nick, year, today }: { ko: Knockout; nick: string; year: string; today: string }) {
   const [whole, setWhole] = useState(false)
   const [round, setRound] = useState(ko.current ?? ko.reached)
   const rd = ko.current ?? ko.reached
   const ends = ko.roundDays[rd]?.at(-1)
   const herSeed = ko.seeds ? ko.seeds.indexOf(HER) + 1 : 0
+  const live = ko.current !== null ? ko.path.find((p) => p.round === ko.current) : undefined
   return (
     <>
-      <p className="small-text">
-        {ko.names[rd]}
-        {ends && ` · ends ${weekday(ends)}`}
-      </p>
+      {live && <LiveScore g={live.game} days={ko.roundDays[live.round]} today={today} nick={nick} label={ko.names[live.round]} partner={ko.pair?.name} />}
+      {/* the scoreboard names the round while she plays one */}
+      {!live && (
+        <p className="small-text">
+          {ko.names[rd]}
+          {ends && ` · ends ${weekday(ends)}`}
+        </p>
+      )}
       {ko.open && <p className="muted small-text">Open draw: every round is drawn afresh</p>}
       {ko.pair && (
         <p className="small-text darts-pair-line">
@@ -104,11 +138,13 @@ function KnockoutView({ ko, nick, year }: { ko: Knockout; nick: string; year: st
   )
 }
 
-function LeagueView({ pl, nick }: { pl: PremierLeague; nick: string }) {
+function LeagueView({ pl, nick, today }: { pl: PremierLeague; nick: string; today: string }) {
   const last = pl.her.filter((h) => h.game.winner !== undefined).at(-1)
   const finalOn = pl.final && pl.finalNight
+  const tonight = !finalOn ? pl.her.find((h) => h.night === today && h.game.winner === undefined) : undefined
   return (
     <>
+      {tonight && <LiveScore g={tonight.game} days={[today]} today={today} nick={nick} label="League night" note="Scores are your pages of the last 7 days" />}
       {pl.next && !finalOn && (
         <p className="small-text">
           Next night: {weekday(pl.next.night)} · vs {playerName(pl.next.opponent, nick)}
@@ -189,8 +225,8 @@ export function TournamentCard({
           return (
             <section key={id} className="dash-card darts-wide darts-tournament" aria-labelledby={id}>
               <h2 id={id}>{`${now.tournament.full} ${year(now)}${now.ko?.pair ? ` · with ${now.ko.pair.name}` : ''}`}</h2>
-              {now.ko && <KnockoutView ko={now.ko} nick={nick} year={year(now)} />}
-              {now.pl && <LeagueView pl={now.pl} nick={nick} />}
+              {now.ko && <KnockoutView ko={now.ko} nick={nick} year={year(now)} today={today} />}
+              {now.pl && <LeagueView pl={now.pl} nick={nick} today={today} />}
             </section>
           )
         })}

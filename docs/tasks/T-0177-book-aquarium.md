@@ -2,13 +2,13 @@
 id: T-0177
 title: "Give every finished book a fish in a drawn aquarium, one tank per reading year"
 description: "A 🐠 Aquarium page under More: one flat pastel tank per reading year (newest on top) with a fish per finished book (kind by genre, colours by cover, size by pages), earned decorations, and bubbles when a fish is tapped."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: []
 raised_on: 2026-12-09
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/350"]
 ---
 
 # Decided with Hanna (feature-chat, 9 December 2026)
@@ -72,3 +72,4 @@ tries it on demo data at phone and computer width and says it's right.
   `src/lib/colours.test.ts`.
 - Screenshots on `?demo=1&view=aquarium` at 390 px and 1200 px (4 tanks, 91 fish on demo data),
   looked at: tanks, decorations, the tapped label and the text on the wallpaper all read well.
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

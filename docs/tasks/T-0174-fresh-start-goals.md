@@ -2,13 +2,13 @@
 id: T-0174
 title: "Set next year's goals in four friendly steps on 1 January"
 description: "From 1 January a 'Set your 2027 goals' card in Waiting for you walks through books, pages, monthly and pile goals, each with last year's result, Cosy / Same / Stretch buttons, typing her own number and Skip."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0107]
 raised_on: 2026-12-09
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/350"]
 ---
 
 # Goal
@@ -40,3 +40,4 @@ Tests for the step suggestions and the "done/skipped for this year" mark pass wi
 
 - 2026-12-09 lead: grilled with Hanna (feature-chat). Build after T-0173, before New Year.
 - 2026-12-09 lead: built directly (branch games-fixes-2026-12-09): src/lib/freshStart.ts (+ test), FreshStartCard in Waiting for you from 1 January to 31 March at the latest, done mark `fs` in her more-goals (extras `goals`, a few bytes), books goal saved like the Challenges page's. Try it: `?preview=fresh-start` (2 January 2027; off with `?preview=off`). Targeted tests 7 passed; `tsc --noEmit` clean. Remaining: Hanna's local check.
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

@@ -638,9 +638,10 @@ const PILE_ROW = 8
  * The pile in the order she picked on the To read bookcase (Hanna, 3 December 2026): the first
  * covers, the same books in the same order as that bookcase. Nothing when no order is picked.
  */
-function PileOrderRow({ books, onShowBook }: { books: Book[]; onShowBook?: (id: string) => void }) {
+function PileOrderRow({ books, onShowBook, guest }: { books: Book[]; onShowBook?: (id: string) => void; guest?: string }) {
   const [order] = usePileOrder()
-  const sorted = useMemo(() => (order ? sortPile(applyView(books, { ...START_VIEW, bookcase: 'want' }), order, books) : []), [books, order])
+  // the Someday book of the month stands on the pile as a guest (T-0198), as on the To read bookcase
+  const sorted = useMemo(() => (order ? sortPile(applyView(books, { ...START_VIEW, bookcase: 'want' }, guest), order, books) : []), [books, order, guest])
   if (!order || sorted.length === 0) return null
   const label = PILE_ORDERS.find((o) => o.id === order)!.short
   return (
@@ -666,7 +667,7 @@ function PileOrderRow({ books, onShowBook }: { books: Book[]; onShowBook?: (id: 
   )
 }
 
-export function PileCard({ books, onShowBook, onOpenSomeday }: { books: Book[]; onShowBook?: (id: string) => void; onOpenSomeday?: () => void; pets?: readonly Pet[] }) {
+export function PileCard({ books, onShowBook, onOpenSomeday, guest }: { books: Book[]; onShowBook?: (id: string) => void; onOpenSomeday?: () => void; pets?: readonly Pet[]; guest?: string }) {
   const dream = useWeekDream(books)
   const pile = wantPile(books)
   const heights = useMemo(() => pileHeights(books), [books])
@@ -711,7 +712,7 @@ export function PileCard({ books, onShowBook, onOpenSomeday }: { books: Book[]; 
           <PilePaceLine books={books} shown={shown} />
         </div>
       )}
-      <PileOrderRow books={books} onShowBook={onShowBook} />
+      <PileOrderRow books={books} onShowBook={onShowBook} guest={guest} />
       {/* this week's dream from Someday (T-0192): a tap goes to the Someday bookcase */}
       {dream &&
         (onOpenSomeday ? (

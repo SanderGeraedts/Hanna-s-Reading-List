@@ -2,13 +2,13 @@
 id: T-0189
 title: "Add a Veg patch page where pages read grow surprise vegetables she picks and cooks into felt recipe cards"
 description: "A 🥕 Veg patch page under More: 6 beds grown by pages read (audiobook minutes ≈ pages), surprise seeds with rare ones, tap to pick into a pantry, cook recipes that use the vegetables up into felt cards in a cookbook."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0002]
 raised_on: 2026-12-10
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/352"]
 ---
 
 # Decided with Hanna (feature-chat, 10 December 2026)
@@ -81,3 +81,4 @@ Developer's run (the tester's own run is still to come), 10 December 2026:
   together with T-0185..T-0188 once everything is finished.
 - 2026-12-10 developer: built on branch `veg-patch-2026-12-10` (not pushed): the 🥕 Veg patch page under More (`?view=veg`, pinnable), `src/lib/veg/` (25 vegetables + 7 rare ones, 20 recipes: 15 everyday + 5 special; growth by pages read; stable surprise seeds leaning to the season, rare 1 in 20 or 1 in 8 after a 100-page day, only after the first recipe; picking; cooking; beds 3 → 9, one per 3 recipes; seed box 6 starters + 1–2 per everyday recipe) and its felt art, the `veg` extras key (cleaned, merged across devices as grow-only counts, at most 397 bytes) and the "you cooked every recipe" line in Waiting for you. A playthrough test reaches all 20 recipes (about 5,700 pages with every ripe bed picked). No server, shelf-saving or Book change. Check: new and touched tests 51 passed; full vitest 6553 passed | 23 skipped; tsc clean; build ✓; harness check passes but for the tasks index (left to the lead).
 - Remaining: Hanna's check in the local app
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

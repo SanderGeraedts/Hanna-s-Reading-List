@@ -2,13 +2,13 @@
 id: T-0183
 title: "Turn any finished book's cover into a real jigsaw, and hang finished ones on a gallery wall"
 description: "A 🧩 Cover jigsaw card on the Games page: pick a finished book with a cover, choose 12/24/48 real jigsaw-shaped pieces that snap in near their spot; one puzzle in progress per device; finished puzzles hang framed on a drawn gallery wall (newest 30, on the device for now), tap to open the book."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0136]
 raised_on: 2026-12-09
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/350"]
 ---
 
 # Decided with Hanna (feature-chat, 9 December 2026)
@@ -59,3 +59,4 @@ pnpm exec vitest run (full)
 pnpm run build
  ✓ built in 3.54s (exit 0)
 ```
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

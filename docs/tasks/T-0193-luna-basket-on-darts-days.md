@@ -2,13 +2,13 @@
 id: T-0193
 title: "Keep Luna in her basket on darts days"
 description: "Luna no longer moves to the oche on a darts day; she stays in her basket on the bookshelf."
-status: Doing
+status: Done
 size: small
 depends_on: []
 decisions: [D-0120]
 raised_on: 2026-12-11
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/353", "https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/354"]
 ---
 
 # Goal
@@ -39,3 +39,4 @@ Dog and bookshelf tests plus `tsc` run by the lead; full suite on CI.
 
 - 2026-12-11 lead: Hanna said Luna vanished from the bookshelf; traced to the darts-day oche spot; she chose "Basket always"; oche prop removed.
 - 2026-12-11 lead: Remaining: Hanna confirms Luna lies in her basket on the site.
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

@@ -2,13 +2,13 @@
 id: T-0181
 title: "Sail a paper boat for each book she's reading, docking in a harbour when it's finished"
 description: "A Paper boats card on the Games page: a calm stream with a folded paper boat per book she's reading (in its cover colours), placed by how far through it she is; a finished book's boat docks in the harbour with the last 10 finished."
-status: Doing
+status: Done
 size: small
 depends_on: []
 decisions: []
 raised_on: 2026-12-09
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/350"]
 ---
 
 # Decided with Hanna (feature-chat, 9 December 2026)
@@ -30,3 +30,4 @@ Tests for the boat positions and the harbour list pass; build passes; Hanna trie
 
 - 2026-12-09 lead: grilled with Hanna.
 - 2026-12-09 lead: built directly (branch games-fixes-2026-12-09): src/lib/paperBoats.ts (+ test), PaperBoatsGame (+ test) as a ⛵ card before Book post, never a dot; boats bob gently (still with reduced motion), tap shows the title. Targeted tests 31 passed; `tsc --noEmit` clean. Remaining: Hanna's local check.
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

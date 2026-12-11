@@ -137,8 +137,9 @@ export function gardenPreview(base: GardenDay, dog: boolean): GardenDay {
  * (with the demo's dog, `?demo=1`). Her old darts settings come back with `?preview=off`.
  */
 export function previewWorldCup(d: Darts, today: string): Darts {
-  const start = addDaysIso(today, -6)
-  const end = addDaysIso(today, 7)
+  // it starts today, so her first match is live on the Darts tab (the live scoreboard, T-0197)
+  const start = today
+  const end = addDaysIso(today, 12)
   const kicked = d.k && d.k <= start ? d.k : addDaysIso(today, -30)
   const windows = [...decodeWindows(d.t).filter((w) => w.code !== WORLD_CUP), { code: WORLD_CUP, start, end }]
   let next: Darts = { ...d, k: kicked, t: encodeWindows(windows) }

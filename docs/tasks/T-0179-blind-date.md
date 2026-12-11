@@ -2,13 +2,13 @@
 id: T-0179
 title: "Offer a blind date with a book: a wrapped parcel with a length clue, unwrapped into Up next with a bow"
 description: "A 📦 Blind date button next to Make a wish gives one wrapped parcel at a time (only a length clue); unwrapping shows a pile book to accept into Up next with a bow or send back; a finished blind date gets a heart-and-ribbon sticker and a Stats count."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0002]
 raised_on: 2026-12-09
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/350"]
 ---
 
 # Decided with Hanna (feature-chat, 9 December 2026)
@@ -63,3 +63,4 @@ data and says it's right.
 - 2026-12-10 lead: closed that gap: a bowed book that never reached Up next comes as a parcel
   again when nothing else is left (test added).
   Remaining: Hanna's local check on demo data.
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

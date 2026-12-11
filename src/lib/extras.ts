@@ -42,6 +42,8 @@ import { cleanVeg } from './veg/store'
 import type { Veg } from './veg/store'
 import { cleanTree } from './tree/store'
 import type { Tree } from './tree/store'
+import { cleanSdMonth } from './somedayMonth/store'
+import type { SdMonth } from './somedayMonth/store'
 
 /**
  * The extras entry (D-0107): small settings that ride in her own challenges, so the server at
@@ -60,6 +62,9 @@ import type { Tree } from './tree/store'
  *
  * And her 🌳 Choice tree (T-0190, 10 December 2026): one `tree` key, her bonus picks per year,
  * about 190 bytes at most (tree/store.ts, no imports). Every bonus is worked out from it.
+ *
+ * And her Someday book of the month (T-0198, 11 December 2026): one `sdMonth` key, the newest
+ * three months' picks and two years of stars, under 250 bytes at most (somedayMonth/store.ts, no imports).
  *
  * And her real concerts (5 December 2026): one `concerts` key, at most 16 entries (concerts.ts).
  * And her podcasts (5 December 2026): one `podcasts` key, a bookmark per podcast, at most 6 and
@@ -154,6 +159,8 @@ export interface Extras {
   veg?: Veg
   /** her Choice tree: her bonus picks per reading year (T-0190, 10 Dec 2026), about 190 bytes at most */
   tree?: Tree
+  /** her Someday book of the month: the picks and stars (T-0198, 11 Dec 2026), under 250 bytes at most */
+  sdMonth?: SdMonth
 }
 
 /** at most 10 treats at a time (Hanna's cap, 29 November 2026; D-0120 §1, D-0125 §6): room for the dog and the practice tick */
@@ -202,6 +209,7 @@ export function extrasOf(list: readonly OwnChallenge[]): Extras {
     ...(e.post !== undefined && { post: e.post }),
     ...(e.veg !== undefined && { veg: e.veg }),
     ...(e.tree !== undefined && { tree: e.tree }),
+    ...(e.sdMonth !== undefined && { sdMonth: e.sdMonth }),
   }
 }
 
@@ -209,7 +217,7 @@ export const extrasEmpty = (x: Extras) =>
   x.treatEvery === undefined && !x.treats?.length && !Object.keys(x.keptDays ?? {}).length && !Object.keys(x.darts ?? {}).length &&
   !Object.keys(x.dog ?? {}).length && !Object.keys(x.practice ?? {}).length && !Object.keys(x.repaired ?? {}).length &&
   !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length && !Object.keys(x.awards ?? {}).length &&
-  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen && !x.village?.length && !x.garden && !x.pack?.length && !x.attic && !x.bind && !x.post && !x.veg && !x.tree
+  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen && !x.village?.length && !x.garden && !x.pack?.length && !x.attic && !x.bind && !x.post && !x.veg && !x.tree && !x.sdMonth
 
 /** The entry that carries the extras, with its filler fields (D-0107 §1). */
 export function extrasEntry(x: Extras, year: number): OwnChallenge {
@@ -245,6 +253,7 @@ export function extrasEntry(x: Extras, year: number): OwnChallenge {
     ...(x.post && { post: x.post }),
     ...(x.veg && { veg: x.veg }),
     ...(x.tree && { tree: x.tree }),
+    ...(x.sdMonth && { sdMonth: x.sdMonth }),
   }
 }
 
@@ -308,7 +317,7 @@ export function cleanTreat(raw: unknown): Treat | null {
  */
 export function cleanExtras(raw: Record<string, unknown>, year: number): Extras {
   const out: Extras = {}
-  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen, village, garden, pack, bind, post, veg, tree } = raw
+  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen, village, garden, pack, bind, post, veg, tree, sdMonth } = raw
   if (
     isInt(treatEvery, TREAT_EVERY_MIN, TREAT_EVERY_MAX) &&
     typeof treatsFrom === 'number' &&
@@ -386,6 +395,9 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
   // the Choice tree (T-0190): about 190 bytes at most, kept before the treats
   const treeClean = cleanTree(tree, year)
   if (treeClean) out.tree = treeClean
+  // the Someday book of the month (T-0198): under 250 bytes at most, kept before the treats
+  const sdClean = cleanSdMonth(sdMonth)
+  if (sdClean) out.sdMonth = sdClean
   if (Array.isArray(treats)) {
     const seen = new Set<string>()
     const list: Treat[] = []

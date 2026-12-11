@@ -2,13 +2,13 @@
 id: T-0190
 title: "Offer a choice of two bonuses after each finished book, growing a yearly Choice tree of four five-step branches"
 description: "After a finish, pick one of two offered branch steps (garden path, cookies & creatures, village, veg patch); five growing steps per branch with a crown at the end; the tree blooms when all four are done and a new one starts each 1 January; 🌳 Choice tree page under More."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0187, T-0189]
 decisions: [D-0002, D-0033, D-0103]
 raised_on: 2026-12-10
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/352"]
 ---
 
 # Decided with Hanna (feature-chat, 10 December 2026)
@@ -58,3 +58,4 @@ Developer's run (the tester's own run is still to come), 10 December 2026:
   together with T-0185..T-0189 once everything is finished. Build after T-0187 and T-0189.
 - 2026-12-10 developer: built on branch `choice-tree-2026-12-10` (not pushed), on top of the aquarium-2 branch and the veg patch. `src/lib/tree/store.ts`: one `tree` extras key, per year a string of branch letters in pick order (p path, c cookies, v village, g veg; at most 20); years before last year fold into four step counts ("5530"), at most 10 years kept; merged across devices (the longer string wins, a folded year takes each branch's larger count), 173 bytes at most. `src/lib/tree/choiceTree.ts`: the finishes that earn a choice (shelf books, not sleep reads or wishes, by day, added, id), the offer (two branches, rotating with each pick, finished branches skipped), crowns, bloom, a new tree each 1 January (last year's choices still wait in January), and every bonus worked out from the picks. Numbers: cookies +15, +25, +40, an egg (`m:tree-<year>`, rare one time in two, else uncommon), +100; village +1, +2, +3, +4, +5 shop pieces with bunting, a visitor, a well and a statue listed on the Village page; veg patch +50 pages of growth, +0.1 rare-seed chance, one more seed kind, 3 of each starter vegetable, one more bed (never past 9); garden path a pebble, lantern, bench, bridge and fountain by the finish's stone (a `tree` mark with its step: its own picture in the flat garden, a lilac ✿ in one draw call in the 3D garden). "Choose your bonus" on the finish card (Skip leaves it waiting) and a 🌳 Choice tree page under More (`?view=tree`, pinnable) drawing the year's felt tree with every pick, crowns and bloom. Cookies stay worked out (D-0033); no server, shelf-saving or Book change. Check: new and touched tests 173 passed; full vitest 6612 passed | 23 skipped; tsc clean; build ✓; local app on demo data at 390 and 1280 px fine. For the architect: every 2026 finish so far counts, so she starts with 20 choices waiting; the village keepsakes are a line on the Village page, not drawn in the scene.
 - Remaining: Hanna's check in the local app
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

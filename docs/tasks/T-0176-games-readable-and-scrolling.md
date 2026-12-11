@@ -2,13 +2,13 @@
 id: T-0176
 title: "Make the Games page readable by day and scrollable on the phone"
 description: "Fixes from the 9 December UX review of the walled garden and Packing: readable buttons and hints on the lilac wallpaper, page scroll over empty board space, 44 px buttons, newest months first with the attic on top, and no Games dot for Packing."
-status: Doing
+status: Done
 size: small
 depends_on: []
 decisions: []
 raised_on: 2026-12-09
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/350"]
 ---
 
 # Goal
@@ -43,3 +43,4 @@ garden on her phone in the local app.
 - 2026-12-09 lead: Hanna chose "no dot for Packing".
 - 2026-12-09 lead: built directly (branch games-fixes-2026-12-09): 1 header on a card; 2 wallpaper text in --header-muted (Book post line 285 sits on the cream panel, so it stays); 3 touch-action only on filled cells, placed things and pieces; 4 Packing newest first, attic on top, "Show older months", Pack-it buttons right, no Games dot; 5 44 px buttons; 7 things ⅓ bigger, capital in the status line, first-time hint, stronger focus glow. Not done yet: 6 (bigger Packing cells / snap on the phone). Targeted tests: 8 files, 263 passed; `tsc --noEmit` clean. Remaining: Hanna's local check; item 6.
 - 2026-12-09 developer: item 6 built with T-0182 (branch packing-more-2026-12-09): on a phone (640 px or narrower) the box view is only as wide as the box, so the table sits under it at full width with bigger cells (a 8-wide box: about 40 px cells at 390 px); a piece dropped up to about a cell off snaps to the nearest spot where it fits (all widths). Tests in src/lib/packingMore.test.ts (snapSpot). Remaining: Hanna's local check.
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

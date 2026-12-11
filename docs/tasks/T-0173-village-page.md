@@ -2,13 +2,13 @@
 id: T-0173
 title: "Give the village its own drawn page, with the finished treehouses living in it"
 description: "A 🏡 Village page under More: a flat pastel hillside scene whose lane winds down the page (newest at the top) with cottages, surprise buildings and finished podcast treehouses by finish date, residents who say hello, sky by time of day and four seasons; the dashboard keeps a slim village strip and the Treehouse block keeps only the tree in progress."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0107]
 raised_on: 2026-12-09
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/350"]
 ---
 
 # Goal
@@ -100,3 +100,4 @@ finished podcast treehouses (T-0158) move into it.
   treehouse, day parts, seasons, hello lines, previews), `src/components/VillagePage.test.tsx`, the
   Village block in `src/lib/colours.test.ts` (pills day and night, hillside ink per season, keepsake
   star outline on card and lilac).
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

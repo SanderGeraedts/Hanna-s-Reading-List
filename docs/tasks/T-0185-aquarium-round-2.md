@@ -2,13 +2,13 @@
 id: T-0185
 title: "Make the aquarium's fish felt toys that swim, can be fed and open their book, with four new finds per tank"
 description: "Aquarium round 2: felt fish, calm swimming across the tank, food flakes on a water tap, second tap opens the book, golden 5-star fish, shells, diver and starfish."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0177]
 decisions: [D-0002]
 raised_on: 2026-12-10
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/352"]
 ---
 
 # Decided with Hanna (feature-chat, 10 December 2026)
@@ -61,3 +61,4 @@ feeding and the second-tap-opens-book in `AquariumPage.test.tsx`, pass; full vit
 - `pnpm exec tsc --noEmit -p .`: clean.
 - `pnpm run build`: `✓ built in 1.71s`.
 - `pnpm exec harness check`: decisions, engineers, generated files all ✓.
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

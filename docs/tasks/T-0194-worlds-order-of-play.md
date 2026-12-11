@@ -2,13 +2,13 @@
 id: T-0194
 title: "Show the official order of play on each World Championship match in the bracket"
 description: "Each Worlds match in the prediction bracket shows its session, its place in it and the session's start time, from the official order of play."
-status: Doing
+status: Done
 size: small
 depends_on: [T-0170]
 decisions: [D-0136]
 raised_on: 2026-12-11
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/355", "https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/356"]
 ---
 
 # Goal
@@ -50,3 +50,4 @@ A small cream line under "Match N · day", on phone and computer alike.
 - 2026-12-11 lead: live as #355 (Hanna chose to check it live).
 - 2026-12-11 lead: Hanna asked for today's games in playing order: the list sorts by the order of play and shows "Evening · 20:00" by the round; tests 58 passed, tsc clean.
 - 2026-12-11 lead: Remaining: Hanna checks the bracket lines and today's games on the site; later rounds added on her ask.
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

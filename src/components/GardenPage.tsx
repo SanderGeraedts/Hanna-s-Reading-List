@@ -462,7 +462,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
         </section>
         <GardenJobCard more={more} onSay={(line) => line && say(line)} />
         {/* the garden album, the collection box and the memory cards moved to 📚 Albums (Hanna, 5 Dec 2026) */}
-        <AlbumLink id="garden" label="📸 Garden album" />
+        <AlbumLink id="garden" label="📸 Garden album" className="on-wallpaper" />
         <Look
           season={garden.season}
           weather={garden.weather}
@@ -485,7 +485,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
             if (line) say(line)
           }}
         />
-        <AlbumLink id="finds" label="Collection box and memory cards" />
+        <AlbumLink id="finds" label="Collection box and memory cards" className="on-wallpaper" />
         <section className="dash-card garden-items-card" aria-labelledby="garden-items-title">
           <h2 id="garden-items-title">Garden items</h2>
           <div className="chips garden-items">

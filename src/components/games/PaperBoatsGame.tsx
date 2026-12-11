@@ -23,7 +23,7 @@ function PaperBoat({ colour }: { colour: string }) {
   )
 }
 
-function BoatButton({ boat, x, y, shown, onTap }: { boat: Boat; x: number; y: number; shown: boolean; onTap: () => void }) {
+function BoatButton({ boat, x, y, shown, onTap, wide = false }: { boat: Boat; x: number; y: number; shown: boolean; onTap: () => void; wide?: boolean }) {
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
@@ -33,8 +33,8 @@ function BoatButton({ boat, x, y, shown, onTap }: { boat: Boat; x: number; y: nu
   const label = boat.title.length > 28 ? `${boat.title.slice(0, 27)}…` : boat.title
   return (
     <g transform={`translate(${x} ${y})`} className="pb-boat" role="button" tabIndex={0} aria-label={boat.title} aria-pressed={shown} onClick={onTap} onKeyDown={key}>
-      {/* a bigger, invisible spot to tap */}
-      <rect x="-28" y="-28" width="56" height="44" fill="transparent" />
+      {/* a bigger, invisible spot to tap; on the stream (lanes 64 apart) a finger wide even on a phone (T-0196) */}
+      {wide ? <rect x="-40" y="-34" width="80" height="60" fill="transparent" /> : <rect x="-28" y="-28" width="56" height="44" fill="transparent" />}
       <g className="pb-bob">
         <PaperBoat colour={boat.colour} />
       </g>
@@ -64,6 +64,8 @@ export function PaperBoatsGame({ books }: { books: readonly Book[] }) {
   const harbourRows = Math.ceil(moored.length / 2)
   const h = Math.max(streamH, TOP + 40 + harbourRows * 46) + 24
   const tap = (id: string) => setShown(shown === id ? null : id)
+  // the tapped boat's title, also as a line under the stream: on a phone the label in the drawing is too small to read (T-0196)
+  const picked = shown ? [...boats, ...moored.map((b) => ({ ...b, id: `h-${b.id}` }))].find((b) => b.id === shown) : undefined
 
   return (
     <div className="pb">
@@ -86,7 +88,7 @@ export function PaperBoatsGame({ books }: { books: readonly Book[] }) {
           Harbour
         </text>
         {boats.map((b, i) => (
-          <BoatButton key={b.id} boat={b} x={START + b.along * (MOUTH - START - 30)} y={TOP + i * LANE + 36} shown={shown === b.id} onTap={() => tap(b.id)} />
+          <BoatButton key={b.id} boat={b} x={START + b.along * (MOUTH - START - 30)} y={TOP + i * LANE + 36} shown={shown === b.id} onTap={() => tap(b.id)} wide />
         ))}
         {moored.map((b, i) => (
           <BoatButton key={`h-${b.id}`} boat={b} x={MOUTH + 52 + (i % 2) * 74} y={TOP + 34 + Math.floor(i / 2) * 46} shown={shown === `h-${b.id}`} onTap={() => tap(`h-${b.id}`)} />
@@ -97,6 +99,7 @@ export function PaperBoatsGame({ books }: { books: readonly Book[] }) {
           </text>
         )}
       </svg>
+      {picked && <p className="pb-picked">{`⛵ ${picked.title}`}</p>}
     </div>
   )
 }
