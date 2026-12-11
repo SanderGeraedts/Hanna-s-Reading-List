@@ -379,7 +379,7 @@ function WeatherWindow({
 // The streak candle (T-0195): on the window's sill, lit while her reading streak runs
 // ---------------------------------------------------------------------------
 
-/** the candle's size on the sill: a short church candle on a little brass dish */
+/** the candle's size on the sill: a short church candle on a little brass dish (live with PR 357) */
 export const CANDLE = { r: 0.009, h: 0.034, dish: 0.016 }
 
 function candleGeometry(): THREE.BufferGeometry {
