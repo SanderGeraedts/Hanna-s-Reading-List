@@ -22377,3 +22377,10 @@ button.past-bracket-btn {
     opacity: 1;
   }
 }
+/* the official order of play on each match (Hanna, 11 Dec 2026, T-0194) */
+.bracket-match-time {
+  display: block;
+  margin-top: 0.1rem;
+  color: #f7f3e8;
+  opacity: 0.85;
+}
