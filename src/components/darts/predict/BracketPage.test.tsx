@@ -5,6 +5,7 @@ import type { Bracket } from '#/lib/darts/predict'
 import { BracketPage } from './BracketPage'
 import { PREDICT_KEY, readPredict } from './usePredict'
 import { bracketText } from './BracketLine'
+import { fillOfficialDraw } from '#/lib/darts/worldsDraw'
 
 vi.mock('#/server/games', () => ({ loadPredict: vi.fn(), savePredict: vi.fn() }))
 
@@ -54,6 +55,16 @@ describe('the bracket page', () => {
     expect(readPredict().open[0].res[0]).toBe(-1)
     fireEvent.click(screen.getByRole('button', { name: 'Picks' }))
     expect((screen.getByRole('button', { name: "Anna Arrow: Hanna's pick" }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('shows the official order of play under each Worlds match (Hanna, 11 Dec 2026, T-0194)', () => {
+    const today = '2026-12-10'
+    const worlds = fillOfficialDraw({ ...EMPTY_PREDICT }, newBracket('w', '2026-12-11', { hand: true, size: 128 })).bracket
+    keep([{ ...worlds, go: 1 }])
+    render(<BracketPage window={bracketOn(readPredict(), [], today)!} nick="Hanna" today={today} />)
+    const lines = [...document.querySelectorAll('.bracket-match-time')].map((x) => x.textContent)
+    expect(lines.length).toBeGreaterThan(0)
+    expect(lines.every((l) => /^(Afternoon|Evening) · match [1-4] of 4 · from \d\d:\d\d$/.test(l ?? ''))).toBe(true)
   })
 })
 
