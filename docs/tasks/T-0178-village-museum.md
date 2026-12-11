@@ -2,13 +2,13 @@
 id: T-0178
 title: "Open a museum in the village once she has ten treasures: a Creature hall and a Darts hall"
 description: "A special village building earned at 10 treasures (shiny or rare/legendary creatures, darts trophies) with a tortoise curator; inside, a Creature hall of statues and a Darts hall of trophy cabinets, each treasure with a plaque."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0173]
 decisions: []
 raised_on: 2026-12-09
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/350"]
 ---
 
 # Decided with Hanna (feature-chat, 9 December 2026)
@@ -71,3 +71,4 @@ data and says it's right.
 - Playwright screenshots at 390 px and 1200 px (`?demo=1`, then `?view=village&museum=all`), looked at:
   the building tile beside the plot, the welcome card, both halls and an open plaque read well on the
   lilac wallpaper and the cards.
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

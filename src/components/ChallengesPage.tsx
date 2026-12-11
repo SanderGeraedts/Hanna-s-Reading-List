@@ -35,6 +35,8 @@ import { troubleLine } from '#/lib/trouble'
 import { useCreatureChoices } from './useCreatureChoices'
 import { TreatsBlock } from './TreatsBlock'
 import { useAllGoals } from './useYearGoal'
+import { SomedayMonthCard } from './SomedayMonthCard'
+import { repick } from '#/lib/somedayMonth'
 
 export type ChallengeSection = 'goal' | 'monthly' | 'bingo' | 'alphabet' | 'world' | 'season' | 'minutes' | 'series'
 
@@ -46,7 +48,7 @@ const RINGS_OFF_PAGE: readonly string[] = ['world', 'season']
  * a block on the page: one of the fixed challenges, one of her own ("own:<id>"), or Treat
  * yourself (T-0139), which is a block but not a challenge: no ring, no confetti
  */
-type ChallengeId = ChallengeSection | `own:${string}` | 'treats'
+type ChallengeId = ChallengeSection | `own:${string}` | 'treats' | 'someday'
 const CHALLENGE_NAMES: Record<ChallengeSection, string> = {
   goal: 'Reading goal',
   monthly: 'Monthly challenge',
@@ -60,7 +62,7 @@ const CHALLENGE_NAMES: Record<ChallengeSection, string> = {
 const DEFAULT_ORDER: TwoColumns<ChallengeId> = {
   columns: [
     ['goal', 'bingo', 'minutes', 'treats'],
-    ['monthly', 'alphabet', 'series'],
+    ['monthly', 'someday', 'alphabet', 'series'],
   ],
   hidden: [],
 }
@@ -125,7 +127,7 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
   // the order of the challenges, which she arranges like the dashboard (per device)
   const [savedLayout, setLayout] = useChallengeLayout(accountId)
   // her challenges without the extras entry; the extras are Treat yourself's (T-0139, D-0107)
-  const [own, setOwn, ownNotSent, extras, setExtras, extrasDeviceOnly] = useOwnChallenges(accountId)
+  const [own, setOwn, ownNotSent, extras, setExtras, extrasDeviceOnly, , updateExtras, extrasHeard] = useOwnChallenges(accountId)
   // never more than the server keeps: with treats, one place is theirs (T-0139)
   const fullLine = challengesFullLine(own.length, extras, MAX_CHALLENGES)
   const allGoals = useAllGoals(accountId)
@@ -142,7 +144,8 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
   )
   // Treat yourself: this year and next, not when looking back (T-0139)
   const known = useMemo<ChallengeId[]>(
-    () => [...CHALLENGE_IDS, ...ownThisYear.map((c) => `own:${c.id}` as const), ...(year >= thisYear ? (['treats'] as const) : [])],
+    // the Someday book of the month (T-0198): a block like Treat yourself, without a ring
+    () => [...CHALLENGE_IDS, 'someday' as const, ...ownThisYear.map((c) => `own:${c.id}` as const), ...(year >= thisYear ? (['treats'] as const) : [])],
     [ownThisYear, year, thisYear],
   )
   // a year looked back on has no Treat yourself: the defaults leave it out too
@@ -157,7 +160,9 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
   const nameOf = (id: ChallengeId) =>
     id === 'treats'
       ? 'Treat yourself'
-      : id.startsWith('own:')
+      : id === 'someday'
+        ? 'Someday book of the month'
+        : id.startsWith('own:')
         ? (ownThisYear.find((c) => `own:${c.id}` === id)?.name ?? 'Challenge')
         : CHALLENGE_NAMES[id as ChallengeSection]
   const [arranging, setArranging] = useState(false)
@@ -359,6 +364,21 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
               wishCount={wishCount}
               onOpenWishlist={onOpenWishlist}
               deviceOnly={extrasDeviceOnly}
+            />
+          ) : id === 'someday' ? (
+            <SomedayMonthCard
+              key={`someday-${year}`}
+              books={books}
+              sd={extras.sdMonth}
+              year={year}
+              onShowBook={onShowBook}
+              {...(extrasHeard && {
+                onRepick: () =>
+                  updateExtras((now) => {
+                    const next = repick(now.sdMonth, books)
+                    return next ? { ...now, sdMonth: next } : now
+                  }),
+              })}
             />
           ) : id.startsWith('own:') ? (
             (() => {

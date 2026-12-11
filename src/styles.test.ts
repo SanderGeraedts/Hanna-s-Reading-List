@@ -122,3 +122,29 @@ describe('the morning/evening strip on the dashboard (Hanna, 3 Dec)', () => {
     expect(prop(body, 'color')).toBe('var(--text)')
   })
 })
+
+describe('the new pages at phone size (T-0196)', () => {
+  it('a long shop name in the village wraps instead of being cut off', () => {
+    const name = rule('.vp-name')
+    expect(prop(name, 'white-space')).toBeUndefined()
+    expect(prop(name, 'text-overflow')).toBeUndefined()
+  })
+  it('the line under the Choice tree title uses the wallpaper’s dark ink', () => {
+    expect(prop(rule('.tree-sum.muted'), 'color')).toBe('var(--header-muted)')
+  })
+  it('the garden’s album links on the wallpaper use its dark ink and are tall enough to tap', () => {
+    const link = rule('.album-link-row.on-wallpaper .album-link')
+    expect(prop(link, 'color')).toBe('var(--header-ink)')
+    expect(prop(link, 'min-height')).toBe('40px')
+  })
+  it('a star in the dream sky is a finger wide to tap', () => {
+    expect(prop(rule('.dream-star'), 'width')).toBe('2.5rem')
+    expect(prop(rule('.dream-star'), 'height')).toBe('2.5rem')
+  })
+  it('the empty attic’s rafters meet like a roof instead of crossing like a broken picture', () => {
+    const bg = rule('.pk-attic')
+    expect(bg).not.toContain('160deg')
+    expect(bg).toContain('to top left')
+    expect(bg).toContain('to top right')
+  })
+})

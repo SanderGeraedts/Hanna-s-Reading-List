@@ -2,13 +2,13 @@
 id: T-0188
 title: "Add a greenhouse to the garden where pile books are seedlings that are planted out when finished"
 description: "A small glass greenhouse in the garden corner (flat overlay on the 3D garden): pile books as seedling pots, the current read the biggest growing with progress, Someday books as seed packets; tap twice opens the book, a daily watering can, and a planting-out moment after a finish."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0186]
 decisions: [D-0002]
 raised_on: 2026-12-10
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/352"]
 ---
 
 # Decided with Hanna (feature-chat, 10 December 2026)
@@ -70,3 +70,4 @@ on the phone and computer garden on demo data.
   designer: the greenhouse sits over the hedge in the top-left and can cover the first path stone
   there. Checks: see *Test*.
 - Remaining: Hanna's check in the local app
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

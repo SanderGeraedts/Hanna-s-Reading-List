@@ -2,13 +2,13 @@
 id: T-0192
 title: "Give the Someday bookcase order choices, a Tidy Someday session, a Let go cloud, Dream of the week and a growing dream sky"
 description: "Someday round 2: six order choices; a 10-book Keep / Let go / To my pile session; let-go books kept in a searchable ☁️ cloud; a random weekly dream book (one swap) with a 'dream came true' moment; a night sky of gold (dream started) and silver (Someday finished) stars; a count line and a dashboard dream line."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0186]
 decisions: [D-0133, D-0138]
 raised_on: 2026-12-10
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/352"]
 ---
 
 # Decided with Hanna (feature-chat, 10 December 2026)
@@ -88,3 +88,4 @@ check` pass; it works on demo data.
   longer say it was on Someday), so no gold star then; noted for the architect.
   Checks: see Test.
 - Remaining: Hanna's check in the local app
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

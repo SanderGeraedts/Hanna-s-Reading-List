@@ -149,6 +149,8 @@ export interface BookshelfSceneProps {
   darts?: SceneDarts | null
   /** the lemon tree (D-0131): its stage and lemons, worked out from all her books, and what a tap does */
   lemon?: { stage: LemonStage; lemons: number; onTap?: () => void } | null
+  /** the streak candle on the window's sill (T-0195) */
+  candle?: { lit: boolean; onTap: () => void } | null
   /** her podcasts (5 Dec 2026): a cassette player with a tape per podcast, its light on for a new episode */
   podcasts?: CassetteShows | null
   /** another page lies over the shelf: stop drawing it until it's shown again */
@@ -364,6 +366,7 @@ function Scene({
   shelfPet = null,
   darts = null,
   lemon = null,
+  candle = null,
   podcasts = null,
   lite = false,
   clock,
@@ -1143,6 +1146,7 @@ function Scene({
           snow={snow}
           stars={skyStars}
           season={windowLook}
+          candle={candle}
         />
       )}
       <Bookcase layout={caseLayout} wood={room.wood} dreamy={dreamy} />

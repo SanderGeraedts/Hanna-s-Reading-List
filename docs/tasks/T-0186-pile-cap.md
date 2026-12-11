@@ -2,13 +2,13 @@
 id: T-0186
 title: "Replace add tokens with a 15-book pile cap, a swap question when full, and a dreamy Someday bookcase"
 description: "Tokens go; the pile holds at most 15 (sleep reads excluded); adding or moving to a full pile asks which book goes back to Someday; free Someday tournament; 'Pile 12 / 15' meter; cloud-themed Someday bookcase."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0002, D-0133, D-0138]
 raised_on: 2026-12-10
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/352"]
 ---
 
 # Decided with Hanna (feature-chat, 10 December 2026)
@@ -61,3 +61,4 @@ Run by the developer on 10 December 2026 (local only, no pull request yet):
 - 2026-12-10 developer: built it on the local branch: PILE_CAP 15 and pileFill/pileMeterText/swapLine/swapPatches/fullPileAddPatch in someday.ts (tokens removed); the swap question (PileSwap.tsx, usePileJoin) for a new book on a full pile (it waits on Someday while she picks, also over the Add a book dialog), Move to my pile, both Someday tournaments and Yes, to my pile; the "Pile 12 / 15" meter on the To read bookcase, the dashboard pile block and the Add a book dialog; the dreamy Someday bookcase (lilac wood, sky-blue back, 3 clouds and 4 stars sharing one geometry and material each); D-0138 recorded. Checks: 6 files 60 tests passed, full vitest 535 files passed, tsc clean, build ok. Not done here (for the architect): adding a Someday book to Up next still moves it onto the pile without the swap question; the series move after a finish is not asked either (by design, D-0138).
 - 2026-12-10 developer: closed the Up next gap (coordinator): adding a Someday book to Up next on a full pile now asks the swap question first and adds it to Up next after the swap; below the cap it just joins (upNextNeedsSwap in upNext.ts, usePileJoin ask(book, then)). Checks: tsc clean; the 18 Up next and pile test files, 220 tests passed.
 - 2026-12-10 developer: Remaining: Hanna's check in the local app (?demo=1: move 5 Someday books to the pile to reach 15, then a 6th, add a book, play the Someday tournament; look at the Someday bookcase).
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

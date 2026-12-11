@@ -376,6 +376,79 @@ function WeatherWindow({
 }
 
 // ---------------------------------------------------------------------------
+// The streak candle (T-0195): on the window's sill, lit while her reading streak runs
+// ---------------------------------------------------------------------------
+
+/** the candle's size on the sill: a short church candle on a little brass dish */
+export const CANDLE = { r: 0.009, h: 0.034, dish: 0.016 }
+
+function candleGeometry(): THREE.BufferGeometry {
+  return mergePainted([
+    { geometry: cyl(CANDLE.dish, 0.004, 14), color: '#c9a24a', position: [0, 0.002, 0] },
+    { geometry: cyl(CANDLE.r, CANDLE.h, 12), color: '#f3ead7', position: [0, 0.004 + CANDLE.h / 2, 0] },
+    { geometry: cyl(0.0012, 0.006, 5), color: '#3a2f28', position: [0, 0.004 + CANDLE.h + 0.003, 0] },
+  ])
+}
+
+export function StreakCandle({ lit, night, still, onTap, lite }: { lit: boolean; night: boolean; still: boolean; onTap?: () => void; lite: boolean }) {
+  const body = useMemo(candleGeometry, [])
+  const flame = useMemo(() => {
+    const g = new THREE.SphereGeometry(0.0045, 8, 6)
+    g.scale(1, 1.9, 1)
+    return g
+  }, [])
+  const glow = useMemo(() => disc(0.03, 16), [])
+  const bodyMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), [])
+  bodyMat.color.set(windowTint(night && !lit))
+  const flameMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffcf6b', toneMapped: false }), [])
+  const glowMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false }), [])
+  useEffect(
+    () => () => {
+      for (const x of [body, flame, glow, bodyMat, flameMat, glowMat]) x.dispose()
+    },
+    [body, flame, glow, bodyMat, flameMat, glowMat],
+  )
+  const flameRef = useRef<THREE.Mesh>(null)
+  // a slow, gentle flicker; on a phone and with reduced motion it stands still
+  useFrame(({ clock }) => {
+    if (still || !lit || !flameRef.current) return
+    const t = clock.elapsedTime
+    flameRef.current.scale.set(1, 1 + Math.sin(t * 5.3) * 0.08 + Math.sin(t * 8.1) * 0.05, 1)
+  })
+  const top = 0.004 + CANDLE.h
+  return (
+    <group
+      onClick={
+        onTap &&
+        ((e: { stopPropagation: () => void; delta: number }) => {
+          // a tap never starts a pan, and a drag is not a tap
+          e.stopPropagation()
+          if (e.delta < 5) onTap()
+        })
+      }
+      onPointerOver={() => {
+        if (onTap && !lite) document.body.style.cursor = 'pointer'
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = ''
+      }}
+    >
+      <mesh geometry={body} material={bodyMat} />
+      {lit && (
+        <>
+          <mesh ref={flameRef} geometry={flame} material={flameMat} position={[0, top + 0.011, 0]} />
+          <mesh geometry={glow} material={glowMat} position={[0, top + 0.01, -0.012]} />
+        </>
+      )}
+      {/* a slightly bigger invisible box, so a finger finds it on a phone */}
+      <mesh position={[0, top / 2 + 0.008, 0]} visible={false}>
+        <boxGeometry args={[0.04, top + 0.03, 0.03]} />
+      </mesh>
+    </group>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // The mug
 // ---------------------------------------------------------------------------
 
@@ -647,7 +720,10 @@ export function CosyExtras({
   snow,
   stars,
   season,
+  candle,
 }: {
+  /** the streak candle on the window's sill (T-0195): lit while her streak runs; a tap says the number */
+  candle?: { lit: boolean; onTap: () => void } | null
   /** the season outside the window (Hanna, 5 December 2026): blossom, summer sun, leaves or snow */
   season?: WindowSeason
   /** the Christmas room's window snow (T-0146) */
@@ -691,6 +767,12 @@ export function CosyExtras({
       {room.weatherWindow && (
         <group position={[win.x, win.sill + winDims.h / 2, WALL_Z + 0.012]}>
           <WeatherWindow view={view} still={still} night={night} snow={snow} dims={winDims} stars={stars} season={season} />
+          {candle && (
+            // on the sill's right-hand end, in front of the frame
+            <group position={[winDims.w / 2 - 0.03, -winDims.h / 2, 0.026]}>
+              <StreakCandle lit={candle.lit} night={night} still={still} onTap={candle.onTap} lite={lite} />
+            </group>
+          )}
         </group>
       )}
       {room.frames && covers.length > 0 &&

@@ -51,6 +51,7 @@ import { mergeGamesExtras } from '#/lib/games'
 import { mergePost, postToSaveBack } from '#/lib/bookPost/store'
 import { mergeVeg, vegToSaveBack } from '#/lib/veg/store'
 import { mergeTree, treeToSaveBack } from '#/lib/tree/store'
+import { mergeSdMonth, sdMonthToSaveBack } from '#/lib/somedayMonth/store'
 import type { PendingPractice } from '#/lib/practice'
 import { loadChallenges, saveChallenges } from '#/server/shelf'
 
@@ -170,11 +171,13 @@ export function useOwnChallenges(accountId: string | null) {
           const vegBack = vegToSaveBack(fromServer.veg, mergeVeg(extrasOf(local).veg, device.veg))
           // the Choice tree (T-0190): picks from either device go back up
           const treeBack = treeToSaveBack(fromServer.tree, mergeTree(extrasOf(local).tree, device.tree))
+          // the Someday book of the month (T-0198): a pick or a re-pick from either device, the newest winning
+          const sdBack = sdMonthToSaveBack(fromServer.sdMonth, mergeSdMonth(extrasOf(local).sdMonth, device.sdMonth))
           writeLocal(key, remote)
           setList(remote)
           if (!tick) writePending(key, null)
-          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack || gardenBack || packBack || bindBack || postBack || vegBack || treeBack) {
-            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }), ...(gardenBack && { garden: gardenBack }), ...(packBack && { pack: packBack }), ...(postBack && { post: postBack }), ...(bindBack && { bind: bindBack }), ...(vegBack && { veg: vegBack }), ...(treeBack && { tree: treeBack }) }
+          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack || gardenBack || packBack || bindBack || postBack || vegBack || treeBack || sdBack) {
+            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }), ...(gardenBack && { garden: gardenBack }), ...(packBack && { pack: packBack }), ...(postBack && { post: postBack }), ...(bindBack && { bind: bindBack }), ...(vegBack && { veg: vegBack }), ...(treeBack && { tree: treeBack }), ...(sdBack && { sdMonth: sdBack }) }
             if (tick) {
               if (tick.practice) x.practice = tick.practice
               else delete x.practice
@@ -277,6 +280,10 @@ export function useOwnChallenges(accountId: string | null) {
     const tree = mergeTree(next.tree, before.tree)
     if (tree) x.tree = tree
     else delete x.tree
+    // the Someday book of the month (T-0198): a re-pick wins, then the newest change
+    const sdMonth = mergeSdMonth(next.sdMonth, before.sdMonth)
+    if (sdMonth) x.sdMonth = sdMonth
+    else delete x.sdMonth
     // her games (5 Dec 2026): the newest garden and packed months only grow
     const games = mergeGamesExtras(before, next)
     delete x.garden

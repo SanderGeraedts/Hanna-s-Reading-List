@@ -2,13 +2,13 @@
 id: T-0182
 title: "Pack holiday suitcases, choose Cosy or Tricky boxes with a perfect-pack star, and pick the tape"
 description: "Packing extras: a suitcase after each holiday (holiday things as fillers, luggage tag in the attic), a Cosy/Tricky choice per box (odd shapes, fragile items, fewer fillers; a knot on the label), a gold star for a perfect pack, and a tape choice (brown, pastel washi, twine bow) shown on the box in the attic; plus bigger pieces on the phone (T-0176 item 6)."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0176]
 decisions: [D-0136]
 raised_on: 2026-12-09
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/350"]
 ---
 
 # Decided with Hanna (feature-chat, 9 December 2026)
@@ -70,3 +70,4 @@ Run on 9 December 2026, branch packing-more-2026-12-09:
 - Full run `pnpm exec vitest run --exclude ".claude/**"`: Test Files 521 passed | 2 skipped (523); Tests 6351 passed | 23 skipped (6374).
 - `pnpm exec tsc --noEmit`: clean. `pnpm run build`: built (src/routeTree.gen.ts only changed line endings, restored). `pnpm exec harness check`: tasks, decisions, engineers, generated files all ✓.
 - Looked at on the dev server (port 3100, demo data, `?preview=holiday-over`) at 1280 and 390 px: the attic with tapes, knots, stars and a suitcase; the open box with "Re-tape the box"; the Cosy/Tricky choice; a Tricky suitcase and a Tricky month (lamp, crate wood, teacup).
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

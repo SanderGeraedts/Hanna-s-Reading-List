@@ -41,7 +41,7 @@ export const DIGITAL_FORMATS: readonly BookFormat[] = ['ebook', 'audiobook', 'st
  * in the Wishlist bookcase and in no other, and nothing she owns is ever in Wishlist. So
  * even a page that hands the whole library to the shelf cannot put a wish among her books.
  */
-export function inBookcase(book: Book, bookcase: BookcaseId, sleep: ReadonlySet<string> = NO_SLEEP): boolean {
+export function inBookcase(book: Book, bookcase: BookcaseId, sleep: ReadonlySet<string> = NO_SLEEP, guest?: string): boolean {
   if (bookcase === 'wish') return !!book.wish
   if (book.wish) return false
   // the sleep shelf (Hanna, 3 December 2026) has every sleep read (`sleep`: their ids, from
@@ -51,8 +51,11 @@ export function inBookcase(book: Book, bookcase: BookcaseId, sleep: ReadonlySet<
   if (sleep.has(book.id)) return false
   // a book on Someday (D-0133) is on the Someday bookcase and in no other
   // a let-go book (T-0192) rests in the ☁️ Let go cloud, off the bookcase; it stays on Someday
-  if (bookcase === 'someday') return isSomeday(book) && !book.someday?.letGo
-  if (isSomeday(book)) return false
+  // the Someday book of the month (T-0198) is a guest on the pile while its month runs: on To read
+  // (and All), not on Someday; it stays a Someday book by rule, so the pile cap never counts it
+  const isGuest = guest !== undefined && book.id === guest
+  if (bookcase === 'someday') return isSomeday(book) && !book.someday?.letGo && !isGuest
+  if (isSomeday(book) && !isGuest) return false
   switch (bookcase) {
     case 'all':
       return true
@@ -244,13 +247,14 @@ export function passesFilters(book: Book, filters: ShelfFilters): boolean {
 /**
  * The books the shelf shows, in shelf order. It may be given the whole library:
  * `inBookcase` is what keeps the wishes out of the other four bookcases (D-0074 §2),
- * so the short cut below only holds while there is no wish to keep out.
+ * so the short cut below only holds while there is no wish to keep out. `guest`: the Someday book
+ * of the month (T-0198), shown on the pile.
  */
-export function applyView(books: Book[], view: ShelfView): Book[] {
+export function applyView(books: Book[], view: ShelfView, guest?: string): Book[] {
   // her sleep reads, worked out from her own books (a wish never makes one)
   const sleep = sleepShelfIds(books.filter((b) => !b.wish))
   if (view.bookcase === 'all' && !isFiltered(view.filters) && !books.some((b) => b.wish || isSomeday(b) || sleep.has(b.id))) return books
-  const out = books.filter((b) => inBookcase(b, view.bookcase, sleep) && passesFilters(b, view.filters))
+  const out = books.filter((b) => inBookcase(b, view.bookcase, sleep, guest) && passesFilters(b, view.filters))
   return view.bookcase === 'sleep' ? byLastListened(out) : out
 }
 

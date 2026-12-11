@@ -60,7 +60,9 @@ import { useOwnChallenges } from '#/components/OwnChallenges'
 import { KeptDaysContext } from '#/components/KeptDaysContext'
 import { HolidayContext, RepairedDaysContext } from '#/components/StreakContext'
 import { HolidaySetting } from '#/components/HolidaySetting'
-import { repairedDaySet } from '#/lib/repair'
+import { repairedDaySet, streakDaySet } from '#/lib/repair'
+import { streakCandle } from '#/lib/streakCandle'
+import { readingStreak } from '#/lib/insights'
 import { holidayOn } from '#/lib/holiday'
 import { DogContextProvider, useDogState } from '#/components/dog/DogContext'
 import { DogSheet } from '#/components/dog/DogSheet'
@@ -125,6 +127,7 @@ import { useBookDetails } from '#/lib/useBookDetails'
 import type { Book } from '#/lib/library'
 import { NO_GENRE, reorderShown } from '#/lib/genreFilter'
 import { START_VIEW, applyView, cleanFilters, digitalView, filterOptions, viewSummary } from '#/lib/shelfFilter'
+import { ensureSdMonth, guestId } from '#/lib/somedayMonth'
 import type { ShelfView } from '#/lib/shelfFilter'
 import { PILE_ORDERS, isPileOrder, sortPile } from '#/lib/pileOrder'
 import { usePileOrder } from '#/components/usePileOrder'
@@ -330,6 +333,22 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const badgeExtras = useChallengeExtras(account?.id ?? null)
   // Treat yourself (T-0139): the wishlist books her reading has earned and she hasn't bought yet
   const [, , dartsNotSent, treatExtras, saveExtras, , keepDays, updateExtras, extrasHeard] = useOwnChallenges(account?.id ?? null)
+  // the Someday book of the month (T-0198): drawn the first time the app runs in a month, once her
+  // books and her saved extras are in (so it is the same book on every device); older months fold
+  // into their star
+  const sdToday = localDay()
+  useEffect(() => {
+    if (!loaded || !extrasHeard || books.length === 0) return
+    if (!ensureSdMonth(treatExtras.sdMonth, books, sdToday)) return
+    updateExtras((now) => {
+      const next = ensureSdMonth(now.sdMonth, books, sdToday)
+      return next ? { ...now, sdMonth: next } : now
+    })
+    // updateExtras is a new function every render; the rest says when to look again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, extrasHeard, books, treatExtras.sdMonth, sdToday])
+  /** the month's book while it is still on Someday: a free guest on the To read bookcase */
+  const sdGuest = useMemo(() => guestId(treatExtras.sdMonth, books, sdToday), [treatExtras.sdMonth, books, sdToday])
   // Skip days: days she repaired keep every streak going (never pages, colour or rewards)
   const repairedDays = useMemo(() => repairedDaySet(treatExtras.repaired), [treatExtras.repaired])
   // darts (T-0150, T-0151): the 501 timeline for the room, the darts look and Arrange by darts
@@ -773,10 +792,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const [somedayOrder, setSomedayOrder] = useSomedayOrder()
   const pileSorted = (shelfView.bookcase === 'want' && pileOrder !== null) || (shelfView.bookcase === 'someday' && somedayOrder !== null)
   const shown = useMemo(() => {
-    const view = applyView(allBooks, shelfView)
+    const view = applyView(allBooks, shelfView, sdGuest)
     if (shelfView.bookcase === 'someday' && somedayOrder) return sortSomeday(view, somedayOrder, books)
     return shelfView.bookcase === 'want' && pileOrder ? sortPile(view, pileOrder, books) : view
-  }, [allBooks, shelfView, pileOrder, somedayOrder, books])
+  }, [allBooks, shelfView, pileOrder, somedayOrder, books, sdGuest])
   const summary = useMemo(() => viewSummary(shelfView, filterChoices), [shelfView, filterChoices])
   const sleepCase = shelfView.bookcase === 'sleep'
   // a sorted pile, like the Sleep bookcase, has its own order: a drag there would only jump back
@@ -918,6 +937,13 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const lemonDay = localDay()
   const lemon = useMemo(() => lemonTree(books, lemonDay), [books, lemonDay])
   const tapLemon = useCallback(() => setNotice({ text: lemon.label, ok: true }), [lemon.label])
+  // the streak candle on the window's sill (T-0195): her streak as the app counts it everywhere
+  const candleStreakDays = useMemo(() => streakDaySet(keptDays, repairedDays), [keptDays, repairedDays])
+  const candle = useMemo(
+    () => streakCandle(readingStreak(books, undefined, candleStreakDays, holidayState.holiday)),
+    [books, candleStreakDays, holidayState.holiday, lemonDay], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+  const tapCandle = useCallback(() => setNotice({ text: candle.label, ok: true }), [candle.label])
   // the weather window's weather in her town (D-0111), and whether the fire's glow shows
   const { weather, failed: weatherFailed } = useWeather(room.weatherTown, room.weatherWindow)
   // her town's sky for the garden (Garden part 2, D-0135): only while fresh; else the garden's own weather
@@ -1439,6 +1465,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               }
             }
             lemon={{ stage: lemon.stage, lemons: lemon.lemons, onTap: tapLemon }}
+            candle={{ lit: candle.lit, onTap: tapCandle }}
             sint={sintScene}
             podcasts={podcastScene}
           />
@@ -1503,6 +1530,12 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         {!offShelf && !selected && (
           <button type="button" className="room-thing-button" onClick={() => showView('albums')}>
             Album shelf
+          </button>
+        )}
+        {/* the streak candle from the keyboard (T-0195): seen when it has focus */}
+        {!offShelf && !selected && room.weatherWindow && (
+          <button type="button" className="room-thing-button" onClick={tapCandle}>
+            Streak candle
           </button>
         )}
         {/* the lemon tree from the keyboard (D-0131): seen when it has focus */}

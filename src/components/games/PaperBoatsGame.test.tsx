@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { Book } from '#/lib/library'
 import { PaperBoatsGame } from './PaperBoatsGame'
 
@@ -15,6 +15,18 @@ describe('paper boats (T-0181)', () => {
     expect(screen.getByText('Moby Dick')).toBeTruthy()
     // the finished book is moored in the harbour
     expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy()
+  })
+  it('also writes the tapped title under the stream, for a phone (T-0196)', () => {
+    cleanup()
+    render(<PaperBoatsGame books={[book('Moby Dick', { status: 'reading', progress: 0.4 }), book('Done', { status: 'read', finished: ['2026-12-01'] })]} />)
+    expect(screen.queryByText('⛵ Moby Dick')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Moby Dick' }))
+    expect(screen.getByText('⛵ Moby Dick')).toBeTruthy()
+    // a boat in the harbour too, and a second tap puts it away
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.getByText('⛵ Done')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.queryByText(/^⛵/)).toBeNull()
   })
   it('says so kindly when nothing is sailing', () => {
     render(<PaperBoatsGame books={[]} />)

@@ -170,6 +170,7 @@ const KEEPSAKE_ASK_SEEN = 'hannas-reading-list:keepsake-ask-seen'
 const DUST_OFF = 'hannas-reading-list:dust-off'
 import type { Period } from '#/lib/stats'
 import { useKeptDays } from './KeptDaysContext'
+import { guestId } from '#/lib/somedayMonth'
 import { useHoliday, useRepairedDays } from './StreakContext'
 import { readingDays } from '#/lib/keptDays'
 import { REPAIR_NOTE, addRepaired, repairLine, repairOffer } from '#/lib/repair'
@@ -906,6 +907,7 @@ export function Dashboard({
         own={ownChallenges.filter((c) => isMonthly(c) && c.year === new Date().getFullYear())}
         onShowBook={onShowBook}
         onOpen={open('monthly')}
+        sd={treatExtras.sdMonth}
       />
     ),
     // the one block about her reading left on the dashboard (D-0060); the charts are on the Stats page
@@ -915,7 +917,7 @@ export function Dashboard({
     reading: <CurrentlyReadingCard books={books} onShowBook={onShowBook} />,
     series: <SeriesCard books={books} onShowBook={onShowBook} />,
     calendar: <Calendar books={books} onShowBook={onShowBook} onOpen={onOpenCalendar} onUpdate={onUpdate} />,
-    pile: <PileCard books={books} onShowBook={onShowBook} onOpenSomeday={onOpenSomeday} pets={creatures.c.pets} />,
+    pile: <PileCard books={books} onShowBook={onShowBook} onOpenSomeday={onOpenSomeday} pets={creatures.c.pets} guest={guestId(treatExtras.sdMonth, books)} />,
     village: (
       <VillageCard
         books={books}

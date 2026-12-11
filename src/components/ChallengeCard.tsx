@@ -22,6 +22,8 @@ import { Cover, monthName } from './common'
 import { ShareButton } from './ShareButton'
 import { OpenLink } from './OpenLink'
 import { ThemeNowRow } from './MonthStamps'
+import { SomedayMonthLine } from './SomedayMonthCard'
+import type { SdMonth } from '#/lib/somedayMonth/store'
 
 interface Props {
   books: Book[]
@@ -371,10 +373,13 @@ export function ThisMonthChallenges({
   own,
   onShowBook,
   onOpen,
+  sd,
 }: {
   books: Book[]
   /** her monthly own challenges for this year */
   own: readonly OwnChallenge[]
+  /** the Someday book of the month (T-0198): a line of its own under the challenges */
+  sd?: SdMonth
   onShowBook: (id: string) => void
   /** to the Challenges page, to pick or change */
   onOpen?: () => void
@@ -440,6 +445,7 @@ export function ThisMonthChallenges({
             )}
           </li>
         ))}
+        <SomedayMonthLine books={books} sd={sd} onShowBook={onShowBook} />
       </ul>
     </section>
   )

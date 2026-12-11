@@ -2,13 +2,13 @@
 id: T-0187
 title: "Build village shops from finished books, ten books a shop, one street per reading year along the lane"
 description: "Every finished book (sleep reads half) adds a piece to a village shop; 10 pieces a shop, a different shop each time with a felt shopkeeper; per reading year, back in time, along the village lane with a signpost per year; tap a shop for its shopkeeper and the 10 books that built it."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0173]
 decisions: [D-0002]
 raised_on: 2026-12-10
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/352"]
 ---
 
 # Decided with Hanna (feature-chat, 10 December 2026)
@@ -77,3 +77,4 @@ demo data at phone and computer width and says it's right.
   shop), Sasha the seal (ice cream), Monty the mouse (cheese), Sukie the squirrel (sweets),
   Rosalind the rabbit (hats), Wilfred the badger (music). Checks: see *Test*.
 - Remaining: Hanna's check in the local app
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.

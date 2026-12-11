@@ -2,13 +2,13 @@
 id: T-0191
 title: "Let finished Someday books build cottage pieces too, now the pile is capped at 15"
 description: "Cottages keep 20 pieces, but a finished Someday book now adds a piece like a pile book does (from 10 December 2026, so built cottages and their residents don't shift); sleep reads still don't count. Also: the dashboard pile block trimmed to the count, the meter and the height/pace lines."
-status: Doing
+status: Done
 size: small
 depends_on: [T-0186, T-0187]
 decisions: [D-0138]
 raised_on: 2026-12-10
-done_on: ""
-result: []
+done_on: 2026-12-11
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/352"]
 ---
 
 # Decided with Hanna (feature-chat, 10 December 2026)
@@ -38,3 +38,4 @@ the pile block tests pass; full vitest, build and `harness check` pass.
   a sleep read never). `pnpm exec vitest run --exclude ".claude/**" src/lib/cottage src/lib/village
   src/components/Village` → `Test Files  5 passed (5)`, `Tests  75 passed (75)`. Full run at the
   combined check before the push.
+- 2026-12-11 lead: Hanna confirmed it works on the live site. Done.
