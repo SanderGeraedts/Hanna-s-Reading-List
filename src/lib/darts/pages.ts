@@ -254,6 +254,7 @@ export function pagesLeft(b: Book): number | null {
  * tournament game too (knock-outs, Premier League, Players Championship, World Cup), for the whole
  * season, as they are: never doubled on a darts night and never boosted by the genre of the night.
  * `byDay` must hold the sleep reads (`dartsPagesByDay` with `sleep: true`).
+ * (T-0199, #359.)
  */
 export function withSleepAndPodcast(byDay: DartsPages, podcast: Record<string, number> = {}): DartsPages {
   const out: DartsPages = {}
