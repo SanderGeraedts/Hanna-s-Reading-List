@@ -12,6 +12,7 @@ import type { Clock } from './aroundTheClock'
 import { dartsPack } from './pack'
 import type { PackChallenge } from './pack'
 import type { DartsRecord } from './rewards'
+import { checkoutRate } from './history'
 import { oneEightyBooks } from './arrange'
 import type { DartsShelfInfo } from './arrange'
 
@@ -24,15 +25,20 @@ import type { DartsShelfInfo } from './arrange'
 export const pagesOn = (byDay: DartsPages) => (day: string) => byDay[day]?.pages ?? 0
 export const usualOn = (byDay: DartsPages) => (day: string) => usualReadingDay(byDay, day)
 
-/** Her record for flights and barrels, from the 501 timeline. */
+/** Her record for flights and barrels, from the 501 timeline. An easy match she won doesn't count (T-0207). */
 export function dartsRecord(game: Game | null): DartsRecord {
   const legs = game?.legs ?? []
   const won = legs.filter((l) => l.winner === 'her')
+  const matchesWon = (game?.matches ?? []).filter((m) => m.winner === 'her' && m.level !== 'e')
+  const hardWins = matchesWon.filter((m) => m.level === 'h').length
   return {
     legsWon: won.length,
-    matchesWon: (game?.matches ?? []).filter((m) => m.winner === 'her').length,
+    matchesWon: matchesWon.length,
+    ...(hardWins && { hardWins }),
     had180: legs.some((l) => l.moments.some((m) => m.kind === '180')),
-    nineDarter: won.some((l) => l.moments.some((m) => m.kind === 'nine-darter')),
+    // like the Nine-darter badge, not in an easy match
+    nineDarter: won.some((l) => l.moments.some((m) => m.kind === 'nine-darter') && game?.matches[l.match - 1]?.level !== 'e'),
+    checkout: (({ won, of }) => ({ won, of }))(checkoutRate(game)),
   }
 }
 

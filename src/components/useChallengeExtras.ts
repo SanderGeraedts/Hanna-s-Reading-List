@@ -7,6 +7,8 @@ import { useAllGoals } from './useYearGoal'
 import { useEntries } from './darts/useEntries'
 import { repairedDaySet } from '#/lib/repair'
 import { podcastPagesByDay } from '#/lib/podcasts/listening'
+import { withLevels } from '#/lib/darts/levels'
+import { useMatchLevels } from './darts/useMatchLevels'
 
 /**
  * What the badges need beyond her books (D-0064 §6, D-0067): her own
@@ -26,7 +28,9 @@ export function useChallengeExtras(accountId: string | null): BadgeOptions {
   const goals = useAllGoals(accountId)
   const [dartsEntries] = useEntries()
   const swaps = useMemo(() => bingoSwaps(choices.log), [choices.log])
-  const darts = extras?.darts
+  // her easy / normal / hard matches (T-0207): easy wins don't count for the darts badges
+  const levels = useMatchLevels(accountId).levels
+  const darts = useMemo(() => (extras?.darts ? withLevels(extras.darts, levels) : undefined), [extras?.darts, levels])
   // skip days keep the streak badges going; holiday mode gives the beach badge
   const repaired = useMemo(() => repairedDaySet(extras.repaired), [extras.repaired])
   const holiday = extras.holiday

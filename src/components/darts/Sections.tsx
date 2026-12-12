@@ -5,8 +5,13 @@ import type { Moment } from '#/lib/darts/moments'
 import { checkoutFor } from '#/lib/darts/checkout'
 import { averageText } from '#/lib/darts/stats'
 import type { DartsStats } from '#/lib/darts/stats'
+import { checkoutText } from '#/lib/darts/history'
+import type { BestNight, CheckoutRate, HistoryMatch, MonthAverage, TournamentRecord } from '#/lib/darts/history'
+import { MatchHistory, MonthBars, TournamentRecords, bestNightDay } from './StatsMore'
 import { Cover } from '../common'
 import { Bookworm } from './Bookworm'
+import { MatchLevel } from './MatchLevel'
+import type { MatchLevelNow } from './useDarts'
 
 /** The darts page's cards (T-0150 Design §3.1–§3.5). */
 
@@ -127,6 +132,7 @@ export function ThisMatch({
   books,
   today,
   onShowBook,
+  level,
 }: {
   match: Match
   nick: string
@@ -134,11 +140,14 @@ export function ThisMatch({
   books: Map<string, Book>
   today: string
   onShowBook?: (id: string) => void
+  /** easy, normal or hard (T-0207), for the match being played */
+  level?: MatchLevelNow
 }) {
   const sets = [...match.sets].reverse()
   return (
     <section className="dash-card" aria-labelledby="darts-match-title">
       <h2 id="darts-match-title">This match</h2>
+      {level && level.match === match.number && <MatchLevel now={level} worm={worm} />}
       {sets.map((s) => (
         <SetRows key={s.set} set={s} nick={nick} worm={worm} books={books} today={today} onShowBook={onShowBook} />
       ))}
@@ -264,8 +273,22 @@ function Tile({ value, label, sub }: { value: string; label: string; sub?: strin
   )
 }
 
-export function Stats({ stats }: { stats: DartsStats }) {
+/** T-0200's additions to the Stats card: worked out in DartsPage from the season and the 501. */
+export interface StatsMore {
+  bestNight: BestNight | null
+  months: MonthAverage[]
+  records: TournamentRecord[]
+  checkout: CheckoutRate
+  history: HistoryMatch[]
+  nick: string
+  worm: string
+  hasBook: (id: string) => boolean
+  onShowBook?: (id: string) => void
+}
+
+export function Stats({ stats, more }: { stats: DartsStats; more?: StatsMore }) {
   const m = stats.moments
+  const night = more?.bestNight
   return (
     <section className="dash-card" aria-labelledby="darts-stats-title">
       <h2 id="darts-stats-title">Stats</h2>
@@ -289,7 +312,28 @@ export function Stats({ stats }: { stats: DartsStats }) {
         <Tile value={String(m['big-fish'])} label="Big fish" />
         <Tile value={String(m.bullseye)} label="Bullseye finishes" />
         <Tile value={String(m.whitewash)} label="Whitewashes" />
+        {more && (
+          <>
+            <Tile
+              value={night ? String(night.score) : '–'}
+              label="Best darts night"
+              sub={night ? `${bestNightDay(night.day)}${night.books.length ? ` · ${night.books.map((b) => b.title).join(', ')}` : ''}` : 'game score on a darts night'}
+            />
+            <Tile
+              value={checkoutText(more.checkout)}
+              label="Checkout %"
+              sub={more.checkout.of ? `${more.checkout.won} of ${more.checkout.of} legs on a finish` : 'legs checked out once on a finish'}
+            />
+          </>
+        )}
       </ul>
+      {more && (
+        <>
+          <MonthBars months={more.months} />
+          <TournamentRecords records={more.records} />
+          <MatchHistory matches={more.history} nick={more.nick} worm={more.worm} hasBook={more.hasBook} onShowBook={more.onShowBook} />
+        </>
+      )}
     </section>
   )
 }

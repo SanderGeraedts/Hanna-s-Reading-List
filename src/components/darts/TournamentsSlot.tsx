@@ -154,6 +154,8 @@ export function TournamentsSlot({ books, state, nick, worm, onShowBook }: DartsS
         today={today}
         revenge={revenge}
         bookOf={(r) => bookOfTournament(r, s.byDay, books)?.title ?? null}
+        byDay={s.byDay}
+        books={books}
       />
       {!weekFromCalendar(today, calendarDays) && (
         <section className="dash-card" aria-labelledby="darts-week-title">

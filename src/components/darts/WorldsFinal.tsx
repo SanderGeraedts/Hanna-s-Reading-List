@@ -5,6 +5,7 @@ import type { WorldsFinal } from '#/lib/darts/worldsFinal'
 import { emojiOf, nicknameOf } from '#/lib/darts/rivals'
 import { FLIGHTS } from '#/lib/darts/rewards'
 import { Flights } from './Flights'
+import { HattedFace, useChristmasDarts } from './ChristmasHat'
 
 /**
  * The Worlds final's big night (Hanna, 29 November 2026; built 3 December): a bigger, festive
@@ -40,10 +41,13 @@ function useShowAndGo(onDone: () => void, ms = BIG_WALK_ON_MS) {
 
 /** A player as the walk-on calls them: her nickname, or a rival's darts nickname with their name. */
 function Caller({ p, nick }: { p: number; nick: string }) {
+  const { hats } = useChristmasDarts()
   if (p === HER) return <span className="darts-walkon-name">{nick}</span>
   return (
     <span className="darts-walkon-name">
-      <span aria-hidden>{emojiOf(p)} </span>
+      <span aria-hidden>
+        <HattedFace face={emojiOf(p)} hat={hats} />{' '}
+      </span>
       {nicknameOf(p)}
     </span>
   )

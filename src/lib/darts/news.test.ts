@@ -13,7 +13,7 @@ function ko(over: Partial<NonNullable<TournamentResult['ko']>>): TournamentResul
     champion: false,
     reached: 0,
     over: false,
-    ko: { window, size: 4, names: ['Semi-final', 'Final'], rounds: [], roundDays: [['2026-12-01', '2026-12-02'], ['2026-12-03', '2026-12-04']], path: [], reached: 0, out: false, champion: false, current: null, ...over },
+    ko: { window, size: 4, names: ['Semi-final', 'Final'], rounds: [], roundDays: [['2026-12-01', '2026-12-02'], ['2026-12-03', '2026-12-04']], path: [], reached: 0, out: false, champion: false, current: null, targets: [], ...over },
   }
 }
 

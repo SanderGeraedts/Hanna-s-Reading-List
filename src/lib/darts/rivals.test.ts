@@ -4,7 +4,7 @@ import { addDaysIso } from './ical'
 import { HER, playTournaments } from './tournaments'
 import type { TournamentResult, Window } from './tournaments'
 import { PLAYERS } from './players'
-import { orderOfMerit } from './orderOfMerit'
+import { creatureTournamentPoints, orderOfMerit, tournamentPoints } from './orderOfMerit'
 import {
   animalOf,
   emojiOf,
@@ -12,7 +12,6 @@ import {
   isRival,
   nicknameOf,
   revengeLine,
-  rivalBonus,
   rivalProfile,
   rivalTitles,
   tournamentGames,
@@ -66,16 +65,16 @@ describe('other winners', () => {
     expect(titles[0]).toMatchObject({ player: champ, code: 'm', year: '2026' })
   })
 
-  it('their final counts in the Order of Merit, in its year only', () => {
+  it('the creatures earn Order of Merit points from the brackets, like hers, in its year only (T-0205)', () => {
     const champ = winnerOf(results[0])!
-    const bonus = rivalBonus(results, '2026')
-    expect(bonus.get(champ)).toBe(57)
-    expect(rivalBonus(results, '2027').size).toBe(0)
-    expect(rivalBonus(results, '2026', '2026-07-15').size).toBe(0)
-    const base = orderOfMerit(0, '2026-08-01')
-    const withBonus = orderOfMerit(0, '2026-08-01', bonus)
-    const pts = (m: typeof base, p: number) => m.rows.find((x) => x.player === p)!.points
-    expect(pts(withBonus, champ) - pts(base, champ)).toBe(57)
+    const pts = creatureTournamentPoints(results, '2026', '2026-12-31')
+    // the champion: the final reached and the win, exactly what she would get
+    expect(pts.get(champ)).toBe(tournamentPoints(4, true))
+    // everyone in the field got at least the last 32's points
+    const field = new Set(results[0].ko!.rounds[0].flatMap((g) => [g.a, g.b]).filter((p) => p !== HER && p < PLAYERS.length))
+    for (const p of field) expect(pts.get(p)).toBeGreaterThanOrEqual(tournamentPoints(0, false))
+    expect(creatureTournamentPoints(results, '2027', '2027-12-31').size).toBe(0)
+    expect(orderOfMerit(0, pts).rows[0].player).toBe(champ)
   })
 
   it('her head-to-head counts only decided games, per rival', () => {
@@ -88,7 +87,7 @@ describe('other winners', () => {
 
   it('the profile: nickname, creature, place, titles and her record', () => {
     const champ = winnerOf(results[0])!
-    const p = rivalProfile(champ, orderOfMerit(0, '2026-08-01', rivalBonus(results, '2026')), rivalTitles(results), new Map([[champ, { won: 2, lost: 3 }]]))
+    const p = rivalProfile(champ, orderOfMerit(0, creatureTournamentPoints(results, '2026', '2026-12-31')), rivalTitles(results), new Map([[champ, { won: 2, lost: 3 }]]))
     expect(p.nickname).toBe(nicknameOf(champ))
     expect(p.place).toBeGreaterThan(0)
     expect(p.titles).toEqual(['World Matchplay 2026'])

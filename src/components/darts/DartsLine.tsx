@@ -36,6 +36,14 @@ export function DartsLine({ state, onOpen, books }: { state: DartsState; onOpen?
   const playing = leg && leg.start <= state.today ? leg : state.game?.legs.filter((l) => l.start <= state.today).at(-1)
   let text: string
   let name: string
+  // a new match not answered yet (T-0207): ask on its first day; the line opens the darts room to choose
+  if (state.matchLevel?.open && !state.matchLevel.level) {
+    return (
+      <button type="button" className="darts-line small-text" onClick={onOpen} aria-label="Darts: new match! Easy, normal or hard? Open Darts to choose">
+        <span aria-hidden>🎯 New match! Easy, normal or hard?</span>
+      </button>
+    )
+  }
   if (!state.game || !playing) {
     text = `🎯 Darts: walk on! · ${extra.at(-1)}`
     name = `Darts: walk on! ${extra.at(-1)}. Open Darts`

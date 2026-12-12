@@ -140,7 +140,7 @@ describe('part 2 from the 501 timeline', () => {
       legs: [leg(1, 'her', 'x', [{ day: '2026-12-01', kind: 'bullseye' }]), leg(2, 'worm', 'y'), leg(3, 'her', 'z', [{ day: '2026-12-02', kind: '180' }, { day: '2026-12-03', kind: 'big-fish' }])],
       matches: [{ number: 1, winner: 'her', end: '2026-12-03', start: '2026-12-01', her: 3, worm: 1, bookOfMatch: { bookId: 'm', pages: 300 } }],
     } as never
-    expect(dartsRecord(game)).toEqual({ legsWon: 2, matchesWon: 1, had180: true, nineDarter: false })
+    expect(dartsRecord(game)).toEqual({ legsWon: 2, matchesWon: 1, had180: true, nineDarter: false, checkout: { won: 0, of: 0 } })
     expect(dartsCheckouts(game)).toEqual([{ day: '2026-12-01', pages: 140 }, { day: '2026-12-03', pages: 220 }])
     const byDay = { '2026-12-02': { pages: 90, books: { p: 60, q: 30 } }, '2026-11-01': { pages: 5, books: { old: 5 } } }
     const info = shelfInfo(game, byDay, [book('p'), book('q')], '2026-12-01')

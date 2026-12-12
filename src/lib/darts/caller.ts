@@ -118,3 +118,73 @@ export function banterLine(game: Game, byDay: DartsPages, nick: string, today: s
   }
   return group[hash(`banter:${today}`) % group.length].replace('<Nick>', nick)
 }
+
+/**
+ * The caller about her books (Hanna, 12 December 2026, T-0202): cheerful, a bit over the top, naming
+ * the book she read most today, or one of her current books. `<Title>`, `<Pages>`, `<Nick>`,
+ * `<Count>` and `<Other>` are filled in; a line is only picked when what it needs is there.
+ */
+export const BOOK_CALLS = {
+  today: [
+    'What a throw! <Pages> pages of <Title>!',
+    '<Nick> is on fire with <Title>! <Pages> pages and counting!',
+    'Treble twenty, treble twenty, treble <Title>!',
+    '<Pages> pages of <Title>! The crowd is on its feet!',
+    'Listen to that crowd! <Title> is flying off the oche!',
+    "Is there anything <Nick> can't read? <Pages> pages of <Title>!",
+    "That's the <Title> show, ladies and gentlemen!",
+  ],
+  many: ["<Count> books on the go, she's throwing from everywhere!", '<Title> on the board, <Other> warming up! What a line-up!'],
+  current: [
+    'Still in there with <Title>! Every page a dart!',
+    'The walk-on music for <Title> is playing! Game on!',
+    "Keep your eye on <Title>, it's a checkout waiting to happen!",
+  ],
+} as const
+
+const COUNT_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
+
+export interface CallerBook {
+  id: string
+  title: string
+  status: string
+  wish?: unknown
+}
+
+/**
+ * A caller line about her books, the same all day: from today's pages (`byDay`: the books' darts
+ * pages as read) and the books she is reading (`skip`: sleep reads). Null when she reads nothing now.
+ */
+export function bookCallerLine(byDay: DartsPages, books: readonly CallerBook[], nick: string, today: string, skip: ReadonlySet<string> = new Set()): string | null {
+  const byId = new Map(books.map((b) => [b.id, b]))
+  const todays = Object.entries(byDay[today]?.books ?? {})
+    .filter(([id, p]) => p > 0 && byId.has(id) && !skip.has(id))
+    .sort((a, b) => b[1] - a[1])
+  const current = books.filter((b) => b.status === 'reading' && !b.wish && !skip.has(b.id))
+  const seed = hash(`caller-books:${today}`)
+  const top = todays[0] ? { title: byId.get(todays[0][0])!.title, pages: Math.round(todays[0][1]) } : null
+  const title = top?.title ?? current[seed % Math.max(1, current.length)]?.title
+  if (!title) return null
+  const other = current.find((b) => b.title !== title)?.title
+  const pool: string[] = [...BOOK_CALLS.current]
+  if (top && top.pages >= 5) pool.push(...BOOK_CALLS.today)
+  if (current.length >= 2 && other) pool.push(...BOOK_CALLS.many)
+  const count = COUNT_WORDS[current.length] ?? String(current.length)
+  return pool[seed % pool.length]
+    .replace('<Title>', title)
+    .replace('<Pages>', String(top?.pages ?? 0))
+    .replace('<Nick>', nick)
+    .replace('<Count>', count)
+    .replace('<Other>', other ?? '')
+}
+
+/**
+ * The scoreboard's caller (T-0202): what happened today (or "you require a finished book") comes
+ * first; else a line about her books; else the latest thing of the last 3 days.
+ */
+export function callerOfTheDay(game: Game, byDay: DartsPages, books: readonly CallerBook[], nick: string, worm: string, today: string, skip?: ReadonlySet<string>): string | null {
+  const line = callerLine(game, nick, worm, today)
+  const onFinish = game.current.start <= today && game.current.herLeft <= 0 && !game.current.winner
+  if (onFinish || game.events.some((e) => e.day === today)) return line
+  return bookCallerLine(byDay, books, nick, today, skip) ?? line
+}

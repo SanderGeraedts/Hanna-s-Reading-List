@@ -3,6 +3,7 @@ import type { DartsPages } from './pages'
 import { addDaysIso } from './ical'
 import {
   HER,
+  hardFactor,
   countdownText,
   decodeWindows,
   encodeWindows,
@@ -194,5 +195,34 @@ describe('"How many players?": a knock-out of 8 to 1024 players', () => {
     const sixteen = playTournaments([w], dartsDays, lots, pace, '2027-08-01', { 'm:2027-07-10': 16 })
     expect(sixteen[0].ko?.size).toBe(16)
     expect(playTournaments([w], dartsDays, lots, pace, '2027-08-01')[0].ko?.size).toBe(32)
+  })
+})
+
+describe('harder opponents from the next tournament (Hanna, 12 December 2026, T-0206)', () => {
+  const day = (start: string, n: number) => Array.from({ length: n }, (_, i) => addDaysIso(start, i))
+  // 40 pages every day for the 28 days before: a usual calendar day of 40
+  const pace: DartsPages = Object.fromEntries(day('2026-11-01', 80).map((d) => [d, { pages: 40, books: {} }]))
+  const run = (start: string, hard: boolean) =>
+    playTournaments([{ code: 'u', start, end: addDaysIso(start, 9) }], new Set(day(start, 10)), pace, pace, '2027-02-01', {}, undefined, null, hard ? pace : undefined)[0]
+
+  it('a tournament that started before 13 December 2026 plays exactly as before', () => {
+    expect(run('2026-12-01', true)).toEqual(run('2026-12-01', false))
+  })
+
+  it('a newer one aims at her usual darts score: about 0.85 of it in round 1, rising to 1.15 in the final', () => {
+    const ko = run('2026-12-20', true).ko!
+    const R = ko.names.length
+    // her usual darts day is 2 × 40 = 80; each target keeps the ±10 % spread and the drawn opponent's toughness (0.9–1.1)
+    ko.targets.forEach((t, r) => {
+      if (t === undefined) return
+      const ratio = t / ko.roundDays[r].length / 80 / hardFactor(r, R)
+      expect(ratio).toBeGreaterThan(0.9 * 0.9 - 0.02)
+      expect(ratio).toBeLessThan(1.1 * 1.1 + 0.02)
+    })
+    expect(hardFactor(0, R)).toBeCloseTo(0.85)
+    expect(hardFactor(R - 1, R)).toBeCloseTo(1.15)
+    // and clearly harder than the old rule (her usual normal day × 1.05 per round)
+    const old = run('2026-12-20', false).ko!
+    expect(ko.targets[0]).toBeGreaterThan(old.targets[0] * 1.3)
   })
 })

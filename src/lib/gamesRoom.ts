@@ -3,6 +3,8 @@ import type { Bind } from './bookbinding'
 import { MAX_POSTCARDS_ROOM, cleanPost, mergePost } from './bookPost/store'
 import type { Post } from './bookPost/store'
 import { byteSize } from './extras'
+import { cleanLevels, mergeLevels } from './darts/levels'
+import type { MatchLevels } from './darts/levels'
 
 /**
  * Bookbinding and Book post in the `games` field on the server at Sander's home (T-0171, D-0136
@@ -19,9 +21,14 @@ import { byteSize } from './extras'
 export interface Room {
   bind?: Bind
   post?: Post
+  /**
+   * Her easy / normal / hard per 501 match (T-0207, `darts/levels.ts`): only ever in the room, never
+   * in the extras entry (it is full). At most LEVELS_MAX characters, about 1.2 kB.
+   */
+  lv?: MatchLevels
 }
 
-/** Both games at their very most are about 1.6 kB; a save larger than this is refused. */
+/** Both games at their very most are about 1.6 kB, the match levels 1.2 kB; a save larger than this is refused. */
 export const ROOM_BUDGET = 4 * 1024
 
 export const roomBytes = (r: Room) => byteSize(r)
@@ -34,6 +41,8 @@ export function cleanRoom(raw: unknown): Room {
   if (bind) out.bind = bind
   const post = cleanPost(r.post, MAX_POSTCARDS_ROOM)
   if (post) out.post = post
+  const lv = cleanLevels(r.lv)
+  if (lv) out.lv = lv
   return out
 }
 
@@ -41,11 +50,13 @@ export function cleanRoom(raw: unknown): Room {
 export function mergeRoom(...rooms: readonly (Room | undefined)[]): Room {
   let bind: Bind | undefined
   let post: Post | undefined
+  let lv: MatchLevels | undefined
   for (const r of rooms) {
     bind = mergeBind(bind, r?.bind, MAX_EDITIONS_ROOM)
     post = mergePost(post, r?.post, MAX_POSTCARDS_ROOM)
+    lv = mergeLevels(lv, r?.lv)
   }
-  return { ...(bind && { bind }), ...(post && { post }) }
+  return { ...(bind && { bind }), ...(post && { post }), ...(lv && { lv }) }
 }
 
 export const sameRoom = (a: Room, b: Room) => JSON.stringify(cleanRoom(a)) === JSON.stringify(cleanRoom(b))

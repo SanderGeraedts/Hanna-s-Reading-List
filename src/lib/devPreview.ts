@@ -79,6 +79,10 @@ export const CELEBRATION_PREVIEWS: Record<
   // the dashboard's morning and evening view (2 Dec 2026): today, at 08:00 or 20:00
   morning: { todayAt: [8, 0] },
   evening: { todayAt: [20, 0] },
+  // Christmas in darts (T-0203): today, with the Christmas hats and the Christmas break sign
+  'christmas-darts': { todayAt: [19, 0] },
+  // New Year's Eve's countdown (T-0204): 31 December 2027 in the evening
+  nye: { at: [2027, 12, 31, 21, 48] },
 }
 
 /**

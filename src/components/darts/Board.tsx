@@ -30,16 +30,6 @@ export const BOARD_COLOURS = {
   number: '#ffffff',
 }
 
-/** The pastel board the darts look's medals keep (D-0119): only the dartboard itself turned classic. */
-export const PASTEL_BOARD = {
-  face: ['#d9c9f0', '#fbf6ec'] as const,
-  double: '#b5e3d0',
-  treble: '#f6c6d6',
-  outerBull: '#b5e3d0',
-  bull: '#f6c6d6',
-  wire: '#8f7bb0',
-}
-
 const R = BOARD_R
 const rad = (deg: number) => (deg * Math.PI) / 180
 /** Angle (degrees, clockwise from the top) of the centre of the segment at clockwise position i. */

@@ -167,6 +167,18 @@ export const ROUND_SHORT = ['32', '16', 'QF', 'SF', 'Final'] as const
 export const ROUND_STEP = 0.05
 
 /**
+ * From this day (Hanna, 12 December 2026, T-0206: the first rounds felt too easy) a tournament
+ * that starts on it or later has opponents aiming at her usual *darts* score (twice her usual
+ * calendar day of normal pages plus sleep reads and podcasts, `hardPace`), rising from 0.85 of it
+ * in the first round to 1.15 in the final. Tournaments that started before it never change.
+ */
+export const HARDER_FROM = '2026-12-13'
+export const HARD_FIRST = 0.85
+export const HARD_LAST = 1.15
+/** the factor of round `r` of `R` rounds under the harder rule */
+export const hardFactor = (r: number, R: number) => (R > 1 ? HARD_FIRST + ((HARD_LAST - HARD_FIRST) * r) / (R - 1) : HARD_LAST)
+
+/**
  * The round names for a field of `size` players (Hanna's "How many players?", 8–1024): "Last 1024"
  * … "Last 16", then Quarter-final, Semi-final, Final. 32 gives `ROUNDS`.
  */
@@ -216,6 +228,11 @@ export interface Knockout {
   champion: boolean
   /** the round being played today, or null when none is */
   current: number | null
+  /**
+   * Her opponent's final score in each round she is drawn in (T-0201): what they will have when the
+   * round ends, by the same sum as their score so far (`opponentAfter`). A hole where she isn't in it.
+   */
+  targets: number[]
   /** the seeded players, best first (seeded windows only, `seeding.ts`) */
   seeds?: number[]
   /** an open draw every round (the UK Open) */
@@ -236,11 +253,19 @@ export interface KnockoutOptions {
   open?: boolean
   /** a pairs event (the World Cup): her partner's walk counts for the team */
   pair?: Partner
+  /** the harder opponents (T-0206): her pace with sleep reads and podcasts, for a window from HARDER_FROM */
+  hardPace?: DartsPages
 }
 
 /** her pages on the given days, up to today */
 const pagesOn = (byDay: DartsPages, days: readonly string[], today: string) =>
   Math.round(days.filter((d) => d <= today).reduce((n, d) => n + (byDay[d]?.pages ?? 0), 0))
+
+/**
+ * Her opponent's knock-out score after `played` days of a round: their pace a day (with a partner's
+ * walk in the World Cup) times the days played. With all the round's days it is the round's target.
+ */
+export const opponentAfter = (perDay: number, played: number) => Math.round(perDay * played)
 
 /** a creature's score in a match without her: around 30–170 pages, by its strength */
 const otherScore = (rnd: () => number, p: number) => Math.round((50 + rnd() * 70) * strengthOf(p))
@@ -296,6 +321,7 @@ export function knockout(
     return days.slice(from, to)
   })
   const rounds: Game[][] = []
+  const targets: number[] = []
   const pairPoints: number[] = []
   let alive = field
   const path: Knockout['path'] = []
@@ -315,18 +341,22 @@ export function knockout(
       const b = alive[i + 1]
       if (a === HER || b === HER) {
         const opp = a === HER ? b : a
-        const pace =
-          usualCalendarDay(paceByDay, rd[0] ?? w.start) * (1 + ROUND_STEP) ** r * (0.9 + rnd() * 0.2) * (drawn ? toughness(strengthOf(opp)) : 1)
+        const base = opts.hardPace
+          ? 2 * usualCalendarDay(opts.hardPace, rd[0] ?? w.start) * hardFactor(r, R)
+          : usualCalendarDay(paceByDay, rd[0] ?? w.start) * (1 + ROUND_STEP) ** r
+        const pace = base * (0.9 + rnd() * 0.2) * (drawn ? toughness(strengthOf(opp)) : 1)
         const played = rd.filter((d) => d <= today).length
+        // the opposing pair's partner (the World Cup) brings a usual day's walk each day
+        const perDay = opts.pair ? pace + USUAL_PARTNER_POINTS : pace
         let her = pagesOn(byDay, rd, today)
-        let theirs = Math.round(pace * played)
+        const theirs = opponentAfter(perDay, played)
+        // the score they end the round with (T-0201): the same sum, over all the round's days
+        targets[r] = opponentAfter(perDay, rd.length)
         if (opts.pair) {
-          // pairs (the World Cup): her dog's walk on the round's days, the team boosted by their friendship;
-          // the opposing pair's partner brings a usual day's walk each day
+          // pairs (the World Cup): her dog's walk on the round's days, the team boosted by their friendship
           const pts = walkPoints(rd.filter((d) => d <= today).reduce((t, d) => t + opts.pair!.tenthsOn(d), 0))
           pairPoints[r] = pts
           her = teamScore(her, pts, opts.pair.boost)
-          theirs = Math.round((pace + USUAL_PARTNER_POINTS) * played)
         }
         const g: Game = a === HER ? { a, b, sa: her, sb: theirs } : { a, b, sa: theirs, sb: her }
         if (decided) g.winner = her >= theirs ? HER : opp
@@ -348,7 +378,7 @@ export function knockout(
   }
   const final = rounds[R - 1]?.[0]
   const champion = !!final && final.winner === HER
-  const ko: Knockout = { window: w, size, names, rounds, roundDays, path, reached, out, champion, current }
+  const ko: Knockout = { window: w, size, names, rounds, roundDays, path, reached, out, champion, current, targets }
   if (seeds) ko.seeds = seeds
   if (opts.open) ko.open = true
   if (opts.pair) ko.pair = { name: opts.pair.name, boost: opts.pair.boost, points: pairPoints }
@@ -394,7 +424,7 @@ function pairs(k: number): Array<[number, number]> {
  * creature player, her darts pages of the 7 days up to that night against their score; 2 points a
  * win; a table of 8; the last night is the final night with the top 4.
  */
-export function premierLeague(w: Window, nights: readonly string[], byDay: DartsPages, paceByDay: DartsPages, today: string): PremierLeague {
+export function premierLeague(w: Window, nights: readonly string[], byDay: DartsPages, paceByDay: DartsPages, today: string, hardPace?: DartsPages): PremierLeague {
   const seed = `${w.code}:${w.start}`
   const rnd = seeded(seed)
   const field = [HER, ...drawPlayers(seed, 7)]
@@ -405,7 +435,11 @@ export function premierLeague(w: Window, nights: readonly string[], byDay: Darts
   let next: PremierLeague['next'] = null
   const week = (night: string) => Array.from({ length: 7 }, (_, i) => addDaysIso(night, -i))
   const herScore = (night: string) => pagesOn(byDay, week(night), today)
-  const theirScore = (night: string) => Math.round(usualCalendarDay(paceByDay, night) * 7 * (0.85 + rnd() * 0.3))
+  // the harder opponents (T-0206): her usual week of darts pages (6 days and the doubled night = 8 usual days), 1.15 on the final night
+  const theirScore = (night: string) =>
+    hardPace
+      ? Math.round(usualCalendarDay(hardPace, night) * 8 * (night === finalNight ? HARD_LAST : 1) * (0.85 + rnd() * 0.3))
+      : Math.round(usualCalendarDay(paceByDay, night) * 7 * (0.85 + rnd() * 0.3))
   league.forEach((night, i) => {
     const decided = night < today
     for (const [x, y] of pairs(i % 7)) {
@@ -510,6 +544,8 @@ export function playTournaments(
   rank?: RankAt,
   /** her dog, her partner in the World Cup (`worldCup.ts`); null: the World Cup is a normal knock-out */
   partner: Partner | null = null,
+  /** her pace with sleep reads and podcasts: the harder opponents of windows from HARDER_FROM (T-0206) */
+  hardPace?: DartsPages,
 ): TournamentResult[] {
   const out: TournamentResult[] = []
   for (const w of [...windows].sort((a, b) => a.start.localeCompare(b.start))) {
@@ -518,7 +554,7 @@ export function playTournaments(
     const days = windowDays(w, dartsDays)
     if (!days.length) continue
     if (t.format === 'pl') {
-      const pl = premierLeague(w, days, byDay, paceByDay, today)
+      const pl = premierLeague(w, days, byDay, paceByDay, today, hardPace && w.start >= HARDER_FROM ? hardPace : undefined)
       out.push({ window: w, tournament: t, pl, champion: pl.champion, reached: pl.reached, over: pl.over })
     } else {
       const entry = entries[`${w.code}:${w.start}`]
@@ -526,6 +562,7 @@ export function playTournaments(
       const opts: KnockoutOptions =
         w.start < SEEDING_FROM ? {} : w.code === OPEN_DRAW ? { open: true } : rank ? { ranking: rank(w, out) } : {}
       if (w.code === WORLD_CUP && partner) opts.pair = partner
+      if (hardPace && w.start >= HARDER_FROM) opts.hardPace = hardPace
       const ko = knockout(w, days, byDay, paceByDay, today, typeof entry === 'number' ? entry : 32, opts)
       out.push({ window: w, tournament: t, ko, champion: ko.champion, reached: ko.reached, over: days.at(-1)! < today })
     }

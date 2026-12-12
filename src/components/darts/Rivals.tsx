@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef } from 'react'
 import type { RivalProfile } from '#/lib/darts/rivals'
 import { isRival, nicknameOf } from '#/lib/darts/rivals'
 import { playerName } from '#/lib/darts/tournaments'
+import { HattedFace, useChristmasDarts } from './ChristmasHat'
 
 /**
  * Recurring rivals on the Darts tab (Hanna, 29 November): tap a rival's name in a bracket or a
@@ -25,6 +26,7 @@ export function RivalName({ p, nick }: { p: number; nick: string }) {
 /** The rival's profile card: nickname, creature, Order of Merit place, titles and her record against them. */
 export function RivalCard({ profile, onClose }: { profile: RivalProfile; onClose: () => void }) {
   const close = useRef<HTMLButtonElement>(null)
+  const { hats } = useChristmasDarts()
   useEffect(() => {
     close.current?.focus()
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -44,7 +46,7 @@ export function RivalCard({ profile, onClose }: { profile: RivalProfile; onClose
         </div>
         <div className="darts-rival-who">
           <span className="darts-rival-face" aria-hidden>
-            {profile.emoji}
+            <HattedFace face={profile.emoji} hat={hats} />
           </span>
           <div>
             <p>{profile.name}</p>

@@ -1,14 +1,19 @@
+import { HatShapes, useChristmasDarts } from './ChristmasHat'
+
 /**
  * The Bookworm (T-0150 Design §2 step 3): a plump pastel-green worm with a real shape (segments, a
  * soft shine), round glasses, rosy cheeks and a tiny lilac darts shirt with a dart on the chest.
  * `head` draws only its head (the banter line, the walk-on). One small wave unless reduced motion.
+ * From 20 to 26 December it wears a Christmas hat (T-0203).
  */
 export function Bookworm({ size = 160, head = false, label }: { size?: number; head?: boolean; label?: string }) {
   const named = label ? { role: 'img' as const, 'aria-label': label } : { 'aria-hidden': true as const }
+  const { hats } = useChristmasDarts()
   if (head)
     return (
       <svg className="bookworm head" width={size} height={size} viewBox="40 0 80 80" {...named}>
         <WormHead />
+        {hats && <HatShapes x={80} y={32} w={40} />}
       </svg>
     )
   return (
@@ -38,6 +43,7 @@ export function Bookworm({ size = 160, head = false, label }: { size?: number; h
         <ellipse cx="108" cy="106" rx="6" ry="11" fill="url(#bw-body)" transform="rotate(30 108 106)" />
       </g>
       <WormHead />
+      {hats && <HatShapes x={80} y={32} w={40} />}
     </svg>
   )
 }

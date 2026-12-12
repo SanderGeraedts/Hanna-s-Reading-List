@@ -604,7 +604,7 @@ export function Dashboard({
       }
     : undefined
   // the one darts line in Reading today (T-0150), from the same extras
-  const darts = useDartsFrom({ signedIn: !!accountId, notSent: extrasNotSent, extras: treatExtras, saveExtras: saveTreatExtras }, books)
+  const darts = useDartsFrom({ accountId, signedIn: !!accountId, notSent: extrasNotSent, extras: treatExtras, saveExtras: saveTreatExtras }, books)
   // Today's games hides on days without matches in her running bracket (Hanna, 6 Dec 2026)
   const gamesToday = useTodaysGames(darts).games.length
   // her darts calendar (T-0152): darts days, and Monday's ticks in a week it leaves empty

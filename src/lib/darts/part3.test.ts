@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from '../library'
-import { FIELD, betterBest, creaturePoints, herPoints, orderOfMerit, shortTable, tournamentPoints } from './orderOfMerit'
+import { FIELD, betterBest, herPoints, orderOfMerit, shortTable, tournamentPoints } from './orderOfMerit'
 import { bracketSize, rankingBooks, rankingState, seedOrder } from './ranking'
 import { betweenLegs, nightBadges, nightRoomOn, showWeekCard, weekOf } from './nights'
 import { mergeCalendar } from './calendarSync'
@@ -23,26 +23,20 @@ describe('Order of Merit (D-0118 §7)', () => {
     expect(tournamentPoints(0, false)).toBe(2)
     expect(tournamentPoints(2, false)).toBe(8)
     expect(tournamentPoints(4, true)).toBe(32 + 25)
-    const game = {
-      legs: [
-        { winner: 'her', end: '2026-03-01' },
-        { winner: 'her', end: '2026-03-05' },
-        { winner: 'worm', end: '2026-03-08' },
-        { winner: 'her', end: '2025-12-30' },
-      ],
-      matches: [{ winner: 'her', end: '2026-03-05' }],
-    } as unknown as Parameters<typeof herPoints>[0]
-    const t = [{ window: { code: 'u', start: '2026-03-02', end: '2026-03-04' }, reached: 1, champion: false }] as TournamentResult[]
-    expect(herPoints(game, t, '2026', '2026-06-01')).toBe(2 + 5 + 4)
+    // tournaments only (T-0205): her 501 legs and matches no longer count
+    const t = [
+      { window: { code: 'u', start: '2026-03-02', end: '2026-03-04' }, reached: 1, champion: false },
+      { window: { code: 'm', start: '2025-07-02', end: '2025-07-04' }, reached: 4, champion: true },
+    ] as TournamentResult[]
+    expect(herPoints(t, '2026', '2026-06-01')).toBe(4)
   })
 
   it('resets every year: on 1 January everyone starts at 0 and she starts at the bottom', () => {
-    expect(creaturePoints(0, '2027-01-01')).toBeLessThan(creaturePoints(0, '2026-12-31'))
-    const jan = orderOfMerit(0, '2027-01-01')
+    const jan = orderOfMerit(0)
     expect(jan.rows).toHaveLength(FIELD)
     expect(jan.place).toBe(64)
     // a few points early in the year lift her up the table
-    expect(orderOfMerit(20, '2027-01-10').place).toBeLessThan(10)
+    expect(orderOfMerit(20, new Map([[0, 30], [1, 8]])).place).toBe(2)
     // her best ever only gets better, and never from 0 points
     expect(betterBest(undefined, 64, 0)).toBeUndefined()
     expect(betterBest(undefined, 23, 86)).toBe(23)
@@ -51,7 +45,7 @@ describe('Order of Merit (D-0118 §7)', () => {
   })
 
   it('the short table: top 3, …, two above her, her, two below', () => {
-    const om = orderOfMerit(creaturePoints(30, '2026-06-01'), '2026-06-01')
+    const om = orderOfMerit(10, new Map(Array.from({ length: 63 }, (_, i) => [i, 63 - i])))
     const short = shortTable(om.rows)
     const at = short.findIndex((r) => r?.player === -1)
     expect(short.slice(0, 3).map((r) => r!.place)).toEqual([1, 2, 3])

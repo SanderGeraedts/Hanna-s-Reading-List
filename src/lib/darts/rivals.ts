@@ -1,7 +1,6 @@
 import { PLAYER_COUNT, creatureName } from './players'
 import type { Game, TournamentResult, Window } from './tournaments'
 import { HER, tournamentOf } from './tournaments'
-import { tournamentPoints } from './orderOfMerit'
 
 /**
  * Recurring rivals (Hanna, 29 November): the 63 creature players come back every tournament, each
@@ -91,37 +90,12 @@ export function winnerOf(r: TournamentResult): number | undefined {
   return r.pl?.final?.[2]?.winner
 }
 
-/** The runner-up of a decided final, else undefined. */
-function runnerUpOf(r: TournamentResult): number | undefined {
-  const f = r.ko ? r.ko.rounds[r.ko.rounds.length - 1]?.[0] : r.pl?.final?.[2]
-  if (!f || f.winner === undefined) return undefined
-  return f.winner === f.a ? f.b : f.a
-}
-
 /** The titles the rivals won: every decided final she didn't win, oldest first. */
 export function rivalTitles(results: readonly TournamentResult[]): Title[] {
   const out: Title[] = []
   for (const r of results) {
     const w = winnerOf(r)
     if (w !== undefined && isRival(w)) out.push({ player: w, code: r.window.code, year: r.window.end.slice(0, 4), window: r.window })
-  }
-  return out
-}
-
-/**
- * The rivals' tournament points in `year` (the Order of Merit's year, by a window's start):
- * the champion of a decided final gets what she would (final reached + the win), the runner-up the
- * final's points. With `day`, only finals over before it.
- */
-export function rivalBonus(results: readonly TournamentResult[], year: string, day?: string): Map<number, number> {
-  const out = new Map<number, number>()
-  const add = (p: number | undefined, pts: number) => {
-    if (p !== undefined && isRival(p)) out.set(p, (out.get(p) ?? 0) + pts)
-  }
-  for (const r of results) {
-    if (!r.window.start.startsWith(year) || (day && r.window.end >= day)) continue
-    add(winnerOf(r), tournamentPoints(4, true))
-    add(runnerUpOf(r), tournamentPoints(4, false))
   }
   return out
 }

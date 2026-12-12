@@ -46,4 +46,5 @@ Nothing new to see: the same scores, now larger on days with sleep reads or podc
 
 - 2026-12-12 lead: talked through with Hanna (feature-chat), built and tested locally; Hanna said to push once finished.
 - 2026-12-12 lead: merged as #359 (CI green; full vitest 6694 passed, build + harness check green). Its squash kept the skip tag, so this deploy PR carries a comment-only src change.
-- Remaining: Hanna checks her tournament scores on the live site.
+- 2026-12-12 lead: Hanna found her 3-dart average (75) too low; the 3-dart and year averages now count sleep reads and podcasts too, as they are (her choice).
+- Remaining: Hanna checks her tournament scores and averages on the live site.

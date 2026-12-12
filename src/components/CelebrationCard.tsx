@@ -1,5 +1,6 @@
 import { AlbumLink } from './albums/openAlbum'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { nyeCountdown } from '#/lib/newYear'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { christmasDays } from '#/lib/christmas'
@@ -101,7 +102,7 @@ export function CelebrationCard({
         )}
       </h2>
       {on.map((o) => (
-        <Day key={o.id} o={o} books={books} days={days} today={today} hour={hour} settings={settings} showBook={showBook} />
+        <Day key={o.id} o={o} books={books} days={days} today={today} hour={hour} settings={settings} showBook={showBook} pinned={now} />
       ))}
       {bdayBook && (
         <p className="small-text celebration-bday-book">
@@ -117,6 +118,24 @@ export function CelebrationCard({
   )
 }
 
+/** New Year's Eve's countdown (T-0204): "4 h 12 min to 2027", all day on 31 December, a cosy box of its own. */
+function NyeCountdown({ pinned }: { pinned?: Date }) {
+  const [now, setNow] = useState(() => pinned ?? new Date())
+  useEffect(() => {
+    if (pinned) return setNow(pinned)
+    const tick = setInterval(() => setNow(new Date()), 15_000)
+    return () => clearInterval(tick)
+  }, [pinned])
+  const text = nyeCountdown(now)
+  if (!text) return null
+  return (
+    <p className="celebration-countdown" role="timer" aria-live="off">
+      <span aria-hidden>🕛 </span>
+      {text}
+    </p>
+  )
+}
+
 function Day({
   o,
   books,
@@ -125,6 +144,7 @@ function Day({
   hour,
   settings,
   showBook,
+  pinned,
 }: {
   o: Occurrence
   books: Book[]
@@ -133,6 +153,8 @@ function Day({
   hour: number
   settings: CelebrationSettings
   showBook: (b: Book) => React.ReactNode
+  /** tests: a pinned clock for the countdown */
+  pinned?: Date
 }) {
   const keepsake = keepsakeFor(o.id, o.year)
   const found = keepsakeFound(o, days, today)
@@ -162,6 +184,7 @@ function Day({
           ))}
         </blockquote>
       )}
+      {o.id === 'new-year' && today === o.from && <NyeCountdown pinned={pinned} />}
       {o.id === 'new-year' && <p className="small-text">Your reading year in one line: {yearInOneLine(books, o.year)}</p>}
       {gift && <p className="small-text">An idea to give: {showBook(gift)}.</p>}
       {cosy.length > 0 && (

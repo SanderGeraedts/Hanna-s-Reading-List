@@ -1,6 +1,8 @@
 import type { CabinetTrophy } from './part2'
 import type { TournamentResult, Window } from './tournaments'
-import { decodeWindows, runningOn } from './tournaments'
+import { decodeWindows, runningOn, stageOf } from './tournaments'
+import type { DartsPages } from './pages'
+import { bestNight } from './history'
 import type { Darts } from './store'
 import { dartsDays } from './store'
 
@@ -17,6 +19,21 @@ export const FLIGHT_OF: Readonly<Record<string, string>> = { w: 'worlds', p: 'pr
 export const tournamentWins = (results: readonly TournamentResult[]): string[] => [
   ...new Set(results.filter((r) => r.champion && FLIGHT_OF[r.window.code]).map((r) => FLIGHT_OF[r.window.code])),
 ]
+
+/**
+ * What the flights need from the season (T-0202): the tournaments won, her best darts night's game
+ * score and the furthest she got in any tournament (3 semi-final, 4 final, 5 won).
+ */
+export function seasonRecord(
+  s: { byDay: DartsPages; days: ReadonlySet<string>; tournaments: readonly TournamentResult[] },
+  today: string,
+): { tournamentWins: string[]; bestNight: number; bestStage: number } {
+  return {
+    tournamentWins: tournamentWins(s.tournaments),
+    bestNight: bestNight(s.byDay, s.days, today, () => undefined)?.score ?? 0,
+    bestStage: Math.max(0, ...s.tournaments.map((r) => (r.champion ? 5 : stageOf(r)))),
+  }
+}
 
 /** A cabinet shape per tournament she won, newest first. */
 export function tournamentTrophies(results: readonly TournamentResult[]): CabinetTrophy[] {

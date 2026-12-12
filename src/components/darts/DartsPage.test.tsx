@@ -130,6 +130,19 @@ describe('the match page', () => {
     expect(document.querySelector('.darts-banter')!.textContent).toBe(banter)
   })
 
+  it('the Stats card has the best darts night, checkout %, average per month and a folded match history (T-0200)', () => {
+    kicked()
+    render(<DartsPage books={BOOKS} accountId={null} today={TODAY} />)
+    const stats = document.getElementById('darts-stats-title')!.parentElement!
+    expect(stats.textContent).toContain('Best darts night')
+    expect(stats.textContent).toContain('Checkout %')
+    expect(stats.textContent).toContain('Average per month')
+    expect(stats.querySelector('.darts-month-bar')).toBeTruthy()
+    const history = stats.querySelector('details.darts-history') as HTMLDetailsElement
+    expect(history.open).toBe(false)
+    expect(history.textContent).toContain('No match finished yet.')
+  })
+
   it('the darts line reads "🎯 501 left · The Bookworm 501" and, before kick-off, "🎯 Darts: walk on!"', () => {
     const Line = ({ onOpen }: { onOpen: () => void }) => <DartsLine state={useDarts(null, BOOKS, TODAY)} onOpen={onOpen} />
     const open = vi.fn()
@@ -137,6 +150,11 @@ describe('the match page', () => {
     expect(screen.getByRole('button').textContent).toMatch(/^🎯 Darts: walk on! · Checkout (\d+|✓)$/)
     before.unmount()
     kicked()
+    // a new match's first day: the line asks easy, normal or hard first (T-0207)
+    const ask = render(<Line onOpen={open} />)
+    expect(screen.getByRole('button').textContent).toBe('🎯 New match! Easy, normal or hard?')
+    ask.unmount()
+    localStorage.setItem('hannas-reading-list:darts-levels:local', JSON.stringify({ a: 1, s: 1, x: 'n' }))
     render(<Line onOpen={open} />)
     const line = screen.getByRole('button', { name: /^Darts: 501 left, The Bookworm/ })
     // no Shanghai any more (Hanna, 29 November)
