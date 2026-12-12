@@ -3,7 +3,7 @@ import type { Book } from '../library'
 
 vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async () => ({ updated: 't' }) }))
 
-const { dartsFinishes, dartsPagesByDay, pagesLeft, usualCalendarDay, usualReadingDay } = await import('./pages')
+const { dartsFinishes, dartsPagesByDay, pagesLeft, usualCalendarDay, usualReadingDay, withSleepAndPodcast } = await import('./pages')
 const { readingDays } = await import('../keptDays')
 
 /** Darts pages (T-0150, D-0116 §1–§2). */
@@ -97,5 +97,24 @@ describe('checkout on the bookmark', async () => {
     expect(bookCheckout(book('a', { pages: 400, progress: 0 }))).toBeNull()
     expect(bookCheckout(book('a', { pages: 400, progress: 1 }))).toBeNull()
     expect(bookCheckout(book('a', { pages: 400, progress: 0.92, status: 'paused' }))).toBeNull()
+  })
+})
+
+describe('tournament pages (Hanna, 12 December 2026)', () => {
+  const books = [book('a', { readingLog: { '2026-11-01': 0.25 } }), book('s', { sleepRead: true, readingLog: { '2026-11-01': 0.1, '2026-11-02': 0.05 } })]
+  const night = (d: string) => d === '2026-11-01'
+
+  it('adds sleep reads and podcasts as they are: only the normal pages are doubled on a darts night', () => {
+    const byDay = withSleepAndPodcast(dartsPagesByDay(books, { double: night, sleep: true }), { '2026-11-01': 10, '2026-11-03': 5 })
+    // 100 pages doubled + 40 sleep pages + 10 podcast pages, none of those two doubled
+    expect(byDay['2026-11-01'].pages).toBeCloseTo(200 + 40 + 10)
+    expect(byDay['2026-11-02'].pages).toBeCloseTo(20)
+    expect(byDay['2026-11-03'].pages).toBe(5)
+    expect(byDay['2026-11-01'].books).toEqual({ a: 200 })
+  })
+
+  it('changes nothing without sleep reads or podcasts', () => {
+    const plain = dartsPagesByDay([books[0]], { double: night, sleep: true })
+    expect(withSleepAndPodcast(plain)).toEqual(plain)
   })
 })

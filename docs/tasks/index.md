@@ -75,6 +75,7 @@ None.
 - [T-0196 Polish the new pages at phone size](T-0196-polish-new-pages.md) (small): Small fixes for what was cramped, unreadable or broken on the pages that went live on 10 December, checked at phone and computer size.
 - [T-0197 Show her running tournament match as a big live scoreboard on the Darts tab](T-0197-darts-live-scoreboard.md) (small): During a darts tournament her match of the day shows as a TV-style scoreboard: both scores big, the round's day and how far she leads or trails.
 - [T-0198 Add a monthly Someday challenge that picks one surprise Someday book each month by itself](T-0198-someday-month-challenge.md): On the 1st of each month one random Someday book becomes the month's challenge: a free guest on the pile, one re-pick a month, a Challenges card with 12 stars and a dashboard line.
+- [T-0199 Count sleep reads and podcasts in tournament games](T-0199-sleep-reads-and-podcasts-in-tournaments.md) (small): Sleep reads and podcast listening add to her score in every darts tournament game, as they are (never doubled), for the whole season.
 
 ## Done
 

@@ -117,7 +117,9 @@ export function dartsBadges(
   repaired?: ReadonlySet<string>,
   /** her dog, her World Cup partner */
   dog?: Dog,
+  /** her podcast darts pages per day: they count in tournaments */
+  podcast?: Record<string, number>,
 ): DartsBadge[] {
   if (!d?.k || d.k > today) return []
-  return dartsBadgesFrom(season(books, d, today, [], entries, repaired, dog), books, d)
+  return dartsBadgesFrom(season(books, d, today, [], entries, repaired, dog, podcast), books, d)
 }

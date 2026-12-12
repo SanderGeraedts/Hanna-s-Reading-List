@@ -40,7 +40,7 @@ export function TournamentsSlot({ books, state, nick, worm, onShowBook }: DartsS
   const { darts, today } = state
   // repaired days (skip days) count as read for a nine-darter and keep the puzzle run
   const repaired = useRepairedDays()
-  const s = useMemo(() => season(books, darts, today, [], entries, repaired, state.dog), [books, darts, today, entries, repaired, state.dog])
+  const s = useMemo(() => season(books, darts, today, [], entries, repaired, state.dog, state.podcast), [books, darts, today, entries, repaired, state.dog, state.podcast])
   const calendarDays = useMemo(() => new Set(cal.answer?.days ?? []), [cal.answer])
   const isDartsDay = s.days.has(today)
   const legs = betweenLegs(s.rawByDay, today)

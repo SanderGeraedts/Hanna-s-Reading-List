@@ -6,6 +6,7 @@ import { useCreatureChoices } from './useCreatureChoices'
 import { useAllGoals } from './useYearGoal'
 import { useEntries } from './darts/useEntries'
 import { repairedDaySet } from '#/lib/repair'
+import { podcastPagesByDay } from '#/lib/podcasts/listening'
 
 /**
  * What the badges need beyond her books (D-0064 §6, D-0067): her own
@@ -29,8 +30,10 @@ export function useChallengeExtras(accountId: string | null): BadgeOptions {
   // skip days keep the streak badges going; holiday mode gives the beach badge
   const repaired = useMemo(() => repairedDaySet(extras.repaired), [extras.repaired])
   const holiday = extras.holiday
+  // podcasts count in tournament games (Hanna, 12 December 2026)
+  const podcast = useMemo(() => podcastPagesByDay(extras.listen), [extras.listen])
   return useMemo(
-    () => ({ challenges, swaps, goals, dogPoints, dogFinished, dogName, darts, dartsEntries, repaired, holiday }),
-    [challenges, swaps, goals, dogPoints, dogFinished, dogName, darts, dartsEntries, repaired, holiday],
+    () => ({ challenges, swaps, goals, dogPoints, dogFinished, dogName, darts, dartsEntries, repaired, holiday, podcast }),
+    [challenges, swaps, goals, dogPoints, dogFinished, dogName, darts, dartsEntries, repaired, holiday, podcast],
   )
 }

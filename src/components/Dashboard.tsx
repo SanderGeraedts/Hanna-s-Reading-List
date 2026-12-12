@@ -703,7 +703,7 @@ export function Dashboard({
     gamesRoom.kept ? gamesRoom.change((r) => ({ ...r, post: postGotIt(r.post, id) })) : updateExtras((now) => ({ ...now, post: postGotIt(now.post, id) })),
   )
   // the season story (Hanna, 5 December 2026): the season just ended, from the new season's first day until seen
-  const seasonWaiting = useSeasonStoryWaiting(books, today, { onShowBook, darts: darts.darts, dog: treatExtras.dog, garden: garden.garden, sint: treatExtras.sint })
+  const seasonWaiting = useSeasonStoryWaiting(books, today, { onShowBook, darts: darts.darts, dog: treatExtras.dog, garden: garden.garden, sint: treatExtras.sint, podcast: darts.podcast })
   const nothingWaiting =
     !musicWaiting &&
     !seasonWaiting &&
@@ -1187,7 +1187,7 @@ export function Dashboard({
         <WrapUpCard books={books} year={wrapOpen.year} month={wrapOpen.month} onShowBook={onShowBook} onClose={() => setWrapOpen(null)} />
       )}
       {storyYear !== null && (
-        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} darts={darts.darts} dog={treatExtras.dog} awards={treatExtras.awards} />
+        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} darts={darts.darts} dog={treatExtras.dog} podcast={darts.podcast} awards={treatExtras.awards} />
       )}
       {/* the shop over the dashboard, for More › Bookshop and the bookshop line (T-0124) */}
       <BookshopHost books={books} log={creatures.api.choices.log} record={creatures.api.choices.record} accountId={accountId} />

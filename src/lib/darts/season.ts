@@ -1,7 +1,7 @@
 import type { Book } from '../library'
 import type { Darts } from './store'
 import { dartsDays } from './store'
-import { dartsFinishes, dartsPagesByDay } from './pages'
+import { dartsFinishes, dartsPagesByDay, withSleepAndPodcast } from './pages'
 import type { DartsFinish, DartsPages } from './pages'
 import { play501 } from './game'
 import type { Game } from './game'
@@ -57,6 +57,8 @@ export function season(
   repaired?: ReadonlySet<string>,
   /** her dog: her partner in the World Cup (`worldCup.ts`); left out, the World Cup is a normal knock-out */
   dog?: Dog,
+  /** her podcast darts pages per day (`podcastPagesByDay`): they count in tournaments, never doubled */
+  podcast?: Record<string, number>,
 ): Season {
   const days = dartsDays(d)
   const fromT = decodeWindows(d.t, days)
@@ -66,7 +68,8 @@ export function season(
   const boost = genreBoost(genres)
   const rawByDay = dartsPagesByDay(books)
   const gameByDay = dartsPagesByDay(books, { boost, sleep: true })
-  const byDay = dartsPagesByDay(books, { double: night, boost })
+  // tournament games: sleep reads and podcasts count too, as they are (Hanna, 12 December 2026)
+  const byDay = withSleepAndPodcast(dartsPagesByDay(books, { double: night, boost, sleep: true }), podcast)
   const finishes = dartsFinishes(books)
   const game = d.k && d.k <= today ? play501(gameByDay, finishes, { from: d.k, today, isDartsNight: night, repaired, seasonEnds: worldsEnds(windows) }) : null
   // seeding (`seeding.ts`): the Order of Merit the day before a window starts, from what had ended by then
@@ -106,11 +109,11 @@ export interface YearInDarts {
  * and the Order of Merit place, for a year the kick-off was in or before. Rows that are 0 are left
  * out, except legs won. Null before the kick-off.
  */
-export function yearInDarts(books: readonly Book[], d: Darts, year: number, today: string, entries: EntryChoices = {}, dog?: Dog): YearInDarts | null {
+export function yearInDarts(books: readonly Book[], d: Darts, year: number, today: string, entries: EntryChoices = {}, dog?: Dog, podcast?: Record<string, number>): YearInDarts | null {
   if (!d.k || d.k.slice(0, 4) > String(year)) return null
   const y = String(year)
   const end = `${y}-12-31` < today ? `${y}-12-31` : today
-  const s = season(books, d, end, [], entries, undefined, dog)
+  const s = season(books, d, end, [], entries, undefined, dog, podcast)
   const legs = (s.game?.legs ?? []).filter((l) => l.winner === 'her' && l.end?.startsWith(y))
   const big = (s.game?.legs ?? []).flatMap((l) => l.moments).filter((m) => m.kind === '180' && m.day.startsWith(y)).length
   const best = legs.filter((l) => l.checkout?.score !== undefined).sort((a, b) => b.checkout!.score! - a.checkout!.score!)[0]?.checkout
@@ -141,10 +144,10 @@ export function worldsEnds(windows: readonly Window[]): Set<string> {
  * best checkout and trophies from `from` to `to`, and her Order of Merit place at the season's end.
  * Rows that are 0 are left out; null before the kick-off or with nothing to say.
  */
-export function spanInDarts(books: readonly Book[], d: Darts, from: string, to: string, today: string, entries: EntryChoices = {}, dog?: Dog): YearInDarts | null {
+export function spanInDarts(books: readonly Book[], d: Darts, from: string, to: string, today: string, entries: EntryChoices = {}, dog?: Dog, podcast?: Record<string, number>): YearInDarts | null {
   if (!d.k || d.k > to) return null
   const end = to < today ? to : today
-  const s = season(books, d, end, [], entries, undefined, dog)
+  const s = season(books, d, end, [], entries, undefined, dog, podcast)
   const inSpan = (day?: string) => !!day && day >= from && day <= end
   const legs = (s.game?.legs ?? []).filter((l) => l.winner === 'her' && inSpan(l.end))
   const big = (s.game?.legs ?? []).flatMap((l) => l.moments).filter((m) => m.kind === '180' && inSpan(m.day)).length

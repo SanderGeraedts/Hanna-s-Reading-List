@@ -23,7 +23,7 @@ export function DartsLine({ state, onOpen, books }: { state: DartsState; onOpen?
   const news = useMemo(() => {
     if (!books || !state.darts.k) return null
     try {
-      const s = season(books, state.darts, state.today, [], entries, repaired, state.dog)
+      const s = season(books, state.darts, state.today, [], entries, repaired, state.dog, state.podcast)
       return liveScore(s) ?? roundResult(s, state.today)?.line ?? newsOfTheDay(s, state.today)
     } catch {
       return null

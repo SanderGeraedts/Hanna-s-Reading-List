@@ -57,6 +57,8 @@ interface StoryProps {
   today?: string
   /** her Sinterklaas record: the songs her shoe brought */
   sint?: SintRecord
+  /** her podcast darts pages per day: they count in tournament games */
+  podcast?: Record<string, number>
 }
 
 /**
@@ -64,7 +66,7 @@ interface StoryProps {
  * tapped through at her own pace like the year story, ending with "Welcome to <next season>".
  * It only opens from Waiting for you; nothing advances by itself and nothing is saved.
  */
-export function SeasonStory({ books, span, onShowBook, onClose, darts, dog, garden, sint, today = localDay() }: StoryProps) {
+export function SeasonStory({ books, span, onShowBook, onClose, darts, dog, garden, sint, podcast, today = localDay() }: StoryProps) {
   const [entries] = useEntries()
   const settings = useCelebrationSettings()
   const skyYear = Number(span.to.slice(0, 4))
@@ -74,7 +76,7 @@ export function SeasonStory({ books, span, onShowBook, onClose, darts, dog, gard
     const p = yearAlbum(books, path, skyYear, today).find((x) => x.page === span.season)
     return p && (p.tree.books > 0 || p.stones.length > 0) ? p : null
   }, [books, garden, skyYear, span.season, today])
-  const dartsRows = useMemo(() => (darts ? spanInDarts(books, darts, span.from, span.to, today, entries, dog) : null), [books, darts, span, today, entries, dog])
+  const dartsRows = useMemo(() => (darts ? spanInDarts(books, darts, span.from, span.to, today, entries, dog, podcast) : null), [books, darts, span, today, entries, dog, podcast])
   const story = useMemo(
     () =>
       seasonStory(books, span, today, {
@@ -260,7 +262,7 @@ const readSeen = () => {
 export function useSeasonStoryWaiting(
   books: Book[],
   today: string,
-  extras: { onShowBook: (id: string) => void; darts?: Darts; dog?: Dog; garden?: Garden; sint?: SintRecord },
+  extras: { onShowBook: (id: string) => void; darts?: Darts; dog?: Dog; garden?: Garden; sint?: SintRecord; podcast?: Record<string, number> },
 ): React.ReactNode | undefined {
   const [seen, setSeen] = useState(readSeen)
   const [preview] = useState(() => (import.meta.env.DEV && typeof location !== 'undefined' ? seasonStoryPreviewOf(location.search) : false))
@@ -294,7 +296,7 @@ export function useSeasonStoryWaiting(
           </div>
         </div>
       </li>
-      {open && <SeasonStory books={books} span={due} today={today} onShowBook={extras.onShowBook} onClose={close} darts={extras.darts} dog={extras.dog} garden={extras.garden} sint={extras.sint} />}
+      {open && <SeasonStory books={books} span={due} today={today} onShowBook={extras.onShowBook} onClose={close} darts={extras.darts} dog={extras.dog} garden={extras.garden} sint={extras.sint} podcast={extras.podcast} />}
     </ul>
   )
 }
