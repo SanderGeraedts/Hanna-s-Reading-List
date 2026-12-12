@@ -81,6 +81,7 @@ export function YearStory({
   onClose,
   darts,
   dog,
+  podcast,
   awards,
 }: {
   books: Book[]
@@ -91,16 +92,18 @@ export function YearStory({
   darts?: Darts
   /** her dog: her World Cup partner on the Darts page (Hanna, 3 December) */
   dog?: Dog
+  /** her podcast darts pages per day: they count in tournament games */
+  podcast?: Record<string, number>
   /** her year awards (2 Dec 2026): each winner is a slide before the closing one */
   awards?: Awards
 }) {
   const [entries] = useEntries()
   const dartsYear = useMemo(() => {
-    const fromGame = darts ? yearInDarts(books, darts, year, localDay(), entries, dog) : null
+    const fromGame = darts ? yearInDarts(books, darts, year, localDay(), entries, dog, podcast) : null
     // the checkout puzzle's year (Hanna, 29 November): on this device only
     const puzzle = yearPuzzleRows(readLog(), year)
     return fromGame || puzzle.length ? { rows: [...(fromGame?.rows ?? []), ...puzzle] } : null
-  }, [books, darts, year, entries, dog])
+  }, [books, darts, year, entries, dog, podcast])
   const base = yearStory(books, year, undefined, dartsYear)
   // the year's concert (T-0156): only for a year with at least one musician
   const practice = usePractice().days

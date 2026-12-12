@@ -249,6 +249,21 @@ export function pagesLeft(b: Book): number | null {
   return Math.max(0, Math.round(length * (1 - Math.min(1, Math.max(0, b.progress ?? 0)))))
 }
 
+/**
+ * Tournament pages (Hanna, 12 December 2026): sleep reads and podcast listening count in every
+ * tournament game too (knock-outs, Premier League, Players Championship, World Cup), for the whole
+ * season, as they are: never doubled on a darts night and never boosted by the genre of the night.
+ * `byDay` must hold the sleep reads (`dartsPagesByDay` with `sleep: true`).
+ */
+export function withSleepAndPodcast(byDay: DartsPages, podcast: Record<string, number> = {}): DartsPages {
+  const out: DartsPages = {}
+  for (const [day, d] of Object.entries(withPodcastPages(byDay, podcast))) {
+    const extra = (d.sleep ?? 0) + (d.podcast ?? 0)
+    out[day] = extra ? { ...d, pages: d.pages + extra } : d
+  }
+  return out
+}
+
 /** Her darts pages with her podcast pages per day added (Hanna, 5 December 2026; see podcasts/listening.ts). */
 export function withPodcastPages(byDay: DartsPages, podcast: Record<string, number>): DartsPages {
   if (!Object.keys(podcast).length) return byDay

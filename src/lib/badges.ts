@@ -203,6 +203,8 @@ export interface BadgeOptions {
   darts?: Darts
   /** her "How many players?" choices on this device, so a skipped tournament counts nowhere */
   dartsEntries?: EntryChoices
+  /** her podcast darts pages per day: they count in tournament games (Hanna, 12 December 2026) */
+  podcast?: Record<string, number>
 }
 
 export function badges(books: Book[], today = localDay(), options: BadgeOptions = {}): Badge[] {
@@ -698,7 +700,7 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
   // darts (Hanna, 29 November): only once darts has kicked off
   // her dog (name and friendship) is her partner in the World Cup, as on the Darts tab
   const partner = options.dogName && options.dogPoints !== undefined ? { n: options.dogName, p: options.dogPoints } : undefined
-  out.push(...dartsBadges(books, options.darts, today, options.dartsEntries, options.repaired, partner))
+  out.push(...dartsBadges(books, options.darts, today, options.dartsEntries, options.repaired, partner, options.podcast))
 
   // the celebration days (Hanna, 29 November 2026): four secret badges for the right book in the right week
   out.push(...celebrationBadges(books))

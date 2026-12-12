@@ -31,6 +31,8 @@ export interface DartsState {
   today: string
   /** her dog (read only): her partner in the World Cup (`worldCup.ts`); left out before she meets it */
   dog?: Dog
+  /** her podcast darts pages per day (5 per 15 minutes): they count in 501 and in tournaments */
+  podcast?: Record<string, number>
   /** her next quarter mark to check out with (Hanna, 4 December 2026), while she is on a finish */
   next?: ReturnType<typeof nextQuarter>
 }
@@ -60,12 +62,13 @@ export function useDartsFrom(
   const nights = useMemo(() => dartsNight(days), [days])
   // repaired days (skip days) count as read for a nine-darter
   const repaired = useMemo(() => repairedDaySet(extras.repaired), [extras.repaired])
+  const podcast = useMemo(() => podcastPagesByDay(extras.listen), [extras.listen])
   // the genre of the night counts ×1.25 in 501, on top of the double (as in `season`)
   const gameByDay = useMemo(() => {
     const genres = nightGenres(books, [...days].filter((d) => d <= today))
     // podcast listening counts in 501 too (Hanna, 5 December 2026)
-    return withPodcastPages(dartsPagesByDay(books, { ...(genres.size && { boost: genreBoost(genres) }), sleep: true }), podcastPagesByDay(extras.listen))
-  }, [books, days, today, byDay, extras.listen])
+    return withPodcastPages(dartsPagesByDay(books, { ...(genres.size && { boost: genreBoost(genres) }), sleep: true }), podcast)
+  }, [books, days, today, byDay, podcast])
   const game = useMemo(
     () =>
       darts.k && darts.k <= today
@@ -84,5 +87,5 @@ export function useDartsFrom(
   }
   const onFinish = !!game && game.current.start <= today && game.current.herLeft <= 0 && !game.current.winner
   const next = useMemo(() => (onFinish ? nextQuarter(books) : null), [onFinish, books])
-  return { darts, save, notSent, byDay, finishes, game, today, dog: extras.dog, next }
+  return { darts, save, notSent, byDay, finishes, game, today, dog: extras.dog, podcast, next }
 }

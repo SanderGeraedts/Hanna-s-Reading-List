@@ -374,8 +374,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   // tournaments from her darts calendar (T-0152): winner flights, cabinet shapes, the look's automatic start
   const [dartsEntries] = useEntries()
   const dartsSeason = useMemo(
-    () => (dartsGame ? season(books, dartsState.darts, dartsState.today, [], dartsEntries, repairedDays, dartsState.dog) : null),
-    [dartsGame, books, dartsState.darts, dartsState.today, dartsEntries, repairedDays, dartsState.dog],
+    () => (dartsGame ? season(books, dartsState.darts, dartsState.today, [], dartsEntries, repairedDays, dartsState.dog, dartsState.podcast) : null),
+    [dartsGame, books, dartsState.darts, dartsState.today, dartsEntries, repairedDays, dartsState.dog, dartsState.podcast],
   )
   // the Worlds final's big night: the crowd's signs in the room while she plays in the final
   const worldsNight = useMemo(() => {
