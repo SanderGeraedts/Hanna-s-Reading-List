@@ -8,7 +8,7 @@ depends_on: []
 decisions: [D-0116, D-0118]
 raised_on: 2026-12-12
 done_on: ""
-result: []
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/359"]
 ---
 
 # Goal
@@ -45,3 +45,5 @@ Nothing new to see: the same scores, now larger on days with sleep reads or podc
 # Log
 
 - 2026-12-12 lead: talked through with Hanna (feature-chat), built and tested locally; Hanna said to push once finished.
+- 2026-12-12 lead: merged as #359 (CI green; full vitest 6694 passed, build + harness check green). Its squash kept the skip tag, so this deploy PR carries a comment-only src change.
+- Remaining: Hanna checks her tournament scores on the live site.
