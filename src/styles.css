@@ -11490,12 +11490,29 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
   font-style: italic;
   color: var(--darts-butter);
 }
+/* the Bookworm tells the World Championship fact, in a speech bubble (Hanna, 13 Dec 2026) */
 .darts-walkon-fact {
-  max-width: 34ch;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.4rem;
+  max-width: 40ch;
   margin-inline: auto;
+}
+.darts-walkon-bubble {
+  position: relative;
+  margin: 0;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.8rem 0.8rem 0.8rem 0.2rem;
+  background: rgba(255, 244, 200, 0.12);
+  border: 1px solid var(--darts-butter);
   font-size: var(--fs-small);
   color: var(--darts-butter);
+  text-align: left;
   overflow-wrap: anywhere;
+}
+.darts-walkon-who {
+  font-weight: 700;
 }
 .darts-walkon-skip {
   color: var(--darts-lilac);

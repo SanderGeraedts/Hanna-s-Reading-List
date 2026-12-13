@@ -14,14 +14,14 @@ describe('the walk-on with a World Championship fact (T-0215)', () => {
     vi.useRealTimers()
   })
 
-  it('on the match fact leg the caller adds a fact, remembers it, and stays a little longer', () => {
+  it('on the match fact leg the Bookworm tells a fact, remembers it, and stays a little longer', () => {
     vi.useFakeTimers()
     const done = vi.fn()
     const m = 12
     render(<WalkOn leg={leg(m, factLeg(m))} nick="Hanna" worm="The Bookworm" onDone={done} />)
     const fact = screen.getByText(/^Did you know\?/)
     expect(WORLDS_FACTS).toContain(fact.textContent)
-    expect(screen.getByRole('status').getAttribute('aria-label')).toContain(fact.textContent!)
+    expect(screen.getByRole('status').getAttribute('aria-label')).toContain(`The Bookworm says: ${fact.textContent}`)
     expect(recentFacts()).toEqual([WORLDS_FACTS.indexOf(fact.textContent!)])
     act(() => vi.advanceTimersByTime(WALK_ON_MS + 100))
     expect(done).not.toHaveBeenCalled()
