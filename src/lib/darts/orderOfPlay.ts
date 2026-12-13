@@ -1,5 +1,5 @@
 import type { Bracket } from './predict'
-import { playersOf } from './predict'
+import { matchAt, matchDay, playersOf } from './predict'
 import { officialDrawFits } from './worldsDraw'
 
 /**
@@ -90,6 +90,26 @@ export function matchTime(b: Pick<Bracket, 'code' | 'start' | 'size' | 'names' |
 export function inPlayingOrder(b: Pick<Bracket, 'code' | 'start' | 'size' | 'names' | 'res'>, games: readonly number[], timeZone?: string): number[] {
   const at = new Map(games.map((m) => [m, matchTime(b, m, timeZone)?.order ?? Infinity]))
   return [...games].sort((x, y) => at.get(x)! - at.get(y)!)
+}
+
+/**
+ * The results-entry view of a round in playing order (Hanna, 13 Dec 2026, T-0213): matches without a
+ * result first, those with one after; each group by match day (none last), then the start in the order
+ * of play when it is known, then the draw. The draw indexes (0 to count - 1) of the round.
+ */
+export function resultsOrder(b: Pick<Bracket, 'code' | 'start' | 'size' | 'names' | 'res' | 'days'>, round: number, count: number, timeZone?: string): number[] {
+  const key = (i: number) => {
+    const m = matchAt(b.size, round, i)
+    return { done: b.res[m] >= 0 ? 1 : 0, day: matchDay(b, m) ?? '9999', at: matchTime(b, m, timeZone)?.order ?? Infinity }
+  }
+  const keys = Array.from({ length: count }, (_, i) => key(i))
+  return keys
+    .map((_, i) => i)
+    .sort((x, y) => {
+      const a = keys[x]
+      const c = keys[y]
+      return a.done - c.done || (a.day < c.day ? -1 : a.day > c.day ? 1 : 0) || (a.at === c.at ? 0 : a.at < c.at ? -1 : 1) || x - y
+    })
 }
 
 /** "Evening · 20:00", short, for today's games */

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { NONE, activeTop, flagOf, seedOf, bracketOf, bracketOn, playersOf, roundLabels, roundOf, todaysGames } from '#/lib/darts/predict'
+import { NONE, activeTop, flagOf, seedOf, bracketOf, bracketOn, playersOf, roundLabels, roundOf, todaysGames, nicknameOf } from '#/lib/darts/predict'
 import type { Bracket } from '#/lib/darts/predict'
 import { decodeWindows, tournamentOf } from '#/lib/darts/tournaments'
 import { nickOf } from '#/lib/darts/store'
@@ -44,6 +44,8 @@ export function TodaysGamesList({ bracket: b, games, people }: { bracket: Bracke
                       <SlotSeed slot={s} />
                       <NameFlag name={s >= 0 ? b.names[s] : undefined} />
                       {s >= 0 ? b.names[s] : 'Not known yet'}
+                      {/* the darts nickname, where known (T-0220) */}
+                      {s >= 0 && nicknameOf(b, s) && <span className="bracket-nick">{` · ${nicknameOf(b, s)}`}</span>}
                     </span>
                     {by.map(({ n, i }) => (
                       <span key={i} className="bracket-badge" style={{ ['--who' as string]: PERSON_COLOURS[i] }} title={`${n}'s pick`} aria-label={`${n}'s pick`}>

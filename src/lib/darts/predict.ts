@@ -6,6 +6,8 @@ import { cleanName } from './store'
 import { TOURNAMENTS, tournamentOf } from './tournaments'
 import type { Window } from './tournaments'
 import type { CabinetTrophy } from './part2'
+// a cycle (orderOfPlay imports this file), used only inside functions: the Worlds' sessions (T-0219)
+import { matchTime } from './orderOfPlay'
 
 /**
  * Darts predictions (T-0170, D-0136): a bracket around a big real tournament. Hanna types the real
@@ -32,7 +34,8 @@ export const AFTER_DAYS = 3
 export const HAND_MAX_DAYS = 45
 /** kept brackets keep their last-16 tree this long (by the tournament's start); after it only the score line */
 export const FULL_YEARS = 2
-export const PREDICT_BUDGET = 24 * 1024
+/** 31 kB (D-0139, was 24 kB in D-0137): under the account server's own 32 kB cap for the brackets */
+export const PREDICT_BUDGET = 31 * 1024
 export const MAX_OPEN = 4
 export const MAX_KEPT = 60
 export const NONE = -1
@@ -64,6 +67,46 @@ export interface Bracket {
   seeds?: Record<string, number>
   /** the matches whose results were entered last, newest last, at most 5 (Latest results, Hanna, 6 Dec 2026) */
   last?: number[]
+  /**
+   * Per match its stats (T-0209, Hanna, 13 Dec 2026), '' for none: per kind of `STAT_KINDS` both
+   * players' value, the match's first player first (`playersOf`), in base 36 at a fixed width per kind,
+   * `_` for an empty place, empty places at the end left off (D-0140). Averages and checkout % in
+   * tenths (1042 = 104.2). See `statsOf`.
+   */
+  stats?: string[]
+  /**
+   * The doubles legs were won on (T-0210, Hanna, 13 Dec 2026), per round: 22 numbers each, the legs won
+   * on D1 … D20 and on the bull (21 counts), then the round's matches that throw data comes from
+   * (trailing zeros left off). The whole tournament is their sum. Only ever goes up.
+   */
+  dbl?: number[][]
+  /**
+   * Darts per leg won, per round (T-0211, Hanna, 13 Dec 2026): per round the legs won in 9, 10, 11 …
+   * darts (index 0 = 9 darts, the last place `LEG_DARTS_TOP` and over), trailing zeros left off. Only ever goes up.
+   */
+  legs?: number[][]
+  /**
+   * The session per match (T-0219, Hanna, 13 Dec 2026): one letter a match, `a` afternoon, `e` evening,
+   * `-` not set (then the Worlds' order of play, else afternoon); trailing `-` left off. See `sessionOf`.
+   */
+  sess?: string
+  /**
+   * Darts nicknames per draw slot (T-0220, Hanna, 13 Dec 2026), joined by `|`, '' for none, trailing
+   * empty ones left off; at most `NICK_LEN` characters each and `NICKS_CHARS` in all. See `nicknameOf`.
+   */
+  nk?: string
+  /** the 9-darters (T-0211): [player's slot, opponent's slot, round] each, in the order they came */
+  nine?: number[][]
+  /** the big fishes (170 checkouts, T-0214): [player's slot, opponent's slot, round] each, in the order they came, at most `FISH_MAX` */
+  fish?: number[][]
+}
+
+/** A tournament's records in one edition (T-0209): most 180s (`t`) and most big fishes (`f`), each [count, edition like "2024/25"]. */
+export interface TourRecords {
+  t?: [number, string]
+  f?: [number, string]
+  /** most 9-darters in one edition (T-0211) */
+  n?: [number, string]
 }
 
 export const LAST_RESULTS = 5
@@ -114,6 +157,8 @@ export interface Predict {
   flags?: Record<string, string>
   /** a newer PDC top 32 than the built-in one, set through the bracket MCP server (D-0137) */
   top?: TopList
+  /** per tournament code its records, most 180s and most big fishes in one edition (T-0209) */
+  records?: Record<string, TourRecords>
 }
 
 export const TOP_SIZE = 32
@@ -219,6 +264,13 @@ export function resize(b: Bracket, size: number): Bracket {
   delete next.done
   delete next.last
   delete next.days
+  delete next.sess
+  delete next.nk
+  delete next.stats
+  delete next.dbl
+  delete next.legs
+  delete next.nine
+  delete next.fish
   return next
 }
 
@@ -316,18 +368,146 @@ export function todaysGames(b: Pick<Bracket, 'size' | 'start' | 'days'>, today: 
   return out
 }
 
-/** Picks for a match are closed from the start of its day (and once its result is in). */
-export function pickClosed(b: Pick<Bracket, 'start' | 'days' | 'res'>, m: number, today: string): boolean {
+// ---------------------------------------------------------------- when picks close (T-0219)
+
+export type Session = 'a' | 'e'
+/** picks close on the match's day at this Dutch time: 11:59 for an afternoon session, 17:59 for an evening one (Hanna, 13 Dec 2026) */
+export const CLOSES: Record<Session, string> = { a: '11:59', e: '17:59' }
+
+/** The match's session: the one set (by her or Claude), else the Worlds' order of play, else afternoon. */
+export function sessionOf(b: Pick<Bracket, 'sess' | 'code' | 'start' | 'size' | 'names' | 'res'>, m: number): Session {
+  const c = b.sess?.[m]
+  if (c === 'a' || c === 'e') return c
+  return matchTime(b, m)?.session === 'Evening' ? 'e' : 'a'
+}
+
+/** The session set for a match, or null (not set). */
+export const sessionSet = (b: Pick<Bracket, 'sess'>, m: number): Session | null => {
+  const c = b.sess?.[m]
+  return c === 'a' || c === 'e' ? c : null
+}
+
+export function setMatchSession(b: Bracket, m: number, s: Session | null): Bracket {
+  if (m < 0 || m >= matchCount(b.size) || (s !== null && s !== 'a' && s !== 'e')) return b
+  const all = (b.sess ?? '').padEnd(matchCount(b.size), '-').split('')
+  all[m] = s ?? '-'
+  const sess = all.join('').replace(/-+$/, '')
+  const next: Bracket = { ...b, sess }
+  if (!sess) delete next.sess
+  return next
+}
+
+/** When picks for a match close, `yyyy-mm-ddThh:mm` Dutch time, or null without a day. */
+export function closesAt(b: Pick<Bracket, 'sess' | 'code' | 'start' | 'size' | 'names' | 'res' | 'days'>, m: number): string | null {
+  const d = matchDay(b, m)
+  return d ? `${d}T${CLOSES[sessionOf(b, m)]}` : null
+}
+
+/** The day and time in the Netherlands now (or at `at`): picks close by Dutch time wherever she is. */
+export function dutchClock(at: Date = new Date()): { day: string; time: string } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(at)
+      .map((p) => [p.type, p.value]),
+  )
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` }
+}
+
+/**
+ * Picks for a match are closed once its result is in, and from its session's closing time on its day
+ * (T-0219: 11:59 afternoon, 17:59 evening, Dutch time). Without `clock` (the time of `today`), from the
+ * start of its day, as before.
+ */
+export function pickClosed(b: Pick<Bracket, 'start' | 'days' | 'res'> & Partial<Pick<Bracket, 'sess' | 'code' | 'size' | 'names'>>, m: number, today: string, clock?: string): boolean {
   if (b.res[m] >= 0) return true
   const d = matchDay(b, m)
-  return !!d && today >= d
+  if (!d) return false
+  if (!clock || b.size === undefined || !b.names) return today >= d
+  return `${today}T${clock}` >= closesAt(b as Bracket, m)!
+}
+
+/** the two matches whose winners meet in match m (none in the first round) */
+export function feeders(size: number, m: number): [number, number] | null {
+  const { r, i } = roundOf(size, m)
+  return r === 0 ? null : [matchAt(size, r - 1, 2 * i), matchAt(size, r - 1, 2 * i + 1)]
+}
+
+/**
+ * A path pick (T-0219, Hanna, 13 Dec 2026): a match whose picks close before its players are known
+ * (a feeder still to be played closes at the same moment, like a later round in the same evening).
+ */
+export function pathMatch(b: Bracket, m: number): boolean {
+  if (known(b, m) || b.res[m] >= 0) return false
+  const f = feeders(b.size, m)
+  const at = closesAt(b, m)
+  return !!f && !!at && f.some((k) => b.res[k] < 0 && (closesAt(b, k) === at || pathMatch(b, k)))
+}
+
+/** Who a person can pick in a path match: per side the known player, else their own pick there. */
+export function pathOptions(b: Bracket, person: number, m: number): number[] {
+  const f = feeders(b.size, m)
+  if (!f) return playersOf(b, m).filter((x) => x >= 0)
+  return f.map((k) => (b.res[k] >= 0 ? b.res[k] : (b.picks[person]?.[k] ?? NONE))).filter((x) => x >= 0)
+}
+
+/** A path pick whose player is already out (lost a match with a result): it can't score. */
+export function deadPick(b: Pick<Bracket, 'size' | 'names' | 'res'>, slot: number, m: number): boolean {
+  if (slot < 0 || b.res[m] >= 0) return false
+  for (let k = 0; k < matchCount(b.size); k++) if (b.res[k] >= 0 && b.res[k] !== slot && playersOf(b, k).includes(slot)) return true
+  return false
 }
 
 export function setName(b: Bracket, slot: number, name: string): Bracket {
   if (slot < 0 || slot >= b.size) return b
   const names = [...b.names]
   names[slot] = cleanName(name) ?? ''
-  return { ...b, names }
+  const next = { ...b, names }
+  // another player in the slot: the nickname was the old one's
+  return names[slot] !== b.names[slot] && nicknameOf(b, slot) ? setNickname(next, slot, null) : next
+}
+
+// ---------------------------------------------------------------- nicknames (T-0220)
+
+/** a nickname's length: "The Flying Scotsman" is 19 */
+export const NICK_LEN = 24
+/** all of a bracket's nicknames together (a Worlds' 128 average about 10 characters): keeps the worst case in the budget (D-0139) */
+export const NICKS_CHARS = 2000
+
+const nickList = (b: Pick<Bracket, 'nk' | 'size'>) => (b.nk ?? '').split('|').slice(0, b.size)
+
+/** A player's nickname in this bracket, or null. */
+export function nicknameOf(b: Pick<Bracket, 'nk' | 'size'>, slot: number): string | null {
+  return nickList(b)[slot] || null
+}
+
+/** A nickname cleaned: trimmed, no `|`, at most NICK_LEN characters; null when empty. */
+export function cleanNick(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const t = raw.replace(/[|\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, NICK_LEN).trim()
+  return t || null
+}
+
+/** A nickname set (or cleared) for a named slot; refused (same bracket back) when all of them would pass NICKS_CHARS. */
+export function setNickname(b: Bracket, slot: number, raw: string | null): Bracket {
+  if (slot < 0 || slot >= b.size || (raw !== null && !b.names[slot])) return b
+  const nick = raw === null ? null : cleanNick(raw)
+  if (raw !== null && !nick) return b
+  const list = nickList(b)
+  while (list.length < b.size) list.push('')
+  list[slot] = nick ?? ''
+  const nk = list.join('|').replace(/\|+$/, '')
+  if (nk.length > NICKS_CHARS) return b
+  const next: Bracket = { ...b, nk }
+  if (!nk) delete next.nk
+  return next
+}
+
+function cleanNicks(raw: unknown, b: Pick<Bracket, 'size' | 'names'>): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const list = raw.split('|').slice(0, b.size).map((x, slot) => (b.names[slot] ? (cleanNick(x) ?? '') : ''))
+  let nk = list.join('|').replace(/\|+$/, '')
+  while (nk.length > NICKS_CHARS) nk = nk.slice(0, nk.lastIndexOf('|')).replace(/\|+$/, '')
+  return nk || undefined
 }
 
 /** The other people: up to three names; their picks follow them by place. */
@@ -337,12 +517,16 @@ export function setPeople(b: Bracket, people: readonly string[]): Bracket {
   return { ...b, people: list, picks: [b.picks[0] ?? blank(), ...list.map((_, i) => b.picks[i + 1] ?? blank())] }
 }
 
-/** A pick: only between the match's two known players, and never once its real result is in. */
-export function setPick(b: Bracket, person: number, m: number, slot: number, today?: string): Bracket {
+/**
+ * A pick: between the match's two known players, or (a path match, T-0219) between the players the
+ * person has coming through; never once its real result is in or its picks have closed.
+ */
+export function setPick(b: Bracket, person: number, m: number, slot: number, today?: string, clock?: string): Bracket {
   if (person < 0 || person > b.people.length || m < 0 || m >= matchCount(b.size)) return b
-  if (b.res[m] >= 0 || !known(b, m) || !playersOf(b, m).includes(slot)) return b
-  // from midnight on the match's day its picks are closed (Hanna, 6 Dec 2026)
-  if (today && pickClosed(b, m, today)) return b
+  if (b.res[m] >= 0) return b
+  if (known(b, m) ? !playersOf(b, m).includes(slot) : !(pathMatch(b, m) && pathOptions(b, person, m).includes(slot))) return b
+  // closed from the session's closing time on the match's day (T-0219; before it from midnight, Hanna, 6 Dec 2026)
+  if (today && pickClosed(b, m, today, clock)) return b
   const picks = b.picks.map((p) => [...p])
   while (picks.length <= person) picks.push(Array(b.size - 1).fill(NONE))
   picks[person][m] = slot
@@ -363,8 +547,18 @@ export function setResult(b: Bracket, m: number, slot: number, today: string): B
 export function undoResult(b: Bracket, m: number): Bracket {
   if (m < 0 || m >= matchCount(b.size) || b.res[m] < 0) return b
   const res = [...b.res]
-  for (let k = m; k >= 0 && res[k] >= 0; k = nextMatch(b.size, k)) res[k] = NONE
+  const gone: number[] = []
+  for (let k = m; k >= 0 && res[k] >= 0; k = nextMatch(b.size, k)) {
+    res[k] = NONE
+    gone.push(k)
+  }
   const next: Bracket = { ...b, res }
+  // the later matches' stats go with their results (their players can change); this match's stay (a wrong tap)
+  if (b.stats && gone.length > 1) {
+    const stats = b.stats.map((x, k) => (k !== m && gone.includes(k) ? '' : x))
+    if (stats.some(Boolean)) next.stats = stats
+    else delete next.stats
+  }
   const last = (b.last ?? []).filter((k) => res[k] >= 0)
   if (last.length) next.last = last
   else delete next.last
@@ -559,6 +753,310 @@ export function knownNames(p: Predict): string[] {
   return [...new Set(all)].sort((a, b) => a.localeCompare(b))
 }
 
+// ---------------------------------------------------------------- match stats and records (T-0209)
+
+/** a 3-dart average in tenths, up to 180.0 */
+export const AVG_MAX = 1800
+/** a checkout percentage in tenths, up to 100.0 */
+export const PCT_MAX = 1000
+/** 180s, big fishes or checkouts hit of one player in one match */
+export const COUNT_MAX = 99
+/** a tournament record (180s or big fishes in one edition) */
+export const RECORD_MAX = 9999
+/** average, 180s, big fishes, checkout % and checkouts hit (T-0209) */
+/** points scored in one match by one player (T-0212); 36³ - 1, three base-36 places (a 13-set final is at most 65 legs × 501) */
+export const POINTS_MAX = 46_655
+/** darts thrown in one match by one player */
+export const DARTS_MAX = 9_999
+/** checkout tries (darts at a double) in one match by one player */
+export const TRIES_MAX = 999
+/** a leg's darts */
+export const LEG_MAX = 99
+/** the highest checkout (T-0216) */
+export const CHECKOUT_MAX = 170
+/** darts thrown in the first 9 of every leg of one match by one player (T-0216) */
+export const FIRST9_DARTS_MAX = 999
+/** sets (or legs, in a match without sets) in one match: one base-36 place */
+export const SETS_MAX = 35
+/**
+ * average, 180s, big fishes, checkout % and checkouts hit (T-0209); points, darts thrown, checkout
+ * tries, the quickest leg won (darts) and the legs won in 12 darts or fewer (T-0212)
+ */
+export type StatKind = 'avg' | 't' | 'f' | 'co' | 'ch' | 'pt' | 'd' | 'tr' | 'q' | 'q12' | 'hc' | 'f9' | 'f9d' | 'ss' | 'cbs' | 'cbl'
+/**
+ * in the order they are saved; T-0216 added the highest checkout (`hc`), the first-9 points and
+ * darts (`f9`, `f9d`), the sets won (`ss`, legs in a match without sets), and the comeback: both
+ * players' sets when the winner was furthest behind (`cbs`) and their legs in the deciding set
+ * when the winner was furthest behind in it (`cbl`)
+ */
+export const STAT_KINDS: readonly StatKind[] = ['avg', 't', 'f', 'co', 'ch', 'pt', 'd', 'tr', 'q', 'q12', 'hc', 'f9', 'f9d', 'ss', 'cbs', 'cbl']
+/** per kind both players' value, the match's first player first; null while not known; averages and checkout % in tenths */
+export type MatchStats = Record<StatKind, [number | null, number | null]>
+
+const STAT_MAX: Record<StatKind, number> = {
+  avg: AVG_MAX,
+  t: COUNT_MAX,
+  f: COUNT_MAX,
+  co: PCT_MAX,
+  ch: COUNT_MAX,
+  pt: POINTS_MAX,
+  d: DARTS_MAX,
+  tr: TRIES_MAX,
+  q: LEG_MAX,
+  q12: COUNT_MAX,
+  hc: CHECKOUT_MAX,
+  f9: POINTS_MAX,
+  f9d: FIRST9_DARTS_MAX,
+  ss: SETS_MAX,
+  cbs: SETS_MAX,
+  cbl: SETS_MAX,
+}
+export const statMax = (k: StatKind) => STAT_MAX[k]
+/** the quickest leg takes at least 9 darts, a checkout at least 2; everything else can be 0 */
+export const statMin = (k: StatKind) => (k === 'q' ? 9 : k === 'hc' ? 2 : 0)
+/** each value's width in base-36 places: the most it can be, written in base 36 */
+const STAT_WIDTH = Object.fromEntries(Object.entries(STAT_MAX).map(([k, max]) => [k, max.toString(36).length])) as Record<StatKind, number>
+/** a match's stats text: base-36 values of fixed width, `_` for an empty place (D-0140) */
+const STATS_TEXT = /^[0-9a-z_]{1,80}$/
+/** "2024/25" or "2024" */
+const EDITION = /^\d{4}(\/\d{2})?$/
+export const isEdition = (x: unknown): x is string => typeof x === 'string' && EDITION.test(x)
+
+/** A typed average ("104.2", "104,2") or checkout % ("64.3") in tenths, or null when it isn't one up to `max`. */
+export function avgTenths(v: unknown, max = AVG_MAX): number | null {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^\s*\d{1,3}([.,]\d+)?\s*%?\s*$/.test(v) ? Number(v.trim().replace(/\s*%$/, '').replace(',', '.')) : NaN
+  if (!Number.isFinite(n)) return null
+  const t = Math.round(n * 10)
+  return t >= 0 && t <= max ? t : null
+}
+/** 1042 → "104.2" */
+export const avgText = (tenths: number) => (tenths / 10).toFixed(1)
+
+function parseStats(s: string | undefined): MatchStats {
+  const text = s && STATS_TEXT.test(s) ? s : ''
+  let at = 0
+  const next = (k: StatKind): number | null => {
+    const w = STAT_WIDTH[k]
+    const part = text.slice(at, at + w)
+    at += w
+    if (part.length < w || !/^[0-9a-z]+$/.test(part)) return null
+    const n = parseInt(part, 36)
+    return n >= statMin(k) && n <= statMax(k) ? n : null
+  }
+  return Object.fromEntries(STAT_KINDS.map((k) => [k, [next(k), next(k)]])) as MatchStats
+}
+
+const encodeStats = (st: MatchStats) => {
+  const parts = STAT_KINDS.flatMap((k) => st[k].map((x) => (x === null ? '_'.repeat(STAT_WIDTH[k]) : x.toString(36).padStart(STAT_WIDTH[k], '0'))))
+  // empty places at the end left off
+  return parts.join('').replace(/_+$/, '')
+}
+
+/** A match's stats (every value null when none are in). */
+export const statsOf = (b: Pick<Bracket, 'stats'>, m: number): MatchStats => parseStats(b.stats?.[m])
+export const hasStats = (st: MatchStats) => STAT_KINDS.some((k) => st[k].some((x) => x !== null))
+
+/**
+ * One stat set (an average in tenths, a count) or cleared (null), for the match's first (0) or second
+ * (1) player; only once both players are known. Her own typing and Claude's filling both come here.
+ */
+export function setStat(b: Bracket, m: number, kind: StatKind, side: 0 | 1, value: number | null): Bracket {
+  if (m < 0 || m >= matchCount(b.size) || !known(b, m) || !STAT_KINDS.includes(kind) || (side !== 0 && side !== 1)) return b
+  if (value !== null && !(Number.isInteger(value) && value >= statMin(kind) && value <= statMax(kind))) return b
+  const st = statsOf(b, m)
+  if (st[kind][side] === value) return b
+  st[kind][side] = value
+  const stats = Array.from({ length: matchCount(b.size) }, (_, k) => (k === m ? encodeStats(st) : (b.stats?.[k] ?? '')))
+  const next: Bracket = { ...b, stats }
+  if (!stats.some(Boolean)) delete next.stats
+  return next
+}
+
+/** Stats that fit: one text per match, only for matches whose players are known, each value in range. */
+function cleanStats(raw: unknown, b: Pick<Bracket, 'size' | 'names' | 'res'>): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const stats = Array.from({ length: matchCount(b.size) }, (_, m) => (typeof raw[m] === 'string' && known(b, m) ? encodeStats(parseStats(raw[m])) : ''))
+  return stats.some(Boolean) ? stats : undefined
+}
+
+/** A tournament's records (both kinds unset when none). */
+export const recordsOf = (p: Pick<Predict, 'records'>, code: string): TourRecords => (Object.hasOwn(p.records ?? {}, code) ? p.records![code] : {})
+
+/** A record set ([count, edition]) or cleared (null) for a knock-out tournament. */
+export type RecordKind = 't' | 'f' | 'n'
+export const RECORD_KINDS: readonly RecordKind[] = ['t', 'f', 'n']
+
+export function setRecord(p: Predict, code: string, kind: RecordKind, value: [number, string] | null): Predict {
+  if (!isKnockout(code) || !RECORD_KINDS.includes(kind)) return p
+  if (value !== null && !(Number.isInteger(value[0]) && value[0] >= 0 && value[0] <= RECORD_MAX && isEdition(value[1]))) return p
+  const rec: TourRecords = { ...recordsOf(p, code) }
+  if (value) rec[kind] = [value[0], value[1]]
+  else delete rec[kind]
+  const records = { ...(p.records ?? {}) }
+  if (rec.t || rec.f || rec.n) records[code] = rec
+  else delete records[code]
+  const next: Predict = { ...p, records }
+  if (!Object.keys(records).length) delete next.records
+  return next
+}
+
+function cleanRecords(raw: unknown): Record<string, TourRecords> | undefined {
+  if (!isObj(raw)) return undefined
+  const out: Record<string, TourRecords> = {}
+  for (const [code, r] of Object.entries(raw)) {
+    if (!isKnockout(code) || !isObj(r)) continue
+    const rec: TourRecords = {}
+    for (const k of RECORD_KINDS) {
+      const v = r[k]
+      if (Array.isArray(v) && Number.isInteger(v[0]) && v[0] >= 0 && v[0] <= RECORD_MAX && isEdition(v[1])) rec[k] = [v[0], v[1]]
+    }
+    if (rec.t || rec.f || rec.n) out[code] = rec
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
+// ---------------------------------------------------------------- doubles used (T-0210)
+
+/** D1–D20 are places 0–19, the bull (D25) place 20 */
+export const DOUBLES = 21
+/** legs won on one double in one tournament */
+export const DOUBLE_MAX = 9999
+/** "D20", "D7", or "Bull" for place 20 */
+export const doubleLabel = (i: number) => (i === DOUBLES - 1 ? 'Bull' : `D${i + 1}`)
+
+/** A double as Claude or a page writes it ("D20", "d 16", "20", "BULL", "D25", "DB") → its place, or null. */
+export function doubleBit(raw: unknown): number | null {
+  if (typeof raw === 'number') return Number.isInteger(raw) && raw >= 1 && raw <= 20 ? raw - 1 : raw === 25 ? DOUBLES - 1 : null
+  if (typeof raw !== 'string') return null
+  const s = raw.trim().toUpperCase().replace(/\s+/g, '')
+  if (['BULL', 'BULLSEYE', 'DB', 'D25', '25', 'DBULL', 'INNERBULL'].includes(s)) return DOUBLES - 1
+  const m = /^D?(\d{1,2})$/.exec(s)
+  const n = m ? Number(m[1]) : 0
+  return n >= 1 && n <= 20 ? n - 1 : null
+}
+
+/**
+ * The legs won per double, the doubles used (count above 0), all legs, and the matches the data comes
+ * from: one round's, or the whole tournament's (null, the sum of the rounds).
+ */
+export function doublesOf(b: Pick<Bracket, 'dbl'>, round: number | null = null): { counts: number[]; matches: number; used: number[]; legs: number } {
+  const rows = round === null ? (b.dbl ?? []) : [b.dbl?.[round] ?? []]
+  const counts = Array.from({ length: DOUBLES }, (_, i) => rows.reduce((x, row) => x + (row[i] ?? 0), 0))
+  const used = counts.flatMap((c, i) => (c > 0 ? [i] : []))
+  return { counts, matches: rows.reduce((x, row) => x + (row[DOUBLES] ?? 0), 0), used, legs: counts.reduce((x, y) => x + y, 0) }
+}
+
+/**
+ * Only goes up (Hanna, 13 Dec 2026): the given counts are the round's totals so far, and each double
+ * keeps the larger of what it had and what is given (null: unchanged); the same for the round's
+ * matches with data, at most the round's matches.
+ */
+export function addDoubles(b: Bracket, round: number, counts: readonly (number | null)[], matches: number | null): Bracket {
+  const ok = (v: number | null, max: number) => v === null || (Number.isInteger(v) && v >= 0 && v <= max)
+  if (!Number.isInteger(round) || round < 0 || round >= roundCount(b.size)) return b
+  if (counts.length > DOUBLES || !counts.every((v) => ok(v, DOUBLE_MAX)) || !ok(matches, 100_000)) return b
+  const now = doublesOf(b, round)
+  const next = [...now.counts.map((c, i) => Math.max(c, counts[i] ?? 0)), Math.min(Math.max(now.matches, matches ?? 0), matchesIn(b.size, round))]
+  if (next.every((v, i) => v === (i < DOUBLES ? now.counts[i] : now.matches))) return b
+  const dbl = Array.from({ length: roundCount(b.size) }, (_, r) => (r === round ? next : [...(b.dbl?.[r] ?? [])]))
+  return { ...b, dbl: dbl.map(trimZeros) }
+}
+
+function cleanDoubles(raw: unknown, size: number): number[][] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const rows = Array.from({ length: roundCount(size) }, (_, r) => {
+    const row = Array.isArray(raw[r]) ? (raw[r] as unknown[]) : []
+    const v = Array.from({ length: DOUBLES + 1 }, (_, i) => (Number.isInteger(row[i]) && (row[i] as number) >= 0 && (row[i] as number) <= DOUBLE_MAX ? (row[i] as number) : 0))
+    v[DOUBLES] = Math.min(v[DOUBLES], matchesIn(size, r))
+    return trimZeros(v)
+  })
+  return rows.some((x) => x.length) ? rows : undefined
+}
+
+// ---------------------------------------------------------------- legs (T-0211)
+
+/** the fewest darts a leg can take */
+export const LEG_DARTS_MIN = 9
+/** legs of this many darts or more share the last place */
+export const LEG_DARTS_TOP = 40
+/** legs won in one round in one number of darts */
+export const LEG_COUNT_MAX = 999
+/** 9-darters kept per bracket */
+export const NINE_MAX = 12
+const LEG_PLACES = LEG_DARTS_TOP - LEG_DARTS_MIN + 1
+
+/** A round's legs won per number of darts (index 0 = 9 darts), always LEG_PLACES long. */
+export const roundLegs = (b: Pick<Bracket, 'legs'>, r: number): number[] => Array.from({ length: LEG_PLACES }, (_, k) => b.legs?.[r]?.[k] ?? 0)
+
+/** A number of darts → its place, or null (under 9 or not a whole number); 40 and over share the last place. */
+export const legPlace = (darts: number) => (Number.isInteger(darts) && darts >= LEG_DARTS_MIN ? Math.min(darts, LEG_DARTS_TOP) - LEG_DARTS_MIN : null)
+
+const trimZeros = (v: number[]) => {
+  let n = v.length
+  while (n > 0 && v[n - 1] === 0) n--
+  return v.slice(0, n)
+}
+
+/**
+ * Only goes up (Hanna, 13 Dec 2026): `counts` are the round's totals per place (null: unchanged), and
+ * each place keeps the larger of what it had and what is given.
+ */
+export function addLegDarts(b: Bracket, r: number, counts: readonly (number | null)[]): Bracket {
+  if (!Number.isInteger(r) || r < 0 || r >= roundCount(b.size) || counts.length > LEG_PLACES) return b
+  if (!counts.every((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= LEG_COUNT_MAX))) return b
+  const now = roundLegs(b, r)
+  const next = now.map((c, k) => Math.max(c, counts[k] ?? 0))
+  if (next.every((c, k) => c === now[k])) return b
+  const legs = Array.from({ length: roundCount(b.size) }, (_, k) => (k === r ? trimZeros(next) : trimZeros(roundLegs(b, k))))
+  return { ...b, legs }
+}
+
+function cleanLegs(raw: unknown, size: number): number[][] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const legs = Array.from({ length: roundCount(size) }, (_, r) =>
+    trimZeros(Array.from({ length: LEG_PLACES }, (_, k) => {
+      const v = Array.isArray(raw[r]) ? raw[r][k] : 0
+      return Number.isInteger(v) && v >= 0 && v <= LEG_COUNT_MAX ? (v as number) : 0
+    })),
+  )
+  return legs.some((x) => x.length) ? legs : undefined
+}
+
+/** A 9-darter added (once: the same player, opponent and round again is ignored), at most NINE_MAX. */
+export function addNineDarter(b: Bracket, player: number, opp: number, r: number): Bracket {
+  return addThrow(b, 'nine', NINE_MAX, player, opp, r)
+}
+
+/** the most big fishes kept per bracket (T-0214); a Worlds has had about 20 */
+export const FISH_MAX = 40
+
+/** A big fish added (T-0214): once (the same player, opponent and round again is ignored), at most FISH_MAX. */
+export function addBigFish(b: Bracket, player: number, opp: number, r: number): Bracket {
+  return addThrow(b, 'fish', FISH_MAX, player, opp, r)
+}
+
+function addThrow(b: Bracket, key: 'nine' | 'fish', max: number, player: number, opp: number, r: number): Bracket {
+  const ok = (s: number) => Number.isInteger(s) && s >= 0 && s < b.size && !!b.names[s]
+  if (!ok(player) || !ok(opp) || player === opp || !Number.isInteger(r) || r < 0 || r >= roundCount(b.size)) return b
+  const list = b[key] ?? []
+  if (list.length >= max || list.some(([p, o, x]) => p === player && o === opp && x === r)) return b
+  return { ...b, [key]: [...list, [player, opp, r]] }
+}
+
+function cleanNine(raw: unknown, b: Pick<Bracket, 'size' | 'names'>, max = NINE_MAX): number[][] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const out: number[][] = []
+  for (const x of raw) {
+    if (!Array.isArray(x) || out.length >= max) continue
+    const [p, o, r] = x as unknown[]
+    const slot = (s: unknown) => Number.isInteger(s) && (s as number) >= 0 && (s as number) < b.size && !!b.names[s as number]
+    if (!slot(p) || !slot(o) || p === o || !Number.isInteger(r) || (r as number) < 0 || (r as number) >= roundCount(b.size)) continue
+    if (out.some(([a, c, d]) => a === p && c === o && d === r)) continue
+    out.push([p as number, o as number, r as number])
+  }
+  return out.length ? out : undefined
+}
+
 // ---------------------------------------------------------------- the cleaner
 
 const byteSize = (x: unknown) => new TextEncoder().encode(JSON.stringify(x)).length
@@ -593,6 +1091,7 @@ function cleanBracket(raw: unknown): Bracket | null {
   if (raw.go === 1) b.go = 1
   if (isDay(raw.done) && finished(b)) b.done = raw.done
   if (typeof raw.days === 'string' && raw.days.length === 4 * (size - 1) && /^\d+$/.test(raw.days) && !/^0+$/.test(raw.days)) b.days = raw.days
+  if (typeof raw.sess === 'string' && raw.sess.length <= size - 1 && /^[ae-]*[ae]$/.test(raw.sess)) b.sess = raw.sess
   if (isObj(raw.seeds)) {
     const seeds: Record<string, number> = {}
     const used = new Set<number>()
@@ -608,6 +1107,18 @@ function cleanBracket(raw: unknown): Bracket | null {
     const last = [...new Set(raw.last.filter((k): k is number => Number.isInteger(k) && k >= 0 && k < size - 1 && res[k] >= 0))].slice(-LAST_RESULTS)
     if (last.length) b.last = last
   }
+  const stats = cleanStats(raw.stats, b)
+  if (stats) b.stats = stats
+  const dbl = cleanDoubles(raw.dbl, size)
+  if (dbl) b.dbl = dbl
+  const legs = cleanLegs(raw.legs, size)
+  if (legs) b.legs = legs
+  const nine = cleanNine(raw.nine, b)
+  if (nine) b.nine = nine
+  const nk = cleanNicks(raw.nk, b)
+  if (nk) b.nk = nk
+  const fish = cleanNine(raw.fish, b, FISH_MAX)
+  if (fish) b.fish = fish
   return b
 }
 
@@ -674,6 +1185,8 @@ export function cleanPredict(raw: unknown): Predict {
   }
   const top = cleanTop(raw.top)
   if (top) out.top = top
+  const records = cleanRecords(raw.records)
+  if (records) out.records = records
   while (byteSize(out) > PREDICT_BUDGET) {
     const i = out.kept.findIndex((k) => k.names)
     if (i >= 0) {

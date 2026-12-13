@@ -18,6 +18,17 @@ import {
   matchDay,
   pickClosed,
   setMatchDay,
+  nicknameOf,
+  setNickname,
+  NICK_LEN,
+  CLOSES,
+  deadPick,
+  dutchClock,
+  pathMatch,
+  pathOptions,
+  sessionOf,
+  sessionSet,
+  setMatchSession,
   leaders,
   roundOf,
   matchAt,
@@ -33,9 +44,12 @@ import {
   setPick,
   setResult,
   undoResult,
+  recordsOf,
+  setRecord,
+  setStat,
   withBracket,
 } from '#/lib/darts/predict'
-import type { Bracket, BracketWindow } from '#/lib/darts/predict'
+import type { Bracket, BracketWindow, RecordKind, StatKind, TourRecords } from '#/lib/darts/predict'
 import { dayDiff, tournamentOf } from '#/lib/darts/tournaments'
 import { addDaysIso } from '#/lib/darts/ical'
 import { usePredict } from './usePredict'
@@ -43,7 +57,11 @@ import { BracketTree } from './BracketTree'
 import { Flag, FlagsContext, NameFlag, SeedsContext, SlotSeed, TopContext } from './Flag'
 import { COUNTRIES } from '#/lib/darts/countries'
 import { fillOfficialDraw, officialDrawFits } from '#/lib/darts/worldsDraw'
-import { matchTime, matchTimeLine } from '#/lib/darts/orderOfPlay'
+import { matchTime, matchTimeLine, resultsOrder } from '#/lib/darts/orderOfPlay'
+import { AveragesCard, CheckoutCard, HighestCheckoutsCard, MatchStatsEditor, StatsSection, TotalsCard } from './BracketStats'
+import { statsSummary } from '#/lib/darts/predictStats'
+import { LegsCard } from './BracketDoubles'
+import { LeaderboardsCard } from './BracketLeaders'
 
 /** "Thu 12 Dec" */
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -111,7 +129,15 @@ export function BracketPage({ window: w, nick, today }: { window: BracketWindow;
             }}
           />
         ) : (
-          <BracketPlay bracket={b} nick={nick} today={today} onChange={save} onEdit={() => setEditing(true)} />
+          <BracketPlay
+            bracket={b}
+            nick={nick}
+            today={today}
+            onChange={save}
+            onEdit={() => setEditing(true)}
+            records={recordsOf(p, b.code)}
+            onRecord={(kind, v) => setP(setRecord(p, b.code, kind, v))}
+          />
         )}
       </div>
       </SeedsContext.Provider>
@@ -233,6 +259,8 @@ function BracketSetup({
                     if ((names[slot] ?? '') !== b.names[slot]) onChange(setName(b, slot, names[slot] ?? ''))
                   }}
                 />
+                {/* her own nickname for the player, never overwritten by Claude (T-0220) */}
+                <NickField bracket={b} slot={slot} onChange={onChange} />
                 </div>
               ))}
               <DayField bracket={b} m={m} label={`Day of match ${m + 1}`} onChange={onChange} />
@@ -272,19 +300,42 @@ type Mode = 'picks' | 'results'
  * 🏁 Results, and on Picks one "Picking for" switch; the score, the rounds, the match cards (played
  * ones at the bottom) and the last-16 tree.
  */
-function BracketPlay({ bracket: b, nick, today, onChange, onEdit }: { bracket: Bracket; nick: string; today: string; onChange: (b: Bracket) => void; onEdit: () => void }) {
+function BracketPlay({
+  bracket: b,
+  nick,
+  today,
+  onChange,
+  onEdit,
+  records,
+  onRecord,
+}: {
+  bracket: Bracket
+  nick: string
+  today: string
+  onChange: (b: Bracket) => void
+  onEdit: () => void
+  records: TourRecords
+  onRecord: (kind: RecordKind, value: [number, string] | null) => void
+}) {
   const labels = roundLabels(b.size)
   const [round, setRound] = useState(() => startRound(b))
   const [who, setWho] = useState(0)
   const [mode, setMode] = useState<Mode>('picks')
+  // once a minute, so picks close at 11:59 / 17:59 on an open page too (T-0219)
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setTick((x) => x + 1), 60_000)
+    return () => clearInterval(t)
+  }, [])
   const people = [nick, ...b.people]
   const person = Math.min(who, people.length - 1)
   const lines = scores(b, nick)
   const lead = leaders(lines)
   const anyResult = lines[0].of > 0
   const count = matchesIn(b.size, round)
-  // open matches first, played ones at the bottom of the round (Hanna, 6 Dec 2026)
-  const order = Array.from({ length: count }, (_, i) => i).sort((x, y) => {
+  // open matches first, played ones at the bottom of the round (Hanna, 6 Dec 2026); entering results,
+  // each in playing order (T-0213, 13 Dec 2026): it follows the saved results, so it moves on a tap, never while typing
+  const order = mode === 'results' ? resultsOrder(b, round, count) : Array.from({ length: count }, (_, i) => i).sort((x, y) => {
     const px = b.res[matchAt(b.size, round, x)] >= 0 ? 1 : 0
     const py = b.res[matchAt(b.size, round, y)] >= 0 ? 1 : 0
     return px - py || x - y
@@ -326,49 +377,69 @@ function BracketPlay({ bracket: b, nick, today, onChange, onEdit }: { bracket: B
         )}
       </div>
 
-      {/* on a computer the score takes half the width, Latest results the other half (Hanna, 6 Dec 2026) */}
-      <section className="dash-card" aria-labelledby="bracket-score-title">
-        <h2 id="bracket-score-title">Score</h2>
-        <table className="bracket-score">
-          <thead>
-            <tr>
-              <th scope="col">Who</th>
-              <th scope="col">Right picks</th>
-            </tr>
-          </thead>
-          <tbody>
-            {/* the leader on top (Hanna, 6 Dec 2026): most right picks (no points); colours stay per person */}
-            {lines
-              .map((l, i) => ({ l, i }))
-              .sort((x, y) => y.l.ok - x.l.ok || x.i - y.i)
-              .map(({ l, i }) => (
-              <tr key={i} className={anyResult && lead.includes(i) ? 'lead' : undefined}>
-                <th scope="row">
-                  <span className="bracket-badge" style={{ ['--who' as string]: PERSON_COLOURS[i] }} aria-hidden>
-                    {initial(l.n)}
-                  </span>{' '}
-                  {l.n}
-                  {anyResult && lead.includes(i) && <span className="bracket-lead">{lead.length > 1 ? ' · shares the lead' : ' · leads'}</span>}
-                </th>
-                <td>{`${l.ok} of ${l.of}`}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+      {/* two columns on a computer, each card straight under the one before, no empty space (Hanna, 13 Dec 2026, T-0213):
+          left Score and Today's games, right Latest results and the top 32; a phone keeps one column */}
+      <div className="bracket-flow darts-wide">
+        <div className="bracket-flow-col">
+          {/* on a computer the score takes half the width, Latest results the other half (Hanna, 6 Dec 2026) */}
+          <section className="dash-card bracket-score-card" aria-labelledby="bracket-score-title">
+            <h2 id="bracket-score-title">Score</h2>
+            <table className="bracket-score">
+              <thead>
+                <tr>
+                  <th scope="col">Who</th>
+                  <th scope="col">Right picks</th>
+                </tr>
+              </thead>
+              <tbody>
+                {/* the leader on top (Hanna, 6 Dec 2026): most right picks (no points); colours stay per person */}
+                {lines
+                  .map((l, i) => ({ l, i }))
+                  .sort((x, y) => y.l.ok - x.l.ok || x.i - y.i)
+                  .map(({ l, i }) => (
+                  <tr key={i} className={anyResult && lead.includes(i) ? 'lead' : undefined}>
+                    <th scope="row">
+                      <span className="bracket-badge" style={{ ['--who' as string]: PERSON_COLOURS[i] }} aria-hidden>
+                        {initial(l.n)}
+                      </span>{' '}
+                      {l.n}
+                      {anyResult && lead.includes(i) && <span className="bracket-lead">{lead.length > 1 ? ' · shares the lead' : ' · leads'}</span>}
+                    </th>
+                    <td>{`${l.ok} of ${l.of}`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+          {/* Today's games and the Order of Merit's top 32 side by side on a computer (Hanna, 6 Dec 2026) */}
+          <section className="dash-card" aria-labelledby="bracket-today-title">
+            <h2 id="bracket-today-title">Today's games</h2>
+            {todaysGames(b, today).length > 0 ? (
+              <TodaysGamesList bracket={b} games={todaysGames(b, today)} people={people} />
+            ) : (
+              <p className="small-text muted">No games today. Fill in the days in the draw (Edit the draw), and today's matches show here.</p>
+            )}
+          </section>
+        </div>
+        <div className="bracket-flow-col">
+          <LatestResults bracket={b} people={people} labels={labels} />
+          <Top32Card />
+        </div>
+      </div>
 
-      <LatestResults bracket={b} people={people} labels={labels} />
-
-      {/* Today's games and the Order of Merit's top 32 side by side on a computer (Hanna, 6 Dec 2026) */}
-      <section className="dash-card" aria-labelledby="bracket-today-title">
-        <h2 id="bracket-today-title">Today's games</h2>
-        {todaysGames(b, today).length > 0 ? (
-          <TodaysGamesList bracket={b} games={todaysGames(b, today)} people={people} />
-        ) : (
-          <p className="small-text muted">No games today. Fill in the days in the draw (Edit the draw), and today's matches show here.</p>
-        )}
-      </section>
-      <Top32Card />
+      {/* every stat block in one collapsible section, remembered per device (Hanna, 13 Dec 2026, T-0214) */}
+      <StatsSection summary={statsSummary(b)}>
+        {/* a round's best and lowest averages, and the 180s and big fishes against the record (T-0209) */}
+        <AveragesCard bracket={b} labels={labels} />
+        <CheckoutCard bracket={b} labels={labels} />
+        {/* the highest checkouts (T-0216) */}
+        <HighestCheckoutsCard bracket={b} labels={labels} />
+        <TotalsCard bracket={b} records={records} onRecord={onRecord} />
+        {/* the legs: the doubles they were won on (T-0210) and the darts they took (T-0211) */}
+        <LegsCard bracket={b} labels={labels} />
+        {/* the players' leaderboards over the whole tournament (T-0212) */}
+        <LeaderboardsCard bracket={b} labels={labels} />
+      </StatsSection>
 
       <section className="dash-card darts-wide" aria-labelledby="bracket-round-title">
         <h2 id="bracket-round-title">{mode === 'results' ? `🏁 ${labels[round]}: results` : labels[round]}</h2>
@@ -392,9 +463,11 @@ function BracketPlay({ bracket: b, nick, today, onChange, onEdit }: { bracket: B
                 person={person}
                 mode={mode}
                 today={today}
-                onPick={(slot) => onChange(setPick(b, person, m, slot, today))}
+                onPick={(slot) => onChange(setPick(b, person, m, slot, today, clockOn(today)))}
+                onSession={(s) => onChange(setMatchSession(b, m, s))}
                 onWinner={(slot) => onChange(setResult(b, m, slot, today))}
                 onUndo={() => onChange(undoResult(b, m))}
+                onStat={(kind, side, v) => onChange(setStat(b, m, kind, side, v))}
               />
             )
           })}
@@ -455,6 +528,8 @@ function MatchCard({
   onPick,
   onWinner,
   onUndo,
+  onStat,
+  onSession,
 }: {
   bracket: Bracket
   m: number
@@ -466,6 +541,8 @@ function MatchCard({
   onPick: (slot: number) => void
   onWinner: (slot: number) => void
   onUndo: () => void
+  onStat: (kind: StatKind, side: 0 | 1, value: number | null) => void
+  onSession: (s: 'a' | 'e' | null) => void
 }) {
   const [a, c] = playersOf(b, m)
   const ready = a >= 0 && c >= 0
@@ -478,10 +555,15 @@ function MatchCard({
   // the match's day (Hanna, 6 Dec 2026): picks can change until midnight before it
   const day = matchDay(b, m)
   const time = matchTime(b, m)
-  const closed = !locked && pickClosed(b, m, today)
+  // picks close at 11:59 (afternoon) or 17:59 (evening) Dutch time on the day (T-0219)
+  const closed = !locked && pickClosed(b, m, today, clockOn(today))
+  const closeAt = CLOSES[sessionOf(b, m)]
   const when = day
-    ? `${dayName(day)}${closed ? ' · 🔒 picks closed' : addDaysIso(today, 1) === day ? ' · picks close tonight' : ''}`
+    ? `${dayName(day)}${closed ? ' · 🔒 picks closed' : day === today || addDaysIso(today, 1) === day ? ` · picks close ${day === today ? 'at' : 'tomorrow at'} ${closeAt}` : ''}`
     : ''
+  // a path match (T-0219): its picks close before its players are known; pick from your own winners before it
+  const path = !ready && !locked && !results && pathMatch(b, m)
+  const options = path ? pathOptions(b, person, m) : []
   return (
     <li className={locked ? 'bracket-match done' : closed ? 'bracket-match closed' : 'bracket-match'}>
       <span className="small-text bracket-match-no">
@@ -491,6 +573,43 @@ function MatchCard({
       {/* the official order of play (Hanna, 11 Dec 2026, T-0194): session, place and start time */}
       {!locked && time && <span className="small-text bracket-match-time">{matchTimeLine(time)}</span>}
 
+      {path && (
+        <div className="bracket-pair bracket-path" role="group" aria-label={`${people[person]}'s path pick for match ${no}`}>
+          <span className="small-text bracket-path-label">Your path</span>
+          {options.length === 0 && <span className="small-text muted">Pick the matches before this one first.</span>}
+          {options.map((s) => {
+            const dead = pick === s && deadPick(b, s, m)
+            return (
+              <button
+                key={s}
+                type="button"
+                className={['bracket-player', pick === s ? 'on' : '', dead ? 'dead' : ''].filter(Boolean).join(' ')}
+                aria-pressed={pick === s}
+                aria-label={`${b.names[s]}: ${people[person]}'s path pick${dead ? ' (out already)' : ''}${closed ? ' (picks closed)' : ''}`}
+                disabled={closed}
+                onClick={() => onPick(s)}
+              >
+                <span className="bracket-player-name">
+                  <NameFlag name={b.names[s]} />
+                  {shortName(b.names[s])}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      {!locked && !path && pick >= 0 && !ready && deadPick(b, pick, m) && <span className="small-text bracket-path-dead">{`${people[person]}'s path pick ${shortName(b.names[pick])} is out`}</span>}
+      {results && !locked && (
+        <label className="small-text bracket-session">
+          Session{' '}
+          <select value={sessionSet(b, m) ?? ''} aria-label={`Session of match ${no}`} onChange={(e) => onSession((e.target.value || null) as 'a' | 'e' | null)}>
+            <option value="">{`Not set (${sessionOf(b, m) === 'e' ? 'evening' : 'afternoon'})`}</option>
+            <option value="a">Afternoon · picks close 11:59</option>
+            <option value="e">Evening · picks close 17:59</option>
+          </select>
+        </label>
+      )}
+      {!path && (
       <div className="bracket-pair">
         {[a, c].map((s, j) => {
           const by = s >= 0 ? pickedBy(s) : []
@@ -531,6 +650,8 @@ function MatchCard({
                 <NameFlag name={s >= 0 ? b.names[s] : undefined} />
                 {s >= 0 ? shortName(b.names[s]) : name(s)}
                 {won && ' 🏆'}
+                {/* the darts nickname, where known (T-0220) */}
+                {s >= 0 && nicknameOf(b, s) && <span className="bracket-nick">{nicknameOf(b, s)}</span>}
               </span>
               {by.length > 0 && (
                 <span className="bracket-badges">
@@ -552,6 +673,8 @@ function MatchCard({
           )
         })}
       </div>
+      )}
+      {results && locked && <MatchStatsEditor bracket={b} m={m} no={no} onChange={onStat} />}
     </li>
   )
 }
@@ -699,5 +822,33 @@ function Top32Card() {
         ))}
       </ol>
     </section>
+  )
+}
+
+/** The Dutch time now when it is still `today` there (T-0219); else none, and the whole day counts. */
+export function clockOn(today: string): string | undefined {
+  const c = dutchClock()
+  return c.day === today ? c.time : undefined
+}
+
+/** A player's darts nickname, typed or fixed by her (T-0220); saved when the field is left. */
+function NickField({ bracket: b, slot, onChange }: { bracket: Bracket; slot: number; onChange: (b: Bracket) => void }) {
+  const saved = nicknameOf(b, slot) ?? ''
+  const [value, setValue] = useState(saved)
+  useEffect(() => setValue(saved), [saved])
+  if (!b.names[slot]) return null
+  return (
+    <input
+      className="input bracket-nick-field"
+      type="text"
+      aria-label={`Nickname of ${b.names[slot]}`}
+      placeholder="Nickname"
+      maxLength={NICK_LEN}
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={() => {
+        if (value.trim() !== saved) onChange(setNickname(b, slot, value.trim() ? value : null))
+      }}
+    />
   )
 }

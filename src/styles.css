@@ -11490,6 +11490,13 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
   font-style: italic;
   color: var(--darts-butter);
 }
+.darts-walkon-fact {
+  max-width: 34ch;
+  margin-inline: auto;
+  font-size: var(--fs-small);
+  color: var(--darts-butter);
+  overflow-wrap: anywhere;
+}
 .darts-walkon-skip {
   color: var(--darts-lilac);
 }
@@ -19494,6 +19501,11 @@ button.past-bracket-btn {
 .darts-cards > .bracket-bar {
   grid-column: 1 / -1;
 }
+/* the Score card and the stat blocks are only as tall as what is in them, not their neighbour (Hanna, 13 Dec 2026, T-0213) */
+.darts-cards > .bracket-score-card,
+.darts-cards > .bracket-stats-card {
+  align-self: start;
+}
 /* match days (Hanna, 6 Dec 2026): a date on 🏁 Results, the day or 🔒 on the picks card */
 .bracket-day-field {
   display: flex;
@@ -22854,4 +22866,427 @@ button.past-bracket-btn {
 }
 .darts-level-chip.n {
   background: var(--darts-sky);
+}
+/* the averages and the 180s and big fishes (Hanna, 13 Dec 2026, T-0209): two compact cards, numbers on the right */
+.bracket-stats-round {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+.bracket-stats-card h3 {
+  margin: 0.5rem 0 0.25rem;
+}
+.bracket-averages {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bracket-averages > li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.45rem;
+}
+.bracket-avg-who {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.bracket-avg-num,
+.bracket-totals-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
+}
+.bracket-avg-mark {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: #9a9a9a;
+}
+.bracket-avg-mark.won {
+  background: #5ee08f;
+}
+.bracket-totals {
+  width: 100%;
+  border-collapse: collapse;
+}
+.bracket-totals th,
+.bracket-totals td {
+  padding: 0.35rem 0.25rem;
+  border-bottom: 1px solid rgba(247, 243, 232, 0.18);
+  vertical-align: top;
+}
+.bracket-totals th {
+  text-align: left;
+}
+.bracket-totals-sub {
+  display: block;
+  font-weight: 400;
+}
+.bracket-totals-track {
+  text-align: right;
+  white-space: nowrap;
+}
+.bracket-totals-track.on {
+  font-weight: 700;
+}
+.bracket-tv .bracket-totals-track.on,
+.bracket-tv .bracket-avg-num {
+  color: var(--bt-gold);
+}
+.bracket-records-edit,
+.bracket-stats-edit {
+  margin-top: 0.5rem;
+}
+.bracket-records-edit summary,
+.bracket-stats-edit summary {
+  cursor: pointer;
+}
+.bracket-record-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  border: 0;
+}
+.bracket-record-fields .input {
+  width: 6rem;
+  min-height: 2rem;
+  padding: 0.15rem 0.4rem;
+}
+.bracket-stats-edit table {
+  border-collapse: collapse;
+}
+.bracket-stats-edit th,
+.bracket-stats-edit td {
+  padding: 0.15rem 0.25rem;
+  text-align: left;
+}
+.bracket-stat-field.input {
+  width: 4rem;
+  min-height: 2rem;
+  padding: 0.15rem 0.35rem;
+  text-align: right;
+}
+/* five stats per player: the stats table scrolls sideways on a phone */
+.bracket-stats-edit {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.bracket-totals-num,
+.bracket-stats-edit th {
+  white-space: nowrap;
+}
+/* doubles used (Hanna, 13 Dec 2026, T-0210): a small board, the used doubles lit with their count outside */
+.bracket-doubles-board {
+  display: block;
+  width: min(100%, 17rem);
+  margin: 0 auto;
+}
+.bracket-double-count {
+  font-size: 15px;
+  font-weight: 700;
+  fill: #f2c14e;
+  paint-order: stroke;
+  stroke: #10241b;
+  stroke-width: 3px;
+}
+.bracket-doubles-line {
+  margin: 0.4rem 0 0;
+  text-align: center;
+}
+/* legs (Hanna, 13 Dec 2026, T-0211): the quickest legs and a small bar chart of darts per leg */
+.bracket-quick {
+  margin: 0;
+}
+.bracket-legbars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 6rem;
+  padding-bottom: 1rem;
+}
+.bracket-legbar {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  height: 100%;
+  min-width: 0;
+}
+.bracket-legbar > span {
+  display: block;
+  width: 100%;
+  min-height: 1px;
+  border-radius: 2px 2px 0 0;
+  background: rgba(247, 243, 232, 0.55);
+}
+.bracket-legbar.quickest > span {
+  background: #f2c14e;
+}
+.bracket-legbar > small {
+  position: absolute;
+  bottom: -1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.65rem;
+  white-space: nowrap;
+}
+/* the 9-darter watch: a gold card once there is one */
+.bracket-nine {
+  margin-top: 0.6rem;
+}
+.bracket-nine p {
+  margin: 0;
+}
+.bracket-nine.gold {
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.6rem;
+  background: linear-gradient(135deg, #f7d774, #e0a93a);
+  color: #2a1d05;
+}
+.bracket-tv .bracket-nine.gold .muted,
+.bracket-nine.gold .muted {
+  color: #4a3610;
+}
+.bracket-nine.gold h3 {
+  margin: 0 0 0.3rem;
+}
+.bracket-nine.gold ul {
+  margin: 0 0 0.3rem;
+  padding: 0;
+  list-style: none;
+}
+.bracket-legbar.quickest > small {
+  color: #f2c14e;
+  font-weight: 700;
+}
+/* the leaderboards (Hanna, 13 Dec 2026, T-0212): tabs side by side above the table; knocked-out players greyed with a ✕ */
+.bracket-leader-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-bottom: 0.5rem;
+}
+.bracket-leaders {
+  width: 100%;
+  margin-bottom: 0.5rem;
+  border-collapse: collapse;
+}
+.bracket-leaders th,
+.bracket-leaders td {
+  padding: 0.3rem 0.25rem;
+  border-bottom: 1px solid rgba(247, 243, 232, 0.18);
+  text-align: left;
+  vertical-align: top;
+}
+.bracket-leaders-num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bracket-leaders td.bracket-leaders-num {
+  font-weight: 700;
+}
+.bracket-leaders tr.out {
+  opacity: 0.5;
+}
+.bracket-leaders-out {
+  font-size: 0.8em;
+}
+
+/* the Stats section (T-0214, Hanna, 13 Dec 2026): one ▾/▸ header around every stat block */
+.bracket-stats-section {
+  min-width: 0;
+}
+.bracket-stats-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0 0 var(--space-3);
+}
+.bracket-stats-section-head button {
+  all: unset;
+  cursor: pointer;
+  font: inherit;
+  border-radius: 6px;
+}
+.bracket-stats-section-head button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.bracket-stats-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+/* two columns on a computer, each block straight under the one before: no empty space (Hanna, 13 Dec 2026) */
+@media (min-width: 900px) {
+  .bracket-stats-grid {
+    display: block;
+    columns: 2;
+    column-gap: var(--space-4);
+  }
+  .bracket-stats-grid > .dash-card {
+    break-inside: avoid;
+    margin-bottom: var(--space-4);
+  }
+}
+.bracket-stats-grid > .dash-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  align-self: start;
+}
+
+/* the records' progress (T-0214): a bar toward the record, a marker at its pace by now */
+.bracket-progress-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+.bracket-progress-head {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  width: 100%;
+  font-weight: 600;
+}
+.bracket-progress-head:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.bracket-progress-head .bracket-totals-num {
+  margin-left: auto;
+}
+.bracket-progress {
+  position: relative;
+  height: 8px;
+  margin: 0.3rem 0 0.15rem;
+  border-radius: 4px;
+  background: var(--border);
+}
+.bracket-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: rgba(200, 200, 200, 0.55);
+}
+.bracket-progress.on .bracket-progress-fill {
+  background: #5ee08f;
+}
+.bracket-progress-mark {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: currentColor;
+}
+.bracket-progress-more {
+  margin-top: 0.3rem;
+}
+.bracket-progress-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: var(--fs-small);
+}
+.bracket-comebacks {
+  margin-top: var(--space-3);
+}
+.bracket-comebacks ol {
+  margin: 0 0 0.4rem;
+  padding-left: 1.2rem;
+}
+
+/* the cards above the bracket in two columns without gaps (Hanna, 13 Dec 2026, T-0213) */
+.bracket-flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.bracket-flow-col {
+  display: contents;
+}
+.bracket-flow .dash-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* a phone keeps the old order: Score, Latest results, Today's games, the top 32 */
+.bracket-flow [aria-labelledby='bracket-score-title'] {
+  order: 1;
+}
+.bracket-flow [aria-labelledby='bracket-latest-title'] {
+  order: 2;
+}
+.bracket-flow [aria-labelledby='bracket-today-title'] {
+  order: 3;
+}
+.bracket-flow [aria-labelledby='bracket-top32-title'] {
+  order: 4;
+}
+@media (min-width: 900px) {
+  .bracket-flow {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .bracket-flow-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+/* path picks (T-0219): a later match in the same session, picked from your own winners */
+.bracket-path {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.bracket-path-label {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+.bracket-player.dead,
+.bracket-path-dead {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+.bracket-session {
+  display: block;
+  margin-bottom: 0.3rem;
+}
+
+/* darts nicknames (T-0220): small and grey after the name */
+.bracket-nick {
+  display: block;
+  font-size: var(--fs-tiny);
+  font-weight: 400;
+  opacity: 0.7;
+}
+.bracket-today-card .bracket-nick,
+li .bracket-nick {
+  display: inline;
+}
+.bracket-player .bracket-nick {
+  display: block;
+}
+.bracket-nick-field {
+  max-width: 10rem;
+  font-size: var(--fs-small);
 }

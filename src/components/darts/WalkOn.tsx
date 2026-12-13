@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Leg } from '#/lib/darts/game'
 import { legStartLine } from '#/lib/darts/caller'
+import { WORLDS_FACTS, markFactSaid, recentFacts, worldsFact } from '#/lib/darts/worldsFacts'
 import { Bookworm } from './Bookworm'
 import { Flights } from './Flights'
 import { legWhere } from './Sections'
@@ -11,6 +12,8 @@ import { legWhere } from './Sections'
  * nothing (D-0013). Focus goes to it and back to the Darts heading when it goes.
  */
 export const WALK_ON_MS = 4000
+/** a little longer when the caller adds a World Championship fact (T-0215), to read it */
+export const WALK_ON_FACT_MS = 8000
 const KEY = 'hrl:darts:walkon'
 
 /** the leg's key on this device */
@@ -34,11 +37,13 @@ export function markWalkOnSeen(leg: Pick<Leg, 'match' | 'number' | 'start'>) {
 
 export function WalkOn({ leg, nick, worm, onDone }: { leg: Leg; nick: string; worm: string; onDone: () => void }) {
   const box = useRef<HTMLDivElement>(null)
+  const [fact] = useState(() => worldsFact(leg, recentFacts()))
   const done = useRef(onDone)
   done.current = onDone
   useEffect(() => {
     box.current?.focus()
-    const t = setTimeout(() => done.current(), WALK_ON_MS)
+    if (fact !== null) markFactSaid(fact)
+    const t = setTimeout(() => done.current(), fact === null ? WALK_ON_MS : WALK_ON_FACT_MS)
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
         e.preventDefault()
@@ -50,10 +55,12 @@ export function WalkOn({ leg, nick, worm, onDone }: { leg: Leg; nick: string; wo
       clearTimeout(t)
       window.removeEventListener('keydown', onKey)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per walk-on
   }, [])
   const line = legStartLine(leg, nick)
+  const said = fact === null ? "" : ` ${WORLDS_FACTS[fact]}`
   return (
-    <div className="darts-walkon" ref={box} tabIndex={-1} role="status" onClick={() => done.current()} aria-label={`Leg ${leg.number}. ${nick} versus ${worm}. ${line}`}>
+    <div className="darts-walkon" ref={box} tabIndex={-1} role="status" onClick={() => done.current()} aria-label={`Leg ${leg.number}. ${nick} versus ${worm}. ${line}${said}`}>
       <div className="darts-walkon-inner" aria-hidden>
         <p className="small-text">{legWhere(leg)}</p>
         <p className="darts-walkon-nick">
@@ -64,6 +71,7 @@ export function WalkOn({ leg, nick, worm, onDone }: { leg: Leg; nick: string; wo
           vs {worm} <Bookworm head size={40} />
         </p>
         <p className="darts-walkon-line">{line}</p>
+        {fact !== null && <p className="darts-walkon-fact">{WORLDS_FACTS[fact]}</p>}
         <p className="small-text darts-walkon-skip">Tap to skip</p>
       </div>
     </div>

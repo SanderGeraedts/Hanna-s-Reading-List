@@ -1,4 +1,4 @@
-import { NONE, shortName, matchAt, matchDay, pickClosed, roundCount, roundLabels, setPick, setResult, undoResult } from '#/lib/darts/predict'
+import { NONE, dutchClock, shortName, matchAt, matchDay, pickClosed, roundCount, roundLabels, setPick, setResult, undoResult } from '#/lib/darts/predict'
 import type { Bracket } from '#/lib/darts/predict'
 import { PERSON_COLOURS } from './colours'
 import { NameFlag, SlotSeed } from './Flag'
@@ -69,7 +69,7 @@ export function BracketTree({ data, label, pickOf, play, quarter }: { data: Tree
                   const pick = data.picks?.[m] ?? NONE
                   const ready = a >= 0 && b >= 0
                   const day = play ? matchDay(play.bracket, m) : null
-                  const closed = !!play && win < 0 && pickClosed(play.bracket, m, play.today)
+                  const closed = !!play && win < 0 && pickClosed(play.bracket, m, play.today, clockOn(play.today))
                   return (
                     <li key={i} className="bracket-tree-match">
                       <div className={closed ? 'bracket-tree-pair closed' : 'bracket-tree-pair'}>
@@ -94,7 +94,7 @@ export function BracketTree({ data, label, pickOf, play, quarter }: { data: Tree
                                 aria-label={results ? `${name} won ${labels[r]} match ${i + 1}${won ? ': undo' : ''}` : `${name}: ${play.people[play.person]}'s pick in the tree`}
                                 onClick={() => {
                                   if (results) play.onChange(won ? undoResult(p, m) : setResult(p, m, s, play.today))
-                                  else play.onChange(setPick(p, play.person, m, s, play.today))
+                                  else play.onChange(setPick(p, play.person, m, s, play.today, clockOn(play.today)))
                                 }}
                               >
                                 <span className="bracket-tree-label">
@@ -136,4 +136,10 @@ export function BracketTree({ data, label, pickOf, play, quarter }: { data: Tree
       </div>
     </div>
   )
+}
+
+/** the Dutch time now when it is still `today` there (T-0219) */
+const clockOn = (today: string) => {
+  const c = dutchClock()
+  return c.day === today ? c.time : undefined
 }
