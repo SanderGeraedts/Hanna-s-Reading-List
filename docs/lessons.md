@@ -83,3 +83,4 @@ into a proposed rule change for the harness.
 - 2026-12-05: the felt creatures didn't show on Hanna's phone: the offline worker keeps /creatures/ pictures for good, and the re-rendered stills kept their names. A picture redrawn under the same name needs a new address (STILLS_VERSION in stillPaths.ts).
 - 2026-12-06: Hanna saw Stats' Night card as a blue band over the page (class clash with the Night page's pop-up `.night-card`); fixed and a Night dashboard block added in #339.
 - 2026-12-09 (#349): CI failed with 'window is not defined' after all tests passed: the creatures' Feed button left a 520 ms cookie-hop timer running after the test ended. A component that starts a timer clears it when it unmounts.
+- 2026-12-13: CI failed once on RoomPanel.cosy's Escape-in-results test (focus checked before it moved back; unrelated to the darts bundle, passed locally 3/3): it now waits for the focus.

@@ -4,6 +4,7 @@ import { usualCalendarDay, usualReadingDay } from './pages'
 import { dayMoment, legMoments } from './moments'
 import type { Moment } from './moments'
 import { checkoutFor } from './checkout'
+import { levelFactor } from './levels'
 
 /**
  * 501 against The Bookworm (D-0116 §3–§6), worked out from her darts pages and finishes from the
@@ -21,6 +22,8 @@ import { checkoutFor } from './checkout'
  *   only the pages read after the win (see carryOver).
  * - After each match the factor moves 5 % (up when she won, down when she lost), within
  *   0.8–1.25; after a lost match her first leg starts at 451.
+ * - Easy or hard (T-0207): in a match she chose easy The Bookworm's day is × 0.8, hard × 1.2, on
+ *   top of the factor; an easy match never moves the factor, won or lost.
  */
 
 export type Side = 'her' | 'worm'
@@ -131,6 +134,8 @@ export interface Match {
   rematch: boolean
   /** The Bookworm's factor during this match */
   factor: number
+  /** she chose this match easy (The Bookworm × 0.8) or hard (× 1.2) on its first day (T-0207); left out: normal */
+  level?: 'e' | 'h'
   /** the book that scored the most darts pages in the match (finished matches) */
   bookOfMatch?: { bookId: string; pages: number }
   /** decided at the end of the season (the Worlds' last day): whoever was ahead won */
@@ -187,12 +192,18 @@ export interface PlayOptions {
    * left in the leg being played wins; still level, she does. The next match starts at 501.
    */
   seasonEnds?: ReadonlySet<string>
+  /** her easy or hard choice per match number (T-0207, `levels.ts`); left out: every match normal */
+  level?: (match: number) => 'e' | 'h' | undefined
 }
 
 /** Season ends before this day never decide a match (they were played under the old rule). */
 export const SEASON_END_FROM = '2026-12-03'
 
 const clampFactor = (f: number) => Math.round(Math.min(FACTOR_MAX, Math.max(FACTOR_MIN, f)) * 10_000) / 10_000
+
+/** The factor after a match: 5 % up when she won, down when she lost; an easy match leaves it (T-0207). */
+export const nextFactor = (factor: number, winner: Side, level?: 'e' | 'h') =>
+  level === 'e' ? factor : clampFactor(factor * (winner === 'her' ? 1 + FACTOR_STEP : 1 - FACTOR_STEP))
 
 /** The 501 timeline from `from` to `today`. */
 export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opts: PlayOptions): Game {
@@ -207,7 +218,9 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
   const bookPages = new Map<string, number>()
 
   const newMatch = (start: string, rematch: boolean): Match => {
-    const m: Match = { number: matches.length + 1, start, sets: [], her: 0, worm: 0, rematch, factor }
+    const number = matches.length + 1
+    const level = opts.level?.(number)
+    const m: Match = { number, start, sets: [], her: 0, worm: 0, rematch, factor, ...(level && { level }) }
     matches.push(m)
     bookPages.clear()
     return m
@@ -280,7 +293,7 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
     leg.herLeft -= pages
     // its pages for a day count once that day is over, so it never leads before she has had her
     // chance: both on 501 on kick-off day and every morning (D-0116 §4 note, UX review 29 Nov)
-    const wormDay = day < today ? Math.round(usualCalendarDay(byDay, day) * factor) : 0
+    const wormDay = day < today ? Math.round(usualCalendarDay(byDay, day) * factor * levelFactor(match.level)) : 0
     leg.wormLeft -= wormDay
     leg.average = leg.readingDays ? leg.pages / leg.readingDays : null
 
@@ -369,7 +382,7 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
     let best: { bookId: string; pages: number } | undefined
     for (const [bookId, p] of bookPages) if (!best || p > best.pages) best = { bookId, pages: Math.round(p) }
     if (best) match.bookOfMatch = best
-    factor = clampFactor(factor * (winner === 'her' ? 1 + FACTOR_STEP : 1 - FACTOR_STEP))
+    factor = nextFactor(factor, winner, match.level)
     match = newMatch(next, winner === 'worm')
     set = newSet(match)
     leg = newLeg(match, set, next)
@@ -395,7 +408,7 @@ export function play501(byDay: DartsPages, finishes: readonly DartsFinish[], opt
     let best: { bookId: string; pages: number } | undefined
     for (const [bookId, p] of bookPages) if (!best || p > best.pages) best = { bookId, pages: Math.round(p) }
     if (best) match.bookOfMatch = best
-    factor = clampFactor(factor * (winner === 'her' ? 1 + FACTOR_STEP : 1 - FACTOR_STEP))
+    factor = nextFactor(factor, winner, match.level)
     const next = addDays(day, 1)
     // a fresh start for the new season: 501, never a 451 rematch
     match = newMatch(next, false)

@@ -16,6 +16,9 @@ import { useOwnChallenges } from '../OwnChallenges'
 import { repairedDaySet } from '#/lib/repair'
 import { worldsEnds } from '#/lib/darts/season'
 import { decodeWindows } from '#/lib/darts/tournaments'
+import { canChoose, levelOf, levelsOf, withLevels } from '#/lib/darts/levels'
+import type { Level } from '#/lib/darts/levels'
+import { useMatchLevels } from './useMatchLevels'
 
 export interface DartsState {
   /** her darts settings (D-0117); `{}` before anything is saved */
@@ -35,6 +38,17 @@ export interface DartsState {
   podcast?: Record<string, number>
   /** her next quarter mark to check out with (Hanna, 4 December 2026), while she is on a finish */
   next?: ReturnType<typeof nextQuarter>
+  /** easy, normal or hard for the match being played (T-0207); left out before the kick-off */
+  matchLevel?: MatchLevelNow
+}
+
+export interface MatchLevelNow {
+  match: number
+  /** her answer; left out: not answered (normal) */
+  level?: Level
+  /** the match's first day: she may still choose or change */
+  open: boolean
+  choose: (level: Level) => void
 }
 
 const online = () => typeof navigator === 'undefined' || navigator.onLine !== false
@@ -45,16 +59,24 @@ const online = () => typeof navigator === 'undefined' || navigator.onLine !== fa
  */
 export function useDarts(accountId: string | null, books: Book[], today = localDay()): DartsState {
   const [, , notSent, extras, saveExtras] = useOwnChallenges(accountId)
-  return useDartsFrom({ signedIn: !!accountId, notSent, extras, saveExtras }, books, today)
+  return useDartsFrom({ accountId, signedIn: !!accountId, notSent, extras, saveExtras }, books, today)
 }
 
 /** The same, from a view that already holds her extras (the dashboard), so nothing is loaded twice. */
 export function useDartsFrom(
-  { signedIn, notSent, extras, saveExtras }: { signedIn: boolean; notSent: boolean; extras: Extras; saveExtras: (x: Extras) => void },
+  {
+    accountId,
+    signedIn,
+    notSent,
+    extras,
+    saveExtras,
+  }: { accountId: string | null; signedIn: boolean; notSent: boolean; extras: Extras; saveExtras: (x: Extras) => void },
   books: Book[],
   today = localDay(),
 ): DartsState {
-  const darts = useMemo(() => extras.darts ?? {}, [extras])
+  // her easy / normal / hard per match (T-0207), laid on in memory so every view plays the same match
+  const levels = useMatchLevels(accountId)
+  const darts = useMemo(() => withLevels(extras.darts ?? {}, levels.levels), [extras, levels.levels])
   const byDay = useMemo(() => dartsPagesByDay(books), [books])
   const finishes = useMemo(() => dartsFinishes(books), [books])
   // darts nights (T-0152, D-0118 §4): a darts day's pages count double in 501
@@ -72,9 +94,9 @@ export function useDartsFrom(
   const game = useMemo(
     () =>
       darts.k && darts.k <= today
-        ? play501(gameByDay, finishes, { from: darts.k, today, isDartsNight: nights, repaired, seasonEnds: worldsEnds(decodeWindows(darts.t, days)) })
+        ? play501(gameByDay, finishes, { from: darts.k, today, isDartsNight: nights, repaired, seasonEnds: worldsEnds(decodeWindows(darts.t, days)), level: levelsOf({ x: darts.x }) })
         : null,
-    [gameByDay, finishes, darts.k, today, nights, repaired, darts.t, days],
+    [gameByDay, finishes, darts.k, today, nights, repaired, darts.t, days, darts.x],
   )
   const save = (next: Darts) => {
     if (signedIn && !online()) return false
@@ -87,5 +109,17 @@ export function useDartsFrom(
   }
   const onFinish = !!game && game.current.start <= today && game.current.herLeft <= 0 && !game.current.winner
   const next = useMemo(() => (onFinish ? nextQuarter(books) : null), [onFinish, books])
-  return { darts, save, notSent, byDay, finishes, game, today, dog: extras.dog, podcast, next }
+  const last = game?.matches.at(-1)
+  const choose = levels.choose
+  const matchLevel = useMemo((): MatchLevelNow | undefined => {
+    if (!last || last.start > today) return undefined
+    const level = levelOf(darts.x, last.number)
+    return {
+      match: last.number,
+      ...(level && { level }),
+      open: canChoose(last.start, today),
+      choose: (l: Level) => choose(last.number, last.start, l, today),
+    }
+  }, [last, today, darts.x, choose])
+  return { darts, save, notSent, byDay, finishes, game, today, dog: extras.dog, podcast, next, ...(matchLevel && { matchLevel }) }
 }

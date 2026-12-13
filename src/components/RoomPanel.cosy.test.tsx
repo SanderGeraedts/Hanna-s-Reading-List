@@ -109,7 +109,8 @@ describe('the town field', () => {
     const first = await screen.findByRole('button', { name: 'Springfield, Illinois, United States' })
     fireEvent.keyDown(first, { key: 'Escape' })
     expect(onClose).not.toHaveBeenCalled()
-    expect(document.activeElement).toBe(screen.getByLabelText('Your town'))
+    // focus moves back after the results close: wait for it (a slow CI run flaked here, 13 Dec 2026)
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Your town')))
     expect(screen.queryByRole('button', { name: 'Springfield, Illinois, United States' })).toBeNull()
   })
 

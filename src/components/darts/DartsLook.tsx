@@ -1,7 +1,7 @@
 import { createContext, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import type { Flight } from '#/lib/darts/rewards'
-import { PASTEL_BOARD as BOARD_COLOURS } from './Board'
+import { BOARD_COLOURS } from './Board'
 import { dartsMedalRing } from '#/lib/darts/look'
 
 /**
@@ -23,7 +23,14 @@ const medalMaterials = new Map<string, THREE.MeshStandardMaterial>()
 
 /** A tiny dartboard face; shared per ring, never disposed (like the metal medals). */
 export function dartsMedalMaterial(reads: number) {
-  const ring = dartsMedalRing(reads)
+  return boardMaterial(dartsMedalRing(reads))
+}
+
+/** A whole real dartboard face with every ring bright (the darts bookend); shared, never disposed. */
+export const dartboardMaterial = () => boardMaterial('all')
+
+function boardMaterial(ring: string) {
+  const lit = (r: string) => (ring === r || ring === 'all' ? 1 : 0.45)
   let m = medalMaterials.get(ring)
   if (m) return m
   const S = 128
@@ -44,15 +51,23 @@ export function dartsMedalMaterial(reads: number) {
         g.arc(0, 0, r1, a2, a1, true)
         g.fill()
       }
+      // a real dartboard's colours (Hanna, 13 December 2026: the pastel medals were hard to see):
+      // black and cream singles, red and green doubles and trebles; the ring she earned is bright
       seg(R * 0.15, R, BOARD_COLOURS.face[i % 2], 1)
-      seg(R * 0.86, R, BOARD_COLOURS.double, ring === 'outer' ? 1 : 0.35)
-      seg(R * 0.5, R * 0.6, BOARD_COLOURS.treble, ring === 'inner' ? 1 : 0.35)
+      seg(R * 0.86, R, BOARD_COLOURS.ring[i % 2], lit('outer'))
+      seg(R * 0.5, R * 0.6, BOARD_COLOURS.ring[i % 2], lit('inner'))
     }
     g.globalAlpha = 1
-    g.fillStyle = ring === 'bull' ? BOARD_COLOURS.bull : '#e7e0ef'
+    g.fillStyle = BOARD_COLOURS.outerBull
     g.beginPath()
     g.arc(0, 0, R * 0.15, 0, Math.PI * 2)
     g.fill()
+    g.globalAlpha = lit('bull')
+    g.fillStyle = BOARD_COLOURS.bull
+    g.beginPath()
+    g.arc(0, 0, R * 0.07, 0, Math.PI * 2)
+    g.fill()
+    g.globalAlpha = 1
   }
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace

@@ -4,7 +4,7 @@ import { dartsRecord } from '#/lib/darts/part2'
 import { solvedCount } from '#/lib/darts/puzzleStats'
 import { earnedFlights } from '#/lib/darts/rewards'
 import { season } from '#/lib/darts/season'
-import { tournamentWins } from '#/lib/darts/tournamentRewards'
+import { seasonRecord } from '#/lib/darts/tournamentRewards'
 import type { DartsSlotProps } from './slots'
 import { FlightsPicker } from './BoardGames'
 
@@ -28,7 +28,7 @@ export function LookSetting({ state, books }: DartsSlotProps) {
   const [entries] = useEntries()
   // tournament winners' flights come from her darts calendar's tournaments (T-0152)
   const record = useMemo(
-    () => ({ ...dartsRecord(state.game), tournamentWins: tournamentWins(season(books, state.darts, state.today, [], entries, undefined, state.dog, state.podcast).tournaments), puzzlesSolved: solvedCount() }),
+    () => ({ ...dartsRecord(state.game), ...seasonRecord(season(books, state.darts, state.today, [], entries, undefined, state.dog, state.podcast), state.today), puzzlesSolved: solvedCount() }),
     [state.game, books, state.darts, state.today, entries, state.dog, state.podcast],
   )
   const [seen] = useState(readSeen)

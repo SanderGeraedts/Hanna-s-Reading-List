@@ -5,6 +5,7 @@ import type { Post } from '#/lib/bookPost/store'
 import { MAX_POSTCARDS, MAX_POSTCARDS_ROOM } from '#/lib/bookPost/store'
 import { cleanRoom, mergeRoom, moveBack, moveIn, roomToSaveBack, sameRoom } from '#/lib/gamesRoom'
 import type { Room } from '#/lib/gamesRoom'
+import type { MatchLevels } from '#/lib/darts/levels'
 import { loadRoom, saveRoom } from '#/server/games'
 
 /**
@@ -66,7 +67,7 @@ function storeSaved(accountId: string, s: Saved | null) {
   for (const l of listeners) l()
 }
 
-const roomOf = (s: Saved): Room => ({ ...(s.bind && { bind: s.bind }), ...(s.post && { post: s.post }) })
+const roomOf = (s: Saved): Room => ({ ...(s.bind && { bind: s.bind }), ...(s.post && { post: s.post }), ...(s.lv && { lv: s.lv }) })
 
 function subscribe(l: () => void) {
   listeners.add(l)
@@ -121,6 +122,8 @@ export interface GamesRoom {
   kept: boolean
   bind: Bind | undefined
   post: Post | undefined
+  /** her easy / normal / hard per 501 match (T-0207) */
+  lv: MatchLevels | undefined
   /** how many special editions and postcards are kept */
   caps: { bind: number; post: number }
   read: () => Room
@@ -141,6 +144,7 @@ export function useGamesRoom(accountId: string | null): GamesRoom {
       kept: !!saved,
       bind: saved?.bind,
       post: saved?.post,
+      lv: saved?.lv,
       caps: saved ? ROOM_CAPS : EXTRAS_CAPS,
       read: () => {
         const s = readSaved(accountId)

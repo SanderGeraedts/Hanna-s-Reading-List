@@ -5,6 +5,8 @@ import { FRIENDS, MAX_ARG, MAX_NAME, MAX_POSTCARDS, MAX_POSTCARDS_ROOM, cleanPos
 import type { Post } from './bookPost/store'
 import { PREDICT_BUDGET } from './darts/predict'
 import { byteSize } from './extras'
+import { LEVELS_MAX } from './darts/levels'
+import type { MatchLevels } from './darts/levels'
 import { ROOM_BUDGET, cleanRoom, mergeRoom, moveBack, moveIn, roomBytes, roomToSaveBack } from './gamesRoom'
 
 /** Bookbinding and Book post in the `games` field (T-0171, D-0136): caps of 30, move-over, merge, size. */
@@ -106,6 +108,17 @@ describe('size (T-0171 Done when)', () => {
     expect(room.bind!.e).toHaveLength(30)
     expect(room.post!.c).toHaveLength(30)
     expect(roomBytes(room)).toBeLessThan(ROOM_BUDGET)
+  })
+
+  it('with her match levels at their most (T-0207) the room still fits its budget, and so does the whole field', () => {
+    const lv: MatchLevels = { a: 9_999_999_999_999, s: 999_999, x: 'h'.repeat(LEVELS_MAX + 50) }
+    const room = cleanRoom({ bind: FULLEST_BIND, post: FULLEST_POST, lv })
+    expect(room.lv!.x).toHaveLength(LEVELS_MAX)
+    expect(byteSize(room.lv)).toBeLessThan(1300)
+    const bytes = roomBytes(room)
+    // 3,502 of 4,096 bytes (the levels 1,238) on 13 December 2026
+    expect(bytes).toBeLessThan(ROOM_BUDGET)
+    expect(byteSize({ predict: 'p'.repeat(PREDICT_BUDGET), ...room })).toBeLessThan(32 * 1024)
   })
 
   it('the whole games field (brackets at their 24 kB most, both games at their most) stays well under 64 kB', () => {

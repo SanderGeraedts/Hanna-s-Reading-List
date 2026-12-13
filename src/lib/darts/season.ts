@@ -4,13 +4,13 @@ import { dartsDays } from './store'
 import { dartsFinishes, dartsPagesByDay, withSleepAndPodcast } from './pages'
 import type { DartsFinish, DartsPages } from './pages'
 import { play501 } from './game'
+import { levelsOf } from './levels'
 import type { Game } from './game'
 import { dartsNight } from './nights'
 import { decodeWindows, playTournaments } from './tournaments'
 import type { EntryChoices, RankAt, TournamentResult, Window } from './tournaments'
 import { addDaysIso } from './ical'
-import { rivalBonus } from './rivals'
-import { herPoints, orderOfMerit } from './orderOfMerit'
+import { creatureTournamentPoints, herPoints, orderOfMerit } from './orderOfMerit'
 import type { OrderOfMerit } from './orderOfMerit'
 import { genreBoost, nightGenres } from './genreNight'
 import { playersChampionship, seasonSpan } from './playersChampionship'
@@ -71,7 +71,7 @@ export function season(
   // tournament games: sleep reads and podcasts count too, as they are (Hanna, 12 December 2026)
   const byDay = withSleepAndPodcast(dartsPagesByDay(books, { double: night, boost, sleep: true }), podcast)
   const finishes = dartsFinishes(books)
-  const game = d.k && d.k <= today ? play501(gameByDay, finishes, { from: d.k, today, isDartsNight: night, repaired, seasonEnds: worldsEnds(windows) }) : null
+  const game = d.k && d.k <= today ? play501(gameByDay, finishes, { from: d.k, today, isDartsNight: night, repaired, seasonEnds: worldsEnds(windows), level: levelsOf(d) }) : null
   // seeding (`seeding.ts`): the Order of Merit the day before a window starts, from what had ended by then
   const rank: RankAt = (w, before) =>
     meritOf(
@@ -79,19 +79,21 @@ export function season(
       before.filter((r) => r.window.end < w.start),
       addDaysIso(w.start, -1),
     ).rows.map((r) => r.player)
-  const tournaments = playTournaments(windows, days, byDay, rawByDay, today, entries, rank, dogPartner(dog, rawByDay))
+  // the harder opponents (T-0206): her pace with sleep reads and podcasts, as they are
+  const hardPace = withSleepAndPodcast(dartsPagesByDay(books, { sleep: true }), podcast)
+  const tournaments = playTournaments(windows, days, byDay, rawByDay, today, entries, rank, dogPartner(dog, rawByDay), hardPace)
   const merit = meritOf(game, tournaments, today)
   const pc = d.k && d.k <= today ? playersChampionship(days, windows, byDay, rawByDay, seasonSpan(windows, today, d.k), today) : null
   return { days, windows, byDay, rawByDay, finishes, game, tournaments, merit, genres, pc }
 }
 
 /**
- * The Order of Merit on `day`: her points and the rivals' (their pace, and the finals they won or
- * reached, `rivals.ts`) in that day's year.
+ * The Order of Merit on `day`: everyone's tournament points in that day's year (T-0205; `game`,
+ * the 501, no longer counts).
  */
-export function meritOf(game: Game | null, tournaments: readonly TournamentResult[], day: string): OrderOfMerit {
+export function meritOf(_game: Game | null, tournaments: readonly TournamentResult[], day: string): OrderOfMerit {
   const year = day.slice(0, 4)
-  return orderOfMerit(herPoints(game, tournaments, year, day), day, rivalBonus(tournaments, year, day))
+  return orderOfMerit(herPoints(tournaments, year, day), creatureTournamentPoints(tournaments, year, day))
 }
 
 /** The Players Championship of a season span, as it stood at its end (or today, while it runs). */

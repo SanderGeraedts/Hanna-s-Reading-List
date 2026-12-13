@@ -11251,6 +11251,134 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
 .darts-tile.zero .darts-tile-value {
   color: var(--muted);
 }
+/* T-0200: the Stats card's month bars, tournament record cards and folded match history */
+.darts-stats-sub {
+  margin: var(--space-3) 0 var(--space-1);
+}
+.darts-month-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 var(--space-1);
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+.darts-month-bars > li {
+  flex: 0 0 2.6rem;
+  scroll-snap-align: end;
+}
+.darts-month-bar {
+  display: grid;
+  grid-template-rows: auto 5.5rem auto;
+  justify-items: center;
+  align-items: end;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.25rem 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.darts-month-bar.open {
+  background: var(--surface-sunken);
+}
+.darts-month-fill {
+  width: 1.4rem;
+  border-radius: 0.5rem 0.5rem 0.2rem 0.2rem;
+  background: var(--pastel-lilac);
+}
+.darts-month-bar.pink .darts-month-fill {
+  background: var(--pastel-pink);
+}
+.darts-month-bar.peach .darts-month-fill {
+  background: var(--pastel-peach);
+}
+.darts-month-bar.butter .darts-month-fill {
+  background: var(--pastel-butter);
+}
+.darts-month-bar.mint .darts-month-fill {
+  background: var(--pastel-mint);
+}
+.darts-month-bar.blue .darts-month-fill {
+  background: var(--pastel-blue);
+}
+.darts-month-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.darts-month-name {
+  white-space: nowrap;
+}
+.darts-month-line {
+  margin: var(--space-1) 0 0;
+}
+.darts-record-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--space-2);
+}
+.darts-record-card {
+  padding: var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--surface-sunken);
+  min-width: 0;
+}
+.darts-record-card h4 {
+  margin: 0 0 0.2rem;
+}
+.darts-record-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.1rem;
+}
+.darts-record-line.best {
+  font-weight: 700;
+  color: var(--darts-lilac);
+}
+.darts-record-line.best::after {
+  content: ' ★';
+}
+.darts-history {
+  margin-top: var(--space-3);
+}
+.darts-history > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.darts-history-list {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+.darts-history-match > summary {
+  cursor: pointer;
+  padding: 0.25rem 0.4rem;
+  border-radius: var(--radius-card);
+  background: var(--surface-sunken);
+}
+.darts-history-set {
+  padding: 0.2rem 0 0 1rem;
+}
+.darts-history-set-title {
+  margin: 0.2rem 0 0;
+  font-weight: 600;
+}
+.darts-history-legs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
 .darts-shelves {
   display: grid;
   gap: var(--space-3);
@@ -22538,4 +22666,192 @@ button.past-bracket-btn {
   50% {
     opacity: 0.35;
   }
+}
+
+/* each round's target and the pages still to win (T-0201): small lines in the card's style */
+.darts-target {
+  margin: 0 0 var(--space-2);
+}
+.darts-target p {
+  margin: 0.15rem 0;
+}
+.darts-target-line {
+  font-weight: 600;
+}
+.darts-target-win {
+  color: var(--pastel-mint);
+}
+.darts-target-win.done {
+  font-weight: 600;
+}
+/* the recap of her last round (T-0201): a compact card under the bracket */
+.darts-recap {
+  margin-top: var(--space-3);
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--pastel-mint-soft);
+}
+.darts-recap p {
+  margin: 0.1rem 0;
+}
+.darts-recap-head {
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.darts-recap-book {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+/* Christmas in darts (T-0203): a tiny red-and-white hat, and the Christmas break sign */
+.darts-xmas-hat-icon {
+  display: inline-block;
+  vertical-align: -0.1em;
+}
+.darts-xmas-hat-icon.by-name {
+  margin-left: 0.15rem;
+}
+.darts-hatted {
+  position: relative;
+  display: inline-block;
+}
+.darts-xmas-hat-icon.on-face {
+  position: absolute;
+  top: -0.42em;
+  left: 50%;
+  width: 0.7em;
+  height: 0.7em;
+  transform: translateX(-50%) rotate(12deg);
+}
+.darts-xmas-break {
+  display: inline-block;
+  justify-self: start;
+  width: fit-content;
+  margin: 0 0 var(--space-2);
+  padding: 0.25rem 0.7rem;
+  border: 1px dashed var(--pastel-pink);
+  border-radius: 999px;
+  background: var(--pastel-pink-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* New Year's Eve's countdown (T-0204): a cosy box in the celebration card */
+.celebration-countdown {
+  margin: var(--space-2) 0;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--accent-line);
+  border-radius: 12px;
+  background: var(--pastel-lilac-soft);
+  font-size: 1.15rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+/* New Year's fireworks over the shelf (T-0204): a light 2D canvas, then the small "2027!" card */
+.ny-fireworks {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  cursor: pointer;
+  /* a gentle dusk, so the pastel sparks show against the light room */
+  background: rgba(35, 26, 21, 0.3);
+}
+.ny-fireworks-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ny-card {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 5.5rem);
+  left: 50%;
+  z-index: 31;
+  width: min(20rem, calc(100vw - 2rem));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--accent-line);
+  border-radius: 16px;
+  background: var(--surface-solid);
+  color: var(--text);
+  text-align: center;
+  transform: translateX(-50%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.ny-card h2 {
+  margin: 0 0 0.25rem;
+  font-size: 2rem;
+  color: var(--pastel-butter);
+}
+.ny-card p {
+  margin: 0.2rem 0 var(--space-2);
+}
+.ny-card-close {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+}
+
+/* easy, normal or hard per 501 match (T-0207): three soft pastel buttons, then a locked chip */
+.darts-level {
+  margin: var(--space-2) 0 var(--space-3);
+}
+.darts-level-ask {
+  margin: 0 0 0.4rem;
+  font-weight: 600;
+}
+.darts-level-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.darts-level-choice {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.3rem;
+  border: 2px solid transparent;
+  border-radius: var(--radius, 0.5rem);
+  color: var(--darts-plum);
+  font: inherit;
+  cursor: pointer;
+}
+.darts-level-choice.e {
+  background: var(--darts-mint);
+}
+.darts-level-choice.n {
+  background: var(--darts-sky);
+}
+.darts-level-choice.h {
+  background: var(--darts-peach);
+}
+.darts-level-choice.on {
+  border-color: var(--darts-plum);
+  box-shadow: 0 0 0 3px var(--darts-lilac);
+}.darts-level-choice:focus-visible {
+  outline: 2px solid var(--darts-lilac);
+  outline-offset: 2px;
+}
+.darts-level-name {
+  font-weight: 700;
+}
+.darts-level-line {
+  font-size: var(--fs-small, 0.875rem);
+  text-align: center;
+  line-height: 1.2;
+}
+.darts-level-locked {
+  margin: var(--space-1, 0.25rem) 0 var(--space-2);
+}
+.darts-level-chip.e {
+  background: var(--darts-mint);
+}
+.darts-level-chip.h {
+  background: var(--darts-peach);
+}
+.darts-level-chip.n {
+  background: var(--darts-sky);
 }

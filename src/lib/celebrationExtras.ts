@@ -9,6 +9,7 @@ import { CELEBRATIONS, celebrationOf, daysBetween, isOn, nextOccurrence, occurre
 import { KEEPSAKES, KEEPSAKES_SINCE } from './celebrationKeepsakes'
 import type { Keepsake } from './celebrationKeepsakes'
 import { pileBooks } from './someday'
+import { yearTotals } from './newYear'
 
 /**
  * What the celebration days give and say (Hanna, 29 November 2026): keepsakes, the line asking for
@@ -277,9 +278,9 @@ export const celebrationLine = (o: Occurrence, today: string) => (o.id === 'new-
 
 /** The reading year in one line, for New Year's Eve: "2026: 42 books and 12,345 pages." */
 export function yearInOneLine(books: readonly Book[], year: number): string {
-  const finishes = allFinishes(books as Book[]).filter((f) => f.day?.startsWith(`${year}-`))
-  const pages = finishes.reduce((s, f) => s + (f.book.pages ?? 0), 0)
-  return `${year}: ${finishes.length} ${finishes.length === 1 ? 'book' : 'books'} and ${pages.toLocaleString('en-GB')} pages.`
+  // the same totals as the New Year's "2027!" card (T-0204)
+  const t = yearTotals(books, year)
+  return `${year}: ${t.books} ${t.books === 1 ? 'book' : 'books'} and ${t.pages.toLocaleString('en-GB')} pages.`
 }
 
 // ---------------------------------------------------------------------------

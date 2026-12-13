@@ -8,6 +8,7 @@ import type { BookendSlot, CompanionSlot } from '#/lib/shelfLayout'
 import { BOOKEND, SLIM_CD } from '#/lib/shelfLife'
 import type { BookendKind } from '#/lib/shelfLife'
 import { SLIM_CD_ATLAS, paintSlimCd } from './textures'
+import { dartboardMaterial } from './darts/DartsLook'
 
 /**
  * Life on the shelf (BOOKS B), the pieces that aren't books: the bookends at the ends of the rows
@@ -30,7 +31,7 @@ const FIGURE: Record<BookendKind, { color: string; metal?: boolean }> = {
   bunny: { color: '#f6c6d0' },
   bear: { color: '#b9d4ee' },
   dog: { color: '#d9b48a' },
-  darts: { color: '#2f3a34' },
+  darts: { color: '#141214' },
   series: { color: '#e2b544', metal: true },
   creature: { color: '#b8e0c2' },
 }
@@ -94,10 +95,10 @@ function figureParts(kind: BookendKind): { body: THREE.BufferGeometry[]; face: T
         face: [ball(0.0032, cx - 0.009, y0 + 0.089, 0.021), ball(0.0032, cx + 0.009, y0 + 0.089, 0.021), ball(0.0042, cx, y0 + 0.075, 0.03)],
       }
     case 'darts':
-      // a little dartboard on a stand, with a red bull
+      // a little dartboard on a stand, in a real board's colours (Hanna, 13 December 2026)
       return {
         body: [cyl(0.034, 0.034, 0.012, 0, 0, 0).rotateX(Math.PI / 2).translate(cx, y0 + 0.07, 0), box(0.01, 0.04, 0.01, cx, y0 + 0.02, -0.004)],
-        face: [disc(0.024, cx, y0 + 0.07, 0.0065), disc(0.012, cx, y0 + 0.07, 0.0068)],
+        face: [disc(0.03, cx, y0 + 0.07, 0.0065)],
       }
     case 'series':
       // a gold trophy cup: one for every five series she finished
@@ -141,7 +142,7 @@ export function bookendLook(kind: BookendKind): BookendLook {
     bodyMat: new THREE.MeshStandardMaterial({ color: fig.color, roughness: fig.metal ? 0.3 : 0.55, metalness: fig.metal ? 0.8 : 0 }),
     faceMat:
       kind === 'darts'
-        ? new THREE.MeshStandardMaterial({ color: '#c8323a', roughness: 0.5 })
+        ? dartboardMaterial()
         : kind === 'owl'
           ? new THREE.MeshStandardMaterial({ color: '#fbf6ec', roughness: 0.6 })
           : kind === 'series'

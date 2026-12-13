@@ -26,7 +26,7 @@ describe('celebration previews', () => {
       // award night (year awards), the New Year goal card and the seasons' first days are date previews, not celebrations
       if (!p.at || name === 'award-night' || name === 'fresh-start' || name.startsWith('season-')) continue
       const day = `${p.at[0]}-${String(p.at[1]).padStart(2, '0')}-${String(p.at[2]).padStart(2, '0')}`
-      const id = (name.startsWith('sinterklaas') ? 'sinterklaas' : name === 'new-years-eve' ? 'new-year' : name) as CelebrationId
+      const id = (name.startsWith('sinterklaas') ? 'sinterklaas' : name === 'new-years-eve' || name === 'nye' ? 'new-year' : name) as CelebrationId
       expect(celebrationsOn(day).map((o) => o.id), name).toContain(id)
     }
   })

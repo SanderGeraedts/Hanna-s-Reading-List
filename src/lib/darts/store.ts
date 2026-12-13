@@ -1,4 +1,5 @@
 import { KEPT_BYTES, dayAt, dayOfYear, fromBase64, toBase64 } from '../keptDays'
+import type { MatchLevels } from './levels'
 
 /**
  * Her darts settings (D-0117): one compact `darts` key in the extras entry (D-0107), at most 800
@@ -31,6 +32,12 @@ export interface Darts {
   w?: Record<string, string>
   /** best Order of Merit place ever, 1–999 */
   m?: number
+  /**
+   * Her easy / normal / hard per 501 match (T-0207): held in memory only, filled in from the
+   * account's `games` field (`levels.ts`, `useMatchLevels`) so every view of the 501 plays the same
+   * match. Never saved here: `cleanDarts` drops it.
+   */
+  x?: MatchLevels
 }
 
 export const DARTS_BUDGET = 800

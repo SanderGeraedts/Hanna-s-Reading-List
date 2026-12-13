@@ -169,7 +169,7 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
   const arrangeBar = useArrangeBarHeight()
   const narrow = useNarrow()
   // the darts challenge pack (T-0151): from the kick-off day, no coins, not in the totals
-  const darts = useDartsFrom({ signedIn: !!accountId, notSent: ownNotSent, extras, saveExtras: setExtras }, books)
+  const darts = useDartsFrom({ accountId, signedIn: !!accountId, notSent: ownNotSent, extras, saveExtras: setExtras }, books)
   const pack = useMemo(() => {
     const k = darts.darts.k
     if (!k || k > darts.today || year < Number(k.slice(0, 4)) || year > Number(darts.today.slice(0, 4))) return null

@@ -2,9 +2,15 @@ import { AlbumLink } from '../albums/openAlbum'
 import { useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { nickOf, opponentOf } from '#/lib/darts/store'
-import { banterLine, callerLine } from '#/lib/darts/caller'
+import { banterLine, callerOfTheDay } from '#/lib/darts/caller'
+import { sleepReadIds } from '#/lib/sleepSeries'
 import { dartsStats } from '#/lib/darts/stats'
+import { dartsPagesByDay, withSleepAndPodcast } from '#/lib/darts/pages'
 import { luckyDart } from '#/lib/darts/lucky'
+import { season } from '#/lib/darts/season'
+import { bestNight, checkoutRate, matchHistory, monthlyAverages, tournamentRecord } from '#/lib/darts/history'
+import { useEntries } from './useEntries'
+import { useRepairedDays } from '../StreakContext'
 import { useDarts } from './useDarts'
 import type { DartsSlotProps } from './slots'
 import { BoardSlot } from './BoardSlot'
@@ -40,7 +46,28 @@ export function DartsPage({ books, accountId, onShowBook, today }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
   const byId = useMemo(() => new Map(books.map((b) => [b.id, b])), [books])
   const lucky = useMemo(() => luckyDart(books, state.today), [books, state.today])
-  const stats = useMemo(() => (game && state.darts.k ? dartsStats(game, byDay, state.darts.k, state.today) : null), [game, byDay, state.darts.k, state.today])
+  const sleepIds = useMemo(() => sleepReadIds(books), [books])
+  // the averages count sleep reads and podcasts too, as they are (Hanna, 12 December 2026)
+  const statsByDay = useMemo(() => withSleepAndPodcast(dartsPagesByDay(books, { sleep: true }), state.podcast), [books, state.podcast])
+  const stats = useMemo(() => (game && state.darts.k ? dartsStats(game, statsByDay, state.darts.k, state.today) : null), [game, statsByDay, state.darts.k, state.today])
+  // T-0200: best darts night, average per month, tournament record, checkout % and match history
+  const [entries] = useEntries()
+  const repaired = useRepairedDays()
+  const more = useMemo(() => {
+    if (!game || !state.darts.k) return undefined
+    const s = season(books, state.darts, state.today, [], entries, repaired, state.dog, state.podcast)
+    return {
+      bestNight: bestNight(s.byDay, s.days, state.today, (id) => byId.get(id)?.title),
+      months: monthlyAverages(statsByDay, state.darts.k, state.today),
+      records: tournamentRecord(s.tournaments),
+      checkout: checkoutRate(game),
+      history: matchHistory(game),
+      nick,
+      worm,
+      hasBook: (id: string) => byId.has(id),
+      onShowBook,
+    }
+  }, [game, books, state.darts, state.today, entries, repaired, state.dog, state.podcast, statsByDay, byId, nick, worm, onShowBook])
   // the walk-on once per new leg on this device; `shown` keeps it gone once it went
   const [gone, setGone] = useState<string | null>(null)
   const leg = game?.current
@@ -72,13 +99,13 @@ export function DartsPage({ books, accountId, onShowBook, today }: Props) {
               game={game}
               nick={nick}
               worm={worm}
-              caller={callerLine(game, nick, worm, state.today)}
+              caller={callerOfTheDay(game, statsByDay, books, nick, worm, state.today, sleepIds)}
               banter={banterLine(game, byDay, nick, state.today)}
               next={state.next}
             />
-            <ThisMatch match={game.matches.at(-1)!} nick={nick} worm={worm} books={byId} today={state.today} onShowBook={onShowBook} />
+            <ThisMatch match={game.matches.at(-1)!} nick={nick} worm={worm} books={byId} today={state.today} onShowBook={onShowBook} level={state.matchLevel} />
             <LuckyDart book={lucky} onShowBook={onShowBook} />
-            <Stats stats={stats} />
+            <Stats stats={stats} more={more} />
             {/* the trophy shelf is in 📚 Albums now (Hanna, 5 Dec 2026) */}
             <section className="dash-card" aria-labelledby="darts-trophies-title">
               <h2 id="darts-trophies-title">Trophies</h2>

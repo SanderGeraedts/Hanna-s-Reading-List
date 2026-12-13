@@ -90,7 +90,8 @@ describe('dartsTreasures', () => {
       },
     })
     const list = dartsTreasures(d, books, '2026-12-09')
-    expect(list).toHaveLength(1)
+    // these made-up tournaments have no brackets, so no creature earns Order of Merit points (T-0205): she tops 2025 too
+    expect(list.map((t) => t.name)).toEqual(['Worlds 2026', 'Order of Merit 2025'])
     expect(list[0]).toMatchObject({ kind: 'tournament', name: 'Worlds 2026', sub: 'World Championship trophy', day: '2026-01-03', how: 'Won the Worlds 2026 with Circe' })
   })
 
@@ -161,7 +162,8 @@ describe('the museum', () => {
       books,
       today: '2026-12-09',
     })
-    expect(list.map((x) => x.name)).toEqual(['koala', 'Worlds 2026'])
+    // no brackets in this made-up Worlds, so she tops the 2025 Order of Merit alone (T-0205)
+    expect(list.map((x) => x.name)).toEqual(['koala', 'Worlds 2026', 'Order of Merit 2025'])
   })
 
   it('grows a hall as it fills, always with an empty place for the next', () => {

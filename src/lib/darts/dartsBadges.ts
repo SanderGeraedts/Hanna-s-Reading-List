@@ -52,12 +52,14 @@ export function dartsBadgesFrom(s: Season, books: readonly Book[], d: Darts): Da
       ...(secret && { secret: true, riddle: DARTS_RIDDLES[id] }),
     })
   const once = (day: string | undefined) => (day ? { earned: true, on: day } : { earned: false })
-  const legs = s.game.legs
+  const game = s.game
+  // wins in a match she chose easy don't count for badges (Hanna, 13 December 2026, T-0207); a 180 is her reading, so it does
+  const legs = game.legs.filter((l) => game.matches[l.match - 1]?.level !== 'e')
   const moments = legs.flatMap((l) => l.moments)
   const momentDay = (kind: string) => firstDay(moments.filter((m) => m.kind === kind).map((m) => m.day))
 
   add('darts-first-leg', '🎯', 'First leg won', 'Win a leg of 501', once(firstDay(legs.filter((l) => l.winner === 'her').map((l) => l.end))))
-  add('darts-first-180', '💯', 'First 180', 'Read three times your usual day on one day', once(momentDay('180')))
+  add('darts-first-180', '💯', 'First 180', 'Read three times your usual day on one day', once(firstDay(game.legs.flatMap((l) => l.moments).filter((m) => m.kind === '180').map((m) => m.day))))
   add('darts-nine-darter', '✨', 'Nine-darter', 'Win a leg within 9 days, reading every one of them', once(momentDay('nine-darter')))
 
   // every regular rival beaten at least once, in any tournament or Players Championship night

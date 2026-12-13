@@ -162,7 +162,7 @@ import { dartsDayRoomOn, dartsDaySign } from '#/lib/darts/dartsDayRoom'
 import { CROWD_SIGNS, FINAL_SIGN, cheerSign, worldsFinal } from '#/lib/darts/worldsFinal'
 import { worldsPreview } from '#/lib/devPreview'
 import { DEFAULT_NICK } from '#/lib/darts/store'
-import { tournamentRunning, tournamentTrophies, tournamentWins } from '#/lib/darts/tournamentRewards'
+import { tournamentRunning, seasonRecord, tournamentTrophies } from '#/lib/darts/tournamentRewards'
 import { bracketLabel, bracketOf, bracketOn, bracketTrophies, picksForTomorrow, tidyPredict, winnersToEnter } from '#/lib/darts/predict'
 import { decodeWindows } from '#/lib/darts/tournaments'
 import { usePredict, usePredictSync } from '#/components/darts/predict/usePredict'
@@ -178,6 +178,8 @@ import { chosenFlight } from '#/lib/darts/rewards'
 import { setDartsShelfInfo } from '#/lib/darts/arrange'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import { PodcastSheet } from '#/components/podcasts/PodcastSheet'
+import { NewYearFireworks } from '#/components/NewYearFireworks'
+import { YearStory } from '#/components/YearStory'
 import { withPodcasts } from '#/lib/podcasts/sheet'
 import type { PodcastsChange } from '#/lib/podcasts/sheet'
 import { hasNew } from '#/lib/podcasts/store'
@@ -352,7 +354,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   // Skip days: days she repaired keep every streak going (never pages, colour or rewards)
   const repairedDays = useMemo(() => repairedDaySet(treatExtras.repaired), [treatExtras.repaired])
   // darts (T-0150, T-0151): the 501 timeline for the room, the darts look and Arrange by darts
-  const dartsState = useDartsFrom({ signedIn: !!account?.id, notSent: dartsNotSent, extras: treatExtras, saveExtras }, books)
+  const dartsState = useDartsFrom({ accountId: account?.id ?? null, signedIn: !!account?.id, notSent: dartsNotSent, extras: treatExtras, saveExtras }, books)
   const dartsGame = dartsState.game
   // ?demo=1 on the dev server only (T-0153): fills this browser's signed-out shelf with a demo
   // shelf and reloads. A production build drops this whole branch, and the demo with it.
@@ -407,7 +409,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       setDartsShelfInfo(null)
       return null
     }
-    const record = { ...dartsRecord(dartsGame), tournamentWins: tournamentWins(dartsSeason?.tournaments ?? []), puzzlesSolved: solvedCount() }
+    const record = { ...dartsRecord(dartsGame), ...(dartsSeason ? seasonRecord(dartsSeason, dartsState.today) : { tournamentWins: [] }), puzzlesSolved: solvedCount() }
     const board = dartboard(books, Number(dartsState.today.slice(0, 4)), dartsState.darts.b, sleepReadIds(books), dartsState.today)
     // a Perfect board cup for each board of the year she filled (Hanna, 29 November)
     // and a cup for each prediction bracket she won or shared (T-0170)
@@ -970,6 +972,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const bracketTab = bracketWindow ? { label: bracketLabel(bracketWindow.code), due: bracketDue } : null
   const onDashboard = view === 'dashboard'
   const offShelf = view !== 'shelf'
+  // the year story opened from New Year's "2027!" card (T-0204)
+  const [newYearStory, setNewYearStory] = useState<number | null>(null)
   const navigate = useNavigate({ from: '/' })
   const showView = useCallback(
     (to: View) => {
@@ -1471,6 +1475,20 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           />
         </ClientOnly>
         <PodcastSheet podcasts={treatExtras.podcasts} onChange={podcastsChange} />
+        {/* New Year's fireworks over the shelf (T-0204): at midnight or the first visit on 1 January, once per device */}
+        <NewYearFireworks books={books} shown={!offShelf} onStory={setNewYearStory} />
+        {newYearStory !== null && (
+          <YearStory
+            books={books}
+            year={newYearStory}
+            onShowBook={showBook}
+            onClose={() => setNewYearStory(null)}
+            darts={dartsState.darts}
+            dog={treatExtras.dog}
+            podcast={dartsState.podcast}
+            awards={treatExtras.awards}
+          />
+        )}
         {/* the lit fire's still amber warmth at the lower right of the room: no light, no draw call */}
         {!offShelf && !selected && fireGlow !== 'off' && <div className={`cosy-fire-glow${fireGlow === 'cold' ? ' cold-day' : ''}`} aria-hidden />}
         {!offShelf && !selected && books.length > 0 && <ShelfPanButtons pan={pan} onStep={panStep} />}
