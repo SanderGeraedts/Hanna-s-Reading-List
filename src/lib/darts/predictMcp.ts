@@ -17,6 +17,17 @@ import {
   matchDay,
   matchesIn,
   pickClosed,
+  NICKS_CHARS,
+  cleanNick,
+  nicknameOf,
+  setNickname,
+  closesAt,
+  dutchClock,
+  pathMatch,
+  pathOptions,
+  sessionOf,
+  sessionSet,
+  setMatchSession,
   playersOf,
   predictBytes,
   roundCount,
@@ -30,8 +41,33 @@ import {
   setPick,
   setResult,
   shortName,
+  RECORD_MAX,
+  STAT_KINDS,
+  avgTenths,
+  avgText,
+  isEdition,
+  isKnockout,
+  recordsOf,
+  setRecord,
+  setStat,
+  statMax,
+  statMin,
+  LEG_COUNT_MAX,
+  LEG_DARTS_MIN,
+  addLegDarts,
+  addBigFish,
+  addNineDarter,
+  legPlace,
+  roundLegs,
+  addDoubles,
+  doubleBit,
+  doubleLabel,
+  DOUBLES,
+  DOUBLE_MAX,
+  doublesOf,
+  statsOf,
 } from './predict'
-import type { Bracket, Predict } from './predict'
+import type { Bracket, Predict, StatKind } from './predict'
 import { cleanName } from './store'
 import { tournamentOf } from './tournaments'
 
@@ -102,6 +138,12 @@ export function roundIndex(size: number, round: unknown): number {
   throw new McpInputError(`No such round: use 1 to ${labels.length} or one of ${labels.join(', ')}.`)
 }
 
+/** The Dutch time of `now` when it is on `today` (picks close at 11:59 / 17:59 Dutch time, T-0219); else none (the whole day closes). */
+export function clockOn(today: string, now: number): string | undefined {
+  const c = dutchClock(new Date(now))
+  return c.day === today ? c.time : undefined
+}
+
 /** The first round with a match that can still be picked (both players known, picks open), or -1. */
 export function currentRound(b: Bracket, today: string): number {
   for (let m = 0; m < matchCount(b.size); m++) if (known(b, m) && !pickClosed(b, m, today)) return roundOf(b.size, m).r
@@ -137,11 +179,15 @@ export function describeBrackets(p: Predict, today: string) {
       current_round: r < 0 ? null : { number: r + 1, label: roundLabels(b.size)[r] },
       empty_slots: emptySlots(b),
       finished: b.res[matchCount(b.size) - 1] >= 0,
+      code: b.code,
+      records: describeRecords(recordsOf(p, b.code)),
+      doubles: describeDoubles(b),
+      legs: describeLegs(b),
     }
   })
 }
 
-export function describeRound(p: Predict, i: number, r: number, today: string) {
+export function describeRound(p: Predict, i: number, r: number, today: string, now = Date.now()) {
   const b = p.open[i]
   const me = playerIndex(b)
   const matches = Array.from({ length: matchesIn(b.size, r) }, (_, k) => {
@@ -154,9 +200,15 @@ export function describeRound(p: Predict, i: number, r: number, today: string) {
       players: r === 0 ? [player(p, b, 2 * k), player(p, b, 2 * k + 1)] : [player(p, b, a), player(p, b, c)],
       ...(r === 0 && { slots: [2 * k, 2 * k + 1] }),
       day: matchDay(b, m),
-      picks_closed: pickClosed(b, m, today),
+      // the session and when picks close, Dutch time (T-0219)
+      session: sessionOf(b, m) === 'e' ? 'evening' : 'afternoon',
+      picks_close: closesAt(b, m),
+      picks_closed: pickClosed(b, m, today, clockOn(today, now)),
+      ...(pathMatch(b, m) && { path_pick: true }),
       winner: nameOf(b, b.res[m]),
-      claude_pick: [a, c].includes(pick) ? nameOf(b, pick) : null,
+      claude_pick: pick >= 0 && ([a, c].includes(pick) || pathMatch(b, m)) ? nameOf(b, pick) : null,
+      // once the result is in: the stats so far, null where still empty (set_stats fills those)
+      ...(b.res[m] >= 0 && { stats: describeStats(b, m) }),
     }
   })
   return { bracket: idOf(b), round: { number: r + 1, label: roundLabels(b.size)[r] }, rounds: roundCount(b.size), today, matches }
@@ -185,11 +237,34 @@ export function keepsHerData(before: Predict, after: Predict, today: string): st
     if (!same(a.seeds ?? {}, b.seeds ?? {})) return 'the seeds'
     if (a.res.some((w, m) => w >= 0 && b.res[m] !== w)) return 'a result'
     for (let m = 0; m < matchCount(a.size); m++) if (pickClosed(a, m, today) && matchDay(a, m) !== matchDay(b, m)) return 'a closed match day'
+    for (let m = 0; m < matchCount(a.size); m++) if (sessionSet(a, m) && sessionSet(a, m) !== sessionSet(b, m)) return 'a match session'
     if (!same(a.people, b.people.slice(0, a.people.length))) return 'the people'
     const added = b.people.slice(a.people.length)
     if (added.length > 1 || (added.length === 1 && added[0] !== PLAYER)) return 'the people'
     const me = playerIndex(b)
     for (let p = 0; p <= a.people.length; p++) if (p !== me && !same(a.picks[p], b.picks[p])) return 'someone else’s picks'
+    for (let m = 0; m < matchCount(a.size); m++) {
+      const x = statsOf(a, m)
+      const y = statsOf(b, m)
+      if (STAT_KINDS.some((k) => x[k].some((v, side) => v !== null && y[k][side] !== v))) return 'a match stat'
+    }
+  }
+  for (let i = 0; i < before.open.length; i++) {
+    const a = before.open[i]
+    const c = after.open[i]
+    for (let r = 0; r < roundCount(a.size); r++) {
+      const x = doublesOf(a, r)
+      const y = doublesOf(c, r)
+      if (x.counts.some((n, j) => y.counts[j] < n) || y.matches < x.matches) return 'the doubles used'
+    }
+    for (let r = 0; r < roundCount(a.size); r++) if (roundLegs(a, r).some((n, k) => roundLegs(c, r)[k] < n)) return 'the darts per leg'
+    if ((a.nine ?? []).some((n) => !(c.nine ?? []).some((m) => same(m, n)))) return 'a 9-darter'
+    if ((a.fish ?? []).some((n) => !(c.fish ?? []).some((m) => same(m, n)))) return 'a big fish'
+    for (let s = 0; s < a.size; s++) if (nicknameOf(a, s) && nicknameOf(a, s) !== nicknameOf(c, s)) return 'a nickname'
+  }
+  for (const [code, r] of Object.entries(before.records ?? {})) {
+    const now = recordsOf(after, code)
+    if ((r.t && !same(r.t, now.t)) || (r.f && !same(r.f, now.f)) || (r.n && !same(r.n, now.n))) return 'a record'
   }
   return null
 }
@@ -251,17 +326,19 @@ export function setPlayerPicks(p: Predict, ref: unknown, raw: unknown, today: st
       refused.push({ reason: 'no such match' })
       continue
     }
-    const why = b.res[m] >= 0 ? 'its real result is in' : !known(b, m) ? 'both players are not known yet' : pickClosed(b, m, today) ? 'picks closed: its day has started' : null
+    const path = !known(b, m) && pathMatch(b, m)
+    const why = b.res[m] >= 0 ? 'its real result is in' : !known(b, m) && !path ? 'both players are not known yet' : pickClosed(b, m, today, clockOn(today, now)) ? 'picks closed: its session has started' : null
     if (why) {
       refused.push({ match: m, reason: why })
       continue
     }
-    const slot = resolvePlayer(b, m, x.player)
+    // a path pick (T-0219): one of the players Claude has coming through to this match
+    const slot = path ? (pathOptions(b, me, m).find((s) => s === drawSlot(b, x.player)) ?? 'not on your path: pick one of your own winners of the matches before') : resolvePlayer(b, m, x.player)
     if (typeof slot === 'string') {
       refused.push({ match: m, reason: slot })
       continue
     }
-    b = setPick(b, me, m, slot, today)
+    b = setPick(b, me, m, slot, today, clockOn(today, now))
     set.push({ match: m, player: b.names[slot] })
   }
   return done(p, withOpen(p, i, b), set, refused, today, now)
@@ -321,9 +398,21 @@ export function fillMatchDays(p: Predict, ref: unknown, raw: unknown, today: str
       refused.push({ match: m, reason: 'its real result is in' })
       continue
     }
-    if (pickClosed(p.open[i], m, today)) {
-      refused.push({ match: m, reason: 'picks closed: its day has started' })
+    if (pickClosed(p.open[i], m, today, clockOn(today, now))) {
+      refused.push({ match: m, reason: 'picks closed: its session has started' })
       continue
+    }
+    // the session (T-0219), optional: only where none is set
+    if (given(x.session)) {
+      const s = x.session === 'afternoon' ? 'a' : x.session === 'evening' ? 'e' : null
+      const had = sessionSet(b, m)
+      if (!s) refused.push({ match: m, reason: 'session: "afternoon" or "evening"' })
+      else if (had && had !== s) refused.push({ match: m, reason: `session: already ${had === 'e' ? 'evening' : 'afternoon'}, kept` })
+      else if (!had) {
+        b = setMatchSession(b, m, s)
+        set.push({ match: m, session: x.session })
+      }
+      if (x.day === undefined || x.day === matchDay(b, m)) continue
     }
     if (!isDay(x.day)) {
       refused.push({ match: m, reason: 'give the day as yyyy-mm-dd' })
@@ -366,9 +455,185 @@ export function fillResults(p: Predict, ref: unknown, raw: unknown, today: strin
       continue
     }
     b = setResult(b, m, slot, today)
-    set.push({ match: m, winner: b.names[slot] })
+    const line: Record<string, unknown> = { match: m, winner: b.names[slot] }
+    // optional stats with the result (T-0209)
+    if (STAT_FIELDS.some((f) => given(x[f.key]))) {
+      const filled = fillMatchStats(b, m, x)
+      b = filled.b
+      if (filled.stats.length) line.stats = filled.stats
+      if (filled.kept.length) line.stats_refused = filled.kept
+    }
+    set.push(line)
   }
   return done(p, withOpen(p, i, b), set, refused, today, now)
+}
+
+// ---------------------------------------------------------------- match stats and records (T-0209)
+
+/** The stat arguments, for the match's winner and loser (the result must be in). */
+export const STAT_FIELDS: readonly { key: string; kind: StatKind; winner: boolean }[] = [
+  { key: 'winner_average', kind: 'avg', winner: true },
+  { key: 'loser_average', kind: 'avg', winner: false },
+  { key: 'winner_180s', kind: 't', winner: true },
+  { key: 'loser_180s', kind: 't', winner: false },
+  { key: 'winner_big_fishes', kind: 'f', winner: true },
+  { key: 'loser_big_fishes', kind: 'f', winner: false },
+  { key: 'winner_checkout_pct', kind: 'co', winner: true },
+  { key: 'loser_checkout_pct', kind: 'co', winner: false },
+  { key: 'winner_checkouts', kind: 'ch', winner: true },
+  { key: 'loser_checkouts', kind: 'ch', winner: false },
+  // the leaderboards (T-0212)
+  { key: 'winner_points', kind: 'pt', winner: true },
+  { key: 'loser_points', kind: 'pt', winner: false },
+  { key: 'winner_darts', kind: 'd', winner: true },
+  { key: 'loser_darts', kind: 'd', winner: false },
+  { key: 'winner_checkout_tries', kind: 'tr', winner: true },
+  { key: 'loser_checkout_tries', kind: 'tr', winner: false },
+  { key: 'winner_quickest_leg', kind: 'q', winner: true },
+  { key: 'loser_quickest_leg', kind: 'q', winner: false },
+  { key: 'winner_legs_12_or_fewer', kind: 'q12', winner: true },
+  { key: 'loser_legs_12_or_fewer', kind: 'q12', winner: false },
+  // highest checkouts, the first 9 and comebacks (T-0216)
+  { key: 'winner_highest_checkout', kind: 'hc', winner: true },
+  { key: 'loser_highest_checkout', kind: 'hc', winner: false },
+  { key: 'winner_first9_points', kind: 'f9', winner: true },
+  { key: 'loser_first9_points', kind: 'f9', winner: false },
+  { key: 'winner_first9_darts', kind: 'f9d', winner: true },
+  { key: 'loser_first9_darts', kind: 'f9d', winner: false },
+  { key: 'winner_sets', kind: 'ss', winner: true },
+  { key: 'loser_sets', kind: 'ss', winner: false },
+  { key: 'winner_sets_when_most_behind', kind: 'cbs', winner: true },
+  { key: 'loser_sets_when_most_behind', kind: 'cbs', winner: false },
+  { key: 'winner_deciding_set_legs_when_most_behind', kind: 'cbl', winner: true },
+  { key: 'loser_deciding_set_legs_when_most_behind', kind: 'cbl', winner: false },
+]
+
+const given = (v: unknown) => v !== undefined && v !== null && v !== ''
+const shown = (kind: StatKind, v: number | null) => (v === null ? null : kind === 'avg' || kind === 'co' ? Number(avgText(v)) : v)
+
+/** A played match's stats for get_round: per winner and loser, null where still empty. */
+export function describeStats(b: Bracket, m: number) {
+  const st = statsOf(b, m)
+  const side = (won: boolean) => (playersOf(b, m)[0] === b.res[m]) === won ? 0 : 1
+  const of = (won: boolean) => ({ average: shown('avg', st.avg[side(won)]), one_eighties: shown('t', st.t[side(won)]), big_fishes: shown('f', st.f[side(won)]),
+    checkout_pct: shown('co', st.co[side(won)]),
+    checkouts: shown('ch', st.ch[side(won)]),
+    points: shown('pt', st.pt[side(won)]),
+    darts: shown('d', st.d[side(won)]),
+    checkout_tries: shown('tr', st.tr[side(won)]),
+    quickest_leg: shown('q', st.q[side(won)]),
+    legs_12_or_fewer: shown('q12', st.q12[side(won)]),
+    highest_checkout: shown('hc', st.hc[side(won)]),
+    first9_points: shown('f9', st.f9[side(won)]),
+    first9_darts: shown('f9d', st.f9d[side(won)]),
+    sets: shown('ss', st.ss[side(won)]),
+    sets_when_most_behind: shown('cbs', st.cbs[side(won)]),
+    deciding_set_legs_when_most_behind: shown('cbl', st.cbl[side(won)]),
+  })
+  return { winner: of(true), loser: of(false) }
+}
+
+export const describeRecords = (r: { t?: [number, string]; f?: [number, string]; n?: [number, string] }) => ({
+  most_nine_darters: r.n ? { count: r.n[0], edition: r.n[1] } : null,
+  most_180s: r.t ? { count: r.t[0], edition: r.t[1] } : null,
+  most_big_fishes: r.f ? { count: r.f[0], edition: r.f[1] } : null,
+})
+
+/** Fills a played match's EMPTY stats from the given fields; a value already there (hers or earlier) is never changed. */
+function fillMatchStats(b: Bracket, m: number, x: Record<string, unknown>): { b: Bracket; stats: string[]; kept: Refused[] } {
+  const stats: string[] = []
+  const kept: Refused[] = []
+  const [first] = playersOf(b, m)
+  for (const f of STAT_FIELDS) {
+    const raw = x[f.key]
+    if (!given(raw)) continue
+    const value = f.kind === 'avg' || f.kind === 'co' ? avgTenths(raw, statMax(f.kind)) : Number.isInteger(raw) && (raw as number) >= statMin(f.kind) && (raw as number) <= statMax(f.kind) ? (raw as number) : null
+    if (value === null) {
+      kept.push({ match: m, reason: `${f.key}: ${f.kind === 'avg' ? 'give an average from 0 to 180 (one decimal)' : f.kind === 'co' ? 'give a percentage from 0 to 100 (one decimal)' : `give a whole number from ${statMin(f.kind)} to ${statMax(f.kind)}`}` })
+      continue
+    }
+    const side: 0 | 1 = (b.res[m] === first) === f.winner ? 0 : 1
+    const now = statsOf(b, m)[f.kind][side]
+    if (now === value) continue
+    if (now !== null) {
+      kept.push({ match: m, reason: `${f.key}: already ${shown(f.kind, now)}, kept` })
+      continue
+    }
+    b = setStat(b, m, f.kind, side, value)
+    stats.push(f.key)
+  }
+  return { b, stats, kept }
+}
+
+/** Stats for matches whose result is in: only the values still empty. */
+export function fillStats(p: Predict, ref: unknown, raw: unknown, today: string, now = Date.now()): Change {
+  const i = findBracket(p, ref)
+  const list = items(raw, 'stats')
+  let b = p.open[i]
+  const set: Change['done'] = []
+  const refused: Refused[] = []
+  for (const x of list) {
+    const m = matchNumber(b, x.match)
+    if (m === null) {
+      refused.push({ reason: 'no such match' })
+      continue
+    }
+    if (b.res[m] < 0) {
+      refused.push({ match: m, reason: 'no result yet: enter it with set_results (stats can go along)' })
+      continue
+    }
+    if (!STAT_FIELDS.some((f) => given(x[f.key]))) {
+      refused.push({ match: m, reason: `give at least one of ${STAT_FIELDS.map((f) => f.key).join(', ')}` })
+      continue
+    }
+    const filled = fillMatchStats(b, m, x)
+    b = filled.b
+    refused.push(...filled.kept)
+    if (filled.stats.length) set.push({ match: m, set: filled.stats })
+  }
+  return done(p, withOpen(p, i, b), set, refused, today, now)
+}
+
+/** A tournament by its code ("w") or a bracket id ("w:2026-12-11"). */
+function tournamentCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const code = raw.trim().split(':')[0].toLowerCase()
+  return isKnockout(code) ? code : null
+}
+
+/**
+ * Records per tournament code: most 180s and most big fishes in one edition, with the edition
+ * ("2024/25"). Only a record not set yet is filled; she corrects them in the app.
+ */
+export function fillRecords(p: Predict, raw: unknown, today: string, now = Date.now()): Change {
+  const list = items(raw, 'records')
+  let next = p
+  const set: Change['done'] = []
+  const refused: Refused[] = []
+  for (const x of list) {
+    const code = tournamentCode(x.tournament)
+    if (!code) {
+      refused.push({ reason: 'give the tournament as its code from list_brackets (like "w")' })
+      continue
+    }
+    const kind = x.stat === '180s' ? 't' : x.stat === 'big_fishes' ? 'f' : x.stat === 'nine_darters' ? 'n' : null
+    if (!kind) {
+      refused.push({ reason: `${code}: stat is "180s", "big_fishes" or "nine_darters"` })
+      continue
+    }
+    if (!Number.isInteger(x.count) || (x.count as number) < 0 || (x.count as number) > RECORD_MAX || !isEdition(x.edition)) {
+      refused.push({ reason: `${code} ${x.stat}: give count as a whole number and edition like "2024/25"` })
+      continue
+    }
+    const had = recordsOf(next, code)[kind]
+    if (had) {
+      if (had[0] !== x.count || had[1] !== x.edition) refused.push({ reason: `${code} ${x.stat}: already ${had[0]} (${had[1]}), kept` })
+      continue
+    }
+    next = setRecord(next, code, kind, [x.count as number, x.edition])
+    set.push({ tournament: code, stat: x.stat, count: x.count, edition: x.edition })
+  }
+  return done(p, next, set, refused, today, now)
 }
 
 // ---------------------------------------------------------------- the top 32
@@ -405,4 +670,154 @@ export function setTopList(p: Predict, raw: unknown, today: string, now = Date.n
   if (!top) throw new McpInputError('Every name must be different.')
   const next = commit(p, { ...p, top }, today, now)
   return { predict: next, changed: true, done: [{ top32: top.updated, players: TOP_SIZE }], refused: [] }
+}
+
+// ---------------------------------------------------------------- doubles used (T-0210)
+
+const doubleCounts = (d: ReturnType<typeof doublesOf>) => Object.fromEntries(d.used.map((i) => [doubleLabel(i), d.counts[i]]))
+
+/** The legs won per double, for list_brackets: per round (only rounds with data) and the whole tournament. */
+export function describeDoubles(b: Bracket) {
+  const labels = roundLabels(b.size)
+  const all = doublesOf(b)
+  const per: Record<string, { counts: Record<string, number>; matches_with_data: number }> = {}
+  for (let r = 0; r < roundCount(b.size); r++) {
+    const d = doublesOf(b, r)
+    if (d.legs || d.matches) per[labels[r]] = { counts: doubleCounts(d), matches_with_data: d.matches }
+  }
+  return { per_round: per, counts: doubleCounts(all), legs: all.legs, matches_with_data: all.matches, matches_played: b.res.filter((x) => x >= 0).length }
+}
+
+/**
+ * The legs won per double in one round (Hanna, 13 Dec 2026): the counts given are the round's TOTALS so
+ * far. Each double keeps the larger of its count and the given one, the same for the round's
+ * matches_with_data; nothing is ever lowered or cleared.
+ */
+export function fillDoubles(p: Predict, ref: unknown, round: unknown, rawCounts: unknown, matchesWithData: unknown, today: string, now = Date.now()): Change {
+  const i = findBracket(p, ref)
+  const b = p.open[i]
+  const r = roundIndex(b.size, round)
+  if (!rawCounts || typeof rawCounts !== 'object' || Array.isArray(rawCounts)) throw new McpInputError('Give counts as an object like {"D20": 51, "D16": 30, "BULL": 2}.')
+  const given = matchesWithData !== undefined && matchesWithData !== null
+  if (given && !(Number.isInteger(matchesWithData) && (matchesWithData as number) >= 0)) throw new McpInputError('Give matches_with_data as a whole number.')
+  const before = doublesOf(b, r)
+  const counts: (number | null)[] = Array(DOUBLES).fill(null)
+  const refused: Refused[] = []
+  for (const [k, v] of Object.entries(rawCounts as Record<string, unknown>)) {
+    const at = doubleBit(k)
+    if (at === null) refused.push({ reason: `not a double: ${k} (use D1 to D20 or BULL)` })
+    else if (!Number.isInteger(v) || (v as number) < 0 || (v as number) > DOUBLE_MAX) refused.push({ reason: `${k}: give the legs won on it as a whole number` })
+    else if ((v as number) < before.counts[at]) refused.push({ reason: `${doubleLabel(at)}: already ${before.counts[at]}, kept (counts only go up)` })
+    else counts[at] = Math.max(counts[at] ?? 0, v as number)
+  }
+  if (given && (matchesWithData as number) < before.matches) refused.push({ reason: `matches_with_data: already ${before.matches}, kept (it only goes up)` })
+  const next = addDoubles(b, r, counts, given ? (matchesWithData as number) : null)
+  const after = doublesOf(next, r)
+  const raised = after.counts.flatMap((c, j) => (c !== before.counts[j] ? [`${doubleLabel(j)} ${before.counts[j]} → ${c}`] : []))
+  const set: Change['done'] = next === b ? [] : [{ round: roundLabels(b.size)[r], raised, legs: after.legs, matches_with_data: after.matches }]
+  return done(p, withOpen(p, i, next), set, refused, today, now)
+}
+
+// ---------------------------------------------------------------- legs (T-0211)
+
+/** Darts per leg per round ({ "R1": { "11": 8, … } }, only rounds with legs) and the 9-darters, for list_brackets. */
+export function describeLegs(b: Bracket) {
+  const labels = roundLabels(b.size)
+  const per: Record<string, Record<string, number>> = {}
+  for (let r = 0; r < roundCount(b.size); r++) {
+    const row = Object.fromEntries(roundLegs(b, r).flatMap((c, k) => (c ? [[String(LEG_DARTS_MIN + k), c]] : [])))
+    if (Object.keys(row).length) per[labels[r]] = row
+  }
+  const who = ([p, o, r]: number[]) => ({ player: b.names[p], opponent: b.names[o], round: labels[r] })
+  return { darts_per_leg: per, nine_darters: (b.nine ?? []).map(who), big_fishes: (b.fish ?? []).map(who) }
+}
+
+/**
+ * Darts per leg won in one round (Hanna, 13 Dec 2026): counts are the round's TOTALS ({"11": 8, "12":
+ * 12}; 40 and over together under "40"); each keeps the larger of what it had and what is given.
+ */
+export function fillLegDarts(p: Predict, ref: unknown, round: unknown, rawCounts: unknown, today: string, now = Date.now()): Change {
+  const i = findBracket(p, ref)
+  const b = p.open[i]
+  const r = roundIndex(b.size, round)
+  if (!rawCounts || typeof rawCounts !== 'object' || Array.isArray(rawCounts)) throw new McpInputError('Give counts as an object like {"11": 8, "12": 12}.')
+  const before = roundLegs(b, r)
+  const counts: (number | null)[] = before.map(() => null)
+  const refused: Refused[] = []
+  for (const [k, v] of Object.entries(rawCounts as Record<string, unknown>)) {
+    const at = /^\d+$/.test(k.trim()) ? legPlace(Number(k)) : null
+    if (at === null) refused.push({ reason: `${k}: not a number of darts (9 or more)` })
+    else if (!Number.isInteger(v) || (v as number) < 0 || (v as number) > LEG_COUNT_MAX) refused.push({ reason: `${k}: give the legs as a whole number up to ${LEG_COUNT_MAX}` })
+    else if ((v as number) < before[at]) refused.push({ reason: `${k} darts: already ${before[at]}, kept (counts only go up)` })
+    else counts[at] = Math.max(counts[at] ?? 0, v as number)
+  }
+  const next = addLegDarts(b, r, counts)
+  const after = roundLegs(next, r)
+  const raised = after.flatMap((c, k) => (c !== before[k] ? [`${LEG_DARTS_MIN + k} darts ${before[k]} → ${c}`] : []))
+  const set: Change['done'] = next === b ? [] : [{ round: roundLabels(b.size)[r], raised }]
+  return done(p, withOpen(p, i, next), set, refused, today, now)
+}
+
+/** A player in the draw by name (full or short, any case) or slot. */
+function drawSlot(b: Bracket, raw: unknown): number | null {
+  if (typeof raw === 'number') return Number.isInteger(raw) && raw >= 0 && raw < b.size && b.names[raw] ? raw : null
+  if (typeof raw !== 'string' || !raw.trim()) return null
+  const want = raw.trim().toLowerCase()
+  const hit = b.names.flatMap((n, s) => (n && (n.toLowerCase() === want || shortName(n).toLowerCase() === want) ? [s] : []))
+  return hit.length === 1 ? hit[0] : null
+}
+
+/** A 9-darter: the player, the opponent and the round; the same one again is ignored. */
+export function addNine(p: Predict, ref: unknown, player: unknown, opponent: unknown, round: unknown, today: string, now = Date.now()): Change {
+  return addOneThrow('nine', p, ref, player, opponent, round, today, now)
+}
+
+/** A big fish (T-0214): the player who checked out 170, the opponent and the round; the same one again is ignored. */
+export function addFish(p: Predict, ref: unknown, player: unknown, opponent: unknown, round: unknown, today: string, now = Date.now()): Change {
+  return addOneThrow('fish', p, ref, player, opponent, round, today, now)
+}
+
+function addOneThrow(key: 'nine' | 'fish', p: Predict, ref: unknown, player: unknown, opponent: unknown, round: unknown, today: string, now: number): Change {
+  const i = findBracket(p, ref)
+  const b = p.open[i]
+  const r = roundIndex(b.size, round)
+  const a = drawSlot(b, player)
+  const o = drawSlot(b, opponent)
+  if (a === null) throw new McpInputError('No such player in the draw: give the name as shown or the slot.')
+  if (o === null || o === a) throw new McpInputError('No such opponent in the draw: give the name as shown or the slot.')
+  const next = key === 'nine' ? addNineDarter(b, a, o, r) : addBigFish(b, a, o, r)
+  const line = { player: b.names[a], opponent: b.names[o], round: roundLabels(b.size)[r] }
+  if (next === b) {
+    const why = (b[key] ?? []).some(([x, y, z]) => x === a && y === o && z === r) ? 'already there' : 'the list is full'
+    return { predict: p, changed: false, done: [], refused: [{ reason: `${line.player} v ${line.opponent}, ${line.round}: ${why}` }] }
+  }
+  return done(p, withOpen(p, i, next), [line], [], today, now)
+}
+
+// ---------------------------------------------------------------- nicknames (T-0220)
+
+/** Darts nicknames by player name ({"Luke Littler": "The Nuke"}): only for players in the draw without one yet. */
+export function fillNicknames(p: Predict, ref: unknown, raw: unknown, today: string, now = Date.now()): Change {
+  const i = findBracket(p, ref)
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new McpInputError('Give nicknames as an object like {"Luke Littler": "The Nuke"}.')
+  let b = p.open[i]
+  const set: Change['done'] = []
+  const refused: Refused[] = []
+  for (const [name, value] of Object.entries(raw as Record<string, unknown>)) {
+    const slot = drawSlot(b, name)
+    const nick = cleanNick(value)
+    if (slot === null) refused.push({ reason: `${name}: not in the draw` })
+    else if (!nick) refused.push({ reason: `${name}: give the nickname as text` })
+    else if (nicknameOf(b, slot)) {
+      if (nicknameOf(b, slot) !== nick) refused.push({ reason: `${name}: already "${nicknameOf(b, slot)}", kept` })
+    } else {
+      const next = setNickname(b, slot, nick)
+      if (next === b) refused.push({ reason: `${name}: no room left (${NICKS_CHARS} characters in all)` })
+      else {
+        b = next
+        set.push({ player: b.names[slot], nickname: nick })
+      }
+    }
+  }
+  return done(p, withOpen(p, i, b), set, refused, today, now)
 }

@@ -113,7 +113,7 @@ describe('JSON-RPC', () => {
   })
   it('lists the tools', async () => {
     const json = await (await post({ jsonrpc: '2.0', id: 'a', method: 'tools/list' })).json()
-    expect(json.result.tools.map((t: { name: string }) => t.name)).toEqual(['list_brackets', 'get_round', 'set_picks', 'set_draw', 'set_match_days', 'set_results', 'get_top32', 'set_top32'])
+    expect(json.result.tools.map((t: { name: string }) => t.name)).toEqual(['list_brackets', 'get_round', 'set_picks', 'set_draw', 'set_match_days', 'set_results', 'set_stats', 'set_records', 'set_doubles', 'set_leg_darts', 'add_nine_darter', 'add_big_fish', 'set_nicknames', 'get_top32', 'set_top32'])
     expect(TOOLS.every((t) => t.inputSchema.type === 'object')).toBe(true)
   })
   it('parse errors, invalid requests, unknown methods and tools', async () => {
@@ -143,7 +143,7 @@ describe('the tools', () => {
     const before = structuredClone(stored.predict) as ReturnType<typeof cleanPredict>
     const r = await call('set_picks', { bracket: 0, picks: [{ match: 0, player: 'Player 2' }, { match: 1, player: 'Player 3' }] })
     expect(r.data.done).toEqual([{ match: 0, player: 'Player 2' }])
-    expect(r.data.refused).toEqual([{ match: 1, reason: 'picks closed: its day has started' }])
+    expect(r.data.refused).toEqual([{ match: 1, reason: 'picks closed: its session has started' }])
     expect(writes).toHaveLength(1)
     expect(writes[0].base).toBe(1000)
     const after = writes[0].predict
@@ -191,6 +191,32 @@ describe('the tools', () => {
     expect((await call('set_match_days', { bracket: 0, days: [{ match: 2, day: '2026-12-14' }] })).data.done).toEqual([{ match: 2, day: '2026-12-14' }])
     expect((await call('set_results', { bracket: 0, results: [{ match: 0, winner: 'Player 1' }] })).data.done).toEqual([{ match: 0, winner: 'Player 1' }])
     expect((await call('set_draw', { bracket: 0, names: [{ slot: 0, name: 'X' }] })).data.refused).toEqual([{ slot: 0, reason: 'that slot already has a name' }])
+    expect(writes).toHaveLength(2)
+  })
+  it('set_results with stats, set_stats and set_records go through, fill only what is empty, and show in get_round and list_brackets (T-0209)', async () => {
+    expect((await call('set_results', { bracket: 0, results: [{ match: 0, winner: 'Player 1', winner_average: 101.2 }] })).data.done).toEqual([{ match: 0, winner: 'Player 1', stats: ['winner_average'] }])
+    const s = (await call('set_stats', { bracket: 0, stats: [{ match: 0, winner_average: 99, loser_average: 95.5 }] })).data
+    expect(s.done).toEqual([{ match: 0, set: ['loser_average'] }])
+    expect(s.refused).toEqual([{ match: 0, reason: 'winner_average: already 101.2, kept' }])
+    expect((await call('get_round', { bracket: 0, round: 1 })).data.matches[0].stats.winner.average).toBe(101.2)
+    expect((await call('set_records', { records: [{ tournament: 'w', stat: '180s', count: 1000, edition: '2024/25' }] })).data.changed).toBe(true)
+    expect((await call('list_brackets')).data.brackets[0].records.most_180s).toEqual({ count: 1000, edition: '2024/25' })
+    expect(writes).toHaveLength(3)
+  })
+  it('set_doubles only raises counts and shows in list_brackets (T-0210)', async () => {
+    expect((await call('set_doubles', { bracket: 0, round: 1, counts: { D20: 5, BULL: 1 }, matches_with_data: 2 })).data.done).toEqual([{ round: 'Quarter-finals', raised: ['D20 0 → 5', 'Bull 0 → 1'], legs: 6, matches_with_data: 2 }])
+    const lower = (await call('set_doubles', { bracket: 0, round: 1, counts: { D20: 3 }, matches_with_data: 1 })).data
+    expect(lower.changed).toBe(false)
+    expect(lower.refused).toHaveLength(2)
+    expect((await call('list_brackets')).data.brackets[0].doubles).toMatchObject({ counts: { D20: 5, Bull: 1 }, legs: 6, matches_with_data: 2 })
+    expect(writes).toHaveLength(1)
+  })
+  it('set_leg_darts and add_nine_darter only add, and show in list_brackets (T-0211)', async () => {
+    expect((await call('set_leg_darts', { bracket: 0, round: 1, counts: { '12': 4 } })).data.changed).toBe(true)
+    expect((await call('set_leg_darts', { bracket: 0, round: 1, counts: { '12': 2 } })).data.changed).toBe(false)
+    expect((await call('add_nine_darter', { bracket: 0, player: 'Player 1', opponent: 'Player 2', round: 1 })).data.done).toEqual([{ player: 'Player 1', opponent: 'Player 2', round: 'Quarter-finals' }])
+    expect((await call('add_nine_darter', { bracket: 0, player: 0, opponent: 1, round: 'Quarter-finals' })).data.changed).toBe(false)
+    expect((await call('list_brackets')).data.brackets[0].legs).toEqual({ darts_per_leg: { 'Quarter-finals': { '12': 4 } }, nine_darters: [{ player: 'Player 1', opponent: 'Player 2', round: 'Quarter-finals' }], big_fishes: [] })
     expect(writes).toHaveLength(2)
   })
   it('get_top32 and set_top32', async () => {

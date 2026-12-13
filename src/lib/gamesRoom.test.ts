@@ -118,13 +118,14 @@ describe('size (T-0171 Done when)', () => {
     const bytes = roomBytes(room)
     // 3,502 of 4,096 bytes (the levels 1,238) on 13 December 2026
     expect(bytes).toBeLessThan(ROOM_BUDGET)
-    expect(byteSize({ predict: 'p'.repeat(PREDICT_BUDGET), ...room })).toBeLessThan(32 * 1024)
+    // the brackets may take 31 kB since D-0139: brackets and room together stay far under the 64 kB field
+    expect(byteSize({ predict: 'p'.repeat(PREDICT_BUDGET), ...room })).toBeLessThan(40 * 1024)
   })
 
-  it('the whole games field (brackets at their 24 kB most, both games at their most) stays well under 64 kB', () => {
+  it('the whole games field (brackets at their 31 kB most (D-0139), both games at their most) stays well under 64 kB', () => {
     const games = { predict: 'p'.repeat(PREDICT_BUDGET), ...cleanRoom({ bind: FULLEST_BIND, post: FULLEST_POST }) }
     const bytes = byteSize(games)
     expect(bytes).toBeLessThan(PREDICT_BUDGET + ROOM_BUDGET + 100)
-    expect(bytes).toBeLessThan(32 * 1024)
+    expect(bytes).toBeLessThan(40 * 1024)
   })
 })

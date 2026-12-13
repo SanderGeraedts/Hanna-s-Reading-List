@@ -11,6 +11,13 @@ import {
   fillDraw,
   fillMatchDays,
   fillResults,
+  fillRecords,
+  fillStats,
+  fillDoubles,
+  fillLegDarts,
+  addFish,
+  fillNicknames,
+  addNine,
   findBracket,
   roundIndex,
   setPlayerPicks,
@@ -83,6 +90,53 @@ async function change(secret: string, fn: (p: Predict) => Change): Promise<Chang
 
 const BRACKET = { type: ['string', 'integer'], description: 'The bracket: its id from list_brackets (like "w:2026-12-11") or its index.' }
 const PLAYER = { type: ['string', 'integer'], description: "A player's name as shown, or their draw slot." }
+const AVG = { type: 'number', minimum: 0, maximum: 180, description: '3-dart average, one decimal (like 104.2).' }
+const COUNT = { type: 'integer', minimum: 0, maximum: 99 }
+const PCT = { type: 'number', minimum: 0, maximum: 100, description: 'Checkout percentage, one decimal (like 64.3).' }
+const POINTS = { type: 'integer', minimum: 0, maximum: 46655, description: 'Points scored in the match (all darts).' }
+const DARTS = { type: 'integer', minimum: 0, maximum: 9999, description: 'Darts thrown in the match.' }
+const TRIES = { type: 'integer', minimum: 0, maximum: 999, description: 'Checkout tries: darts thrown at a double to finish.' }
+const QUICK = { type: 'integer', minimum: 9, maximum: 99, description: 'Darts of the quickest leg won.' }
+const CHECKOUT = { type: 'integer', minimum: 2, maximum: 170, description: 'The highest checkout in the match.' }
+const FIRST9 = { type: 'integer', minimum: 0, maximum: 46655, description: 'Points of the first 3 visits (9 darts) of every leg, added up over the match.' }
+const FIRST9_DARTS = { type: 'integer', minimum: 0, maximum: 999, description: 'Darts in those first 3 visits, added up (9 a leg, fewer when a leg ended sooner).' }
+const SETS = { type: 'integer', minimum: 0, maximum: 35, description: 'Sets won (legs in a match without sets).' }
+const STATS = {
+  winner_average: AVG,
+  loser_average: AVG,
+  winner_180s: COUNT,
+  loser_180s: COUNT,
+  winner_big_fishes: COUNT,
+  loser_big_fishes: COUNT,
+  winner_checkout_pct: PCT,
+  loser_checkout_pct: PCT,
+  winner_checkouts: { ...COUNT, description: 'Checkouts hit (legs won).' },
+  loser_checkouts: { ...COUNT, description: 'Checkouts hit (legs won).' },
+  // the leaderboards (T-0212): exact tournament averages are points ÷ darts × 3
+  winner_points: POINTS,
+  loser_points: POINTS,
+  winner_darts: DARTS,
+  loser_darts: DARTS,
+  winner_checkout_tries: TRIES,
+  loser_checkout_tries: TRIES,
+  winner_quickest_leg: QUICK,
+  loser_quickest_leg: QUICK,
+  winner_legs_12_or_fewer: { ...COUNT, description: 'Legs won in 12 darts or fewer.' },
+  loser_legs_12_or_fewer: { ...COUNT, description: 'Legs won in 12 darts or fewer.' },
+  // highest checkouts, the first 9 and comebacks (T-0216)
+  winner_highest_checkout: CHECKOUT,
+  loser_highest_checkout: CHECKOUT,
+  winner_first9_points: FIRST9,
+  loser_first9_points: FIRST9,
+  winner_first9_darts: FIRST9_DARTS,
+  loser_first9_darts: FIRST9_DARTS,
+  winner_sets: SETS,
+  loser_sets: SETS,
+  winner_sets_when_most_behind: { ...SETS, description: 'Sets won when the match winner was furthest behind in sets (legs in a match without sets); give both, only for a match the winner trailed.' },
+  loser_sets_when_most_behind: { ...SETS, description: 'The loser\'s sets at that moment.' },
+  winner_deciding_set_legs_when_most_behind: { ...SETS, description: 'Legs of the deciding set when the winner was furthest behind in it; give both, only when 2 or more legs behind.' },
+  loser_deciding_set_legs_when_most_behind: { ...SETS, description: 'The loser\'s legs in the deciding set at that moment.' },
+}
 
 export const TOOLS = [
   {
@@ -105,7 +159,7 @@ export const TOOLS = [
   {
     name: 'set_picks',
     description:
-      "Sets Claude's own picks (adds Claude to the bracket when there is room). Only between the match's two known players, before its day starts (Amsterdam time) and before its result is in. Never changes anyone else's picks. Returns what was set and what was refused.",
+      "Sets Claude's own picks (adds Claude to the bracket when there is room). Only between the match's two known players, or for a path match (get_round says path_pick: its picks close before its players are known, like later rounds in one evening) one of Claude's own winners of the two matches before it; before its picks close (11:59 afternoon, 17:59 evening, Dutch time) and before its result is in. Never changes anyone else's picks. Returns what was set and what was refused.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -136,12 +190,13 @@ export const TOOLS = [
   },
   {
     name: 'set_match_days',
-    description: "Sets match days (yyyy-mm-dd), only for matches whose picks are still open: no result yet and their day hasn't started.",
+    description:
+      "Sets match days (yyyy-mm-dd) and optionally the session (\"afternoon\" or \"evening\"), only for matches whose picks are still open: no result yet and not past their closing time. Picks close on the match's day at 11:59 for an afternoon session and 17:59 for an evening one, Dutch time; no session counts as afternoon. A session already set is kept.",
     inputSchema: {
       type: 'object',
       properties: {
         bracket: BRACKET,
-        days: { type: 'array', maxItems: 128, items: { type: 'object', properties: { match: { type: 'integer' }, day: { type: 'string' } }, required: ['match', 'day'] } },
+        days: { type: 'array', maxItems: 128, items: { type: 'object', properties: { match: { type: 'integer' }, day: { type: 'string' }, session: { type: 'string', enum: ['afternoon', 'evening'] } }, required: ['match'] } },
       },
       required: ['bracket', 'days'],
       additionalProperties: false,
@@ -149,14 +204,121 @@ export const TOOLS = [
   },
   {
     name: 'set_results',
-    description: 'Enters real winners, only for matches with both players known, played (their day today or earlier, if set) and no result yet. Never changes or undoes a result.',
+    description:
+      'Enters real winners, only for matches with both players known, played (their day today or earlier, if set) and no result yet. Never changes or undoes a result. Optionally the match stats along with each result (see set_stats).',
     inputSchema: {
       type: 'object',
       properties: {
         bracket: BRACKET,
-        results: { type: 'array', maxItems: 128, items: { type: 'object', properties: { match: { type: 'integer' }, winner: PLAYER }, required: ['match', 'winner'] } },
+        results: { type: 'array', maxItems: 128, items: { type: 'object', properties: { match: { type: 'integer' }, winner: PLAYER, ...STATS }, required: ['match', 'winner'] } },
       },
       required: ['bracket', 'results'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_stats',
+    description:
+      "Fills match stats for matches whose result is in: the winner's and the loser's 3-dart average (one decimal), 180s, big fishes (170 checkouts), checkout percentage (one decimal), checkouts hit, and for the leaderboards points, darts thrown, checkout tries, the quickest leg won and the legs won in 12 darts or fewer. Only values still empty are filled; a value already there (Hanna's or earlier) is kept and reported. get_round shows the stats so far.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        bracket: BRACKET,
+        stats: { type: 'array', maxItems: 128, items: { type: 'object', properties: { match: { type: 'integer' }, ...STATS }, required: ['match'] } },
+      },
+      required: ['bracket', 'stats'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_records',
+    description:
+      'Fills a tournament\'s records: the most 180s or the most big fishes (170 checkouts) in one edition, with that edition (like "2024/25"). tournament is the code from list_brackets (like "w" for the Worlds); stat is "180s", "big_fishes" or "nine_darters" (most 9-darters in one edition). Only a record not set yet is filled; list_brackets shows the records.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        records: {
+          type: 'array',
+          maxItems: 20,
+          items: {
+            type: 'object',
+            properties: { tournament: { type: 'string' }, stat: { type: 'string', enum: ['180s', 'big_fishes', 'nine_darters'] }, count: { type: 'integer', minimum: 0 }, edition: { type: 'string' } },
+            required: ['tournament', 'stat', 'count', 'edition'],
+          },
+        },
+      },
+      required: ['records'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_doubles',
+    description:
+      'The legs won per double in one round: counts are that ROUND\'s totals so far (like {"D20": 51, "D16": 30, "BULL": 2}; D1 to D20 and BULL), and matches_with_data the round\'s matches that throw data comes from. Only goes up: each double keeps the larger of its count and the given one, the same for matches_with_data; nothing is lowered or cleared. The whole tournament is the sum of the rounds; list_brackets shows both.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        bracket: BRACKET,
+        round: { type: ['string', 'integer'], description: 'Round number (1 = first) or label like "Last 16".' },
+        counts: { type: 'object', additionalProperties: { type: 'integer', minimum: 0 }, description: 'Legs won per double in the round, totals so far, like {"D20": 51, "BULL": 2}.' },
+        matches_with_data: { type: 'integer', minimum: 0, description: 'The round\'s matches with throw data so far (the doubles come from these).' },
+      },
+      required: ['bracket', 'round', 'counts'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_leg_darts',
+    description:
+      'Darts per leg won in one round: counts are the round\'s TOTALS so far, keyed by the number of darts (like {"11": 8, "12": 12, "15": 30}; 9 or more; 40 and over together under "40"). Only goes up: each keeps the larger of its count and the given one. list_brackets shows them per round.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        bracket: BRACKET,
+        round: { type: ['string', 'integer'], description: 'Round number (1 = first) or label like "Last 16".' },
+        counts: { type: 'object', additionalProperties: { type: 'integer', minimum: 0 }, description: 'Legs won per number of darts, the round\'s totals.' },
+      },
+      required: ['bracket', 'round', 'counts'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'add_nine_darter',
+    description: 'Adds a 9-darter: the player who threw it, the opponent and the round. The same one again is ignored; nothing is removed.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        bracket: BRACKET,
+        player: PLAYER,
+        opponent: PLAYER,
+        round: { type: ['string', 'integer'], description: 'Round number (1 = first) or label like "Last 16".' },
+      },
+      required: ['bracket', 'player', 'opponent', 'round'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'add_big_fish',
+    description: 'Adds a big fish (a 170 checkout): the player who threw it, the opponent and the round. The same one again is ignored; nothing is removed. At most 40 per bracket.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        bracket: BRACKET,
+        player: PLAYER,
+        opponent: PLAYER,
+        round: { type: ['string', 'integer'], description: 'Round number (1 = first) or label like "Last 16".' },
+      },
+      required: ['bracket', 'player', 'opponent', 'round'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_nicknames',
+    description: 'Adds darts nicknames for players in the draw, by name: {"Luke Littler": "The Nuke"} (from the PDC rankings API, participant.nickname; the Sport1 player data, nickName, as a fallback). Only where a player has none yet; hers are never changed. Up to 24 characters each.',
+    inputSchema: {
+      type: 'object',
+      properties: { bracket: BRACKET, nicknames: { type: 'object', additionalProperties: { type: 'string' } } },
+      required: ['bracket', 'nicknames'],
       additionalProperties: false,
     },
   },
@@ -197,7 +359,7 @@ export async function runTool(name: string, rawArgs: unknown, secret: string, no
       const i = findBracket(p, args.bracket)
       let r = args.round === undefined || args.round === null || args.round === '' ? currentRound(p.open[i], today) : roundIndex(p.open[i].size, args.round)
       if (r < 0) r = 0
-      return describeRound(p, i, r, today)
+      return describeRound(p, i, r, today, at)
     }
     case 'set_picks':
       return report(await change(secret, (p) => setPlayerPicks(p, args.bracket, args.picks, today, at)))
@@ -207,6 +369,20 @@ export async function runTool(name: string, rawArgs: unknown, secret: string, no
       return report(await change(secret, (p) => fillMatchDays(p, args.bracket, args.days, today, at)))
     case 'set_results':
       return report(await change(secret, (p) => fillResults(p, args.bracket, args.results, today, at)))
+    case 'set_stats':
+      return report(await change(secret, (p) => fillStats(p, args.bracket, args.stats, today, at)))
+    case 'set_records':
+      return report(await change(secret, (p) => fillRecords(p, args.records, today, at)))
+    case 'set_doubles':
+      return report(await change(secret, (p) => fillDoubles(p, args.bracket, args.round, args.counts, args.matches_with_data, today, at)))
+    case 'set_leg_darts':
+      return report(await change(secret, (p) => fillLegDarts(p, args.bracket, args.round, args.counts, today, at)))
+    case 'add_nine_darter':
+      return report(await change(secret, (p) => addNine(p, args.bracket, args.player, args.opponent, args.round, today, at)))
+    case 'add_big_fish':
+      return report(await change(secret, (p) => addFish(p, args.bracket, args.player, args.opponent, args.round, today, at)))
+    case 'set_nicknames':
+      return report(await change(secret, (p) => fillNicknames(p, args.bracket, args.nicknames, today, at)))
     case 'get_top32':
       return describeTop(await readStored(secret))
     case 'set_top32':
@@ -259,7 +435,7 @@ export async function handleMcp(request: Request, now = new Date()): Promise<Res
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'hannas-bracket', version: '1.0.0' },
           instructions:
-            'Play along in Hanna\'s darts prediction brackets as "Claude": list_brackets, get_round, then set_picks for your own picks. You may also fill what is still empty (draw names, match days, results). Nothing she entered can be changed.',
+            'Play along in Hanna\'s darts prediction brackets as "Claude": list_brackets, get_round, then set_picks for your own picks. You may also fill what is still empty (draw names, match days, results, match stats with set_results or set_stats, tournament records with set_records; set_doubles, set_leg_darts, add_nine_darter, add_big_fish and set_nicknames only add). Nothing she entered can be changed.',
         },
       })
     case 'ping':

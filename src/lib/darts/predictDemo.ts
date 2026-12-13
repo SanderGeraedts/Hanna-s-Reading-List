@@ -1,5 +1,5 @@
 import { addDaysIso } from './ical'
-import { archive, cleanPredict, matchAt, newBracket, playersOf, setMatchDay, setName, setPeople, setSeed, setPick, setResult } from './predict'
+import { archive, cleanPredict, matchAt, matchCount, newBracket, playersOf, setMatchDay, setName, setPeople, setRecord, setSeed, addDoubles, addLegDarts, addNineDarter, addBigFish, roundCount, setMatchSession, setNickname, setPick, setResult, setStat, statsOf } from './predict'
 import type { Bracket, Predict } from './predict'
 
 /**
@@ -44,7 +44,83 @@ export function demoPredict(today: string, code = 'w', size = 32): Predict {
   // one today (picks closed) and one tomorrow (picks close tonight)
   const days = [-2, -2, -2, -2, -1, -1, 0, 1]
   days.forEach((d, i) => (b = setMatchDay(b, matchAt(size, last16, i), addDaysIso(today, d))))
+  // sessions (T-0219): today's match in the evening (picks close 17:59), tomorrow's in the afternoon (11:59);
+  // and a European Tour-like Sunday: the quarter-finals, semi-finals and final all on one evening, so the
+  // semi-finals and the final are path picks
+  b = setMatchSession(b, matchAt(size, last16, 6), 'e')
+  b = setMatchSession(b, matchAt(size, last16, 7), 'a')
+  for (let r = last16 + 1; r < roundCount(size); r++)
+    for (let i = 0; i < size / 2 ** (r + 1); i++) b = setMatchSession(setMatchDay(b, matchAt(size, r, i), addDaysIso(today, 3)), matchAt(size, r, i), 'e')
   b = { ...b, go: 1 }
+  // stats for the played matches (T-0209), the last one played without its big fishes yet
+  const seeded = (n: number, mod: number) => ((n * 2654435761) >>> 0) % mod
+  let lastPlayed = -1
+  for (let m = 0; m < matchCount(size); m++) {
+    if (b.res[m] < 0) continue
+    lastPlayed = m
+    for (const side of [0, 1] as const) {
+      b = setStat(b, m, 'avg', side, 850 + seeded(m * 5 + side, 260))
+      b = setStat(b, m, 't', side, seeded(m * 3 + side + 1, 9))
+      b = setStat(b, m, 'f', side, seeded(m * 11 + side, 7) === 0 ? 1 : 0)
+      // checkouts (Hanna, 13 Dec 2026): the winner hit 3 to 6, the loser 1 to 4; some under 3, so they don't count
+      const won = playersOf(b, m)[side] === b.res[m]
+      b = setStat(b, m, 'ch', side, won ? 3 + seeded(m * 7 + side, 4) : 1 + seeded(m * 7 + side, 4))
+      b = setStat(b, m, 'co', side, 250 + seeded(m * 17 + side, 450))
+      // the leaderboards (T-0212): darts thrown, points from the average, checkout tries and the quickest leg
+      const avg = statsOf(b, m).avg[side]!
+      const darts = 45 + seeded(m * 19 + side, 60)
+      b = setStat(b, m, 'd', side, darts)
+      b = setStat(b, m, 'pt', side, Math.round((avg * darts) / 30))
+      b = setStat(b, m, 'tr', side, (statsOf(b, m).ch[side] ?? 0) + 2 + seeded(m * 23 + side, 7))
+      const quick = 10 + seeded(m * 29 + side, 9)
+      b = setStat(b, m, 'q', side, quick)
+      b = setStat(b, m, 'q12', side, quick <= 12 ? 1 + seeded(m * 31 + side, 2) : 0)
+      // highest checkouts and the first 9 (T-0216): about 5 legs a match, 9 darts each
+      b = setStat(b, m, 'hc', side, 40 + seeded(m * 37 + side, 131))
+      b = setStat(b, m, 'f9d', side, 9 * (4 + seeded(m * 41 + side, 3)))
+      b = setStat(b, m, 'f9', side, Math.round(((avg + 30 + seeded(m * 43 + side, 80)) * statsOf(b, m).f9d[side]!) / 30))
+    }
+    // the sets, and every fifth match a comeback (T-0216): from 1-2 down in sets, some also from 0-2 down in the deciding set
+    const w = playersOf(b, m)[0] === b.res[m] ? 0 : 1
+    b = setStat(setStat(b, m, 'ss', w as 0 | 1, 3), m, 'ss', (1 - w) as 0 | 1, m % 5 === 0 ? 2 : seeded(m, 3))
+    if (m % 5 === 0) {
+      b = setStat(setStat(b, m, 'cbs', w as 0 | 1, 1), m, 'cbs', (1 - w) as 0 | 1, 2)
+      if (m % 10 === 0) b = setStat(setStat(b, m, 'cbl', w as 0 | 1, 0), m, 'cbl', (1 - w) as 0 | 1, 2)
+    }
+  }
+  if (lastPlayed >= 0) for (const side of [0, 1] as const) b = setStat(b, lastPlayed, 'f', side, null)
+  // doubles used (T-0210): legs won per double per round, D1 … D20 then the bull; three doubles not used
+  // yet in the whole tournament; one played match without throw data
+  const byRound = [
+    [1, 0, 3, 4, 1, 2, 0, 8, 1, 5, 0, 6, 0, 2, 1, 10, 0, 4, 1, 14, 1],
+    [1, 0, 2, 2, 0, 1, 1, 5, 1, 3, 0, 4, 0, 2, 0, 7, 1, 2, 1, 9, 2],
+    [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 2, 0],
+  ]
+  byRound.slice(0, last16 + 1).forEach((c, r) => {
+    const played = Array.from({ length: size / 2 ** (r + 1) }, (_, i) => matchAt(size, r, i)).filter((m) => b.res[m] >= 0).length
+    b = addDoubles(b, r, c, r === last16 ? played - 1 : played)
+  })
+  // darts per leg (T-0211): per round from 9 darts on, the rounds played so far; and one 9-darter in round 1
+  const perRound = [
+    [0, 1, 6, 12, 22, 25, 19, 14, 9, 6, 4, 2, 1, 1],
+    [1, 0, 3, 8, 11, 12, 9, 6, 4, 2, 1],
+    [0, 0, 2, 4, 6, 7, 3, 2, 1],
+  ]
+  perRound.slice(0, last16 + 1).forEach((c, r) => (b = addLegDarts(b, r, c)))
+  {
+    const [x, y] = playersOf(b, matchAt(size, 0, 4))
+    b = addNineDarter(b, x, y, 0)
+  }
+  // darts nicknames where known (T-0220): typed by her or filled by Claude
+  const NICKS: Record<string, string> = { 'Luke Littler': 'The Nuke', 'Luke Humphries': 'Cool Hand Luke', 'Michael van Gerwen': 'Mighty Mike', 'Gerwyn Price': 'The Iceman', 'Peter Wright': 'Snakebite', 'Michael Smith': 'Bully Boy', 'Gary Anderson': 'The Flying Scotsman', 'Rob Cross': 'Voltage', 'Dimitri Van den Bergh': 'The DreamMaker', 'James Wade': 'The Machine' }
+  b.names.forEach((n, slot) => {
+    if (NICKS[n]) b = setNickname(b, slot, NICKS[n])
+  })
+  // big fishes (T-0214): who checked out 170, against whom, in which round
+  for (const [i, r] of [[2, 0], [9, 0], [3, 1]] as const) {
+    const m = matchAt(size, r, i)
+    if (b.res[m] >= 0) b = addBigFish(b, b.res[m], playersOf(b, m).find((x) => x !== b.res[m])!, r)
+  }
   // a Matchplay she won last summer, for Past brackets and the trophy cabinet
   let old: Bracket = newBracket('m', `${Number(today.slice(0, 4))}-07-18`, { size: 16 })
   old = PLAYERS.slice(0, 16).reduce((x, n, i) => setName(x, i, n), old)
@@ -59,7 +135,12 @@ export function demoPredict(today: string, code = 'w', size = 32): Predict {
   const flags: Record<string, string> = {}
   const by = { eng: 'Luke Humphries,Ricky Evans,Michael Smith,Ross Smith,Joe Cullen,Luke Littler,Ryan Joyce,Stephen Bunting,Dave Chisnall,Rob Cross,Chris Dobey,Ritchie Edhouse,Nathan Aspinall,James Wade,Ryan Searle,Andrew Gilding', wal: 'Gerwyn Price,Jonny Clayton', nl: 'Dirk van Duijvenbode,Danny Noppert,Michael van Gerwen,Gian van Veen,Jermaine Wattimena', sco: 'Peter Wright,Gary Anderson', nir: 'Daryl Gurney,Josh Rock', be: 'Mike De Decker,Dimitri Van den Bergh', au: 'Damon Heta', de: 'Martin Schindler', pl: 'Krzysztof Ratajski' }
   for (const [c, names] of Object.entries(by)) for (const n of names.split(',')) flags[n] = c
-  return cleanPredict({ at: Date.now(), tick: [code], open: [b], kept: [archive(old, 'Hanna')], flags })
+  // made-up records for the demo: one this draw is on track to beat, one it is behind
+  let p: Predict = { at: Date.now(), tick: [code], open: [b], kept: [archive(old, 'Hanna')], flags }
+  p = setRecord(p, code, 't', [100, '2024/25'])
+  p = setRecord(p, code, 'f', [12, '2021/22'])
+  p = setRecord(p, code, 'n', [2, '2022/23'])
+  return cleanPredict(p)
 }
 
 /** Applies `?bracket=demo` / `?bracket=off`, then takes it out of the address. */

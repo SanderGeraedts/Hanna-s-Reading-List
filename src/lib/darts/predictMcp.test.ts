@@ -100,7 +100,7 @@ describe("set_picks: only Claude's own picks", () => {
     const c = setPlayerPicks(of(b), 0, [{ match: 1, player: 2 }, { match: 3, player: 7 }, { match: 4, player: 0 }, { match: 0, player: 'Player 3' }, { match: 99, player: 1 }], TODAY, NOW)
     expect(c.changed).toBe(false)
     expect(c.refused.map((r) => r.reason)).toEqual([
-      'picks closed: its day has started',
+      'picks closed: its session has started',
       'its real result is in',
       'both players are not known yet',
       '"Player 3" does not play this match',
@@ -191,7 +191,7 @@ describe('set_match_days: only open matches', () => {
     expect(matchDay(out, 1)).toBe(TODAY)
     expect(matchDay(out, 6)).toBe('2027-01-03')
     expect(c.refused.map((r) => [r.match, r.reason])).toEqual([
-      [1, 'picks closed: its day has started'],
+      [1, 'picks closed: its session has started'],
       [2, 'its real result is in'],
       [3, 'give the day as yyyy-mm-dd'],
     ])
