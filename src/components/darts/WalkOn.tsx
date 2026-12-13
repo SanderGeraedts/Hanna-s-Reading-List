@@ -12,7 +12,7 @@ import { legWhere } from './Sections'
  * nothing (D-0013). Focus goes to it and back to the Darts heading when it goes.
  */
 export const WALK_ON_MS = 4000
-/** a little longer when the caller adds a World Championship fact (T-0215), to read it */
+/** a little longer when the Bookworm tells a World Championship fact (T-0215), to read it */
 export const WALK_ON_FACT_MS = 8000
 const KEY = 'hrl:darts:walkon'
 
@@ -58,7 +58,8 @@ export function WalkOn({ leg, nick, worm, onDone }: { leg: Leg; nick: string; wo
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per walk-on
   }, [])
   const line = legStartLine(leg, nick)
-  const said = fact === null ? "" : ` ${WORLDS_FACTS[fact]}`
+  // the Bookworm tells the fact, not the caller (Hanna, 13 Dec 2026)
+  const said = fact === null ? "" : ` ${worm} says: ${WORLDS_FACTS[fact]}`
   return (
     <div className="darts-walkon" ref={box} tabIndex={-1} role="status" onClick={() => done.current()} aria-label={`Leg ${leg.number}. ${nick} versus ${worm}. ${line}${said}`}>
       <div className="darts-walkon-inner" aria-hidden>
@@ -71,7 +72,14 @@ export function WalkOn({ leg, nick, worm, onDone }: { leg: Leg; nick: string; wo
           vs {worm} <Bookworm head size={40} />
         </p>
         <p className="darts-walkon-line">{line}</p>
-        {fact !== null && <p className="darts-walkon-fact">{WORLDS_FACTS[fact]}</p>}
+        {fact !== null && (
+          <div className="darts-walkon-fact">
+            <Bookworm head size={30} />
+            <p className="darts-walkon-bubble">
+              <span className="darts-walkon-who">{worm}:</span> <span>{WORLDS_FACTS[fact]}</span>
+            </p>
+          </div>
+        )}
         <p className="small-text darts-walkon-skip">Tap to skip</p>
       </div>
     </div>
