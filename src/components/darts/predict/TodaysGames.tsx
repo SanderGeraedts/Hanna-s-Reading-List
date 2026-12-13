@@ -45,7 +45,7 @@ export function TodaysGamesList({ bracket: b, games, people }: { bracket: Bracke
                       <NameFlag name={s >= 0 ? b.names[s] : undefined} />
                       {s >= 0 ? b.names[s] : 'Not known yet'}
                       {/* the darts nickname, where known (T-0220) */}
-                      {s >= 0 && nicknameOf(b, s) && <span className="bracket-nick">{` · ${nicknameOf(b, s)}`}</span>}
+                      {s >= 0 && nicknameOf(b, s) && <span className="bracket-nick">{nicknameOf(b, s)}</span>}
                     </span>
                     {by.map(({ n, i }) => (
                       <span key={i} className="bracket-badge" style={{ ['--who' as string]: PERSON_COLOURS[i] }} title={`${n}'s pick`} aria-label={`${n}'s pick`}>

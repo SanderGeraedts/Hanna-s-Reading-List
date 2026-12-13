@@ -283,9 +283,11 @@ describe('darts nicknames (T-0220)', () => {
     keep([b])
     render(<BracketPage window={bracketOn(readPredict(), [], TODAY)!} nick="Hanna" today={TODAY} />)
     expect(screen.getAllByText('The Nuke').length).toBeGreaterThan(0)
-    expect(screen.getByRole('region', { name: "Today's games" }).textContent).toContain('Luke Littler · The Nuke')
+    expect(screen.getByRole('region', { name: "Today's games" }).textContent).toContain('Luke LittlerThe Nuke')
     // none for a player without one
     expect(screen.queryByText(/Bea Bull · /)).toBeNull()
+    // not squeezed inside the one-line name any more (Hanna, 13 Dec 2026)
+    for (const n of document.querySelectorAll('.bracket-player-name .bracket-nick')) throw new Error('nickname inside the name: ' + n.textContent)
     fireEvent.click(screen.getByRole('button', { name: 'Edit the draw or the people' }))
     const field = screen.getByLabelText('Nickname of Bea Bull')
     fireEvent.change(field, { target: { value: 'Bull Run' } })

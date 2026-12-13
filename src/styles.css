@@ -23272,19 +23272,26 @@ button.past-bracket-btn {
   margin-bottom: 0.3rem;
 }
 
-/* darts nicknames (T-0220): small and grey after the name */
+/* darts nicknames (T-0220): on their own line under the name, readable on the green (Hanna, 13 Dec 2026) */
 .bracket-nick {
   display: block;
-  font-size: var(--fs-tiny);
+  font-size: var(--fs-small);
   font-weight: 400;
-  opacity: 0.7;
+  font-style: italic;
+  line-height: 1.25;
+  color: var(--bracket-nick, #f3e3b0);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-.bracket-today-card .bracket-nick,
-li .bracket-nick {
+.bracket-nick::before {
+  content: "\201C";
+}
+.bracket-nick::after {
+  content: "\201D";
+}
+.bracket-today-name .bracket-nick {
   display: inline;
-}
-.bracket-player .bracket-nick {
-  display: block;
+  margin-left: 0.35em;
 }
 .bracket-nick-field {
   max-width: 10rem;

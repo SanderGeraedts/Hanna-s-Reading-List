@@ -650,9 +650,9 @@ function MatchCard({
                 <NameFlag name={s >= 0 ? b.names[s] : undefined} />
                 {s >= 0 ? shortName(b.names[s]) : name(s)}
                 {won && ' 🏆'}
-                {/* the darts nickname, where known (T-0220) */}
-                {s >= 0 && nicknameOf(b, s) && <span className="bracket-nick">{nicknameOf(b, s)}</span>}
               </span>
+              {/* the darts nickname on its own line, readable (T-0220; Hanna, 13 Dec 2026) */}
+              {s >= 0 && nicknameOf(b, s) && <span className="bracket-nick">{nicknameOf(b, s)}</span>}
               {by.length > 0 && (
                 <span className="bracket-badges">
                   {by.map(({ n, i }) => (
