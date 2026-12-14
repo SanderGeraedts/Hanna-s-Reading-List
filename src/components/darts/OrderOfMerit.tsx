@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FIELD, shortTable } from '#/lib/darts/orderOfMerit'
+import { FIELD, TWO_YEARS_FROM, shortTable } from '#/lib/darts/orderOfMerit'
 import type { OrderOfMerit as Merit } from '#/lib/darts/orderOfMerit'
 import { RivalName } from './Rivals'
 
@@ -17,7 +17,11 @@ export function OrderOfMerit({ merit, best, nick, today }: { merit: Merit; best?
         {merit.points} {merit.points === 1 ? 'point' : 'points'}
         {best ? ` · best ever #${Math.min(best, merit.points > 0 ? merit.place : best)}` : ''}
       </p>
-      {today.slice(5, 7) === '01' && <p className="muted small-text">New season. Everyone starts at 0.</p>}
+      {today >= TWO_YEARS_FROM ? (
+        <p className="muted small-text">Points from the last two years of tournaments.</p>
+      ) : (
+        today.slice(5, 7) === '01' && <p className="muted small-text">New season. Everyone starts at 0.</p>
+      )}
       <table className="darts-ptable small-text">
         <tbody>
           {rows.map((r, i) =>
@@ -42,7 +46,8 @@ export function OrderOfMerit({ merit, best, nick, today }: { merit: Merit; best?
       </button>
       <details className="small-text">
         <summary>How points work</summary>
-        <p>Leg 1 · Match 5 · Tournament round 2, 4, 8 … · Tournament win 25</p>
+        <p>Tournament round 2, 4, 8 … · Tournament win 25</p>
+        <p>Points count for two years, then drop off. The creatures bring two years of earlier results with them, which fade away as new tournaments are played.</p>
       </details>
     </section>
   )
