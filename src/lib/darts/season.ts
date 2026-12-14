@@ -10,7 +10,7 @@ import { dartsNight } from './nights'
 import { decodeWindows, playTournaments } from './tournaments'
 import type { EntryChoices, RankAt, TournamentResult, Window } from './tournaments'
 import { addDaysIso } from './ical'
-import { creatureTournamentPoints, herPoints, orderOfMerit } from './orderOfMerit'
+import { meritPoints, orderOfMerit } from './orderOfMerit'
 import type { OrderOfMerit } from './orderOfMerit'
 import { genreBoost, nightGenres } from './genreNight'
 import { playersChampionship, seasonSpan } from './playersChampionship'
@@ -88,12 +88,13 @@ export function season(
 }
 
 /**
- * The Order of Merit on `day`: everyone's tournament points in that day's year (T-0205; `game`,
- * the 501, no longer counts).
+ * The Order of Merit on `day`: everyone's tournament points (T-0205; `game`, the 501, no longer
+ * counts): that day's year before 14 December 2026, and from then the last two years plus the
+ * creatures' head start (T-0221, `meritPoints`).
  */
 export function meritOf(_game: Game | null, tournaments: readonly TournamentResult[], day: string): OrderOfMerit {
-  const year = day.slice(0, 4)
-  return orderOfMerit(herPoints(tournaments, year, day), creatureTournamentPoints(tournaments, year, day))
+  const { her, creatures } = meritPoints(tournaments, day)
+  return orderOfMerit(her, creatures)
 }
 
 /** The Players Championship of a season span, as it stood at its end (or today, while it runs). */
