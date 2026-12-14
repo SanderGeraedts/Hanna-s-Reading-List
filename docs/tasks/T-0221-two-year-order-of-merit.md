@@ -46,7 +46,11 @@ No new layout: one line of text on the Order of Merit card and an updated "How p
 
 # Test
 
+Full vitest: 574 files passed, 2 skipped; 6872 tests passed, 22 skipped. pnpm run build: exit 0. tsc clean. harness check: decisions, engineers, generated files all green. Hanna tried the Order of Merit card in the local app (?demo=1) and said push.
+
 # Log
 
 - 2026-12-14 lead: asked by Hanna; feature-chat: made-up history, right away, very tough.
 - 2026-12-14 lead: built; src/lib/darts + src/components/darts + museum: 68 files, 561 tests passed.
+- 2026-12-14 lead: Hanna tried it locally and said push; full vitest + build + harness check green.
+- Remaining: Hanna checks the Order of Merit on the live site.
