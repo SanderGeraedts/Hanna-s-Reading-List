@@ -23314,3 +23314,176 @@ button.past-bracket-btn {
   max-width: 10rem;
   font-size: var(--fs-small);
 }
+
+/* the European Tour and the Players Championships (T-0218) */
+.bracket-draw-head { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
+.bracket-tree-bye { font-size: 0.7rem; color: var(--muted, #888); margin-right: 0.25rem; font-style: italic; }
+.tour-also-on { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.tour-links { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
+.tour-totals, .tour-events, .tour-results { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.35rem; }
+.tour-total-num { font-size: 1.35rem; font-weight: 700; }
+.tour-race { width: 100%; border-collapse: collapse; }
+.tour-race caption { text-align: left; font-size: 0.85rem; opacity: 0.8; margin-bottom: 0.35rem; }
+.tour-race th, .tour-race td { text-align: left; padding: 0.2rem 0.35rem; overflow-wrap: anywhere; }
+.tour-race th[scope='row'] { font-weight: 400; }
+.tour-race tr.muted { opacity: 0.6; }
+.tour-race-line td { border-top: 2px dashed currentColor; font-size: 0.8rem; font-style: italic; padding-top: 0.35rem; }
+@media (max-width: 599px) {
+  .tour-race-titles { display: none; }
+}
+
+/* ---- ❄️ Snow globes (T-0222): the felt globe page and the globe room ---------------------- */
+.globes-card {
+  justify-items: center;
+  text-align: center;
+}
+.globes-card .aq-year {
+  justify-self: start;
+}
+.globes-stage {
+  display: grid;
+  justify-items: center;
+}
+.globe-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 50%;
+  cursor: pointer;
+  line-height: 0;
+}
+.globe-button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+.globes-count {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+.globes-hint {
+  margin: -0.25rem 0 0;
+  color: var(--muted);
+}
+.globes-actions {
+  display: flex;
+  justify-content: center;
+}
+.globe-room {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #e9d3c0;
+  color: #3b2a20;
+}
+.globe-room-stage,
+.globe-room-canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.globe-room-top {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.globe-room-back {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #c8a986;
+  background: #fffaf0;
+  color: #3b2a20;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.globe-room-back:focus-visible,
+.globe-label:focus-visible,
+.globe-room-shelf:focus-visible {
+  outline: 3px solid #3b6ea8;
+  outline-offset: 2px;
+}
+.globe-room-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  color: #3b2a20;
+  background: rgba(255, 250, 240, 0.85);
+  padding: 2px 10px;
+  border-radius: 10px;
+}
+.globe-room-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 24px;
+  text-align: center;
+  color: #5a4434;
+}
+.globe-room-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.globe-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid #d8c3a0;
+  background: #fff8e8;
+  color: #3b2a20;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.globe-label-muted {
+  color: #6e5a48;
+  background: #f4ead8;
+  cursor: default;
+}
+.globe-label-line {
+  display: block;
+}
+.globe-label-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: #c0392b;
+  vertical-align: middle;
+}
+.globe-room-zoomlabel {
+  position: absolute;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 4px 14px;
+  border-radius: 10px;
+  background: #fff8e8;
+  color: #3b2a20;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  pointer-events: none;
+}
+.globe-room-shelf {
+  position: absolute;
+  left: 50%;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+}

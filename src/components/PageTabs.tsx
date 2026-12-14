@@ -4,7 +4,7 @@ import { requestBookshop } from './bookshop/BookshopCard'
 import { DEFAULT_TABS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subscribeTabs, underMore, writeTabs } from '#/lib/pageTabs'
 import type { TabId } from '#/lib/pageTabs'
 
-export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games' | 'bracket'
+export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games' | 'globes' | 'bracket'
 
 export const VIEWS = [
   { view: 'shelf', icon: '📚', label: 'Bookshelf' },
@@ -32,6 +32,8 @@ export const VIEWS = [
   { view: 'albums', icon: '📚', label: 'Albums' },
   // the playroom: the walled garden and Packing (Hanna, 5 Dec 2026): under More, unless she pins it
   { view: 'games', icon: '🎲', label: 'Games' },
+  // a snow globe for every season, worked out from her reading (T-0222, 14 Dec 2026): under More, unless she pins it
+  { view: 'globes', icon: '❄️', label: 'Snow globes' },
   // the bandstand and her musicians on a stage of their own (Hanna, 2 Dec 2026): after the Bookshop
   { view: 'orchestra', icon: '🎻', label: 'Orchestra' },
 ] as const

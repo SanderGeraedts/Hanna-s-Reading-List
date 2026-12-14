@@ -2,13 +2,13 @@
 id: T-0201
 title: "Show each tournament round's target, the pages still needed and a recap after it"
 description: "Round preview with the opponent's final target and pages per day, a live 'pages to win' countdown, and a recap card after each round."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0199]
 decisions: [D-0118]
 raised_on: 2026-12-12
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/361"]
 ---
 
 # Goal
@@ -74,3 +74,4 @@ Small lines in the card's existing style; the recap a compact card with the book
   Shown on the tournament card. Choice: before a round starts, the target can still move a little,
   because the opponent's pace comes from her reading up to the day before the round; from the
   round's first day it is fixed. Checks: see *Test*.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

@@ -75,6 +75,8 @@ import type { TreasurePlace } from '#/lib/shelfTreasures'
 import type { ShelfArrangeMode } from './ShelfTreasures'
 import { ChristmasRoom, cabinetInFireplaceSpot } from './ChristmasRoom'
 import { CelebrationRoom, shoeSpot } from './CelebrationRoom'
+import { ShelfGlobe, shelfGlobeX } from './globes/ShelfGlobe'
+import type { Globe } from '#/lib/snowGlobes'
 import { ShelfPepernoten } from './ShelfPepernoten'
 import { sintPreviewRead } from './SintCorner'
 import { PEPERNOOT_FLOOR_CLEAR, pepernotenToday, rowsInView, sintRoomTouches } from '#/lib/sinterklaasShoe'
@@ -189,6 +191,8 @@ export interface BookshelfSceneProps {
    * a tap on a pepernoot does (that day's pepernoot `i`). Left out: no pepernoten, no shoe evenings.
    */
   sint?: { rec: SintRecord | undefined; onCollect: (day: string, i: number) => void } | null
+  /** this season's snow globe on top of the case and what a tap on it does (T-0222); left out: no globe */
+  globe?: { globe: Globe; onOpen: () => void } | null
 }
 
 /** Where the upright phone's scroll is, for the 🐾 button: shown only when `portrait && scrolls`. */
@@ -380,6 +384,7 @@ function Scene({
   dreamy = false,
   viewKey = '',
   sint = null,
+  globe = null,
 }: BookshelfSceneProps & { lite?: boolean; clock: Date }) {
   const [hovered, setHoveredState] = useState<string | null>(null)
   // a mouse drag on the empty wall is moving the shelf (T-0025); books don't lift under it meanwhile
@@ -1128,6 +1133,24 @@ function Scene({
           stackTop={stackDims.reduce((n, d) => n + d.t, 0)}
         />
       )}
+      {/* this season's snow globe on top of the case (T-0222); left out where no spot is free */}
+      {globe &&
+        (() => {
+          const gx = shelfGlobeX({
+            caseWidth: caseLayout.caseWidth,
+            portrait,
+            stack: stackEdges,
+            mugX: mugAt && mugAt.kind === 'top' ? mugAt.x : null,
+            lemonTop,
+            christmas: xmas,
+            wreath: candles !== null,
+            fireplace: !!room.fireplace,
+            cabinetTop: cabinetTopAt,
+            wreathShelf: !!wreathShelf,
+            celebrations: touches.length > 0,
+          })
+          return gx === null ? null : <ShelfGlobe globe={globe.globe} x={gx} z={xmas ? -0.08 : 0} caseHeight={caseLayout.caseHeight} onOpen={globe.onOpen} />
+        })()}
       {anyCosy && (
         <CosyExtras
           room={room}

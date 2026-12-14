@@ -58,6 +58,7 @@ import { shelfTreasures, treasurePlaces } from '#/lib/shelfTreasures'
 import { deriveCreatures } from '#/lib/creatures/creature'
 import { useOwnChallenges } from '#/components/OwnChallenges'
 import { KeptDaysContext } from '#/components/KeptDaysContext'
+import { currentGlobe, snowGlobes } from '#/lib/snowGlobes'
 import { HolidayContext, RepairedDaysContext } from '#/components/StreakContext'
 import { HolidaySetting } from '#/components/HolidaySetting'
 import { repairedDaySet, streakDaySet } from '#/lib/repair'
@@ -94,6 +95,7 @@ const DartsPage = lazy(() => import('#/components/darts/DartsPage').then((m) => 
 const NightPage = lazy(() => import('#/components/night/NightPage').then((m) => ({ default: m.NightPage })))
 const VillagePage = lazy(() => import('#/components/VillagePage').then((m) => ({ default: m.VillagePage })))
 const AquariumPage = lazy(() => import('#/components/AquariumPage').then((m) => ({ default: m.AquariumPage })))
+const GlobesPage = lazy(() => import('#/components/globes/GlobesPage').then((m) => ({ default: m.GlobesPage })))
 const VegPatchPage = lazy(() => import('#/components/veg/VegPatchPage').then((m) => ({ default: m.VegPatchPage })))
 const ChoiceTreePage = lazy(() => import('#/components/tree/ChoiceTreePage').then((m) => ({ default: m.ChoiceTreePage })))
 const GamesPage = lazy(() => import('#/components/games/GamesPage').then((m) => ({ default: m.GamesPage })))
@@ -163,11 +165,13 @@ import { CROWD_SIGNS, FINAL_SIGN, cheerSign, worldsFinal } from '#/lib/darts/wor
 import { worldsPreview } from '#/lib/devPreview'
 import { DEFAULT_NICK } from '#/lib/darts/store'
 import { tournamentRunning, seasonRecord, tournamentTrophies } from '#/lib/darts/tournamentRewards'
-import { bracketLabel, bracketOf, bracketOn, bracketTrophies, picksForTomorrow, tidyPredict, winnersToEnter } from '#/lib/darts/predict'
+import { windowLabel, bracketOf, bracketsOn, bracketTrophies, picksForTomorrow, tidyPredict, winnersToEnter } from '#/lib/darts/predict'
 import { decodeWindows } from '#/lib/darts/tournaments'
 import { usePredict, usePredictSync } from '#/components/darts/predict/usePredict'
 import { useGamesRoom, useGamesRoomSync } from '#/components/games/useGamesRoom'
 import { BracketPage } from '#/components/darts/predict/BracketPage'
+import { TourPcPage } from '#/components/darts/predict/TourPcPage'
+import { PC } from '#/lib/darts/tour'
 import { christmasDays, christmasRoom } from '#/lib/christmas'
 import { allShelfTreasures, arrangeShelf, celebrationTreasures } from '#/lib/shelfArrange'
 import { clearArrangement, placeTreasure, treasureToCollection } from '#/lib/arrangeStore'
@@ -192,7 +196,7 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games' | 'bracket'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games' | 'globes' | 'bracket'
     game?: GameId
     focus?: ChallengeSection
     album?: AlbumId
@@ -219,6 +223,7 @@ export const Route = createFileRoute('/')({
       search.view === 'orchestra' ||
       search.view === 'albums' ||
       search.view === 'games' ||
+      search.view === 'globes' ||
       // the 🔮 prediction bracket (T-0170): the dashboard instead while no bracket window is on
       search.view === 'bracket'
         ? search.view
@@ -390,7 +395,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const [predict, setPredict] = usePredict()
   usePredictSync(account?.id ?? null)
   const dartsWindows = useMemo(() => decodeWindows(dartsState.darts.t), [dartsState.darts.t])
-  const bracketWindow = useMemo(() => bracketOn(predict, dartsWindows, dartsState.today), [predict, dartsWindows, dartsState.today])
+  // one bracket tab at most; when windows overlap the others are reached from "Also on" on its page (T-0218)
+  const bracketsToday = useMemo(() => bracketsOn(predict, dartsWindows, dartsState.today), [predict, dartsWindows, dartsState.today])
+  const [bracketPick, setBracketPick] = useState<string | null>(null)
+  const bracketWindow = bracketsToday.find((w) => w.id === bracketPick) ?? bracketsToday[0] ?? null
   const dartsNick = nickOf(dartsState.darts)
   // a bracket whose window has passed is archived (its last 16 and the score line)
   useEffect(() => {
@@ -403,6 +411,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   // ?bracket=demo on the dev server only: a filled-in example bracket on this browser, until ?bracket=off
   useEffect(() => {
     if (import.meta.env.DEV) void import('#/lib/darts/predictDemo').then((m) => m.applyBracketDemo(window.location, window.localStorage, localDay()))
+    // ?globes=demo on the dev server only (T-0222): made-up past globe years in the globe room, until ?globes=off
+    if (import.meta.env.DEV) void import('#/lib/snowGlobesDemo').then((m) => m.applyGlobesDemo(window.location.search, window.localStorage))
   }, [])
   const dartsMore = useMemo(() => {
     if (!dartsGame) {
@@ -439,6 +449,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const keptDays = useMemo(() => keptDaySet(treatExtras.keptDays), [treatExtras.keptDays])
   // Holiday mode: on from its first day to its last by itself, unless she ended it early
   const holidayToday = localDay()
+  // this season's snow globe for the top of the case (T-0222): worked out from her reading, nothing saved
+  const seasonGlobe = useMemo(() => currentGlobe(snowGlobes(books, holidayToday, keptDays), holidayToday), [books, holidayToday, keptDays])
   const holidayState = useMemo(() => ({ holiday: treatExtras.holiday, on: holidayOn(treatExtras.holiday, holidayToday) }), [treatExtras.holiday, holidayToday])
   // her dog (T-0154): with Dog as her companion she does the shelf pet's jobs and the pet steps back (D-0121 §6)
   // on her darts days she wears the darts bandana and sits by the oche; she spins for each match win (3 December 2026)
@@ -968,8 +980,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   // the 🔮 bracket tab only while a bracket window is on (T-0170); otherwise ?view=bracket is the dashboard
   const view: View = search.view === 'bracket' && !bracketWindow ? 'dashboard' : (search.view ?? 'shelf')
   // a red dot the morning after a match day, until the winners are in (Hanna, 6 Dec 2026)
-  const bracketDue = bracketWindow ? (bracketOf(predict, bracketWindow) ? winnersToEnter(bracketOf(predict, bracketWindow)!, dartsState.today).n + picksForTomorrow(bracketOf(predict, bracketWindow)!, dartsState.today) : 0) : 0
-  const bracketTab = bracketWindow ? { label: bracketLabel(bracketWindow.code), due: bracketDue } : null
+  const bracketDue = bracketWindow && bracketWindow.code !== PC ? (bracketOf(predict, bracketWindow) ? winnersToEnter(bracketOf(predict, bracketWindow)!, dartsState.today).n + picksForTomorrow(bracketOf(predict, bracketWindow)!, dartsState.today) : 0) : 0
+  const bracketTab = bracketWindow ? { label: windowLabel(bracketWindow), due: bracketDue } : null
   const onDashboard = view === 'dashboard'
   const offShelf = view !== 'shelf'
   // the year story opened from New Year's "2027!" card (T-0204)
@@ -982,6 +994,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     },
     [navigate, select],
   )
+  const shelfGlobe = useMemo(() => ({ globe: seasonGlobe, onOpen: () => showView('globes') }), [seasonGlobe, showView])
   // "In your albums →" on a page whose album moved to 📚 Albums (Hanna, 5 Dec 2026)
   useOpenAlbumRequests((album) => {
     select(null)
@@ -1471,6 +1484,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             lemon={{ stage: lemon.stage, lemons: lemon.lemons, onTap: tapLemon }}
             candle={{ lit: candle.lit, onTap: tapCandle }}
             sint={sintScene}
+            globe={shelfGlobe}
             podcasts={podcastScene}
           />
         </ClientOnly>
@@ -1771,7 +1785,11 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         {view === 'bracket' && bracketWindow && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
-              <BracketPage window={bracketWindow} nick={dartsNick} today={dartsState.today} />
+              {bracketWindow.code === PC ? (
+                <TourPcPage key={bracketWindow.id} window={bracketWindow} today={dartsState.today} others={bracketsToday.filter((w) => w.id !== bracketWindow.id)} onSwitch={setBracketPick} />
+              ) : (
+                <BracketPage key={bracketWindow.id} window={bracketWindow} nick={dartsNick} today={dartsState.today} others={bracketsToday.filter((w) => w.id !== bracketWindow.id)} onSwitch={setBracketPick} />
+              )}
             </PageWhileLoading>
           </ClientOnly>
         )}
@@ -1824,6 +1842,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           </ClientOnly>
         )}
         {/* pages read grow surprise vegetables she cooks into felt recipe cards (T-0189, 10 Dec 2026) */}
+        {/* a snow globe for every season, worked out from her reading (T-0222, 14 Dec 2026) */}
+        {view === 'globes' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <GlobesPage books={books} />
+            </PageWhileLoading>
+          </ClientOnly>
+        )}
         {view === 'veg' && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>

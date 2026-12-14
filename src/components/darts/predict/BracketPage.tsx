@@ -53,6 +53,8 @@ import type { Bracket, BracketWindow, RecordKind, StatKind, TourRecords } from '
 import { dayDiff, tournamentOf } from '#/lib/darts/tournaments'
 import { addDaysIso } from '#/lib/darts/ical'
 import { usePredict } from './usePredict'
+import { ET, SERIES_NAME, etMatchNo, eventOf, eventsOf, isBye } from '#/lib/darts/tour'
+import { AlsoOn, TourYearPage, YearLink } from './TourYear'
 import { BracketTree } from './BracketTree'
 import { Flag, FlagsContext, NameFlag, SeedsContext, SlotSeed, TopContext } from './Flag'
 import { COUNTRIES } from '#/lib/darts/countries'
@@ -77,9 +79,12 @@ export function startText(start: string, today: string) {
  * The 🔮 bracket tab (T-0170): the setup until the draw is in, then the score table, the round
  * buttons with a card per match (picks per person, the real winner) and the last-16 tree.
  */
-export function BracketPage({ window: w, nick, today }: { window: BracketWindow; nick: string; today: string }) {
+export function BracketPage({ window: w, nick, today, others = [], onSwitch }: { window: BracketWindow; nick: string; today: string; others?: BracketWindow[]; onSwitch?: (id: string) => void }) {
   const [p, setP] = usePredict()
-  const t = tournamentOf(w.code)
+  // a European Tour event (T-0218): its name, its number in the season, and the year view from the bottom link
+  const ev = w.tour ? (eventOf(p.tour, { code: w.code, start: w.start }) ?? w.tour.events[0]) : null
+  const [year, setYear] = useState(false)
+  const t = ev ? { short: ev.name, full: `${SERIES_NAME.x} ${ev.n} of ${eventsOf(p.tour?.x).length}` } : tournamentOf(w.code)
   const kept = bracketOf(p, w)
   const b = useMemo(() => kept ?? newBracket(w.code, w.start, { end: w.end, hand: w.hand }), [kept, w])
   const save = (next: Bracket) => setP(withBracket(p, next))
@@ -87,6 +92,7 @@ export function BracketPage({ window: w, nick, today }: { window: BracketWindow;
   const [editing, setEditing] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const setup = !b.go || editing
+  if (year) return <TourYearPage code={ET} today={today} onBack={() => setYear(false)} />
   return (
     <div className="dashboard">
       {/* darts on TV for every tournament, with snow and fairy lights on top for the Worlds (Hanna, 6 Dec 2026) */}
@@ -109,6 +115,7 @@ export function BracketPage({ window: w, nick, today }: { window: BracketWindow;
         <p className="small-text muted bracket-when">
           {t?.full} · {startText(w.start, today)}
         </p>
+        <AlsoOn others={others} onSwitch={onSwitch} />
         {setup ? (
           <BracketSetup
             flagFor={(n) => flagOf(p, n)}
@@ -136,6 +143,7 @@ export function BracketPage({ window: w, nick, today }: { window: BracketWindow;
             onChange={save}
             onEdit={() => setEditing(true)}
             records={recordsOf(p, b.code)}
+            onYear={ev ? () => setYear(true) : undefined}
             onRecord={(kind, v) => setP(setRecord(p, b.code, kind, v))}
           />
         )}
@@ -176,9 +184,18 @@ function BracketSetup({
   const listId = 'bracket-name-list'
   const current = () => setPeople(b.names.reduce((x, _, i) => setName(x, i, names[i] ?? ''), b), people)
   const ready = current().names.some((_, i) => i % 2 === 0 && current().names[i] && current().names[i + 1])
+  const et = b.code === ET
+  // the European Tour (T-0218): 16 seeds (they start in round 2), then round 1's 16 matches; byes stay out
+  const rows = et
+    ? [
+        ...Array.from({ length: 16 }, (_, k) => ({ key: `s${k}`, label: `Seed ${k + 1}`, slots: [4 * k], m: null as number | null, head: k === 0 ? 'The seeds (they start in round 2)' : null })),
+        ...Array.from({ length: 16 }, (_, k) => ({ key: `r${k}`, label: `Match ${k + 1}`, slots: [4 * k + 2, 4 * k + 3], m: 2 * k + 1 as number | null, head: k === 0 ? 'Round 1' : null })),
+      ]
+    : Array.from({ length: b.size / 2 }, (_, m) => ({ key: `m${m}`, label: `Match ${m + 1}`, slots: [2 * m, 2 * m + 1], m: m as number | null, head: null as string | null }))
   const word = teams ? 'team' : 'player'
   return (
     <div className="darts-cards">
+      {!et && (
       <section className="dash-card darts-wide" aria-labelledby="bracket-size-title">
         <h2 id="bracket-size-title">How big is the draw?</h2>
         <div className="bracket-chips" role="group" aria-label="Draw size">
@@ -199,6 +216,7 @@ function BracketSetup({
           {b.size} {word}s · {roundCount(b.size)} rounds{anyResult ? ' · results are in, so the size stays' : ''}
         </p>
       </section>
+      )}
       <section className="dash-card darts-wide" aria-labelledby="bracket-people-title">
         <h2 id="bracket-people-title">Who is playing?</h2>
         <p className="small-text muted">You ({nick}) and up to three others. You enter their picks for them.</p>
@@ -238,20 +256,21 @@ function BracketSetup({
           ))}
         </datalist>
         <ol className="bracket-draw">
-          {Array.from({ length: b.size / 2 }, (_, m) => (
-            <li key={m} className="bracket-draw-match">
-              <span className="small-text muted bracket-draw-no">Match {m + 1}</span>
-              {[2 * m, 2 * m + 1].map((slot) => (
+          {rows.map(({ key, label, slots, m, head }) => (
+            <li key={key} className="bracket-draw-match">
+              {head && <h3 className="bracket-draw-head">{head}</h3>}
+              <span className="small-text muted bracket-draw-no">{label}</span>
+              {slots.map((slot) => (
                 <div key={slot} className="bracket-draw-slot">
                 <FlagPick name={names[slot] ?? ''} code={flagFor(names[slot] ?? '')} onPick={(code) => onFlag(names[slot] ?? '', code)} />
-                <SeedField bracket={{ ...b, names }} slot={slot} onChange={onChange} />
+                {!et && <SeedField bracket={{ ...b, names }} slot={slot} onChange={onChange} />}
                 <input
                   key={slot}
                   className="input"
                   type="text"
                   list={listId}
-                  aria-label={`${word === 'team' ? 'Team' : 'Player'} ${slot + 1}`}
-                  placeholder={`${slot + 1}`}
+                  aria-label={et ? `${label}${slots.length > 1 ? `, player ${slots.indexOf(slot) + 1}` : ''}` : `${word === 'team' ? 'Team' : 'Player'} ${slot + 1}`}
+                  placeholder={et ? label : `${slot + 1}`}
                   value={names[slot] ?? ''}
                   maxLength={60}
                   onChange={(e) => setNames(names.map((x, j) => (j === slot ? e.target.value : x)))}
@@ -263,7 +282,7 @@ function BracketSetup({
                 <NickField bracket={b} slot={slot} onChange={onChange} />
                 </div>
               ))}
-              <DayField bracket={b} m={m} label={`Day of match ${m + 1}`} onChange={onChange} />
+              {m !== null && <DayField bracket={b} m={m} label={`Day of ${label.toLowerCase()}`} onChange={onChange} />}
             </li>
           ))}
         </ol>
@@ -308,6 +327,7 @@ function BracketPlay({
   onEdit,
   records,
   onRecord,
+  onYear,
 }: {
   bracket: Bracket
   nick: string
@@ -316,8 +336,11 @@ function BracketPlay({
   onEdit: () => void
   records: TourRecords
   onRecord: (kind: RecordKind, value: [number, string] | null) => void
+  onYear?: () => void
 }) {
-  const labels = roundLabels(b.size)
+  const et = b.code === ET
+  // the European Tour's first round is "R1", not "Last 64" (T-0218)
+  const labels = et ? ['R1', ...roundLabels(b.size).slice(1)] : roundLabels(b.size)
   const [round, setRound] = useState(() => startRound(b))
   const [who, setWho] = useState(0)
   const [mode, setMode] = useState<Mode>('picks')
@@ -434,7 +457,7 @@ function BracketPlay({
         <CheckoutCard bracket={b} labels={labels} />
         {/* the highest checkouts (T-0216) */}
         <HighestCheckoutsCard bracket={b} labels={labels} />
-        <TotalsCard bracket={b} records={records} onRecord={onRecord} />
+        <TotalsCard bracket={b} records={records} onRecord={onRecord} plain={et} />
         {/* the legs: the doubles they were won on (T-0210) and the darts they took (T-0211) */}
         <LegsCard bracket={b} labels={labels} />
         {/* the players' leaderboards over the whole tournament (T-0212) */}
@@ -451,14 +474,14 @@ function BracketPlay({
           ))}
         </div>
         <ul className="bracket-matches">
-          {order.map((i) => {
+          {order.filter((i) => !isBye(b, matchAt(b.size, round, i))).map((i) => {
             const m = matchAt(b.size, round, i)
             return (
               <MatchCard
                 key={m}
                 bracket={b}
                 m={m}
-                no={i + 1}
+                no={et && round === 0 ? etMatchNo(m) : i + 1}
                 people={people}
                 person={person}
                 mode={mode}
@@ -475,7 +498,7 @@ function BracketPlay({
       </section>
 
       {/* the rounds before the last 32 as four trees, one per quarter of the draw, only for draws over 32 (Hanna, 6 Dec 2026) */}
-      {b.size > 32 && (
+      {b.size > 32 && !et && (
         <section className="dash-card darts-wide" aria-labelledby="bracket-quarters-title">
           <h2 id="bracket-quarters-title">The quarters</h2>
           <div className="bracket-quarters">
@@ -501,7 +524,7 @@ function BracketPlay({
       {b.size >= 8 && (
         <section className="dash-card darts-wide" aria-labelledby="bracket-tree-title">
           <h2 id="bracket-tree-title">{b.size > 32 ? 'From the last 32' : 'The tree'}</h2>
-          <BracketTree data={{ size: b.size, names: b.names, res: b.res, picks: b.picks[person] }} label={`The bracket tree, with ${people[person]}'s picks`} pickOf={people[person]}
+          <BracketTree data={{ size: b.size, names: b.names, res: b.res, picks: b.picks[person], code: b.code }} label={`The bracket tree, with ${people[person]}'s picks`} pickOf={people[person]}
             play={{ bracket: b, people, person, mode, today, onChange }}
           />
           <p className="small-text muted">{mode === 'results' ? 'Tap who really won. Tap again to undo.' : `Tap a name to pick it for ${people[person]} · ✓ right · ✗ wrong`}</p>
@@ -512,6 +535,7 @@ function BracketPlay({
         <button type="button" className="btn small" onClick={onEdit}>
           Edit the draw or the people
         </button>
+        {onYear && <YearLink code={ET} onOpen={onYear} />}
       </section>
     </div>
   )
@@ -548,7 +572,8 @@ function MatchCard({
   const ready = a >= 0 && c >= 0
   const win = b.res[m]
   const locked = win >= 0
-  const name = (s: number) => (s >= 0 ? b.names[s] : 'Not known yet')
+  // the European Tour's last 32 (T-0218): the seed's opponent is "Winner of match 5" until round 1 is played
+  const name = (s: number) => (s >= 0 ? b.names[s] : b.code === ET && roundOf(b.size, m).r === 1 ? `Winner of match ${roundOf(b.size, m).i + 1}` : 'Not known yet')
   const pick = b.picks[person]?.[m] ?? NONE
   const pickedBy = (s: number) => people.map((n, i) => ({ n, i })).filter(({ i }) => b.picks[i]?.[m] === s)
   const results = mode === 'results'

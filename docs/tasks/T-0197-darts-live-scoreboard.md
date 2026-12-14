@@ -2,13 +2,13 @@
 id: T-0197
 title: "Show her running tournament match as a big live scoreboard on the Darts tab"
 description: "During a darts tournament her match of the day shows as a TV-style scoreboard: both scores big, the round's day and how far she leads or trails."
-status: Doing
+status: Done
 size: small
 depends_on: []
 decisions: [D-0118]
 raised_on: 2026-12-11
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/357"]
 ---
 
 # Goal
@@ -39,3 +39,4 @@ See Goal. The pink LIVE dot blinks slowly only without reduced motion.
 # Log
 
 - 2026-12-11 lead: grilled with Hanna (big live scoreboard); built directly; darts tests 54 passed, tsc clean.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

@@ -18,6 +18,8 @@ export interface TreeData {
   res: readonly number[]
   /** the picks shown (one person's), or none */
   picks?: readonly number[]
+  /** the bracket's code: a European Tour draw (`x`, T-0218) has seeds with a bye in round 1 */
+  code?: string
 }
 
 export interface TreePlay {
@@ -34,6 +36,7 @@ const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en
 
 /** The slots playing each match of a bracket (round 1 from the draw, later rounds from the results). */
 function players(d: TreeData, r: number, i: number): [number, number] {
+  if (d.code === 'x' && r === 1) return [d.names[4 * i] ? 4 * i : NONE, d.res[matchAt(d.size, 0, 2 * i + 1)] ?? NONE]
   if (r === 0) return [2 * i, 2 * i + 1]
   return [d.res[matchAt(d.size, r - 1, 2 * i)] ?? NONE, d.res[matchAt(d.size, r - 1, 2 * i + 1)] ?? NONE]
 }
@@ -42,10 +45,10 @@ function players(d: TreeData, r: number, i: number): [number, number] {
  * `quarter` (Hanna, 6 Dec 2026): one quarter of the draw (0–3), its rounds before the last 32, so
  * the early rounds show as four trees, each ending in that quarter's players of the last 16.
  */
-export function BracketTree({ data, label, pickOf, play, quarter }: { data: TreeData; label: string; pickOf?: string; play?: TreePlay; quarter?: number }) {
+export function BracketTree({ data, label, pickOf, play, quarter, fromLeft }: { data: TreeData; label: string; pickOf?: string; play?: TreePlay; quarter?: number; fromLeft?: number }) {
   const R = roundCount(data.size)
   // the big tree from the last 32 (Hanna, 6 Dec 2026), the quarters the rounds before it
-  const start = Math.max(0, R - 5)
+  const start = Math.max(0, R - Math.round(Math.log2(fromLeft ?? 32)))
   const from = quarter === undefined ? start : 0
   const to = quarter === undefined ? R - 1 : start - 1
   const labels = roundLabels(data.size)
@@ -76,6 +79,9 @@ export function BracketTree({ data, label, pickOf, play, quarter }: { data: Tree
                         {play && day && <span className="bracket-tree-day">{`${dayName(day)}${closed ? ' · 🔒' : ''}`}</span>}
                         {[a, b].map((s, j) => {
                           const name = s >= 0 ? data.names[s] || '…' : '…'
+                          // a European Tour seed in the last 32 (T-0218): a small "bye" tag, read as "(3) name, bye in round 1"
+                          const bye = data.code === 'x' && r === 1 && j === 0 && s >= 0
+                          const byeTag = bye ? <span className="bracket-tree-bye" aria-hidden>bye</span> : null
                           const won = s >= 0 && win === s
                           if (play) {
                             const p = play.bracket
@@ -98,6 +104,7 @@ export function BracketTree({ data, label, pickOf, play, quarter }: { data: Tree
                                 }}
                               >
                                 <span className="bracket-tree-label">
+                                  {byeTag}
                                   <SlotSeed slot={s} />
                                   <NameFlag name={s >= 0 ? data.names[s] : undefined} />
                                   {s >= 0 && data.names[s] ? shortName(data.names[s]) : name}
@@ -114,6 +121,8 @@ export function BracketTree({ data, label, pickOf, play, quarter }: { data: Tree
                           const picked = s >= 0 && pick === s
                           return (
                             <span key={j} className={won ? 'bracket-tree-name won' : 'bracket-tree-name'}>
+                              {byeTag}
+                              {bye && <span className="visually-hidden">{`(${s / 4 + 1}) ${name}, bye in round 1`}</span>}
                               <SlotSeed slot={s} />
                               <NameFlag name={s >= 0 ? data.names[s] : undefined} />
                               {s >= 0 && data.names[s] ? shortName(data.names[s]) : name}

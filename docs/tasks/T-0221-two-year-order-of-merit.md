@@ -2,13 +2,13 @@
 id: T-0221
 title: "Count the last two years in the Order of Merit, with a made-up head start for the creatures"
 description: "From 14 December 2026 the darts Order of Merit counts every tournament of the last two years (no reset on 1 January), and the creatures carry a made-up two-year history by strength, so Hanna starts near the bottom and has to climb to get seeded."
-status: Doing
+status: Done
 size: small
 depends_on: [T-0205]
 decisions: [D-0118]
 raised_on: 2026-12-14
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/365"]
 ---
 
 # Goal
@@ -54,3 +54,4 @@ Full vitest: 574 files passed, 2 skipped; 6872 tests passed, 22 skipped. pnpm ru
 - 2026-12-14 lead: built; src/lib/darts + src/components/darts + museum: 68 files, 561 tests passed.
 - 2026-12-14 lead: Hanna tried it locally and said push; full vitest + build + harness check green.
 - Remaining: Hanna checks the Order of Merit on the live site.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

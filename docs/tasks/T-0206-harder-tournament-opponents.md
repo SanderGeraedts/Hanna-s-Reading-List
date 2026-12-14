@@ -2,13 +2,13 @@
 id: T-0206
 title: "Make tournament opponents a rising challenge, from the next tournament"
 description: "Opponents' targets compare like for like with her darts score and climb from about 85% in round 1 to about 115% in the final; tournaments that started before 13 December 2026 stay as they are."
-status: Doing
+status: Done
 size: small
 depends_on: [T-0201, T-0205]
 decisions: [D-0118]
 raised_on: 2026-12-12
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/361"]
 ---
 
 # Goal
@@ -56,3 +56,4 @@ New tests in tournaments.test.ts: a window starting 2026-12-01 gives identical r
 - 2026-12-12 lead: asked by Hanna; she chose rising challenge, from the next tournament.
 - 2026-12-13 lead: built: HARDER_FROM 2026-12-13, hardFactor, hardPace (normal + sleep + podcast) from season(); knock-out and Premier League (8 usual days a week, ×1.15 on the final night). The round targets (T-0201) follow by themselves.
 - Remaining: Hanna feels the difference in her next tournament.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

@@ -8,6 +8,9 @@ import type { Window } from './tournaments'
 import type { CabinetTrophy } from './part2'
 // a cycle (orderOfPlay imports this file), used only inside functions: the Worlds' sessions (T-0219)
 import { matchTime } from './orderOfPlay'
+// the European Tour and the Players Championships (T-0218); a cycle too, used only inside functions
+import { ET, PC, TOUR_AFTER, cleanTour, eventOf, foldBracket, isByeSlot, isTourCode, tourLabel, tourWindows } from './tour'
+import type { Tour, TourWindow } from './tour'
 
 /**
  * Darts predictions (T-0170, D-0136): a bracket around a big real tournament. Hanna types the real
@@ -159,6 +162,8 @@ export interface Predict {
   top?: TopList
   /** per tournament code its records, most 180s and most big fishes in one edition (T-0209) */
   records?: Record<string, TourRecords>
+  /** the European Tour's and the Players Championships' seasons: short lines and the race (T-0218) */
+  tour?: Tour
 }
 
 export const TOP_SIZE = 32
@@ -200,6 +205,8 @@ export const EMPTY_PREDICT: Predict = { at: 0, tick: [], open: [], kept: [] }
 /** The knock-out tournaments a bracket can be for: never the Premier League. */
 export const KNOCKOUTS = TOURNAMENTS.filter((t) => t.format === 'ko')
 export const isKnockout = (code: unknown): code is string => typeof code === 'string' && tournamentOf(code)?.format === 'ko'
+/** a code a bracket can have: a knock-out, or a European Tour event or Players Championship (T-0218) */
+export const isBracketCode = (code: unknown): code is string => isKnockout(code) || isTourCode(code)
 
 export const bracketId = (code: string, start: string) => `${code}:${start}`
 export const idOf = (b: { code: string; start: string }) => bracketId(b.code, b.start)
@@ -237,19 +244,22 @@ export function roundLabels(size: number): string[] {
 }
 
 /** The match's two players (slots), -1 while one isn't known yet. */
-export function playersOf(b: Pick<Bracket, 'size' | 'names' | 'res'>, m: number): [number, number] {
+export function playersOf(b: Pick<Bracket, 'size' | 'names' | 'res'> & { code?: string }, m: number): [number, number] {
   const { r, i } = roundOf(b.size, m)
+  // a European Tour draw (T-0218): round 1's even matches are byes; in the last 32 the seed meets round-1 match i's winner
+  if (b.code === ET && r === 0 && i % 2 === 0) return [NONE, NONE]
+  if (b.code === ET && r === 1) return [b.names[4 * i] ? 4 * i : NONE, b.res[matchAt(b.size, 0, 2 * i + 1)] ?? NONE]
   if (r === 0) return [b.names[2 * i] ? 2 * i : NONE, b.names[2 * i + 1] ? 2 * i + 1 : NONE]
   return [b.res[matchAt(b.size, r - 1, 2 * i)] ?? NONE, b.res[matchAt(b.size, r - 1, 2 * i + 1)] ?? NONE]
 }
 
 /** Both players are known, so the match can be picked. */
-export const known = (b: Pick<Bracket, 'size' | 'names' | 'res'>, m: number) => playersOf(b, m).every((p) => p >= 0)
+export const known = (b: Pick<Bracket, 'size' | 'names' | 'res'> & { code?: string }, m: number) => playersOf(b, m).every((p) => p >= 0)
 
 // ---------------------------------------------------------------- making and changing
 
 export function newBracket(code: string, start: string, opts: { end?: string; hand?: boolean; size?: number } = {}): Bracket {
-  const size = (SIZES as readonly number[]).includes(opts.size ?? 0) ? opts.size! : (DEFAULT_SIZE[code] ?? 32)
+  const size = isTourCode(code) ? (code === ET ? 64 : 128) : (SIZES as readonly number[]).includes(opts.size ?? 0) ? opts.size! : (DEFAULT_SIZE[code] ?? 32)
   const b: Bracket = { code, start, size, names: Array(size).fill(''), people: [], res: Array(size - 1).fill(NONE), picks: [Array(size - 1).fill(NONE)] }
   if (opts.end) b.end = opts.end
   if (opts.hand) b.hand = 1
@@ -284,6 +294,8 @@ export function seedOf(b: Pick<Bracket, 'seeds' | 'names' | 'size'>, slot: numbe
   if (slot < 0) return null
   const typed = b.seeds?.[String(slot)]
   if (typed !== undefined) return typed || null
+  // a European Tour draw (T-0218): the seed's slot says its number
+  if ((b as { code?: string }).code === ET) return slot % 4 === 0 && b.names?.[slot] ? slot / 4 + 1 : null
   const auto = top32Seed(b.names?.[slot] ?? '', top)
   if (!auto || auto > b.size || Object.values(b.seeds ?? {}).includes(auto)) return null
   return auto
@@ -458,7 +470,7 @@ export function deadPick(b: Pick<Bracket, 'size' | 'names' | 'res'>, slot: numbe
 }
 
 export function setName(b: Bracket, slot: number, name: string): Bracket {
-  if (slot < 0 || slot >= b.size) return b
+  if (slot < 0 || slot >= b.size || isByeSlot(b, slot)) return b
   const names = [...b.names]
   names[slot] = cleanName(name) ?? ''
   const next = { ...b, names }
@@ -619,6 +631,8 @@ export interface BracketWindow {
   from: string
   until: string
   hand: boolean
+  /** a European Tour event or a Players Championship pair (T-0218) */
+  tour?: TourWindow
 }
 
 const minDay = (a: string, b: string) => (a < b ? a : b)
@@ -651,21 +665,32 @@ export function bracketWindows(p: Predict, windows: readonly Window[]): BracketW
     else if (p.tick.includes(b.code) && b.end) out.push({ id, code: b.code, start: b.start, end: b.end, from: addDaysIso(b.start, -BEFORE_DAYS), until: addDaysIso(b.end, AFTER_DAYS), hand: false })
     seen.add(id)
   }
+  // the European Tour's events and the Players Championships' pairs, from their seasons (T-0218)
+  for (const t of tourWindows(p.tour)) out.push({ id: bracketId(t.code, t.start), code: t.code, start: t.start, end: t.end, from: t.from, until: t.until, hand: false, tour: t })
   return out
 }
 
-/** The bracket window on today (one tab at most): one started by hand first, else the earliest. */
-export function bracketOn(p: Predict, windows: readonly Window[], today: string): BracketWindow | null {
-  const on = bracketWindows(p, windows)
+/** the order when windows overlap (T-0218): by hand, the Worlds or another major, a European Tour event, a PC */
+const rank = (w: BracketWindow) => (w.hand ? 0 : w.code === ET ? 2 : w.code === PC ? 3 : 1)
+
+/** Every bracket window on today, the one shown first. */
+export function bracketsOn(p: Predict, windows: readonly Window[], today: string): BracketWindow[] {
+  return bracketWindows(p, windows)
     .filter((w) => w.from <= today && today <= w.until)
-    .sort((a, b) => Number(b.hand) - Number(a.hand) || a.start.localeCompare(b.start))
-  return on[0] ?? null
+    .sort((a, b) => rank(a) - rank(b) || a.start.localeCompare(b.start))
+}
+
+/** The bracket window on today (one tab at most): one started by hand, a major, a European Tour event, a PC; else the earliest. */
+export function bracketOn(p: Predict, windows: readonly Window[], today: string): BracketWindow | null {
+  return bracketsOn(p, windows, today)[0] ?? null
 }
 
 export const bracketOf = (p: Predict, w: Pick<BracketWindow, 'id'>) => p.open.find((b) => idOf(b) === w.id)
 
 /** The tab's name: "Worlds bracket". */
 export const bracketLabel = (code: string) => `${tournamentOf(code)?.short ?? 'Darts'} bracket`
+/** The tab's name for a window: "Worlds bracket", "Baltic Sea Open bracket", "📊 PC 17" (T-0218). */
+export const windowLabel = (w: Pick<BracketWindow, 'code' | 'tour'>) => (w.tour ? tourLabel(w.tour) : bracketLabel(w.code))
 
 /** A bracket put in (or replaced in) the open list. */
 export function withBracket(p: Predict, b: Bracket): Predict {
@@ -714,8 +739,19 @@ export function tidyPredict(p: Predict, windows: readonly Window[], today: strin
   const all = bracketWindows(p, windows)
   const open: Bracket[] = []
   const kept = [...p.kept]
+  let tour = p.tour
   let changed = false
   for (const b of p.open) {
+    // a European Tour event or a PC (T-0218): after its window only its short line stays, in the year view
+    if (isTourCode(b.code)) {
+      const e = eventOf(p.tour, b)
+      if (today <= addDaysIso(e?.end ?? b.end ?? b.start, TOUR_AFTER)) open.push(b)
+      else {
+        tour = foldBracket(tour, b)
+        changed = true
+      }
+      continue
+    }
     const w = all.find((x) => x.id === idOf(b))
     const until = w ? w.until : b.hand ? handUntil(b) : addDaysIso(b.end ?? b.start, AFTER_DAYS)
     if (today <= until) {
@@ -733,7 +769,9 @@ export function tidyPredict(p: Predict, windows: readonly Window[], today: strin
   if (trimmed.some((k, i) => k !== kept[i])) changed = true
   if (!changed) return p
   trimmed.sort((a, b) => a.start.localeCompare(b.start))
-  return { ...p, open, kept: trimmed.slice(-MAX_KEPT) }
+  const out: Predict = { ...p, open, kept: trimmed.slice(-MAX_KEPT) }
+  if (tour) out.tour = tour
+  return out
 }
 
 /** A cabinet cup for every bracket she won or shared, newest first: `bk-<code>-<start>`. */
@@ -1071,21 +1109,23 @@ const nameList = (raw: unknown, length: number) => Array.from({ length }, (_, i)
 const peopleList = (raw: unknown) => (Array.isArray(raw) ? raw.map((x) => cleanName(x)).filter((x): x is string => !!x).slice(0, MAX_PEOPLE) : [])
 
 /** Results that fit the draw: each one a player of its match (in match order, so later ones follow earlier ones). */
-function validResults(b: Pick<Bracket, 'size' | 'names'>, raw: number[]): number[] {
+function validResults(b: Pick<Bracket, 'size' | 'names'> & { code?: string }, raw: number[]): number[] {
   const res = Array(b.size - 1).fill(NONE)
   for (let m = 0; m < b.size - 1; m++) if (raw[m] >= 0 && known({ ...b, res }, m) && playersOf({ ...b, res }, m).includes(raw[m])) res[m] = raw[m]
   return res
 }
 
 function cleanBracket(raw: unknown): Bracket | null {
-  if (!isObj(raw) || !isKnockout(raw.code) || !isDay(raw.start)) return null
+  if (!isObj(raw) || !isBracketCode(raw.code) || !isDay(raw.start)) return null
   const size = (SIZES as readonly number[]).includes(raw.size as number) ? (raw.size as number) : null
-  if (!size) return null
-  const names = nameList(raw.names, size)
-  const people = peopleList(raw.people)
-  const res = validResults({ size, names }, slotList(raw.res, size - 1, size))
-  const picks = Array.from({ length: people.length + 1 }, (_, p) => slotList(Array.isArray(raw.picks) ? raw.picks[p] : null, size - 1, size))
-  const b: Bracket = { code: raw.code, start: raw.start, size, names, people, res, picks }
+  if (!size || (isTourCode(raw.code) && size !== (raw.code === ET ? 64 : 128))) return null
+  const code = raw.code
+  // the European Tour's bye slots stay empty; a Players Championship has no people or picks (T-0218)
+  const names = nameList(raw.names, size).map((n, s) => (isByeSlot({ code }, s) ? '' : n))
+  const people = code === PC ? [] : peopleList(raw.people)
+  const res = validResults({ size, names, code }, slotList(raw.res, size - 1, size))
+  const picks = Array.from({ length: people.length + 1 }, (_, p) => (code === PC ? Array(size - 1).fill(NONE) : slotList(Array.isArray(raw.picks) ? raw.picks[p] : null, size - 1, size)))
+  const b: Bracket = { code, start: raw.start, size, names, people, res, picks }
   if (isDay(raw.end) && raw.end >= raw.start) b.end = raw.end
   if (raw.hand === 1) b.hand = 1
   if (raw.go === 1) b.go = 1
@@ -1187,12 +1227,23 @@ export function cleanPredict(raw: unknown): Predict {
   if (top) out.top = top
   const records = cleanRecords(raw.records)
   if (records) out.records = records
+  const tour = cleanTour(raw.tour)
+  if (tour) out.tour = tour
   while (byteSize(out) > PREDICT_BUDGET) {
     const i = out.kept.findIndex((k) => k.names)
     if (i >= 0) {
       const { names: _n, res: _r, picks: _p, ...rest } = out.kept[i]
       out.kept = out.kept.map((k, j) => (j === i ? rest : k))
     } else if (out.kept.length) out.kept = out.kept.slice(1)
+    // then the year views' races, then their oldest short lines (T-0218), never an open bracket first
+    else if (out.tour?.y?.race || out.tour?.x?.race) {
+      const code = out.tour.y?.race ? PC : ET
+      const { race: _r, ru: _u, ...rest } = out.tour[code]!
+      out.tour = { ...out.tour, [code]: rest }
+    } else if (out.tour?.y?.ev.length || out.tour?.x?.ev.length) {
+      const code = out.tour.y?.ev.length ? PC : ET
+      out.tour = { ...out.tour, [code]: { ...out.tour[code]!, ev: out.tour[code]!.ev.slice(1) } }
+    }
     else if (out.open.length) out.open = out.open.slice(1)
     else break
   }
@@ -1212,3 +1263,6 @@ export function mergePredict(device: Predict | null, server: Predict | null): { 
   if (!device || device.at <= server.at) return { value: server, up: false }
   return { value: device, up: true }
 }
+
+/** The rounds' names for a bracket: a European Tour draw starts with "R1", not "Last 64" (T-0218). */
+export const bracketRoundLabels = (b: Pick<Bracket, 'size' | 'code'>) => (b.code === ET ? ['R1', ...roundLabels(b.size).slice(1)] : roundLabels(b.size))

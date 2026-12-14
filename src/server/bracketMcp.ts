@@ -21,6 +21,11 @@ import {
   findBracket,
   roundIndex,
   setPlayerPicks,
+  describeTour,
+  fillTourEvents,
+  fillTourResults,
+  setTourRace,
+  startTourEvent,
 } from '#/lib/darts/predictMcp'
 import type { Change } from '#/lib/darts/predictMcp'
 import { PocketBaseError, pb, pocketbaseUrl } from './pocketbase'
@@ -341,6 +346,86 @@ export const TOOLS = [
       additionalProperties: false,
     },
   },
+  // the European Tour and the Players Championships (T-0218): the year views and an event's bracket
+  {
+    name: 'set_tour_events',
+    description:
+      "Adds a season's European Tour events or Players Championships to the year view (from the PDC tournaments list): number (ET 1-13, PC 1-34), name (short, like \"Baltic Sea Open\"), start and end. Only new numbers are added; an event already there is kept.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        series: { type: 'string', enum: ['european_tour', 'players_championship'] },
+        year: { type: 'integer', description: 'The season, like 2026.' },
+        events: { type: 'array', items: { type: 'object', properties: { number: { type: 'integer' }, name: { type: 'string' }, start: { type: 'string' }, end: { type: 'string' } }, required: ['number', 'name', 'start'] } },
+      },
+      required: ['series', 'year', 'events'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_tour_results',
+    description:
+      "Fills a played event's short line in the year view: winner, runner_up, final_score (\"8-6\", legs, winner first), highest_checkout with highest_checkout_by, one_eighties (the event's total), best_average (a match average) with best_average_by, nine_darters_by (one name per 9-darter). Only empty fields are filled.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        series: { type: 'string', enum: ['european_tour', 'players_championship'] },
+        year: { type: 'integer', description: 'The season, like 2026.' },
+        events: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              number: { type: 'integer' },
+              winner: { type: 'string' },
+              runner_up: { type: 'string' },
+              final_score: { type: 'string' },
+              highest_checkout: { type: 'integer', minimum: 2, maximum: 170 },
+              highest_checkout_by: { type: 'string' },
+              one_eighties: { type: 'integer', minimum: 0 },
+              best_average: { type: 'number', minimum: 0, maximum: 180 },
+              best_average_by: { type: 'string' },
+              nine_darters_by: { type: 'array', items: { type: 'string' } },
+            },
+            required: ['number'],
+          },
+        },
+      },
+      required: ['series', 'year', 'events'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_tour_race',
+    description:
+      'Saves the prize-money race of the season on a day (European Tour Order of Merit: top 32 go to the European Championship; Players Championship Order of Merit: top 64 go to the Finals), place 1 first, prize_money in whole pounds, titles this season. Up to 48 (ET) or 80 (PC) players. A newer day replaces it; an older one is refused.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        series: { type: 'string', enum: ['european_tour', 'players_championship'] },
+        year: { type: 'integer', description: 'The season, like 2026.' },
+        updated: { type: 'string' },
+        players: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, prize_money: { type: 'integer', minimum: 0 }, titles: { type: 'integer', minimum: 0 } }, required: ['name', 'prize_money'] } },
+      },
+      required: ['series', 'year', 'updated', 'players'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'start_tour_event',
+    description:
+      "Opens the bracket of a season's event, by its number, so set_draw, set_match_days, set_results, set_stats, set_doubles, set_leg_darts, add_nine_darter, add_big_fish and set_nicknames can fill it (its id is in the answer and in list_brackets). European Tour: a 64 draw where seed k (1-16) is in slot 4(k-1), the slot after each seed stays empty (a bye) and round-1 match k is slots 4(k-1)+2 and +3; Hanna and Claude pick. Players Championship: a 128 draw, stats only (no picks); the PC bracket before it is folded into its short line.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        series: { type: 'string', enum: ['european_tour', 'players_championship'] },
+        year: { type: 'integer', description: 'The season, like 2026.' },
+        number: { type: 'integer' },
+      },
+      required: ['series', 'year', 'number'],
+      additionalProperties: false,
+    },
+  },
 ] as const
 
 const asArgs = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {})
@@ -353,7 +438,10 @@ export async function runTool(name: string, rawArgs: unknown, secret: string, no
   const report = (c: Change) => ({ changed: c.changed, done: c.done, refused: c.refused })
   switch (name) {
     case 'list_brackets':
-      return { today, brackets: describeBrackets(await readStored(secret), today) }
+    {
+      const p = await readStored(secret)
+      return { today, brackets: describeBrackets(p, today), tour: describeTour(p) }
+    }
     case 'get_round': {
       const p = await readStored(secret)
       const i = findBracket(p, args.bracket)
@@ -387,6 +475,14 @@ export async function runTool(name: string, rawArgs: unknown, secret: string, no
       return describeTop(await readStored(secret))
     case 'set_top32':
       return report(await change(secret, (p) => setTopList(p, args, today, at)))
+    case 'set_tour_events':
+      return report(await change(secret, (p) => fillTourEvents(p, args.series, args.year, args.events, today, at)))
+    case 'set_tour_results':
+      return report(await change(secret, (p) => fillTourResults(p, args.series, args.year, args.events, today, at)))
+    case 'set_tour_race':
+      return report(await change(secret, (p) => setTourRace(p, args.series, args.year, args.updated, args.players, today, at)))
+    case 'start_tour_event':
+      return report(await change(secret, (p) => startTourEvent(p, args.series, args.year, args.number, today, at)))
     default:
       throw new UnknownTool(name)
   }

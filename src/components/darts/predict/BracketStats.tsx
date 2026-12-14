@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { confetti } from '../../Confetti'
-import { RECORD_MAX, roundLabels, statMax, avgTenths, avgText, isEdition, playersOf, shortName, statsOf } from '#/lib/darts/predict'
+import { RECORD_MAX, bracketRoundLabels, statMax, avgTenths, avgText, isEdition, playersOf, shortName, statsOf } from '#/lib/darts/predict'
 import type { Bracket, RecordKind, StatKind, TourRecords } from '#/lib/darts/predict'
 import { BOARD_SIZE, aheadOfPace, averageBoard, averagesRound, checkoutBoard, checkoutRound, comebackLine, comebacks, highestCheckouts, leaderboard, nineWatch, progressText, tournamentTotal } from '#/lib/darts/predictStats'
 import type { AverageLine, Total } from '#/lib/darts/predictStats'
@@ -132,11 +132,12 @@ function AverageList({ bracket: b, lines, label, unit = '', roundOf }: { bracket
  * and a marker where the record's pace is by now (T-0214); tapping a total shows who threw them; then
  * the comebacks (T-0216).
  */
-export function TotalsCard({ bracket: b, records, onRecord }: { bracket: Bracket; records: TourRecords; onRecord: (kind: RecordKind, value: [number, string] | null) => void }) {
+/** `plain` (the European Tour and the PCs, T-0218): the counts and who, no record bars or record fields, comebacks in legs. */
+export function TotalsCard({ bracket: b, records, onRecord, plain = false }: { bracket: Bracket; records: TourRecords; onRecord?: (kind: RecordKind, value: [number, string] | null) => void; plain?: boolean }) {
   const t = tournamentTotal(b, 't', records)
   const f = tournamentTotal(b, 'f', records)
   const n = nineWatch(b, records)
-  const labels = roundLabels(b.size)
+  const labels = bracketRoundLabels(b)
   const top180 = leaderboard(b, 't').filter((r) => r.value > 0).slice(0, BOARD_SIZE)
   const throws = (list: number[][] | undefined, what: string) =>
     list?.length ? (
@@ -153,7 +154,7 @@ export function TotalsCard({ bracket: b, records, onRecord }: { bracket: Bracket
     <section className="dash-card bracket-stats-card" aria-labelledby="bracket-totals-title">
       <h2 id="bracket-totals-title">180s and big fishes</h2>
       <ul className="bracket-progress-rows">
-        <ProgressRow label="180s" total={t} empty="No 180s yet">
+        <ProgressRow label="180s" total={t} empty="No 180s yet" plain={plain}>
           {top180.length > 0 && (
             <ol className="bracket-progress-list" aria-label="Most 180s">
               {top180.map((r) => (
@@ -165,21 +166,23 @@ export function TotalsCard({ bracket: b, records, onRecord }: { bracket: Bracket
             </ol>
           )}
         </ProgressRow>
-        <ProgressRow label="Big fishes" total={f} empty="No big fishes yet">
+        <ProgressRow label="Big fishes" total={f} empty="No big fishes yet" plain={plain}>
           {throws(b.fish, 'Big fishes')}
         </ProgressRow>
-        <ProgressRow label="9-darters" total={n} empty="No 9-darters yet">
+        <ProgressRow label="9-darters" total={n} empty="No 9-darters yet" plain={plain}>
           {throws(b.nine, '9-darters')}
         </ProgressRow>
       </ul>
-      <NineWatch bracket={b} records={records} />
-      <Comebacks bracket={b} />
+      <NineWatch bracket={b} records={records} plain={plain} />
+      <Comebacks bracket={b} legsOnly={plain} />
+      {!plain && onRecord && (
       <details className="bracket-records-edit">
         <summary className="small-text">Edit the records</summary>
         <RecordFields label="Most 180s" value={records.t} onChange={(v) => onRecord('t', v)} />
         <RecordFields label="Most big fishes" value={records.f} onChange={(v) => onRecord('f', v)} />
         <RecordFields label="Most 9-darters" value={records.n} onChange={(v) => onRecord('n', v)} />
       </details>
+      )}
     </section>
   )
 }
@@ -188,11 +191,11 @@ export function TotalsCard({ bracket: b, records, onRecord }: { bracket: Bracket
  * One record row (T-0214): the total as a button that opens who threw them, a bar toward the record
  * with a marker at the record's pace by now (green at or past it, grey behind), and the numbers as text.
  */
-function ProgressRow({ label, total: x, empty, children }: { label: string; total: Total; empty: string; children: React.ReactNode }) {
+function ProgressRow({ label, total: x, empty, children, plain = false }: { label: string; total: Total; empty: string; children: React.ReactNode; plain?: boolean }) {
   const [open, setOpen] = useState(false)
   const ahead = aheadOfPace(x)
-  const text = progressText(x)
-  const of = x.record ? Math.max(x.record[0], x.total, 1) : null
+  const text = plain ? `${x.total} in ${x.matches} ${x.matches === 1 ? 'match' : 'matches'}` : progressText(x)
+  const of = x.record && !plain ? Math.max(x.record[0], x.total, 1) : null
   const id = `bracket-progress-${label.replace(/\W/g, '')}`
   return (
     <li className="bracket-progress-row">
@@ -218,9 +221,9 @@ function ProgressRow({ label, total: x, empty, children }: { label: string; tota
 }
 
 /** Matches won from behind (T-0216): biggest first, top 5 and "Show all". */
-function Comebacks({ bracket: b }: { bracket: Bracket }) {
+function Comebacks({ bracket: b, legsOnly = false }: { bracket: Bracket; legsOnly?: boolean }) {
   const [all, setAll] = useState(false)
-  const list = comebacks(b)
+  const list = comebacks(b, legsOnly)
   const shown = all ? list : list.slice(0, BOARD_SIZE)
   return (
     <div className="bracket-comebacks">
@@ -254,10 +257,10 @@ export const nineId = (b: Pick<Bracket, 'code' | 'start'>, [p, o, r]: number[]) 
  * this edition is on track by the matches played; after one, a gold card naming each, and a short
  * confetti burst once per new one on this device (none with reduced motion).
  */
-function NineWatch({ bracket: b, records }: { bracket: Bracket; records: TourRecords }) {
+function NineWatch({ bracket: b, records, plain = false }: { bracket: Bracket; records: TourRecords; plain?: boolean }) {
   const w = nineWatch(b, records)
   const nine = b.nine ?? []
-  const labels = roundLabels(b.size)
+  const labels = bracketRoundLabels(b)
   const ids = nine.map((x) => nineId(b, x)).join('|')
   useEffect(() => {
     if (!ids) return
@@ -289,7 +292,7 @@ function NineWatch({ bracket: b, records }: { bracket: Bracket; records: TourRec
           </li>
         ))}
       </ul>
-      {sub}
+      {!plain && sub}
     </div>
   )
 }

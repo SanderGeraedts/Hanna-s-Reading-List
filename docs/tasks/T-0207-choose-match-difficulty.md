@@ -2,13 +2,13 @@
 id: T-0207
 title: "Ask before each 501 match whether she wants an easy, normal or hard Bookworm"
 description: "A choice per 501 match (easy 80 %, normal, hard 120 % Bookworm), changeable on the match's first day; easy wins don't count for flights or badges, hard wins get a 💪 mark and a flight for 5."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0200, T-0202]
 decisions: [D-0116, D-0117]
 raised_on: 2026-12-13
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/361"]
 ---
 
 # Goal
@@ -87,3 +87,4 @@ less" / "as usual" / "20 % more"); after the first day a small locked chip "Easy
   vitest 556 files passed, 2 skipped; 6736 tests passed, 22 skipped. `pnpm run build` ✓ built.
   `pnpm exec tsc --noEmit` clean. `harness check`: ✓ tasks 172, index in step; ✓ decisions 128
   records, 5 overrules valid; ✓ engineers 2; ✓ generated files current.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

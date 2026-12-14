@@ -2,13 +2,13 @@
 id: T-0195
 title: "Put a streak candle on the weather window's sill: lit while her reading streak runs, a tap says the number"
 description: "A small candle on the window sill burns while her reading streak runs and is out after a missed day; a tap shows '12 days in a row'."
-status: Doing
+status: Done
 size: small
 depends_on: []
 decisions: [D-0111]
 raised_on: 2026-12-11
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/357"]
 ---
 
 # Goal
@@ -41,3 +41,4 @@ The candle stands at the sill's right end: brass dish, cream candle, a warm flam
 # Log
 
 - 2026-12-11 lead: grilled with Hanna (candle + number on tap); built directly, 5 tests pass, tsc clean.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

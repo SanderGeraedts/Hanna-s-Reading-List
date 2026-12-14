@@ -11,6 +11,7 @@ import {
   cleanPredict,
   flagOf,
   idOf,
+  newBracket,
   known,
   matchAt,
   matchCount,
@@ -70,6 +71,8 @@ import {
 import type { Bracket, Predict, StatKind } from './predict'
 import { cleanName } from './store'
 import { tournamentOf } from './tournaments'
+import { ET, PC, SERIES_NAME, addEvents, cleanEvent, eventsOf, fillEvent, foldBracket, isBye, isByeSlot, isTourCode, parseRace, setRace } from './tour'
+import type { RaceRow, SeriesCode, Tour, TourEvent } from './tour'
 
 /**
  * Claude plays along (T-0172, D-0137): what the bracket MCP server may read and change in Hanna's
@@ -169,7 +172,7 @@ export function describeBrackets(p: Predict, today: string) {
     return {
       id: idOf(b),
       index: i,
-      tournament: tournamentOf(b.code)?.full ?? b.code,
+      tournament: isTourCode(b.code) ? `${SERIES_NAME[b.code]} ${eventsOf(p.tour?.[b.code]).find((e) => e.start === b.start)?.name ?? ''}`.trim() : (tournamentOf(b.code)?.full ?? b.code),
       start: b.start,
       size: b.size,
       rounds: roundLabels(b.size),
@@ -198,6 +201,8 @@ export function describeRound(p: Predict, i: number, r: number, today: string, n
       match: m,
       // round 1: the draw slots, an empty one with name null, so it can be filled with set_draw
       players: r === 0 ? [player(p, b, 2 * k), player(p, b, 2 * k + 1)] : [player(p, b, a), player(p, b, c)],
+      // the European Tour's byes (T-0218): never played, the seed waits in the last 32
+      ...(isBye(b, m) && { bye: true }),
       ...(r === 0 && { slots: [2 * k, 2 * k + 1] }),
       day: matchDay(b, m),
       // the session and when picks close, Dutch time (T-0219)
@@ -227,10 +232,13 @@ export function keepsHerData(before: Predict, after: Predict, today: string): st
   if (!same(before.tick, after.tick)) return 'the ticked tournaments'
   if (!same(before.kept, after.kept)) return 'the kept brackets'
   for (const [k, v] of Object.entries(before.flags ?? {})) if (after.flags?.[k] !== v) return 'a remembered country'
-  if (before.open.length !== after.open.length) return 'the open brackets'
-  for (let i = 0; i < before.open.length; i++) {
-    const a = before.open[i]
-    const b = after.open[i]
+  // by id (T-0218): Claude may add a European Tour or PC bracket, and a PC bracket may go once folded into its short line
+  for (const b of after.open) if (!before.open.some((a) => idOf(a) === idOf(b)) && !isTourCode(b.code)) return 'the open brackets'
+  for (const a of before.open) if (!after.open.some((b) => idOf(a) === idOf(b)) && a.code !== PC) return 'the open brackets'
+  const pairs = before.open.flatMap((a) => after.open.filter((b) => idOf(a) === idOf(b)).map((b) => [a, b] as const))
+  const lostTour = tourLost(before.tour, after.tour)
+  if (lostTour) return lostTour
+  for (const [a, b] of pairs) {
     if (idOf(a) !== idOf(b) || a.size !== b.size || a.end !== b.end || a.hand !== b.hand || a.go !== b.go) return 'a bracket'
     if (a.done && a.done !== b.done) return 'a finished bracket'
     if (a.names.some((n, s) => n && n !== b.names[s])) return 'a name in the draw'
@@ -249,9 +257,7 @@ export function keepsHerData(before: Predict, after: Predict, today: string): st
       if (STAT_KINDS.some((k) => x[k].some((v, side) => v !== null && y[k][side] !== v))) return 'a match stat'
     }
   }
-  for (let i = 0; i < before.open.length; i++) {
-    const a = before.open[i]
-    const c = after.open[i]
+  for (const [a, c] of pairs) {
     for (let r = 0; r < roundCount(a.size); r++) {
       const x = doublesOf(a, r)
       const y = doublesOf(c, r)
@@ -265,6 +271,24 @@ export function keepsHerData(before: Predict, after: Predict, today: string): st
   for (const [code, r] of Object.entries(before.records ?? {})) {
     const now = recordsOf(after, code)
     if ((r.t && !same(r.t, now.t)) || (r.f && !same(r.f, now.f)) || (r.n && !same(r.n, now.n))) return 'a record'
+  }
+  return null
+}
+
+/** A season's filled fields gone or changed, or an older race over a newer one (T-0218): the reason, or null. */
+function tourLost(before: Tour | undefined, after: Tour | undefined): string | null {
+  for (const code of [ET, PC] as const) {
+    const a = before?.[code]
+    const b = after?.[code]
+    if (!a) continue
+    if (!b || b.y < a.y) return 'a season of the year view'
+    if (b.y > a.y) continue
+    const now = new Map(eventsOf(b).map((e) => [e.n, e]))
+    for (const e of eventsOf(a)) {
+      const x = now.get(e.n)
+      if (!x || !Object.entries(e).every(([k, v]) => same(v, x[k as keyof TourEvent]))) return 'an event of the year view'
+    }
+    if (a.race && (!b.race || (a.ru && (!b.ru || b.ru < a.ru)))) return 'the prize-money race'
   }
   return null
 }
@@ -359,7 +383,7 @@ export function fillDraw(p: Predict, ref: unknown, raw: unknown, today: string, 
       continue
     }
     const name = cleanName(x.name)
-    const why = b.names[slot] ? 'that slot already has a name' : !name ? 'not a name' : b.names.includes(name) ? 'that name is already in the draw' : null
+    const why = isByeSlot(b, slot) ? 'a bye slot of the European Tour draw stays empty (seeds in slots 0, 4, 8 …)' : b.names[slot] ? 'that slot already has a name' : !name ? 'not a name' : b.names.includes(name) ? 'that name is already in the draw' : null
     if (why || !name) {
       refused.push({ slot, reason: why ?? 'not a name' })
       continue
@@ -820,4 +844,140 @@ export function fillNicknames(p: Predict, ref: unknown, raw: unknown, today: str
     }
   }
   return done(p, withOpen(p, i, b), set, refused, today, now)
+}
+
+// ---------------------------------------------------------------- the European Tour and the Players Championships (T-0218)
+
+/** "european_tour" / "players_championship" (or "x" / "y", "et" / "pc") to its code. */
+export function seriesCode(raw: unknown): SeriesCode {
+  const s = typeof raw === 'string' ? raw.trim().toLowerCase().replace(/[\s-]+/g, '_') : ''
+  if (['european_tour', 'et', ET].includes(s)) return ET
+  if (['players_championship', 'players_championships', 'pc', PC].includes(s)) return PC
+  throw new McpInputError('Give series as "european_tour" or "players_championship".')
+}
+
+const seasonYear = (raw: unknown, today: string): number => {
+  const y = Number(raw)
+  if (!Number.isInteger(y) || y < 2020 || y > Number(today.slice(0, 4)) + 1) throw new McpInputError('Give year as the season, like 2026.')
+  return y
+}
+
+/** The seasons for list_brackets: per series its events (with what is still empty), the race's day and size. */
+export function describeTour(p: Predict) {
+  return Object.fromEntries(
+    ([ET, PC] as const).flatMap((code) => {
+      const s = p.tour?.[code]
+      if (!s) return []
+      const key = code === ET ? 'european_tour' : 'players_championship'
+      const open = p.open.filter((b) => b.code === code).map((b) => idOf(b))
+      return [
+        [
+          key,
+          {
+            year: s.y,
+            events: eventsOf(s).map((e) => ({ number: e.n, name: e.name, start: e.start, end: e.end, bracket: open.find((id) => id === `${code}:${e.start}`) ?? null, ...(e.winner ? { winner: e.winner } : {}) })),
+            race: s.race ? { updated: s.ru ?? null, players: parseRace(s).length } : null,
+          },
+        ],
+      ]
+    }),
+  )
+}
+
+/** The season's events (add-only): a new number is added, a known one keeps its name and days. */
+export function fillTourEvents(p: Predict, series: unknown, year: unknown, raw: unknown, today: string, now = Date.now()): Change {
+  const code = seriesCode(series)
+  const y = seasonYear(year, today)
+  const list = items(raw, 'events')
+  const had = new Map(eventsOf(p.tour?.[code]?.y === y ? p.tour[code] : undefined).map((e) => [e.n, e]))
+  const add: TourEvent[] = []
+  const set: Change['done'] = []
+  const refused: Refused[] = []
+  for (const x of list) {
+    const e = cleanEvent({ n: x.number, name: x.name, start: x.start, end: x.end ?? x.start })
+    if (!e || !e.start.startsWith(String(y))) {
+      refused.push({ reason: `event ${String(x.number)}: give number (1 …), name, start and end (yyyy-mm-dd, in ${y})` })
+      continue
+    }
+    if (had.has(e.n)) {
+      refused.push({ reason: `event ${e.n}: already there, kept` })
+      continue
+    }
+    add.push(e)
+    set.push({ number: e.n, name: e.name, start: e.start, end: e.end })
+  }
+  if (p.tour?.[code] && p.tour[code]!.y > y) throw new McpInputError(`A newer season (${p.tour[code]!.y}) is there already.`)
+  return done(p, { ...p, tour: addEvents(p.tour, code, y, add) }, set, refused, today, now)
+}
+
+/** A played event's short line (add-only): the winner, the final, the top numbers; only empty fields are filled. */
+export function fillTourResults(p: Predict, series: unknown, year: unknown, raw: unknown, today: string, now = Date.now()): Change {
+  const code = seriesCode(series)
+  const y = seasonYear(year, today)
+  const list = items(raw, 'events')
+  const events = new Map(eventsOf(p.tour?.[code]?.y === y ? p.tour[code] : undefined).map((e) => [e.n, e]))
+  const set: Change['done'] = []
+  const refused: Refused[] = []
+  const filled: TourEvent[] = []
+  for (const x of list) {
+    const old = events.get(Number(x.number))
+    if (!old) {
+      refused.push({ reason: `event ${String(x.number)}: not in the season yet (set_tour_events first)` })
+      continue
+    }
+    if (old.start > today) {
+      refused.push({ reason: `event ${old.n}: not played yet` })
+      continue
+    }
+    const score = typeof x.final_score === 'string' && /^\d+-\d+$/.test(x.final_score.trim()) ? x.final_score.trim().split('-').map(Number) : x.final_score
+    const avg = typeof x.best_average === 'number' ? Math.round(x.best_average * 10) : undefined
+    const e = cleanEvent({ ...old, winner: x.winner, runnerUp: x.runner_up, score, hc: [x.highest_checkout, x.highest_checkout_by], t: x.one_eighties, avg: [avg, x.best_average_by], nine: x.nine_darters_by })
+    if (!e) continue
+    const next = fillEvent(old, e)
+    const added = Object.keys(next).filter((k) => !(k in old))
+    if (!added.length) {
+      refused.push({ reason: `event ${old.n}: nothing new (filled fields are kept)` })
+      continue
+    }
+    filled.push(next)
+    set.push({ number: old.n, filled: added })
+  }
+  return done(p, { ...p, tour: addEvents(p.tour, code, y, filled) }, set, refused, today, now)
+}
+
+/** The prize-money race on a day: a newer (or the same day's) list replaces it, place 1 first. */
+export function setTourRace(p: Predict, series: unknown, year: unknown, updated: unknown, raw: unknown, today: string, now = Date.now()): Change {
+  const code = seriesCode(series)
+  const y = seasonYear(year, today)
+  if (!isDay(updated) || updated > today) throw new McpInputError('Give updated as the race day (yyyy-mm-dd), not after today.')
+  const had = p.tour?.[code]
+  if (had && (had.y > y || (had.y === y && had.ru && had.ru > updated))) throw new McpInputError(`The race saved is newer (${had.ru}).`)
+  const list = items(raw, 'players')
+  const rows: RaceRow[] = []
+  for (const x of list) {
+    const name = cleanName(typeof x.name === 'string' ? x.name.replace(/[|~,]/g, ' ') : x.name)
+    const money = Number.isInteger(x.prize_money) && (x.prize_money as number) >= 0 && (x.prize_money as number) <= 9_999_999 ? (x.prize_money as number) : null
+    if (!name || money === null) throw new McpInputError(`Player ${rows.length + 1}: give name and prize_money in whole pounds.`)
+    rows.push({ name, money, titles: Number.isInteger(x.titles) && (x.titles as number) >= 0 ? Math.min(99, x.titles as number) : 0 })
+  }
+  return done(p, { ...p, tour: setRace(p.tour, code, y, updated, rows) }, [{ race: updated, players: rows.length }], [], today, now)
+}
+
+/**
+ * The bracket for an event of the season (a 48 draw for the European Tour in a 64, a 128 draw for a
+ * PC), so set_draw, set_results, set_stats and the others can fill it. A PC bracket before it is
+ * folded into its short line first (one full event at a time, D-0139).
+ */
+export function startTourEvent(p: Predict, series: unknown, year: unknown, number: unknown, today: string, now = Date.now()): Change {
+  const code = seriesCode(series)
+  const y = seasonYear(year, today)
+  const e = eventsOf(p.tour?.[code]?.y === y ? p.tour[code] : undefined).find((x) => x.n === Number(number))
+  if (!e) throw new McpInputError('No such event in the season: set_tour_events first.')
+  const id = `${code}:${e.start}`
+  if (p.open.some((b) => idOf(b) === id)) return { predict: p, changed: false, done: [], refused: [{ reason: `already open as ${id}` }] }
+  let tour = p.tour
+  for (const b of p.open) if (b.code === PC && code === PC) tour = foldBracket(tour, b)
+  const open = p.open.filter((b) => !(b.code === PC && code === PC))
+  const b = newBracket(code, e.start, { end: e.end })
+  return done(p, { ...p, tour, open: [...open, code === PC ? { ...b, go: 1 as const } : b] }, [{ bracket: id, size: b.size }], [], today, now)
 }

@@ -2,13 +2,13 @@
 id: T-0209
 title: "Show a round's best and lowest averages and the tournament's 180s and big fishes on the prediction bracket"
 description: "Per match averages, 180s and big fishes entered by Claude through the bracket connection (or by Hanna); a top 5 / lowest 5 averages block per round and a totals block with the record and whether it is on track."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0136, D-0137]
 raised_on: 2026-12-13
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/362"]
 ---
 
 # Goal
@@ -50,3 +50,4 @@ Two compact cards in the page's existing style (darts pastels); numbers right-al
 - 2026-12-13 Hanna: add best checkout % top 5, via feature-chat in session 9d
 - 2026-12-13 developer: built the per-match stats (`Bracket.stats`: one text per match, six values, ten once a checkout value is in), records per tournament code (`Predict.records`), the Averages, Best checkout % and "180s and big fishes" blocks after Today's games / Top 32, the stats fields under a played match on 🏁 Results and "Edit the records"; MCP: set_stats and set_records, stats in set_results, stats in get_round and records and code in list_brackets. Touched tests: 9 files, 117 passed; tsc clean. Looked at the demo (`?bracket=demo&view=bracket`) on the dev server at phone and desktop width: all three blocks show (180s on track 🔥, big fishes behind); fixed a wrapping number and the stats table's name column (the table scrolls sideways on a phone).
 - 2026-12-13 developer: with T-0210 and T-0211 on the same branch, full vitest: 566 files passed (2 skipped), 6817 tests passed (22 skipped); `pnpm run build` built; `harness check` all ✓. The worst case with all three tasks' data at its most: 24,222 bytes of the 24,576-byte budget.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

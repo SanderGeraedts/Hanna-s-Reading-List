@@ -336,10 +336,12 @@ export interface Comeback {
   sets: [number, number] | null
   /** the deciding set's legs when the winner was furthest behind in it, winner first; null under 2 behind */
   legs: [number, number] | null
+  /** a match without sets: "from 1-4 down to win 6-4" (T-0218) */
+  legsOnly?: boolean
 }
 
 /** Every comeback with a result in, the biggest first (sets behind, then legs behind), a tie: the earlier match. */
-export function comebacks(b: Pick<Bracket, 'size' | 'names' | 'res' | 'stats'>): Comeback[] {
+export function comebacks(b: Pick<Bracket, 'size' | 'names' | 'res' | 'stats'>, legsOnly = false): Comeback[] {
   const out: Comeback[] = []
   for (let m = 0; m < matchCount(b.size); m++) {
     const won = b.res[m]
@@ -352,10 +354,11 @@ export function comebacks(b: Pick<Bracket, 'size' | 'names' | 'res' | 'stats'>):
     const pair = (v: [number | null, number | null]): [number, number] | null => (v[w] !== null && v[l] !== null ? [v[w]!, v[l]!] : null)
     const cs = pair(st.cbs)
     const cl = pair(st.cbl)
-    const sets = cs && cs[1] - cs[0] >= 1 ? cs : null
+    // a match without sets (the European Tour, the PCs; T-0218): the legs when furthest behind, the score in legs won
+    const sets = !legsOnly && cs && cs[1] - cs[0] >= 1 ? cs : null
     const legs = cl && cl[1] - cl[0] >= 2 ? cl : null
     if (!sets && !legs) continue
-    out.push({ match: m, winner: won, loser: won === a ? c : a, round: roundOf(b.size, m).r, score: pair(st.ss), sets, legs })
+    out.push({ match: m, winner: won, loser: won === a ? c : a, round: roundOf(b.size, m).r, score: pair(legsOnly ? st.ch : st.ss), sets, legs, ...(legsOnly && { legsOnly: true }) })
   }
   const behind = (x: [number, number] | null) => (x ? x[1] - x[0] : 0)
   return out.sort((x, y) => behind(y.sets) - behind(x.sets) || behind(y.legs) - behind(x.legs) || x.match - y.match)
@@ -363,6 +366,7 @@ export function comebacks(b: Pick<Bracket, 'size' | 'names' | 'res' | 'stats'>):
 
 /** "Cor Dekker beat Chris Dobey 3-2 from 1-2 down, and from 0-2 down in the deciding set" */
 export function comebackLine(b: Pick<Bracket, 'names'>, x: Comeback): string {
+  if (x.legsOnly && x.legs) return `${b.names[x.winner]} beat ${b.names[x.loser]} from ${x.legs[0]}-${x.legs[1]} down${x.score ? ` to win ${x.score[0]}-${x.score[1]}` : ''}`
   const parts = [x.sets && `from ${x.sets[0]}-${x.sets[1]} down`, x.legs && `from ${x.legs[0]}-${x.legs[1]} down in the deciding set`].filter(Boolean)
   return `${b.names[x.winner]} beat ${b.names[x.loser]}${x.score ? ` ${x.score[0]}-${x.score[1]}` : ''} ${parts.join(', and ')}`
 }
