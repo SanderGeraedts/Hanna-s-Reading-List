@@ -25,6 +25,7 @@ export const TAB_IDS = [
   'darts',
   'albums',
   'games',
+  'globes',
   'bookshop',
   'orchestra',
 ] as const

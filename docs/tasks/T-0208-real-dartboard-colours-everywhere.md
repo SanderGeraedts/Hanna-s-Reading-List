@@ -2,13 +2,13 @@
 id: T-0208
 title: "Give every small dartboard a real board's colours"
 description: "The darts medals on the shelf, the nook dartboards and the darts bookend lose their pastels for black, cream, red and green, so they can be seen."
-status: Doing
+status: Done
 size: small
 depends_on: []
 decisions: [D-0119]
 raised_on: 2026-12-13
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/361"]
 ---
 
 # Goal
@@ -33,3 +33,4 @@ Black and cream singles, red and green doubles and trebles, green outer bull, re
 
 - 2026-12-13 lead: built (src/components/darts/DartsLook.tsx, ShelfLife.tsx, Board.tsx); tsc clean, darts + shelf tests 84 passed.
 - Remaining: Hanna checks the medals, nooks and bookend on the live site.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

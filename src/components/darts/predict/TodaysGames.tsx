@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { NONE, activeTop, flagOf, seedOf, bracketOf, bracketOn, playersOf, roundLabels, roundOf, todaysGames, nicknameOf } from '#/lib/darts/predict'
+import { NONE, activeTop, flagOf, seedOf, bracketOf, bracketOn, playersOf, bracketRoundLabels, roundOf, todaysGames, nicknameOf } from '#/lib/darts/predict'
 import type { Bracket } from '#/lib/darts/predict'
 import { decodeWindows, tournamentOf } from '#/lib/darts/tournaments'
 import { nickOf } from '#/lib/darts/store'
@@ -23,7 +23,7 @@ export function useTodaysGames(state: DartsState): { flagFor: (n?: string) => st
 
 /** The list itself: "Littler v Cross", everyone's pick as coloured initials, the winner once it's in. */
 export function TodaysGamesList({ bracket: b, games, people }: { bracket: Bracket; games: number[]; people: string[] }) {
-  const labels = roundLabels(b.size)
+  const labels = bracketRoundLabels(b)
   return (
     <ul className="bracket-today">
       {/* in playing order on a Worlds day (Hanna, 11 Dec 2026, T-0194) */}

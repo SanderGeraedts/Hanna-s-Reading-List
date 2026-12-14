@@ -2,13 +2,13 @@
 id: T-0211
 title: "Show the legs (doubles, quickest legs, darts per leg) and a 9-darter watch on the prediction bracket"
 description: "A Legs block with the doubles board, the quickest legs and a darts-per-leg chart for the whole tournament or a round, and a 9-darter watch with its record in the totals block; filled by Claude through add-only MCP tools."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0209, T-0210]
 decisions: [D-0136, D-0137]
 raised_on: 2026-12-13
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/362"]
 ---
 
 # Goal
@@ -49,3 +49,4 @@ The Legs card in the T-0209 style: the board (T-0210), the ‹ Whole tournament 
 - 2026-12-13 Hanna: legs records, approved via feature-chat
 - 2026-12-13 Dobey vs Dekker (2-3), from Hanna's Sport1 ticker PDF, per leg winner/darts/double: S1: Dobey ?/? (16 left, unclear), Dobey 11 D20, Dobey 16 D10. S2: Dekker 15 D10, Dobey 11 D16, Dekker 16 D20, Dobey 18 D8, Dekker 17 D11. S3: Dobey 18 D12, Dekker 15 D20, Dobey 19 D8, Dobey 11 D20. S4: Dekker 16 D12, Dekker ?/? (64 left, unclear), Dekker 15 D4. S5: Dobey 12 BULL (170 checkout), Dekker 14 D20, Dobey 13 D12, Dekker 16 D16, Dekker 15 D18, Dekker 15 D20.
 - 2026-12-13 developer: built `Bracket.legs` and `Bracket.nine`, the "most 9-darters" record, the Legs block (the doubles board moved in, ‹ Whole tournament › switch, quickest legs, darts-per-leg bars with the quickest in gold, average, hidden list), the 9-darter watch in "180s and big fishes" (gold card, confetti once per device, none with reduced motion), set_leg_darts and add_nine_darter on the bracket MCP server, `nine_darters` in set_records, `legs` in list_brackets; demo with darts per leg and one 9-darter. Looked at the demo on the dev server at phone width: board, "9 darts ×1 · 10 darts ×1 · 11 darts ×9 · 12 darts ×20 · 13 darts ×33", the chart, "14.5 darts per leg", and the gold card "Luke Littler vs Ryan Joyce · Last 32"; dev server stopped. Full vitest: 566 files passed (2 skipped), 6817 tests passed (22 skipped); tsc clean; `pnpm run build` built; `harness check`: tasks, decisions, engineers, generated files all ✓.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

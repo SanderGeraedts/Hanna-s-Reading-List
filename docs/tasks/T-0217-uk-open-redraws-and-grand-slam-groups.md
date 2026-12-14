@@ -40,3 +40,5 @@ As above: tests, the demo, the size test, full vitest + build + `harness check` 
 - 2026-12-13 Hanna: UK Open picks from round 1
 - 2026-12-13 developer: not built; handed back to the architect for the two decisions in the Notes (bracket shape, size budget)
 - 2026-12-13 Hanna: moved to the next update
+- 2026-12-14 Hanna: size budget answered: picks and results for every round, match stats (as the Worlds) only from the last 32 on, for the UK Open and the Grand Slam's knockout (option b).
+- 2026-12-14 lead: bracket shape: option (a), a second bracket kind with per-round pairings behind a shared interface (a team choice, reversible; the architect records it as a decision when the build starts). Both questions answered: ready to build.

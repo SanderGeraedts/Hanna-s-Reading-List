@@ -2,13 +2,13 @@
 id: T-0162
 title: "Add a 🎲 Games page with Tidy up and our own walled merge garden"
 description: "One playroom under More with a card per game and a dot when something waits; Tidy up moves in; a new walled garden where two of a kind grow into the next."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0161]
 decisions: [D-0002, D-0107, D-0129]
 raised_on: 2026-12-05
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/332"]
 ---
 
 # Goal
@@ -68,3 +68,4 @@ under each other. UX review after the build is still to do.
 - 2026-12-05: Hanna tried it in the local app and said push; it goes live in one squashed PR with the village, Tidy up and the Games page.
 - Remaining: the UX designer's review after the build; Hanna checks it on the live site.
 - 2026-12-09 ux-designer: reviewed: matches Hanna's choices (cards, dots, board beside/under the picture, keyboard); fix before passing: on a phone the board and picture block page scrolling, the "Make room…" note is faint by day (1.6:1), buttons are 27 px tall; smaller: things drawn small, lowercase status line, faint focus on placed things. Fixes in T-0176.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

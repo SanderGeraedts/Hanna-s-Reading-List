@@ -2,13 +2,13 @@
 id: T-0199
 title: "Count sleep reads and podcasts in tournament games"
 description: "Sleep reads and podcast listening add to her score in every darts tournament game, as they are (never doubled), for the whole season."
-status: Doing
+status: Done
 size: small
 depends_on: []
 decisions: [D-0116, D-0118]
 raised_on: 2026-12-12
-done_on: ""
-result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/359"]
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/359", "https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/361"]
 ---
 
 # Goal
@@ -48,3 +48,4 @@ Nothing new to see: the same scores, now larger on days with sleep reads or podc
 - 2026-12-12 lead: merged as #359 (CI green; full vitest 6694 passed, build + harness check green). Its squash kept the skip tag, so this deploy PR carries a comment-only src change.
 - 2026-12-12 lead: Hanna found her 3-dart average (75) too low; the 3-dart and year averages now count sleep reads and podcasts too, as they are (her choice).
 - Remaining: Hanna checks her tournament scores and averages on the live site.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

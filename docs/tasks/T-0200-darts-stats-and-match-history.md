@@ -2,13 +2,13 @@
 id: T-0200
 title: "Add best darts night, average per month, tournament record, checkout % and match history to the darts stats"
 description: "Five new things in the darts room's Stats: best night, a month-by-month average chart, a card per tournament, checkout % and a folded match history."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0199]
 decisions: [D-0116, D-0118]
 raised_on: 2026-12-12
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/361"]
 ---
 
 # Goal
@@ -57,3 +57,4 @@ As above; keep it calm and compact; the history stays folded so the room doesn't
 
 - 2026-12-12 lead: grilled with Hanna; she asked to build, push when all is finished.
 - 2026-12-12 developer: built `src/lib/darts/history.ts` (bestNight, monthlyAverages, tournamentRecord, checkoutRate, matchHistory, exported for T-0202) and `StatsMore.tsx` (month bars that scroll sideways on a phone, tap for pages and reading days; record cards with the best line in lilac with a star; folded match history with a fold per match). Choices: the Premier League line says "final" / "semi-final" when she reached the final night, otherwise her league place ("3rd place"); a tournament still running says "still playing"; the best line is only marked once a tournament has two or more years. Check: Test Files 2 passed (2), Tests 15 passed (15). Remaining: Hanna looks at the Stats section in the local app.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

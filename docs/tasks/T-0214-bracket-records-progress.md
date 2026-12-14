@@ -2,13 +2,13 @@
 id: T-0214
 title: "Show the records' progress and who threw them, in one collapsible Stats section"
 description: "Progress bars toward the 180s, big-fish and 9-darter records with a marker at the record's pace, tap a total for who threw them (big fishes stored by draw slots through add_big_fish), and one ▾/▸ Stats section around every stat block, remembered per device, two columns without gaps on a computer."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0209, T-0211, T-0212]
 decisions: [D-0136, D-0137, D-0139, D-0140]
 raised_on: 2026-12-13
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/362"]
 ---
 
 # Goal
@@ -47,3 +47,4 @@ Each row: the label and the total as one button (▸/▾), a thin bar under it (
 - 2026-12-13 Hanna: one collapsible Stats section, remembered per device
 - 2026-12-13 Hanna: no empty space between the stat blocks
 - 2026-12-13 developer: built the progress rows (bar, pace marker, text, a button opening who threw them), `Bracket.fish` with `addBigFish` and the `add_big_fish` MCP tool (add-only, in the guarantee), the Stats section (`StatsSection`, localStorage `hrl-bracket-stats-open`, closed under 600 px when nothing is saved, summary line) and the two-column flow without gaps; the 9-darter card now says "on track"/"behind" by the same pace as its bar. Looked at the demo on my own dev server (port 3001) at 1280 px and 390 px: the blocks in two columns with no gaps, the doubles board in the Legs block at both widths, "Big fishes 6 · 6 of record 12 · expected 7 by now" with the list open, the 9-darter bar and card both "1 of record 2 · expected 1 by now · on track", closed on the phone as "▸ Stats 20 matches · 166 180s", the Score card only as tall as its table; my dev server stopped (Hanna's on port 3000 left running). Full vitest: 571 files passed (2 skipped), 6853 tests passed (22 skipped); tsc clean; `pnpm run build` built; `harness check`: tasks (181), decisions (130), engineers, generated files all ✓.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

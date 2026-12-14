@@ -2,13 +2,13 @@
 id: T-0215
 title: "Let the caller tell a World Championship fact about once a game at a leg start"
 description: "In her 501 games the walk-on at one of the first four legs of each match adds a cheerful 'Did you know?' about a past PDC World Championship final or record, seeded, never one said lately (remembered per device); a static list checked on English Wikipedia."
-status: Doing
+status: Done
 size: small
 depends_on: []
 decisions: []
 raised_on: 2026-12-13
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/364"]
 ---
 
 # Goal
@@ -51,3 +51,4 @@ A small butter-coloured line under the caller's italic line in the walk-on, at m
 - 2026-12-13 developer, not added, unverified: the split of the 42 maximums in the 2017 final (the main page says Anderson 22, van Gerwen 20; the 2017 page's statistics box reads the other way round), so the fact names no split. The 2026 edition's total of 1,127 maximums is on the main page's records list but not on the 2026 page itself (useful later as the bracket's 180s record through set_records).
 - 2026-12-13 developer: built `worldsFacts.ts` (51 facts) and the walk-on fact. Full vitest: 571 files passed (2 skipped), 6853 tests passed (22 skipped); tsc clean; `pnpm run build` built; `harness check`: tasks (181), decisions (130), engineers, generated files all ✓.
 - 2026-12-13 Hanna: have the Bookworm say the facts instead of the caller. Fix: in the walk-on the fact now sits in a speech bubble next to the Bookworm's head, starting with the Bookworm's name; the screen-reader label says "<worm> says: …". vitest WalkOn + worldsFacts: 2 files, 10 tests passed.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

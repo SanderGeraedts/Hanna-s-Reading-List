@@ -113,7 +113,7 @@ describe('JSON-RPC', () => {
   })
   it('lists the tools', async () => {
     const json = await (await post({ jsonrpc: '2.0', id: 'a', method: 'tools/list' })).json()
-    expect(json.result.tools.map((t: { name: string }) => t.name)).toEqual(['list_brackets', 'get_round', 'set_picks', 'set_draw', 'set_match_days', 'set_results', 'set_stats', 'set_records', 'set_doubles', 'set_leg_darts', 'add_nine_darter', 'add_big_fish', 'set_nicknames', 'get_top32', 'set_top32'])
+    expect(json.result.tools.map((t: { name: string }) => t.name)).toEqual(['list_brackets', 'get_round', 'set_picks', 'set_draw', 'set_match_days', 'set_results', 'set_stats', 'set_records', 'set_doubles', 'set_leg_darts', 'add_nine_darter', 'add_big_fish', 'set_nicknames', 'get_top32', 'set_top32', 'set_tour_events', 'set_tour_results', 'set_tour_race', 'start_tour_event'])
     expect(TOOLS.every((t) => t.inputSchema.type === 'object')).toBe(true)
   })
   it('parse errors, invalid requests, unknown methods and tools', async () => {

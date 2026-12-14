@@ -2,13 +2,13 @@
 id: T-0160
 title: "Add surprise buildings, villagers and a Village block"
 description: "About one in five new building plots becomes a surprise building with a felt villager who suggests a pile book a day; the cottage builder moves to its own Village block."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0001, D-0002, D-0107, G-0019]
 raised_on: 2026-12-05
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/332"]
 ---
 
 # Goal
@@ -66,3 +66,4 @@ no motion with reduced motion.
 - 2026-12-05: Hanna tried it in the local app and said push; it goes live in one squashed PR with the village, Tidy up and the Games page.
 - Remaining: the UX designer's review after the build; Hanna checks it on the live site.
 - 2026-12-09 ux-designer: reviewed: matches the design (Village block, empty state, sign, row, album, reduced motion); one small fix: the ✦ keepsake star is too faint and small (3.3:1, 2.6:1 on the lilac highlight); can pass. The fix rides along with T-0173.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

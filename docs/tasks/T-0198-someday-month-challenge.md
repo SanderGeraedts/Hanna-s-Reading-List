@@ -2,13 +2,13 @@
 id: T-0198
 title: "Add a monthly Someday challenge that picks one surprise Someday book each month by itself"
 description: "On the 1st of each month one random Someday book becomes the month's challenge: a free guest on the pile, one re-pick a month, a Challenges card with 12 stars and a dashboard line."
-status: Doing
+status: Done
 size: full
 depends_on: []
 decisions: [D-0002, D-0107, D-0133, D-0138]
 raised_on: 2026-12-11
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/357"]
 ---
 
 # Goal
@@ -107,3 +107,4 @@ As in Goal; follow the existing Challenges card and dashboard block look.
   dashboard line, the book on the To read bookcase while the pile meter shows her normal count, and Pick
   another once.
 - 2026-12-11 lead: Hanna: picks only standalones, the first book of a series she hasn't begun, or the next book of a series she reads through (`startable` in somedayMonth.ts; a series book with an unknown place, or a series with a book she is reading, is skipped). A book already picked stays the month's guest. 20 tests pass, tsc clean.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

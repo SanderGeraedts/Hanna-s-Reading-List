@@ -2,13 +2,13 @@
 id: T-0216
 title: "Show the highest checkouts, a first-9 average leaderboard and comebacks on the prediction bracket"
 description: "A Highest checkouts top 5 with the round switch, a First 9 tab in Leaderboards (from 5 legs), and a Comebacks list in the records block; six new per-match stats filled add-only by Claude, saved in base 36 (D-0140) to stay in the 31 kB budget."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0212, T-0214]
 decisions: [D-0136, D-0137, D-0139, D-0140]
 raised_on: 2026-12-13
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/362"]
 ---
 
 # Goal
@@ -45,3 +45,4 @@ Highest checkouts like the averages list, the number first in gold. The First 9 
 
 - 2026-12-13 Hanna: three more stats, approved via feature-chat
 - 2026-12-13 developer: built the six stat kinds in base 36 (D-0140), `highestCheckouts`, the `f9` leaderboard, `comebacks`/`comebackLine`, the Highest checkouts block, the First 9 tab and the Comebacks list, the MCP fields, demo values (every fifth match a comeback). Full vitest: 571 files passed (2 skipped), 6853 tests passed (22 skipped); tsc clean; `pnpm run build` built; `harness check`: tasks (181), decisions (130), engineers, generated files all ✓.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

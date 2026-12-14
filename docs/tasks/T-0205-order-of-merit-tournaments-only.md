@@ -2,13 +2,13 @@
 id: T-0205
 title: "Give Order of Merit points only for tournament results, to her and the creatures alike"
 description: "No more 501 leg/match points for her and no daily pace points for the creatures: everyone's Order of Merit points come from the tournament brackets only, 2026 included."
-status: Doing
+status: Done
 size: small
 depends_on: [T-0201]
 decisions: [D-0118]
 raised_on: 2026-12-12
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/361"]
 ---
 
 # Goal
@@ -52,3 +52,4 @@ Tests (orderOfMerit/part3/rivals): herPoints counts tournaments only; a creature
 - 2026-12-12 lead: asked by Hanna; she chose tournaments only, right now, knowing the running Worlds may reshuffle.
 - 2026-12-13 lead: built: creatureTournamentPoints from the brackets (knock-out: furthest round, a decided win into the next; Premier League 0/3/4), herPoints without the 501, rivalBonus and the daily pace removed.
 - Remaining: Hanna checks the Order of Merit on the live site.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

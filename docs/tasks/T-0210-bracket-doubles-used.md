@@ -2,13 +2,13 @@
 id: T-0210
 title: "Show the doubles the tournament's legs were won on, with a count each, on the prediction bracket"
 description: "A small dartboard in the real colours on the bracket page: each double (D1–D20 and the bull) lights up with its count of legs won once used; filled by Claude through set_doubles, which only ever raises counts."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0209]
 decisions: [D-0136, D-0137]
 raised_on: 2026-12-13
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/362"]
 ---
 
 # Goal
@@ -55,3 +55,4 @@ A dash card like the T-0209 blocks: the board about 17rem wide, numbers in white
 - 2026-12-13 developer: built the doubles data (`Bracket.dbl`: 21 counts then the matches with data, only ever raised), the "Doubles used" block after "180s and big fishes" (an SVG board in BOARD_COLOURS, unused doubles at 0.45, lit ones with a gold edge and their count outside the rim, the bull's above it; the line and a hidden list for screen readers), set_doubles on the bracket MCP server and the counts in list_brackets; demo counts (18 of 21 used). Looked at the demo on the dev server at phone width: "18 of 21 used · 115 legs · from 19 of 20 matches". Full vitest: 565 files passed (2 skipped), 6805 tests passed (22 skipped); `pnpm run build` built; `harness check`: tasks, decisions, engineers, generated files all ✓.
 - 2026-12-13 Hanna: the doubles board follows the Legs block's tournament/round switch
 - 2026-12-13 developer: `Bracket.dbl` is now per round (each round 21 counts then that round's matches with data), the board in the Legs block follows its ‹ Whole tournament › switch ("No doubles yet" for a round without any), and set_doubles takes a `round`; demo counts spread over the rounds. Tests in `predictDoubles.test.ts` and `BracketPage.test.tsx` rewritten for rounds.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

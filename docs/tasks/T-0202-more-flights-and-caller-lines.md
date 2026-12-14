@@ -2,13 +2,13 @@
 id: T-0202
 title: "Add nine flights to earn and cheerful caller lines about her books"
 description: "New earnable flights (best night, tournament progress, checkout %, matches won) and TV-caller lines naming the books she reads."
-status: Doing
+status: Done
 size: small
 depends_on: [T-0200]
 decisions: [D-0116, D-0117, D-0119]
 raised_on: 2026-12-12
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/361"]
 ---
 
 # Goal
@@ -47,3 +47,4 @@ Flights follow the existing flight cards; nothing else visible changes.
 
 - 2026-12-12 lead: grilled with Hanna; she asked to build, push when all is finished.
 - 2026-12-12 developer: nine flights in `rewards.ts` (night-200 "Big night", night-400 "Huge night", semi-final "Semi-finalist", finalist "Finalist", title-win "Title winner", checkout-50 "Cool finisher", matches-5 "Five up", matches-10 "Ten up", matches-25 "Bookworm tamer"), each an existing pattern in its own pastel colours; `DartsRecord` gets bestNight, bestStage and checkout, filled by `dartsRecord` (checkout) and the new `seasonRecord` (both places the record is built). Caller: `bookCallerLine` (12 lines) and `callerOfTheDay` on the scoreboard: today's darts news first, else a line about her books, else the older news. Choices: "any tournament" counts every tournament (Premier League final night too); the book lines name the book she read most today (5+ pages) or one of the books she is reading, sleep reads left out. Check: Tests 13 passed (13); full suite, build green. Remaining: Hanna looks at the new flights and caller lines in the local app.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

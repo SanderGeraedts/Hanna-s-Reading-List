@@ -2,13 +2,13 @@
 id: T-0163
 title: "Add Packing: a month's finished books into a snug box, stacked in the attic"
 description: "A packing puzzle on the Games page: books sized by pages in their spine colours, a few reading things, a box made to fit; packed boxes get a label in the attic."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0162]
 decisions: [D-0002, D-0107, D-0129]
 raised_on: 2026-12-05
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/332"]
 ---
 
 # Goal
@@ -55,3 +55,4 @@ Built from Hanna's grilled choices. UX review after the build is still to do.
 - 2026-12-05: Hanna tried it in the local app and said push; it goes live in one squashed PR with the village, Tidy up and the Games page.
 - Remaining: the UX designer's review after the build; Hanna checks it on the live site.
 - 2026-12-09 ux-designer: reviewed: changes needed: by day the box view's ← All months / Hint / Turn / Take it out and the "still to pack" line are unreadable on the lilac wallpaper (1.2–1.6:1); on a phone the box area blocks scrolling and pieces are about 29 px; months list oldest-first with the attic far below, and the Games dot never goes away. Fixes in T-0176 (Hanna: no dot for Packing).
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

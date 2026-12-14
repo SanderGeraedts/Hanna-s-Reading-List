@@ -2,13 +2,13 @@
 id: T-0212
 title: "Show player leaderboards (average, 180s, checkout, quickest) on the prediction bracket"
 description: "A Leaderboards block with tabs Average, 180s, Checkout and Quickest over the whole tournament or one round, top 5 with show all, knocked-out players greyed with a cross; filled by Claude through the add-only MCP stats; a Whole tournament step in every round switcher; the brackets budget raised to 31 kB (D-0139)."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0209, T-0211]
 decisions: [D-0136, D-0137, D-0139]
 raised_on: 2026-12-13
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/362"]
 ---
 
 # Goal
@@ -54,3 +54,4 @@ The Leaderboards card in the T-0209 style: the shared ‹ Whole tournament › s
 - 2026-12-13 Hanna: player leaderboards, approved via feature-chat
 - 2026-12-13 Hanna: a Whole tournament option in every round switcher
 - 2026-12-13 developer: built the five new stat kinds (`pt`, `d`, `tr`, `q`, `q12`) in `set_results`/`set_stats` (add-only, checked by the guarantee), `leaderboard()` and `knockedOut()` in `predictStats.ts`, the Leaderboards block (tabs, top 5 / show all, ✕ for knocked out, round switch, "No leaderboard yet"), a shared `ScopeSwitch` with a Whole tournament step for Averages, Best checkout %, Legs and Leaderboards (lines show their round), demo values with a knocked-out player; D-0139 raises the brackets budget to 31 kB (worst case 30,213 bytes). Full vitest: 567 files passed (2 skipped), 6829 tests passed (22 skipped); tsc clean; `pnpm run build` built; `harness check`: tasks, decisions, engineers, generated files all ✓. The dev-server look comes with T-0214's Stats section.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

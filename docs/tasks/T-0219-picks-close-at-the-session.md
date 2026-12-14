@@ -2,13 +2,13 @@
 id: T-0219
 title: "Close picks at the session's start time and let later rounds of one session be picked through the bracket"
 description: "Picks close at 11:59 (afternoon) or 17:59 (evening) Dutch time on the match day, the session stored as one letter a match and filled add-only through set_match_days; a later match of the same session is a path pick from your own winners before it, scored when that player wins it, greyed when they are out."
-status: Doing
+status: Done
 size: full
 depends_on: [T-0213]
 decisions: [D-0136, D-0137, D-0139]
 raised_on: 2026-12-13
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/362"]
 ---
 
 # Goal
@@ -45,3 +45,4 @@ A path match shows a bold "Your path" line and the player buttons of her own win
 
 - 2026-12-13 Hanna: picks close 11:59 / 17:59 on the day; path picks for later same-evening rounds, approved via feature-chat
 - 2026-12-13 developer: built `Bracket.sess`, `sessionOf`/`closesAt`/`dutchClock`, `pickClosed` and `setPick` with the time, path matches (`pathMatch`, `pathOptions`, `deadPick`), the session select on Results, "Your path" on the cards, `session` in set_match_days (add-only, in the guarantee), session/picks_close/path_pick in get_round and Claude's path picks; demo: today's match in the evening, tomorrow's in the afternoon, the quarter-finals to the final on one evening. Looked at the demo on my dev server (port 3001, then stopped): the semi-finals show "Your path" at 1280 px and 390 px. Worst case 29,068 bytes. Full vitest: 573 files passed (2 skipped), 6867 tests passed (22 skipped); tsc clean; `pnpm run build` built; `harness check`: tasks (185), decisions (130), engineers, generated files all ✓.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

@@ -2,13 +2,13 @@
 id: T-0196
 title: "Polish the new pages at phone size"
 description: "Small fixes for what was cramped, unreadable or broken on the pages that went live on 10 December, checked at phone and computer size."
-status: Doing
+status: Done
 size: small
 depends_on: []
 decisions: []
 raised_on: 2026-12-11
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/357"]
 ---
 
 # Goal
@@ -85,3 +85,4 @@ are with the coordinator.
   23 skipped (6685): the one failure is `gardenBudget.test.ts` timing out at 5 s while the dev server
   and a browser ran alongside; that file alone → Tests 69 passed (69). It touches nothing changed here.
 - Remaining: Hanna tries the six fixes in the local app on her phone; the build runs once at the end.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.

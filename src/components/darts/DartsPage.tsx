@@ -19,6 +19,8 @@ import { Kickoff } from './Kickoff'
 import { LuckyDart, Scoreboard, Stats, ThisMatch } from './Sections'
 import { Settings } from './Settings'
 import { PastBrackets } from './predict/PastBrackets'
+import { TourLinks, TourYearPage } from './predict/TourYear'
+import type { SeriesCode } from '#/lib/darts/tour'
 import { WalkOn, markWalkOnSeen, walkOnSeen } from './WalkOn'
 
 /**
@@ -70,6 +72,8 @@ export function DartsPage({ books, accountId, onShowBook, today }: Props) {
   }, [game, books, state.darts, state.today, entries, repaired, state.dog, state.podcast, statsByDay, byId, nick, worm, onShowBook])
   // the walk-on once per new leg on this device; `shown` keeps it gone once it went
   const [gone, setGone] = useState<string | null>(null)
+  // a series' year view opened from its link above Past brackets (T-0218); Back returns here
+  const [tourYear, setTourYear] = useState<SeriesCode | null>(null)
   const leg = game?.current
   const walkOn = !!leg && leg.start <= state.today && gone !== leg.start + leg.number && !walkOnSeen(leg)
   const endWalkOn = () => {
@@ -79,6 +83,7 @@ export function DartsPage({ books, accountId, onShowBook, today }: Props) {
     requestAnimationFrame(() => heading.current?.focus())
   }
 
+  if (tourYear) return <TourYearPage code={tourYear} today={state.today} onBack={() => setTourYear(null)} />
   return (
     <div className="dashboard">
       <div className="darts-page">
@@ -113,6 +118,7 @@ export function DartsPage({ books, accountId, onShowBook, today }: Props) {
             </section>
             <BoardSlot {...slot} />
             <TournamentsSlot {...slot} />
+            <TourLinks today={state.today} onOpen={setTourYear} />
             <PastBrackets />
             <Settings {...slot} />
           </div>

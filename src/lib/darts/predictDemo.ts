@@ -1,6 +1,7 @@
 import { addDaysIso } from './ical'
 import { archive, cleanPredict, matchAt, matchCount, newBracket, playersOf, setMatchDay, setName, setPeople, setRecord, setSeed, addDoubles, addLegDarts, addNineDarter, addBigFish, roundCount, setMatchSession, setNickname, setPick, setResult, setStat, statsOf } from './predict'
 import type { Bracket, Predict } from './predict'
+import { demoTourPredict, isTourDemo, tourDemoMode } from './tourDemo'
 
 /**
  * `?bracket=demo` on the dev server only (T-0170): a filled-in example bracket on this browser, so
@@ -155,7 +156,8 @@ export function applyBracketDemo(loc: Location, storage: Storage, today: string)
   try {
     if (want !== 'off') {
       if (storage.getItem(DEMO_BACKUP_KEY) === null) storage.setItem(DEMO_BACKUP_KEY, storage.getItem(PREDICT_KEY) ?? '')
-      storage.setItem(PREDICT_KEY, JSON.stringify(demoPredict(today, code, size)))
+      // the European Tour and the PCs (T-0218): ?bracket=demo-et, demo-pc, demo-tour
+      storage.setItem(PREDICT_KEY, JSON.stringify(isTourDemo(want) ? demoTourPredict(today, tourDemoMode(want)) : demoPredict(today, code, size)))
     } else {
       const back = storage.getItem(DEMO_BACKUP_KEY)
       if (back) storage.setItem(PREDICT_KEY, back)

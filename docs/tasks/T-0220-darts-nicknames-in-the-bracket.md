@@ -2,13 +2,13 @@
 id: T-0220
 title: "Show darts nicknames, where known, in the bracket and in Today's games"
 description: "A player's nickname small and grey after the name on the match cards and in Today's games, typed by Hanna in the draw or filled add-only by Claude through set_nicknames; stored per draw slot within the budget."
-status: Doing
+status: Done
 size: small
 depends_on: []
 decisions: [D-0136, D-0137, D-0139]
 raised_on: 2026-12-13
-done_on: ""
-result: []
+done_on: 2026-12-14
+result: ["https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/363"]
 ---
 
 # Goal
@@ -40,3 +40,4 @@ On a match card the nickname as a tiny grey line under the short name; in Today'
 - 2026-12-13 Hanna: show darts nicknames where known, in the bracket and today's games
 - 2026-12-13 developer: built `Bracket.nk`, `nicknameOf`/`setNickname`, the Nickname field in the draw, the nickname on the match cards and in Today's games, `set_nicknames` (add-only, in the guarantee); demo nicknames (Today's games: "Dimitri Van den Bergh · The DreamMaker" v "James Wade · The Machine" on the dev server). Worst case 31,075 bytes. Full vitest: 573 files passed (2 skipped), 6867 tests passed (22 skipped); tsc clean; `pnpm run build` built; `harness check`: tasks (185), decisions (130), engineers, generated files all ✓.
 - 2026-12-13 Hanna: the nicknames are often not readable. Fix: the nickname now gets its own line under the name on the match cards (it was inside the one-line name, so it was cut off), in a readable cream colour, italic and in quotes. In Today's games it follows the name. vitest src/components/darts/predict: 17 files, 65 tests passed.
+- 2026-12-14 lead: Hanna confirmed it works on the live site. Done.
