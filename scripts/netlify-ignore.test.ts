@@ -77,6 +77,16 @@ describe('netlify-ignore: deploy previews', { timeout: 20_000 }, () => {
     expect(r.status).toBe(0)
   })
 
+  it('skips a pull request that changes only the task store and docs (G-0034)', () => {
+    const repo = prRepo([['.dex/tasks.jsonl', 'docs/task-notes/T-0001.md']])
+    expect(run(repo, preview(repo.head)).status).toBe(0)
+  })
+
+  it('builds a pull request that changes another file under .dex/', () => {
+    const repo = prRepo([['.dex/config.json']])
+    expect(run(repo, preview(repo.head)).status).toBe(1)
+  })
+
   it('skips a pull request that changes only the root README.md and AGENTS.md', () => {
     const repo = prRepo([['README.md', 'AGENTS.md']])
     expect(run(repo, preview(repo.head)).status).toBe(0)
