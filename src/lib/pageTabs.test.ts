@@ -38,8 +38,8 @@ describe('her tabs (Hanna, 3 Dec 2026)', () => {
     expect(cleanTabs(['shelf', 'tidy', 'games'])).toEqual(['shelf', 'games'])
   })
 
-  it('More holds the rest in the usual order, the Bookshop before the Orchestra', () => {
-    expect(underMore(DEFAULT_TABS)).toEqual(['series', 'stats', 'creatures', 'garden', 'village', 'aquarium', 'veg', 'tree', 'night', 'albums', 'games', 'globes', 'bookshop', 'orchestra'])
+  it('More holds the rest in the usual order (the Veg patch and Bookshop are in Games, 15 Dec 2026)', () => {
+    expect(underMore(DEFAULT_TABS)).toEqual(['series', 'stats', 'creatures', 'garden', 'village', 'aquarium', 'tree', 'night', 'albums', 'games', 'orchestra'])
   })
 
   it('adds up to five, always keeps one, and moves within the row', () => {
@@ -140,5 +140,22 @@ describe('🌙 Night joins her tabs once (4 Dec 2026)', () => {
     addNightOnce()
     expect(readTabs()).toEqual(['shelf', 'dashboard', 'calendar', 'darts', 'garden'])
     expect(underMore(readTabs())).toContain('night')
+  })
+})
+
+describe('the Veg patch and the Bookshop live in Games (Hanna, 15 Dec 2026)', () => {
+  it('never lists them under More', () => {
+    const more = underMore(['shelf'])
+    expect(more).not.toContain('veg')
+    expect(more).not.toContain('bookshop')
+    expect(more).toContain('games')
+  })
+  it('drops a pinned tab for either, and keeps the rest in order', () => {
+    expect(cleanTabs(['shelf', 'veg', 'dashboard', 'bookshop'])).toEqual(['shelf', 'dashboard'])
+    expect(cleanTabs(['veg', 'bookshop'])).toEqual([...DEFAULT_TABS])
+  })
+  it('cannot make either a tab again', () => {
+    expect(addTab(['shelf'], 'veg')).toEqual(['shelf'])
+    expect(addTab(['shelf'], 'bookshop')).toEqual(['shelf'])
   })
 })

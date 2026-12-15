@@ -4,7 +4,7 @@ import type { Tier } from './species'
 import { TIERS } from './species'
 
 /**
- * The creature shop (T-0031): the 41 items for sale, and what her `buy`,
+ * The creature shop (T-0031): the 40 items for sale, and what her `buy`,
  * `wear`, `place` and `habitat` choices (D-0034) add up to. Nothing here is
  * stored: owned items, outfits, the den and the cookies spent are worked out
  * from the log on every device, like everything else (D-0033 §1).
@@ -69,7 +69,7 @@ export const isCategory = (v: unknown): v is ShopCategory => CATEGORIES.some((c)
 
 const item = (id: string, name: string, category: ShopCategory, extra: Partial<ShopItem> = {}): ShopItem => ({ id, name, category, ...extra })
 
-/** The 41 items for sale, in shop order: by slot, then price (Design §2). Prices are in `SHOP`. */
+/** The 40 items for sale, in shop order: by slot, then price (Design §2). Prices are in `SHOP`. */
 export const SHOP_ITEMS: readonly ShopItem[] = [
   item('berry-snack', 'Berry snack', 'food'),
   item('honey-cake', 'Honey cake', 'food'),
@@ -112,7 +112,6 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   item('dragon-plush', 'Dragon plush', 'room'),
   item('pennant', 'Pennant flags', 'room'),
   item('egg-display', 'Egg display', 'room'),
-  item('snow-globe', 'Snow globe', 'room'),
 ]
 
 /**
@@ -136,6 +135,9 @@ export const shopItem = (id: string): ShopItem | undefined => (id === COSY.id ? 
 export const itemsIn = (c: ShopCategory): ShopItem[] => [...(c === 'habitats' ? [COSY] : []), ...SHOP_ITEMS.filter((i) => i.category === c)]
 
 /** The price in 🍪 today (a purchase keeps its own price). */
+/** Items taken out of the shop: an old purchase of one is ignored, so its cookies come back. */
+const RETIRED = new Set(['snow-globe'])
+
 export const priceOf = (id: string): number => SHOP[id] ?? 0
 
 /** Food and eggs can be bought again and again; everything else once. */
@@ -220,6 +222,8 @@ export function deriveShop(log: readonly ChoiceEvent[], gifts: Iterable<string> 
     if (!str(x.item) || typeof price !== 'number' || !Number.isFinite(price) || price < 0) continue
     // a gift is never bought: owned from door 24 alone
     if (isGift(x.item)) continue
+    // taken out of the shop (Hanna, 15 Dec 2026): it is no longer hers, and what she paid comes back
+    if (RETIRED.has(x.item)) continue
     const it = shopItem(x.item)
     // something bought once counts once, also when two devices both bought it
     if (!(it && repeatable(it))) {

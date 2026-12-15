@@ -43,7 +43,7 @@ describe("the shop's pictures (T-0031 Design §10)", () => {
     const pub = join(process.cwd(), 'public')
     const files = SHOP_ITEMS.map((i) => (i.category === 'eggs' ? eggStill(i.tier!) : shopStill(i.id)))
     files.push(shopStill('cosy'))
-    expect(files.length).toBe(42)
+    expect(files.length).toBe(41)
     const missing = files.filter((f) => !existsSync(join(pub, f)))
     expect(missing).toEqual([])
     for (const f of files) {

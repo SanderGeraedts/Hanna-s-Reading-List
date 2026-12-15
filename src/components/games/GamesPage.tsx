@@ -32,13 +32,21 @@ interface Props {
   onSetColour?: (id: string, color: string) => void
   /** her holiday (holiday mode): Packing's suitcase once it is over (T-0182) */
   holiday?: Holiday
+  /** the 🥕 Veg patch page and the 🪙 Bookshop, opened from their tiles here (Hanna, 15 Dec 2026) */
+  onOpenPage?: (page: 'veg' | 'bookshop') => void
 }
+
+/** The pages that live in the playroom as tiles of their own (Hanna, 15 Dec 2026). */
+const PAGE_TILES = [
+  { page: 'bookshop', icon: '🪙', name: 'Bookshop', blurb: 'Your shop, stocked by your reading.' },
+  { page: 'veg', icon: '🥕', name: 'Veg patch', blurb: 'Grow vegetables from pages read, and cook them.' },
+] as const
 
 /**
  * The 🎲 Games page (Hanna, 5 December 2026): the playroom with a card per game and a dot where
  * something waits, and the game she opened.
  */
-export function GamesPage({ books, days, games, caps, onGamesChange, today, game, onOpen, volume = 0, onShowBook, onSetColour, holiday }: Props) {
+export function GamesPage({ books, days, games, caps, onGamesChange, today, game, onOpen, volume = 0, onShowBook, onSetColour, holiday, onOpenPage }: Props) {
   const waiting = useMemo(() => gamesWaiting(books, days, games, today), [books, days, games, today])
   const info = GAMES.find((g) => g.id === game)
 
@@ -99,6 +107,20 @@ export function GamesPage({ books, days, games, caps, onGamesChange, today, game
               </li>
             )
           })}
+          {onOpenPage &&
+            PAGE_TILES.map((t) => (
+              <li key={t.page}>
+                <button type="button" className="games-card" onClick={() => onOpenPage(t.page)}>
+                  <span className="games-card-icon" aria-hidden>
+                    {t.icon}
+                  </span>
+                  <span className="games-card-text">
+                    <strong>{t.name}</strong>
+                    <span className="small-text muted">{t.blurb}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
         </ul>
       </div>
     </div>

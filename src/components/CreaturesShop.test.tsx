@@ -123,7 +123,7 @@ describe('the Den | Shop switch (Done when 5)', () => {
     expect(screen.queryByRole('tablist', { name: 'Shop' })).toBeNull()
   })
 
-  it('has seven category chips with the 41 items; arrows move and open, replacing the URL', () => {
+  it('has seven category chips with the 40 items; arrows move and open, replacing the URL', () => {
     seed()
     const onShop = vi.fn()
     render(<App shop="food" onShop={onShop} />)
@@ -141,8 +141,8 @@ describe('the Den | Shop switch (Done when 5)', () => {
       fireEvent.keyDown(document.activeElement && document.activeElement.getAttribute('role') === 'tab' ? document.activeElement : chips[0], { key: 'ArrowRight' })
     }
     expect(headings).toEqual(['Food', 'Outfits & accessories', 'Home', 'Eggs', 'Toys', 'Habitats', 'Reading room'])
-    // 41 for sale, and the free Cosy den among the habitats
-    expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(42)
+    // 40 for sale, and the free Cosy den among the habitats
+    expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(41)
     expect(onShop).toHaveBeenCalledWith('outfits', { replace: true })
     // focus stays on the chips
     expect(document.activeElement?.getAttribute('role')).toBe('tab')
@@ -386,32 +386,32 @@ describe('room decorations (Done when 9)', () => {
     seed()
     render(<App shop="room" panel />)
     const panel = () => screen.getByRole('dialog', { name: 'Make the room yours' })
-    expect(within(panel()).queryByText('Snow globe')).toBeNull()
-    const globe = () => card('Snow globe')
-    fireEvent.click(within(globe()).getByRole('button', { name: 'Buy the snow globe for 100 cookies' }))
+    expect(within(panel()).queryByText('Egg display')).toBeNull()
+    const globe = () => card('Egg display')
+    fireEvent.click(within(globe()).getByRole('button', { name: 'Buy the egg display for 80 cookies' }))
     fireEvent.click(within(globe()).getByRole('button', { name: 'Buy' }))
     expect(within(globe()).getByText('✓ In the room')).toBeTruthy()
-    expect(document.activeElement).toBe(within(globe()).getByRole('button', { name: 'Hide the snow globe in the room' }))
-    const row = () => within(panel()).getByText('Snow globe').closest('li')!
+    expect(document.activeElement).toBe(within(globe()).getByRole('button', { name: 'Hide the egg display in the room' }))
+    const row = () => within(panel()).getByText('Egg display').closest('li')!
     expect((within(row()).getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
     // at the top of the list (the highest shelf, so it always gets a shelf; review 2026-11-23)
     expect(within(panel()).getAllByRole('listitem').at(0)).toBe(row())
     // decorations not bought appear nowhere
     expect(within(panel()).queryByText('Pennant flags')).toBeNull()
-    fireEvent.click(within(globe()).getByRole('button', { name: 'Hide the snow globe in the room' }))
-    expect(status()).toBe('The snow globe is hidden in the room on this device.')
+    fireEvent.click(within(globe()).getByRole('button', { name: 'Hide the egg display in the room' }))
+    expect(status()).toBe('The egg display is hidden in the room on this device.')
     expect((within(row()).getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
     expect(within(globe()).getByText('✓ Owned')).toBeTruthy()
-    expect(JSON.parse(localStorage.getItem(ROOM_KEY)!).decor[0]).toEqual({ kind: 'snow-globe', on: false })
+    expect(JSON.parse(localStorage.getItem(ROOM_KEY)!).decor[0]).toEqual({ kind: 'egg-display', on: false })
 
     // a second device: the same purchases (synced), its own room: there, switched on
     cleanup()
     localStorage.removeItem(ROOM_KEY)
     render(<App shop="room" panel />)
-    expect((within(within(panel()).getByText('Snow globe').closest('li')!).getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
-    fireEvent.click(within(globe()).getByRole('button', { name: 'Hide the snow globe in the room' }))
-    fireEvent.click(within(globe()).getByRole('button', { name: 'Show the snow globe in the room' }))
-    expect(status()).toBe('The snow globe is in your reading room.')
+    expect((within(within(panel()).getByText('Egg display').closest('li')!).getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
+    fireEvent.click(within(globe()).getByRole('button', { name: 'Hide the egg display in the room' }))
+    fireEvent.click(within(globe()).getByRole('button', { name: 'Show the egg display in the room' }))
+    expect(status()).toBe('The egg display is in your reading room.')
   })
 })
 
