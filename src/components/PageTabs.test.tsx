@@ -19,7 +19,7 @@ afterEach(() => {
 const pages = () => within(screen.getByRole('navigation', { name: 'Pages' }))
 
 describe('her tabs on a computer (Hanna, 3 Dec 2026)', () => {
-  it('show the usual five and ⋯ More, which holds the rest, the Bookshop and then the Orchestra', () => {
+  it('show the usual five and ⋯ More, which holds the rest', () => {
     render(<PageTabs view="shelf" onView={() => {}} onBookshop={() => {}} />)
     const names = pages()
       .getAllByRole('button')
@@ -29,14 +29,12 @@ describe('her tabs on a computer (Hanna, 3 Dec 2026)', () => {
     const more = within(screen.getByRole('menu', { name: 'More pages' }))
       .getAllByRole('menuitem')
       .map((b) => b.textContent?.trim())
-    expect(more).toEqual(['🗂️ Series', '📈 Stats', '🐾 Creatures', '🌱 Garden', '🏡 Village', '🐠 Aquarium', '🥕 Veg patch', '🌳 Choice tree', '🌙 Night', '📚 Albums', '🎲 Games', '❄️ Snow globes', '🪙 Bookshop', '🎻 Orchestra', '✏️ Pick my tabs'])
+    expect(more).toEqual(['🗂️ Series', '📈 Stats', '🐾 Creatures', '🌱 Garden', '🏡 Village', '🐠 Aquarium', '🌳 Choice tree', '🌙 Night', '📚 Albums', '🎲 Games', '🎻 Orchestra', '✏️ Pick my tabs'])
   })
 
-  it('More › Bookshop asks for the shop and goes to the dashboard', () => {
+  it('opening the Bookshop (now from its Games tile) asks for the shop and goes to the dashboard', () => {
     const onView = vi.fn()
-    render(<PageTabs view="shelf" onView={onView} onBookshop={openBookshop(onView)} />)
-    fireEvent.click(screen.getByRole('button', { name: 'More pages' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: /Bookshop/ }))
+    openBookshop(onView)()
     expect(requestBookshop).toHaveBeenCalledTimes(1)
     expect(onView).toHaveBeenCalledWith('dashboard')
   })
@@ -83,15 +81,13 @@ describe('her tabs on a computer (Hanna, 3 Dec 2026)', () => {
     ).toEqual(['📚Shelf', '📊Dashboard', '🏆Challenges', '🌱Garden', '🎯Darts', '⋯More'])
   })
 
-  it('the Bookshop can be a tab: it opens the shop and is never the current page', () => {
+  it('a Bookshop or Veg patch tab pinned before they moved into Games is gone (15 Dec 2026)', () => {
     act(() => {
-      writeTabs(['dashboard', 'bookshop'])
+      writeTabs(['dashboard', 'bookshop', 'veg'])
     })
-    const onBookshop = vi.fn()
-    render(<PageTabs view="dashboard" onView={() => {}} onBookshop={onBookshop} />)
-    const shop = pages().getByRole('button', { name: 'Bookshop' })
-    expect(shop.getAttribute('aria-current')).toBeNull()
-    fireEvent.click(shop)
-    expect(onBookshop).toHaveBeenCalledTimes(1)
+    render(<PageTabs view="dashboard" onView={() => {}} onBookshop={() => {}} />)
+    expect(pages().queryByRole('button', { name: 'Bookshop' })).toBeNull()
+    expect(pages().queryByRole('button', { name: 'Veg patch' })).toBeNull()
+    expect(pages().getByRole('button', { name: 'Dashboard' })).toBeTruthy()
   })
 })

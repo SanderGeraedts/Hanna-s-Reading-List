@@ -224,7 +224,6 @@ export const SHOP: Record<string, number> = {
   'dragon-plush': 60,
   pennant: 70,
   'egg-display': 80,
-  'snow-globe': 100,
 }
 
 /** Growth a food gives the pet it is given to: more per cookie than Feed (5 🍪 = 5 growth). */

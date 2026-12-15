@@ -44,11 +44,11 @@ const buy = (item: string, price = SHOP[item], extra: Record<string, string> = {
 const derive = (log: ChoiceEvent[]) => deriveCreatures(BOOKS, log, NOW)
 
 describe('the shop list (Design §2)', () => {
-  it('sells 41 items in seven categories, each with a price in SHOP', () => {
-    expect(SHOP_ITEMS.length).toBe(41)
+  it('sells 40 items in seven categories, each with a price in SHOP', () => {
+    expect(SHOP_ITEMS.length).toBe(40)
     expect(CATEGORIES.map((c) => c.id)).toEqual(['food', 'outfits', 'home', 'eggs', 'toys', 'habitats', 'room'])
     const count = (c: string) => SHOP_ITEMS.filter((i) => i.category === c).length
-    expect([count('food'), count('outfits'), count('home'), count('eggs'), count('toys'), count('habitats'), count('room')]).toEqual([3, 12, 9, 6, 3, 4, 4])
+    expect([count('food'), count('outfits'), count('home'), count('eggs'), count('toys'), count('habitats'), count('room')]).toEqual([3, 12, 9, 6, 3, 4, 3])
     expect(Object.keys(SHOP).sort()).toEqual(SHOP_ITEMS.map((i) => i.id).sort())
     // the Cosy den comes first among the habitats, free and not for sale
     expect(itemsIn('habitats')[0].id).toBe('cosy')
@@ -67,7 +67,7 @@ describe('the shop list (Design §2)', () => {
     expect(eggItem('very rare')).toBe('egg-very-rare')
     // everything once ≈ half a year: 1,730 🍪 (Design §1)
     const once = SHOP_ITEMS.filter((i) => i.category !== 'food' && i.category !== 'eggs').reduce((s, i) => s + SHOP[i.id], 0)
-    expect(once).toBe(1730)
+    expect(once).toBe(1630)
   })
 
   it('gives more growth per cookie for the bigger food than Feed (5 🍪 = 5)', () => {
@@ -116,8 +116,8 @@ describe('buying', () => {
   })
 
   it('buys an outfit, home item, toy, habitat or decoration once; food and eggs again and again', () => {
-    const owned = deriveShop([buy('bobble-hat'), buy('forest'), buy('snow-globe'), buy('slide')])
-    for (const id of ['bobble-hat', 'forest', 'snow-globe', 'slide']) expect(buyEvent(owned, 999, id)).toEqual({ ok: false, why: 'owned' })
+    const owned = deriveShop([buy('bobble-hat'), buy('forest'), buy('egg-display'), buy('slide')])
+    for (const id of ['bobble-hat', 'forest', 'egg-display', 'slide']) expect(buyEvent(owned, 999, id)).toEqual({ ok: false, why: 'owned' })
     expect(buyEvent(owned, 999, 'egg-rare').ok).toBe(true)
     expect(buyEvent(owned, 999, 'berry-snack', { pet: 'welcome' }).ok).toBe(true)
     // two devices that both bought the hat (or two taps that got through): paid once
@@ -262,30 +262,30 @@ describe('bought eggs (Design §6, D-0033 §7)', () => {
 
 describe('room decorations (Design §11, review 2026-11-23: at the top)', () => {
   it('a bought decoration joins the room panel list at the TOP (so it gets a shelf), switched on; one not bought is nowhere', () => {
-    const owned = ownedDecor([buy('snow-globe')])
-    expect(owned).toEqual(['snow-globe'])
+    const owned = ownedDecor([buy('egg-display')])
+    expect(owned).toEqual(['egg-display'])
     const room = cleanRoom(null, owned)
-    expect(room.decor[0]).toEqual({ kind: 'snow-globe', on: true })
+    expect(room.decor[0]).toEqual({ kind: 'egg-display', on: true })
     expect(room.decor.map((d) => d.kind)).not.toContain('pennant')
-    expect(shownDecor(room)).toContain('snow-globe')
+    expect(shownDecor(room)).toContain('egg-display')
     // without the purchase (another account, or not synced yet): not in the list at all
-    expect(cleanRoom({ decor: [{ kind: 'snow-globe', on: true }] }).decor.map((d) => d.kind)).not.toContain('snow-globe')
+    expect(cleanRoom({ decor: [{ kind: 'egg-display', on: true }] }).decor.map((d) => d.kind)).not.toContain('egg-display')
   })
 
   it('keeps it hidden on this device once she hid it (where she put it stays), and an older saved room still loads', () => {
-    const owned = ownedDecor([buy('snow-globe'), buy('pennant')])
-    const saved = { wood: 'cherry', decor: [{ kind: 'snow-globe', on: false }, { kind: 'koala', on: true }] }
+    const owned = ownedDecor([buy('egg-display'), buy('pennant')])
+    const saved = { wood: 'cherry', decor: [{ kind: 'egg-display', on: false }, { kind: 'koala', on: true }] }
     const room = cleanRoom(saved, owned)
     expect(room.wood).toBe('cherry')
-    // the snow-globe stays where she left it (not moved to the top again); the pennant is new to
+    // the egg-display stays where she left it (not moved to the top again); the pennant is new to
     // the saved room, so it joins at the top
     expect(room.decor[0]).toEqual({ kind: 'pennant', on: true })
-    expect(room.decor[1]).toEqual({ kind: 'snow-globe', on: false })
+    expect(room.decor[1]).toEqual({ kind: 'egg-display', on: false })
     expect(room.decor.length).toBe(DEFAULT_ROOM.decor.length + 2)
     // Reset switches owned decorations on again and keeps them at the top
     expect(cleanRoom(DEFAULT_ROOM, owned).decor.slice(0, 2)).toEqual([
       { kind: 'pennant', on: true },
-      { kind: 'snow-globe', on: true },
+      { kind: 'egg-display', on: true },
     ])
   })
 })
@@ -308,4 +308,11 @@ describe('the window (Design §8)', () => {
 
 it('has four outfit slots, in the order of the strip', () => {
   expect(OUTFIT_SLOTS).toEqual(['head', 'face', 'neck', 'back'])
+})
+
+describe('the snow globe left the shop (Hanna, 15 Dec 2026)', () => {
+  it('is no longer for sale, and an old purchase of it is ignored, so its cookies come back', () => {
+    expect(SHOP_ITEMS.map((i) => i.id)).not.toContain('snow-globe')
+    expect(ownedDecor([buy('snow-globe', 100)])).toEqual([])
+  })
 })

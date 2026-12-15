@@ -25,7 +25,6 @@ export const TAB_IDS = [
   'darts',
   'albums',
   'games',
-  'globes',
   'bookshop',
   'orchestra',
 ] as const
@@ -39,20 +38,27 @@ export const DEFAULT_TABS: readonly TabId[] = ['shelf', 'dashboard', 'calendar',
 
 export const isTabId = (x: unknown): x is TabId => typeof x === 'string' && (TAB_IDS as readonly string[]).includes(x)
 
+/**
+ * Opened from a tile on the 🎲 Games page instead (Hanna, 15 Dec 2026): never a tab, never under
+ * More; a tab she had pinned for one of them is dropped.
+ */
+export const IN_GAMES: readonly TabId[] = ['veg', 'bookshop']
+const inMenus = (id: TabId) => !IN_GAMES.includes(id)
+
 /** A stored value made safe: unknown ids and repeats dropped, at most five; nothing left is the usual tabs. */
 export function cleanTabs(raw: unknown): TabId[] {
   if (!Array.isArray(raw)) return [...DEFAULT_TABS]
   // a pinned 🧹 Tidy up became 🎲 Games (5 Dec 2026); Tidy up itself was taken out later that day (T-0166)
-  const tabs = [...new Set(raw.map((t) => (t === 'tidy' ? 'games' : t)).filter(isTabId))].slice(0, MAX_TABS)
+  const tabs = [...new Set(raw.map((t) => (t === 'tidy' ? 'games' : t)).filter(isTabId).filter(inMenus))].slice(0, MAX_TABS)
   return tabs.length > 0 ? tabs : [...DEFAULT_TABS]
 }
 
 /** What goes under More: everything that isn't a tab, in the usual order. */
-export const underMore = (tabs: readonly TabId[]): TabId[] => TAB_IDS.filter((id) => !tabs.includes(id))
+export const underMore = (tabs: readonly TabId[]): TabId[] => TAB_IDS.filter((id) => inMenus(id) && !tabs.includes(id))
 
 /** Make it a tab, at the end (no change when five are already tabs). */
 export const addTab = (tabs: readonly TabId[], id: TabId): TabId[] =>
-  tabs.includes(id) || tabs.length >= MAX_TABS ? [...tabs] : [...tabs, id]
+  tabs.includes(id) || tabs.length >= MAX_TABS || !inMenus(id) ? [...tabs] : [...tabs, id]
 
 /** Put it back under More; the last tab stays, so there is always one. */
 export const removeTab = (tabs: readonly TabId[], id: TabId): TabId[] =>

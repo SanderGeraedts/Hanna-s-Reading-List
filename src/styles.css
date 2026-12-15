@@ -23487,3 +23487,8 @@ button.past-bracket-btn {
   bottom: calc(28px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
 }
+
+/* ← All games above the Veg patch, now opened from Games (Hanna, 15 Dec 2026) */
+.games-back {
+  margin: 0.5rem 0.75rem 0;
+}

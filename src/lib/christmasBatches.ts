@@ -85,7 +85,8 @@ export const BATCH_2026: ChristmasBatch = {
     d('gingerbread-man', '🍪', 'Gingerbread man', 'hang', 'gingerman', '#c98a5a'),
     d('mini-stocking', '🧦', 'Mini stocking', 'hang', 'stocking', PEACH),
     d('nutcracker', '💂', 'Nutcracker', 'stand', 'nutcracker', LILAC),
-    d('snow-globe', '🌨️', 'Snow globe', 'stand', 'globe', SKY),
+    // in the snow globe's place: Hanna doesn't like snow globes (15 Dec 2026)
+    d('butter-bauble', '💛', 'Butter bauble', 'hang', 'bauble', BUTTER),
     d('mint-bauble', '💚', 'Mint bauble', 'hang', 'bauble', MINT),
     d('reindeer', '🦌', 'Reindeer', 'stand', 'reindeer', '#b08866'),
     d('pinecone', '🌰', 'Pinecone', 'hang', 'pinecone', '#9a7052'),
