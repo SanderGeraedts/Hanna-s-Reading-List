@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Netlify's `[build] ignore` command (D-0078): exit 0 cancels the build, any other exit builds.
 // Runs after the clone and before `pnpm install`, so only Node's built-ins and git.
-// Skips only when every changed file is under docs/ or is a .md file at the repository root;
+// Skips only when every changed file is under docs/, is the task store .dex/tasks.jsonl, or is
+// a .md file at the repository root;
 // anything it can't tell for sure builds.
 import { execFileSync } from 'node:child_process'
 
@@ -25,7 +26,11 @@ function tryGit(...args) {
 }
 
 function isDocsOnlyPath(path) {
-  return path.startsWith('docs/') || (!path.includes('/') && path.endsWith('.md'))
+  return (
+    path.startsWith('docs/') ||
+    path === '.dex/tasks.jsonl' ||
+    (!path.includes('/') && path.endsWith('.md'))
+  )
 }
 
 function changedFiles(base, head) {
