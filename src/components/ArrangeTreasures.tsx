@@ -2,6 +2,22 @@ import { useEffect, useRef } from 'react'
 import type { ArrangedShelf } from '#/lib/shelfArrange'
 import type { Treasure } from '#/lib/shelfTreasures'
 import { SHELF_CONTROLS_ATTR } from '#/lib/shelfPan'
+import { SPOTS, SPOT_IDS, thingKey } from '#/lib/roomThings'
+import type { RoomSpot, ThingDef, ThingKind, ThingWhere } from '#/lib/roomThings'
+
+/**
+ * Her own things (T-0227 part 3) in the same tray: the ones she has, where each is, the ones still
+ * to unlock, and what to do with the one she picked up. Saved on this device only.
+ */
+export interface MyThings {
+  owned: readonly ThingDef[]
+  locked: readonly ThingDef[]
+  where: ReadonlyMap<ThingKind, ThingWhere>
+  /** put the picked thing on a room surface */
+  onSpot: (kind: ThingKind, spot: RoomSpot) => void
+  /** take it back into her collection */
+  onRemove: (kind: ThingKind) => void
+}
 
 /**
  * Arrange treasures (Hanna, 5 December 2026): a tray over the bottom of the shelf while she puts
@@ -19,7 +35,10 @@ export function ArrangeTreasures({
   onReset,
   canReset,
   onDone,
+  mine,
 }: {
+  /** her own things (T-0227); left out: only the treasures */
+  mine?: MyThings
   arranged: ArrangedShelf
   picked: string | null
   onPick: (key: string | null) => void
@@ -53,6 +72,36 @@ export function ArrangeTreasures({
   const all = [...arranged.shelf, ...arranged.collection]
   const holding = all.find((t) => t.key === picked) ?? null
   const onShelf = !!holding && arranged.shelf.some((t) => t.key === holding.key)
+  const thing = mine?.owned.find((t) => thingKey(t.kind) === picked) ?? null
+  const thingPlaced = !!thing && !!mine?.where.has(thing.kind)
+  const whereLabel = (w: ThingWhere | undefined) => (!w ? 'in your collection' : 'book' in w ? 'on the bookcase' : `on the ${SPOTS[w.spot].label.toLowerCase()}`)
+  const thingChip = (t: ThingDef) => {
+    const key = thingKey(t.kind)
+    return (
+      <li key={key}>
+        <button
+          type="button"
+          className={`arrange-chip${picked === key ? ' picked' : ''}`}
+          aria-pressed={picked === key}
+          title={`${t.name}, ${whereLabel(mine?.where.get(t.kind))}`}
+          onPointerDown={(e) => {
+            if (e.button === 0 && picked !== key) onPick(key)
+          }}
+          onClick={(e) => {
+            if (e.detail === 0) onPick(picked === key ? null : key)
+          }}
+        >
+          <span aria-hidden>{t.emoji}</span>
+          <span className="arrange-chip-name">{t.name}</span>
+          {mine?.where.has(t.kind) && (
+            <span className="arrange-chip-mine" aria-label={whereLabel(mine.where.get(t.kind))}>
+              ✓
+            </span>
+          )}
+        </button>
+      </li>
+    )
+  }
 
   const chip = (t: Treasure, where: 'shelf' | 'collection') => (
     <li key={t.key}>
@@ -92,7 +141,11 @@ export function ArrangeTreasures({
         </button>
       </div>
       <p className="small-text arrange-hint" aria-live="polite">
-        {holding ? (
+        {thing ? (
+          <>
+            <strong>{thing.emoji} {thing.name}</strong>: tap the book it should stand next to, or put it in the room.
+          </>
+        ) : holding ? (
           <>
             <strong>{holding.emoji} {holding.label}</strong>: now tap the book it should stand next to.
           </>
@@ -112,16 +165,41 @@ export function ArrangeTreasures({
           <ul className="arrange-chips">{arranged.collection.map((t) => chip(t, 'collection'))}</ul>
         </>
       )}
+      {thing && mine && (
+        <div className="arrange-spots" role="group" aria-label={`Put ${thing.name.toLowerCase()} in the room`}>
+          {SPOT_IDS.map((spot) => (
+            <button key={spot} type="button" className="btn small" onClick={() => mine.onSpot(thing.kind, spot)}>
+              <span aria-hidden>{SPOTS[spot].emoji}</span> {SPOTS[spot].label}
+            </button>
+          ))}
+        </div>
+      )}
+      {mine && (
+        <>
+          <h3 className="small-text arrange-sub">Your own things · on this device</h3>
+          <ul className="arrange-chips">{mine.owned.map(thingChip)}</ul>
+          {mine.locked.length > 0 && (
+            <p className="small-text muted arrange-locked">
+              Still to find: {mine.locked.map((t) => `${t.emoji} ${t.name.replace(/^An? /, '').toLowerCase()} (${t.how.toLowerCase()})`).join(' · ')}
+            </p>
+          )}
+        </>
+      )}
       {all.length === 0 && <p className="small-text muted">No treasures yet: give a book 5 stars, or read on a holiday to find its keepsake.</p>}
       <div className="arrange-actions">
         <button
           type="button"
           className="btn small"
-          disabled={!onShelf}
+          disabled={!onShelf && !thingPlaced}
           // let go over it while dragging a treasure from the shelf, or tap it with one picked up
-          onPointerUp={() => onShelf && holding && onToCollection(holding.key)}
+          onPointerUp={() => {
+            if (thingPlaced && thing) mine?.onRemove(thing.kind)
+            else if (onShelf && holding) onToCollection(holding.key)
+          }}
           onClick={(e) => {
-            if (e.detail === 0 && onShelf && holding) onToCollection(holding.key)
+            if (e.detail !== 0) return
+            if (thingPlaced && thing) mine?.onRemove(thing.kind)
+            else if (onShelf && holding) onToCollection(holding.key)
           }}
         >
           Back to the collection

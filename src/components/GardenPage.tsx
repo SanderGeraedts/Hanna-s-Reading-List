@@ -76,6 +76,8 @@ interface Props {
   hour?: number
   /** her town's sky when the room's weather window has fresh weather (D-0135); else the garden's own */
   townSky?: Sky | null
+  /** the valley's year switch (T-0231): the year the garden opens on, when she has one */
+  initialYear?: number | null
 }
 
 /** Dev only: the garden preview's `pet-…` parts put into today's visitors (`visitPreviewOf`). */
@@ -117,13 +119,13 @@ function useStageSize(ref: React.RefObject<HTMLDivElement | null>, aspect: numbe
   return { width: w, height: w / aspect }
 }
 
-export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky }: Props) {
+export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky, initialYear = null }: Props) {
   const phone = usePhone()
   const reduce = useReducedMotion()
   const [gl, setGl] = useState(false)
   useEffect(() => setGl(webglAvailable()), [])
   const [said, say] = useSay()
-  const [year, setYear] = useState<number | null>(null)
+  const [year, setYear] = useState<number | null>(initialYear)
   const [bed, setBed] = useState<number | null>(null)
   const [peekId, setPeek] = useState<string | null>(null)
   const [query, setQuery] = useState('')

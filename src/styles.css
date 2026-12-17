@@ -4218,24 +4218,46 @@ button.alphabet-letter:focus-visible {
   font-size: var(--fs-heading);
   line-height: 1;
 }
-/* earned: a 3 px rim in its tier's colour */
-.medal.earned {
-  background: var(--pastel-butter-soft);
-  border: 3px solid var(--medal-gold);
+/* embroidered patches (T-0230, Hanna 17 Dec 2026): a felt-and-twill face with fine fibres, a
+   satin-stitch border in its tier's thread (gold on gold badges) and a running stitch inside it */
+.medal {
+  position: relative;
+  --felt-fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.22 0 0 0 0 0.17 0 0 0 0 0.12 0 0 0 0.6 -0.2'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23f)'/%3E%3C/svg%3E");
 }
-/* each tier on its own soft pastel (D-0112); the rim keeps its metal */
+/* earned: the satin border in its tier's colour (the rim keeps its metal) */
+.medal.earned {
+  --satin: var(--medal-gold);
+  --fabric: #7d93ab;
+  border: 4px solid transparent;
+  background:
+    var(--felt-fibre) padding-box,
+    linear-gradient(var(--fabric), var(--fabric)) padding-box,
+    repeating-conic-gradient(var(--satin) 0deg 4deg, color-mix(in srgb, var(--satin) 72%, #3a2614) 4deg 6deg) border-box;
+  box-shadow:
+    0 2px 3px rgba(30, 18, 10, 0.45),
+    inset 0 0 3px rgba(30, 18, 10, 0.35);
+}
+.medal.earned::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px dashed rgba(246, 239, 225, 0.75);
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* each tier on its own muted felt (D-0112) */
 .medal.earned.silver {
-  background: var(--pastel-blue-soft);
-  border-color: var(--medal-silver);
+  --satin: var(--medal-silver);
+  --fabric: #87a07d;
 }
 .medal.earned.bronze {
-  background: var(--pastel-peach-soft);
-  border-color: var(--medal-bronze);
+  --satin: var(--medal-bronze);
+  --fabric: #b98f8a;
 }
-/* locked: plain grey, whatever rim it will get */
+/* locked: not embroidered yet, plain felt with the satin's place marked in a dashed thread */
 .medal.locked {
-  background: var(--surface-sunken);
-  border: 2px solid var(--border-strong);
+  background: var(--felt-fibre), var(--surface-sunken);
+  border: 2px dashed var(--border-strong);
 }
 .medal.locked .medal-icon,
 .medal-card-grey {
@@ -4254,9 +4276,12 @@ button.alphabet-letter:focus-visible {
   font-size: var(--fs-large);
   color: var(--muted);
 }
-.medal:hover,
-.medal.chosen {
+.medal:not(.earned):hover,
+.medal.chosen:not(.earned) {
   background: var(--surface-hover);
+}
+.medal.earned:hover {
+  filter: brightness(1.08);
 }
 /* chosen (T-0043 F11): a cream ring inside the rim, set off by a dark gap, so it reads as two
    separate rings on every rim and can't pass for a thicker silver (or gold) rim */
@@ -4418,9 +4443,9 @@ button.alphabet-letter:focus-visible {
     animation: none;
   }
 }
-/* her own challenge's badge (Hanna, 2 Dec 2026): filled with the colour she picked */
+/* her own challenge's badge (Hanna, 2 Dec 2026): its felt in the colour she picked */
 .medal.earned[data-own] {
-  background: var(--own-colour);
+  --fabric: var(--own-colour);
 }
 /* the badge party (Hanna, 2 Dec 2026): the medal flies in, waits, then settles towards Badges */
 .badge-party {
@@ -5793,34 +5818,43 @@ button.alphabet-letter:focus-visible {
   grid-template-columns: repeat(6, 1fr);
   gap: 0.4rem;
 }
+/* each month a felt patch (T-0230): sewn on once stamped, before that only where its stitches will go */
 .month-stamp {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0.3rem 0.1rem;
-  border: 2px dashed var(--line, rgba(127, 127, 127, 0.4));
-  border-radius: 10px;
-  opacity: 0.55;
-  filter: grayscale(0.8);
-}
-.month-stamp.current {
-  opacity: 0.85;
-  border-style: solid;
-}
-.month-stamp.stamped {
-  opacity: 1;
-  filter: none;
-  border-style: solid;
-  border-color: #e8a0b4;
-  background: rgba(232, 160, 180, 0.15);
-  transform: rotate(-4deg);
+  gap: 1px;
+  padding: 0.2rem 0.1rem;
 }
 .month-stamp-icon {
-  font-size: 1.3rem;
-  line-height: 1.2;
+  width: min(48px, 100%);
+  font-size: 1.25rem;
+}
+.month-stamp:not(.stamped) .felt-patch-pic {
+  opacity: 0.45;
+  filter: grayscale(0.8);
+}
+.month-stamp.current .felt-stitch {
+  stroke: var(--text);
+  opacity: 0.8;
+}
+.month-stamp.current:not(.stamped) .felt-patch-pic {
+  opacity: 0.85;
+}
+.month-stamp.stamped .month-stamp-icon {
+  transform: rotate(-6deg);
+}
+.month-stamp.stamped:nth-child(3n + 2) .month-stamp-icon {
+  transform: rotate(5deg);
+}
+.month-stamp.stamped:nth-child(3n) .month-stamp-icon {
+  transform: rotate(-2deg);
 }
 .month-stamp-name {
   font-size: 0.75rem;
+}
+.month-stamp:not(.stamped):not(.current) .month-stamp-name {
+  color: var(--muted);
 }
 /* the Someday book of the month (T-0198): this month's book and the year's twelve stars */
 .someday-month-now > div {
@@ -8694,37 +8728,49 @@ button.today-item:hover {
   height: var(--tap);
   display: block;
 }
+/* stitched yarn (T-0230, Hanna 17 Dec 2026): a thick oat yarn track, the filled part a muted yarn
+   with a dashed cream thread on top, a finished ring a sewn-on felt disc */
 .challenge-ring .ring-track,
 .challenge-ring .ring-fill {
   fill: none;
   stroke-width: 5;
 }
 .challenge-ring .ring-track {
-  stroke: rgba(255, 255, 255, 0.12);
+  stroke: #e2d5bd;
 }
 .challenge-ring {
-  --ring-colour: var(--pastel-lilac);
+  --ring-colour: #a493b8;
 }
-/* the rings side by side: lilac first, then the other pastels in turn (D-0112) */
-.challenge-ring:nth-child(6n + 2) {
-  --ring-colour: var(--pastel-pink);
+/* the rings side by side: muted lilac first, then the felt colours in turn (D-0112, T-0230) */
+.challenge-ring:nth-of-type(6n + 2) {
+  --ring-colour: #c98f8c;
 }
-.challenge-ring:nth-child(6n + 3) {
-  --ring-colour: var(--pastel-mint);
+.challenge-ring:nth-of-type(6n + 3) {
+  --ring-colour: #87a07d;
 }
-.challenge-ring:nth-child(6n + 4) {
-  --ring-colour: var(--pastel-blue);
+.challenge-ring:nth-of-type(6n + 4) {
+  --ring-colour: #7d93ab;
 }
-.challenge-ring:nth-child(6n + 5) {
-  --ring-colour: var(--pastel-peach);
+.challenge-ring:nth-of-type(6n + 5) {
+  --ring-colour: #c9a253;
 }
-.challenge-ring:nth-child(6n) {
-  --ring-colour: var(--pastel-butter);
+.challenge-ring:nth-of-type(6n) {
+  --ring-colour: #b88a7a;
 }
 .challenge-ring .ring-fill {
   stroke: var(--ring-colour);
   stroke-linecap: round;
   transition: stroke-dasharray 0.6s ease-out;
+}
+.challenge-ring .ring-thread,
+.challenge-ring .ring-stitch {
+  fill: none;
+  stroke: #f6efe1;
+  stroke-width: 0.8;
+  opacity: 0.9;
+}
+.challenge-ring .ring-stitch {
+  stroke-dasharray: 2 1.8;
 }
 .challenge-ring .ring-disc {
   fill: var(--ring-colour);
@@ -8758,6 +8804,82 @@ button.today-item:hover {
     width: 52px;
     height: 52px;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .challenge-ring .ring-fill {
+    transition: none;
+  }
+}
+
+/* sewn-on felt patches (T-0230): the albums' stickers and the month stamps. The felt itself is
+   the shared FeltDefs filter; the stitches are a dashed thread a little inside the edge. */
+.felt-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.felt-patch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  line-height: 1;
+}
+.felt-patch > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.felt-patch .felt-stitch {
+  fill: none;
+  stroke: #6e5a48;
+  stroke-width: 0.9;
+  stroke-dasharray: 2.2 1.8;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+.felt-patch.to-sew .felt-stitch {
+  stroke: var(--muted);
+  stroke-width: 1.1;
+  opacity: 0.55;
+}
+.felt-patch-pic {
+  position: relative;
+}
+
+/* a keepsake in the Celebrations album: a round felt patch sewn onto its tile (T-0230), all CSS
+   so an album with many keepsakes stays light */
+.album-inline .xmas-tile.found .xmas-tile-emoji {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  margin-inline: auto;
+  border-radius: 52% 48% 50% 47% / 48% 53% 47% 52%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.22 0 0 0 0 0.17 0 0 0 0 0.12 0 0 0 0.6 -0.2'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23f)'/%3E%3C/svg%3E"),
+    #d9aaa6;
+  outline: 1px dashed rgba(110, 90, 72, 0.7);
+  outline-offset: -4px;
+  box-shadow:
+    0 2px 3px rgba(60, 40, 25, 0.35),
+    inset 0 0 3px rgba(60, 40, 25, 0.25);
+  transform: rotate(-4deg);
+}
+.album-inline .xmas-tile.found:nth-child(4n + 2) .xmas-tile-emoji {
+  background-color: #a7bb9c;
+  transform: rotate(3deg);
+}
+.album-inline .xmas-tile.found:nth-child(4n + 3) .xmas-tile-emoji {
+  background-color: #9fb1c4;
+  transform: rotate(-2deg);
+}
+.album-inline .xmas-tile.found:nth-child(4n) .xmas-tile-emoji {
+  background-color: #d8b96a;
+  transform: rotate(5deg);
 }
 
 /* the confetti for a finished challenge (D-0064 §4) */
@@ -14199,6 +14321,12 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   vertical-align: middle;
   cursor: default;
 }
+.medal.own-badge-mini.earned {
+  border-width: 3px;
+}
+.medal.own-badge-mini.earned::after {
+  inset: 1px;
+}
 .medal.own-badge-mini .medal-icon {
   font-size: 1rem;
 }
@@ -16520,18 +16648,14 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   max-height: 100%;
   overflow: hidden;
 }
+/* the sticker: a little felt patch sewn on over the edge (T-0230) */
 .spine-sticker {
   position: absolute;
-  right: -6px;
-  top: 46%;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #fff;
+  right: -9px;
+  top: 45%;
+  width: 32px;
+  height: 32px;
   font-size: 0.8rem;
-  box-shadow: 0 1px 3px rgba(80, 50, 80, 0.3);
   transform: rotate(12deg);
 }
 /* how full it is: a little window filling from the bottom */
@@ -16760,10 +16884,10 @@ html[data-night='on'] .album-page {
     letter-spacing: 0;
   }
   .spine-sticker {
-    width: 20px;
-    height: 20px;
-    font-size: 0.68rem;
-    right: -5px;
+    width: 26px;
+    height: 26px;
+    font-size: 0.66rem;
+    right: -7px;
   }
   .spine-bow {
     width: 50px;
@@ -20929,7 +21053,7 @@ button.past-bracket-btn {
   border-radius: 18px;
   border: 4px solid #cfe7ee;
   background: linear-gradient(180deg, #d9f3f4 0%, #bfe8ec 45%, #a9dbe3 100%);
-  --aq-fish-w: 46px;
+  --aq-fish-w: 52px;
 }
 /* soft light rays from the surface (T-0185), slowly brightening and fading */
 .aq-ray {
@@ -21188,14 +21312,120 @@ button.past-bracket-btn {
 .aq-wiggle .aq-svg {
   animation: aq-wiggle 0.6s ease-in-out 2;
 }
-.aq-zz {
+/* the felt fish's thin felt fins wave (T-0224): the tail from its base, the others gently */
+.aq-fin {
+  transform-box: fill-box;
+  animation: aq-fin 1.6s ease-in-out var(--aq-delay, 0s) infinite alternate;
+}
+.aq-tail {
+  transform-origin: 100% 50%;
+  animation-name: aq-tail;
+}
+.aq-flow {
+  animation-duration: 2.4s;
+}
+.aq-dorsal {
+  transform-origin: 50% 100%;
+}
+.aq-anal,
+.aq-pec {
+  transform-origin: 0% 0%;
+}
+.aq-tentacles {
+  transform-origin: 50% 0%;
+  animation-name: aq-drift;
+  animation-duration: 3s;
+}
+.aq-wings {
+  transform-box: fill-box;
+  transform-origin: 30% 50%;
+  animation: aq-flap 3.2s ease-in-out var(--aq-delay, 0s) infinite alternate;
+}
+@keyframes aq-fin {
+  to {
+    transform: rotate(-7deg) scale(0.94);
+  }
+}
+@keyframes aq-tail {
+  to {
+    transform: scaleY(0.82) skewY(6deg);
+  }
+}
+@keyframes aq-drift {
+  to {
+    transform: skewX(8deg) scaleY(1.06);
+  }
+}
+@keyframes aq-flap {
+  to {
+    transform: scaleY(0.84);
+  }
+}
+/* night creatures (sleep reads) glow softly by day and brighter in the evening */
+.aq-fish.sleepy .aq-svg {
+  filter: drop-shadow(0 0 3px var(--aq-glow, #efe4ff));
+}
+.aq-lure-light,
+.aq-photo {
+  animation: aq-twinkle 2.6s ease-in-out var(--aq-delay, 0s) infinite alternate;
+}
+@keyframes aq-twinkle {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* the evening (T-0224): a dusk over the water; night creatures and glowing plants above it */
+.aq-dusk {
   position: absolute;
-  top: -0.6rem;
-  right: -0.3rem;
-  color: #4a3a55;
-  font: italic 700 0.75rem/1 var(--serif);
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(34, 40, 86, 0.5), rgba(22, 28, 60, 0.6));
+  opacity: 0;
   pointer-events: none;
-  animation: aq-zz 3s ease-in-out infinite;
+  transition: opacity 2s ease;
+}
+.aq-night .aq-dusk {
+  opacity: 1;
+}
+.aq-night .aq-ray {
+  display: none;
+}
+.aq-glow-plants {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.aq-nplant {
+  position: absolute;
+  bottom: 12px;
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+  opacity: 0.75;
+  animation: aq-sway 6s ease-in-out var(--aq-pd, 0s) infinite alternate;
+}
+.aq-nplant-svg {
+  display: block;
+  width: auto;
+  filter: drop-shadow(0 0 3px rgba(190, 240, 225, 0.8));
+}
+.aq-night .aq-nplant {
+  opacity: 1;
+}
+.aq-night .aq-nplant-svg {
+  filter: drop-shadow(0 0 6px rgba(190, 240, 225, 0.95));
+}
+.aq-night .aq-glow-spot {
+  z-index: 3;
+}
+.aq-night .aq-fish.sleepy .aq-svg {
+  filter: drop-shadow(0 0 7px var(--aq-glow, #efe4ff)) drop-shadow(0 0 2px var(--aq-glow, #efe4ff));
+}
+.aq-night .aq-fish-spot.active {
+  z-index: 4;
 }
 .aq-bubbles {
   position: absolute;
@@ -21376,21 +21606,10 @@ button.past-bracket-btn {
     transform: translateX(-50%) rotate(4deg);
   }
 }
-@keyframes aq-zz {
-  0%,
-  100% {
-    opacity: 0.4;
-    transform: translateY(0);
-  }
-  50% {
-    opacity: 1;
-    transform: translateY(-4px);
-  }
-}
 @media (min-width: 700px) {
   .aq-tank {
     height: var(--aq-h-wide, 280px);
-    --aq-fish-w: 56px;
+    --aq-fish-w: 62px;
   }
   .aq-card {
     padding: var(--space-3) var(--space-4, 1.25rem);
@@ -21408,11 +21627,18 @@ button.past-bracket-btn {
   .aq-fish.sleepy .aq-paddle,
   .aq-plant,
   .aq-wiggle .aq-svg,
-  .aq-zz,
   .aq-ray,
   .aq-diver,
-  .aq-glint {
+  .aq-glint,
+  .aq-fin,
+  .aq-wings,
+  .aq-nplant,
+  .aq-lure-light,
+  .aq-photo {
     animation: none;
+  }
+  .aq-dusk {
+    transition: none;
   }
   .aq-glint {
     opacity: 0.9;
@@ -22231,13 +22457,19 @@ button.past-bracket-btn {
   padding: 0.25rem;
   border: 2px solid transparent;
   border-radius: 14px;
-  background: #eaf6dc;
+  /* a square of oat felt with a stitched seam inside its edge (T-0223) */
+  background: #ece3cf;
+  box-shadow:
+    inset 0 -3px 6px rgba(120, 92, 62, 0.14),
+    0 2px 4px rgba(60, 40, 30, 0.18);
+  outline: 1.5px dashed rgba(138, 112, 88, 0.55);
+  outline-offset: -6px;
   cursor: default;
 }
 .veg-ripe .veg-bed-btn:not(:disabled) {
   cursor: pointer;
-  border-color: #f6d36b;
-  background: #fbf3d2;
+  border-color: #d9b45a;
+  background: #f4e6c3;
 }
 .veg-ripe .veg-bed-btn:not(:disabled):hover {
   transform: translateY(-1px);
@@ -22338,25 +22570,53 @@ button.past-bracket-btn {
   background: #fbf3d2;
   color: #3b2b45;
 }
-.veg-pantry {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+/* the pantry shelf (T-0223): crates and jars standing on felt planks against an oat felt back */
+.veg-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
+  row-gap: 0.7rem;
   margin: 0;
-  padding: 0;
+  padding: 0.7rem 0.6rem 0.6rem;
   list-style: none;
+  border-radius: 14px;
+  background: #e6dac2;
+  box-shadow: inset 0 2px 8px rgba(110, 82, 56, 0.22);
+  outline: 1.5px dashed rgba(138, 112, 88, 0.55);
+  outline-offset: -5px;
 }
 .veg-jar {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.15rem 0.6rem 0.15rem 0.25rem;
-  border-radius: 999px;
-  background: #f4f0e6;
+  display: grid;
+  justify-items: center;
+  min-width: 0;
   color: #3b2b45;
 }
-.veg-jar.rare {
-  background: #ece6fb;
+.veg-pantry-svg {
+  display: block;
+  width: 64px;
+  height: auto;
+  margin-bottom: -4px;
+}
+.veg-jar.rare .veg-pantry-svg {
+  filter: drop-shadow(0 0 5px rgba(255, 240, 190, 0.95));
+}
+/* one plank per spot, edge to edge, so the planks read as one long shelf */
+.veg-plank {
+  display: block;
+  justify-self: stretch;
+  height: 9px;
+  margin: 0 -1px;
+  border-radius: 0;
+  background: #a87d57;
+  box-shadow: 0 3px 4px rgba(70, 48, 32, 0.3);
+  outline: 1px dashed rgba(251, 245, 234, 0.6);
+  outline-offset: -3px;
+}
+.veg-jar-count {
+  margin-top: 0.3rem;
+  padding: 0 0.2rem;
+  text-align: center;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .veg-icon {
   display: block;
@@ -22393,33 +22653,60 @@ button.past-bracket-btn {
   display: grid;
   gap: 0.35rem;
   align-content: start;
-  padding: 0.7rem 0.8rem;
+  padding: 0.8rem 0.9rem;
   border-radius: 14px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-}
-/* a cooked recipe is a felt card: its own pastel, a stitched seam inside the edge, dark ink */
-.veg-recipe.cooked {
+  /* every recipe is a felt card with a stitched border (T-0223): oat until it is cooked */
   border: 2px solid rgba(74, 58, 85, 0.12);
-  background: var(--veg-card, #f4f0e6);
+  background: #f1ead9;
   color: #3b2b45;
-  box-shadow:
-    inset 0 0 0 4px var(--veg-card, #f4f0e6),
-    inset 0 0 0 5.5px rgba(255, 255, 255, 0.95);
-  outline: 1.5px dashed rgba(255, 255, 255, 0.95);
+  box-shadow: 0 2px 5px rgba(60, 40, 30, 0.18);
+  outline: 1.5px dashed rgba(138, 112, 88, 0.6);
   outline-offset: -7px;
+}
+/* a cooked recipe: its own pastel felt and a cream seam */
+.veg-recipe.cooked {
+  background: var(--veg-card, #f4f0e6);
+  outline-color: rgba(255, 255, 255, 0.95);
+}
+.veg-recipe .veg-unlocks {
+  color: #5d4b66;
 }
 .veg-recipe-head {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
 }
-.veg-recipe-emoji {
-  font-size: 1.3rem;
+.veg-dish {
+  flex: none;
+  width: 88px;
+}
+.veg-dish-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* a dish not cooked yet is only a faint promise */
+.veg-recipe:not(.cooked) .veg-dish {
+  opacity: 0.62;
+}
+/* the Cook button on felt: a cream felt patch with dark ink in every theme */
+.veg-recipe .veg-cook {
+  border: 1.5px solid #8a7058;
+  background: #fffaf0;
+  color: #3b2b45;
+}
+.veg-recipe .veg-cook:disabled {
+  border-style: dashed;
+  background: transparent;
+  opacity: 1;
+  color: #5d4b66;
+}
+.veg-recipe-title {
+  display: grid;
+  flex: 1;
+  min-width: 0;
 }
 .veg-recipe-name {
-  flex: 1;
   margin: 0;
   font-family: var(--serif);
   font-size: 1rem;
@@ -23491,4 +23778,1309 @@ button.past-bracket-btn {
 /* ← All games above the Veg patch, now opened from Games (Hanna, 15 Dec 2026) */
 .games-back {
   margin: 0.5rem 0.75rem 0;
+}
+
+/* the tabs at the top of My year, My books and Darts (Hanna, 15 Dec 2026): the add-a-book sheet's tabs, wrapping at 390 px */
+/* the hub tabs float just under the header, over the page (the pages are their own scroll layers);
+   the page under them starts lower so nothing hides behind the tabs (17 Dec 2026) */
+.hub-tabs {
+  position: absolute;
+  z-index: 1; /* under the header and its More menu (z 2), over the page */
+  top: calc(max(6.5rem, calc(var(--header-h, 0px) + var(--space-3))) - 0.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  justify-content: center;
+  margin: 0;
+  padding: 0.3rem;
+  border-radius: 999px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+}
+.hub-tabs ~ .dashboard {
+  z-index: 0;
+  padding-top: calc(max(6.5rem, calc(var(--header-h, 0px) + var(--space-3))) + 2.75rem);
+  scroll-padding-top: calc(max(6.5rem, calc(var(--header-h, 0px) + var(--space-3))) + 2.75rem);
+}
+
+/* ---- 🏞️ Valley (T-0231, 17 Dec 2026): one flat felt scene joining the village, pond, creatures, garden and tree ---- */
+.valley-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  margin: 0 0.5rem 0.5rem;
+  border-radius: 14px;
+  background: rgba(250, 245, 235, 0.9);
+  backdrop-filter: blur(6px);
+  color: #4b3f36;
+}
+.valley-head h1 {
+  margin: 0;
+  font-size: 1.35rem;
+  color: #4b3f36;
+}
+.valley-year {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.valley-year .btn {
+  min-width: 44px;
+  min-height: 44px;
+  background: #fffaf0;
+  color: #4b3f36;
+  border: 1.5px dashed rgba(138, 112, 88, 0.6);
+  font-size: 1.2rem;
+}
+.valley-year .btn:disabled {
+  opacity: 0.4;
+}
+.valley-year-now {
+  min-width: 3.5rem;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.valley-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: 18px;
+  margin: 0 0.5rem;
+  background: #ebe2cf;
+  box-shadow: 0 2px 10px rgba(60, 45, 30, 0.18);
+}
+.valley-scene {
+  display: block;
+  width: 100%;
+  min-width: 900px;
+  height: auto;
+  user-select: none;
+}
+.valley-hit {
+  cursor: pointer;
+  outline: none;
+}
+.valley-hit:focus-visible {
+  outline: 3px solid #3d2f52;
+  outline-offset: 3px;
+}
+/* the parts' names, on stitched felt tags */
+.valley-label,
+.valley-sign {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  fill: #4b3f36;
+  pointer-events: none;
+}
+.valley-tag {
+  pointer-events: none;
+}
+.valley-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0 1rem;
+}
+.valley-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(61, 47, 82, 0.25);
+}
+.valley-dot.on {
+  background: #3d2f52;
+}
+@media (min-width: 900px) {
+  .valley-dots {
+    display: none;
+  }
+}
+/* creatures: slow walks between three stops, pausing at each; still with reduced motion or a hidden tab */
+.valley-pet {
+  animation: valley-wander 50s ease-in-out infinite;
+}
+.valley-pet.still,
+.valley-fish.still {
+  animation: none;
+}
+@keyframes valley-wander {
+  0%,
+  9% {
+    transform: translate(0, 0);
+  }
+  33%,
+  42% {
+    transform: translate(var(--dx1), var(--dy1));
+  }
+  66%,
+  75% {
+    transform: translate(var(--dx2), var(--dy2));
+  }
+  99%,
+  100% {
+    transform: translate(0, 0);
+  }
+}
+.valley-fish {
+  animation: valley-drift 9s ease-in-out infinite alternate;
+}
+@keyframes valley-drift {
+  from {
+    transform: translate(-10px, 0);
+  }
+  to {
+    transform: translate(14px, 3px);
+  }
+}
+.valley-ripple {
+  animation: valley-ripple 4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes valley-ripple {
+  50% {
+    transform: scale(1.15);
+    opacity: 0.4;
+  }
+}
+/* felt smoke from a chimney: a slow sway (none with reduced motion) */
+.valley-smoke {
+  animation: valley-smoke 7s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: bottom left;
+}
+@keyframes valley-smoke {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(3px, -2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .valley-pet,
+  .valley-fish,
+  .valley-smoke,
+  .valley-ripple {
+    animation: none;
+  }
+}
+
+/* ---- 📖 Pop-up book (T-0237, 17 Dec 2026): a real pop-up book per season in My books ---- */
+.popup-page {
+  color: #4b3f36;
+}
+.popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+.popup-title {
+  text-align: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.popup-title h2 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.45rem;
+  color: #4b3f36;
+}
+.popup-line {
+  margin: 0.15rem 0 0;
+  font-size: 0.92rem;
+  color: #6f5f52;
+}
+.popup-sides {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: #a08e7c;
+}
+.popup-sides .is-on {
+  color: #4b3f36;
+  font-style: italic;
+}
+.popup-turn-btn {
+  min-width: 44px;
+  min-height: 44px;
+  background: #fffaf0;
+  color: #4b3f36;
+  border: 1.5px solid rgba(138, 112, 88, 0.45);
+  box-shadow: 0 2px 0 rgba(90, 70, 50, 0.18);
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+.popup-turn-btn:disabled {
+  opacity: 0.35;
+}
+/* the desk the book lies on; the book is tilted away, seen a little from above */
+.popup-stage {
+  --tilt: 62deg;
+  --stand: -80deg;
+  position: relative;
+  width: min(100%, calc((100vh - 200px) * 1.7));
+  margin: 0 auto;
+  padding: 0 1.5rem 3.2rem;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%, rgba(255, 250, 238, 0.55), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(120, 95, 70, 0.05) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(90deg, rgba(120, 95, 70, 0.05) 0 2px, transparent 2px 6px),
+    #e4d8c4;
+}
+.popup-stage.has-flap {
+  width: min(100%, calc((100vh - 200px) * 2.5));
+}
+.popup-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.popup-view {
+  perspective: 1150px;
+  perspective-origin: 50% 10%;
+  padding-top: 7%;
+}
+.popup-book {
+  position: relative;
+  width: calc(100% * var(--n) / var(--shown));
+  transform-style: preserve-3d;
+  transform-origin: 50% 100%;
+  transform: translateX(calc(-100% / var(--n) * var(--side))) rotateX(var(--tilt));
+  transition: transform 0.45s ease;
+  margin-top: -14%;
+}
+.popup-boards {
+  position: absolute;
+  inset: -1.6% -1.2% -2.4% -1.2%;
+  border-radius: 12px;
+  transform: translateZ(-3px);
+  box-shadow:
+    0 0 0 2px rgba(0, 0, 0, 0.08) inset,
+    0 40px 50px rgba(60, 44, 30, 0.35);
+}
+.popup-paper {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.popup-print {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.popup-grain {
+  mix-blend-mode: multiply;
+  opacity: 0.5;
+  pointer-events: none;
+}
+/* one standing paper layer: flat on the page, then folding up on its line */
+.popup-layer-wrap {
+  position: absolute;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.popup-layer {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+  transform: translateZ(1px) rotateX(var(--stand));
+  animation: popup-stand 0.9s cubic-bezier(0.25, 1.3, 0.5, 1) var(--d, 0ms) both;
+}
+.popup-layer-wrap.is-back .popup-layer {
+  transform: translateZ(1px) rotateX(calc(var(--stand) + 6deg));
+}
+.popup-layer svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+@keyframes popup-stand {
+  from {
+    transform: translateZ(1px) rotateX(0deg);
+  }
+}
+/* its shadow on the page behind it, and the glued tabs at its fold */
+.popup-cast {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  bottom: 0;
+  height: 42%;
+  transform-origin: 50% 100%;
+  transform: translateZ(0.5px) skewX(-16deg);
+  background: radial-gradient(ellipse 62% 100% at 50% 100%, rgba(52, 36, 22, 0.36), rgba(52, 36, 22, 0.12) 45%, rgba(52, 36, 22, 0) 75%);
+  animation: popup-cast 0.9s ease var(--d, 0ms) both;
+}
+.popup-layer-wrap.is-back .popup-cast {
+  height: 30%;
+}
+@keyframes popup-cast {
+  from {
+    opacity: 0;
+  }
+}
+.popup-glue {
+  position: absolute;
+  top: 100%;
+  width: 11%;
+  background: #eadfc9;
+  border-top: 1px solid rgba(75, 63, 54, 0.3);
+  clip-path: polygon(0 0, 100% 0, 86% 100%, 14% 100%);
+  transform: translateZ(0.6px);
+}
+.popup-piece {
+  cursor: pointer;
+  outline: none;
+  pointer-events: visiblePainted;
+  transition: transform 0.2s ease;
+}
+.popup-piece:focus-visible,
+.popup-piece.is-picked {
+  transform: translateY(-6px);
+}
+.popup-piece:focus-visible {
+  outline: 3px solid #b4623f;
+  outline-offset: 3px;
+}
+/* what the pull-tabs move */
+.popup-orb {
+  transition: transform 1.4s cubic-bezier(0.3, 0.9, 0.4, 1);
+}
+.popup-orb.is-risen {
+  transform: translateY(-104px);
+}
+.popup-door {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  transition: transform 0.6s ease;
+}
+.popup-door.is-open {
+  transform: scaleX(0.16) skewY(10deg);
+}
+.popup-fly {
+  transition: transform 1.8s cubic-bezier(0.45, 0, 0.3, 1);
+}
+.popup-fly.is-flying {
+  transform: translate(230px, -150px) rotate(32deg);
+}
+/* the sleep-read night pieces' soft glow (T-0226): breathing slowly, still with reduced motion */
+.popup-night-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: popup-night-glow 4.8s ease-in-out infinite alternate;
+}
+@keyframes popup-night-glow {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* Sleep on Stats (T-0226): a row of 12 moons, each filling with the month's nights read to sleep */
+.sleep-moons {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0.6rem 0.4rem 0.4rem;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.15rem;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #2f2a45, #403857);
+}
+.sleep-moons li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.sleep-moons svg {
+  width: 100%;
+  max-width: 34px;
+  aspect-ratio: 1;
+}
+.sleep-moon-dark {
+  fill: #4d4668;
+  stroke: #6c6390;
+  stroke-width: 1;
+}
+.sleep-moon-lit {
+  fill: #f6e3a4;
+}
+.sleep-moons li:not(.is-future):has(.sleep-moon-lit) svg {
+  filter: drop-shadow(0 0 3px rgba(255, 220, 140, 0.55));
+}
+.sleep-moons .is-future .sleep-moon-dark {
+  fill: none;
+  stroke-dasharray: 2 3;
+}
+.sleep-moon-month {
+  font-size: 0.72rem;
+  color: #d9d2ee;
+}
+.sleep-moon-n {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #f6e3a4;
+  min-height: 1em;
+}
+/* a paper pull-tab out of the page's bottom edge */
+.popup-pull {
+  position: absolute;
+  top: 98.4%;
+  width: 16%;
+  height: 10%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  transform: translateZ(1px);
+}
+.popup-pull-slot {
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  top: -3%;
+  height: 10%;
+  border-radius: 4px;
+  background: rgba(60, 44, 30, 0.5);
+}
+.popup-pull-tab {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.2em;
+  padding-bottom: 8%;
+  border-radius: 0 0 12px 12px;
+  background: linear-gradient(180deg, #b95e3d, #c9744f 30%, #c46b47);
+  color: #fff6e6;
+  font: italic 600 0.95rem Georgia, 'Times New Roman', serif;
+  box-shadow: 0 4px 5px rgba(60, 44, 30, 0.35);
+  transition: transform 0.5s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.popup-pull.is-pulled .popup-pull-tab {
+  transform: translateY(42%);
+}
+.popup-pull.is-pulled .popup-pull-arrow {
+  display: inline-block;
+  transform: rotate(180deg);
+}
+.popup-pull:focus-visible {
+  outline: 3px solid #4b3f36;
+  outline-offset: 2px;
+}
+/* the page turning over from the fold */
+.popup-leaf {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #e8dcc6, #f8f2e6 40%, #efe6d3);
+  box-shadow: 0 6px 18px rgba(60, 44, 30, 0.25);
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+.popup-leaf.is-next {
+  transform-origin: 0 50%;
+  animation: popup-turn-next 0.6s ease-in both;
+}
+.popup-leaf.is-prev {
+  transform-origin: 100% 50%;
+  animation: popup-turn-prev 0.6s ease-in both;
+}
+@keyframes popup-turn-next {
+  from {
+    transform: translateZ(4px) rotateY(0deg);
+  }
+  to {
+    transform: translateZ(4px) rotateY(-180deg);
+  }
+}
+@keyframes popup-turn-prev {
+  from {
+    transform: translateZ(4px) rotateY(0deg);
+  }
+  to {
+    transform: translateZ(4px) rotateY(180deg);
+  }
+}
+/* the flap folds out from under the right page */
+.popup-paper.is-flap {
+  transform-origin: 0 50%;
+  animation: popup-flap-out 0.8s cubic-bezier(0.3, 0.8, 0.3, 1) both;
+}
+@keyframes popup-flap-out {
+  from {
+    transform: translateZ(2px) rotateY(-178deg);
+  }
+}
+.popup-flap-more {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.popup-under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0.85rem 0 0;
+}
+.popup-flap-btn {
+  min-height: 44px;
+  background: #fffaf0;
+  color: #4b3f36;
+  border: 1.5px dashed rgba(138, 112, 88, 0.6);
+}
+.popup-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 34rem;
+  padding: 0.65rem 0.75rem 0.65rem 1rem;
+  border-radius: 6px;
+  background: #fbf6ea;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.8) inset,
+    0 4px 10px rgba(60, 44, 30, 0.2);
+  transform: rotate(-0.6deg);
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.popup-card p {
+  margin: 0;
+  flex: 1 1 auto;
+}
+.popup-card-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+}
+.popup-card-actions .btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+.popup-card-actions .btn:not(.primary) {
+  background: #fffaf0;
+  color: #4b3f36;
+  border: 1.5px solid rgba(138, 112, 88, 0.45);
+  font-size: 1.2rem;
+}
+.popup-hint {
+  margin: 0;
+  font-size: 0.9rem;
+}
+@media (max-width: 700px) {
+  .popup-turn-name {
+    display: none;
+  }
+  .popup-title h2 {
+    font-size: 1.2rem;
+  }
+  .popup-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+/* a phone: one page at a time, big, swiped */
+.popup-stage.is-phone {
+  width: 100%;
+  padding: 0 0 1rem;
+  overflow: hidden;
+}
+.popup-stage.is-phone .popup-view {
+  perspective: 900px;
+  perspective-origin: 50% 0%;
+  padding: 0 5% 16%;
+  touch-action: pan-y;
+}
+.popup-stage.is-phone .popup-book {
+  margin-top: -28%;
+  touch-action: pan-y;
+}
+.popup-stage.is-phone .popup-pull {
+  width: 26%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .popup-layer,
+  .popup-cast,
+  .popup-paper.is-flap,
+  .popup-night-glow {
+    animation: none;
+  }
+  .popup-leaf {
+    display: none;
+  }
+  .popup-book,
+  .popup-orb,
+  .popup-door,
+  .popup-fly,
+  .popup-pull-tab,
+  .popup-piece {
+    transition: none;
+  }
+}
+
+/* ---- 📔 Reading journal as a book (T-0238, 17 Dec 2026): a felt cover and spine around the drawn pages ---- */
+.journal-book-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(46, 36, 30, 0.9);
+  padding: 0.5rem;
+}
+.journal-book {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  max-height: 100%;
+  color: #f6efe1;
+}
+.journal-book-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+.journal-book-bar h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.15rem;
+  color: #f6efe1;
+}
+.journal-book-bar .btn,
+.journal-book-nav .btn {
+  min-height: 44px;
+  min-width: 44px;
+  background: #f6efe1;
+  color: #4b3f36;
+  border: 1.5px dashed #a8756f;
+}
+.journal-book-nav .btn:disabled {
+  opacity: 0.4;
+}
+.journal-book-note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #f3e3c3;
+}
+/* the felt binding round the open pages: the cover's own felt colour with a stitched edge; while the
+   journal is closed only the cover shows, and the binding fades in as it swings open */
+.journal-cover {
+  position: relative;
+  isolation: isolate;
+  padding: 14px;
+  touch-action: pan-y;
+  user-select: none;
+}
+.journal-cover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.08), transparent 60%),
+    var(--journal-felt, #a8756f);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 2px rgba(0, 0, 0, 0.08);
+  outline: 2px dashed rgba(246, 239, 225, 0.7);
+  outline-offset: -7px;
+  transition: opacity 0.5s ease 0.25s;
+}
+.journal-cover.closed::before {
+  opacity: 0;
+  transition-delay: 0s;
+}
+.journal-stage {
+  position: relative;
+  perspective: 2400px;
+  transition: transform 0.8s cubic-bezier(0.4, 0.1, 0.2, 1);
+}
+/* closed on a computer: the cover alone, in the middle (half a page to the left) */
+.journal-book.spread .journal-stage.closed {
+  transform: translateX(-25%);
+}
+/* the open cover's back is the endpaper on the left, so the leaf under it stays hidden */
+.journal-stage.lidded .journal-leaf.left,
+.journal-stage.closed .journal-spine {
+  visibility: hidden;
+}
+/* the cover: a felt picture with a spine on its left, page edges on its right; it swings open on its left edge */
+.journal-lid {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  aspect-ratio: 1240 / 1754;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition:
+    transform 0.8s cubic-bezier(0.4, 0.1, 0.2, 1),
+    opacity 0.3s ease 0.45s;
+  z-index: 2;
+}
+.journal-book.single .journal-lid {
+  right: auto;
+  left: 0;
+}
+.journal-lid-front,
+.journal-lid-back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.journal-lid-front {
+  border-radius: 4px 10px 10px 4px;
+  background: var(--journal-felt, #a8756f);
+  box-shadow:
+    inset 10px 0 12px -6px rgba(0, 0, 0, 0.35),
+    3px 0 0 #efe4cf,
+    5px 1px 0 #ddcfb5,
+    7px 2px 0 #efe4cf,
+    0 18px 40px rgba(0, 0, 0, 0.45);
+}
+.journal-lid-front img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.journal-lid-front .journal-leaf-wait {
+  color: #f6efe1;
+}
+.journal-lid-back {
+  transform: rotateY(180deg);
+  border-radius: 6px 0 0 6px;
+}
+.journal-lid:focus-visible {
+  outline: 3px solid #f3e3c3;
+  outline-offset: 4px;
+}
+/* open: on a computer it lies on the left as the endpaper; on a phone it swings away */
+.journal-lid.open {
+  transform: rotateY(-180deg);
+  cursor: default;
+  pointer-events: none;
+}
+.journal-book.single .journal-lid.open {
+  transform: rotateY(-110deg);
+  opacity: 0;
+}
+.journal-pages {
+  display: flex;
+  height: min(calc(100dvh - 170px), calc((100vw - 140px) * 0.707));
+  perspective: 1600px;
+}
+.journal-book.single .journal-pages {
+  height: min(calc(100dvh - 170px), calc((100vw - 56px) * 1.414));
+}
+.journal-leaf {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 1240 / 1754;
+  background: #fbf3e4;
+  overflow: hidden;
+}
+.journal-leaf.left {
+  border-radius: 6px 0 0 6px;
+  box-shadow: inset -18px 0 22px -14px rgba(60, 40, 30, 0.45);
+}
+.journal-leaf.right {
+  border-radius: 0 6px 6px 0;
+  box-shadow: inset 18px 0 22px -14px rgba(60, 40, 30, 0.45);
+}
+.journal-book.single .journal-leaf.right {
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(60, 40, 30, 0.3);
+}
+/* the felt endpaper (the cover's inside): a lighter tint of the cover felt with felt dots and a stitched edge */
+.journal-leaf.blank,
+.journal-lid-back {
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.5) 0 3px, transparent 3.5px) 0 0 / 30px 30px,
+    radial-gradient(circle, color-mix(in srgb, var(--journal-felt, #a8756f) 55%, transparent) 0 2.5px, transparent 3px) 15px 15px / 30px 30px,
+    color-mix(in srgb, var(--journal-felt, #a8756f) 38%, #fbf3e4);
+  box-shadow: inset -18px 0 22px -14px rgba(40, 25, 20, 0.4);
+  outline: 2px dashed rgba(255, 255, 255, 0.75);
+  outline-offset: -14px;
+}
+.journal-leaf img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.journal-leaf-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: #8a7058;
+  font-size: 0.9rem;
+}
+/* the spine: a stitched seam down the middle of an opening */
+.journal-spine {
+  width: 4px;
+  height: 100%;
+  background: repeating-linear-gradient(to bottom, #8a5c56 0 6px, #f6efe1 6px 10px);
+  opacity: 0.8;
+}
+/* page corners: a folded corner to tap, bottom right turns on, bottom left turns back */
+.journal-corner {
+  position: absolute;
+  bottom: 14px;
+  width: 64px;
+  height: 64px;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+}
+.journal-corner.next {
+  right: 14px;
+  background: linear-gradient(135deg, transparent 50%, #e6d7bd 50%, #d7c4a3 100%);
+  border-top-left-radius: 8px;
+  box-shadow: -2px -2px 4px rgba(60, 40, 30, 0.15);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+.journal-corner.prev {
+  left: 14px;
+  background: linear-gradient(225deg, transparent 50%, #e6d7bd 50%, #d7c4a3 100%);
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+.journal-corner:hover,
+.journal-corner:focus-visible {
+  filter: brightness(1.05);
+  width: 76px;
+  height: 76px;
+}
+.journal-corner:focus-visible {
+  outline: 3px solid #f3e3c3;
+}
+.journal-book-nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.journal-book-nav .btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.journal-book-at {
+  font-size: 0.9rem;
+  color: #f6efe1;
+  min-width: 11rem;
+  text-align: center;
+}
+/* a gentle page turn: the new opening swings in from the side it came from */
+.journal-pages.turn-next {
+  animation: journal-turn-next 0.45s ease-out;
+  transform-origin: left center;
+}
+.journal-pages.turn-prev {
+  animation: journal-turn-prev 0.45s ease-out;
+  transform-origin: right center;
+}
+@keyframes journal-turn-next {
+  from {
+    transform: rotateY(-14deg) translateX(18px);
+    opacity: 0.55;
+  }
+}
+@keyframes journal-turn-prev {
+  from {
+    transform: rotateY(14deg) translateX(-18px);
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .journal-pages.turn-next,
+  .journal-pages.turn-prev {
+    animation: none;
+  }
+  /* no swing: the cover is simply open or closed */
+  .journal-stage,
+  .journal-lid,
+  .journal-cover::before {
+    transition: none;
+  }
+}
+
+/* ⚔️ Bookish Battles (T-0228): a felt clearing, calm panels, big move buttons; nothing moves with reduced motion */
+.bb {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 52rem;
+}
+.bb-scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+}
+.bb-nudge {
+  animation: bb-nudge 320ms ease-out;
+}
+.bb-nudge.right {
+  animation-name: bb-nudge-right;
+}
+@keyframes bb-nudge {
+  40% {
+    transform: translateX(-6px);
+  }
+}
+@keyframes bb-nudge-right {
+  40% {
+    transform: translateX(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-nudge,
+  .bb-nudge.right {
+    animation: none;
+  }
+}
+.bb-panel {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.bb-panel h2,
+.bb-panel h3,
+.bb-panel p {
+  margin: 0;
+}
+.bb-panel h2 {
+  font-size: 1.15rem;
+}
+.bb-panel h3 {
+  font-size: 1rem;
+  margin-top: var(--space-2);
+}
+.bb-panel > .btn {
+  justify-self: start;
+}
+.bb-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+.bb-pick-label {
+  width: 4rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.bb-chip {
+  min-height: 2.5rem;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.bb-swatch {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.12);
+}
+.bb-chip[aria-pressed='true'],
+.bb-swatch[aria-pressed='true'] {
+  border-color: var(--pastel-lilac);
+  outline: 2px solid var(--pastel-lilac);
+  outline-offset: 2px;
+}
+.bb-bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.bb-bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 0.5rem;
+  align-items: center;
+  font-size: 0.9rem;
+}
+.bb-bar-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bb-bar-num {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.bb-bar-track {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 0.9rem;
+  border-radius: 999px;
+  background: #4a3d33;
+  overflow: hidden;
+}
+.bb-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: #8fa27c;
+  transition: width 400ms ease;
+}
+/* a running stitch along the felt ribbon */
+.bb-bar-fill::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 50%;
+  border-top: 1.5px dashed rgba(246, 239, 225, 0.75);
+}
+.bb-bar.foe .bb-bar-fill {
+  background: #c98d86;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-bar-fill {
+    transition: none;
+  }
+}
+.bb-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+.bb-log li:last-child {
+  font-weight: 600;
+}
+.bb-warn {
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  border: 1px dashed var(--accent-line);
+}
+.bb-moves {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: var(--space-2);
+}
+@media (max-width: 480px) {
+  .bb-moves,
+  .bb-bars {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.bb-move,
+.bb-outfit {
+  display: grid;
+  gap: 0.15rem;
+  min-height: 3.25rem;
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.bb-move span,
+.bb-outfit span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.bb-move:hover:not(:disabled),
+.bb-outfit:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--accent-line);
+}
+.bb-move:disabled,
+.bb-outfit:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.bb-outfit[aria-pressed='true'] {
+  opacity: 1;
+  border-color: var(--pastel-lilac);
+  background: rgba(200, 177, 238, 0.12);
+}
+.bb-points {
+  font-size: 1.05rem;
+}
+.bb-points strong {
+  font-size: 1.5rem;
+  color: var(--accent);
+}
+.bb-tree {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+}
+@media (max-width: 720px) {
+  .bb-tree {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.bb-branch {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+  padding: 0.7rem;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(246, 239, 225, 0.3);
+  background: rgba(143, 162, 124, 0.16);
+}
+.bb-branch.def {
+  background: rgba(125, 143, 166, 0.18);
+}
+.bb-branch.mag {
+  background: rgba(162, 139, 184, 0.18);
+}
+.bb-branch.heal {
+  background: rgba(201, 141, 134, 0.16);
+}
+.bb-branch .btn {
+  justify-self: start;
+  margin-top: 0.2rem;
+}
+.bb-pips {
+  display: flex;
+  gap: 0.3rem;
+}
+.bb-pips span {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  border: 1.5px dashed var(--muted);
+}
+.bb-pips span.on {
+  background: var(--accent);
+  border: 1.5px solid var(--accent);
+}
+.bb-outfits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--space-2);
+}
+.bb-reset {
+  margin-top: var(--space-2);
+}
+.bb-dev {
+  margin: 0;
+}
+.bb-panel,
+.bb-panel h2,
+.bb-panel h3 {
+  color: var(--text);
+}
+.bb-note {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* Look around the room (T-0227 part 2): the small turn button by the zoom buttons, and the bar
+   to turn on or go back while she faces another wall */
+.look-around-start {
+  position: absolute;
+  right: calc(var(--space-4) + var(--tap) + var(--space-2));
+  bottom: var(--space-4);
+  z-index: 1;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border-radius: 999px;
+  background: var(--pill-bg-soft);
+  color: var(--pill-ink);
+  border-color: var(--pill-border);
+  font-size: 1.2rem;
+}
+.look-around-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  white-space: nowrap;
+}
+.look-around-bar .btn:not(.primary) {
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border-radius: 999px;
+  background: var(--pill-bg-soft);
+  color: var(--pill-ink);
+  border-color: var(--pill-border);
+  font-size: 1.3rem;
+}
+@media (max-width: 720px) {
+  .look-around-start {
+    bottom: calc(var(--space-4) + var(--bottom-bar-h, 64px));
+  }
+  .look-around-bar {
+    bottom: calc(var(--space-4) + var(--bottom-bar-h, 64px));
+  }
+}
+/* her own things in Arrange treasures (T-0227 part 3): the room's surfaces for the picked thing */
+.arrange-spots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.arrange-locked {
+  margin-top: 0;
+}
+
+/* the evening concert at the end of the Night page (T-0234): in the night's own scroll, not a layer over it */
+.night-concert {
+  margin-top: var(--space-4);
 }

@@ -18,6 +18,7 @@ import { liftFor, supportByPose } from './dogGround'
 import type { Support } from './dogGround'
 import { useHoliday } from '../StreakContext'
 import { winsToCelebrate, wornKey } from '#/lib/dog/outfits'
+import { BedtimeCorner } from '../BedtimeCorner'
 
 const WINS_SEEN = 'hannas-reading-list:dog-darts-wins-seen'
 /** By the oche she faces the room, turned a little towards the board on her right. */
@@ -155,7 +156,10 @@ export function DogInRoom({
   onOpenBook,
   oche = null,
   shoe = null,
+  bedtime = null,
 }: {
+  /** bedtime (T-0226): she sleeps in her basket, a tray with tea (and a small lamp) and, after a sleep read, its book on a pillow */
+  bedtime?: { book: string | null; lamp: boolean } | null
   /** on 5 December, where the Sinterklaas shoe stands on the floor (x, y, z): she sits beside it */
   shoe?: readonly [number, number, number] | null
   /** where she sits by the oche on a darts day (x, z on the floor), when the darts corner shows */
@@ -514,7 +518,9 @@ export function DogInRoom({
     // resting, she breathes slowly (her middle swells and settles; slower asleep)
     const idle: DogFrame = atOche
       ? { pose: 'sit', lookYaw: -0.55, lookPitch: -0.2, earsUp: 0.5, wag: 0.35, breathe: 1, t, wagT: t }
-      : d.mood === 'longing'
+      : bedtime
+        ? { pose: 'sleep', eyesClosed: 1, wag: 0.05, breathe: 1, t, wagT: t }
+        : d.mood === 'longing'
         ? { pose: 'sit', lookYaw: -0.8, earsUp: 0.3, wag: 0.3, breathe: 1, t, wagT: t }
         : d.mood === 'happy' && !night
           ? { pose: 'lie', lookPitch: 0.8, wag: 0.25, breathe: 1, t, wagT: t }
@@ -698,6 +704,11 @@ export function DogInRoom({
       <primitive object={toys} position={[home.x + at.toys[0], 0, home.z + at.toys[1]]} onClick={onToy} />
       <primitive object={props.ball} position={[home.x + 0.2, 0.03, home.z + 0.2]} onClick={onToy} />
       <primitive object={props.brush} />
+      {bedtime && (
+        <group position={home}>
+          <BedtimeCorner book={bedtime.book} lamp={bedtime.lamp} portrait={portrait} />
+        </group>
+      )}
       <group ref={group} visible={false} onPointerDown={onDogDown} onClick={(e) => e.stopPropagation()}>
         <primitive object={rig.root} />
       </group>

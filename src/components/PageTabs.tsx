@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { requestBookshop } from './bookshop/BookshopCard'
-import { DEFAULT_TABS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subscribeTabs, underMore, writeTabs } from '#/lib/pageTabs'
+import { DEFAULT_TABS, HUBS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subscribeTabs, tabOf, underMore, writeTabs } from '#/lib/pageTabs'
 import type { TabId } from '#/lib/pageTabs'
 
-export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games' | 'bracket'
+export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'year' | 'books' | 'valley'
 
 export const VIEWS = [
   { view: 'shelf', icon: '📚', label: 'Bookshelf' },
@@ -16,6 +16,8 @@ export const VIEWS = [
   { view: 'calendar', icon: '📅', label: 'Calendar' },
   { view: 'creatures', icon: '🐾', label: 'Creatures' },
   { view: 'garden', icon: '🌱', label: 'Garden' },
+  // the valley: the village, pond, creatures, garden and Choice tree on one felt page (T-0231, 17 Dec 2026)
+  { view: 'valley', icon: '🏞️', label: 'Valley' },
   // her village of cottages, surprise buildings and treehouses on a drawn hillside (T-0173, 9 Dec 2026)
   { view: 'village', icon: '🏡', label: 'Village' },
   // a fish for every finished book, one tank per reading year (T-0177, 9 Dec 2026)
@@ -32,12 +34,7 @@ export const VIEWS = [
   { view: 'albums', icon: '📚', label: 'Albums' },
   // the playroom: the walled garden and Packing (Hanna, 5 Dec 2026): under More, unless she pins it
   { view: 'games', icon: '🎲', label: 'Games' },
-  // the bandstand and her musicians on a stage of their own (Hanna, 2 Dec 2026): after the Bookshop
-  { view: 'orchestra', icon: '🎻', label: 'Orchestra' },
 ] as const
-
-/** The pages after the 🪙 Bookshop button, at the very end of More (Hanna, 2 Dec 2026). */
-export const AFTER_BOOKSHOP: readonly View[] = ['orchestra']
 
 /**
  * Opening the Bookshop (D-0084, D-0109): it is no page of its own but opens over the dashboard,
@@ -51,6 +48,10 @@ export const openBookshop = (onView: (view: View) => void) => () => {
 /** A tab's icon and name: a page, or the 🪙 Bookshop (a button that opens the shop, never the current page). */
 export function tabInfo(id: TabId): { icon: string; label: string; short: string } {
   if (id === 'bookshop') return { icon: '🪙', label: 'Bookshop', short: 'Bookshop' }
+  // Calendar and Challenges as two tabs at the top (Hanna, 15 Dec 2026)
+  // Series, Stats and Albums as three tabs at the top (Hanna, 15 Dec 2026)
+  if (id === 'books') return { icon: '📖', label: 'My books', short: 'My books' }
+  if (id === 'year') return { icon: '📅', label: 'My year', short: 'My year' }
   const v = VIEWS.find((x) => x.view === id)!
   return { icon: v.icon, label: v.label, short: id === 'shelf' ? 'Shelf' : v.label }
 }
@@ -67,15 +68,46 @@ interface NavProps {
   view: View
   onView: (view: View) => void
   onBookshop: () => void
-  /**
-   * The 🔮 bracket tab (T-0170): shown after her tabs only while a prediction bracket's window is
-   * on; never one of her five, never in Pick my tabs.
-   */
-  bracket?: { label: string; due?: number } | null
+  /** A red dot on the Darts tab: a prediction bracket has something to fill in (Hanna, 6 and 15 Dec 2026). */
+  dartsDue?: number
 }
 
-/** The extra 🔮 tab's view. */
+/** The 🔮 bracket page, a tab at the top of Darts (T-0235). */
 export const BRACKET_VIEW = 'bracket' as const
+
+/** A tab's icon, with the small red dot when something waits. */
+function DotIcon({ icon, dot }: { icon: string; dot: boolean }) {
+  return (
+    <span aria-hidden className="bracket-tab-icon">
+      {icon}
+      {dot && <span className="bracket-due-dot" />}
+    </span>
+  )
+}
+
+/**
+ * The tabs at the top of a page that holds several (Hanna, 15 Dec 2026): My year, Darts and so
+ * on. Nothing for any other page. The same look as the tabs in the add-a-book sheet.
+ */
+export function HubTabs({ view, onView, dartsDue = 0 }: { view: string; onView: (view: View) => void; dartsDue?: number }) {
+  const hub = HUBS.find((h) => h.subs.some((x) => x.view === view))
+  if (!hub) return null
+  return (
+    <div className="tabs hub-tabs" role="tablist" aria-label={tabInfo(hub.id as TabId).label}>
+      {hub.subs.map((x) => (
+        <button key={x.view} type="button" role="tab" className={x.view === view ? 'tab active' : 'tab'} aria-selected={x.view === view} onClick={() => onView(x.view as View)}>
+          {x.view === BRACKET_VIEW && dartsDue > 0 ? (
+            <>
+              <DotIcon icon="🔮" dot /> Bracket<span className="visually-hidden">: something to fill in</span>
+            </>
+          ) : (
+            x.label
+          )}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 /** Close a little menu on Escape or a press anywhere outside it. */
 function useCloseOutside(open: boolean, close: () => void, inside: React.RefObject<HTMLElement | null>) {
@@ -105,7 +137,7 @@ function MoreMenu({ view, tabs, className, go, onBookshop, onPick }: { view: Vie
             key={id}
             type="button"
             role="menuitem"
-            aria-current={id === view ? 'page' : undefined}
+            aria-current={id === tabOf(view) ? 'page' : undefined}
             onClick={() => (id === 'bookshop' ? onBookshop() : go(id))}
           >
             <span aria-hidden>{t.icon}</span> {t.label}
@@ -144,7 +176,7 @@ function useMore(view: View, tabs: TabId[], onView: (view: View) => void, onBook
     />
   ) : null
   const sheet = picking ? <PickTabs onClose={() => setPicking(false)} /> : null
-  const inMore = view !== BRACKET_VIEW && !tabs.includes(view as TabId)
+  const inMore = !tabs.includes(tabOf(view) as TabId)
   return { open, setOpen, close, menu, sheet, inMore }
 }
 
@@ -152,7 +184,7 @@ function useMore(view: View, tabs: TabId[], onView: (view: View) => void, onBook
  * The pages at the top on a computer (hidden on a phone, where the page bar does this): her five
  * tabs, one click each, and ⋯ More for the rest (Hanna, 3 Dec 2026).
  */
-export function PageTabs({ view, onView, onBookshop, bracket = null }: NavProps) {
+export function PageTabs({ view, onView, onBookshop, dartsDue = 0 }: NavProps) {
   const [tabs] = useMyTabs()
   const wrap = useRef<HTMLDivElement>(null)
   const more = useMore(view, tabs, onView, onBookshop, 'page-more')
@@ -161,37 +193,23 @@ export function PageTabs({ view, onView, onBookshop, bracket = null }: NavProps)
     <nav className="page-tabs" aria-label="Pages">
       {tabs.map((id) => {
         const t = tabInfo(id)
-        const current = id === view
+        const current = id === tabOf(view)
+        const dot = id === 'darts' && dartsDue > 0
         return (
           <button
             key={id}
             type="button"
             className={current ? 'page-tab active' : 'page-tab'}
             aria-current={current ? 'page' : undefined}
-            aria-label={t.label}
+            aria-label={dot ? `${t.label}: something to fill in` : t.label}
             title={t.label}
             onClick={() => (id === 'bookshop' ? onBookshop() : onView(id))}
           >
-            <span aria-hidden>{t.icon}</span>
+            <DotIcon icon={t.icon} dot={dot} />
             <span className="page-tab-label">{t.label}</span>
           </button>
         )
       })}
-      {bracket && (
-        <button
-          type="button"
-          className={view === BRACKET_VIEW ? 'page-tab active' : 'page-tab'}
-          aria-current={view === BRACKET_VIEW ? 'page' : undefined}
-          aria-label={bracket.due ? `${bracket.label}: something to fill in` : bracket.label}
-          title={bracket.label}
-          onClick={() => onView(BRACKET_VIEW)}
-        >
-          <span aria-hidden className="bracket-tab-icon">
-            🔮{!!bracket.due && <span className="bracket-due-dot" />}
-          </span>
-          <span className="page-tab-label">{bracket.label}</span>
-        </button>
-      )}
       <div className="page-more-wrap" ref={wrap}>
         <button
           type="button"
@@ -216,7 +234,7 @@ export function PageTabs({ view, onView, onBookshop, bracket = null }: NavProps)
  * The phone's page bar (T-0121): her five tabs in reach of her thumb, and More for the rest. On a
  * computer the tabs at the top do this; this bar is only shown on a phone.
  */
-export function BottomBar({ view, onView, onBookshop, bracket = null }: NavProps) {
+export function BottomBar({ view, onView, onBookshop, dartsDue = 0 }: NavProps) {
   const [tabs] = useMyTabs()
   const more = useMore(view, tabs, onView, onBookshop, 'bottom-more')
   return (
@@ -226,40 +244,26 @@ export function BottomBar({ view, onView, onBookshop, bracket = null }: NavProps
         {more.menu}
         {tabs.map((id) => {
           const t = tabInfo(id)
+          const current = id === tabOf(view)
+          const dot = id === 'darts' && dartsDue > 0
           return (
             <button
               key={id}
               type="button"
-              className={id === view ? 'bottom-tab active' : 'bottom-tab'}
-              aria-current={id === view ? 'page' : undefined}
+              className={current ? 'bottom-tab active' : 'bottom-tab'}
+              aria-current={current ? 'page' : undefined}
+              aria-label={dot ? `${t.short}: something to fill in` : undefined}
               onClick={() => {
                 more.close()
                 if (id === 'bookshop') onBookshop()
                 else onView(id)
               }}
             >
-              <span aria-hidden>{t.icon}</span>
+              <DotIcon icon={t.icon} dot={dot} />
               <span className="bottom-tab-label">{t.short}</span>
             </button>
           )
         })}
-        {bracket && (
-          <button
-            type="button"
-            className={view === BRACKET_VIEW ? 'bottom-tab active' : 'bottom-tab'}
-            aria-current={view === BRACKET_VIEW ? 'page' : undefined}
-            aria-label={bracket.due ? `${bracket.label}: something to fill in` : bracket.label}
-            onClick={() => {
-              more.close()
-              onView(BRACKET_VIEW)
-            }}
-          >
-            <span aria-hidden className="bracket-tab-icon">
-              🔮{!!bracket.due && <span className="bracket-due-dot" />}
-            </span>
-            <span className="bottom-tab-label">Bracket</span>
-          </button>
-        )}
         <button
           type="button"
           className={more.inMore || more.open ? 'bottom-tab active' : 'bottom-tab'}

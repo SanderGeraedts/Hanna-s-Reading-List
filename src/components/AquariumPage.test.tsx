@@ -1,7 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '#/lib/library'
+import { FISH_NAMES, fishLook } from '#/lib/aquarium'
 import { AquariumPage } from './AquariumPage'
+
+/** the kind a book's fish is (T-0224: random but fixed per book) */
+const kindOf = (id: string, night = false) => FISH_NAMES[fishLook(id, night).kind]
 
 const book = (id: string, extra: Partial<Book> = {}): Book => ({
   id,
@@ -32,13 +36,23 @@ describe('the 🐠 Aquarium page (T-0177)', () => {
     expect(years()).toEqual(['2026', '2025'])
     const tank2026 = document.querySelector<HTMLElement>('.aq-tank[data-year="2026"]')!
     expect(within(tank2026).getAllByRole('button')).toHaveLength(2)
-    expect(within(tank2026).getByRole('button', { name: 'Book b, a seahorse' })).toBeTruthy()
+    expect(within(tank2026).getByRole('button', { name: `Book b, a ${kindOf('b')}` })).toBeTruthy()
     expect(screen.getByText('3 fish in 2 tanks, one for every book you finished, newest year on top. Tap a fish to say hello, tap the water to feed them.')).toBeTruthy()
+  })
+
+  it('opened from the valley it shows only the chosen year (T-0231)', () => {
+    const books = [read('a', '2025-03-01'), read('b', '2026-02-01'), read('c', '2026-04-01')]
+    const { unmount } = render(<AquariumPage books={books} goals={{}} year={2025} />)
+    expect(years()).toEqual(['2025'])
+    unmount()
+    render(<AquariumPage books={books} goals={{}} year={2024} />)
+    expect(years()).toEqual(['2024'])
+    expect(screen.getByText('Nothing yet in 2024')).toBeTruthy()
   })
 
   it('a tap makes the fish wiggle and blow bubbles, and shows its title on a small label', () => {
     render(<AquariumPage books={[read('a', '2026-03-01', { title: 'The Night Circus' })]} goals={{}} />)
-    const fish = screen.getByRole('button', { name: 'The Night Circus, a minnow' })
+    const fish = screen.getByRole('button', { name: `The Night Circus, a ${kindOf('a')}` })
     expect(screen.queryByRole('status')).toBeNull()
     fireEvent.click(fish)
     expect(fish.getAttribute('aria-pressed')).toBe('true')
@@ -52,14 +66,14 @@ describe('the 🐠 Aquarium page (T-0177)', () => {
 
   it('works from the keyboard: a fish is a button, so Enter taps it', () => {
     render(<AquariumPage books={[read('a', '2026-03-01')]} goals={{}} />)
-    const fish = screen.getByRole('button', { name: 'Book a, a minnow' })
+    const fish = screen.getByRole('button', { name: `Book a, a ${kindOf('a')}` })
     expect(fish.tagName).toBe('BUTTON')
     expect(fish.getAttribute('type')).toBe('button')
   })
 
-  it('draws a sleep read as a sleepy fish', () => {
+  it('draws a sleep read as a glowing night creature (T-0224)', () => {
     render(<AquariumPage books={[read('s', '2026-03-01', { sleepRead: true })]} goals={{}} />)
-    const fish = screen.getByRole('button', { name: 'Book s, a sleepy minnow' })
+    const fish = screen.getByRole('button', { name: `Book s, a glowing ${kindOf('s', true)}` })
     expect(fish.classList.contains('sleepy')).toBe(true)
   })
 
@@ -100,18 +114,18 @@ describe('the 🐠 Aquarium, round 2 (T-0185)', () => {
 
   it('a tap on a fish is not food', () => {
     render(<AquariumPage books={[read('a', '2026-03-01')]} goals={{}} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Book a, a minnow' }))
+    fireEvent.click(screen.getByRole('button', { name: `Book a, a ${kindOf('a')}` }))
     expect(document.querySelectorAll('.aq-flake')).toHaveLength(0)
   })
 
   it('the first tap says hello, the second tap on the same fish opens its book', () => {
     const shown: string[] = []
     render(<AquariumPage books={[read('a', '2026-03-01', { title: 'Piranesi' }), read('b', '2026-03-02')]} goals={{}} onShowBook={(id) => shown.push(id)} />)
-    const fish = screen.getByRole('button', { name: 'Piranesi, a minnow' })
+    const fish = screen.getByRole('button', { name: `Piranesi, a ${kindOf('a')}` })
     fireEvent.click(fish)
     expect(shown).toEqual([])
     expect(screen.getByRole('status').textContent).toBe('Piranesitap again to open')
-    expect(fish.getAttribute('aria-label')).toBe('Piranesi, a minnow, tap again to open the book')
+    expect(fish.getAttribute('aria-label')).toBe(`Piranesi, a ${kindOf('a')}, tap again to open the book`)
     fireEvent.click(fish)
     expect(shown).toEqual(['a'])
   })
@@ -119,15 +133,15 @@ describe('the 🐠 Aquarium, round 2 (T-0185)', () => {
   it('a tap on another fish first says hello to that one, without opening a book', () => {
     const shown: string[] = []
     render(<AquariumPage books={[read('a', '2026-03-01'), read('b', '2026-03-02')]} goals={{}} onShowBook={(id) => shown.push(id)} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Book a, a minnow' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Book b, a minnow' }))
+    fireEvent.click(screen.getByRole('button', { name: `Book a, a ${kindOf('a')}` }))
+    fireEvent.click(screen.getByRole('button', { name: `Book b, a ${kindOf('b')}` }))
     expect(shown).toEqual([])
     expect(screen.getByRole('status').textContent).toContain('Book b')
   })
 
   it('draws a 5-star book as a golden fish that glints', () => {
     render(<AquariumPage books={[read('g', '2026-03-01', { rating: 5 })]} goals={{}} />)
-    const fish = screen.getByRole('button', { name: 'Book g, a golden minnow' })
+    const fish = screen.getByRole('button', { name: `Book g, a golden ${kindOf('g')}` })
     expect(fish.classList.contains('golden')).toBe(true)
     expect(fish.querySelectorAll('.aq-glint').length).toBeGreaterThan(0)
   })
@@ -139,6 +153,44 @@ describe('the 🐠 Aquarium, round 2 (T-0185)', () => {
     for (const fish of document.querySelectorAll('.aq-fish')) {
       expect(fish.querySelector('g[filter]')?.getAttribute('filter')).toBe(`url(#${filters[0].id})`)
       expect(fish.querySelector('[stroke-dasharray]')).not.toBeNull()
+    }
+  })
+
+  it('draws detailed felt fish (T-0224): fins of their own, bead eyes, a series as a school, glowing plants for sleep-read months', () => {
+    const books = [
+      read('m1', '2026-01-04', { series: 'Moonlight', seriesIndex: 1 }),
+      read('m2', '2026-03-04', { series: 'Moonlight', seriesIndex: 2 }),
+      read('s', '2026-03-20', { sleepRead: true, readingLog: { '2026-02-10': 0.2 } }),
+    ]
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 17, 10, 0))
+    render(<AquariumPage books={books} goals={{}} />)
+    vi.useRealTimers()
+    for (const fish of document.querySelectorAll('.aq-fish')) {
+      expect(fish.querySelector('.aq-fin')).not.toBeNull()
+      expect(fish.querySelector('.aq-bead')).not.toBeNull()
+    }
+    const schools = [...document.querySelectorAll<HTMLElement>('.aq-fish-spot[data-school]')].map((s) => s.dataset.school)
+    expect(schools).toHaveLength(2)
+    expect(schools[0]).toBe(schools[1])
+    expect([...document.querySelectorAll<HTMLElement>('.aq-nplant')].map((p) => p.dataset.nightMonth)).toEqual(['2', '3'])
+    // daytime in the test: no dusk, the fish's eyes open
+    expect(document.querySelector('.aq-night')).toBeNull()
+  })
+
+  it('dims the tank in the evening, the fish close their eyes and the night creatures stay bright', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 17, 20, 0))
+    try {
+      render(<AquariumPage books={[read('a', '2026-03-01'), read('s', '2026-03-02', { sleepRead: true })]} goals={{}} />)
+      expect(document.querySelector('.aq-tank.aq-night')).not.toBeNull()
+      const day = screen.getByRole('button', { name: `Book a, a ${kindOf('a')}` })
+      expect(day.querySelector('.aq-bead')).toBeNull()
+      const night = screen.getByRole('button', { name: `Book s, a glowing ${kindOf('s', true)}` })
+      expect(night.querySelector('.aq-bead')).not.toBeNull()
+      expect(night.closest('.aq-glow-spot')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
     }
   })
 

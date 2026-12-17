@@ -9,6 +9,24 @@ import { monthStamp, stampsDone, yearOfMonths } from '#/lib/monthThemes'
 import type { MonthStamp } from '#/lib/monthThemes'
 import { Ring } from './MoreGoals'
 import { monthName } from './common'
+import { FeltPatch } from './FeltPatch'
+import type { FeltColour, PatchShape } from '#/lib/feltPatch'
+
+/** Each month's stamp as a sewn-on felt patch (T-0230): January to December, a shape and a felt. */
+const STAMP_FELT: readonly [PatchShape, FeltColour][] = [
+  ['star', 'slate'],
+  ['heart', 'rose'],
+  ['scallop', 'sage'],
+  ['circle', 'slate'],
+  ['scallop', 'rose'],
+  ['star', 'mustard'],
+  ['circle', 'sage'],
+  ['square', 'mustard'],
+  ['heart', 'oat'],
+  ['scallop', 'mustard'],
+  ['square', 'rose'],
+  ['star', 'sage'],
+]
 
 /**
  * The month's theme and the year of months (Hanna, 29 November 2026; see monthThemes.ts): a
@@ -70,6 +88,7 @@ export function YearOfMonthsCard({ books, own, year }: { books: Book[]; own: rea
       <ul className="month-stamps" aria-label={`Month stamps ${year}`}>
         {months.map((m) => {
           const name = monthName(Number(m.month.slice(5, 7)))
+          const [shape, felt] = STAMP_FELT[(Number(m.month.slice(5, 7)) + 11) % 12]
           const state = m.stamped ? 'stamped' : m.future ? 'still to come' : m.current ? `${m.done} of ${m.target}` : 'no stamp'
           const label = `${name}: ${m.theme.name}, ${state}`
           return (
@@ -79,9 +98,9 @@ export function YearOfMonthsCard({ books, own, year }: { books: Book[]; own: rea
               aria-label={label}
               title={`${label} (${m.theme.what})`}
             >
-              <span className="month-stamp-icon" aria-hidden>
+              <FeltPatch className="month-stamp-icon" shape={shape} colour={felt} sewn={m.stamped}>
                 {m.theme.icon}
-              </span>
+              </FeltPatch>
               <span className="month-stamp-name" aria-hidden>
                 {name.slice(0, 3)}
               </span>

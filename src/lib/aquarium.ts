@@ -1,11 +1,11 @@
 import type { Book } from './library'
 import { timesRead } from './library'
 import { readingDays } from './keptDays'
-import { pastel } from './paperBoats'
 import { seriesGroups } from './series'
 import { allSeries, splitCompleted } from './seriesPage'
 import { sleepReadIds } from './sleepSeries'
 import { goalBooks } from './stats'
+import { EVENING_HOUR } from './dayPart'
 
 /**
  * The 🐠 Aquarium page (Hanna, 9 December 2026, T-0177): a fish for every book she finished, one
@@ -16,40 +16,109 @@ import { goalBooks } from './stats'
  * already keeps): nothing new is saved.
  */
 
-export type FishKind = 'seahorse' | 'angelfish' | 'pufferfish' | 'clownfish' | 'goldfish' | 'jellyfish' | 'turtle' | 'minnow'
+/**
+ * Real kinds of fish, drawn as detailed felt fish (Hanna, 14 December 2026, T-0224): random but
+ * fixed per book (from its id, the same on every device), each in one of its kind's pretty felt
+ * colourings, no longer from the cover or the genre.
+ */
+export const DAY_KINDS = ['clownfish', 'angelfish', 'pufferfish', 'betta', 'goldfish', 'tang', 'lionfish', 'butterflyfish'] as const
+/** A sleep read is a night creature that glows softly and wakes up in the evening (T-0224). */
+export const NIGHT_KINDS = ['jellyfish', 'seahorse', 'lanternfish', 'ray'] as const
+
+export type DayKind = (typeof DAY_KINDS)[number]
+export type NightKind = (typeof NIGHT_KINDS)[number]
+export type FishKind = DayKind | NightKind
 
 /** What each kind is called, for the label and for a screen reader. */
 export const FISH_NAMES: Record<FishKind, string> = {
-  seahorse: 'seahorse',
+  clownfish: 'clownfish',
   angelfish: 'angelfish',
   pufferfish: 'pufferfish',
-  clownfish: 'clownfish',
+  betta: 'betta',
   goldfish: 'goldfish',
+  tang: 'tang',
+  lionfish: 'lionfish',
+  butterflyfish: 'butterflyfish',
   jellyfish: 'jellyfish',
-  turtle: 'sea turtle',
-  minnow: 'minnow',
+  seahorse: 'seahorse',
+  lanternfish: 'lanternfish',
+  ray: 'moon ray',
 }
 
-/** A genre (as written on her shelf, any case) → the kind of fish; checked in this order. */
-const KIND_RULES: Array<[FishKind, RegExp]> = [
-  // cosy mysteries first, so "Cozy mystery" is a clownfish and not a thriller's pufferfish
-  ['clownfish', /\bco[sz]y|myster|whodunit/],
-  ['seahorse', /fantas|myth|fairy/],
-  ['angelfish', /romanc|love/],
-  ['pufferfish', /thrill|crime|suspense|horror/],
-  ['goldfish', /classic|literary|poetry|historical/],
-  ['jellyfish', /science fiction|sci-?fi|dystop/],
-  ['turtle', /non-?fiction|biograph|memoir|self-help|history/],
-]
+/** A felt colouring: the body, the fins and the markings (stripes, spots, bands). For a night creature `accent` is its glow. */
+export interface FishColours {
+  body: string
+  fin: string
+  accent: string
+}
 
-/** The kind of fish for a book: its first genre that has one; no known genre is a minnow. */
-export function fishKind(genres: readonly string[] | undefined): FishKind {
-  for (const g of genres ?? []) {
-    const text = g.toLowerCase()
-    const hit = KIND_RULES.find(([, re]) => re.test(text))
-    if (hit) return hit[0]
-  }
-  return 'minnow'
+/** Each kind's felt colourings: muted and cosy, true to the real fish. */
+export const FISH_PALETTES: Record<FishKind, readonly FishColours[]> = {
+  clownfish: [
+    { body: '#e48a52', fin: '#d9763f', accent: '#fbf4e6' },
+    { body: '#b9575a', fin: '#a64a4f', accent: '#f8efe2' },
+    { body: '#eab35c', fin: '#dd9c45', accent: '#fbf4e6' },
+  ],
+  angelfish: [
+    { body: '#dfe2e6', fin: '#c5ccd6', accent: '#56606f' },
+    { body: '#efcf86', fin: '#e2b866', accent: '#b8874a' },
+    { body: '#e8c8cf', fin: '#d9aeb9', accent: '#8f6577' },
+  ],
+  pufferfish: [
+    { body: '#e6d6a4', fin: '#d4bb7a', accent: '#8a7850' },
+    { body: '#bcd2c3', fin: '#9fbcaa', accent: '#5a7768' },
+    { body: '#d9c6e4', fin: '#c3abd3', accent: '#7a6390' },
+  ],
+  betta: [
+    { body: '#6f7fc4', fin: '#9a7cc4', accent: '#d0b8ec' },
+    { body: '#c45d6e', fin: '#df8ea0', accent: '#f4c8d2' },
+    { body: '#5ea6a2', fin: '#86c4bc', accent: '#cdeae4' },
+  ],
+  goldfish: [
+    { body: '#f0a05c', fin: '#f5c290', accent: '#fbe3c6' },
+    { body: '#f2e6cf', fin: '#efb27c', accent: '#e9884e' },
+    { body: '#df6f52', fin: '#ef9b7d', accent: '#f6c6b2' },
+  ],
+  tang: [
+    { body: '#4f7cc0', fin: '#3d6199', accent: '#f0cd63' },
+    { body: '#efd06a', fin: '#e2bb4c', accent: '#fbf4e6' },
+    { body: '#8fa6d4', fin: '#6f88bd', accent: '#f4d98a' },
+  ],
+  lionfish: [
+    { body: '#ebbca4', fin: '#f4dccd', accent: '#b05a4c' },
+    { body: '#efe3d0', fin: '#f6ece0', accent: '#7c4d5f' },
+  ],
+  butterflyfish: [
+    { body: '#f5e6b6', fin: '#ecc458', accent: '#3f3c48' },
+    { body: '#f4efe4', fin: '#e8a85a', accent: '#5b4b5e' },
+  ],
+  jellyfish: [
+    { body: '#d9cdf4', fin: '#c4b3ec', accent: '#efe4ff' },
+    { body: '#bfe0f2', fin: '#a3cfe8', accent: '#e4f5ff' },
+    { body: '#f2c9dd', fin: '#e8afca', accent: '#ffe6f2' },
+  ],
+  seahorse: [
+    { body: '#bde0d3', fin: '#9ccdbd', accent: '#e2fff4' },
+    { body: '#f1d9a8', fin: '#e6c385', accent: '#fff3d4' },
+    { body: '#cfc0ef', fin: '#b7a3e4', accent: '#eee6ff' },
+  ],
+  lanternfish: [
+    { body: '#4c5784', fin: '#6a76a6', accent: '#f6e08a' },
+    { body: '#3f6170', fin: '#5d8494', accent: '#b9f0e2' },
+  ],
+  ray: [
+    { body: '#cfd4ec', fin: '#b8bfe0', accent: '#f1f3ff' },
+    { body: '#d8cfe6', fin: '#c2b6d8', accent: '#f6f0ff' },
+  ],
+}
+
+/** A fish's kind and colours, from its book's id: a day kind for a book, a night creature for a sleep read. */
+export function fishLook(bookId: string, night: boolean): { kind: FishKind; colours: FishColours } {
+  const seed = seedOf(`look:${bookId}`)
+  const kinds: readonly FishKind[] = night ? NIGHT_KINDS : DAY_KINDS
+  const kind = kinds[seed % kinds.length]
+  const palettes = FISH_PALETTES[kind]
+  return { kind, colours: palettes[Math.floor(seed / kinds.length) % palettes.length] }
 }
 
 /** How big a fish is drawn: 1 for about 300 pages, from 0.7 (short) to 1.4 (a doorstopper). */
@@ -59,13 +128,8 @@ export function fishSize(pages: number | undefined): number {
   return Math.round(Math.min(1.4, Math.max(0.7, s)) * 100) / 100
 }
 
-/** A sleep read is a little sleepy fish: this much of its usual size. */
-export const SLEEPY_SIZE = 0.75
-
-/** The fish's two colours: its body from the cover, its fins from the cover's second colour (or a deeper body). */
-export function fishColours(book: Pick<Book, 'color' | 'accent'>): { body: string; fin: string } {
-  return { body: pastel(book.color, 0.5), fin: book.accent ? pastel(book.accent, 0.4) : pastel(book.color, 0.2) }
-}
+/** A sleep read's night creature: this much of a fish's usual size. */
+export const SLEEPY_SIZE = 0.95
 
 /** A small, steady number from text (the same book always swims in the same place). */
 export function seedOf(text: string): number {
@@ -85,10 +149,14 @@ export interface Fish {
   kind: FishKind
   body: string
   fin: string
+  /** its markings (stripes, spots, bands); a night creature's glow */
+  accent: string
   /** how big it is drawn, 1 = usual */
   size: number
-  /** a sleep read: dozes near the bottom */
+  /** a sleep read: a night creature that floats near the bottom by day and wakes in the evening (T-0224) */
   sleepy: boolean
+  /** the series it swims with as a little school (T-0224), when two or more of its fish are in the tank */
+  school?: string
   /** where it swims in the tank, in percent of its width and height (the fish's centre) */
   x: number
   y: number
@@ -121,6 +189,8 @@ export interface Tank {
   starfish?: string[]
   /** she read 14+ days in a row that year: a little diver (T-0185) */
   diver?: boolean
+  /** the months she read a sleep read in that year: a glowing sea plant each (T-0224) */
+  nightMonths?: number[]
 }
 
 /** Books by one author in a year for a shell, and days in a row for the diver (Hanna, 10 December 2026). */
@@ -128,7 +198,7 @@ export const SHELL_BOOKS = 3
 export const DIVER_DAYS = 14
 
 /** The golden fish's colours: the same kind, in pastel gold. */
-export const GOLDEN = { body: '#f6d77a', fin: '#e9b949' }
+export const GOLDEN: FishColours = { body: '#f6d77a', fin: '#e9b949', accent: '#fff3c4' }
 
 interface Placed {
   book: Book
@@ -180,16 +250,18 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n
 export function fishOf(book: Book, sleepy: boolean, day?: string): Fish {
   const seed = seedOf(book.id)
   const r = (shift: number, mod: number) => ((seed >>> shift) % mod) / mod
-  const golden = (book.rating ?? 0) >= 5
-  const { body, fin } = golden ? GOLDEN : fishColours(book)
-  const kind = fishKind(book.genres)
+  // a 5-star book stays the golden fish (a sleep read stays a night creature)
+  const golden = !sleepy && (book.rating ?? 0) >= 5
+  const look = fishLook(book.id, sleepy)
+  const { body, fin, accent } = golden ? GOLDEN : look.colours
   return {
     key: book.id,
     bookId: book.id,
     title: book.title,
-    kind,
+    kind: look.kind,
     body,
     fin,
+    accent,
     size: Math.round(fishSize(book.pages) * (sleepy ? SLEEPY_SIZE : 1) * 100) / 100,
     sleepy,
     x: Math.round(8 + r(0, 997) * 84),
@@ -254,6 +326,20 @@ export function completedSeriesByYear(books: readonly Book[]): Map<number, strin
   return out
 }
 
+/** The months of a year she read a sleep read in (a night logged, or one finished): a glowing sea plant each. */
+export function sleepMonths(books: readonly Book[], sleep: ReadonlySet<string>, year: number): number[] {
+  const months = new Set<number>()
+  const add = (day: string) => {
+    if (/^\d{4}-\d{2}/.test(day) && Number(day.slice(0, 4)) === year) months.add(Number(day.slice(5, 7)))
+  }
+  for (const b of books) {
+    if (!sleep.has(b.id) || b.wish) continue
+    for (const [day, amount] of Object.entries(b.readingLog ?? {})) if (amount > 0) add(day)
+    for (const day of b.finished ?? []) add(day)
+  }
+  return [...months].filter((m) => m >= 1 && m <= 12).sort((a, b) => a - b)
+}
+
 /**
  * Her tanks, one per reading year, newest first, each with its fish and its earned decorations.
  * `goals` is year → books (the goal she set on the Challenges page); `goalDone` how far she got,
@@ -284,9 +370,21 @@ export function aquariumTanks(
       const shells = shellAuthors(sorted)
       const starfish = completed.get(year) ?? []
       const diver = (runs.get(year) ?? 0) >= DIVER_DAYS
+      const fish = sorted.map((p) => fishOf(p.book, sleep.has(p.book.id), p.day))
+      // fish of one series swim together as a little school, when two or more are in the tank
+      const inSeries = new Map<string, number>()
+      for (const f of fish) {
+        const key = groups.get(f.bookId)?.key
+        if (key && !f.sleepy) inSeries.set(key, (inSeries.get(key) ?? 0) + 1)
+      }
+      for (const f of fish) {
+        const key = groups.get(f.bookId)?.key
+        if (key && !f.sleepy && (inSeries.get(key) ?? 0) >= 2) f.school = key
+      }
+      const nightMonths = sleepMonths(all, sleep, year)
       return {
         year,
-        fish: sorted.map((p) => fishOf(p.book, sleep.has(p.book.id), p.day)),
+        fish,
         months: [...months].filter((m) => m >= 1 && m <= 12).sort((a, b) => a - b),
         chest: !!goal && goal > 0 && goalDone(year) >= goal,
         ...(castle && { castle }),
@@ -294,6 +392,7 @@ export function aquariumTanks(
         ...(shells.length > 0 && { shells }),
         ...(starfish.length > 0 && { starfish }),
         ...(diver && { diver }),
+        ...(nightMonths.length > 0 && { nightMonths }),
       }
     })
 }
@@ -312,6 +411,8 @@ export function tankLine(t: Tank): string {
   const stars = t.starfish?.length ?? 0
   if (stars > 0) parts.push(`${stars} starfish`)
   if (t.diver) parts.push('diver')
+  const glow = t.fish.filter((f) => f.sleepy).length
+  if (glow > 0) parts.push(`${glow} night ${glow === 1 ? 'creature' : 'creatures'}`)
   return parts.join(' · ')
 }
 
@@ -320,4 +421,18 @@ export function tankHeight(fish: number, wide: boolean): number {
   const base = wide ? 260 : 220
   const per = wide ? 6 : 10
   return Math.round(clamp(base + fish * per, base, wide ? 520 : 640))
+}
+
+/**
+ * Whether the tank is in its evening (T-0224): the light dims, the fish rest by the plants and the
+ * night creatures wake. The app's evening (`EVENING_HOUR`, 17:00, as on the dashboard) until a new
+ * day starts. On the dev server `?tank=evening` or `?tank=day` previews either.
+ */
+export function tankEvening(now: Date, search = '', preview = false): boolean {
+  if (preview) {
+    const asked = new URLSearchParams(search).get('tank')
+    if (asked === 'evening') return true
+    if (asked === 'day') return false
+  }
+  return now.getHours() >= EVENING_HOUR
 }

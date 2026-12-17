@@ -62,3 +62,54 @@ export function playChime(volume: number) {
     /* no sound */
   }
 }
+
+/** A puff of soft noise through a band-pass sweeping from f0 to f1: the sound of paper. */
+function paper(c: AudioContext, at: number, dur: number, level: number, f0: number, f1: number) {
+  const n = Math.max(1, Math.floor(c.sampleRate * dur))
+  const buf = c.createBuffer(1, n, c.sampleRate)
+  const data = buf.getChannelData(0)
+  for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (0.6 + 0.4 * Math.random())
+  const src = c.createBufferSource()
+  src.buffer = buf
+  const band = c.createBiquadFilter()
+  band.type = 'bandpass'
+  band.Q.value = 0.9
+  band.frequency.setValueAtTime(f0, at)
+  band.frequency.exponentialRampToValueAtTime(f1, at + dur)
+  const gain = c.createGain()
+  gain.gain.setValueAtTime(0, at)
+  gain.gain.linearRampToValueAtTime(level, at + dur * 0.3)
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+  src.connect(band).connect(gain).connect(c.destination)
+  src.start(at)
+  src.stop(at + dur + 0.02)
+}
+
+/**
+ * The Pop-up book's page turn (17 Dec 2026): a soft paper swish, then a few small flaps as the
+ * pieces fold up, back ones first.
+ */
+export function playPageTurn(volume: number, flaps = 3) {
+  if (!(volume > 0)) return
+  const c = audio()
+  if (!c) return
+  try {
+    const t = c.currentTime
+    paper(c, t, 0.42, 0.22 * volume, 1400, 4200)
+    for (let i = 0; i < Math.min(5, flaps); i++) paper(c, t + 0.6 + i * 0.14, 0.08, 0.12 * volume, 900, 600)
+  } catch {
+    /* no sound */
+  }
+}
+
+/** A pull-tab sliding in its paper slot. */
+export function playPaperSlide(volume: number) {
+  if (!(volume > 0)) return
+  const c = audio()
+  if (!c) return
+  try {
+    paper(c, c.currentTime, 0.22, 0.12 * volume, 2400, 1200)
+  } catch {
+    /* no sound */
+  }
+}

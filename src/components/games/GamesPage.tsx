@@ -11,6 +11,7 @@ import { PackingGame } from './PackingGame'
 import { BookbindingGame } from './BookbindingGame'
 import { BookPostGame } from './BookPostGame'
 import { CoverJigsawGame } from './CoverJigsawGame'
+import { BattlesGame } from './BattlesGame'
 
 interface Props {
   books: readonly Book[]
@@ -34,6 +35,8 @@ interface Props {
   holiday?: Holiday
   /** the 🥕 Veg patch page and the 🪙 Bookshop, opened from their tiles here (Hanna, 15 Dec 2026) */
   onOpenPage?: (page: 'veg' | 'bookshop') => void
+  /** her account, for Bookish Battles' save (T-0228); null signed out */
+  accountId?: string | null
 }
 
 /** The pages that live in the playroom as tiles of their own (Hanna, 15 Dec 2026). */
@@ -46,7 +49,7 @@ const PAGE_TILES = [
  * The 🎲 Games page (Hanna, 5 December 2026): the playroom with a card per game and a dot where
  * something waits, and the game she opened.
  */
-export function GamesPage({ books, days, games, caps, onGamesChange, today, game, onOpen, volume = 0, onShowBook, onSetColour, holiday, onOpenPage }: Props) {
+export function GamesPage({ books, days, games, caps, onGamesChange, today, game, onOpen, volume = 0, onShowBook, onSetColour, holiday, onOpenPage, accountId = null }: Props) {
   const waiting = useMemo(() => gamesWaiting(books, days, games, today), [books, days, games, today])
   const info = GAMES.find((g) => g.id === game)
 
@@ -69,6 +72,7 @@ export function GamesPage({ books, days, games, caps, onGamesChange, today, game
           {game === 'boats' && <PaperBoatsGame books={books} />}
           {game === 'jigsaw' && <CoverJigsawGame books={books} today={today} volume={volume} onShowBook={onShowBook} />}
           {game === 'sort' && <SpineSortGame books={books} />}
+          {game === 'battles' && <BattlesGame books={books} days={days} today={today} accountId={accountId} />}
           {game === 'post' && <BookPostGame books={books} post={games.post} today={today} onChange={(f) => onGamesChange((now) => withKey(now, 'post', f(now.post)))} volume={volume} onShowBook={onShowBook} max={caps?.post} />}
         </div>
       </div>

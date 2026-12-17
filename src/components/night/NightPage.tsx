@@ -1,5 +1,6 @@
 import { AlbumLink } from '../albums/openAlbum'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { addDays } from '#/lib/creatures/days'
@@ -74,6 +75,8 @@ interface Props {
   onShowBook?: (id: string) => void
   /** "🌙 Sleep bookcase ›": the shelf, on the Sleep bookcase */
   onOpenSleepCase?: () => void
+  /** what follows on the page: the evening concert (T-0234), in the same scroll as the night */
+  after?: ReactNode
 }
 
 /** ▶ a lullaby (all of it, or one instrument's part), stopped on leaving, hiding or a second press. */
@@ -124,7 +127,7 @@ function Milestones({ list }: { list: readonly Milestone[] }) {
   )
 }
 
-export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOLUME, onShowBook, onOpenSleepCase }: Props) {
+export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOLUME, onShowBook, onOpenSleepCase, after }: Props) {
   const phone = usePhone()
   const reduce = useReducedMotion()
   const dogApi = useDog()
@@ -382,6 +385,7 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
         </section>
       </div>
     </div>
+    {after}
     </div>
   )
 }

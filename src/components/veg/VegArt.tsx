@@ -1,23 +1,41 @@
 import type { ReactNode } from 'react'
-import type { VegKind } from '#/lib/veg/catalogue'
+import type { Season } from '#/lib/garden/seasons'
+import type { Recipe, VegKind } from '#/lib/veg/catalogue'
+import { KINDS } from '#/lib/veg/catalogue'
+import { dishOf, holderOf } from '#/lib/veg/look'
 import type { Stage } from '#/lib/veg/patch'
+import { mute } from '../ValleyArt'
+import { THREAD, THREAD_DARK, stitch } from '../PlushFelt'
 
 /**
- * The 🥕 Veg patch's drawings (T-0189): felt vegetables (soft fuzz from the page's felt filter,
- * white stitched seams), drawn in a 40 × 40 box from a handful of shapes coloured per vegetable,
- * and a bed of soil with what grows in it at its stage.
+ * The 🥕 Veg patch's drawings (T-0189), redrawn as felt toys (T-0223, Hanna 14 December 2026):
+ * every piece is cut from muted felt, sewn with a running stitch a little inside its edge and
+ * lightly stuffed by the page's one `PlushFelt` filter (fibres, a soft light from the top left and
+ * a soft shadow). Vegetables are drawn in a 40 × 40 box from a handful of shapes coloured per
+ * vegetable; a bed is a wooden frame of felt soil (100 × 70) with the season's touch on it; the
+ * pantry keeps picked vegetables in crates and jars; a recipe card shows its dish.
  */
 
 const INK = '#4a3a55'
-/** the stitched seam along a felt edge, as on the fish and the villagers */
-const STITCH = { fill: 'none', stroke: 'rgba(255, 255, 255, 0.85)', strokeWidth: 0.8, strokeDasharray: '1.6 1.3', strokeLinecap: 'round' as const }
+/** the stitched seam along a felt edge */
+const STITCH = stitch(THREAD, 0.8, '1.6 1.3', 0.9)
+/** the catalogue's bright pastels, pulled toward oat felt */
+const felt = (hex: string) => mute(hex, 0.22)
+/** the wooden frame's felt: planks, posts and the inside */
+const WOOD = { plank: '#c39a6e', plank2: '#b78c62', post: '#a57c55', inside: '#8c6a4c', nail: '#6f5644' }
+const SOIL = { soil: '#6e5243', lump: '#7f6150', dark: '#5c4336' }
+const LEAF = { stem: '#7f9e6c', leaf: '#93b07a', light: '#a9c290' }
 
 const Leaves = ({ c, y = 10 }: { c: string; y?: number }) => (
-  <path d={`M20 ${y} C 14 ${y - 4}, 12 ${y - 8}, 13 ${y - 9} C 17 ${y - 8}, 19 ${y - 5}, 20 ${y} C 20 ${y - 6}, 21 ${y - 9}, 23 ${y - 10} C 25 ${y - 7}, 23 ${y - 3}, 20 ${y} C 24 ${y - 4}, 27 ${y - 6}, 29 ${y - 5} C 28 ${y - 2}, 24 ${y}, 20 ${y} Z`} fill={c} />
+  <>
+    <path d={`M20 ${y} C 14 ${y - 4}, 12 ${y - 8}, 13 ${y - 9} C 17 ${y - 8}, 19 ${y - 5}, 20 ${y} C 20 ${y - 6}, 21 ${y - 9}, 23 ${y - 10} C 25 ${y - 7}, 23 ${y - 3}, 20 ${y} C 24 ${y - 4}, 27 ${y - 6}, 29 ${y - 5} C 28 ${y - 2}, 24 ${y}, 20 ${y} Z`} fill={c} />
+    <path d={`M20 ${y} L15 ${y - 7} M20 ${y} L22.5 ${y - 8} M20 ${y} L27 ${y - 4.5}`} {...stitch(THREAD, 0.55, '1 1', 0.7)} />
+  </>
 )
 
 function shapeOf(kind: VegKind): ReactNode {
-  const { color: c, top: t } = kind
+  const c = felt(kind.color)
+  const t = felt(kind.top)
   switch (kind.form) {
     case 'root':
       return (
@@ -50,7 +68,7 @@ function shapeOf(kind: VegKind): ReactNode {
           <path d="M8 20 Q12 10 20 9 Q28 10 32 20" fill={t} opacity="0.75" />
           <circle cx="20" cy="23" r="8" fill={t} />
           <circle cx="20" cy="22" r="11.6" {...STITCH} />
-          <path d="M20 15 v14 M14 19 l6 5 l6 -5" stroke="rgba(255, 255, 255, 0.7)" strokeWidth="0.9" fill="none" strokeDasharray="1.4 1.1" />
+          <path d="M20 15 v14 M14 19 l6 5 l6 -5" {...stitch(THREAD, 0.9, '1.4 1.1', 0.8)} />
         </>
       )
     case 'pod':
@@ -291,51 +309,324 @@ function shapeOf(kind: VegKind): ReactNode {
   }
 }
 
+const filterOf = (f?: string) => (f ? `url(#${f})` : undefined)
+
 /** One felt vegetable, as it is picked. `felt`: the id of the page's felt filter. */
-export function VegIcon({ kind, felt, size = 40 }: { kind: VegKind; felt?: string; size?: number }) {
+export function VegIcon({ kind, felt: f, size = 40 }: { kind: VegKind; felt?: string; size?: number }) {
   return (
-    <svg className="veg-icon" viewBox="0 0 40 40" width={size} height={size} aria-hidden="true" focusable="false">
-      <g filter={felt ? `url(#${felt})` : undefined}>{shapeOf(kind)}</g>
+    <svg className="veg-icon" viewBox="-2 -2 44 44" width={size} height={size} aria-hidden="true" focusable="false">
+      <g filter={filterOf(f)}>{shapeOf(kind)}</g>
     </svg>
   )
 }
 
-/** A bed of soil with what grows in it, at its stage. */
-export function BedArt({ kind, stage, felt }: { kind: VegKind; stage: Stage; felt?: string }) {
+/* ---- the beds ------------------------------------------------------------------------------- */
+
+/** A five-petal felt blossom with a french knot in the middle. */
+const Blossom = ({ x, y, r = 3.1, c = '#e6b4be' }: { x: number; y: number; r?: number; c?: string }) => (
+  <g>
+    {[0, 72, 144, 216, 288].map((a) => (
+      <circle key={a} cx={x + Math.cos((a * Math.PI) / 180) * r} cy={y + Math.sin((a * Math.PI) / 180) * r} r={r * 0.85} fill={c} />
+    ))}
+    <circle cx={x} cy={y} r={r * 0.55} fill="#eccf7c" />
+  </g>
+)
+
+/** A felt leaf with a stitched midrib, pointing at `a` degrees. */
+const FallLeaf = ({ x, y, a, c }: { x: number; y: number; a: number; c: string }) => (
+  <g transform={`translate(${x} ${y}) rotate(${a})`}>
+    <path d="M-5 0 C -3 -3.4, 3 -3.4, 5 0 C 3 3.4, -3 3.4, -5 0 Z" fill={c} />
+    <path d="M-4.5 0 H 4.2" {...stitch(THREAD, 0.5, '1 0.9', 0.8)} />
+    <path d="M5 0 l1.6 0.6" stroke={c} strokeWidth="0.9" strokeLinecap="round" />
+  </g>
+)
+
+/** A scalloped cap of frost along the top of a plank from `x0` to `x1`. */
+function frostCap(x0: number, x1: number, y: number): string {
+  const step = 4
+  let d = `M${x0} ${y + 1} Q ${x0} ${y - 2.2}, ${x0 + 2} ${y - 2.2}`
+  for (let x = x0 + 2; x < x1 - 2; x += step) d += ` Q ${x + step / 2} ${y - 3.2}, ${x + step} ${y - 2.2}`
+  d += ` Q ${x1} ${y - 2.2}, ${x1} ${y + 1}`
+  for (let x = x1; x > x0; x -= step) d += ` Q ${x - step / 2} ${y + (x % 8 === 0 ? 4.2 : 2.6)}, ${x - step} ${y + 1}`
+  return `${d} Z`
+}
+
+/** The season's touch on a bed (by the garden's seasons): frost, blossom, sun or leaves. */
+function SeasonTouch({ season }: { season: Season }) {
+  switch (season) {
+    case 'winter':
+      return (
+        <g data-touch="frost">
+          <path d={frostCap(3, 97, 54)} fill="#f3f5f6" />
+          <ellipse cx="6" cy="50" rx="4.6" ry="2" fill="#f3f5f6" />
+          <ellipse cx="94" cy="50" rx="4.6" ry="2" fill="#f3f5f6" />
+          {[
+            [10, 12],
+            [88, 18],
+            [74, 8],
+          ].map(([x, y]) => (
+            <path key={`${x}-${y}`} d={`M${x - 2.6} ${y} h5.2 M${x} ${y - 2.6} v5.2 M${x - 1.8} ${y - 1.8} l3.6 3.6 M${x + 1.8} ${y - 1.8} l-3.6 3.6`} stroke="#ffffff" strokeWidth="0.8" strokeLinecap="round" opacity="0.95" />
+          ))}
+        </g>
+      )
+    case 'spring':
+      return (
+        <g data-touch="blossom">
+          <path d="M3 52 q4 -5 10 -3" stroke={LEAF.stem} strokeWidth="1" fill="none" />
+          <Blossom x={8} y={52} />
+          <Blossom x={15} y={49.5} r={2.4} c="#f0ccd3" />
+          <Blossom x={91} y={53} />
+          <Blossom x={60} y={61} r={2.5} c="#f0ccd3" />
+        </g>
+      )
+    case 'summer':
+      return (
+        <g data-touch="sun">
+          <circle cx="88" cy="11" r="6.2" fill="#ecc66d" />
+          <circle cx="88" cy="11" r="4.4" {...stitch(THREAD_DARK, 0.6, '1.2 1', 0.6)} />
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => {
+            const r = (a * Math.PI) / 180
+            return <path key={a} d={`M${88 + Math.cos(r) * 8.2} ${11 + Math.sin(r) * 8.2} L${88 + Math.cos(r) * 10.6} ${11 + Math.sin(r) * 10.6}`} stroke="#e0b452" strokeWidth="1.5" strokeLinecap="round" />
+          })}
+        </g>
+      )
+    case 'autumn':
+      return (
+        <g data-touch="leaves">
+          <FallLeaf x={12} y={55} a={-20} c="#d0895a" />
+          <FallLeaf x={84} y={58} a={30} c="#b8694c" />
+          <FallLeaf x={50} y={64} a={-6} c="#cfa155" />
+          <FallLeaf x={30} y={47} a={12} c="#c27a52" />
+        </g>
+      )
+  }
+}
+
+/** A small felt seedling: a stem and two leaves with a stitched vein. */
+const Sprout = ({ x, s = 1, c = LEAF.leaf }: { x: number; s?: number; c?: string }) => (
+  <g transform={`translate(${x} 49) scale(${s})`}>
+    <path d="M0 0 V-9" stroke={LEAF.stem} strokeWidth="2" strokeLinecap="round" />
+    <path d="M0 -9 C -3 -14, -9 -13, -10 -10 C -7 -8, -3 -8, 0 -9 Z" fill={c} />
+    <path d="M0 -9 C 3 -14, 9 -13, 10 -10 C 7 -8, 3 -8, 0 -9 Z" fill={c} />
+    <path d="M-1 -9.5 L-7.5 -11 M1 -9.5 L7.5 -11" {...stitch(THREAD, 0.5, '1 0.8', 0.75)} />
+  </g>
+)
+
+/** A bed of felt soil in its wooden frame, with what grows in it at its stage and the season's touch. */
+export function BedArt({ kind, stage, felt: f, season }: { kind: VegKind; stage: Stage; felt?: string; season?: Season }) {
   return (
     <svg className="veg-bed-svg" viewBox="0 0 100 70" aria-hidden="true" focusable="false">
-      <g filter={felt ? `url(#${felt})` : undefined}>
-        {/* the wooden edge and the soil, with furrows stitched in */}
-        <rect x="4" y="44" width="92" height="22" rx="8" fill="#c79a6b" />
-        <path d="M8 48 C 30 40, 70 40, 92 48 L92 58 C 70 64, 30 64, 8 58 Z" fill="#8a6248" />
-        <path d="M16 52 h68 M22 57 h56" stroke="rgba(255, 255, 255, 0.35)" strokeWidth="1" strokeDasharray="2 2" strokeLinecap="round" />
-        <rect x="6.5" y="61" width="87" height="3" rx="1.5" fill="none" stroke="rgba(255, 255, 255, 0.6)" strokeWidth="0.8" strokeDasharray="1.8 1.5" />
-        {stage === 'bare' && <ellipse cx="50" cy="48" rx="3" ry="1.8" fill="#6d4a36" />}
-        {stage === 'sprout' && (
-          <g>
-            <path d="M50 49 V40" stroke="#7fbf78" strokeWidth="2" strokeLinecap="round" />
-            <ellipse cx="45.5" cy="38.5" rx="5" ry="2.8" fill="#9fd884" transform="rotate(-25 45.5 38.5)" />
-            <ellipse cx="54.5" cy="38.5" rx="5" ry="2.8" fill="#9fd884" transform="rotate(25 54.5 38.5)" />
-          </g>
-        )}
-        {stage === 'growing' && (
-          <g>
-            {[34, 50, 66].map((x) => (
-              <g key={x}>
-                <path d={`M${x} 49 V30`} stroke="#7fbf78" strokeWidth="2.2" strokeLinecap="round" />
-                <ellipse cx={x - 5} cy="32" rx="6.5" ry="3.4" fill={kind.top} transform={`rotate(-30 ${x - 5} 32)`} />
-                <ellipse cx={x + 5} cy="28" rx="6.5" ry="3.4" fill={kind.top} transform={`rotate(30 ${x + 5} 28)`} />
-              </g>
-            ))}
-          </g>
-        )}
+      <g filter={filterOf(f)}>
+        {/* the back plank and the soil, with lumps and furrows stitched in */}
+        <rect x="6" y="40" width="88" height="9" rx="3" fill={WOOD.inside} />
+        <path d="M7 46 C 28 41, 72 41, 93 46 L93 59 L7 59 Z" fill={SOIL.soil} />
+        {[
+          [16, 47, 2.2],
+          [27, 51, 1.8],
+          [41, 46.5, 2],
+          [58, 50, 2.3],
+          [72, 47, 1.9],
+          [84, 51, 2.1],
+        ].map(([x, y, r]) => (
+          <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill={SOIL.lump} />
+        ))}
+        <path d="M14 50 Q50 46 86 50 M18 55 Q50 51.5 82 55" {...stitch('#a8876c', 0.8, '2 1.8', 0.8)} />
+        {stage === 'bare' && <ellipse cx="50" cy="48.5" rx="3.2" ry="1.9" fill={SOIL.dark} />}
+        {stage === 'sprout' && <Sprout x={50} c={LEAF.light} />}
+        {stage === 'growing' && [30, 50, 70].map((x, i) => <Sprout key={x} x={x} s={1.35 - (i % 2) * 0.15} c={felt(kind.top)} />)}
+        {/* the front plank, with grain stitches, and the corner posts with their nails */}
+        <rect x="4" y="54" width="92" height="13" rx="3.5" fill={WOOD.plank} />
+        <rect x="4" y="60.5" width="92" height="6.5" rx="3" fill={WOOD.plank2} />
+        <path d="M9 57.6 H 91 M12 63.6 H 88" {...stitch(THREAD_DARK, 0.7, '3 2.4', 0.55)} />
+        <rect x="1.5" y="49" width="8" height="20" rx="3" fill={WOOD.post} />
+        <rect x="90.5" y="49" width="8" height="20" rx="3" fill={WOOD.post} />
+        <rect x="3" y="51" width="5" height="16" rx="2" {...stitch(THREAD, 0.6, '1.4 1.2', 0.7)} />
+        <rect x="92" y="51" width="5" height="16" rx="2" {...stitch(THREAD, 0.6, '1.4 1.2', 0.7)} />
+        <circle cx="5.5" cy="58" r="1.1" fill={WOOD.nail} />
+        <circle cx="94.5" cy="58" r="1.1" fill={WOOD.nail} />
       </g>
       {stage === 'ripe' && (
-        <g filter={felt ? `url(#${felt})` : undefined}>
-          <g transform="translate(14 8) scale(0.95)">{shapeOf(kind)}</g>
-          <g transform="translate(48 6) scale(1.02)">{shapeOf(kind)}</g>
+        <g filter={filterOf(f)}>
+          <g transform="translate(14 9) scale(0.95)">{shapeOf(kind)}</g>
+          <g transform="translate(47 7) scale(1.02)">{shapeOf(kind)}</g>
         </g>
       )}
+      {season && <g filter={filterOf(f)}>{<SeasonTouch season={season} />}</g>}
+    </svg>
+  )
+}
+
+/* ---- the pantry shelf --------------------------------------------------------------------------- */
+
+/** Where the vegetables sit in a crate (peeking over its top) and in a jar (inside the glass). */
+const IN_CRATE = [
+  [3, 9, 0.62],
+  [31, 10, 0.6],
+  [16, 4, 0.66],
+] as const
+const IN_JAR = [
+  [14, 34, 0.42],
+  [29, 35, 0.4],
+  [21, 24, 0.44],
+] as const
+
+/**
+ * Picked vegetables kept on the pantry shelf (60 × 64): small things in a glass jar with a gingham
+ * felt lid, the rest heaped in a wooden crate. `n` how many (one, two or three show).
+ */
+export function PantryArt({ kind, n, felt: f }: { kind: VegKind; n: number; felt?: string }) {
+  const shown = Math.max(1, Math.min(3, n))
+  const veg = (spots: ReadonlyArray<readonly [number, number, number]>) =>
+    spots.slice(0, shown).map(([x, y, s]) => (
+      <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${s})`}>
+        {shapeOf(kind)}
+      </g>
+    ))
+  if (holderOf(kind) === 'jar') {
+    return (
+      <svg className="veg-pantry-svg" viewBox="0 0 60 64" aria-hidden="true" focusable="false">
+        <g filter={filterOf(f)}>
+          {/* the glass: a pale tint behind, the vegetables, then a shine in front */}
+          <path d="M14 20 h32 q4 0 4 5 v28 q0 7 -7 7 h-26 q-7 0 -7 -7 v-28 q0 -5 4 -5 Z" fill="#dde9e6" />
+          {veg(IN_JAR)}
+          <path d="M14 20 h32 q4 0 4 5 v28 q0 7 -7 7 h-26 q-7 0 -7 -7 v-28 q0 -5 4 -5 Z" fill="#ffffff" opacity="0.18" />
+          <path d="M15 27 v22 q0 4 3 5" stroke="#ffffff" strokeWidth="1.6" fill="none" strokeLinecap="round" opacity="0.75" />
+          {/* the gingham felt lid, tied with twine */}
+          <path d="M10 13 q20 -5 40 0 v6 q-3 3 -6 1 q-3 3 -6 1 q-3 3 -6 1 q-3 3 -6 1 q-3 3 -6 1 q-3 3 -6 1 q-2 2 -4 -1 Z" fill="#c9806f" />
+          <path d="M16 11 v10 M23 10 v11 M30 10 v11 M37 10 v11 M44 11 v10 M11 15 h38" {...stitch(THREAD, 0.7, '1.3 1.1', 0.75)} />
+          <path d="M12 20 q18 3 36 0" stroke="#d8bd8c" strokeWidth="1.2" fill="none" />
+          {kind.rare && <path d="M44 30 l1 2.4 l2.4 1 l-2.4 1 l-1 2.4 l-1 -2.4 l-2.4 -1 l2.4 -1 Z" fill="#fff6d8" />}
+        </g>
+      </svg>
+    )
+  }
+  return (
+    <svg className="veg-pantry-svg" viewBox="0 0 60 64" aria-hidden="true" focusable="false">
+      <g filter={filterOf(f)}>
+        <rect x="6" y="26" width="48" height="5" rx="1.5" fill={WOOD.inside} />
+        {veg(IN_CRATE)}
+        {/* three front slats with grain stitches, the corner posts and their nails */}
+        {[30, 39.5, 49].map((y, i) => (
+          <g key={y}>
+            <rect x="5" y={y} width="50" height="8.5" rx="1.8" fill={i % 2 ? WOOD.plank2 : WOOD.plank} />
+            <path d={`M10 ${y + 4.2} H 50`} {...stitch(THREAD_DARK, 0.6, '2.4 2', 0.5)} />
+          </g>
+        ))}
+        <rect x="3.5" y="27" width="6.5" height="31.5" rx="2" fill={WOOD.post} />
+        <rect x="50" y="27" width="6.5" height="31.5" rx="2" fill={WOOD.post} />
+        <circle cx="6.8" cy="33" r="0.9" fill={WOOD.nail} />
+        <circle cx="6.8" cy="53" r="0.9" fill={WOOD.nail} />
+        <circle cx="53.2" cy="33" r="0.9" fill={WOOD.nail} />
+        <circle cx="53.2" cy="53" r="0.9" fill={WOOD.nail} />
+        {kind.rare && <path d="M48 16 l1 2.4 l2.4 1 l-2.4 1 l-1 2.4 l-1 -2.4 l-2.4 -1 l2.4 -1 Z" fill="#fff6d8" />}
+      </g>
+    </svg>
+  )
+}
+
+/* ---- the recipe cards' dishes --------------------------------------------------------------------- */
+
+/** A dish's colours: its vessel's felt and, for soups, drinks and jam, what is in it. */
+const CROCKERY = { bowl: '#e7dccb', band: '#9fb2c4', plate: '#efe8dc', rim: '#c9b9a2', crust: '#d6a46a', crustDark: '#bf8a52', glass: '#dfe9e7' }
+
+/** The recipe's dish drawn in felt (80 × 56): its vegetables in a bowl, on a plate, in a pie, a jar or a glass. */
+export function DishArt({ recipe, felt: f }: { recipe: Recipe; felt?: string }) {
+  const kinds = recipe.needs.map(([k]) => KINDS[k]).filter(Boolean)
+  const main = kinds[0]
+  const fill = main ? felt(main.color) : '#e9b9a1'
+  const bit = (k: VegKind, x: number, y: number, s: number) => (
+    <g key={`${k.id}-${x}`} transform={`translate(${x} ${y}) scale(${s})`}>
+      {shapeOf(k)}
+    </g>
+  )
+  const steam = <path d="M30 13 q-3 -4 0 -7 q3 -3 0 -6 M40 12 q-3 -4 0 -7 q3 -3 0 -6 M50 13 q-3 -4 0 -7 q3 -3 0 -6" {...stitch('#ffffff', 0.9, '1.6 1.4', 0.85)} />
+  let art: ReactNode
+  switch (dishOf(recipe)) {
+    case 'bowl':
+      art = (
+        <>
+          {steam}
+          <ellipse cx="40" cy="25" rx="30" ry="7" fill={CROCKERY.rim} />
+          <ellipse cx="40" cy="25.5" rx="27" ry="5.5" fill={fill} />
+          {kinds.slice(0, 3).map((k, i) => bit(k, 22 + i * 13, 17 + (i % 2) * 2, 0.26))}
+          <path d="M10 25 Q12 50 40 50 Q68 50 70 25 Q55 31 40 31 Q25 31 10 25 Z" fill={CROCKERY.bowl} />
+          <path d="M14 35 Q40 42 66 35" stroke={CROCKERY.band} strokeWidth="3" fill="none" />
+          <path d="M14.5 30 Q40 37 65.5 30" {...stitch(THREAD_DARK, 0.6, '1.4 1.2', 0.55)} />
+          <ellipse cx="40" cy="51" rx="12" ry="2.6" fill={CROCKERY.rim} />
+        </>
+      )
+      break
+    case 'pie':
+      art = (
+        <>
+          <path d="M8 30 L14 48 Q40 53 66 48 L72 30 Z" fill={CROCKERY.crustDark} />
+          <ellipse cx="40" cy="30" rx="32" ry="9" fill={CROCKERY.crust} />
+          <ellipse cx="40" cy="30" rx="26" ry="6.6" fill={fill} />
+          <path d="M22 25 L30 36 M34 23.5 L44 37 M48 23.5 L57 35.5 M20 33 L32 23.4 M32 36.5 L48 23.4 M46 37 L60 26" stroke={CROCKERY.crust} strokeWidth="2.4" strokeLinecap="round" />
+          <ellipse cx="40" cy="30" rx="29.5" ry="8" {...stitch(THREAD_DARK, 0.7, '1.6 1.4', 0.55)} />
+          <path d="M12 40 Q40 46 68 40" {...stitch(THREAD, 0.7, '1.6 1.4', 0.6)} />
+          {main && bit(main, 52, 6, 0.32)}
+        </>
+      )
+      break
+    case 'jar':
+      art = (
+        <>
+          <path d="M24 16 h32 q4 0 4 5 v24 q0 6 -6 6 h-28 q-6 0 -6 -6 v-24 q0 -5 4 -5 Z" fill={fill} />
+          <path d="M26 22 v20 q0 3 3 4" stroke="#ffffff" strokeWidth="1.6" fill="none" strokeLinecap="round" opacity="0.6" />
+          <rect x="30" y="28" width="20" height="11" rx="2" fill="#f6efe1" />
+          <rect x="31.5" y="29.5" width="17" height="8" rx="1.5" {...stitch(THREAD_DARK, 0.5, '1.1 1', 0.6)} />
+          <path d="M20 9 q20 -4 40 0 v6 q-20 4 -40 0 Z" fill="#c9806f" />
+          <path d="M26 8 v8 M33 7.5 v9 M40 7.5 v9 M47 7.5 v9 M54 8 v8" {...stitch(THREAD, 0.6, '1.2 1', 0.75)} />
+          {main && bit(main, 4, 30, 0.42)}
+        </>
+      )
+      break
+    case 'glass':
+      art = (
+        <>
+          <path d="M52 2 L46 40" stroke="#e6a9b5" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M26 10 h28 l-3 40 q0 3 -3 3 h-16 q-3 0 -3 -3 Z" fill={CROCKERY.glass} />
+          <path d="M27.5 18 h25 l-2.3 30 q0 2 -2 2 h-16 q-2 0 -2 -2 Z" fill={fill} opacity="0.9" />
+          {[
+            [34, 26],
+            [44, 32],
+            [38, 41],
+          ].map(([x, y]) => (
+            <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" fill="#ffffff" opacity="0.7" />
+          ))}
+          <path d="M29 14 v30" stroke="#ffffff" strokeWidth="1.4" opacity="0.7" strokeLinecap="round" />
+          {kinds[1] && bit(kinds[1], 46, 2, 0.32)}
+          {main && bit(main, 12, 30, 0.42)}
+        </>
+      )
+      break
+    case 'coupe':
+      art = (
+        <>
+          <circle cx="32" cy="20" r="8" fill={fill} />
+          <circle cx="46" cy="20" r="8" fill={fill} />
+          <circle cx="39" cy="13" r="8" fill={fill} />
+          <path d="M33 13 q4 -4 8 -1 M28 20 q3 -3 7 -1" {...stitch(THREAD, 0.6, '1.2 1', 0.8)} />
+          <path d="M20 22 h40 q-3 12 -20 12 q-17 0 -20 -12 Z" fill={CROCKERY.glass} />
+          <path d="M40 34 v12 M30 50 q10 -6 20 0 Z" stroke={CROCKERY.glass} strokeWidth="3" fill={CROCKERY.glass} />
+          {kinds[1] && bit(kinds[1], 48, 2, 0.3)}
+        </>
+      )
+      break
+    default:
+      art = (
+        <>
+          <ellipse cx="40" cy="40" rx="35" ry="11" fill={CROCKERY.rim} />
+          <ellipse cx="40" cy="39" rx="33" ry="9.6" fill={CROCKERY.plate} />
+          <ellipse cx="40" cy="39" rx="29" ry="7.6" {...stitch(THREAD_DARK, 0.6, '1.5 1.3', 0.5)} />
+          {kinds.slice(0, 3).flatMap((k, i) => [bit(k, 10 + i * 18, 14 + (i % 2) * 3, 0.55)])}
+        </>
+      )
+  }
+  return (
+    <svg className="veg-dish-svg" viewBox="0 0 80 56" aria-hidden="true" focusable="false">
+      <g filter={filterOf(f)}>{art}</g>
     </svg>
   )
 }

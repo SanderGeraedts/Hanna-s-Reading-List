@@ -61,6 +61,20 @@ const show = (days: string[] = ['2026-12-01']) =>
     </PracticeContext.Provider>,
   )
 
+describe('the evening concert on the Night page (T-0234)', () => {
+  it('is the same stage with a smaller heading, and still plays', () => {
+    render(
+      <PracticeContext.Provider value={practice(['2026-12-01'])}>
+        <OrchestraPage embedded books={books} today={TODAY} />
+      </PracticeContext.Provider>,
+    )
+    expect(screen.queryByRole('heading', { name: '🎻 Orchestra' })).toBeNull()
+    expect(screen.getByRole('heading', { name: '🎻 Evening concert' })).toBeTruthy()
+    expect(screen.getByText('You and 2 musicians')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '▶ Play' }).getAttribute('aria-pressed')).toBe('false')
+  })
+})
+
 describe('the Orchestra tab', () => {
   it("shows the stage with her oboe and this year's musicians, who brought them and what brings the next", () => {
     const { container } = show()

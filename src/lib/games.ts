@@ -26,6 +26,8 @@ export const GAMES = [
   { id: 'jigsaw', icon: '🧩', name: 'Cover jigsaw', blurb: 'Put a finished book’s cover back together, piece by piece.' },
   // Spine sort (Hanna, 9 Dec 2026, T-0184): endless levels, never a dot
   { id: 'sort', icon: '📚', name: 'Spine sort', blurb: 'Sort mixed-up spines into one colour per shelf.' },
+  // Bookish Battles (Hanna, 14 Dec 2026, T-0228): never a dot, a battle never nags
+  { id: 'battles', icon: '⚔️', name: 'Bookish Battles', blurb: 'Your reading makes your felt hero stronger, one creature a week.' },
   // Book post (Hanna, 5 Dec 2026, T-0168): always the last card
   { id: 'post', icon: '📮', name: 'Book post', blurb: "Wrap a finished book for an animal friend's wish." },
 ] as const
@@ -55,6 +57,8 @@ export interface Waiting {
   jigsaw: number
   /** Spine sort is always there to play: never a dot (T-0184) */
   sort: number
+  /** Bookish Battles never nags: never a dot (T-0228) */
+  battles: number
   /** new post friends who wrote for the first time (Book post, T-0168) */
   post: number
 }
@@ -69,6 +73,7 @@ export function gamesWaiting(books: readonly Book[], days: Iterable<string>, x: 
     boats: 0,
     jigsaw: 0,
     sort: 0,
+    battles: 0,
     post: newFriendsWaiting(x.post),
   }
 }

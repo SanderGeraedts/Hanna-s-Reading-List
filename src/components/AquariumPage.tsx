@@ -1,13 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, MouseEvent, ReactNode } from 'react'
+import type { CSSProperties, MouseEvent } from 'react'
 import type { Book } from '#/lib/library'
-import { FISH_NAMES, aquariumTanks, tankHeight, tankLine } from '#/lib/aquarium'
-import type { Fish, FishKind, Tank } from '#/lib/aquarium'
+import { FISH_NAMES, aquariumTanks, tankEvening, tankHeight, tankLine } from '#/lib/aquarium'
+import type { Fish, Tank } from '#/lib/aquarium'
 import { swimStep, swimmersOf } from '#/lib/aquariumSwim'
 import type { Flake } from '#/lib/aquariumSwim'
+import { FishArt, NightPlant } from './AquariumFish'
 import { useKeptDays } from './KeptDaysContext'
+import { PlushFelt } from './PlushFelt'
 import { useAllGoals } from './useYearGoal'
-import { FeltFilter } from './VillagerArt'
 
 interface Props {
   books: Book[]
@@ -17,6 +18,8 @@ interface Props {
   goals?: Readonly<Record<number, number>>
   /** a second tap on a fish opens its book's card, as the shelf does (T-0185) */
   onShowBook?: (id: string) => void
+  /** the valley's year switch (T-0231): show only that year's tank */
+  year?: number | null
 }
 
 /**
@@ -28,21 +31,23 @@ interface Props {
  * makes it wiggle and blow bubbles, with its title on a small label; a second tap opens its book.
  * Each tank earns plants, a chest, a castle, shells, starfish and a diver. Nothing is saved.
  */
-export function AquariumPage({ books, accountId = null, goals: givenGoals, onShowBook }: Props) {
+export function AquariumPage({ books, accountId = null, goals: givenGoals, onShowBook, year = null }: Props) {
   const kept = useAllGoals(accountId)
   const keptDays = useKeptDays()
   const goals = givenGoals ?? kept
-  const tanks = useMemo(() => aquariumTanks(books, goals, undefined, keptDays), [books, goals, keptDays])
+  const allTanks = useMemo(() => aquariumTanks(books, goals, undefined, keptDays), [books, goals, keptDays])
+  const tanks = useMemo(() => (year === null ? allTanks : allTanks.filter((t) => t.year === year)), [allTanks, year])
   const total = tanks.reduce((n, t) => n + t.fish.length, 0)
   // one felt filter for every fish on the page
   const felt = `aq-felt-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const evening = useEvening()
 
   return (
     <div className="dashboard">
       <div className="aq-page">
         <svg className="aq-defs" width="0" height="0" aria-hidden="true" focusable="false">
           <defs>
-            <FeltFilter id={felt} />
+            <PlushFelt id={felt} />
           </defs>
         </svg>
         <header className="challenges-head">
@@ -55,8 +60,8 @@ export function AquariumPage({ books, accountId = null, goals: givenGoals, onSho
         </p>
         {tanks.length === 0 ? (
           <section className="aq-card aq-empty">
-            <TankScene tank={{ year: new Date().getFullYear(), fish: [], months: [], chest: false }} felt={felt} />
-            <p className="aq-empty-line">Your aquarium is still empty. Finish a book and its fish swims in.</p>
+            <TankScene tank={{ year: year ?? new Date().getFullYear(), fish: [], months: [], chest: false }} felt={felt} evening={evening} />
+            <p className="aq-empty-line">{year === null ? 'Your aquarium is still empty. Finish a book and its fish swims in.' : `Nothing yet in ${year}`}</p>
           </section>
         ) : (
           tanks.map((t) => (
@@ -65,7 +70,7 @@ export function AquariumPage({ books, accountId = null, goals: givenGoals, onSho
                 {t.year}
               </h2>
               <p className="aq-line small-text">{tankLine(t)}</p>
-              <TankScene tank={t} felt={felt} onShowBook={onShowBook} />
+              <TankScene tank={t} felt={felt} evening={evening} onShowBook={onShowBook} />
             </section>
           ))
         )}
@@ -81,6 +86,22 @@ const FLAKES_PER_TAP = 5
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 /**
+ * Whether the tank is in its evening (T-0224), checked again every minute; on the dev server
+ * `?tank=evening` or `?tank=day` previews either. Starts as day, so the server's page matches.
+ */
+function useEvening(): boolean {
+  const [evening, setEvening] = useState(false)
+  useEffect(() => {
+    const preview = import.meta.env.DEV && import.meta.env.MODE !== 'test'
+    const check = () => setEvening(tankEvening(new Date(), location.search, preview))
+    check()
+    const timer = window.setInterval(check, 60_000)
+    return () => clearInterval(timer)
+  }, [])
+  return evening
+}
+
+/**
  * Swims a tank's fish while it is on screen: one `swimStep` per frame, written straight to each
  * fish's transform (no re-render). Off screen, or with reduced motion, nothing runs and the tank's
  * own CSS animations pause too.
@@ -91,10 +112,19 @@ function useSwimming(
   flakesRef: React.RefObject<Flake[]>,
   holdRef: React.RefObject<string | null>,
   onEaten: (ids: number[]) => void,
+  nightRef: React.RefObject<boolean>,
+  plants: readonly number[],
 ) {
   const eatenRef = useRef(onEaten)
   eatenRef.current = onEaten
+  // the same fish in a freshly worked-out list keep swimming: only a real change starts them again
+  const fishRef = useRef(fish)
+  fishRef.current = fish
+  const plantsRef = useRef(plants)
+  plantsRef.current = plants
+  const shoal = fish.map((f) => `${f.key}:${f.x}:${f.y}:${f.school ?? ''}`).join('|')
   useEffect(() => {
+    const fish = fishRef.current
     const tank = tankRef.current
     if (!tank || fish.length === 0 || reducedMotion() || typeof IntersectionObserver === 'undefined' || typeof requestAnimationFrame === 'undefined') return
     const swimmers = swimmersOf(fish)
@@ -114,7 +144,7 @@ function useSwimming(
       const dt = last ? (ts - last) / 1000 : 0
       last = ts
       swimmers.forEach((s) => (s.hold = s.key === holdRef.current))
-      const eaten = swimStep(swimmers, flakesRef.current ?? [], dt, ts / 1000, h > 0 ? w / h : 2)
+      const eaten = swimStep(swimmers, flakesRef.current ?? [], dt, ts / 1000, h > 0 ? w / h : 2, { night: !!nightRef.current, plants: plantsRef.current })
       if (eaten.length > 0) eatenRef.current(eaten)
       swimmers.forEach((s, i) => {
         const el = spots[i]
@@ -145,11 +175,11 @@ function useSwimming(
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', resize)
     }
-  }, [tankRef, fish, flakesRef, holdRef])
+  }, [tankRef, shoal, flakesRef, holdRef, nightRef])
 }
 
 /** One tank: the water, sand and decorations, her fish swimming in it, and the food she sprinkles. */
-function TankScene({ tank, felt, onShowBook }: { tank: Tank; felt: string; onShowBook?: (id: string) => void }) {
+function TankScene({ tank, felt, evening = false, onShowBook }: { tank: Tank; felt: string; evening?: boolean; onShowBook?: (id: string) => void }) {
   const [active, setActive] = useState<string | null>(null)
   // a fresh number on every tap, so the wiggle and the bubbles start again
   const [taps, setTaps] = useState(0)
@@ -164,7 +194,11 @@ function TankScene({ tank, felt, onShowBook }: { tank: Tank; felt: string; onSho
     flakesRef.current = flakesRef.current.filter((f) => !ids.includes(f.id))
     setFlakes((now) => now.filter((f) => !ids.includes(f.id)))
   }
-  useSwimming(tankRef, tank.fish, flakesRef, holdRef, eat)
+  const nightRef = useRef(evening)
+  nightRef.current = evening
+  const plants = tank.months
+  const plantXs = useMemo(() => plants.map((_, i) => plantAt(i, plants.length)), [plants])
+  useSwimming(tankRef, tank.fish, flakesRef, holdRef, eat, nightRef, plantXs)
   // uneaten food goes after a while: one timer per sprinkle, cleared when she leaves the page
   const timers = useRef<number[]>([])
   useEffect(() => () => timers.current.forEach((t) => clearTimeout(t)), [])
@@ -191,12 +225,12 @@ function TankScene({ tank, felt, onShowBook }: { tank: Tank; felt: string; onSho
     '--aq-h': `${tankHeight(tank.fish.length, false)}px`,
     '--aq-h-wide': `${tankHeight(tank.fish.length, true)}px`,
   } as CSSProperties
-  const plants = tank.months
   const shells = tank.shells ?? []
   const stars = tank.starfish ?? []
+  const nightPlants = tank.nightMonths ?? []
   return (
     // a tap on the water feeds the fish; the fish themselves are the buttons
-    <div className="aq-tank" style={style} data-year={tank.year} ref={tankRef} onClick={feed}>
+    <div className={`aq-tank${evening ? ' aq-night' : ''}`} style={style} data-year={tank.year} ref={tankRef} onClick={feed}>
       <span className="aq-ray aq-ray-1" aria-hidden="true" />
       <span className="aq-ray aq-ray-2" aria-hidden="true" />
       <span className="aq-ray aq-ray-3" aria-hidden="true" />
@@ -243,6 +277,15 @@ function TankScene({ tank, felt, onShowBook }: { tank: Tank; felt: string; onSho
       {[1, 2, 3, 4, 5, 6].map((n) => (
         <span key={n} className={`aq-ambient aq-ambient-${n}`} aria-hidden="true" />
       ))}
+      {/* the evening's dusk over the tank: the night creatures and the glowing plants stay bright above it */}
+      <span className="aq-dusk" aria-hidden="true" />
+      <div className="aq-glow-plants" aria-hidden="true">
+        {nightPlants.map((m) => (
+          <span key={m} className="aq-nplant" style={{ left: `${nightPlantAt(m, plants)}%`, '--aq-pd': `${-(m % 4) - 1}s` } as CSSProperties} data-night-month={m}>
+            <NightPlant month={m} />
+          </span>
+        ))}
+      </div>
       <div className="aq-food" aria-hidden="true">
         {flakes.map((f) => (
           <span key={f.id} className="aq-flake" style={{ left: `${f.x}%`, top: `${f.y}%`, '--aq-fr': `${(f.id * 47) % 90}deg` } as CSSProperties} />
@@ -254,6 +297,7 @@ function TankScene({ tank, felt, onShowBook }: { tank: Tank; felt: string; onSho
             key={f.key}
             fish={f}
             felt={felt}
+            evening={evening}
             active={active === f.key}
             taps={taps}
             canOpen={!!onShowBook}
@@ -280,19 +324,41 @@ const plantAt = (i: number, n: number) => Math.round(17 + ((i + 0.5) / Math.max(
 const shellAt = (i: number, n: number) => Math.round(22 + ((i + 0.15) / Math.max(1, n)) * 54)
 /** Starfish climb the glass, left and right in turn, from the top down. */
 const starAt = (i: number) => 12 + Math.floor(i / 2) * 17
+/** A glowing sea plant stands beside its month's plant, or where that month would stand along the sand. */
+const nightPlantAt = (month: number, plants: readonly number[]) => {
+  const i = plants.indexOf(month)
+  return i >= 0 ? plantAt(i, plants.length) + 3 : Math.round(17 + ((month - 0.5) / 12) * 58)
+}
 
-function FishButton({ fish, felt, active, taps, canOpen, onTap }: { fish: Fish; felt: string; active: boolean; taps: number; canOpen: boolean; onTap: () => void }) {
+function FishButton({
+  fish,
+  felt,
+  evening,
+  active,
+  taps,
+  canOpen,
+  onTap,
+}: {
+  fish: Fish
+  felt: string
+  evening: boolean
+  active: boolean
+  taps: number
+  canOpen: boolean
+  onTap: () => void
+}) {
   const style = {
     left: `${fish.x}%`,
     top: `${fish.y}%`,
     '--aq-s': fish.size,
     '--aq-delay': `${fish.delay}s`,
+    ...(fish.sleepy && { '--aq-glow': fish.accent }),
   } as CSSProperties
   const name = FISH_NAMES[fish.kind]
   const edge = fish.x < 22 ? ' aq-label-left' : fish.x > 78 ? ' aq-label-right' : ''
-  const what = `${fish.golden ? 'golden ' : ''}${fish.sleepy ? 'sleepy ' : ''}${name}`
+  const what = `${fish.golden ? 'golden ' : ''}${fish.sleepy ? 'glowing ' : ''}${name}`
   return (
-    <li className={`aq-fish-spot${active ? ' active' : ''}`} style={style} data-key={fish.key}>
+    <li className={`aq-fish-spot${active ? ' active' : ''}${fish.sleepy ? ' aq-glow-spot' : ''}`} style={style} data-key={fish.key} data-school={fish.school}>
       <button
         type="button"
         className={`aq-fish aq-${fish.kind}${fish.sleepy ? ' sleepy' : ''}${fish.golden ? ' golden' : ''}${fish.left ? ' to-left' : ''}`}
@@ -304,16 +370,11 @@ function FishButton({ fish, felt, active, taps, canOpen, onTap }: { fish: Fish; 
         <span className="aq-swim">
           <span className="aq-paddle">
             <span key={active ? taps : 'still'} className={`aq-body${active ? ' aq-wiggle' : ''}`}>
-              <FishArt kind={fish.kind} body={fish.body} fin={fish.fin} sleepy={fish.sleepy} golden={fish.golden} felt={felt} />
+              <FishArt kind={fish.kind} body={fish.body} fin={fish.fin} accent={fish.accent} golden={fish.golden} resting={evening && !fish.sleepy && !active} felt={felt} />
             </span>
           </span>
         </span>
       </button>
-      {fish.sleepy && !active && (
-        <span className="aq-zz" aria-hidden="true">
-          z
-        </span>
-      )}
       {active && (
         <>
           <span key={`b${taps}`} className="aq-bubbles" aria-hidden="true">
@@ -331,154 +392,9 @@ function FishButton({ fish, felt, active, taps, canOpen, onTap }: { fish: Fish; 
   )
 }
 
-// ---- the drawings: felt toys (a soft fuzz, stitched seams, big glossy eyes), facing right in a 60 × 40 box ----
+// ---- the tank's felt decorations ----
 
 const INK = '#4a3a55'
-const BLUSH = '#f4b8c6'
-/** the stitched seam along a felt edge, as on the villagers */
-const STITCH = { fill: 'none', stroke: 'rgba(255, 255, 255, 0.8)', strokeWidth: 0.9, strokeDasharray: '1.8 1.5', strokeLinecap: 'round' as const }
-
-function Eye({ x, y, sleepy, r = 2.6 }: { x: number; y: number; sleepy: boolean; r?: number }) {
-  if (sleepy) return <path d={`M${x - r} ${y} q ${r} ${r * 0.9} ${r * 2} 0`} stroke={INK} strokeWidth="1.4" fill="none" strokeLinecap="round" />
-  return (
-    <>
-      <circle cx={x} cy={y} r={r} fill={INK} />
-      <circle cx={x + r * 0.35} cy={y - r * 0.38} r={r * 0.38} fill="#fff" />
-      <circle cx={x - r * 0.35} cy={y + r * 0.4} r={r * 0.16} fill="#fff" opacity="0.8" />
-    </>
-  )
-}
-
-const Cheek = ({ x, y, r = 2 }: { x: number; y: number; r?: number }) => <ellipse cx={x} cy={y} rx={r} ry={r * 0.65} fill={BLUSH} opacity="0.75" />
-
-export function FishArt({
-  kind,
-  body,
-  fin,
-  sleepy = false,
-  golden = false,
-  felt,
-}: {
-  kind: FishKind
-  body: string
-  fin: string
-  sleepy?: boolean
-  golden?: boolean
-  /** the id of the page's felt filter */
-  felt?: string
-}) {
-  const shapes: Record<FishKind, ReactNode> = {
-    minnow: (
-      <>
-        <path d="M14 20 L3 12 L5 20 L3 28 Z" fill={fin} />
-        <ellipse cx="30" cy="20" rx="18" ry="8.5" fill={body} />
-        <ellipse cx="30" cy="20" rx="15.6" ry="6.4" {...STITCH} />
-        <path d="M26 12.5 q5 -5 10 0" fill={fin} />
-        <Eye x={41} y={18} sleepy={sleepy} r={2.4} />
-        <Cheek x={41} y={23} r={1.6} />
-      </>
-    ),
-    goldfish: (
-      <>
-        <path d="M18 20 C 8 8, 2 8, 1 12 C 4 16, 6 18, 8 20 C 6 22, 4 24, 1 28 C 2 32, 8 32, 18 20 Z" fill={fin} />
-        <path d="M24 10 q6 -8 14 -1" fill={fin} />
-        <ellipse cx="33" cy="21" rx="16" ry="12" fill={body} />
-        <ellipse cx="33" cy="21" rx="13.6" ry="9.7" {...STITCH} />
-        <path d="M30 30 q2 6 7 6 q-1 -4 -2 -6" fill={fin} />
-        <Eye x={42} y={18} sleepy={sleepy} r={2.9} />
-        <Cheek x={42} y={24.5} />
-      </>
-    ),
-    clownfish: (
-      <>
-        <path d="M14 20 L3 11 Q6 20 3 29 Z" fill={fin} />
-        <ellipse cx="31" cy="20" rx="18" ry="10" fill={body} />
-        <path d="M24 10.5 q1.5 9.5 0 19 h5 q1.5 -9.5 0 -19 Z M37 11.5 q1.3 8.5 0 17 h4 q1.3 -8.5 0 -17 Z" fill="#fffaf3" />
-        <path d="M24 10.5 q1.5 9.5 0 19 M29 10.5 q1.5 9.5 0 19 M37 11.5 q1.3 8.5 0 17 M41 11.5 q1.3 8.5 0 17" {...STITCH} stroke="rgba(74, 58, 85, 0.45)" />
-        <ellipse cx="31" cy="20" rx="15.6" ry="7.8" {...STITCH} />
-        <path d="M27 10 q4 -6 9 -0.5" fill={fin} />
-        <Eye x={44} y={18} sleepy={sleepy} r={2.5} />
-        <Cheek x={45} y={23.5} r={1.6} />
-      </>
-    ),
-    angelfish: (
-      <>
-        <path d="M28 12 L22 1 L40 12 Z M28 28 L22 39 L40 28 Z" fill={fin} />
-        <path d="M16 20 L8 14 L9 20 L8 26 Z" fill={fin} />
-        <path d="M14 20 Q 32 4 50 20 Q 32 36 14 20 Z" fill={body} />
-        <path d="M17.5 20 Q 32 7.5 46.5 20 Q 32 32.5 17.5 20 Z" {...STITCH} />
-        <path d="M30 10 L30 30" stroke={fin} strokeWidth="2.5" opacity="0.8" strokeLinecap="round" />
-        <Eye x={41} y={18} sleepy={sleepy} r={2.5} />
-        <Cheek x={42} y={23} r={1.6} />
-      </>
-    ),
-    pufferfish: (
-      <>
-        <path d="M12 20 L4 14 L6 20 L4 26 Z" fill={fin} />
-        <g stroke={fin} strokeWidth="2.4" strokeLinecap="round">
-          <path d="M30 5 v-3 M20 8 l-2 -2 M40 8 l2 -2 M16 18 h-3 M30 35 v3 M20 32 l-2 2 M40 32 l2 2" />
-        </g>
-        <circle cx="30" cy="20" r="14" fill={body} />
-        <ellipse cx="31" cy="27" rx="9" ry="5" fill="#fffaf3" opacity="0.7" />
-        <circle cx="30" cy="20" r="11.6" {...STITCH} />
-        <Eye x={37} y={16} sleepy={sleepy} r={3.1} />
-        <Cheek x={38} y={22} />
-        <path d="M42.5 21 q1.5 1.2 3 0" stroke={INK} strokeWidth="1" fill="none" strokeLinecap="round" />
-      </>
-    ),
-    seahorse: (
-      <>
-        <path d="M30 6 C 40 4, 44 12, 38 16 C 34 19, 32 22, 34 27 C 36 33, 30 38, 25 35 C 21 32, 24 28, 27 30 C 29 31, 30 29, 28 26 C 24 20, 24 12, 30 6 Z" fill={body} />
-        <path d="M37 9 L48 8 L46 12 L38 12 Z" fill={body} />
-        <path d="M31 8.5 C 38.5 7, 41 12.5, 36.5 15.5 C 32.5 18.5, 30.5 22, 32 27" {...STITCH} />
-        <path d="M28 10 q-6 3 -5 9 q3 -3 5 -4" fill={fin} />
-        <path d="M30 5 l-2 -4 l4 2 l1 -3 l2 4" fill={fin} />
-        <Eye x={37} y={10} sleepy={sleepy} r={2.1} />
-        <Cheek x={38} y={13.6} r={1.3} />
-      </>
-    ),
-    jellyfish: (
-      <>
-        <g stroke={fin} strokeWidth="2.2" fill="none" strokeLinecap="round">
-          <path d="M20 22 q-3 5 0 9 q3 4 0 8" />
-          <path d="M27 23 q3 5 0 9 q-3 4 0 7" />
-          <path d="M34 23 q-3 5 0 9 q3 4 0 7" />
-          <path d="M41 22 q3 5 0 9 q-3 4 0 8" />
-        </g>
-        <path d="M14 23 C 14 6, 46 6, 46 23 Q 42 21 38 23 Q 34 21 30 23 Q 26 21 22 23 Q 18 21 14 23 Z" fill={body} />
-        <path d="M17 20.5 C 17.5 9.5, 42.5 9.5, 43 20.5" {...STITCH} />
-        <Eye x={25} y={16.5} sleepy={sleepy} r={2.1} />
-        <Eye x={35} y={16.5} sleepy={sleepy} r={2.1} />
-        <Cheek x={22.5} y={20} r={1.4} />
-        <Cheek x={37.5} y={20} r={1.4} />
-      </>
-    ),
-    turtle: (
-      <>
-        <ellipse cx="47" cy="19" rx="7" ry="5.5" fill={fin} />
-        <path d="M18 26 L8 33 L20 30 Z M36 26 L44 34 L40 27 Z M20 13 L12 6 L24 11 Z M36 13 L44 7 L40 13 Z" fill={fin} />
-        <path d="M14 23 C 14 6, 42 6, 42 23 Z" fill={body} />
-        <path d="M14 23 h28" stroke={fin} strokeWidth="2" />
-        <path d="M17 21 C 17.5 9.5, 38.5 9.5, 39 21" {...STITCH} />
-        <path d="M22 12.5 l6 4 l6 -4 M28 16.5 v5" stroke={fin} strokeWidth="1.2" fill="none" strokeDasharray="1.8 1.4" opacity="0.9" />
-        <Eye x={49} y={18} sleepy={sleepy} r={1.9} />
-        <Cheek x={50} y={21.5} r={1.2} />
-      </>
-    ),
-  }
-  return (
-    <svg className="aq-svg" viewBox="0 0 60 40" aria-hidden="true">
-      <g filter={felt ? `url(#${felt})` : undefined}>{shapes[kind]}</g>
-      {golden && (
-        <g className="aq-glints" fill="#fffbe6">
-          <path className="aq-glint" d="M22 9 l1 2.6 l2.6 1 l-2.6 1 l-1 2.6 l-1 -2.6 l-2.6 -1 l2.6 -1 Z" />
-          <path className="aq-glint aq-glint-2" d="M44 28 l0.8 2 l2 0.8 l-2 0.8 l-0.8 2 l-0.8 -2 l-2 -0.8 l2 -0.8 Z" />
-          <path className="aq-glint aq-glint-3" d="M33 4 l0.6 1.6 l1.6 0.6 l-1.6 0.6 l-0.6 1.6 l-0.6 -1.6 l-1.6 -0.6 l1.6 -0.6 Z" />
-        </g>
-      )}
-    </svg>
-  )
-}
 
 const SHELL_COLOURS = ['#f7c9c4', '#f5dcc2', '#e9d3f0', '#fbe3b8']
 

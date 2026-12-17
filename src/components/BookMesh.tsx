@@ -780,7 +780,7 @@ export function BookMesh(props: BookMeshProps) {
       {souvenir && <TuckedSouvenir dims={dims} kind={souvenir.kind} country={souvenir.country} seed={book.id} />}
       {ribbon && <UpNextRibbon dims={dims} color={book.color} on={upNext} onGone={() => setRibbon(false)} />}
       {hasClip(book) && (
-        <Bookmark dims={dims} progress={book.progress ?? 0} color={props.clipColor ?? RAINBOW[0]} flight={darts?.flight} checkout={bookCheckout(book)} />
+        <Bookmark ribbon={kind === 'paper' ? satinRibbonColour(book.color) : undefined} dims={dims} progress={book.progress ?? 0} color={props.clipColor ?? RAINBOW[0]} flight={darts?.flight} checkout={bookCheckout(book)} />
       )}
       {/* a signed copy (BOOKS A): the gold sticker on the front cover, only while it is out or face-out */}
       {book.signed && kind === 'paper' && (out || faceOut) && (
@@ -1382,13 +1382,56 @@ function paperclipGeometry() {
   return new THREE.TubeGeometry(curve, 220, CLIP.wire, 8, false)
 }
 
+/**
+ * The satin ribbon marker of the book she is reading (T-0227, Hanna 17 December 2026): a short
+ * tail peeking out of the top of the pages next to the clip, its end cut in a V. One shared
+ * geometry and a material per colour, so a reading book draws one mesh more.
+ */
+let ribbonGeometry: THREE.BufferGeometry | null = null
+function satinRibbonGeometry(): THREE.BufferGeometry {
+  if (ribbonGeometry) return ribbonGeometry
+  const w = 0.007
+  const h = 0.03
+  const shape = new THREE.Shape()
+  shape.moveTo(-w / 2, 0)
+  shape.lineTo(w / 2, 0)
+  shape.lineTo(w / 2, h)
+  shape.lineTo(0, h - w * 0.7)
+  shape.lineTo(-w / 2, h)
+  shape.closePath()
+  ribbonGeometry = new THREE.ShapeGeometry(shape)
+  return ribbonGeometry
+}
+const ribbonMaterials = new Map<string, THREE.MeshStandardMaterial>()
+function satinRibbonMaterial(color: string): THREE.MeshStandardMaterial {
+  let m = ribbonMaterials.get(color)
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.1, side: THREE.DoubleSide })
+    ribbonMaterials.set(color, m)
+  }
+  return m
+}
+/** The ribbon's colour: a deep satin red, or a deep blue on a red-ish book so it shows. */
+export function satinRibbonColour(bookColour: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(bookColour)
+  if (!m) return '#9c2f45'
+  const n = parseInt(m[1], 16)
+  const r = (n >> 16) & 255
+  const g = (n >> 8) & 255
+  const b = n & 255
+  return r > 140 && r > g * 1.6 && r > b * 1.6 ? '#2f4a8c' : '#9c2f45'
+}
+
 function Bookmark({
+  ribbon,
   dims,
   progress,
   color,
   flight,
   checkout,
 }: {
+  /** the satin ribbon marker's colour (satinRibbonColour) */
+  ribbon?: string
   dims: BookDims
   progress: number
   color: string
@@ -1426,6 +1469,16 @@ function Bookmark({
         <FlightBookmark x={x} y={dims.h / 2 + 0.008} z={0} flight={flight} />
       ) : (
         <mesh castShadow geometry={geometry} material={material} position={[x, y, 0]} />
+      )}
+      {ribbon && (
+        // a little further from the spine than the clip, its tail leaning out over the pages
+        <mesh
+          geometry={satinRibbonGeometry()}
+          material={satinRibbonMaterial(ribbon)}
+          position={[x + CLIP.width * 0.9 + 0.006, dims.h / 2 - 0.004, 0.0015]}
+          rotation={[-0.35, 0, -0.18]}
+          raycast={() => null}
+        />
       )}
       {checkout && <CheckoutTag text={checkout} x={x} y={dims.h / 2 + CLIP.out} />}
     </group>

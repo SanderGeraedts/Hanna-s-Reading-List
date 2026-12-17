@@ -33,20 +33,25 @@ export interface WeekCompare {
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
-const amount = (books: readonly Book[], to: string): WeekAmount => {
+/** Podcast minutes (T-0157) from Monday of the week of `to` up to `to` (Hanna, 17 Dec 2026: podcasts count as listened). */
+const podcastMinutes = (podcasts: Readonly<Record<string, number>> | undefined, from: string, to: string) =>
+  Math.round(Object.entries(podcasts ?? {}).reduce((sum, [day, m]) => (day >= from && day <= to && m > 0 ? sum + m : sum), 0))
+
+const amount = (books: readonly Book[], to: string, podcasts?: Readonly<Record<string, number>>): WeekAmount => {
   const w = yourWeek(books, to)
-  return { pages: w.pages, minutes: w.minutes }
+  return { pages: w.pages, minutes: w.minutes + podcastMinutes(podcasts, w.from, to) }
 }
 
-export function weekCompare(books: readonly Book[], today = localDay()): WeekCompare {
+/** `podcasts`: her podcast minutes per day; they add to the minutes listened. */
+export function weekCompare(books: readonly Book[], today = localDay(), podcasts?: Readonly<Record<string, number>>): WeekCompare {
   const w = yourWeek(books, today)
   const weekdayIndex = w.days.findIndex((d) => d.day === today)
   return {
     from: w.from,
     today,
-    now: { pages: w.pages, minutes: w.minutes },
-    lastSoFar: amount(books, addDay(today, -7)),
-    lastFull: amount(books, lastSunday(today)),
+    now: amount(books, today, podcasts),
+    lastSoFar: amount(books, addDay(today, -7), podcasts),
+    lastFull: amount(books, lastSunday(today), podcasts),
     weekday: WEEKDAYS[weekdayIndex],
   }
 }

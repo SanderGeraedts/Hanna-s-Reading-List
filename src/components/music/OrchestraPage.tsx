@@ -54,6 +54,8 @@ interface Props {
   today?: string
   /** '🌙 Night stage →': the night stage moved to the 🌙 Night page (Hanna, 4 Dec 2026) */
   onOpenNight?: () => void
+  /** a part of the 🌙 Night page (T-0234): a smaller heading, and no link back to it */
+  embedded?: boolean
   /** her calm-sounds volume (0 to 1), which the orchestra plays at (Hanna, 5 Dec 2026) */
   soundVolume?: number
   /** her Sinterklaas record: the liedjes her shoe brought (5 Dec 2026) */
@@ -66,7 +68,7 @@ interface Props {
   audience?: readonly AudiencePet[]
 }
 
-export function OrchestraPage({ books, today = localDay(), onOpenNight, soundVolume = DEFAULT_VOLUME, sint, concerts, onConcertsChange, audience = [] }: Props) {
+export function OrchestraPage({ books, today = localDay(), onOpenNight, embedded = false, soundVolume = DEFAULT_VOLUME, sint, concerts, onConcertsChange, audience = [] }: Props) {
   const { days: practice } = usePractice()
   const combo = useMemo(() => comboDays(books, practice, today), [books, practice, today])
   const years = useMemo(() => orchestraYears(books, practice, combo, today), [books, practice, combo, today])
@@ -132,10 +134,10 @@ export function OrchestraPage({ books, today = localDay(), onOpenNight, soundVol
 
   const count = shown.music.musicians.length
   return (
-    <div className="dashboard">
+    <div className={embedded ? 'night-concert' : 'dashboard'}>
       <div className="orchestra-page">
         <header className="challenges-head">
-          <h1>🎻 Orchestra</h1>
+          {embedded ? <h2>🎻 Evening concert</h2> : <h1>🎻 Orchestra</h1>}
           <button type="button" className="btn orchestra-play" aria-pressed={ownPlaying} onClick={play}>
             {ownPlaying ? '■ Stop' : '▶ Play'}
           </button>

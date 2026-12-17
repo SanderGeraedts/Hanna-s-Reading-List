@@ -55,3 +55,15 @@ describe('the compare words', () => {
     expect(weekLine(15, 0, 'pages')).toMatchObject({ text: 'last week: nothing', kind: 'none' })
   })
 })
+
+describe('podcasts in the week compare (Hanna, 17 Dec 2026)', () => {
+  it('adds podcast minutes to this week, last week so far and last week in full', () => {
+    // Thursday 17 December 2026: this week from Mon 14, last week Mon 7 to Sun 13
+    const podcasts = { '2026-12-15': 40, '2026-12-08': 20, '2026-12-12': 30, '2026-12-01': 99 }
+    const c = weekCompare([], '2026-12-17', podcasts)
+    expect(c.now.minutes).toBe(40)
+    expect(c.lastSoFar.minutes).toBe(20)
+    expect(c.lastFull.minutes).toBe(50)
+    expect(hasWeekCompare(c)).toBe(true)
+  })
+})

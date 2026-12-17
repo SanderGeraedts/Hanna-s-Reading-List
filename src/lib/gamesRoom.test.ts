@@ -7,6 +7,7 @@ import { PREDICT_BUDGET } from './darts/predict'
 import { byteSize } from './extras'
 import { LEVELS_MAX } from './darts/levels'
 import type { MatchLevels } from './darts/levels'
+import { BATTLES_BUDGET } from './battles'
 import { ROOM_BUDGET, cleanRoom, mergeRoom, moveBack, moveIn, roomBytes, roomToSaveBack } from './gamesRoom'
 
 /** Bookbinding and Book post in the `games` field (T-0171, D-0136): caps of 30, move-over, merge, size. */
@@ -120,6 +121,38 @@ describe('size (T-0171 Done when)', () => {
     expect(bytes).toBeLessThan(ROOM_BUDGET)
     // the brackets may take 31 kB since D-0139: brackets and room together stay far under the 64 kB field
     expect(byteSize({ predict: 'p'.repeat(PREDICT_BUDGET), ...room })).toBeLessThan(40 * 1024)
+  })
+
+  it('with Bookish Battles at its most (T-0228) the room fits its 5 kB budget, and brackets plus room stay under 40 kB', () => {
+    const lv: MatchLevels = { a: 9_999_999_999_999, s: 999_999, x: 'h'.repeat(LEVELS_MAX + 50) }
+    const long = '🦊'.repeat(200)
+    const bb = {
+      at: Number.MAX_SAFE_INTEGER,
+      st: '2026-12-17',
+      h: [4, 5, 7],
+      lv: [5, 5, 5, 5],
+      o: 7,
+      rs: '2026-12-14',
+      n: 19,
+      w: '2026-12-17',
+      r: '2026-12-17',
+      f: { h: 999, c: 9999, t: 999, e: 255, u: 7, l: [long, long, long, long] },
+      wd: Array.from({ length: 30 }, () => '2026-12-17'),
+      hi: 1,
+    }
+    const room = cleanRoom({ bind: FULLEST_BIND, post: FULLEST_POST, lv, bb })
+    expect(room.bb).toBeDefined()
+    expect(room.bb!.f!.l).toHaveLength(3)
+    expect(byteSize(room.bb)).toBeLessThan(BATTLES_BUDGET)
+    expect(ROOM_BUDGET).toBe(5 * 1024)
+    expect(roomBytes(room)).toBeLessThan(ROOM_BUDGET)
+    expect(byteSize({ predict: 'p'.repeat(PREDICT_BUDGET), ...room })).toBeLessThan(40 * 1024)
+    // the newest copy of the battles wins, whichever side it is on
+    const older = { ...room.bb!, at: 5, n: 2 }
+    expect(mergeRoom({ bb: older }, { bb: room.bb }).bb).toEqual(room.bb)
+    expect(mergeRoom({ bb: room.bb }, { bb: older }).bb).toEqual(room.bb)
+    // and the other games are untouched by it
+    expect(cleanRoom({ bind: FULLEST_BIND, bb }).bind).toEqual(cleanRoom({ bind: FULLEST_BIND }).bind)
   })
 
   it('the whole games field (brackets at their 31 kB most (D-0139), both games at their most) stays well under 64 kB', () => {

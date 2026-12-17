@@ -264,13 +264,14 @@ describe('spine parts', () => {
     expect(solo.bands).toBe(0)
     expect(solo.seriesNumber).toBeUndefined()
   })
-  it('a library label for library and borrowed books, a price tag on a wish, creases on a read paperback', async () => {
+  it('a library label for library and borrowed books, a price tag on a wish, creases on a re-read paperback (T-0227: read once is fresh)', async () => {
     const { spineParts } = await import('./bookLooks')
     expect(spineParts(book({ formats: ['borrowed'], authors: ['Jane Austen'] })).label).toBe('AUS')
     expect(spineParts(book({ wish: true, price: 12.5 })).priceTag).toBe('€12.50')
     expect(spineParts(book({ price: 12.5 })).priceTag).toBeUndefined()
-    expect(spineParts(book({ status: 'read', formats: ['paperback'] })).creases).toBe(2)
-    expect(spineParts(book({ status: 'read', readCount: 3, formats: ['paperback'] })).creases).toBe(6)
+    expect(spineParts(book({ status: 'read', formats: ['paperback'] })).creases).toBe(0)
+    expect(spineParts(book({ status: 'read', readCount: 3, formats: ['paperback'] })).creases).toBe(3)
+    expect(spineParts(book({ status: 'read', readCount: 6, formats: ['paperback'] })).creases).toBe(9)
     expect(spineParts(book({ status: 'read', formats: ['hardcover'] })).creases).toBe(0)
   })
   it('the two-tone band only from a clean saved colour', async () => {

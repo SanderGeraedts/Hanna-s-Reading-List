@@ -3,6 +3,7 @@ import { TREASURE } from '#/lib/shelfLayout'
 import { TREASURE_NAMES } from '#/lib/shelfTreasures'
 import type { BookTreasureKind, TreasureKind } from '#/lib/shelfTreasures'
 import { KEEPSAKE_MODELS } from '#/lib/keepsakeModels'
+import { THINGS } from '#/lib/roomThings'
 import { MAX_TREASURE_TRIANGLES, treasureFelt, treasureGeometry } from './treasureModels'
 import { feltMaterial } from './creatures/felt'
 import { sharedCreatureMaterials } from './creatures/model'
@@ -15,7 +16,9 @@ import { sharedCreatureMaterials } from './creatures/model'
 
 const bookKinds = Object.keys(TREASURE_NAMES) as BookTreasureKind[]
 const keepsakeKinds = [...new Set([...Object.values(KEEPSAKE_MODELS).flatMap((y) => Object.values(y ?? {})), 'gift' as const])]
-const kinds: TreasureKind[] = [...bookKinds, ...keepsakeKinds]
+// her own things (T-0227) stand on the same plinth, inside the same footprint
+const thingKinds = THINGS.map((t) => t.kind)
+const kinds: TreasureKind[] = [...bookKinds, ...keepsakeKinds, ...thingKinds]
 
 describe('felt treasures', () => {
   it('has a model for every treasure and every keepsake', () => {

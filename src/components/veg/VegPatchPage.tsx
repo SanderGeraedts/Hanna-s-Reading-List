@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
@@ -26,8 +26,9 @@ import {
   seedBox,
   seedContext,
 } from '#/lib/veg/patch'
-import { FeltFilter } from '../VillagerArt'
-import { BedArt, VegIcon } from './VegArt'
+import { bedSeason } from '#/lib/veg/look'
+import { PlushFelt } from '../PlushFelt'
+import { BedArt, DishArt, PantryArt, VegIcon } from './VegArt'
 
 interface Props {
   books: Book[]
@@ -58,6 +59,9 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
   const toNext = recipesToNextBed(veg, bonus)
   const [said, setSaid] = useState<string | null>(null)
   const active = !!onChange && canSave
+  // the beds wear the garden's season (T-0223); on the dev server ?season= previews another
+  const [season, setSeason] = useState(() => bedSeason(today))
+  useEffect(() => setSeason(bedSeason(today, location.search, import.meta.env.DEV && import.meta.env.MODE !== 'test')), [today])
 
   const pickBed = (index: number) => {
     const bed = beds[index]
@@ -82,7 +86,7 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
       <div className="veg-page">
         <svg className="veg-defs" width="0" height="0" aria-hidden="true" focusable="false">
           <defs>
-            <FeltFilter id={felt} />
+            <PlushFelt id={felt} />
           </defs>
         </svg>
         <header className="challenges-head">
@@ -96,7 +100,7 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
           <h2 id="veg-beds-title" className="veg-title">
             Your beds
           </h2>
-          <p className="veg-line small-text">
+          <p className="veg-line small-text" data-season={season}>
             {beds.length} {beds.length === 1 ? 'bed' : 'beds'}
             {toNext !== null ? ` · cook ${toNext} more ${toNext === 1 ? 'recipe' : 'recipes'} for another bed` : ` · all ${MAX_BEDS} beds open`}
           </p>
@@ -113,7 +117,7 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
                     onClick={() => pickBed(b.index)}
                     aria-label={ripe ? `Pick the ${b.kind.many}` : `Bed ${b.index + 1}: ${bedLine(b)}`}
                   >
-                    <BedArt kind={b.kind} stage={b.stage} felt={felt} />
+                    <BedArt kind={b.kind} stage={b.stage} felt={felt} season={season} />
                     {ripe && (
                       <span className="veg-sparkles" aria-hidden="true">
                         <i />
@@ -157,11 +161,12 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
           {pantryRows.length === 0 ? (
             <p className="veg-line small-text">Empty for now. Pick something ripe and it goes in here.</p>
           ) : (
-            <ul className="veg-pantry">
+            <ul className="veg-pantry veg-shelf">
               {pantryRows.map(({ kind, n }) => (
                 <li key={kind.id} className={`veg-jar${kind.rare ? ' rare' : ''}`} title={kind.many}>
-                  <VegIcon kind={kind} felt={felt} size={34} />
-                  <span className="small-text">{countText(kind, n)}</span>
+                  <PantryArt kind={kind} n={n} felt={felt} />
+                  <span className="veg-plank" aria-hidden="true" />
+                  <span className="small-text veg-jar-count">{countText(kind, n)}</span>
                 </li>
               ))}
             </ul>
@@ -198,15 +203,17 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
                 <li
                   key={r.id}
                   className={`veg-recipe${times > 0 ? ' cooked' : ''}${r.special ? ' special' : ''}`}
-                  style={times > 0 ? ({ '--veg-card': r.card } as CSSProperties) : undefined}
+                  style={{ '--veg-card': r.card } as CSSProperties}
                   data-recipe={r.id}
                 >
                   <div className="veg-recipe-head">
-                    <span className="veg-recipe-emoji" aria-hidden="true">
-                      {r.emoji}
+                    <span className="veg-dish">
+                      <DishArt recipe={r} felt={felt} />
                     </span>
-                    <h3 className="veg-recipe-name">{r.name}</h3>
-                    {times > 0 && <span className="veg-recipe-times small-text">{times === 1 ? 'cooked' : `cooked ${times}×`}</span>}
+                    <div className="veg-recipe-title">
+                      <h3 className="veg-recipe-name">{r.name}</h3>
+                      {times > 0 && <span className="veg-recipe-times small-text">{times === 1 ? 'cooked' : `cooked ${times}×`}</span>}
+                    </div>
                   </div>
                   <ul className="veg-needs" aria-label={`Needs ${needsText(r)}`}>
                     {r.needs.map(([k, n]) => {

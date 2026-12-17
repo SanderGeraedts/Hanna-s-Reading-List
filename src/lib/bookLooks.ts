@@ -150,9 +150,70 @@ export function spineInitial(title: string): string {
   return (first?.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase()
 }
 
-/** A little foil shimmer on the titles of fantasy, romance and romantasy books. */
-export function hasFoil(book: Pick<Book, 'genres'>): boolean {
-  return !!book.genres?.some((g) => /fantas|romance|romantasy/i.test(g))
+/**
+ * A little foil shimmer on the titles of fantasy, romance and romantasy books, and gold foil on
+ * every hardcover and leather classic (T-0227, Hanna 17 December 2026).
+ */
+export function hasFoil(book: Partial<Pick<Book, 'genres' | 'formats' | 'format' | 'year' | 'storytelId'>>): boolean {
+  if (book.genres?.some((g) => /fantas|romance|romantasy/i.test(g))) return true
+  if (isClassic({ genres: book.genres, year: book.year })) return true
+  return formatsOf(book as Book).includes('hardcover')
+}
+
+/**
+ * How worn and loved a book looks (T-0227, Hanna 17 December 2026), by how often she read it:
+ * once (or not yet) fresh; twice only a hint (a barely softer colour); three or four times gently
+ * loved (softer, a little faded, a rounded spine, a few fine creases, a bumped corner); five times
+ * or more really battered (clear creases, a faded spine, worn edges, a little tape repair).
+ * The same every time for a book; nothing is saved (D-0044). A wish is shop-new.
+ */
+export type WearTier = 'fresh' | 'hint' | 'loved' | 'battered'
+
+export function wearTier(book: Pick<Book, 'wish' | 'readCount' | 'status'>): WearTier {
+  if (book.wish) return 'fresh'
+  const reads = timesRead(book as Book)
+  if (reads >= 5) return 'battered'
+  if (reads >= 3) return 'loved'
+  if (reads === 2) return 'hint'
+  return 'fresh'
+}
+
+/**
+ * The lettering on a spine, to suit the cover (T-0227): a classic's engraved serif, a thriller's
+ * bold sans, a romance's swirly script, a children's book's rounded letters, and otherwise the
+ * bookish serif every spine had.
+ */
+export type SpineFace = 'serif' | 'classic' | 'script' | 'bold' | 'rounded'
+
+export function spineFace(book: Pick<Book, 'genres' | 'year'>): SpineFace {
+  if (isClassic(book)) return 'classic'
+  const g = (book.genres ?? []).join(' ').toLowerCase()
+  if (/romance|romantasy|poetry|poëzie/.test(g)) return 'script'
+  if (/thriller|crime|mystery|detective|horror|suspense/.test(g)) return 'bold'
+  if (/child|kinder|middle grade|picture book|humou?r/.test(g)) return 'rounded'
+  return 'serif'
+}
+
+/** The little emblem at the bottom of the spine: a moon for a sleep read, a star for five stars, a heart for a favourite. */
+export type SpineEmblem = 'moon' | 'star' | 'heart'
+
+export function spineEmblem(book: Pick<Book, 'sleepRead' | 'rating' | 'characters'>): SpineEmblem | undefined {
+  if (book.sleepRead) return 'moon'
+  if (typeof book.rating === 'number' && book.rating >= 5) return 'star'
+  if ((typeof book.rating === 'number' && book.rating >= 4.5) || book.characters?.some((c) => c.fav)) return 'heart'
+  return undefined
+}
+
+/**
+ * Where the title goes on a spine `H` pixels long (T-0227): between the top's bands and series
+ * number (`start`) and the emblem, medal or price tag at the bottom (`end`), never longer than
+ * 82% of the spine, with a hair of air at both ends. No author on the spine (Hanna, 17 December).
+ */
+export function spineTitleRun(H: number, start: number, end: number): { from: number; length: number } {
+  const air = H * 0.012
+  const from = start + air
+  const length = Math.max(0, Math.min(H * 0.82, end - air - from))
+  return { from, length }
 }
 
 /**
@@ -237,9 +298,23 @@ export interface SpineParts {
   label?: string
   /** the price-tag sticker on a wish */
   priceTag?: string
-  /** soft creases on a read paperback's spine: more for re-reads */
+  /** creases down the spine: none while fresh, more the more she re-read it (T-0227) */
   creases: number
   wear: number
+  /** fresh, a hint, gently loved or battered (wearTier) */
+  tier: WearTier
+  /** the lettering style (spineFace) */
+  face: SpineFace
+  /** the little emblem at the bottom (spineEmblem) */
+  emblem?: SpineEmblem
+}
+
+/** Creases by wear: a soft paperback creases most, boards and leather a little. */
+export function spineCreases(tier: WearTier, finish: Finish): number {
+  const soft = finish === 'gloss' || finish === 'library'
+  if (tier === 'battered') return soft ? 9 : 5
+  if (tier === 'loved') return soft ? 3 : 2
+  return 0
 }
 
 const HEX = /^#[0-9a-f]{6}$/i
@@ -264,8 +339,11 @@ export function spineParts(book: Book, series?: { key: string; index?: number },
     ...(cleanAccent(book.accent) && { accent: cleanAccent(book.accent) }),
     ...(finish === 'library' && { label: letters || 'LIB' }),
     ...(book.wish && typeof book.price === 'number' && book.price > 0 && { priceTag: `€${book.price.toFixed(2)}` }),
-    creases: finish === 'gloss' && !book.wish ? Math.min(8, timesRead(book) * 2) : 0,
+    creases: spineCreases(wearTier(book), finish),
     wear,
+    tier: wearTier(book),
+    face: spineFace(book),
+    ...(spineEmblem(book) && { emblem: spineEmblem(book) }),
   }
 }
 
