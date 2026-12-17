@@ -1,3 +1,4 @@
+import type { ThingKind } from './roomThings'
 import type { Book } from './library'
 import { timesRead } from './library'
 import { seriesGroups } from './series'
@@ -27,7 +28,7 @@ export type MilestoneKind = 'lamp' | 'globe' | 'gold-books'
 /** what a treasure from her books is */
 export type BookTreasureKind = KeepsakeKind | MilestoneKind | 'trophy'
 /** what stands on the shelf: a treasure from her books, or a holiday keepsake (5 Dec 2026, keepsakeModels) */
-export type TreasureKind = BookTreasureKind | KeepsakeModel
+export type TreasureKind = BookTreasureKind | KeepsakeModel | ThingKind
 
 export interface Treasure {
   /** stable key */

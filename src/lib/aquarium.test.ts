@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { GOLDEN, SLEEPY_SIZE, aquariumTanks, completedSeriesByYear, fishColours, fishKind, fishOf, fishSize, longestRunByYear, tankHeight, tankLine } from './aquarium'
+import { DAY_KINDS, FISH_PALETTES, GOLDEN, NIGHT_KINDS, SLEEPY_SIZE, aquariumTanks, completedSeriesByYear, fishLook, fishOf, fishSize, longestRunByYear, tankEvening, tankHeight, tankLine } from './aquarium'
 
 const book = (id: string, extra: Partial<Book> = {}): Book => ({
   id,
@@ -13,28 +13,29 @@ const book = (id: string, extra: Partial<Book> = {}): Book => ({
 })
 const read = (id: string, days: string[], extra: Partial<Book> = {}) => book(id, { status: 'read', finished: days, ...extra })
 
-describe('the kind of fish for a genre (T-0177)', () => {
-  it('gives each of her genres its own fish', () => {
-    expect(fishKind(['Fantasy'])).toBe('seahorse')
-    expect(fishKind(['Romance'])).toBe('angelfish')
-    expect(fishKind(['Thriller'])).toBe('pufferfish')
-    expect(fishKind(['Crime'])).toBe('pufferfish')
-    expect(fishKind(['Cozy'])).toBe('clownfish')
-    expect(fishKind(['Cosy mystery'])).toBe('clownfish')
-    expect(fishKind(['Mystery'])).toBe('clownfish')
-    expect(fishKind(['Classics'])).toBe('goldfish')
-    expect(fishKind(['Literary fiction'])).toBe('goldfish')
-    expect(fishKind(['Science fiction'])).toBe('jellyfish')
-    expect(fishKind(['Non-fiction'])).toBe('turtle')
+describe('the kind and colours of a fish (T-0224)', () => {
+  it('is a real kind in one of its pretty colourings, random but fixed per book', () => {
+    const a = fishLook('book-1', false)
+    expect(fishLook('book-1', false)).toEqual(a)
+    expect(DAY_KINDS).toContain(a.kind)
+    expect(FISH_PALETTES[a.kind]).toContainEqual(a.colours)
+    // over many books every day kind turns up, in more than one colouring
+    const looks = Array.from({ length: 400 }, (_, i) => fishLook(`id-${i}`, false))
+    expect(new Set(looks.map((l) => l.kind))).toEqual(new Set(DAY_KINDS))
+    expect(new Set(looks.filter((l) => l.kind === 'clownfish').map((l) => l.colours.body)).size).toBeGreaterThan(1)
   })
-  it('reads a cosy murder mystery as a clownfish, not a thriller', () => {
-    expect(fishKind(['Cozy murder mystery'])).toBe('clownfish')
+  it('no longer follows the cover or the genre', () => {
+    const one = fishOf(book('same', { color: '#000000', genres: ['Fantasy'] }), false)
+    const two = fishOf(book('same', { color: '#ff0000', accent: '#00ff00', genres: ['Romance'] }), false)
+    expect([two.kind, two.body, two.fin, two.accent]).toEqual([one.kind, one.body, one.fin, one.accent])
   })
-  it('takes the first genre that has a fish, and a minnow when none has', () => {
-    expect(fishKind(['Young adult', 'Romance', 'Fantasy'])).toBe('angelfish')
-    expect(fishKind(['Young adult'])).toBe('minnow')
-    expect(fishKind([])).toBe('minnow')
-    expect(fishKind(undefined)).toBe('minnow')
+  it('makes a sleep read a glowing night creature, never a day fish', () => {
+    const kinds = new Set(Array.from({ length: 200 }, (_, i) => fishLook(`s-${i}`, true).kind))
+    expect(kinds).toEqual(new Set(NIGHT_KINDS))
+    const f = fishOf(book('n', { rating: 5 }), true)
+    expect(NIGHT_KINDS as readonly string[]).toContain(f.kind)
+    // a 5-star sleep read stays a night creature, not the golden fish
+    expect(f.golden).toBeUndefined()
   })
 })
 
@@ -48,14 +49,6 @@ describe('a fish’s size and colours (T-0177)', () => {
     expect(fishSize(150)).toBeLessThan(fishSize(450))
     expect(fishSize(undefined)).toBe(1)
     expect(fishSize(0)).toBe(1)
-  })
-  it('softens the cover colour to pastel, with fins from the second colour', () => {
-    const { body, fin } = fishColours({ color: '#000000', accent: '#ff0000' })
-    expect(body).toBe('#808080')
-    expect(fin).toBe('#ff6666')
-    // without a second colour the fins are a deeper shade of the body
-    const plain = fishColours({ color: '#000000' })
-    expect(plain.fin).toBe('#333333')
   })
   it('is a little sleepy fish near the bottom for a sleep read', () => {
     const awake = fishOf(book('a', { pages: 300 }), false)
@@ -144,6 +137,31 @@ describe('her tanks, one per reading year (T-0177)', () => {
       ['a', false],
     ])
   })
+  it('lets the fish of one series swim as a school, only with two or more in the tank (T-0224)', () => {
+    const s = (id: string, n: number, day: string, series: string) => read(id, [day], { series, seriesIndex: n })
+    const books = [s('m1', 1, '2026-01-01', 'Moonlight'), s('m2', 2, '2026-02-01', 'Moonlight'), s('x1', 1, '2026-04-01', 'Lonely'), s('x2', 2, '2025-04-01', 'Lonely'), read('a', ['2026-03-01'])]
+    const t = aquariumTanks(books).find((t) => t.year === 2026)!
+    const school = (id: string) => t.fish.find((f) => f.bookId === id)!.school
+    expect(school('m1')).toBeDefined()
+    expect(school('m2')).toBe(school('m1'))
+    expect(school('x1')).toBeUndefined()
+    expect(school('a')).toBeUndefined()
+  })
+  it('grows a glowing sea plant for each month she read a sleep read in (T-0224)', () => {
+    const books = [
+      read('s', ['2026-03-20'], { sleepRead: true, readingLog: { '2026-02-10': 0.1, '2026-03-02': 0.2, '2025-12-30': 0.1 } }),
+      read('a', ['2026-05-01'], { readingLog: { '2026-07-01': 0.5 } }),
+    ]
+    const t = aquariumTanks(books).find((t) => t.year === 2026)!
+    expect(t.nightMonths).toEqual([2, 3])
+    expect(aquariumTanks([read('a', ['2026-05-01'])])[0].nightMonths).toBeUndefined()
+    expect(tankLine(t)).toContain('1 night creature')
+  })
+  it('keeps the diver going on sleep-read nights: they count as reading days already (T-0224)', () => {
+    const days = Array.from({ length: 14 }, (_, i) => `2026-01-${String(i + 1).padStart(2, '0')}`)
+    const sleepOnly = read('s', ['2026-01-14'], { sleepRead: true, readingLog: Object.fromEntries(days.map((d) => [d, 0.05])) })
+    expect(aquariumTanks([sleepOnly])[0].diver).toBe(true)
+  })
   it('has no tanks when she has finished nothing', () => {
     expect(aquariumTanks([book('a'), book('b', { status: 'reading' })])).toEqual([])
   })
@@ -174,8 +192,8 @@ describe('the new finds in a tank (T-0185)', () => {
     const t = tank([read('g', ['2026-02-01'], { rating: 5, genres: ['Fantasy'] }), read('h', ['2026-02-02'], { rating: 4.5 })], 2026)
     const g = t.fish.find((f) => f.bookId === 'g')!
     expect(g.golden).toBe(true)
-    expect(g.kind).toBe('seahorse')
-    expect({ body: g.body, fin: g.fin }).toEqual(GOLDEN)
+    expect(g.kind).toBe(fishLook('g', false).kind)
+    expect({ body: g.body, fin: g.fin, accent: g.accent }).toEqual(GOLDEN)
     expect(t.fish.find((f) => f.bookId === 'h')!.golden).toBeUndefined()
   })
 
@@ -240,5 +258,18 @@ describe('the new finds in a tank (T-0185)', () => {
     }
     expect(tankLine(t)).toBe('1 fish · 1 golden fish · 2 shells · 1 starfish · diver')
     expect(tankLine({ ...t, fish: [], shells: ['A'], starfish: undefined, diver: false })).toBe('0 fish · 1 shell')
+  })
+})
+
+describe('the tank’s evening (T-0224)', () => {
+  it('starts at the app’s evening hour and ends when a new day starts; the dev server previews either', () => {
+    expect(tankEvening(new Date(2026, 11, 17, 16, 59))).toBe(false)
+    expect(tankEvening(new Date(2026, 11, 17, 17, 0))).toBe(true)
+    expect(tankEvening(new Date(2026, 11, 17, 23, 30))).toBe(true)
+    expect(tankEvening(new Date(2026, 11, 18, 7, 0))).toBe(false)
+    expect(tankEvening(new Date(2026, 11, 17, 10, 0), '?demo=1&tank=evening', true)).toBe(true)
+    expect(tankEvening(new Date(2026, 11, 17, 20, 0), '?tank=day', true)).toBe(false)
+    // only as a preview
+    expect(tankEvening(new Date(2026, 11, 17, 10, 0), '?tank=evening', false)).toBe(false)
   })
 })

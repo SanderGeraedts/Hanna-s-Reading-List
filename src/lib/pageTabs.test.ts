@@ -2,15 +2,20 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_TABS,
   EDGE_PX,
+  HUB_KEY,
   TABS_KEY,
+  TAB_IDS,
   addTab,
   cleanTabs,
   isClearSwipe,
   moveTab,
+  openHub,
   readTabs,
+  rememberSub,
   removeTab,
   swipeMayStart,
   swipeTarget,
+  tabOf,
   underMore,
   writeTabs,
 } from './pageTabs'
@@ -21,17 +26,39 @@ afterEach(() => {
 })
 
 describe('her tabs (Hanna, 3 Dec 2026)', () => {
-  it('start as the phone bar she had plus Darts', () => {
-    expect(DEFAULT_TABS).toEqual(['shelf', 'dashboard', 'calendar', 'challenges', 'darts'])
+  it('start as Bookshelf, Dashboard, My year, Darts and Night (15 Dec 2026)', () => {
+    expect(DEFAULT_TABS).toEqual(['shelf', 'dashboard', 'year', 'darts', 'night'])
     expect(readTabs()).toEqual(DEFAULT_TABS)
   })
 
   it('a stored value is made safe: unknown ids and repeats dropped, at most five, nothing left is the usual', () => {
-    expect(cleanTabs(['garden', 'nope', 'garden', 'shelf'])).toEqual(['garden', 'shelf'])
-    expect(cleanTabs(['shelf', 'dashboard', 'series', 'stats', 'garden', 'darts'])).toHaveLength(5)
+    expect(cleanTabs(['valley', 'nope', 'valley', 'shelf'])).toEqual(['valley', 'shelf'])
+    expect(cleanTabs(['shelf', 'dashboard', 'books', 'valley', 'games', 'darts'])).toHaveLength(5)
     expect(cleanTabs([])).toEqual(DEFAULT_TABS)
     expect(cleanTabs('shelf')).toEqual(DEFAULT_TABS)
     expect(cleanTabs(null)).toEqual(DEFAULT_TABS)
+  })
+
+  it('a pinned Calendar, Challenges or Orchestra tab becomes the page it went into (15 Dec 2026)', () => {
+    expect(cleanTabs(['shelf', 'calendar', 'challenges', 'darts'])).toEqual(['shelf', 'year', 'darts'])
+    expect(cleanTabs(['challenges', 'shelf', 'calendar'])).toEqual(['year', 'shelf'])
+    expect(cleanTabs(['shelf', 'orchestra', 'night'])).toEqual(['shelf', 'night'])
+    expect(cleanTabs(['orchestra', 'valley'])).toEqual(['night', 'valley'])
+  })
+
+  it('a pinned Village, Aquarium, Creatures, Garden or Choice tree tab becomes the Valley tab, once (T-0231)', () => {
+    for (const old of ['village', 'aquarium', 'creatures', 'garden', 'tree']) expect(cleanTabs(['shelf', old, 'darts'])).toEqual(['shelf', 'valley', 'darts'])
+    expect(cleanTabs(['garden', 'shelf', 'village', 'tree', 'valley'])).toEqual(['valley', 'shelf'])
+    expect(cleanTabs(['aquarium'])).toEqual(['valley'])
+  })
+
+  it('the valley\'s five parts are no tab or More entry, and each sits under the Valley tab (T-0231)', () => {
+    for (const part of ['village', 'aquarium', 'creatures', 'garden', 'tree']) {
+      expect(TAB_IDS as readonly string[]).not.toContain(part)
+      expect(underMore([])).not.toContain(part)
+      expect(tabOf(part)).toBe('valley')
+    }
+    expect(tabOf('valley')).toBe('valley')
   })
 
   it('a pinned Tidy up tab becomes Games (5 Dec 2026)', () => {
@@ -39,18 +66,18 @@ describe('her tabs (Hanna, 3 Dec 2026)', () => {
   })
 
   it('More holds the rest in the usual order (the Veg patch and Bookshop are in Games, 15 Dec 2026)', () => {
-    expect(underMore(DEFAULT_TABS)).toEqual(['series', 'stats', 'creatures', 'garden', 'village', 'aquarium', 'tree', 'night', 'albums', 'games', 'orchestra'])
+    expect(underMore(DEFAULT_TABS)).toEqual(['books', 'valley', 'games'])
   })
 
   it('adds up to five, always keeps one, and moves within the row', () => {
-    const four = ['shelf', 'dashboard', 'darts', 'garden'] as const
-    expect(addTab(four, 'stats')).toEqual([...four, 'stats'])
-    expect(addTab(DEFAULT_TABS, 'garden')).toEqual(DEFAULT_TABS)
-    expect(removeTab(DEFAULT_TABS, 'calendar')).toEqual(['shelf', 'dashboard', 'challenges', 'darts'])
+    const four = ['shelf', 'dashboard', 'darts', 'valley'] as const
+    expect(addTab(four, 'books')).toEqual([...four, 'books'])
+    expect(addTab(DEFAULT_TABS, 'valley')).toEqual(DEFAULT_TABS)
+    expect(removeTab(DEFAULT_TABS, 'year')).toEqual(['shelf', 'dashboard', 'darts', 'night'])
     expect(removeTab(['shelf'], 'shelf')).toEqual(['shelf'])
-    expect(moveTab(DEFAULT_TABS, 'darts', -1)).toEqual(['shelf', 'dashboard', 'calendar', 'darts', 'challenges'])
+    expect(moveTab(DEFAULT_TABS, 'darts', -1)).toEqual(['shelf', 'dashboard', 'darts', 'year', 'night'])
     expect(moveTab(DEFAULT_TABS, 'shelf', -1)).toEqual(DEFAULT_TABS)
-    expect(moveTab(DEFAULT_TABS, 'darts', 1)).toEqual(DEFAULT_TABS)
+    expect(moveTab(DEFAULT_TABS, 'night', 1)).toEqual(DEFAULT_TABS)
   })
 
   it('are kept on this device, and bad stored text reads as the usual', () => {
@@ -127,19 +154,53 @@ describe('🌙 Night joins her tabs once (4 Dec 2026)', () => {
     expect(readTabs()).toEqual(['shelf', 'dashboard', 'darts'])
   })
 
-  it('with five tabs it takes Challenges’ place, at the end; Challenges goes under More', async () => {
+  it('is already one of the usual five, so nothing changes by default', async () => {
     const { addNightOnce } = await import('./pageTabs')
     addNightOnce()
-    expect(readTabs()).toEqual(['shelf', 'dashboard', 'calendar', 'darts', 'night'])
-    expect(underMore(readTabs())).toContain('challenges')
+    expect(readTabs()).toEqual(DEFAULT_TABS)
   })
 
-  it('without Challenges among her five it waits under More', async () => {
+  it('with five tabs and no Night it waits under More', async () => {
     const { addNightOnce } = await import('./pageTabs')
-    writeTabs(['shelf', 'dashboard', 'calendar', 'darts', 'garden'])
+    writeTabs(['shelf', 'dashboard', 'year', 'darts', 'valley'])
     addNightOnce()
-    expect(readTabs()).toEqual(['shelf', 'dashboard', 'calendar', 'darts', 'garden'])
+    expect(readTabs()).toEqual(['shelf', 'dashboard', 'year', 'darts', 'valley'])
     expect(underMore(readTabs())).toContain('night')
+  })
+})
+
+describe('pages with tabs at the top (15 Dec 2026)', () => {
+  it('My year reopens on the tab she used last, and starts on Calendar', () => {
+    expect(openHub('year')).toBe('calendar')
+    rememberSub('challenges')
+    expect(openHub('year')).toBe('challenges')
+    rememberSub('calendar')
+    expect(openHub('year')).toBe('calendar')
+  })
+  it('a tab of My year is under the My year entry, other pages under themselves', () => {
+    expect(tabOf('calendar')).toBe('year')
+    expect(tabOf('challenges')).toBe('year')
+    expect(tabOf('valley')).toBe('valley')
+    expect(openHub('valley')).toBe('valley')
+    // a part of the valley is under the Valley entry, and opens itself when asked for (T-0231)
+    expect(tabOf('garden')).toBe('valley')
+    expect(openHub('garden')).toBe('garden')
+  })
+  it('a bad stored value or blocked storage reads as the first tab', () => {
+    localStorage.setItem(HUB_KEY, '{oops')
+    expect(openHub('year')).toBe('calendar')
+    localStorage.setItem(HUB_KEY, JSON.stringify({ year: 'nope' }))
+    expect(openHub('year')).toBe('calendar')
+  })
+  it('Series, Stats and Albums are tabs of My books, which a pinned old tab becomes', () => {
+    expect(tabOf('stats')).toBe('books')
+    expect(openHub('books')).toBe('series')
+    expect(cleanTabs(['shelf', 'albums', 'series', 'stats', 'darts'])).toEqual(['shelf', 'books', 'darts'])
+  })
+  it('the bracket is a tab of Darts, which always opens on playing', () => {
+    expect(tabOf('bracket')).toBe('darts')
+    rememberSub('bracket')
+    expect(openHub('darts')).toBe('darts')
   })
 })
 

@@ -5,6 +5,8 @@ import type { Post } from './bookPost/store'
 import { byteSize } from './extras'
 import { cleanLevels, mergeLevels } from './darts/levels'
 import type { MatchLevels } from './darts/levels'
+import { cleanBattles, mergeBattles } from './battles'
+import type { Battles } from './battles'
 
 /**
  * Bookbinding and Book post in the `games` field on the server at Sander's home (T-0171, D-0136
@@ -26,10 +28,15 @@ export interface Room {
    * in the extras entry (it is full). At most LEVELS_MAX characters, about 1.2 kB.
    */
   lv?: MatchLevels
+  /** ⚔️ Bookish Battles (T-0228): its own key, at most BATTLES_BUDGET (1.25 kB); the newest copy wins */
+  bb?: Battles
 }
 
-/** Both games at their very most are about 1.6 kB, the match levels 1.2 kB; a save larger than this is refused. */
-export const ROOM_BUDGET = 4 * 1024
+/**
+ * Both games at their very most are about 1.6 kB, the match levels 1.2 kB, Bookish Battles at most
+ * 1.25 kB (T-0228; 4 kB before it); a save larger than this is refused.
+ */
+export const ROOM_BUDGET = 5 * 1024
 
 export const roomBytes = (r: Room) => byteSize(r)
 
@@ -43,6 +50,8 @@ export function cleanRoom(raw: unknown): Room {
   if (post) out.post = post
   const lv = cleanLevels(r.lv)
   if (lv) out.lv = lv
+  const bb = cleanBattles(r.bb)
+  if (bb) out.bb = bb
   return out
 }
 
@@ -51,12 +60,14 @@ export function mergeRoom(...rooms: readonly (Room | undefined)[]): Room {
   let bind: Bind | undefined
   let post: Post | undefined
   let lv: MatchLevels | undefined
+  let bb: Battles | undefined
   for (const r of rooms) {
     bind = mergeBind(bind, r?.bind, MAX_EDITIONS_ROOM)
     post = mergePost(post, r?.post, MAX_POSTCARDS_ROOM)
     lv = mergeLevels(lv, r?.lv)
+    bb = mergeBattles(bb, r?.bb)
   }
-  return { ...(bind && { bind }), ...(post && { post }), ...(lv && { lv }) }
+  return { ...(bind && { bind }), ...(post && { post }), ...(lv && { lv }), ...(bb && { bb }) }
 }
 
 export const sameRoom = (a: Room, b: Room) => JSON.stringify(cleanRoom(a)) === JSON.stringify(cleanRoom(b))

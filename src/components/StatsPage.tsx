@@ -25,8 +25,9 @@ import { useOwnChallenges } from './OwnChallenges'
 import { useChallengeExtras } from './useChallengeExtras'
 import { useKeptDays } from './KeptDaysContext'
 import { MoreGoalsCard, PersonalBestsCard } from './MoreGoals'
-import { NightCard } from './SleepNight'
+import { NightCard, SleepMoonsCard } from './SleepNight'
 import { hasWeekCompare, weekCompare, weekLine } from '#/lib/weekCompare'
+import { minutesByDay as podcastMinutesByDay } from '#/lib/podcasts/listening'
 
 /**
  * The Stats page (T-0080, D-0060): everything about how much Hanna read, for
@@ -79,6 +80,8 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, focusMap =
   const badgeExtras = useChallengeExtras(accountId)
   // the year in darts page of the wrap-up (T-0152)
   const [, , , extras] = useOwnChallenges(accountId)
+  // podcasts count as minutes listened in This week vs last week (Hanna, 17 Dec 2026)
+  const podcastDays = useMemo(() => podcastMinutesByDay(extras.listen), [extras.listen])
   const noTropes = useMemo(() => tropesBlock(books).empty, [books])
   const other = useMemo(() => (against === undefined ? null : yearNumbers(books, against, kept)), [books, against, kept])
 
@@ -168,7 +171,7 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, focusMap =
           </div>
         </section>
 
-        <WeekCompareCard books={books} />
+        <WeekCompareCard books={books} podcasts={podcastDays} />
 
         <div className="stats-grid">
           <div className="dash-column">
@@ -200,6 +203,7 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, focusMap =
             <AuthorsCard books={books} />
             <PileCard books={books} />
             <NightCard books={books} />
+            <SleepMoonsCard books={books} />
             {!noTropes && <TropesCard books={books} onShowBook={onShowBook} />}
           </div>
           <div className="dash-column">
@@ -265,8 +269,8 @@ function StatsBreakdown({ books, year, compare }: { books: Book[]; year: StatsYe
  * minutes so far, against last week up to the same weekday, and last week in full. Always this
  * week, whatever year is picked above; hidden when neither week has any reading.
  */
-export function WeekCompareCard({ books, today = localDay() }: { books: Book[]; today?: string }) {
-  const c = useMemo(() => weekCompare(books, today), [books, today])
+export function WeekCompareCard({ books, today = localDay(), podcasts }: { books: Book[]; today?: string; podcasts?: Readonly<Record<string, number>> }) {
+  const c = useMemo(() => weekCompare(books, today, podcasts), [books, today, podcasts])
   if (!hasWeekCompare(c)) return null
   const rows = [
     { key: 'pages', value: c.now.pages.toLocaleString('en-GB'), label: c.now.pages === 1 ? 'page' : 'pages', line: weekLine(c.now.pages, c.lastSoFar.pages, 'pages') },

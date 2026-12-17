@@ -1,9 +1,11 @@
 import type { Book } from './library'
+import { formatsOf } from './library'
 import { seriesGroups } from './series'
 import { thicknessPages } from './listening'
 import type { NookThemeId } from './nookThemes'
 import { poseOf } from './pose'
-import { EREADER, cdCaseDims, shelfKind, shelfPages } from './bookLooks'
+import { EREADER, bookFinish, cdCaseDims, shelfKind, shelfPages } from './bookLooks'
+import type { Finish } from './bookLooks'
 import type { BookPose } from './pose'
 import { BOOKEND, CD_LEAN_SHARE, LEAN, PILE, PULLED_OUT, SLIM_CD, bookendMix, hasListenCopy, hash as lifeHash, jitterOf, leanAngle, leaned } from './shelfLife'
 import type { BookendKind, EarnedBookend } from './shelfLife'
@@ -42,6 +44,20 @@ function hash(s: string) {
 
 /** The size mix (BOOKS A): from a pocket book to a tall hardcover, about 1.5× apart. */
 export const BOOK_HEIGHT = { min: 0.24, max: 0.36 }
+
+/** The heights a paperback and a hardcover (or leather classic) stand in (T-0227): they overlap a little. */
+export function bookHeightRange(finish: Finish): { min: number; max: number } {
+  return finish === 'gloss' || finish === 'library' ? { min: BOOK_HEIGHT.min, max: 0.315 } : { min: 0.285, max: BOOK_HEIGHT.max }
+}
+
+/**
+ * How thick a paper book stands (T-0227: more spread by page count): a slim novella to a doorstop,
+ * and a hardcover's boards add a few millimetres.
+ */
+export function bookThickness(pages: number, finish: Finish): number {
+  const boards = finish === 'gloss' || finish === 'library' ? 0 : 0.005
+  return Math.min(0.085, Math.max(0.015, 0.033 + (pages - 280) * 0.00009) + boards)
+}
 /** The cover's width / height for a book without a cover shape of its own: varies too. */
 export const BOOK_ASPECT = { min: 0.6, max: 0.74 }
 
@@ -61,14 +77,21 @@ export function bookDims(book: Book, seriesKey?: string, digital = true): BookDi
   if (kind === 'ereader') return { ...EREADER }
   const key = seriesKey ? `series:${seriesKey}` : book.id
   const r = hash(key)
-  const h = BOOK_HEIGHT.min + r * (BOOK_HEIGHT.max - BOOK_HEIGHT.min)
+  // a paperback stands in the lower part of the mix, a hardcover or leather classic in the upper
+  // part, and a long book a little taller (T-0227, Hanna 17 December 2026)
+  // a book without a format keeps the whole mix, by its key alone, as it always stood
+  const known = formatsOf(book).length > 0
+  const range = known ? bookHeightRange(bookFinish(book)) : BOOK_HEIGHT
+  const pagesFor = shelfPages(book, digital)
+  const tall = typeof pagesFor === 'number' && pagesFor > 0 ? Math.min(1, Math.max(0, (pagesFor - 150) / 550)) : 0.4
+  // a series keeps one height per format: its books stand in a neat row
+  const h = range.min + (known && !seriesKey ? r * 0.75 + tall * 0.25 : r) * (range.max - range.min)
   const aspect = book.coverAspect
     ? Math.min(0.82, Math.max(0.58, book.coverAspect))
     : BOOK_ASPECT.min + hash(`width:${key}`) * (BOOK_ASPECT.max - BOOK_ASPECT.min)
   // an audiobook she only listens to: by its estimated pages (shelfPages)
-  const pages = shelfPages(book, digital) ?? 280
-  const t = Math.min(0.075, Math.max(0.018, 0.012 + pages * 0.000075))
-  return { w: h * aspect, h, t }
+  const pages = pagesFor ?? 280
+  return { w: h * aspect, h, t: bookThickness(pages, bookFinish(book)) }
 }
 
 export interface Slot {

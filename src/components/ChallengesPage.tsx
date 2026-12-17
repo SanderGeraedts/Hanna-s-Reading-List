@@ -13,6 +13,7 @@ import { BingoCard } from './DashboardMore'
 import { AlphabetCard } from './AlphabetCard'
 import { ChallengeCard } from './ChallengeCard'
 import { ChallengeRings } from './ChallengeRings'
+import { FeltDefs } from './FeltPatch'
 import { confetti } from './Confetti'
 import { ChallengeParty } from './ChallengeParty'
 import { MinutesChallengeCard, SeriesChallengeCard } from './ReadyChallenges'
@@ -270,7 +271,9 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
         </div>
       </header>
 
-      <ChallengeRings rings={rings} year={year} />
+      {/* the felt filters for the yarn rings and the month stamps, once on the page (T-0230) */}
+      <FeltDefs />
+      <ChallengeRings rings={rings} year={year} defs={false} />
       {rings.length === 0 && <p className="muted small-text">No challenges in {year} yet.</p>}
       {fullCards && <p className="small-text bingo-full">{fullCards} 🎉</p>}
       {/* a full bingo card or a finished alphabet: a party (29 Nov 2026) */}

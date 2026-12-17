@@ -3,6 +3,7 @@ import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { formatDuration } from '#/lib/listening'
 import { nextSleepSuggestion, nightStats, startSleepPatch } from '#/lib/sleepNights'
+import { MONTH_LETTERS, moonPath, moonText, sleepMoons } from '#/lib/bedtime'
 import { Cover } from './common'
 
 /**
@@ -111,6 +112,44 @@ export function NightCard({ books, today = localDay() }: { books: Book[]; today?
           </ul>
         </>
       )}
+    </section>
+  )
+}
+
+/**
+ * Sleep on Stats (T-0226, Hanna 14 December 2026), beside the Night card: this year's 12 months
+ * in a row, each a little moon that fills (crescent, half, full) with the nights she read herself
+ * to sleep that month. Only with sleep reads on her shelf.
+ */
+export function SleepMoonsCard({ books, today = localDay() }: { books: Book[]; today?: string }) {
+  const year = Number(today.slice(0, 4))
+  const moons = useMemo(() => sleepMoons(books, year, today), [books, year, today])
+  const any = useMemo(() => nightStats(books, today).any, [books, today])
+  if (!any) return null
+  const total = moons.reduce((n, m) => n + m.nights, 0)
+  const r = 13
+  return (
+    <section className="dash-card sleep-moons-card" aria-labelledby="sleep-moons-title">
+      <h2 id="sleep-moons-title">Sleep {year}</h2>
+      <p className="muted small-text">
+        {total === 0 ? 'No nights read to sleep yet this year.' : `${total} ${total === 1 ? 'night' : 'nights'} read to sleep this year. A full moon is every night of the month.`}
+      </p>
+      <ol className="sleep-moons">
+        {moons.map((m) => (
+          <li key={m.month} className={m.future ? 'is-future' : undefined} aria-label={moonText(m)} title={moonText(m)}>
+            <svg viewBox={`${-r - 2} ${-r - 2} ${2 * r + 4} ${2 * r + 4}`} aria-hidden="true">
+              <circle r={r} className="sleep-moon-dark" />
+              {!m.future && m.fill > 0 && <path d={moonPath(m.fill, r)} className="sleep-moon-lit" />}
+            </svg>
+            <span className="sleep-moon-month" aria-hidden="true">
+              {MONTH_LETTERS[m.month]}
+            </span>
+            <span className="sleep-moon-n" aria-hidden="true">
+              {m.future ? '' : m.nights}
+            </span>
+          </li>
+        ))}
+      </ol>
     </section>
   )
 }

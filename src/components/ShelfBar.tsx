@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BOOKCASES, clearFilters, formatList, isFiltered, toggleFormat } from '#/lib/shelfFilter'
 import type { Book, BookFormat } from '#/lib/library'
 import { BookListPdfButton } from './BookListPdf'
+import { ReadingJournalButton } from './ReadingJournal'
 import type { BookcaseId, FilterOptions, ShelfFilters, ShelfView } from '#/lib/shelfFilter'
 
 /**
@@ -111,6 +112,7 @@ export function ShelfBar({
         </button>
       )}
       {books && <BookListPdfButton books={books} bookcase={view.bookcase} />}
+      {books && <ReadingJournalButton books={books} />}
 
       {open && (
         <div className="shelf-filters" id="shelf-filters" role="group" aria-label="Filters">

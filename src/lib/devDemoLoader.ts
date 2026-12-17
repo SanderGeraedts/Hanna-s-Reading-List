@@ -6,6 +6,7 @@
  */
 import { creaturesKey } from '#/components/useCreatureChoices'
 import { extrasEntry } from './extras'
+import { POPUP_DEMO_KEY } from './popupBook'
 
 export const SIGNED_OUT_SHELF_KEY = 'hannas-reading-list:v1'
 /** her signed-out own challenges, where the extras entry (her dog among them) rides (D-0107) */
@@ -32,6 +33,8 @@ export async function loadDemoIfAsked(opts: {
     const dogExtras = { dog: { n: 'Biscuit' } }
     opts.storage.setItem(`${OWN_LOCAL}:extras`, JSON.stringify(dogExtras))
     opts.storage.setItem(OWN_LOCAL, JSON.stringify([extrasEntry(dogExtras, Number(opts.today.slice(0, 4)))]))
+    // the Pop-up book starts a year earlier on the demo shelf, so its series grow over several seasons (T-0237)
+    opts.storage.setItem(POPUP_DEMO_KEY, '1')
   }
   write()
   // the page may still save the shelf it loaded once more; write again just before leaving

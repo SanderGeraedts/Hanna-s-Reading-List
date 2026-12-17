@@ -26,7 +26,7 @@ import type { WindowSeason } from '#/lib/seasonLook'
 
 type V3 = [number, number, number]
 
-interface Piece {
+export interface Piece {
   geometry: THREE.BufferGeometry
   color: string
   position?: V3
@@ -37,7 +37,7 @@ interface Piece {
 }
 
 /** Many little shapes as one geometry with a colour per vertex, so a whole piece is one draw. */
-function mergePainted(pieces: Piece[], withFall = false): THREE.BufferGeometry {
+export function mergePainted(pieces: Piece[], withFall = false): THREE.BufferGeometry {
   const parts = pieces.map(({ geometry, color, position, rotation, scale, fall }) => {
     const g = geometry.index ? geometry.toNonIndexed() : geometry.clone()
     geometry.dispose()

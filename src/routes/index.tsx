@@ -55,6 +55,8 @@ import { FinishParty, usePanelFinish } from '#/components/FinishParty'
 import { useChallengeExtras } from '#/components/useChallengeExtras'
 import { earnedBookends, seriesFinishedCount } from '#/lib/shelfLife'
 import { shelfTreasures, treasurePlaces } from '#/lib/shelfTreasures'
+import { kindOfKey, loadPlacements, lockedThings, onShelf as thingsOnShelf, ownedPlacements, ownedThings, placeThing, removeThing, savePlacements } from '#/lib/roomThings'
+import type { Placements, ThingKind, ThingWhere } from '#/lib/roomThings'
 import { deriveCreatures } from '#/lib/creatures/creature'
 import { useOwnChallenges } from '#/components/OwnChallenges'
 import { KeptDaysContext } from '#/components/KeptDaysContext'
@@ -93,10 +95,12 @@ const GardenPage = lazy(() => import('#/components/GardenPage').then((m) => ({ d
 const DartsPage = lazy(() => import('#/components/darts/DartsPage').then((m) => ({ default: m.DartsPage })))
 const NightPage = lazy(() => import('#/components/night/NightPage').then((m) => ({ default: m.NightPage })))
 const VillagePage = lazy(() => import('#/components/VillagePage').then((m) => ({ default: m.VillagePage })))
+const ValleyPage = lazy(() => import('#/components/ValleyPage').then((m) => ({ default: m.ValleyPage })))
 const AquariumPage = lazy(() => import('#/components/AquariumPage').then((m) => ({ default: m.AquariumPage })))
 const VegPatchPage = lazy(() => import('#/components/veg/VegPatchPage').then((m) => ({ default: m.VegPatchPage })))
 const ChoiceTreePage = lazy(() => import('#/components/tree/ChoiceTreePage').then((m) => ({ default: m.ChoiceTreePage })))
 const GamesPage = lazy(() => import('#/components/games/GamesPage').then((m) => ({ default: m.GamesPage })))
+const PopupBookPage = lazy(() => import('#/components/popup/PopupBookPage').then((m) => ({ default: m.PopupBookPage })))
 const AlbumsPage = lazy(() => import('#/components/albums/AlbumsPage').then((m) => ({ default: m.AlbumsPage })))
 const OrchestraPage = lazy(() => import('#/components/music/OrchestraPage').then((m) => ({ default: m.OrchestraPage })))
 import { CreaturesProvider, useCreaturesValue } from '#/components/creatures/CreaturesContext'
@@ -107,7 +111,9 @@ import { canKeepApp, keepAppOnThisDevice } from '#/lib/offline'
 import { troubleFromSync, troubleSentence } from '#/lib/trouble'
 import { askText, keepWishEvent, keptWishes, wishToAsk } from '#/lib/wishFulfilled'
 import { useShelfPet } from '#/components/creatures/useShelfPet'
-import { BottomBar, PageTabs, openBookshop } from '#/components/PageTabs'
+import { BottomBar, HubTabs, PageTabs, openBookshop } from '#/components/PageTabs'
+import { openHub, rememberSub } from '#/lib/pageTabs'
+import { PastBrackets } from '#/components/darts/predict/PastBrackets'
 import { useSwipePages } from '#/components/useSwipePages'
 import type { View } from '#/components/PageTabs'
 import { shelfLine } from '#/lib/shelfHeader'
@@ -143,6 +149,7 @@ import { useEntries } from '#/components/darts/useEntries'
 import { DartsLookOn } from '#/components/darts/lookContext'
 import { TrophyCard } from '#/components/darts/TrophyCard'
 import { useOpenAlbumRequests } from '#/components/albums/openAlbum'
+import { isValleyPart, keptYear } from '#/lib/valley'
 import { isAlbumId } from '#/lib/albums'
 import { isGameId } from '#/lib/games'
 import { noteSuggestion } from '#/lib/villagers'
@@ -163,7 +170,7 @@ import { CROWD_SIGNS, FINAL_SIGN, cheerSign, worldsFinal } from '#/lib/darts/wor
 import { worldsPreview } from '#/lib/devPreview'
 import { DEFAULT_NICK } from '#/lib/darts/store'
 import { tournamentRunning, seasonRecord, tournamentTrophies } from '#/lib/darts/tournamentRewards'
-import { windowLabel, bracketOf, bracketsOn, bracketTrophies, picksForTomorrow, tidyPredict, winnersToEnter } from '#/lib/darts/predict'
+import { bracketOf, bracketsOn, bracketTrophies, picksForTomorrow, tidyPredict, winnersToEnter } from '#/lib/darts/predict'
 import { decodeWindows } from '#/lib/darts/tournaments'
 import { usePredict, usePredictSync } from '#/components/darts/predict/usePredict'
 import { useGamesRoom, useGamesRoomSync } from '#/components/games/useGamesRoom'
@@ -194,7 +201,7 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'orchestra' | 'albums' | 'games' | 'bracket'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'valley'
     game?: GameId
     focus?: ChallengeSection
     album?: AlbumId
@@ -212,19 +219,24 @@ export const Route = createFileRoute('/')({
       search.view === 'calendar' ||
       search.view === 'creatures' ||
       search.view === 'garden' ||
+      search.view === 'valley' ||
       search.view === 'village' ||
       search.view === 'aquarium' ||
       search.view === 'veg' ||
       search.view === 'tree' ||
       search.view === 'night' ||
       search.view === 'darts' ||
-      search.view === 'orchestra' ||
       search.view === 'albums' ||
       search.view === 'games' ||
-      // the 🔮 prediction bracket (T-0170): the dashboard instead while no bracket window is on
-      search.view === 'bracket'
+      // the 🔮 prediction bracket (T-0170), a tab at the top of Darts (T-0235)
+      search.view === 'bracket' ||
+      // the Pop-up book, a tab at the top of My books (T-0237)
+      search.view === 'popup'
         ? search.view
-        : // ?view=tidy (Tidy up's own page, taken out on 5 Dec 2026, T-0166) opens the playroom
+        : // ?view=orchestra (its own page, folded into Night on 17 Dec 2026, T-0234) opens Night
+          search.view === 'orchestra'
+          ? 'night'
+          : // ?view=tidy (Tidy up's own page, taken out on 5 Dec 2026, T-0166) opens the playroom
           search.view === 'tidy'
           ? 'games'
           : undefined
@@ -517,7 +529,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           const was: GamesState = { garden: ex.garden, pack: ex.pack, ...r }
           const games = change(was)
           touched = games.garden !== was.garden || games.pack !== was.pack
-          return { ...(games.bind && { bind: games.bind }), ...(games.post && { post: games.post }) }
+          // the room's other keys (match levels, Bookish Battles) stay as they are
+          return { ...(r.lv && { lv: r.lv }), ...(r.bb && { bb: r.bb }), ...(games.bind && { bind: games.bind }), ...(games.post && { post: games.post }) }
         })
         if (!touched) return
         updateExtrasRef.current((now) => {
@@ -896,7 +909,26 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     () => arrangeShelf(allShelfTreasures(treasures, keepsakesFound), treatExtras.arrange, holidayToday, bookIdSet),
     [treasures, keepsakesFound, treatExtras.arrange, holidayToday, bookIdSet],
   )
-  const treasuresOnShelf = useMemo(() => treasurePlaces(arranged.shelf), [arranged])
+  // her own things (T-0227 part 3): a starter set and things unlocked by reading, placed on the
+  // bookcase or in the room, saved on this device only
+  const [placements, setPlacements] = useState<Placements>([])
+  useEffect(() => setPlacements(loadPlacements()), [])
+  const thingProgress = useMemo(() => {
+    const read = books.filter((b) => !b.wish && timesRead(b) > 0)
+    return { booksRead: read.length, seriesFinished: seriesDone, reread: read.filter((b) => timesRead(b) >= 2).length }
+  }, [books, seriesDone])
+  const ownedMine = useMemo(() => ownedThings(thingProgress), [thingProgress])
+  const locked = useMemo(() => lockedThings(thingProgress), [thingProgress])
+  const myPlacements = useMemo(() => ownedPlacements(placements, ownedMine), [placements, ownedMine])
+  const changePlacements = useCallback((change: (p: Placements) => Placements) => {
+    setPlacements((now) => {
+      const next = change(now)
+      savePlacements(next)
+      return next
+    })
+  }, [])
+  const thingWhere = useMemo(() => new Map<ThingKind, ThingWhere>(myPlacements), [myPlacements])
+  const treasuresOnShelf = useMemo(() => [...treasurePlaces(arranged.shelf), ...thingsOnShelf(myPlacements).filter((t) => bookIdSet.has(t.bookIds[0]))], [arranged, myPlacements, bookIdSet])
   const arrangeChange = useCallback(
     (change: (a: Arrangement | undefined) => Arrangement | undefined) =>
       updateExtrasRef.current((now) => {
@@ -921,12 +953,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             onDrop: (bookId: string) => {
               const key = pickedRef.current
               if (!key) return
-              arrangeChange((a) => placeTreasure(a, key, bookId))
+              const thing = kindOfKey(key)
+              if (thing) changePlacements((p) => placeThing(p, thing, { book: bookId }))
+              else arrangeChange((a) => placeTreasure(a, key, bookId))
               setPicked(null)
             },
           }
         : null,
-    [arranging, picked, arrangeChange],
+    [arranging, picked, arrangeChange, changePlacements],
   )
   const stopArranging = useCallback(() => {
     setArranging(false)
@@ -970,11 +1004,11 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
 
   // the shelf, the dashboard (#59) or the Challenges page
   const search = Route.useSearch()
-  // the 🔮 bracket tab only while a bracket window is on (T-0170); otherwise ?view=bracket is the dashboard
-  const view: View = search.view === 'bracket' && !bracketWindow ? 'dashboard' : (search.view ?? 'shelf')
+  const view: View = search.view ?? 'shelf'
   // a red dot the morning after a match day, until the winners are in (Hanna, 6 Dec 2026)
   const bracketDue = bracketWindow && bracketWindow.code !== PC ? (bracketOf(predict, bracketWindow) ? winnersToEnter(bracketOf(predict, bracketWindow)!, dartsState.today).n + picksForTomorrow(bracketOf(predict, bracketWindow)!, dartsState.today) : 0) : 0
-  const bracketTab = bracketWindow ? { label: windowLabel(bracketWindow), due: bracketDue } : null
+  // Calendar/Challenges (My year) reopen on the tab she used last (T-0232)
+  useEffect(() => rememberSub(view), [view])
   const onDashboard = view === 'dashboard'
   const offShelf = view !== 'shelf'
   // the year story opened from New Year's "2027!" card (T-0204)
@@ -983,7 +1017,9 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const showView = useCallback(
     (to: View) => {
       if (to !== 'shelf') select(null)
-      navigate({ search: to === 'shelf' ? {} : { view: to } })
+      // a page with tabs at the top opens on one of them (My year: the one used last)
+      const target = openHub(to) as Exclude<View, 'year' | 'books'>
+      navigate({ search: target === 'shelf' ? {} : { view: target } })
     },
     [navigate, select],
   )
@@ -1324,7 +1360,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           {/* how full the pile is, on the pile bookcase (D-0138) */}
           {shelfView.bookcase === 'want' && <PileMeter books={books} className="header-pile-meter" />}
           {/* on a phone the brand's children sit in the header's grid: the tabs get a row of their own (#181) */}
-          <PageTabs view={view} onView={showView} onBookshop={openBookshop(showView)} bracket={bracketTab} />
+          <PageTabs view={view} onView={showView} onBookshop={openBookshop(showView)} dartsDue={bracketDue} />
         </div>
         <div className="toolbar">
           <SearchBox
@@ -1417,6 +1453,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         <ClientOnly fallback={<div className="stage-loading">Building the shelf…</div>}>
           <SafeBookshelf
             books={shown}
+            // bedtime's pillow book (T-0226) comes from her whole shelf, whatever the filter
+            shelf={books}
             // the Digital bookcase or a digital-only filter: e-readers and CD cases, else paper books (Hanna, 2 Dec)
             digital={digitalView(shelfView)}
             // the Someday bookcase dreams: lilac wood, a sky-blue back, clouds and stars on top (T-0186)
@@ -1541,6 +1579,19 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             }}
             canReset={!!treatExtras.arrange && (treatExtras.arrange.p.length > 0 || treatExtras.arrange.h.length > 0)}
             onDone={stopArranging}
+            mine={{
+              owned: ownedMine,
+              locked,
+              where: thingWhere,
+              onSpot: (kind, spot) => {
+                changePlacements((p) => placeThing(p, kind, { spot }))
+                setPicked(null)
+              },
+              onRemove: (kind) => {
+                changePlacements((p) => removeThing(p, kind))
+                setPicked(null)
+              },
+            }}
           />
         )}
         {/* her Sinterklaas weeks (Hanna, 5 Dec 2026): the shoe, its surprise, the present and the pepernoten */}
@@ -1686,7 +1737,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             onOpenGarden={openGarden}
             onOpenDarts={openDarts}
             onOpenBracket={() => showView('bracket')}
-            onOpenOrchestra={() => showView('orchestra')}
+            onOpenOrchestra={() => showView('night')}
             soundVolume={room.soundVolume}
             onOpenNight={() => showView('night')}
             onOpenGames={() => showView('games')}
@@ -1710,6 +1761,29 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             }
           />
           </PageWhileLoading>
+        )}
+        <HubTabs view={view} onView={showView} dartsDue={bracketDue} />
+        {/* the valley's parts: "← Valley" goes back to it, in the same year (T-0231, 17 Dec 2026) */}
+        {isValleyPart(view) && (
+          <button type="button" className="btn small games-back" onClick={() => showView('valley')}>
+            ← Valley
+          </button>
+        )}
+        {/* the village, the pond, her creatures, the garden and the Choice tree on one felt page (T-0231, 17 Dec 2026) */}
+        {view === 'valley' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <ValleyPage
+                books={books}
+                accountId={account?.id ?? null}
+                treehouse={treatExtras.treehouse}
+                tree={treatExtras.tree}
+                onOpen={showView}
+                onVisit={() => openCreatures()}
+                onDen={(to) => (to === 'hatch' ? openCreatures('choose') : openCreatures())}
+              />
+            </PageWhileLoading>
+          </ClientOnly>
         )}
         {view === 'series' && (
           <PageWhileLoading>
@@ -1754,7 +1828,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         {view === 'garden' && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
-              <GardenPage books={books} paused={!!selected || adding !== null || wishing} onShowBook={showBook} onOpenDay={openCalendarDay} townSky={townSky} />
+              <GardenPage books={books} paused={!!selected || adding !== null || wishing} onShowBook={showBook} onOpenDay={openCalendarDay} townSky={townSky} initialYear={keptYear()} />
             </PageWhileLoading>
           </ClientOnly>
         )}
@@ -1762,7 +1836,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         {view === 'night' && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
-              <NightPage books={books} soundVolume={room.soundVolume} onShowBook={showBook} onOpenSleepCase={openSleepCase} />
+              {/* the bandstand and her musicians: the evening concert, at the end of Night in the same scroll (T-0234, 17 Dec 2026) */}
+              <NightPage
+                books={books}
+                soundVolume={room.soundVolume}
+                onShowBook={showBook}
+                onOpenSleepCase={openSleepCase}
+                after={<OrchestraPage embedded books={books} soundVolume={room.soundVolume} sint={treatExtras.sint} concerts={treatExtras.concerts} onConcertsChange={concertsChange} audience={audience} />}
+              />
             </PageWhileLoading>
           </ClientOnly>
         )}
@@ -1773,14 +1854,30 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             </PageWhileLoading>
           </ClientOnly>
         )}
-        {view === 'bracket' && bracketWindow && (
+        {/* the prediction bracket, a tab at the top of Darts (T-0235): past brackets while none is on */}
+        {view === 'bracket' && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
-              {bracketWindow.code === PC ? (
-                <TourPcPage key={bracketWindow.id} window={bracketWindow} today={dartsState.today} others={bracketsToday.filter((w) => w.id !== bracketWindow.id)} onSwitch={setBracketPick} />
+              {bracketWindow ? (
+                bracketWindow.code === PC ? (
+                  <TourPcPage key={bracketWindow.id} window={bracketWindow} today={dartsState.today} others={bracketsToday.filter((w) => w.id !== bracketWindow.id)} onSwitch={setBracketPick} />
+                ) : (
+                  <BracketPage key={bracketWindow.id} window={bracketWindow} nick={dartsNick} today={dartsState.today} others={bracketsToday.filter((w) => w.id !== bracketWindow.id)} onSwitch={setBracketPick} />
+                )
               ) : (
-                <BracketPage key={bracketWindow.id} window={bracketWindow} nick={dartsNick} today={dartsState.today} others={bracketsToday.filter((w) => w.id !== bracketWindow.id)} onSwitch={setBracketPick} />
+                <div className="dashboard">
+                  <p className="muted">No bracket is on right now.</p>
+                  <PastBrackets />
+                </div>
               )}
+            </PageWhileLoading>
+          </ClientOnly>
+        )}
+        {/* the Pop-up book: a paper page per season, a tab of My books (T-0237) */}
+        {view === 'popup' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <PopupBookPage books={books} onShowBook={showBook} volume={room.calmSounds ? room.soundVolume : 0} />
             </PageWhileLoading>
           </ClientOnly>
         )}
@@ -1820,6 +1917,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 onAddUpNext={addUpNext}
                 darts={dartsSeason}
                 tree={treatExtras.tree}
+                year={keptYear()}
               />
             </PageWhileLoading>
           </ClientOnly>
@@ -1828,7 +1926,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         {view === 'aquarium' && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
-              <AquariumPage books={books} accountId={account?.id ?? null} onShowBook={showBook} />
+              <AquariumPage books={books} accountId={account?.id ?? null} onShowBook={showBook} year={keptYear()} />
             </PageWhileLoading>
           </ClientOnly>
         )}
@@ -1875,15 +1973,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 onSetColour={(id, color) => updateBook(id, { color })}
                 holiday={treatExtras.holiday}
                 onOpenPage={(page) => (page === 'bookshop' ? openBookshop(showView)() : showView('veg'))}
+                accountId={account?.id ?? null}
               />
-            </PageWhileLoading>
-          </ClientOnly>
-        )}
-        {/* the bandstand and her musicians on their own stage (Hanna, 2 Dec 2026) */}
-        {view === 'orchestra' && (
-          <ClientOnly fallback={null}>
-            <PageWhileLoading>
-              <OrchestraPage books={books} soundVolume={room.soundVolume} onOpenNight={() => showView('night')} sint={treatExtras.sint} concerts={treatExtras.concerts} onConcertsChange={concertsChange} audience={audience} />
             </PageWhileLoading>
           </ClientOnly>
         )}
@@ -1984,7 +2075,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           view={view}
           onView={showView}
           onBookshop={openBookshop(showView)}
-          bracket={bracketTab}
+          dartsDue={bracketDue}
         />
       )}
 

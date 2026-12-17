@@ -90,11 +90,11 @@ describe('the demo loader', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  it('in dev it writes only the signed-out shelf, the local creatures and a demo dog, and reloads without demo', async () => {
+  it('in dev it writes only the signed-out shelf, the local creatures, a demo dog and the Pop-up book demo mark, and reloads without demo', async () => {
     const storage = { setItem: vi.fn() }
     const reload = vi.fn()
     expect(await loadDemoIfAsked({ dev: true, search: '?demo=1&view=garden', storage, today: TODAY, reload })).toBe(true)
-    expect(new Set(storage.setItem.mock.calls.map((c) => c[0]))).toEqual(new Set([SIGNED_OUT_SHELF_KEY, 'hannas-reading-list:creatures:local', 'hannas-reading-list:own-challenges:local', 'hannas-reading-list:own-challenges:local:extras']))
+    expect(new Set(storage.setItem.mock.calls.map((c) => c[0]))).toEqual(new Set([SIGNED_OUT_SHELF_KEY, 'hannas-reading-list:creatures:local', 'hannas-reading-list:own-challenges:local', 'hannas-reading-list:own-challenges:local:extras', 'hannas-reading-list:popup-demo']))
     expect(reload).toHaveBeenCalledWith('?view=garden')
   })
 })

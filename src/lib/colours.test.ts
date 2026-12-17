@@ -462,13 +462,32 @@ describe('The 🐠 Aquarium page stays readable (T-0177)', () => {
     expect(rule('.aq-line')).toContain('color: var(--muted)')
     for (const bg of cardsOnWall) expect(contrast(c('muted'), bg)).toBeGreaterThanOrEqual(4.5)
   })
-  it('a fish’s title label is dark ink on cream, and a sleepy fish’s z is dark on the water', () => {
+  it('a fish’s title label is dark ink on cream, and in the evening it sits above the dusk (T-0224)', () => {
     const label = rule('.aq-label')
     const ink = parse(label.match(/\bcolor:\s*([^;]+);/)![1])
     const paper = parse(label.match(/\bbackground:\s*([^;]+);/)![1])
     expect(contrast(ink, paper)).toBeGreaterThanOrEqual(4.5)
-    const zz = parse(rule('.aq-zz').match(/\bcolor:\s*([^;]+);/)![1])
-    for (const water of ['#d9f3f4', '#bfe8ec', '#a9dbe3']) expect(contrast(zz, parse(water)), water).toBeGreaterThanOrEqual(4.5)
+    const dusk = Number(rule('.aq-dusk').match(/z-index:\s*(\d+)/)![1])
+    expect(Number(rule('.aq-night .aq-fish-spot.active').match(/z-index:\s*(\d+)/)![1])).toBeGreaterThan(dusk)
+  })
+})
+
+describe('The felt 🥕 Veg patch stays readable (T-0223)', () => {
+  it('the pantry shelf, the recipe cards and their buttons keep dark ink on felt', async () => {
+    const { RECIPES } = await import('./veg/catalogue')
+    const ink = parse(rule('.veg-jar').match(/\bcolor:\s*([^;]+);/)![1])
+    const shelf = parse(rule('.veg-shelf').match(/\bbackground:\s*([^;]+);/)![1])
+    expect(contrast(ink, shelf)).toBeGreaterThanOrEqual(4.5)
+    const card = rule('.veg-recipe')
+    const cardInk = parse(card.match(/\bcolor:\s*([^;]+);/)![1])
+    const oat = parse(card.match(/\bbackground:\s*([^;]+);/)![1])
+    const soft = parse(rule('.veg-recipe .veg-unlocks').match(/\bcolor:\s*([^;]+);/)![1])
+    const off = parse(rule('.veg-recipe .veg-cook:disabled').match(/\bcolor:\s*([^;]+);/)![1])
+    for (const bg of [oat, ...RECIPES.map((r) => parse(r.card))]) {
+      expect(contrast(cardInk, bg)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(soft, bg)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(off, bg)).toBeGreaterThanOrEqual(4.5)
+    }
   })
 })
 

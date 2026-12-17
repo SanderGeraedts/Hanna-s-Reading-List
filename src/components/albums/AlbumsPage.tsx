@@ -50,6 +50,8 @@ import type { Post } from '#/lib/bookPost/store'
 import { BookPostcardAlbum } from '../games/BookPostcards'
 import { BlindDateStickers } from '../BlindDateCard'
 import { finishedBlindDates } from '#/lib/blindDate'
+import { FeltDefs, FeltPatch } from '../FeltPatch'
+import type { FeltColour, PatchShape } from '#/lib/feltPatch'
 
 interface Props {
   books: Book[]
@@ -258,6 +260,24 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
   )
 }
 
+/** Each album's sticker as a sewn-on felt patch (T-0230): a shape and a muted felt that suit it. */
+const STICKER_FELT: Record<AlbumId, [PatchShape, FeltColour]> = {
+  creatures: ['heart', 'oat'],
+  garden: ['scallop', 'sage'],
+  bingo: ['star', 'slate'],
+  postcards: ['square', 'oat'],
+  stars: ['circle', 'slate'],
+  sheep: ['scallop', 'oat'],
+  quilts: ['heart', 'sage'],
+  trophies: ['star', 'oat'],
+  souvenirs: ['circle', 'rose'],
+  finds: ['scallop', 'rose'],
+  celebrations: ['star', 'mustard'],
+  village: ['square', 'sage'],
+  editions: ['heart', 'rose'],
+  bookpost: ['square', 'mustard'],
+}
+
 /** The fairy lights along the top of the nook: a soft wire and little pastel bulbs. */
 function FairyLights() {
   const bulbs = ['#ffb3c7', '#ffe27a', '#9fe0bd', '#a9cdff', '#cfb3ff', '#ffc49a']
@@ -284,6 +304,7 @@ function AlbumShelf({ albums, onOpen }: { albums: ShelfAlbum[]; onOpen: (id: Alb
   const rows = [albums.slice(0, 6), albums.slice(6)]
   return (
     <section className="album-nook" aria-label="Your albums">
+      <FeltDefs />
       <FairyLights />
       {rows.map((row, r) => (
         <div key={r} className="nook-shelf">
@@ -324,9 +345,9 @@ function Spine({ album: a, onOpen }: { album: ShelfAlbum; onOpen: () => void }) 
       <span className="spine-label" aria-hidden>
         {a.name}
       </span>
-      <span className="spine-sticker" aria-hidden>
+      <FeltPatch className="spine-sticker" shape={STICKER_FELT[a.id][0]} colour={STICKER_FELT[a.id][1]}>
         {a.sticker}
-      </span>
+      </FeltPatch>
       <span className="spine-fill" aria-hidden title={a.line}>
         <span style={{ height: `${Math.max(pct, a.count.have > 0 ? 6 : 0)}%` }} />
       </span>

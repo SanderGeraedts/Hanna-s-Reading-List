@@ -66,6 +66,7 @@ import { windowView } from '#/lib/weather'
 import { lookSeason, windowSeason } from '#/lib/seasonLook'
 import { christmasDays, christmasRoom, christmasYear, litCandles, openDoors, roomDecorations, windowSnow } from '#/lib/christmas'
 import { localDay } from '#/lib/library'
+import { bedtimeLook, bedtimePreviewRead } from '#/lib/bedtime'
 import type { LemonStage } from '#/lib/lemonTree'
 import { justReadBook, neighbourTips } from '#/lib/shelfLife'
 import type { EarnedBookend } from '#/lib/shelfLife'
@@ -102,6 +103,8 @@ export interface SceneDarts {
 
 export interface BookshelfSceneProps {
   books: Book[]
+  /** her whole shelf, whatever the filter (sleep reads too): what bedtime reads its pillow book from (T-0226) */
+  shelf?: Book[]
   /**
    * The digital look (Hanna, 2 Dec): on the Digital bookcase or a digital-only filter (digitalView),
    * e-books stand as e-readers and audiobooks as CD cases; off, every book is a paper book.
@@ -345,6 +348,7 @@ interface DragState {
 
 function Scene({
   books,
+  shelf,
   selectedId,
   inspect,
   onSelect,
@@ -563,6 +567,10 @@ function Scene({
   useEffect(() => onFireGlowRef.current?.(fireGlow), [fireGlow])
   useEffect(() => () => onFireGlowRef.current?.('off'), [])
   const mug = mugState(clock)
+  // bedtime (T-0226): every evening with Day & night on, by the room's own evening rule; the sleep read of the evening on a pillow
+  const bedtimeKey = `${localDay(clock)}|${clock.getHours() >= 7}|${room.dayNight}`
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const bed = useMemo(() => bedtimeLook(shelf ?? books, clock, room.dayNight, bedtimePreviewRead()), [shelf, books, bedtimeKey, night])
   const today = clock.toDateString()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const favourites = useMemo(() => (room.frames ? framedFavourites(books, clock, portrait ? 1 : 3).map((b) => b.coverUrl) : []), [room.frames, books, today, portrait])
@@ -1161,6 +1169,8 @@ function Scene({
         lite={lite}
         night={night}
         onOpenBook={onSelect}
+        // bedtime (T-0226): the small lamp on the tray only where the reading corner's floor lamp isn't in view
+        bedtime={bed.on ? { book: bed.pillow?.color || (bed.pillow ? '#8e6b54' : null), lamp: portrait || !room.readingCorner } : null}
         shoe={sintEve && !portrait ? shoeSpot({ caseWidth: caseLayout.caseWidth, fireplace: room.fireplace, dartsDay: dayRoom || cabinetAtFire, cabinetTop: cabinetTopAt, christmas: xmas }) : null}
       />
       {/* holiday mode (30 November 2026): a suitcase by the case's right foot while a holiday is on */}

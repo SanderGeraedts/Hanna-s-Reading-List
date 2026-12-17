@@ -7,34 +7,28 @@
  * the usual tabs, and nothing here throws.
  */
 
-/** Everything the tabs and More can hold, in the order More lists them (the 🪙 Bookshop before 🎻 Orchestra). */
+import { isValleyPart } from './valley'
+
+/** Everything the tabs and More can hold, in the order More lists them. */
 export const TAB_IDS = [
   'shelf',
   'dashboard',
-  'series',
-  'stats',
-  'challenges',
-  'calendar',
-  'creatures',
-  'garden',
-  'village',
-  'aquarium',
+  'books',
+  'year',
+  'valley',
   'veg',
-  'tree',
   'night',
   'darts',
-  'albums',
   'games',
   'bookshop',
-  'orchestra',
 ] as const
 export type TabId = (typeof TAB_IDS)[number]
 
 /** How many tabs are always in view; the rest go under More. */
 export const MAX_TABS = 5
 
-/** The usual tabs: the phone's page bar as it was (Shelf, Dashboard, Calendar, Challenges), plus Darts, which she opens every day. */
-export const DEFAULT_TABS: readonly TabId[] = ['shelf', 'dashboard', 'calendar', 'challenges', 'darts']
+/** The usual tabs (Hanna's menu, 15 Dec 2026): Bookshelf, Dashboard, My year, Darts and Night. */
+export const DEFAULT_TABS: readonly TabId[] = ['shelf', 'dashboard', 'year', 'darts', 'night']
 
 export const isTabId = (x: unknown): x is TabId => typeof x === 'string' && (TAB_IDS as readonly string[]).includes(x)
 
@@ -45,11 +39,31 @@ export const isTabId = (x: unknown): x is TabId => typeof x === 'string' && (TAB
 export const IN_GAMES: readonly TabId[] = ['veg', 'bookshop']
 const inMenus = (id: TabId) => !IN_GAMES.includes(id)
 
+/**
+ * Pages folded into another page's tabs at the top (Hanna, 15 Dec 2026): the old page is no entry
+ * of its own any more; a tab she had pinned for it becomes the page it went into.
+ */
+export const FOLDED_INTO: Readonly<Record<string, TabId>> = {
+  calendar: 'year',
+  challenges: 'year',
+  orchestra: 'night',
+  series: 'books',
+  stats: 'books',
+  albums: 'books',
+  // the Village, Aquarium, Creatures, Garden and Choice tree are opened from the valley (T-0231)
+  village: 'valley',
+  aquarium: 'valley',
+  creatures: 'valley',
+  garden: 'valley',
+  tree: 'valley',
+}
+const folded = (t: unknown) => (typeof t === 'string' && Object.hasOwn(FOLDED_INTO, t) ? FOLDED_INTO[t] : t)
+
 /** A stored value made safe: unknown ids and repeats dropped, at most five; nothing left is the usual tabs. */
 export function cleanTabs(raw: unknown): TabId[] {
   if (!Array.isArray(raw)) return [...DEFAULT_TABS]
   // a pinned 🧹 Tidy up became 🎲 Games (5 Dec 2026); Tidy up itself was taken out later that day (T-0166)
-  const tabs = [...new Set(raw.map((t) => (t === 'tidy' ? 'games' : t)).filter(isTabId).filter(inMenus))].slice(0, MAX_TABS)
+  const tabs = [...new Set(raw.map((t) => (t === 'tidy' ? 'games' : folded(t))).filter(isTabId).filter(inMenus))].slice(0, MAX_TABS)
   return tabs.length > 0 ? tabs : [...DEFAULT_TABS]
 }
 
@@ -209,6 +223,84 @@ export function addNightOnce(): void {
   }
   const tabs = readTabs()
   if (tabs.includes('night')) return
-  const room = tabs.length < MAX_TABS ? tabs : tabs.filter((t) => t !== 'challenges')
-  if (room.length < MAX_TABS) writeTabs([...room, 'night'])
+  if (tabs.length < MAX_TABS) writeTabs([...tabs, 'night'])
+}
+
+/* ---- pages with tabs at the top (Hanna, 15 Dec 2026) ----------------------------------------- */
+
+/** A page with a row of tabs at the top: the menu entry it sits under, and its tabs (each a view). */
+export interface Hub {
+  id: string
+  subs: readonly { view: string; label: string }[]
+  /** reopens on the tab she used last (this device only) */
+  remember: boolean
+}
+
+export const HUBS: readonly Hub[] = [
+  {
+    id: 'year',
+    remember: true,
+    subs: [
+      { view: 'calendar', label: '📅 Calendar' },
+      { view: 'challenges', label: '🏆 Challenges' },
+    ],
+  },
+  {
+    id: 'books',
+    remember: false,
+    subs: [
+      { view: 'series', label: '🗂️ Series' },
+      { view: 'stats', label: '📈 Stats' },
+      { view: 'albums', label: '📚 Albums' },
+      // the Pop-up book: a paper page per season (T-0237)
+      { view: 'popup', label: '📖 Pop-up book' },
+    ],
+  },
+  // playing The Bookworm and the prediction bracket (T-0235)
+  {
+    id: 'darts',
+    remember: false,
+    subs: [
+      { view: 'darts', label: '🎯 The Bookworm' },
+      { view: 'bracket', label: '🔮 Bracket' },
+    ],
+  },
+]
+
+/** The menu entry a view sits under: itself, or the page it is a tab of. */
+export function tabOf(view: string): string {
+  if (isValleyPart(view)) return 'valley'
+  return HUBS.find((h) => h.subs.some((s) => s.view === view))?.id ?? view
+}
+
+export const HUB_KEY = 'hannas-reading-list:hub-last'
+
+function readLast(): Record<string, string> {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(HUB_KEY) ?? '{}')
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {}
+  } catch {
+    return {}
+  }
+}
+
+/** Where a click on a page's menu entry goes: its tab she used last, else its first. */
+export function openHub(view: string): string {
+  const hub = HUBS.find((h) => h.id === view)
+  if (!hub) return view
+  const last = readLast()[hub.id]
+  return hub.remember && hub.subs.some((s) => s.view === last) ? last : hub.subs[0].view
+}
+
+/** Keep the tab she is on, so the page reopens on it. Never throws. */
+export function rememberSub(view: string): void {
+  const hub = HUBS.find((h) => h.remember && h.subs.some((s) => s.view === view))
+  if (!hub) return
+  try {
+    const last = readLast()
+    if (last[hub.id] === view) return
+    globalThis.localStorage?.setItem(HUB_KEY, JSON.stringify({ ...last, [hub.id]: view }))
+  } catch {
+    // blocked storage: it simply isn't kept
+  }
 }

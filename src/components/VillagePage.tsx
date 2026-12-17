@@ -50,6 +50,7 @@ import type { Shop, ShopPop, Shops } from '#/lib/shops'
 import { treeGifts, villageGifts, villageKeepsakes } from '#/lib/tree/choiceTree'
 import type { Tree } from '#/lib/tree/store'
 import { ShopArt, SignpostArt } from './ShopArt'
+import { laneOfYear } from '#/lib/valley'
 
 /** useLayoutEffect in the browser (no flash before the pop-in), useEffect on the server. */
 const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
@@ -107,6 +108,8 @@ interface Props {
   darts?: MuseumDarts | null
   /** her 🌳 Choice tree picks (the `tree` extras key, T-0190): extra shop pieces and the year's village keepsakes */
   tree?: Tree
+  /** the valley's year switch (T-0231): only that year's street of the lane, when it has one */
+  year?: number | null
 }
 
 /** `?museum=1` opens the museum; on the dev server `?museum=all` also lends it treasures (T-0178). */
@@ -144,7 +147,7 @@ function useLaneCols(el: RefObject<HTMLElement | null>, shown = true): number {
  * The sky follows the time of day and the hillside the season (blossom, summer green, autumn
  * leaves, snow on the roofs, a little Christmas in December). Nothing new is saved.
  */
-export function VillagePage({ books, record, treehouse, podcasts, onNote, canNote = false, onShowBook, onAddUpNext, today = localDay(), clock: givenClock, darts, tree }: Props) {
+export function VillagePage({ books, record, treehouse, podcasts, onNote, canNote = false, onShowBook, onAddUpNext, today = localDay(), clock: givenClock, darts, tree, year = null }: Props) {
   const clock = useMemo(() => givenClock ?? villageClock(), [givenClock])
   const part = dayPart(clock.hour)
   const season = villageSeason(clock.day)
@@ -170,7 +173,11 @@ export function VillagePage({ books, record, treehouse, podcasts, onNote, canNot
   const treeKeepsakes = villageKeepsakes(treeGiven, Number(today.slice(0, 4)))
   const shopRow = useMemo(() => shopsOf(books, today, villageGifts(treeGiven)), [books, today, treeGiven])
   const shopPopped = useShopPop(shopRow, books.length > 0)
-  const stops = useMemo(() => villageLane(lane, forest, shopRow), [lane, forest, shopRow])
+  const wholeLane = useMemo(() => villageLane(lane, forest, shopRow), [lane, forest, shopRow])
+  const stops = useMemo(() => {
+    const one = year === null ? [] : laneOfYear(wholeLane, year)
+    return one.length > 0 ? one : wholeLane
+  }, [wholeLane, year])
   // a festival week (T-0175): the day follows the village clock, so a preview day shows its festival
   const fest = festivalOn(clock.day)
   const festRead = useMemo(() => (fest ? (previewFestivalDays() ?? festivalReadDays(fest, readDays(books), clock.day)) : 0), [fest, books, clock.day])

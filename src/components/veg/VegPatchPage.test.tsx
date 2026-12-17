@@ -86,6 +86,23 @@ describe('the 🥕 Veg patch page (T-0189)', () => {
     expect(screen.getByText(/Ask Claude for new recipes/)).toBeTruthy()
   })
 
+  it('draws felt toys (T-0223): the season’s touch on every bed, crates and jars on the pantry shelf, a dish on every recipe card', () => {
+    const g = Array(KINDS.length).fill(0)
+    g[kindIndex('carrot')] = 3
+    g[kindIndex('strawberry')] = 2
+    render(<Harness books={[]} start={{ g }} />)
+    // 10 December is winter in the garden: frost on all three beds
+    expect(document.querySelectorAll('.veg-bed-svg [data-touch="frost"]')).toHaveLength(3)
+    const shelf = document.querySelector('.veg-shelf')!
+    expect(shelf.querySelectorAll('.veg-pantry-svg')).toHaveLength(2)
+    expect(within(shelf as HTMLElement).getByText('3 carrots')).toBeTruthy()
+    expect(document.querySelectorAll('.veg-dish-svg')).toHaveLength(RECIPES.length)
+    // the felt filter is defined once, and every piece uses it
+    const id = document.querySelector('.veg-defs filter')!.id
+    expect(document.querySelectorAll('.veg-defs filter')).toHaveLength(1)
+    expect(document.querySelector(`.veg-pantry-svg [filter="url(#${id})"]`)).toBeTruthy()
+  })
+
   it('does not pick or cook before her saved veg patch is read', () => {
     render(<Harness books={[readPages(70)]} canSave={false} />)
     expect((screen.getByRole('button', { name: 'Pick the radishes' }) as HTMLButtonElement).disabled).toBe(true)
