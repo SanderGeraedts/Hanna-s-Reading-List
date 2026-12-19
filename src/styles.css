@@ -1408,6 +1408,23 @@ textarea.input {
   }
 }
 
+/* ---- shelf search rows with covers (T-0243) -------------------------- */
+.search-results .search-row {
+  min-height: 56px;
+}
+.search-row .dash-cover.small {
+  width: 32px;
+  height: 48px;
+  aspect-ratio: auto;
+  border-radius: 3px;
+}
+@media (max-width: 720px) {
+  /* under the header and never under the bottom bar; it scrolls inside */
+  .search-results {
+    max-height: min(50vh, 22rem);
+  }
+}
+
 /* ---- book details: title, genres, lent ------------------------------ */
 .panel-title {
   min-width: 0;

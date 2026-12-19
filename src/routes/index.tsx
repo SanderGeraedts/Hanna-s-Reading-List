@@ -128,6 +128,7 @@ import { useStorytelSync } from '#/lib/useStorytelSync'
 import { lastAutoSync, markAutoSync, shouldAutoSync } from '#/lib/storytelAutoSync'
 import type { Tab } from '#/components/AddBookDialog'
 import { SearchBox } from '#/components/SearchBox'
+import { pickFromSearch } from '#/lib/searchGlide'
 import { rememberRecent } from '#/lib/recentBooks'
 import { genreSuggestions } from '#/lib/genres'
 import { useBookDetails } from '#/lib/useBookDetails'
@@ -1140,6 +1141,16 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     },
     [navigate, offShelf, select],
   )
+  // a pick in shelf search (T-0243): the shelf glides to the book, then it comes out; on another
+  // page, or a book not on this bookcase, it opens directly
+  const searchGlideControl = useRef<((id: string) => boolean) | null>(null)
+  const pickSearched = useCallback(
+    (id: string) => {
+      if (selectedId) select(null)
+      pickFromSearch(id, { offShelf, glide: searchGlideControl.current, open: showBook })
+    },
+    [offShelf, selectedId, select, showBook],
+  )
 
   /**
    * The reminder's link (T-0133): `/?book=<id>` opens that book on its Reading tab with
@@ -1369,7 +1380,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           <SearchBox
             books={books}
             detectedSeries={seriesMap}
-            onPick={showBook}
+            onPick={pickSearched}
             onMatches={setMatches}
             recentFrom={allBooks}
             openId={selectedId}
@@ -1488,6 +1499,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             panControl={panControl}
             onFloor={setFloor}
             floorControl={floorControl}
+            searchGlideControl={searchGlideControl}
             shelfPet={shelfPet}
             weather={weather}
             bookends={earnedEnds}
