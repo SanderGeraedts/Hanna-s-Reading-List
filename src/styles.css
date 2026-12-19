@@ -26766,6 +26766,214 @@ html[data-wallpaper='midnight'] {
   }
 }
 
+/* ---- 🧣 Your scarf on the A–Z plan page (T-0249, 19 Dec 2026): a stripe per finished title letter ----
+   Hangs and grows down on a narrow card; lies flat and grows right once the card has room for 26
+   stripes (a container query, so it never scrolls sideways). Each stripe's yarn is its book's cover
+   colour softened with cream (azScarf.ts); its letter is stitched in ink or cream, whichever is 3:1
+   or more: the one place text sits on knitting. */
+.azscarf {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-2);
+}
+.azscarf-wrap,
+.azscarf-foot {
+  justify-self: center;
+}
+.azscarf-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+.azscarf-body {
+  display: flex;
+  flex-direction: column;
+  width: 7rem;
+  padding: 0 4px;
+  border-radius: 4px;
+  /* the long edges: a ribbed band */
+  background: repeating-linear-gradient(0deg, var(--yarn-deep) 0 3px, color-mix(in srgb, var(--yarn-deep), #000 15%) 3px 6px);
+}
+.azscarf-stripe {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.75rem;
+  min-width: 0;
+  background: var(--knit-stitch) 0 0 / 12px 10px, var(--yarn);
+  /* a darker rib between stripes */
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--yarn), #000 18%);
+  transform-origin: top;
+}
+.azscarf-letter {
+  padding: 0 0.2rem;
+  border-radius: 3px;
+  color: var(--stitch-ink);
+  font-family: var(--serif);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.2;
+  outline: 1px dashed color-mix(in srgb, var(--stitch-ink) 45%, transparent);
+  outline-offset: 1px;
+}
+/* the needle at the growing end: a line in the edge colour with a pink tip */
+.azscarf-needle {
+  position: relative;
+  display: block;
+  width: 9rem;
+  height: 5px;
+  margin-top: 3px;
+  border-radius: 3px;
+  background: var(--yarn-deep);
+}
+.azscarf-needle-tip {
+  position: absolute;
+  top: 50%;
+  right: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--yarn-pink);
+  transform: translateY(-50%);
+}
+/* nothing finished yet: the needle with one cream cast-on row */
+.azscarf-empty {
+  justify-items: center;
+  text-align: center;
+}
+.azscarf-caston {
+  display: grid;
+  justify-items: center;
+}
+.azscarf-caston-row {
+  width: 7rem;
+  height: 0.6rem;
+  border-radius: 0 0 4px 4px;
+  background: var(--knit-stitch) 0 0 / 12px 10px, var(--yarn-cream);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.azscarf-caston .azscarf-needle {
+  margin: 0;
+}
+/* 26 letters: cream and pink tassels on both short ends */
+.azscarf-tassels {
+  display: flex;
+  justify-content: space-between;
+  width: 6.5rem;
+  transform-origin: bottom;
+}
+.azscarf-tassels.end {
+  transform-origin: top;
+}
+.azscarf-strand {
+  width: 5px;
+  height: 1.5rem;
+  border-radius: 3px;
+  background: var(--yarn-cream);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+.azscarf-strand.pink {
+  background: var(--yarn-pink);
+}
+.azscarf-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+.azscarf-foot .knit-tag {
+  margin-left: 0;
+}
+/* a new stripe knits in once; the tassels swing once */
+.azscarf-stripe.new {
+  animation: azscarf-knit-down 0.6s ease-out both;
+}
+.azscarf-tassels.swing {
+  animation: azscarf-swing 1.2s ease-in-out 0.6s both;
+}
+@keyframes azscarf-knit-down {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes azscarf-knit-right {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes azscarf-swing {
+  30% {
+    transform: rotate(6deg);
+  }
+  65% {
+    transform: rotate(-4deg);
+  }
+}
+/* room for 26 stripes of 1.75rem, the tassels and the needle: it lies flat and grows right */
+@container (min-width: 50rem) {
+  .azscarf-wrap,
+  .azscarf-foot {
+    justify-self: start;
+  }
+  .azscarf-wrap {
+    flex-direction: row;
+  }
+  .azscarf-body {
+    flex-direction: row;
+    width: auto;
+    min-width: 0;
+    padding: 4px 0;
+    background: repeating-linear-gradient(90deg, var(--yarn-deep) 0 3px, color-mix(in srgb, var(--yarn-deep), #000 15%) 3px 6px);
+  }
+  .azscarf-stripe {
+    flex: 0 1 auto;
+    width: 2.5rem;
+    min-width: 1.75rem;
+    height: 5rem;
+    background: var(--knit-stitch) 0 0 / 10px 12px, var(--yarn);
+    box-shadow: inset -2px 0 0 color-mix(in srgb, var(--yarn), #000 18%);
+    transform-origin: left;
+  }
+  .azscarf-stripe.new {
+    animation-name: azscarf-knit-right;
+  }
+  .azscarf-wrap > .azscarf-needle {
+    width: 5px;
+    height: 6.5rem;
+    margin: 0 0 0 3px;
+  }
+  .azscarf-wrap > .azscarf-needle .azscarf-needle-tip {
+    top: -6px;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .azscarf-tassels {
+    flex-direction: column;
+    width: auto;
+    height: 4.5rem;
+    transform-origin: right;
+  }
+  .azscarf-tassels.end {
+    transform-origin: left;
+  }
+  .azscarf-strand {
+    width: 1.5rem;
+    height: 5px;
+  }
+  .azscarf.finished .azscarf-foot {
+    justify-self: end;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .azscarf-stripe.new,
+  .azscarf-tassels.swing {
+    animation: none;
+  }
+}
+
 /* ---- The knitted Calendar (T-0244): wool-shade days, one mark a day, a month card ----------
    Each day of the month is a knitted patch whose wool is darker the more she read (yearLevels'
    levels); level 0 stays plain. The number and the one mark sit in cream chips, never on
