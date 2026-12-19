@@ -9,6 +9,8 @@ import { PREDICT_KEY, readPredict } from './usePredict'
 import { STATS_OPEN_KEY } from './BracketStats'
 
 vi.mock('#/server/games', () => ({ loadPredict: vi.fn(), savePredict: vi.fn() }))
+// whole bracket pages (a 160-player UK Open, a European Tour draw) render in seconds; more while the full suite runs in parallel
+vi.setConfig({ testTimeout: 20_000 })
 
 /** The European Tour and the Players Championships (T-0218), on the dev demo's made-up seasons. */
 const TODAY = '2026-09-13'

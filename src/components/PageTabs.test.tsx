@@ -158,7 +158,7 @@ describe('the Darts tab and the bracket (T-0235)', () => {
     expect(screen.queryByRole('button', { name: /bracket/i })).toBeNull()
   })
 
-  it('Darts is current on its Bracket tab, which sits next to The Bookworm at the top of the page', () => {
+  it('Darts is current on its Bracket view; the old "The Bookworm / Bracket" tabs above the page are gone (T-0245)', () => {
     const onView = vi.fn()
     render(
       <>
@@ -167,9 +167,8 @@ describe('the Darts tab and the bracket (T-0235)', () => {
       </>,
     )
     expect(pages().getByRole('button', { name: 'Darts' }).className).toContain('active')
-    const tabs = within(screen.getByRole('tablist', { name: 'Darts' }))
-    expect(tabs.getByRole('tab', { name: /Bracket/ }).getAttribute('aria-selected')).toBe('true')
-    fireEvent.click(tabs.getByRole('tab', { name: '🎯 The Bookworm' }))
-    expect(onView).toHaveBeenCalledWith('darts')
+    // the page has its own tab row (Bracket / Season / Players / More)
+    expect(screen.queryByRole('tab', { name: '🎯 The Bookworm' })).toBeNull()
+    expect(screen.queryByRole('tablist')).toBeNull()
   })
 })

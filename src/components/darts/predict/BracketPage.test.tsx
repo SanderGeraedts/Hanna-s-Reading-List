@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { EMPTY_PREDICT, setNickname, setMatchDay, setMatchSession, setStat, addDoubles, addLegDarts, addNineDarter, bracketOn, newBracket, setName, setResult } from '#/lib/darts/predict'
 import type { Bracket } from '#/lib/darts/predict'
 import { BracketPage } from './BracketPage'
+import { TodaysGamesList } from './TodaysGames'
 import { PREDICT_KEY, readPredict } from './usePredict'
 import { bracketText } from './BracketLine'
 import { fillOfficialDraw } from '#/lib/darts/worldsDraw'
@@ -283,7 +284,12 @@ describe('darts nicknames (T-0220)', () => {
     keep([b])
     render(<BracketPage window={bracketOn(readPredict(), [], TODAY)!} nick="Hanna" today={TODAY} />)
     expect(screen.getAllByText('The Nuke').length).toBeGreaterThan(0)
-    expect(screen.getByRole('region', { name: "Today's games" }).textContent).toContain('Luke LittlerThe Nuke')
+    // today's games left the bracket page for the Tonight card on top of Darts (T-0245); the dashboard's list keeps the nickname
+    expect(screen.queryByRole('region', { name: "Today's games" })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Top 32' })).toBeNull()
+    const today = render(<TodaysGamesList bracket={readPredict().open[0]} games={[0]} people={['Hanna']} />)
+    expect(today.container.textContent).toContain('Luke LittlerThe Nuke')
+    today.unmount()
     // none for a player without one
     expect(screen.queryByText(/Bea Bull · /)).toBeNull()
     // not squeezed inside the one-line name any more (Hanna, 13 Dec 2026)

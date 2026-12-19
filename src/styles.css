@@ -25634,3 +25634,409 @@ html[data-wallpaper='midnight'] {
   align-items: flex-end;
   gap: 0.5rem 0.75rem;
 }
+
+/* a bracket of rounds (T-0217, D-0142): the UK Open's and the Grand Slam's rounds as columns, each in drawn order, no lines between them */
+.bracket-columns .bracket-tree-round ul {
+  justify-content: flex-start;
+  gap: 0.35rem;
+}
+.bracket-columns .bracket-tree-match {
+  flex: 0 0 auto;
+  padding: 0 0.5rem;
+}
+.bracket-columns .bracket-tree-match::before,
+.bracket-columns .bracket-tree-match::after,
+.bracket-columns .bracket-tree-pair::before,
+.bracket-columns .bracket-tree-round + .bracket-tree-round .bracket-tree-pair::before,
+.bracket-columns .bracket-tree-round .bracket-tree-match::before,
+.bracket-columns .bracket-tree-round .bracket-tree-match::after {
+  content: none;
+}
+.bracket-columns-empty {
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.7;
+  padding: 0.15rem 0.3rem;
+}
+.bracket-round-draw {
+  margin: 0 0 var(--space-2);
+}
+.bracket-round-draw summary {
+  cursor: pointer;
+}
+.bracket-round-draw summary h3 {
+  display: inline;
+  margin: 0;
+  font-size: 1rem;
+}
+.bracket-round-draw-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.4rem var(--space-2);
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bracket-round-draw-list li {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  align-items: center;
+  gap: 0.3rem;
+}
+.bracket-round-draw-list select {
+  min-width: 0;
+}
+.bracket-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 30rem) {
+  /* two narrow columns of groups on a phone (T-0217 review) */
+  .bracket-groups {
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  }
+}
+.bracket-groups-key {
+  margin: var(--space-2) 0 0;
+}
+.bracket-group h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+.bracket-group-players {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bracket-group-winner {
+  font-weight: 700;
+}
+
+/* Darts (T-0245): the Tonight card on top, then the tab row Bracket / Season / Players / More */
+.darts-tonight {
+  display: grid;
+  gap: var(--space-2);
+}
+.tonight-group {
+  display: grid;
+  gap: 0.35rem;
+}
+.tonight-title {
+  margin: 0;
+  font-size: 1rem;
+}
+.tonight-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 0.6rem var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tonight-game {
+  display: grid;
+  gap: 0.2rem;
+}
+.tonight-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+.tonight-side {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.tonight-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius, 0.5rem);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.tonight-player.mine {
+  background: var(--who, var(--darts-lilac));
+  border-color: var(--who, var(--darts-lilac));
+  color: #1a1712;
+  font-weight: 600;
+}
+.tonight-player.won {
+  font-weight: 700;
+}
+.tonight-player:disabled {
+  cursor: default;
+}
+.tonight-player.lost:not(.mine) {
+  opacity: 0.7;
+}
+.tonight-others {
+  display: flex;
+  gap: 0.2rem;
+}
+.tonight-played summary {
+  cursor: pointer;
+}
+.tonight-played[open] {
+  display: grid;
+  gap: var(--space-2);
+}
+.tonight-todo {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.darts-tonight .darts-tonight-link {
+  justify-self: end;
+}
+.darts-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin: var(--space-4) 0 var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.darts-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.darts-tab.on {
+  color: var(--text);
+  border-bottom-color: var(--pastel-lilac);
+  font-weight: 600;
+}
+/* a phone: four equal buttons in one line, the icon above a short word */
+@media (max-width: 600px) {
+  .darts-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.35rem 0.2rem;
+    font-size: 0.85rem;
+  }
+}
+.season-vs-numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  text-align: center;
+}
+.season-vs-side {
+  display: grid;
+  gap: 0.1rem;
+}
+.season-vs-big {
+  font-size: 2.4rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.season-upsets {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.season-table th[scope='row'] .link-btn {
+  text-align: left;
+}
+.darts-everyone {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.25rem var(--space-3);
+  max-height: 24rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Darts player pages (T-0246): names that open a page, the 👤 button, the page itself */
+.dashboard .player-link {
+  overflow-wrap: anywhere;
+}
+.dashboard .player-link.strong {
+  font-weight: 700;
+}
+.bracket-side {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.bracket-side > .bracket-player,
+.bracket-side > .tonight-player {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.player-page-btn {
+  flex: none;
+  align-self: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.5rem);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.player-page-btn:hover {
+  border-color: var(--border-strong);
+}
+.player-page-btn:focus-visible {
+  outline: 2px solid var(--darts-lilac);
+  outline-offset: 2px;
+}
+.player-page {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.player-back {
+  justify-self: start;
+}
+.player-head {
+  display: grid;
+  gap: 0.15rem;
+}
+.player-name {
+  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.player-nick {
+  margin: 0;
+  font-style: italic;
+}
+.player-cards,
+.player-col {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .player-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.player-big {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.player-stats {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+}
+.player-stats > div {
+  display: grid;
+  gap: 0.05rem;
+}
+.player-stats dt {
+  font-weight: 600;
+}
+.player-stats dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.player-note {
+  margin: var(--space-2) 0 0;
+}
+.player-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding-left: 1.1rem;
+  overflow-wrap: anywhere;
+}
+.players-find {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+.players-find input {
+  min-height: 44px;
+  max-width: 24rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius, 0.5rem);
+  background: var(--surface-sunken);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+.darts-everyone > li {
+  display: grid;
+  gap: 0.05rem;
+  min-width: 0;
+}
+.darts-everyone-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.player-name:focus:not(:focus-visible) {
+  outline: none;
+}
+/* with the 👤 button beside it a name wraps instead of being cut (T-0246) */
+.bracket-side .bracket-player-name {
+  flex-wrap: wrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* the tab row on a card (T-0245 review): the cards' own text colours, readable in every look;
+   the chosen tab keeps its underline */
+.darts-tabs {
+  padding: 0 0.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.darts-tab.on {
+  border-bottom-color: var(--text);
+}
+/* the 👤 button (T-0246 review): a light chip with an edge in the card's text colour, 3:1 or more on the card */
+.player-page-btn {
+  border: 2px solid currentColor;
+  background: #fbf3e4;
+}
+.player-page-btn:hover {
+  border-color: currentColor;
+  background: #ffffff;
+}

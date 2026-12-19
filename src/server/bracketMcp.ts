@@ -17,6 +17,8 @@ import {
   fillLegDarts,
   addFish,
   fillNicknames,
+  fillRoundDraw,
+  fillGroup,
   addNine,
   findBracket,
   roundIndex,
@@ -169,7 +171,19 @@ export const TOOLS = [
       type: 'object',
       properties: {
         bracket: BRACKET,
-        picks: { type: 'array', maxItems: 128, items: { type: 'object', properties: { match: { type: 'integer' }, player: PLAYER }, required: ['match', 'player'] } },
+        picks: {
+          type: 'array',
+          maxItems: 160,
+          items: {
+            type: 'object',
+            properties: {
+              match: { type: 'integer' },
+              player: PLAYER,
+              group: { type: 'string', description: 'Grand Slam only, instead of match: the group (A-P) whose winner Claude chooses when its own three game picks there tie 1-1-1.' },
+            },
+            required: ['player'],
+          },
+        },
       },
       required: ['bracket', 'picks'],
       additionalProperties: false,
@@ -185,11 +199,42 @@ export const TOOLS = [
         bracket: BRACKET,
         names: {
           type: 'array',
-          maxItems: 128,
+          maxItems: 160,
           items: { type: 'object', properties: { slot: { type: 'integer' }, name: { type: 'string' }, country: { type: 'string' } }, required: ['slot', 'name'] },
         },
       },
       required: ['bracket', 'names'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_round_draw',
+    description:
+      "UK Open only (a bracket of rounds: list_brackets says shape \"rounds\"): fills a round's draw, rounds 2 to the semi-finals (round 1 is set_draw; the final needs none). The pairs go, in order, into the round's matches that have no draw yet; never over what Hanna typed. Each player is a real winner of the round before (or had a bye there) or one joining in this round (round 2: 32 new players, round 3: 32 more, round 4: the top 32); a joining player not in the draw yet is put into an empty slot of those joining. \"bye\" for a bye. Picks for a match open once both its players are known.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        bracket: BRACKET,
+        round: { type: ['string', 'integer'], description: 'Round number (2 to 8) or label like "Round 4".' },
+        pairs: { type: 'array', maxItems: 32, items: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'string' } }, description: 'Like [["Luke Littler", "Gerwyn Price"], ["Luke Humphries", "bye"]], in drawn order.' },
+      },
+      required: ['bracket', 'round', 'pairs'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_group',
+    description:
+      "Grand Slam only (16 groups of 3, A to P; only the group winner goes on to the last 16, A's winner against B's, C's against D's …): fills a group's three players into its EMPTY slots (a name already there is kept), and optionally its winner when none is known yet (a 1-1-1 tie, or known before the results). A winner already following from the results, or set by Hanna, is kept.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        bracket: BRACKET,
+        group: { type: ['string', 'integer'], description: 'A to P (or 1 to 16).' },
+        players: { type: 'array', minItems: 3, maxItems: 3, items: { type: 'object', properties: { name: { type: 'string' }, country: { type: 'string' } }, required: ['name'] }, description: 'The group\'s three players in its order: games are 1 v 2, 1 v 3, 2 v 3.' },
+        winner: PLAYER,
+      },
+      required: ['bracket', 'group'],
       additionalProperties: false,
     },
   },
@@ -201,7 +246,7 @@ export const TOOLS = [
       type: 'object',
       properties: {
         bracket: BRACKET,
-        days: { type: 'array', maxItems: 128, items: { type: 'object', properties: { match: { type: 'integer' }, day: { type: 'string' }, session: { type: 'string', enum: ['afternoon', 'evening'] } }, required: ['match'] } },
+        days: { type: 'array', maxItems: 160, items: { type: 'object', properties: { match: { type: 'integer' }, day: { type: 'string' }, session: { type: 'string', enum: ['afternoon', 'evening'] } }, required: ['match'] } },
       },
       required: ['bracket', 'days'],
       additionalProperties: false,
@@ -215,7 +260,7 @@ export const TOOLS = [
       type: 'object',
       properties: {
         bracket: BRACKET,
-        results: { type: 'array', maxItems: 128, items: { type: 'object', properties: { match: { type: 'integer' }, winner: PLAYER, ...STATS }, required: ['match', 'winner'] } },
+        results: { type: 'array', maxItems: 160, items: { type: 'object', properties: { match: { type: 'integer' }, winner: PLAYER, ...STATS }, required: ['match', 'winner'] } },
       },
       required: ['bracket', 'results'],
       additionalProperties: false,
@@ -229,7 +274,7 @@ export const TOOLS = [
       type: 'object',
       properties: {
         bracket: BRACKET,
-        stats: { type: 'array', maxItems: 128, items: { type: 'object', properties: { match: { type: 'integer' }, ...STATS }, required: ['match'] } },
+        stats: { type: 'array', maxItems: 160, items: { type: 'object', properties: { match: { type: 'integer' }, ...STATS }, required: ['match'] } },
       },
       required: ['bracket', 'stats'],
       additionalProperties: false,
@@ -445,7 +490,7 @@ export async function runTool(name: string, rawArgs: unknown, secret: string, no
     case 'get_round': {
       const p = await readStored(secret)
       const i = findBracket(p, args.bracket)
-      let r = args.round === undefined || args.round === null || args.round === '' ? currentRound(p.open[i], today) : roundIndex(p.open[i].size, args.round)
+      let r = args.round === undefined || args.round === null || args.round === '' ? currentRound(p.open[i], today) : roundIndex(p.open[i], args.round)
       if (r < 0) r = 0
       return describeRound(p, i, r, today, at)
     }
@@ -453,6 +498,10 @@ export async function runTool(name: string, rawArgs: unknown, secret: string, no
       return report(await change(secret, (p) => setPlayerPicks(p, args.bracket, args.picks, today, at)))
     case 'set_draw':
       return report(await change(secret, (p) => fillDraw(p, args.bracket, args.names, today, at)))
+    case 'set_round_draw':
+      return report(await change(secret, (p) => fillRoundDraw(p, args.bracket, args.round, args.pairs, today, at)))
+    case 'set_group':
+      return report(await change(secret, (p) => fillGroup(p, args.bracket, args.group, args.players, args.winner, today, at)))
     case 'set_match_days':
       return report(await change(secret, (p) => fillMatchDays(p, args.bracket, args.days, today, at)))
     case 'set_results':
@@ -531,7 +580,7 @@ export async function handleMcp(request: Request, now = new Date()): Promise<Res
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'hannas-bracket', version: '1.0.0' },
           instructions:
-            'Play along in Hanna\'s darts prediction brackets as "Claude": list_brackets, get_round, then set_picks for your own picks. You may also fill what is still empty (draw names, match days, results, match stats with set_results or set_stats, tournament records with set_records; set_doubles, set_leg_darts, add_nine_darter, add_big_fish and set_nicknames only add). Nothing she entered can be changed.',
+            'Play along in Hanna\'s darts prediction brackets as "Claude": list_brackets, get_round, then set_picks for your own picks. You may also fill what is still empty (draw names, the UK Open\'s round draws with set_round_draw, the Grand Slam\'s groups with set_group, match days, results, match stats with set_results or set_stats, tournament records with set_records; set_doubles, set_leg_darts, add_nine_darter, add_big_fish and set_nicknames only add). Nothing she entered can be changed.',
         },
       })
     case 'ping':

@@ -14,7 +14,6 @@ import {
   setFlag,
   seedOf,
   setSeed,
-  todaysGames,
   matchDay,
   pickClosed,
   setMatchDay,
@@ -57,6 +56,7 @@ import { ET, SERIES_NAME, etMatchNo, eventOf, eventsOf, isBye } from '#/lib/dart
 import { AlsoOn, TourYearPage, YearLink } from './TourYear'
 import { BracketTree } from './BracketTree'
 import { Flag, FlagsContext, NameFlag, SeedsContext, SlotSeed, TopContext } from './Flag'
+import { PlayerLink, PlayerPageButton } from '../PlayerLink'
 import { COUNTRIES } from '#/lib/darts/countries'
 import { fillOfficialDraw, officialDrawFits } from '#/lib/darts/worldsDraw'
 import { matchTime, matchTimeLine, resultsOrder } from '#/lib/darts/orderOfPlay'
@@ -64,6 +64,8 @@ import { AveragesCard, CheckoutCard, HighestCheckoutsCard, MatchStatsEditor, Sta
 import { statsSummary } from '#/lib/darts/predictStats'
 import { LegsCard } from './BracketDoubles'
 import { LeaderboardsCard } from './BracketLeaders'
+import { GROUPS, SLAM, UK, UK_ENTRANTS, byeOf, drawable, groupLabel, groupSlots, isRounds, statsRound } from '#/lib/darts/rounds'
+import { GroupsCard, RoundColumns, RoundDraw, sideText } from './BracketRounds'
 
 /** "Thu 12 Dec" */
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -79,7 +81,22 @@ export function startText(start: string, today: string) {
  * The 🔮 bracket tab (T-0170): the setup until the draw is in, then the score table, the round
  * buttons with a card per match (picks per person, the real winner) and the last-16 tree.
  */
-export function BracketPage({ window: w, nick, today, others = [], onSwitch }: { window: BracketWindow; nick: string; today: string; others?: BracketWindow[]; onSwitch?: (id: string) => void }) {
+export function BracketPage({
+  window: w,
+  nick,
+  today,
+  others = [],
+  onSwitch,
+  startMode,
+}: {
+  window: BracketWindow
+  nick: string
+  today: string
+  others?: BracketWindow[]
+  onSwitch?: (id: string) => void
+  /** open on 🏁 Results (Tonight's "winners to enter › Results", T-0245) */
+  startMode?: Mode
+}) {
   const [p, setP] = usePredict()
   // a European Tour event (T-0218): its name, its number in the season, and the year view from the bottom link
   const ev = w.tour ? (eventOf(p.tour, { code: w.code, start: w.start }) ?? w.tour.events[0]) : null
@@ -94,7 +111,7 @@ export function BracketPage({ window: w, nick, today, others = [], onSwitch }: {
   const setup = !b.go || editing
   if (year) return <TourYearPage code={ET} today={today} onBack={() => setYear(false)} />
   return (
-    <div className="dashboard">
+    <DashboardFrame>
       {/* darts on TV for every tournament, with snow and fairy lights on top for the Worlds (Hanna, 6 Dec 2026) */}
       <FlagsContext.Provider value={(n) => flagOf(p, n)}>
       <TopContext.Provider value={top}>
@@ -145,13 +162,14 @@ export function BracketPage({ window: w, nick, today, others = [], onSwitch }: {
             records={recordsOf(p, b.code)}
             onYear={ev ? () => setYear(true) : undefined}
             onRecord={(kind, v) => setP(setRecord(p, b.code, kind, v))}
+            startMode={startMode}
           />
         )}
       </div>
       </SeedsContext.Provider>
       </TopContext.Provider>
       </FlagsContext.Provider>
-    </div>
+    </DashboardFrame>
   )
 }
 
@@ -185,8 +203,25 @@ function BracketSetup({
   const current = () => setPeople(b.names.reduce((x, _, i) => setName(x, i, names[i] ?? ''), b), people)
   const ready = current().names.some((_, i) => i % 2 === 0 && current().names[i] && current().names[i + 1])
   const et = b.code === ET
-  // the European Tour (T-0218): 16 seeds (they start in round 2), then round 1's 16 matches; byes stay out
-  const rows = et
+  // a bracket of rounds (T-0217): no size to choose; the UK Open's round 1 in pairs, then the players joining in rounds 2, 3 and 4;
+  // the Grand Slam's 16 groups of 3
+  const rounds = isRounds(b)
+  const rows = rounds
+    ? b.code === UK
+      ? [
+          ...Array.from({ length: 32 }, (_, k) => ({ key: `m${k}`, label: `Match ${k + 1}`, slots: [2 * k, 2 * k + 1], m: k as number | null, head: k === 0 ? 'Round 1' : null })),
+          ...UK_ENTRANTS.slice(1).flatMap(([from, n], j) =>
+            Array.from({ length: n / 2 }, (_, k) => ({
+              key: `e${j}-${k}`,
+              label: `Players ${2 * k + 1} and ${2 * k + 2}`,
+              slots: [from + 2 * k, from + 2 * k + 1],
+              m: null as number | null,
+              head: k === 0 ? (j === 2 ? 'Joining in round 4: the top 32' : `Joining in round ${j + 2}`) : null,
+            })),
+          ),
+        ]
+      : Array.from({ length: GROUPS }, (_, g) => ({ key: `g${g}`, label: groupLabel(g), slots: groupSlots(g), m: null as number | null, head: g === 0 ? 'The groups: three players each' : null }))
+    : et
     ? [
         ...Array.from({ length: 16 }, (_, k) => ({ key: `s${k}`, label: `Seed ${k + 1}`, slots: [4 * k], m: null as number | null, head: k === 0 ? 'The seeds (they start in round 2)' : null })),
         ...Array.from({ length: 16 }, (_, k) => ({ key: `r${k}`, label: `Match ${k + 1}`, slots: [4 * k + 2, 4 * k + 3], m: 2 * k + 1 as number | null, head: k === 0 ? 'Round 1' : null })),
@@ -195,7 +230,7 @@ function BracketSetup({
   const word = teams ? 'team' : 'player'
   return (
     <div className="darts-cards">
-      {!et && (
+      {!et && !rounds && (
       <section className="dash-card darts-wide" aria-labelledby="bracket-size-title">
         <h2 id="bracket-size-title">How big is the draw?</h2>
         <div className="bracket-chips" role="group" aria-label="Draw size">
@@ -213,7 +248,7 @@ function BracketSetup({
           ))}
         </div>
         <p className="small-text muted">
-          {b.size} {word}s · {roundCount(b.size)} rounds{anyResult ? ' · results are in, so the size stays' : ''}
+          {b.size} {word}s · {roundCount(b)} rounds{anyResult ? ' · results are in, so the size stays' : ''}
         </p>
       </section>
       )}
@@ -249,7 +284,13 @@ function BracketSetup({
             <span className="small-text muted">All 128 players, their countries and the match days. What you filled in yourself stays.</span>
           </p>
         )}
-        <p className="small-text muted">Type the {word}s in draw order: 1 meets 2, 3 meets 4, and so on.</p>
+        <p className="small-text muted">
+          {rounds && b.code === SLAM
+            ? 'Type the three players of every group. Each plays the other two; only the group winner goes on to the last 16.'
+            : rounds
+              ? 'Type round 1 in draw order (1 meets 2, 3 meets 4 …) and the players joining in later rounds. Each later round’s draw goes in on 🏁 Results once it is made.'
+              : `Type the ${word}s in draw order: 1 meets 2, 3 meets 4, and so on.`}
+        </p>
         <datalist id={listId}>
           {suggestions.map((s) => (
             <option key={s} value={s} />
@@ -286,7 +327,7 @@ function BracketSetup({
             </li>
           ))}
         </ol>
-        <LaterDays bracket={b} onChange={onChange} />
+        <LaterDays bracket={b} onChange={onChange} from={rounds && b.code === SLAM ? 0 : 1} />
         <button type="button" className="btn primary" disabled={!ready} onClick={() => onDone(current())}>
           {b.go ? 'Back to the picks' : 'Ready: to the picks'}
         </button>
@@ -298,21 +339,21 @@ function BracketSetup({
 
 /** The first round with a match to pick or play, else the last one with something in it. */
 function startRound(b: Bracket) {
-  for (let r = 0; r < roundCount(b.size); r++)
-    for (let i = 0; i < matchesIn(b.size, r); i++) {
-      const m = matchAt(b.size, r, i)
+  for (let r = 0; r < roundCount(b); r++)
+    for (let i = 0; i < matchesIn(b, r); i++) {
+      const m = matchAt(b, r, i)
       if (known(b, m) && b.res[m] < 0) return r
     }
-  return roundCount(b.size) - 1
+  return roundCount(b) - 1
 }
 
 import { PERSON_COLOURS } from './colours'
-import { TodaysGamesList } from './TodaysGames'
+import { DashboardFrame } from '../DartsFrame'
 
 export { PERSON_COLOURS }
 const initial = (n: string) => Array.from(n.trim())[0]?.toUpperCase() ?? '?'
 
-type Mode = 'picks' | 'results'
+export type Mode = 'picks' | 'results'
 
 /**
  * The bracket once the draw is in (Hanna, 6 Dec 2026): a bar that stays at the top with Picks and
@@ -328,6 +369,7 @@ function BracketPlay({
   records,
   onRecord,
   onYear,
+  startMode = 'picks',
 }: {
   bracket: Bracket
   nick: string
@@ -337,13 +379,15 @@ function BracketPlay({
   records: TourRecords
   onRecord: (kind: RecordKind, value: [number, string] | null) => void
   onYear?: () => void
+  /** 🏁 Results from Tonight's "winners to enter › Results" (T-0245) */
+  startMode?: Mode
 }) {
   const et = b.code === ET
   // the European Tour's first round is "R1", not "Last 64" (T-0218)
-  const labels = et ? ['R1', ...roundLabels(b.size).slice(1)] : roundLabels(b.size)
+  const labels = et ? ['R1', ...roundLabels(b).slice(1)] : roundLabels(b)
   const [round, setRound] = useState(() => startRound(b))
   const [who, setWho] = useState(0)
-  const [mode, setMode] = useState<Mode>('picks')
+  const [mode, setMode] = useState<Mode>(startMode)
   // once a minute, so picks close at 11:59 / 17:59 on an open page too (T-0219)
   const [, setTick] = useState(0)
   useEffect(() => {
@@ -355,12 +399,12 @@ function BracketPlay({
   const lines = scores(b, nick)
   const lead = leaders(lines)
   const anyResult = lines[0].of > 0
-  const count = matchesIn(b.size, round)
+  const count = matchesIn(b, round)
   // open matches first, played ones at the bottom of the round (Hanna, 6 Dec 2026); entering results,
   // each in playing order (T-0213, 13 Dec 2026): it follows the saved results, so it moves on a tap, never while typing
   const order = mode === 'results' ? resultsOrder(b, round, count) : Array.from({ length: count }, (_, i) => i).sort((x, y) => {
-    const px = b.res[matchAt(b.size, round, x)] >= 0 ? 1 : 0
-    const py = b.res[matchAt(b.size, round, y)] >= 0 ? 1 : 0
+    const px = b.res[matchAt(b, round, x)] >= 0 ? 1 : 0
+    const py = b.res[matchAt(b, round, y)] >= 0 ? 1 : 0
     return px - py || x - y
   })
   return (
@@ -434,19 +478,10 @@ function BracketPlay({
               </tbody>
             </table>
           </section>
-          {/* Today's games and the Order of Merit's top 32 side by side on a computer (Hanna, 6 Dec 2026) */}
-          <section className="dash-card" aria-labelledby="bracket-today-title">
-            <h2 id="bracket-today-title">Today's games</h2>
-            {todaysGames(b, today).length > 0 ? (
-              <TodaysGamesList bracket={b} games={todaysGames(b, today)} people={people} />
-            ) : (
-              <p className="small-text muted">No games today. Fill in the days in the draw (Edit the draw), and today's matches show here.</p>
-            )}
-          </section>
+          {/* Today's games are the Tonight card on top of Darts now, the top 32 on 👤 Players (T-0245) */}
         </div>
         <div className="bracket-flow-col">
           <LatestResults bracket={b} people={people} labels={labels} />
-          <Top32Card />
         </div>
       </div>
 
@@ -473,14 +508,17 @@ function BracketPlay({
             </button>
           ))}
         </div>
+          {/* the draw of a round of the UK Open (or the Grand Slam's last 16), typed once it is made (T-0217) */}
+          {mode === 'results' && drawable(b, round) && <RoundDraw bracket={b} round={round} labels={labels} onChange={onChange} />}
         <ul className="bracket-matches">
-          {order.filter((i) => !isBye(b, matchAt(b.size, round, i))).map((i) => {
-            const m = matchAt(b.size, round, i)
+          {order.filter((i) => !isBye(b, matchAt(b, round, i)) && byeOf(b, matchAt(b, round, i)) < 0).map((i) => {
+            const m = matchAt(b, round, i)
             return (
               <MatchCard
                 key={m}
                 bracket={b}
                 m={m}
+                labels={labels}
                 no={et && round === 0 ? etMatchNo(m) : i + 1}
                 people={people}
                 person={person}
@@ -497,8 +535,20 @@ function BracketPlay({
         </ul>
       </section>
 
+      {/* the Grand Slam's groups (T-0217) */}
+      {isRounds(b) && b.code === SLAM && <GroupsCard play={{ bracket: b, people, person, mode, today, onChange }} />}
+
+      {/* a bracket of rounds (T-0217): every round a column, in drawn order, no lines (a new draw each round) */}
+      {isRounds(b) && (
+        <section className="dash-card darts-wide" aria-labelledby="bracket-columns-title">
+          <h2 id="bracket-columns-title">{b.code === SLAM ? 'The knockout' : 'Round by round'}</h2>
+          <RoundColumns labels={labels} play={{ bracket: b, people, person, mode, today, onChange }} />
+          <p className="small-text muted">{mode === 'results' ? 'Tap who really won. Tap again to undo.' : `Tap a name to pick it for ${people[person]} · ✓ right · ✗ wrong`}</p>
+        </section>
+      )}
+
       {/* the rounds before the last 32 as four trees, one per quarter of the draw, only for draws over 32 (Hanna, 6 Dec 2026) */}
-      {b.size > 32 && !et && (
+      {b.size > 32 && !et && !isRounds(b) && (
         <section className="dash-card darts-wide" aria-labelledby="bracket-quarters-title">
           <h2 id="bracket-quarters-title">The quarters</h2>
           <div className="bracket-quarters">
@@ -521,7 +571,7 @@ function BracketPlay({
         </section>
       )}
 
-      {b.size >= 8 && (
+      {b.size >= 8 && !isRounds(b) && (
         <section className="dash-card darts-wide" aria-labelledby="bracket-tree-title">
           <h2 id="bracket-tree-title">{b.size > 32 ? 'From the last 32' : 'The tree'}</h2>
           <BracketTree data={{ size: b.size, names: b.names, res: b.res, picks: b.picks[person], code: b.code }} label={`The bracket tree, with ${people[person]}'s picks`} pickOf={people[person]}
@@ -544,6 +594,7 @@ function BracketPlay({
 function MatchCard({
   bracket: b,
   m,
+  labels,
   no,
   people,
   person,
@@ -557,6 +608,7 @@ function MatchCard({
 }: {
   bracket: Bracket
   m: number
+  labels: string[]
   no: number
   people: string[]
   person: number
@@ -573,7 +625,10 @@ function MatchCard({
   const win = b.res[m]
   const locked = win >= 0
   // the European Tour's last 32 (T-0218): the seed's opponent is "Winner of match 5" until round 1 is played
-  const name = (s: number) => (s >= 0 ? b.names[s] : b.code === ET && roundOf(b.size, m).r === 1 ? `Winner of match ${roundOf(b.size, m).i + 1}` : 'Not known yet')
+  const name = (s: number, side: 0 | 1 = 0) =>
+    s >= 0 ? b.names[s] : b.code === ET && roundOf(b, m).r === 1 ? `Winner of match ${roundOf(b, m).i + 1}` : isRounds(b) ? sideText(b, labels, m, side) : 'Not known yet'
+  // the Grand Slam's group games (T-0217): "Group A · game 2"
+  const group = isRounds(b) && b.code === SLAM && roundOf(b, m).r === 0 ? `${groupLabel(Math.floor(m / 3))} · game ${(m % 3) + 1}` : null
   const pick = b.picks[person]?.[m] ?? NONE
   const pickedBy = (s: number) => people.map((n, i) => ({ n, i })).filter(({ i }) => b.picks[i]?.[m] === s)
   const results = mode === 'results'
@@ -592,7 +647,7 @@ function MatchCard({
   return (
     <li className={locked ? 'bracket-match done' : closed ? 'bracket-match closed' : 'bracket-match'}>
       <span className="small-text bracket-match-no">
-        {locked ? `Match ${no} · played` : `Match ${no}`}
+        {`${group ?? `Match ${no}`}${locked ? ' · played' : ''}`}
         {!results && when && <span className="bracket-match-day">{` · ${when}`}</span>}
       </span>
       {/* the official order of play (Hanna, 11 Dec 2026, T-0194): session, place and start time */}
@@ -641,39 +696,35 @@ function MatchCard({
           const won = locked && win === s
           const lost = locked && win !== s
           const cls = ['bracket-player', !results && s >= 0 && pick === s ? 'on' : '', won ? 'won' : '', lost ? 'lost' : ''].filter(Boolean).join(' ')
-          if (results)
-            return (
+          const button = results ? (
               <button
-                key={j}
                 type="button"
                 className={cls}
                 aria-pressed={won}
-                aria-label={won ? `${name(s)} won match ${no}: undo` : `${name(s)} won match ${no}`}
+                aria-label={won ? `${name(s, j as 0 | 1)} won match ${no}: undo` : `${name(s, j as 0 | 1)} won match ${no}`}
                 disabled={!ready}
                 onClick={() => (won ? onUndo() : onWinner(s))}
               >
                 <span className="bracket-player-name">
                   <SlotSeed slot={s} />
                   <NameFlag name={s >= 0 ? b.names[s] : undefined} />
-                  {s >= 0 ? shortName(b.names[s]) : name(s)}
+                  {s >= 0 ? shortName(b.names[s]) : name(s, j as 0 | 1)}
                   {won && ' 🏆'}
                 </span>
               </button>
-            )
-          return (
+            ) : (
             <button
-              key={j}
               type="button"
               className={cls}
               aria-pressed={s >= 0 && pick === s}
-              aria-label={ready ? `${name(s)}: ${people[person]}'s pick${locked ? ' (the result is in)' : closed ? ' (picks closed)' : ''}` : name(s)}
+              aria-label={ready ? `${name(s)}: ${people[person]}'s pick${locked ? ' (the result is in)' : closed ? ' (picks closed)' : ''}` : name(s, j as 0 | 1)}
               disabled={!ready || locked || closed}
               onClick={() => onPick(s)}
             >
               <span className="bracket-player-name">
                 <SlotSeed slot={s} />
                 <NameFlag name={s >= 0 ? b.names[s] : undefined} />
-                {s >= 0 ? shortName(b.names[s]) : name(s)}
+                {s >= 0 ? shortName(b.names[s]) : name(s, j as 0 | 1)}
                 {won && ' 🏆'}
               </span>
               {/* the darts nickname on its own line, readable (T-0220; Hanna, 13 Dec 2026) */}
@@ -696,10 +747,18 @@ function MatchCard({
               )}
             </button>
           )
+          // the player's page a tap away (T-0246): the name itself picks or enters the result
+          return (
+            <div key={j} className="bracket-side">
+              {button}
+              <PlayerPageButton name={s >= 0 ? b.names[s] : undefined} />
+            </div>
+          )
         })}
       </div>
       )}
-      {results && locked && <MatchStatsEditor bracket={b} m={m} no={no} onChange={onStat} />}
+      {/* a bracket of rounds keeps stats only from the last 32 on (T-0217, D-0139's budget) */}
+      {results && locked && statsRound(b, roundOf(b, m).r) && <MatchStatsEditor bracket={b} m={m} no={no} onChange={onStat} />}
     </li>
   )
 }
@@ -720,9 +779,9 @@ function LatestResults({ bracket: b, people, labels }: { bracket: Bracket; peopl
             const by = people.map((n, i) => ({ n, i, pick: b.picks[i]?.[m] ?? NONE })).filter((x) => x.pick >= 0)
             return (
               <li key={m}>
-                <span className="small-text muted">{labels[roundOf(b.size, m).r]}</span>
+                <span className="small-text muted">{labels[roundOf(b, m).r]}</span>
                 <span className="bracket-latest-line">
-                  <SlotSeed slot={win} /><NameFlag name={b.names[win]} /> <strong>{b.names[win]}</strong> beat {lose >= 0 && <NameFlag name={b.names[lose]} />} {lose >= 0 ? b.names[lose] : '…'}
+                  <SlotSeed slot={win} /><NameFlag name={b.names[win]} /> <PlayerLink name={b.names[win]} strong /> beat {lose >= 0 && <NameFlag name={b.names[lose]} />} {lose >= 0 ? <PlayerLink name={b.names[lose]} /> : '…'}
                 </span>
                 {by.length > 0 && (
                   <span className="bracket-badges">
@@ -754,9 +813,9 @@ function DayField({ bracket: b, m, label, onChange }: { bracket: Bracket; m: num
 }
 
 /** The days of the later rounds, a round at a time, on the draw page. */
-function LaterDays({ bracket: b, onChange }: { bracket: Bracket; onChange: (b: Bracket) => void }) {
-  const labels = roundLabels(b.size)
-  const [round, setRound] = useState(1)
+function LaterDays({ bracket: b, onChange, from = 1 }: { bracket: Bracket; onChange: (b: Bracket) => void; from?: number }) {
+  const labels = roundLabels(b)
+  const [round, setRound] = useState(from)
   if (labels.length < 2) return null
   const name = (s: number) => (s >= 0 ? b.names[s] : '')
   return (
@@ -764,15 +823,15 @@ function LaterDays({ bracket: b, onChange }: { bracket: Bracket; onChange: (b: B
       <h3>Days of the later rounds</h3>
       <p className="small-text muted">Fill them in when you know them. Picks for a match can change until midnight before its day.</p>
       <div className="bracket-chips" role="group" aria-label="Round">
-        {labels.slice(1).map((l, k) => (
-          <button key={l} type="button" className={k + 1 === round ? 'darts-week-day on' : 'darts-week-day'} aria-pressed={k + 1 === round} onClick={() => setRound(k + 1)}>
+        {labels.slice(from).map((l, k) => (
+          <button key={l} type="button" className={k + from === round ? 'darts-week-day on' : 'darts-week-day'} aria-pressed={k + from === round} onClick={() => setRound(k + from)}>
             {l}
           </button>
         ))}
       </div>
       <ul className="bracket-day-list">
-        {Array.from({ length: matchesIn(b.size, round) }, (_, i) => {
-          const m = matchAt(b.size, round, i)
+        {Array.from({ length: matchesIn(b, round) }, (_, i) => {
+          const m = matchAt(b, round, i)
           const [x, y] = playersOf(b, m)
           return (
             <li key={m}>
@@ -831,7 +890,7 @@ function SeedField({ bracket: b, slot, onChange }: { bracket: Bracket; slot: num
 }
 
 /** The Order of Merit's top 32 (Hanna, 6 Dec 2026), scrollable; updated in `top32.ts`, or newer through the bracket MCP server (D-0137). */
-function Top32Card() {
+export function Top32Card() {
   const top = useContext(TopContext)
   return (
     <section className="dash-card" aria-labelledby="bracket-top32-title">
@@ -842,7 +901,7 @@ function Top32Card() {
           <li key={n}>
             <span className="bracket-seed">{i + 1}</span>
             <NameFlag name={n} />
-            {n}
+            <PlayerLink name={n} />
           </li>
         ))}
       </ol>

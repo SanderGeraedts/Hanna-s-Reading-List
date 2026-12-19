@@ -3,6 +3,7 @@ import type { Bracket } from '#/lib/darts/predict'
 import { FIRST9_LEGS_MIN, QUICK_DARTS, TRIES_MIN, leaderboard } from '#/lib/darts/predictStats'
 import type { LeaderRow, LeaderTab } from '#/lib/darts/predictStats'
 import { NameFlag } from './Flag'
+import { PlayerLink } from '../PlayerLink'
 import { ScopeSwitch } from './BracketStats'
 
 /**
@@ -84,7 +85,7 @@ export function LeaderboardsCard({ bracket: b, labels }: { bracket: Bracket; lab
                     <tr key={r.slot} className={r.out ? 'out' : undefined}>
                       <td>{i + 1}</td>
                       <th scope="row">
-                        <NameFlag name={b.names[r.slot]} /> {b.names[r.slot]}
+                        <NameFlag name={b.names[r.slot]} /> <PlayerLink name={b.names[r.slot]} />
                         {r.out && (
                           <span className="bracket-leaders-out" title="knocked out" aria-label="knocked out">
                             {' '}

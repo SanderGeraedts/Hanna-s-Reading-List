@@ -5,6 +5,7 @@ import type { Bracket, RecordKind, StatKind, TourRecords } from '#/lib/darts/pre
 import { BOARD_SIZE, aheadOfPace, averageBoard, averagesRound, checkoutBoard, checkoutRound, comebackLine, comebacks, highestCheckouts, leaderboard, nineWatch, progressText, tournamentTotal } from '#/lib/darts/predictStats'
 import type { AverageLine, Total } from '#/lib/darts/predictStats'
 import { NameFlag } from './Flag'
+import { PlayerLink } from '../PlayerLink'
 
 /**
  * The bracket's stats (T-0209, Hanna, 13 Dec 2026): a round's best and lowest averages, the
@@ -97,7 +98,7 @@ export function HighestCheckoutsCard({ bracket: b, labels }: { bracket: Bracket;
               <span className="bracket-avg-num">{l.value}</span>
               <span className="bracket-avg-who">
                 <NameFlag name={b.names[l.slot]} />
-                {b.names[l.slot]}
+                <PlayerLink name={b.names[l.slot]} />
                 <span className="small-text muted">{` vs ${shortName(b.names[l.opp])} · ${labels[l.round]}`}</span>
               </span>
             </li>
@@ -117,7 +118,7 @@ function AverageList({ bracket: b, lines, label, unit = '', roundOf }: { bracket
           <span className={l.won ? 'bracket-avg-mark won' : 'bracket-avg-mark'} aria-label={l.won ? 'won' : 'lost'} title={l.won ? 'won' : 'lost'} />
           <span className="bracket-avg-who">
             <NameFlag name={b.names[l.slot]} />
-            {b.names[l.slot]}
+            <PlayerLink name={b.names[l.slot]} />
             <span className="small-text muted">{` · ${l.won ? 'beat' : 'lost to'} ${l.opp >= 0 ? shortName(b.names[l.opp]) : '…'}${roundOf ? ` · ${roundOf[l.round]}` : ''}`}</span>
           </span>
           <span className="bracket-avg-num">{avgText(l.avg)}{unit}</span>
@@ -144,7 +145,7 @@ export function TotalsCard({ bracket: b, records, onRecord, plain = false }: { b
       <ul className="bracket-progress-list" aria-label={what}>
         {list.map(([p, o, r]) => (
           <li key={`${p}-${o}-${r}`}>
-            <NameFlag name={b.names[p]} /> {b.names[p]}
+            <NameFlag name={b.names[p]} /> <PlayerLink name={b.names[p]} />
             <span className="small-text muted">{` · ${what === 'Big fishes' ? '170 · ' : ''}vs ${shortName(b.names[o])} · ${labels[r]}`}</span>
           </li>
         ))}
@@ -159,7 +160,7 @@ export function TotalsCard({ bracket: b, records, onRecord, plain = false }: { b
             <ol className="bracket-progress-list" aria-label="Most 180s">
               {top180.map((r) => (
                 <li key={r.slot}>
-                  <NameFlag name={b.names[r.slot]} /> {b.names[r.slot]}
+                  <NameFlag name={b.names[r.slot]} /> <PlayerLink name={b.names[r.slot]} />
                   <span className="small-text muted">{` · ${r.value}`}</span>
                 </li>
               ))}
@@ -288,7 +289,7 @@ function NineWatch({ bracket: b, records, plain = false }: { bracket: Bracket; r
       <ul aria-label="9-darters">
         {nine.map(([p, o, r]) => (
           <li key={`${p}-${o}-${r}`}>
-            <NameFlag name={b.names[p]} /> <strong>{b.names[p]}</strong> vs {b.names[o]} · {labels[r]}
+            <NameFlag name={b.names[p]} /> <PlayerLink name={b.names[p]} strong /> vs {b.names[o]} · {labels[r]}
           </li>
         ))}
       </ul>

@@ -91,7 +91,8 @@ function DotIcon({ icon, dot }: { icon: string; dot: boolean }) {
  */
 export function HubTabs({ view, onView, dartsDue = 0 }: { view: string; onView: (view: View) => void; dartsDue?: number }) {
   const hub = HUBS.find((h) => h.subs.some((x) => x.view === view))
-  if (!hub) return null
+  // Darts has its own tab row inside the page (Bracket / Season / Players / More, T-0245)
+  if (!hub || hub.id === 'darts') return null
   return (
     <div className="tabs hub-tabs" role="tablist" aria-label={tabInfo(hub.id as TabId).label}>
       {hub.subs.map((x) => (

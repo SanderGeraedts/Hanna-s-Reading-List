@@ -113,7 +113,7 @@ import { askText, keepWishEvent, keptWishes, wishToAsk } from '#/lib/wishFulfill
 import { useShelfPet } from '#/components/creatures/useShelfPet'
 import { BottomBar, HubTabs, PageTabs, openBookshop } from '#/components/PageTabs'
 import { openHub, rememberSub } from '#/lib/pageTabs'
-import { PastBrackets } from '#/components/darts/predict/PastBrackets'
+import { requestDartsMore } from '#/components/darts/moreRequest'
 import { useSwipePages } from '#/components/useSwipePages'
 import type { View } from '#/components/PageTabs'
 import { shelfLine } from '#/lib/shelfHeader'
@@ -1054,8 +1054,9 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     select(null)
     navigate({ search: { view: 'garden' } })
   }, [navigate, select])
-  /** the darts line in Reading today (T-0150): the Darts tab */
+  /** the darts line in Reading today (T-0150): the Darts tab, on ⋯ More (the old Bookworm page, T-0245) */
   const openDarts = useCallback(() => {
+    requestDartsMore()
     select(null)
     navigate({ search: { view: 'darts' } })
   }, [navigate, select])
@@ -1844,29 +1845,30 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             </PageWhileLoading>
           </ClientOnly>
         )}
-        {view === 'darts' && (
+        {/* Darts (T-0245): Tonight on top, then the tabs Bracket / Season / Players / More; the old
+            "bracket" view opens it on 🔮 Bracket */}
+        {(view === 'darts' || view === 'bracket') && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
-              <DartsPage books={books} accountId={account?.id ?? null} onShowBook={showBook} />
-            </PageWhileLoading>
-          </ClientOnly>
-        )}
-        {/* the prediction bracket, a tab at the top of Darts (T-0235): past brackets while none is on */}
-        {view === 'bracket' && (
-          <ClientOnly fallback={null}>
-            <PageWhileLoading>
-              {bracketWindow ? (
-                bracketWindow.code === PC ? (
-                  <TourPcPage key={bracketWindow.id} window={bracketWindow} today={dartsState.today} others={bracketsToday.filter((w) => w.id !== bracketWindow.id)} onSwitch={setBracketPick} />
-                ) : (
-                  <BracketPage key={bracketWindow.id} window={bracketWindow} nick={dartsNick} today={dartsState.today} others={bracketsToday.filter((w) => w.id !== bracketWindow.id)} onSwitch={setBracketPick} />
-                )
-              ) : (
-                <div className="dashboard">
-                  <p className="muted">No bracket is on right now.</p>
-                  <PastBrackets />
-                </div>
-              )}
+              <DartsPage
+                key={view}
+                books={books}
+                accountId={account?.id ?? null}
+                onShowBook={showBook}
+                start={view === 'bracket' ? 'bracket' : undefined}
+                due={bracketDue}
+                onPickBracket={setBracketPick}
+                renderBracket={
+                  bracketWindow
+                    ? ({ mode }) =>
+                        bracketWindow.code === PC ? (
+                          <TourPcPage key={bracketWindow.id} window={bracketWindow} today={dartsState.today} others={bracketsToday.filter((w) => w.id !== bracketWindow.id)} onSwitch={setBracketPick} />
+                        ) : (
+                          <BracketPage key={bracketWindow.id} window={bracketWindow} nick={dartsNick} today={dartsState.today} others={bracketsToday.filter((w) => w.id !== bracketWindow.id)} onSwitch={setBracketPick} startMode={mode} />
+                        )
+                    : undefined
+                }
+              />
             </PageWhileLoading>
           </ClientOnly>
         )}

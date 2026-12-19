@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Book } from '#/lib/library'
 import type { OwnChallenge } from '#/lib/ownChallenges'
 
@@ -16,7 +16,7 @@ vi.mock('#/server/shelf', () => ({
     return true
   },
 }))
-const { DartsPage } = await import('./DartsPage')
+const { DartsPage, forgetDartsTab } = await import('./DartsPage')
 const { DartsLine } = await import('./DartsLine')
 const { useDarts } = await import('./useDarts')
 
@@ -34,6 +34,9 @@ const book = (id: string, over: Partial<Book> = {}): Book => ({
 const BOOKS = [book('a', { readingLog: { '2026-11-20': 0.1 } }), book('w', { status: 'want' })]
 
 beforeEach(() => {
+  // each test opens Darts afresh: no tab remembered, no player page in the history
+  forgetDartsTab()
+  window.history.replaceState(null, '')
   localStorage.clear()
   server.list = []
   server.saves = []
@@ -45,7 +48,7 @@ afterEach(() => {
 
 describe('kick-off', () => {
   it('goes through four steps (part 3 adds the darts calendar), saves nothing before Game on!, then the walk-on and the match', async () => {
-    render(<DartsPage books={BOOKS} accountId={null} today={TODAY} />)
+    render(<DartsPage books={BOOKS} accountId={null} today={TODAY} start="more" />)
     expect(screen.getByText('Step 1 of 4')).toBeTruthy()
     expect(screen.getByText('Your name on the board')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'The Reading Queen' } })
@@ -72,7 +75,7 @@ describe('kick-off', () => {
   })
 
   it('a 30-character nickname is kept to 30', () => {
-    render(<DartsPage books={BOOKS} accountId={null} today={TODAY} />)
+    render(<DartsPage books={BOOKS} accountId={null} today={TODAY} start="more" />)
     fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'x'.repeat(40) } })
     expect((screen.getByLabelText('Nickname') as HTMLInputElement).value).toHaveLength(30)
     expect(screen.getByText('30/30')).toBeTruthy()
@@ -88,13 +91,14 @@ describe('the match page', () => {
   it('shows the cards in order, and the walk-on goes by itself after 4 s and only once per leg', () => {
     kicked()
     vi.useFakeTimers()
-    const first = render(<DartsPage books={BOOKS} accountId={null} today={TODAY} />)
+    const first = render(<DartsPage books={BOOKS} accountId={null} today={TODAY} start="more" />)
     expect(screen.getByRole('status', { name: /Leg 1\. Queen versus The Bookworm/ })).toBeTruthy()
     act(() => {
       vi.advanceTimersByTime(4000)
     })
     expect(screen.queryByRole('status', { name: /Leg 1\./ })).toBeNull()
-    const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    // the cards of ⋯ More (the old Bookworm page), under the Tonight card and the tab row (T-0245)
+    const titles = within(screen.getByRole('tabpanel', { name: /More/ })).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     // part 2 (T-0151) fills the board slot, part 3 (T-0152) the tournaments slot
     expect(titles).toEqual([
       'Scoreboard',
@@ -125,14 +129,14 @@ describe('the match page', () => {
     expect(screen.getByText('Book w')).toBeTruthy()
     const banter = document.querySelector('.darts-banter')!.textContent
     first.unmount()
-    render(<DartsPage books={BOOKS} accountId={null} today={TODAY} />)
+    render(<DartsPage books={BOOKS} accountId={null} today={TODAY} start="more" />)
     expect(screen.queryByRole('status', { name: /Leg 1\./ })).toBeNull()
     expect(document.querySelector('.darts-banter')!.textContent).toBe(banter)
   })
 
   it('the Stats card has the best darts night, checkout %, average per month and a folded match history (T-0200)', () => {
     kicked()
-    render(<DartsPage books={BOOKS} accountId={null} today={TODAY} />)
+    render(<DartsPage books={BOOKS} accountId={null} today={TODAY} start="more" />)
     const stats = document.getElementById('darts-stats-title')!.parentElement!
     expect(stats.textContent).toContain('Best darts night')
     expect(stats.textContent).toContain('Checkout %')
