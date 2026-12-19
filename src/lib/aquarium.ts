@@ -314,14 +314,22 @@ function firstRead(b: Book): string {
 /** Each series she completed (the Series page's Completed shelf), in the year its last missing book was read. */
 export function completedSeriesByYear(books: readonly Book[]): Map<number, string[]> {
   const out = new Map<number, string[]>()
+  for (const { name, day } of completedSeriesDays(books)) {
+    const y = Number(day.slice(0, 4))
+    out.set(y, [...(out.get(y) ?? []), name])
+  }
+  return out
+}
+
+/** Each series she completed, with the day its last missing book was read (yyyy-mm-dd); also the Calendar's month card (T-0244). */
+export function completedSeriesDays(books: readonly Book[]): Array<{ name: string; day: string }> {
+  const out: Array<{ name: string; day: string }> = []
   for (const row of splitCompleted(allSeries(books)).completed) {
     const last = row.slots
       .flatMap((s) => (s.book ? [firstRead(s.book)] : []))
       .sort()
       .at(-1)
-    if (!last) continue
-    const y = Number(last.slice(0, 4))
-    out.set(y, [...(out.get(y) ?? []), row.name])
+    if (last) out.push({ name: row.name, day: last })
   }
   return out
 }

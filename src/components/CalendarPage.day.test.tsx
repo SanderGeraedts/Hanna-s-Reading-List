@@ -43,14 +43,14 @@ afterEach(() => {
 describe('the calendar opened on a day', () => {
   it('opens the month of that day with the day picked', () => {
     render(<CalendarPage books={[hobbit]} onShowBook={() => {}} onUpdate={() => {}} startDay="2026-03-03" />)
-    expect(screen.getByRole('heading', { name: 'March 2026' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'March 2026' })).toBeTruthy()
     const day = screen.getAllByRole('button').find((b) => (b.getAttribute('aria-label') ?? '').startsWith('3 March'))!
     expect(day.getAttribute('aria-pressed')).toBe('true')
   })
 
   it('opens on this month with nothing picked when no day is given', () => {
     render(<CalendarPage books={[hobbit]} onShowBook={() => {}} onUpdate={() => {}} />)
-    expect(screen.getByRole('heading', { name: 'November 2026' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'November 2026' })).toBeTruthy()
     expect(screen.getAllByRole('button').some((b) => b.getAttribute('aria-pressed') === 'true' && (b.getAttribute('aria-label') ?? '').match(/^\d+ November/))).toBe(false)
   })
 })

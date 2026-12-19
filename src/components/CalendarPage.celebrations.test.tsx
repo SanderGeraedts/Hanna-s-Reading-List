@@ -44,7 +44,7 @@ describe('celebrations on the Calendar page (Hanna, 2 December 2026)', () => {
   it('marks Christmas Day and lists the icons of the month in a key', () => {
     render(<CalendarPage books={[]} onShowBook={() => {}} onUpdate={() => {}} startDay="2026-12-01" />)
     expect(screen.getByRole('button', { name: /^25 December: Christmas/ })).toBeTruthy()
-    const key = screen.getByLabelText('Celebration days this month')
+    const key = screen.getByLabelText('Marks this month')
     expect(key.textContent).toContain('🎄 Christmas')
     expect(key.textContent).toContain('🎁 Sinterklaas')
   })
@@ -57,6 +57,6 @@ describe('celebrations on the Calendar page (Hanna, 2 December 2026)', () => {
   it('keeps only Christmas in the key when she switched the others off', () => {
     writeCelebrations({ off: ['sinterklaas', 'winter-start', 'new-year'] })
     render(<CalendarPage books={[]} onShowBook={() => {}} onUpdate={() => {}} startDay="2026-12-01" />)
-    expect(screen.getByLabelText('Celebration days this month').textContent).toBe('🎄 Christmas')
+    expect(screen.getByLabelText('Marks this month').textContent).toBe('🎄 Christmas')
   })
 })

@@ -116,3 +116,160 @@ describe('the Calendar week', () => {
     expect(readCalendarMode()).toBe('month')
   })
 })
+
+describe('the knitted month (T-0244)', () => {
+  it('picks one mark a day, the highest in the Design order, and none on a plain day', async () => {
+    const { dayMark, MARK_ORDER } = await import('./calendarPage')
+    const all = {
+      celebrations: [{ emoji: '🎂', name: 'Birthday' }, { emoji: '🎄', name: 'Christmas' }],
+      concerts: [{ emoji: '🎼', name: 'Winter concert' }],
+      out: true,
+      planned: true,
+      holiday: true,
+      repaired: true,
+      darts: true,
+      tournament: 'Worlds',
+      practised: true,
+      note: true,
+      sleep: true,
+    }
+    const field = (k: (typeof MARK_ORDER)[number]) => (k === 'celebration' ? 'celebrations' : k === 'concert' ? 'concerts' : k)
+    const only = (k: (typeof MARK_ORDER)[number]) => ({ [field(k)]: all[field(k)] })
+    expect(MARK_ORDER.map((k) => dayMark(only(k))?.symbol)).toEqual(['🎂', '🎼', 'out', '📅', '🧳', '🛡️', '✓', '🎯', '🎵', '✎', '🌙'])
+    // each neighbouring pair: the higher wins
+    for (let i = 0; i + 1 < MARK_ORDER.length; i++) {
+      expect(dayMark({ ...only(MARK_ORDER[i]), ...only(MARK_ORDER[i + 1]) })?.kind).toBe(MARK_ORDER[i])
+    }
+    expect(dayMark(all)).toEqual({ kind: 'celebration', symbol: '🎂', label: 'Birthday' })
+    expect(dayMark({})).toBeNull()
+    expect(dayMark({ celebrations: [], concerts: [], tournament: '' })).toBeNull()
+  })
+
+  it('lists in the key only the marks that show, once each, in order', async () => {
+    const { dayMark, marksShown } = await import('./calendarPage')
+    const shown = marksShown([
+      dayMark({ darts: true, practised: true }),
+      dayMark({ planned: true, darts: true }),
+      null,
+      dayMark({ celebrations: [{ emoji: '🎂', name: 'Birthday' }], planned: true }),
+      dayMark({ darts: true }),
+    ])
+    expect(shown.map((m) => `${m.symbol} ${m.label}`)).toEqual(['🎂 Birthday', '📅 planned to start', '✓ darts day'])
+  })
+
+  it('shades each day by how much she read, with the year view’s levels', async () => {
+    const { monthLevels } = await import('./calendarPage')
+    const shelf = [
+      book('a', { pages: 100, readingLog: { '2026-12-01': 0.14, '2026-12-02': 0.15, '2026-12-03': 0.39, '2026-12-04': 0.4, '2026-12-05': 0.89, '2026-12-06': 0.9, '2026-11-30': 1 } }),
+      // a minute of listening counts as a page
+      book('l', { formats: ['storytel'], minutes: 100, readingLog: { '2026-12-07': 0.14, '2026-12-08': 0.9 } }),
+    ]
+    const levels = monthLevels(shelf, 2026, 12, new Set(['2026-12-10']))
+    expect(Object.fromEntries(levels)).toEqual({
+      '2026-12-01': 1,
+      '2026-12-02': 2,
+      '2026-12-03': 2,
+      '2026-12-04': 3,
+      '2026-12-05': 3,
+      '2026-12-06': 4,
+      '2026-12-07': 1,
+      '2026-12-08': 4,
+      // a kept day: read, the lowest level
+      '2026-12-10': 1,
+    })
+    expect(levels.get('2026-12-09') ?? 0).toBe(0)
+  })
+
+  it('rounds the day’s pages before shading, as shares are saved to 4 decimals (tester, T-0244)', async () => {
+    const { monthLevels } = await import('./calendarPage')
+    // 40 of 300 is saved as 0.1333 (39.99 pages): still 40 pages, level 3
+    expect(monthLevels([book('a', { pages: 300, readingLog: { '2026-12-05': 0.1333 } })], 2026, 12).get('2026-12-05')).toBe(3)
+    // 15 of 151, 90 of 153 and 40 of 303, saved the same way
+    const saved = (pages: number, read: number) => Math.round((read / pages) * 10000) / 10000
+    expect(monthLevels([book('b', { pages: 151, readingLog: { '2026-12-06': saved(151, 15) } })], 2026, 12).get('2026-12-06')).toBe(2)
+    expect(monthLevels([book('c', { pages: 153, readingLog: { '2026-12-07': saved(153, 90) } })], 2026, 12).get('2026-12-07')).toBe(4)
+    expect(monthLevels([book('d', { pages: 303, readingLog: { '2026-12-08': saved(303, 40) } })], 2026, 12).get('2026-12-08')).toBe(3)
+    // and the Year view agrees
+    expect(yearLevels([book('a', { pages: 300, readingLog: { '2026-12-05': 0.1333 } })], 2026).get('2026-12-05')).toBe(3)
+    // 14 pages stays a little
+    expect(monthLevels([book('e', { pages: 300, readingLog: { '2026-12-09': saved(300, 14) } })], 2026, 12).get('2026-12-09')).toBe(1)
+  })
+
+  it('lists every other mark of a day in the panel, in order', async () => {
+    const { dayPanelLines } = await import('./calendarPage')
+    expect(dayPanelLines({ note: true, holiday: true, darts: true, tournament: 'Worlds', practised: true, repaired: true, kept: true })).toEqual([
+      '🧳 Holiday',
+      '🛡️ Repaired with a skip day',
+      '✓ Darts day',
+      '🎯 Worlds',
+      '🎵 Practised',
+      '✎ A note',
+      '✓ You read (a book you removed)',
+    ])
+    expect(dayPanelLines({})).toEqual([])
+  })
+})
+
+describe('the month card (T-0244)', () => {
+  const now = '2026-12-19'
+
+  it('counts books finished, pages, listening, reading days and the best day (earliest of a tie)', async () => {
+    const { monthCard } = await import('./calendarPage')
+    const shelf = [
+      book('p', { pages: 200, finished: ['2026-11-05'], readingLog: { '2026-11-03': 0.5, '2026-11-05': 0.5 } }),
+      book('l', { formats: ['storytel'], minutes: 350, readingLog: { '2026-11-04': 0.2 } }),
+    ]
+    const card = monthCard(shelf, 2026, 11, now, new Set(['2026-11-20']))
+    expect(card).toMatchObject({ kind: 'full', finished: 1, pages: 200, minutes: 70, days: 4 })
+    // 3 and 5 November both 100 pages: the 3rd, a Tuesday; 70 minutes are 40 pages
+    expect(card!.kind === 'full' && card!.best).toEqual({ day: 3, weekday: 'Tue', pages: 100 })
+  })
+
+  it('leaves out the best day without pages, says so for an empty month, and has no card for a month to come', async () => {
+    const { monthCard } = await import('./calendarPage')
+    const keptOnly = monthCard([], 2026, 11, now, new Set(['2026-11-20']))
+    expect(keptOnly).toMatchObject({ kind: 'full', days: 1 })
+    expect(keptOnly!.kind === 'full' && keptOnly!.best).toBeUndefined()
+    expect(monthCard([], 2026, 11, now)).toEqual({ kind: 'empty', text: 'Nothing read in November 2026.' })
+    expect(monthCard([], 2026, 12, now)).toEqual({ kind: 'empty', text: 'Nothing read yet this month.' })
+    expect(monthCard([], 2027, 1, now)).toBeNull()
+  })
+
+  it('picks one highlight, the first that applies', async () => {
+    const { monthCard } = await import('./calendarPage')
+    const hl = (shelf: Book[], month: number, completed: Array<{ name: string; day: string }> = []) => {
+      const c = monthCard(shelf, 2026, month, now, undefined, completed)
+      return c?.kind === 'full' ? c.highlight : undefined
+    }
+    const long = book('long', { title: 'Long', pages: 471, started: ['2026-12-03'], finished: ['2026-12-10'], readingLog: { '2026-12-10': 0.2 } })
+    // 1. a series completed this month
+    expect(hl([long], 12, [{ name: 'Wayward Children', day: '2026-12-10' }, { name: 'Old', day: '2026-11-02' }])).toEqual({ before: 'You finished the Wayward Children series.' })
+    // 2. a record set this month: most pages in a day (94) before the longest book
+    expect(hl([long], 12)).toEqual({ before: 'New record: most pages in a day, 94.' })
+    // records count from 2 December 2026: in November, the longest book finished that month
+    const nov = [
+      book('a', { title: 'Short', pages: 120, finished: ['2026-11-04'], readingLog: { '2026-11-04': 0.5 } }),
+      book('b', { title: 'Big', pages: 300, finished: ['2026-11-09'], readingLog: { '2026-11-09': 0.1 } }),
+    ]
+    const longest = hl(nov, 11)
+    expect(longest).toMatchObject({ before: 'Longest book: ', after: ', 300 pages.' })
+    expect(longest!.book!.id).toBe('b')
+    // 4. a run of 5 or more reading days, when nothing was finished
+    const run = Object.fromEntries(['01', '02', '03', '05', '06', '07', '08', '09', '10'].map((d) => [`2026-11-${d}`, 0.01]))
+    expect(hl([book('r', { pages: 100, readingLog: run })], 11)).toEqual({ before: '6 days in a row.' })
+    // 5. nothing: no line
+    expect(hl([book('r', { pages: 100, readingLog: { '2026-11-01': 0.1, '2026-11-03': 0.1 } })], 11)).toBeUndefined()
+  })
+
+  it('says no streak record for a single day, and counts two days right (tester, T-0244)', async () => {
+    const { monthCard } = await import('./calendarPage')
+    const hl = (shelf: Book[]) => {
+      const c = monthCard(shelf, 2026, 12, now)
+      return c?.kind === 'full' ? c.highlight : undefined
+    }
+    const once = ['x', 'y', 'z'].map((id) => book(id, { readingLog: { '2026-12-05': 0.1 } }))
+    expect(hl(once)).toBeUndefined()
+    const twice = [book('x', { readingLog: { '2026-12-05': 0.1, '2026-12-06': 0.1 } })]
+    expect(hl(twice)).toEqual({ before: 'New record: 2 days in a row.' })
+  })
+})
