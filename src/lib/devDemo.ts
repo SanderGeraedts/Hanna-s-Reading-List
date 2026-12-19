@@ -263,6 +263,10 @@ export function demoShelf(today: string): Book[] {
   // the sleep read she is in the middle of
   const bedtime = sleep[sleepAt % sleep.length]
   if (bedtime.status !== 'read') Object.assign(bedtime, { status: 'reading', progress: 0.4 })
+  // a few pages of it last night and tonight: this week's goodnight postcard in Book post and a
+  // growing moonlit bed in the Veg patch (T-0225)
+  log(bedtime, addDays(today, -1), 0.05)
+  log(bedtime, today, 0.05)
   // the sleep reads before it are finished (no rating asked: D-0102), the ones after it waiting
   for (const [i, s] of sleep.entries()) {
     if (s === bedtime) continue

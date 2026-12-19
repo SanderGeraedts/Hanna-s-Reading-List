@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import type { Book } from '#/lib/library'
 import { SEALS, STAMPS } from '#/lib/bookPost/catalog'
-import { sameKey, unpackPostcard } from '#/lib/bookPost/store'
+import { MAX_POSTCARDS_ROOM, sameKey, unpackPostcard } from '#/lib/bookPost/store'
 import type { Post } from '#/lib/bookPost/store'
+import { albumCards } from '#/lib/bookPost/goodnight'
+import type { Goodnight } from '#/lib/bookPost/goodnight'
+import { GoodnightPostcard } from './GoodnightPostcard'
 import { postcardMessage, senderOf } from '#/lib/bookPost/wishes'
 import { PostcardFront, SealArt, StampArt } from './BookPostArt'
 
@@ -70,16 +73,37 @@ export function BookPostcard({ packed, post, books, flipped, onFlip, onShowBook,
   )
 }
 
-/** Her postcards, newest first (the newest 12 are kept, 30 in the `games` field, T-0171); each flips on its own. */
-export function BookPostcardAlbum({ post, books, onShowBook }: { post: Post | undefined; books: readonly Book[]; onShowBook?: (id: string) => void }) {
+/**
+ * Her postcards, newest first (the newest 12 are kept, 30 in the `games` field, T-0171); each flips
+ * on its own. With `goodnight` her goodnight postcards (T-0225) hang among them by their day, the
+ * newest `max` in all.
+ */
+export function BookPostcardAlbum({
+  post,
+  books,
+  onShowBook,
+  goodnight,
+  max = MAX_POSTCARDS_ROOM,
+}: {
+  post: Post | undefined
+  books: readonly Book[]
+  onShowBook?: (id: string) => void
+  goodnight?: readonly Goodnight[]
+  max?: number
+}) {
   const [open, setOpen] = useState<number | null>(null)
-  const cards = [...(post?.c ?? [])].reverse()
+  const thanks = (post?.c ?? []).map((packed) => ({ packed, day: unpackPostcard(packed)?.day ?? '' }))
+  const cards = goodnight ? albumCards(thanks, goodnight, max) : [...thanks].reverse().map((t) => ({ kind: 'thanks' as const, ...t }))
   if (!cards.length) return <p className="album-empty">Every parcel you post in Book post brings a thank-you postcard.</p>
   return (
     <ul className="bp-album">
       {cards.map((c, i) => (
-        <li key={`${c}-${i}`}>
-          <BookPostcard packed={c} post={post} books={books} flipped={open === i} onFlip={() => setOpen(open === i ? null : i)} onShowBook={onShowBook} />
+        <li key={c.kind === 'thanks' ? `${c.packed}-${i}` : `gn-${c.card.week}`}>
+          {c.kind === 'thanks' ? (
+            <BookPostcard packed={c.packed} post={post} books={books} flipped={open === i} onFlip={() => setOpen(open === i ? null : i)} onShowBook={onShowBook} />
+          ) : (
+            <GoodnightPostcard card={c.card} post={post} flipped={open === i} onFlip={() => setOpen(open === i ? null : i)} />
+          )}
         </li>
       ))}
     </ul>

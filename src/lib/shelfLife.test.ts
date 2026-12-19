@@ -3,6 +3,8 @@ import type { Book } from './library'
 import {
   ANIMAL_BOOKENDS,
   DOG_BEST_FRIEND,
+  PLAIN_BOOKENDS,
+  REAL_BOOKENDS,
   JUST_READ_DAYS,
   bookendMix,
   earnedBookends,
@@ -165,14 +167,21 @@ describe('bookends', () => {
     expect(mix).toHaveLength(9)
     expect(mix).toEqual(bookendMix(earned, 9))
     for (const e of earned) expect(mix.filter((k) => k === e)).toHaveLength(1)
-    expect(mix.filter((k) => (ANIMAL_BOOKENDS as readonly string[]).includes(k))).toHaveLength(9 - earned.length)
+    expect(mix.filter((k) => (PLAIN_BOOKENDS as readonly string[]).includes(k))).toHaveLength(9 - earned.length)
   })
   it('still shows every earned one when there are only as many shelves as earned bookends', () => {
     const earned = earnedBookends({ dogPoints: 1000, dartsTitle: true })
     expect([...bookendMix(earned, 2)].sort()).toEqual(['darts', 'dog'])
   })
-  it('without earned ones, only animals', () => {
-    expect(bookendMix([], 4).every((k) => (ANIMAL_BOOKENDS as readonly string[]).includes(k))).toBe(true)
+  it('without earned ones, only animals and real bookends', () => {
+    expect(bookendMix([], 4).every((k) => (PLAIN_BOOKENDS as readonly string[]).includes(k))).toBe(true)
+  })
+  it('mixes real oak, iron and marble bookends in with the animals (T-0227, realer books)', () => {
+    const mix = bookendMix([], PLAIN_BOOKENDS.length)
+    // every plain kind once on as many shelves as there are kinds: the animals stay, the real ones join
+    expect([...mix].sort()).toEqual([...PLAIN_BOOKENDS].sort())
+    for (const real of REAL_BOOKENDS) expect(mix).toContain(real)
+    for (const animal of ANIMAL_BOOKENDS) expect(mix).toContain(animal)
   })
   it('counts a series as finished when every book of it is read', () => {
     const books = [

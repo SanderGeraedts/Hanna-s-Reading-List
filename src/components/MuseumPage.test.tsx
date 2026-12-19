@@ -97,4 +97,17 @@ describe('the museum on the Village page', () => {
     fireEvent.click(screen.getByRole('button', { name: '← Back to the village' }))
     expect(screen.getByRole('heading', { name: '🏡 Village' })).toBeTruthy()
   })
+
+  it('has a Night room (T-0225): a glass case with a lamp, a pillow and tea, and her sleep reads’ night creatures', () => {
+    const sleepy = { ...book, id: 'sleepy-1', title: 'Bedtime Fox', sleepRead: true, readingLog: { [TODAY]: 0.1 } } as Book
+    render(<VillagePage books={[book, sleepy]} today={TODAY} clock={{ day: TODAY, hour: 12 }} darts={nineDarters(10)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Step inside the museum, 10 treasures' }))
+    const room = screen.getByRole('region', { name: 'Night room' })
+    expect(within(room).getByRole('img', { name: 'A bedside lamp, a pillow and a cup of tea' })).toBeTruthy()
+    expect(within(room).getByText('1 night creature resting by the lamp')).toBeTruthy()
+    const creatures = within(room).getByRole('list', { name: 'Night creatures from your sleep reads' })
+    expect(within(creatures).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(creatures).getByText('Bedtime Fox')).toBeTruthy()
+    expect(creatures.querySelector('.aq-svg')).toBeTruthy()
+  })
 })

@@ -310,7 +310,7 @@ describe('when I read most', () => {
     // 2026-11-01 and 2026-11-08 are Sundays, 2026-11-03 a Tuesday
     const r = rhythm([book('x', { readingLog: { '2026-11-01': 0.1, '2026-11-08': 0.1, '2026-11-03': 0.1 } })], 2026, '2026-11-20')
     expect(r.weekdays[6]).toBe(2)
-    expect(r.line).toBe('You read most on Sundays.')
+    expect(r.line).toBe('You read most on Sundays (2 days).')
     expect(r.months[10]).toBe(3)
     expect(rhythm([], 2026, '2026-11-20').line).toBeUndefined()
   })

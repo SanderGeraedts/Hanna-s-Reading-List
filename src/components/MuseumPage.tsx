@@ -12,8 +12,9 @@ import {
   treasureLabel,
   welcomeLines,
 } from '#/lib/museum'
-import type { Hall, Treasure } from '#/lib/museum'
+import type { Hall, NightCreature, Treasure } from '#/lib/museum'
 import { creatureStill } from './creatures/stillPaths'
+import { NightRoom } from './MuseumNightRoom'
 
 /** The welcome card shows once per device: this mark says it has been seen. */
 export const MUSEUM_WELCOME_KEY = 'hrl-museum-welcome'
@@ -77,7 +78,18 @@ export function MuseumTile({ count, hello, snow, onEnter }: { count: number; hel
  * hall grows as it fills and keeps an empty place for the next treasure. A tap (or Enter) on a
  * treasure reads its plaque: its name, the day and how it was earned.
  */
-export function Museum({ treasures, hello, onBack }: { treasures: readonly Treasure[]; hello: string; onBack: () => void }) {
+export function Museum({
+  treasures,
+  hello,
+  onBack,
+  night,
+}: {
+  treasures: readonly Treasure[]
+  hello: string
+  onBack: () => void
+  /** the night creatures of her sleep reads for the Night room's glass case (T-0225); without it no Night room */
+  night?: readonly NightCreature[]
+}) {
   const heading = useRef<HTMLHeadingElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const cols = useHallCols(root)
@@ -133,6 +145,7 @@ export function Museum({ treasures, hello, onBack }: { treasures: readonly Treas
       {(['creature', 'darts'] as const).map((hall) => (
         <HallView key={hall} hall={hall} treasures={hallOf(treasures, hall)} cols={cols} open={open} onTap={tap} onClose={close} />
       ))}
+      {night && <NightRoom creatures={night} />}
     </div>
   )
 }

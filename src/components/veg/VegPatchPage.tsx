@@ -19,14 +19,19 @@ import {
   needsText,
   pagesReadInAll,
   pantry,
+  moonBedOf,
   pick,
+  pickMoon,
   raresPossible,
   recipesToNextBed,
   sawCelebration,
   seedBox,
   seedContext,
+  sleepPagesInAll,
 } from '#/lib/veg/patch'
+import type { Bed } from '#/lib/veg/patch'
 import { bedSeason } from '#/lib/veg/look'
+import { sleepReadIds } from '#/lib/sleepSeries'
 import { PlushFelt } from '../PlushFelt'
 import { BedArt, DishArt, PantryArt, VegIcon } from './VegArt'
 
@@ -54,6 +59,9 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
   // the Choice tree's faster growing adds its pages to every bed (T-0190)
   const total = useMemo(() => Math.min(MAX_SOWN_AT, pagesReadInAll(books) + bonus.pages), [books, bonus.pages])
   const beds = bedsOf(veg, total, bonus)
+  // the moonlit bed grows from her sleep reads' pages only (T-0225)
+  const sleepTotal = useMemo(() => sleepPagesInAll(books, sleepReadIds(books)), [books])
+  const moonBed = moonBedOf(veg, sleepTotal)
   const have = pantry(veg, bonus)
   const box = seedBox(veg, bonus)
   const toNext = recipesToNextBed(veg, bonus)
@@ -70,6 +78,11 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
     onChange!((now) => pick(now, index, total, ctx, bonus))
     setSaid(`You picked ${countText(bed.kind, bed.kind.yield)}! A surprise seed is sown in its place.`)
   }
+  const pickMoonBed = () => {
+    if (!active || moonBed.stage !== 'ripe') return
+    onChange!((now) => pickMoon(now, sleepTotal))
+    setSaid(`You picked ${countText(moonBed.kind, moonBed.kind.yield)} under the moon! A night seed is sown in its place.`)
+  }
   const cookRecipe = (i: number) => {
     if (!active || !canCook(veg, i, bonus)) return
     const opensBed = bedsOpen(cook(veg, i, bonus), bonus) > bedsOpen(veg, bonus)
@@ -77,7 +90,34 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
     setSaid(`${RECIPES[i].emoji} You cooked ${RECIPES[i].name}! Its card is in your cookbook.${opensBed ? ' A new bed is ready for planting.' : ''}`)
   }
 
-  const pantryRows = KINDS.map((kind, i) => ({ kind, n: have[i] })).filter((r) => r.n > 0)
+  const bedItem = (b: Bed, onPick: () => void) => {
+    const ripe = b.stage === 'ripe'
+    const pct = Math.round((b.grown / b.needs) * 100)
+    const name = b.moon ? 'The moonlit bed' : `Bed ${b.index + 1}`
+    return (
+      <li key={b.moon ? 'moon' : b.index} className={`veg-bed veg-${b.stage}${b.moon ? ' veg-moon' : ''}`} data-bed={b.moon ? 'moon' : b.index}>
+        <button type="button" className="veg-bed-btn" disabled={!ripe || !active} onClick={onPick} aria-label={ripe ? `Pick the ${b.kind.many}` : `${name}: ${bedLine(b)}`}>
+          <BedArt kind={b.kind} stage={b.stage} felt={felt} season={season} moon={b.moon} />
+          {ripe && (
+            <span className="veg-sparkles" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
+        </button>
+        {b.moon && <p className="veg-moon-name small-text">🌙 The moonlit bed</p>}
+        <p className="small-text veg-bed-line">{bedLine(b)}</p>
+        {!ripe && (
+          <span className="veg-grow" aria-hidden="true">
+            <span style={{ width: `${pct}%` } as CSSProperties} />
+          </span>
+        )}
+      </li>
+    )
+  }
+
+  const pantryRows =KINDS.map((kind, i) => ({ kind, n: have[i] })).filter((r) => r.n > 0)
   const done = allCooked(veg)
   const cookedCount = RECIPES.filter((_, i) => (veg?.c?.[i] ?? 0) > 0).length
 
@@ -101,40 +141,11 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
             Your beds
           </h2>
           <p className="veg-line small-text" data-season={season}>
-            {beds.length} {beds.length === 1 ? 'bed' : 'beds'}
+            {beds.length} {beds.length === 1 ? 'bed' : 'beds'} and the moonlit bed
             {toNext !== null ? ` · cook ${toNext} more ${toNext === 1 ? 'recipe' : 'recipes'} for another bed` : ` · all ${MAX_BEDS} beds open`}
           </p>
           <ul className="veg-beds">
-            {beds.map((b) => {
-              const ripe = b.stage === 'ripe'
-              const pct = Math.round((b.grown / b.needs) * 100)
-              return (
-                <li key={b.index} className={`veg-bed veg-${b.stage}`} data-bed={b.index}>
-                  <button
-                    type="button"
-                    className="veg-bed-btn"
-                    disabled={!ripe || !active}
-                    onClick={() => pickBed(b.index)}
-                    aria-label={ripe ? `Pick the ${b.kind.many}` : `Bed ${b.index + 1}: ${bedLine(b)}`}
-                  >
-                    <BedArt kind={b.kind} stage={b.stage} felt={felt} season={season} />
-                    {ripe && (
-                      <span className="veg-sparkles" aria-hidden="true">
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                    )}
-                  </button>
-                  <p className="small-text veg-bed-line">{bedLine(b)}</p>
-                  {!ripe && (
-                    <span className="veg-grow" aria-hidden="true">
-                      <span style={{ width: `${pct}%` } as CSSProperties} />
-                    </span>
-                  )}
-                </li>
-              )
-            })}
+            {beds.map((b) => bedItem(b, () => pickBed(b.index)))}
             {toNext !== null && (
               <li className="veg-bed veg-locked">
                 <span className="veg-locked-plot" aria-hidden="true">
@@ -145,6 +156,7 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
                 </p>
               </li>
             )}
+            {bedItem(moonBed, pickMoonBed)}
           </ul>
           {said && (
             <p className="veg-said small-text" role="status">
@@ -172,7 +184,7 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
             </ul>
           )}
           <p className="veg-line small-text">
-            Seed box: {box.length} of {KINDS.filter((k) => !k.rare).length} kinds.{' '}
+            Seed box: {box.length} of {KINDS.filter((k) => !k.rare && !k.night).length} kinds.{' '}
             {raresPossible(veg) ? 'Rare seeds can turn up now, more often after a long reading day.' : 'Cook your first recipe and rare seeds can turn up too.'}
           </p>
         </section>
@@ -202,7 +214,7 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
               return (
                 <li
                   key={r.id}
-                  className={`veg-recipe${times > 0 ? ' cooked' : ''}${r.special ? ' special' : ''}`}
+                  className={`veg-recipe${times > 0 ? ' cooked' : ''}${r.special ? ' special' : ''}${r.night ? ' night' : ''}`}
                   style={{ '--veg-card': r.card } as CSSProperties}
                   data-recipe={r.id}
                 >
@@ -212,20 +224,22 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
                     </span>
                     <div className="veg-recipe-title">
                       <h3 className="veg-recipe-name">{r.name}</h3>
+                      {r.night && <span className="veg-recipe-night small-text">🌙 Bedtime recipe</span>}
                       {times > 0 && <span className="veg-recipe-times small-text">{times === 1 ? 'cooked' : `cooked ${times}×`}</span>}
                     </div>
                   </div>
                   <ul className="veg-needs" aria-label={`Needs ${needsText(r)}`}>
                     {r.needs.map(([k, n]) => {
                       const kind = KINDS[k]
-                      const growing = kind.rare || box.includes(k)
+                      const growing = kind.rare || kind.night || box.includes(k)
                       return (
                         <li key={k} className={have[k] >= n ? 'enough' : ''}>
                           <VegIcon kind={kind} felt={felt} size={22} />
                           <span className="small-text">
                             {Math.min(have[k], n)}/{n} {n === 1 ? kind.one : kind.many}
                             {!growing && ' (not in your seed box yet)'}
-                            {kind.rare && have[k] < n && ' (rare)'}
+                            {kind.night && have[k] < n && ' (from the moonlit bed)'}
+                            {kind.rare && have[k] < n && (r.night ? ' (rare, from the moonlit bed)' : ' (rare)')}
                           </span>
                         </li>
                       )

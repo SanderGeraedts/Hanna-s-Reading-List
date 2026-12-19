@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from '../library'
-import { KINDS, MAX_BEDS, RECIPES, STARTER_KINDS, kindIndex } from './catalogue'
+import { KINDS, MAX_BEDS, MOON_FIRST, MOON_KINDS, RECIPES, STARTER_KINDS, kindIndex } from './catalogue'
 import {
   GUESS_PAGES,
+  MOON_BED,
+  moonBedOf,
+  moonPages,
+  moonSeed,
+  pickMoon,
+  sleepPagesInAll,
   allCooked,
   bedLine,
   bedsOf,
@@ -180,13 +186,17 @@ describe('cooking (T-0189)', () => {
     expect(bedsOpen({ c: cookedAll(18) })).toBe(MAX_BEDS)
     expect(recipesToNextBed({ c: cookedAll(18) })).toBeNull()
     expect(bedsOpen({ c: cookedAll(20) })).toBe(MAX_BEDS)
-    for (const r of RECIPES.filter((r) => !r.special)) expect(r.unlocks.length).toBeGreaterThanOrEqual(1), expect(r.unlocks.length).toBeLessThanOrEqual(2)
+    for (const r of RECIPES.filter((r) => !r.special && !r.night)) expect(r.unlocks.length).toBeGreaterThanOrEqual(1), expect(r.unlocks.length).toBeLessThanOrEqual(2)
   })
 
   it('has about 20 recipes: about 15 everyday ones and about 5 special ones that need a rare vegetable', () => {
-    expect(RECIPES).toHaveLength(20)
+    // and 3 bedtime ones from the moonlit bed (T-0225)
+    expect(RECIPES).toHaveLength(23)
     expect(RECIPES.filter((r) => r.special)).toHaveLength(5)
-    for (const r of RECIPES) expect(r.needs.some(([kk]) => KINDS[kk].rare)).toBe(!!r.special)
+    expect(RECIPES.filter((r) => r.night)).toHaveLength(3)
+    for (const r of RECIPES.filter((r) => !r.night)) expect(r.needs.some(([kk]) => KINDS[kk].rare)).toBe(!!r.special)
+    // a bedtime recipe needs only what the moonlit bed grows, and unlocks nothing
+    for (const r of RECIPES.filter((r) => r.night)) expect(r.needs.every(([kk]) => MOON_KINDS.includes(kk)) && r.unlocks.length === 0).toBe(true)
     // every rare vegetable is used by a special recipe
     for (const [i, kind] of KINDS.entries()) if (kind.rare) expect(RECIPES.some((r) => r.needs.some(([kk]) => kk === i))).toBe(true)
     // ids are unique
@@ -196,11 +206,12 @@ describe('cooking (T-0189)', () => {
 
   it('has no dead end: each everyday recipe only needs the starter kinds and kinds earlier recipes unlock, and every kind gets unlocked', () => {
     const box = new Set(STARTER_KINDS)
-    for (const r of RECIPES) {
+    for (const r of RECIPES.filter((r) => !r.night)) {
       for (const [kk] of r.needs) if (!KINDS[kk].rare) expect(box.has(kk), `${r.name} needs ${KINDS[kk].id}`).toBe(true)
       for (const u of r.unlocks) box.add(u)
     }
-    expect([...box].sort((a, b) => a - b)).toEqual(KINDS.map((x, i) => (x.rare ? -1 : i)).filter((i) => i >= 0))
+    // the night kinds only grow in the moonlit bed (T-0225)
+    expect([...box].sort((a, b) => a - b)).toEqual(KINDS.map((x, i) => (x.rare || x.night ? -1 : i)).filter((i) => i >= 0))
     // the first recipe needs only the starter box
     expect(RECIPES[0].needs.every(([kk]) => STARTER_KINDS.includes(kk))).toBe(true)
   })
@@ -208,11 +219,15 @@ describe('cooking (T-0189)', () => {
   it('playing it through (picking every ripe bed, cooking whatever she can) reaches every recipe', () => {
     let v: Veg | undefined
     let total = 0
+    let sleepTotal = 0
     const days = ['2026-03-10', '2026-06-10', '2026-09-10', '2026-12-10']
     for (let step = 0; step < 6000 && !allCooked(v); step++) {
       total += 25
+      // a few sleep-read pages every night grow the moonlit bed (T-0225)
+      sleepTotal += 5
       const ctx = { day: days[Math.floor(step / 60) % 4], pagesToday: step % 7 === 0 ? 120 : 25, pagesYesterday: 25 }
       for (const b of bedsOf(v, total)) if (b.stage === 'ripe') v = pick(v, b.index, total, ctx)
+      v = pickMoon(v, sleepTotal)
       // first what was never cooked, then anything
       for (const i of RECIPES.keys()) if (!(v?.c?.[i] ?? 0) && canCook(v, i)) v = cook(v, i)
     }
@@ -273,5 +288,64 @@ describe('the Choice tree on the Veg patch (T-0190)', () => {
       return got / n
     }
     expect(share(0.1)).toBeGreaterThan(share(0) + 0.06)
+  })
+})
+
+describe('the moonlit bed (T-0225)', () => {
+  const sleepy = book('s1', { pages: 100, sleepRead: true, readingLog: { '2026-12-01': 0.1, '2026-12-02': 0.15 } })
+  const awake = book('a1', { pages: 300, readingLog: { '2026-12-01': 0.5 } })
+
+  it('grows only from sleep-read pages', () => {
+    expect(sleepPagesInAll([sleepy, awake], new Set(['s1']))).toBe(25)
+    expect(sleepPagesInAll([sleepy, awake], new Set())).toBe(0)
+    // the other beds still grow from every page
+    expect(pagesReadInAll([sleepy, awake])).toBe(175)
+  })
+
+  it('starts with a sprig of lavender sown at nothing, and needs a third of its pages', () => {
+    const lavender = KINDS[MOON_FIRST]
+    expect(lavender.night).toBe(true)
+    expect(moonPages(lavender)).toBe(20)
+    const b = moonBedOf(undefined, 0)
+    expect(b).toMatchObject({ index: MOON_BED, kindIndex: MOON_FIRST, stage: 'bare', moon: true, picks: 0 })
+    expect(bedLine(b)).toBe('A night seed: sleep reads grow it')
+    expect(moonBedOf(undefined, 5).stage).toBe('sprout')
+    expect(bedLine(moonBedOf(undefined, 12))).toBe('Sprigs of lavender: 12 of 20 sleep-read pages')
+    expect(moonBedOf(undefined, 20).stage).toBe('ripe')
+  })
+
+  it('a pick fills the pantry and sows a night seed at the sleep-read pages so far; nothing before it is ripe', () => {
+    expect(pickMoon(undefined, 10)).toBeUndefined()
+    const v = pickMoon(undefined, 30)!
+    expect(pantry(v)[MOON_FIRST]).toBe(KINDS[MOON_FIRST].yield)
+    expect(v.m).toEqual([30, 1, moonSeed(1)])
+    expect(moonBedOf(v, 30).stage).toBe('bare')
+    // the other beds are untouched
+    expect(v.b).toBeUndefined()
+  })
+
+  it('only sows night kinds, the same on every device, and every one of them in time', () => {
+    const seen = new Set<number>()
+    for (let p = 1; p < 60; p++) {
+      expect(MOON_KINDS).toContain(moonSeed(p))
+      seen.add(moonSeed(p))
+    }
+    expect(moonSeed(7)).toBe(moonSeed(7))
+    expect(seen.size).toBe(MOON_KINDS.length)
+  })
+
+  it('never puts a night kind in the seed box, not even as a Choice tree bonus kind', () => {
+    const all = seedBox({ c: RECIPES.map(() => 1) }, { pages: 0, rare: 0, kinds: 40, harvest: 0, beds: 0 })
+    expect(all.some((kk) => KINDS[kk].night)).toBe(false)
+    for (let p = 0; p < 200; p++) expect(KINDS[surpriseSeed({ c: [1] }, 0, p, quiet)].night).toBeFalsy()
+  })
+
+  it('a bedtime recipe cooks from the moonlit bed', () => {
+    const milk = RECIPES.findIndex((r) => r.id === 'warmmilk')
+    let v = pickMoon(undefined, 20)
+    expect(canCook(v, milk)).toBe(true)
+    v = cook(v, milk)
+    expect(v?.c?.[milk]).toBe(1)
+    expect(pantry(v)[MOON_FIRST]).toBe(0)
   })
 })

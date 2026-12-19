@@ -1,6 +1,6 @@
 import type { Book } from '../library'
 import { amountUnit } from '../readingLog'
-import { BIG_DAY_PAGES, KINDS, MAX_BEDS, RARE_CHANCE, RARE_CHANCE_BIG_DAY, RECIPES, RECIPES_PER_BED, SEASON_LEAN, START_BEDS, STARTER_KINDS } from './catalogue'
+import { BIG_DAY_PAGES, KINDS, MAX_BEDS, MOON_FIRST, MOON_KINDS, MOON_PACE, RARE_CHANCE, RARE_CHANCE_BIG_DAY, RECIPES, RECIPES_PER_BED, SEASON_LEAN, START_BEDS, STARTER_KINDS } from './catalogue'
 import type { Recipe, Season, VegKind } from './catalogue'
 import { MAX_COOKED, MAX_GOT, MAX_PICKS, MAX_SOWN_AT, cleanVeg } from './store'
 import type { Veg } from './store'
@@ -42,6 +42,11 @@ export function pagesReadInAll(books: readonly Book[]): number {
     for (const share of Object.values(b.readingLog ?? {})) if (share > 0) n += share * worth
   }
   return Math.min(MAX_SOWN_AT, Math.round(n))
+}
+
+/** Pages of her sleep reads in all (T-0225): what the moonlit bed grows from. `sleep`: the ids of her sleep reads. */
+export function sleepPagesInAll(books: readonly Book[], sleep: ReadonlySet<string>): number {
+  return pagesReadInAll(books.filter((b) => sleep.has(b.id)))
 }
 
 /** Pages read on one day. */
@@ -104,7 +109,7 @@ export function seedBox(v: Veg | undefined, bonus: VegBonus = NONE): number[] {
   const box = new Set<number>(STARTER_KINDS)
   for (const i of cookedRecipes(v)) for (const k of RECIPES[i].unlocks) box.add(k)
   for (let n = 0; n < bonus.kinds; n++) {
-    const next = KINDS.findIndex((k, i) => !k.rare && !box.has(i))
+    const next = KINDS.findIndex((k, i) => !k.rare && !k.night && !box.has(i))
     if (next < 0) break
     box.add(next)
   }
@@ -152,6 +157,8 @@ export interface Bed {
   needs: number
   stage: Stage
   picks: number
+  /** the moonlit bed (T-0225): grown by sleep-read pages only */
+  moon?: true
 }
 
 /** First seeds in bed order: the quick starters first, so her first salad comes soon. */
@@ -260,6 +267,34 @@ export function cook(v: Veg | undefined, recipe: number, bonus: VegBonus = NONE)
   return cleanVeg({ ...v, c: bump(v?.c, recipe, 1, MAX_COOKED) })
 }
 
+// ---- the moonlit bed (T-0225) ----------------------------------------------------------------
+
+/** The moonlit bed's place after the other beds (it is always open). */
+export const MOON_BED = MAX_BEDS
+
+/** Sleep-read pages the moonlit bed needs for a kind: a third of its pages. */
+export const moonPages = (kind: VegKind) => Math.max(1, Math.ceil(kind.pages / MOON_PACE))
+
+/** The moonlit bed as it is now, grown by `sleepTotal` (sleep-read pages in all). Never sown: a sprig of lavender, sown at nothing. */
+export function moonBedOf(v: Veg | undefined, sleepTotal: number): Bed {
+  const [at, picks, kindIndex] = v?.m ?? [0, 0, MOON_FIRST]
+  const kind = KINDS[kindIndex]
+  const needs = moonPages(kind)
+  const grown = Math.max(0, sleepTotal - at)
+  return { index: MOON_BED, kind, kindIndex, grown: Math.min(grown, needs), needs, stage: stageOf(grown, needs), picks, moon: true }
+}
+
+/** The night seed sown in the moonlit bed after a pick: the same for the same pick count on every device. */
+export const moonSeed = (picks: number): number => MOON_KINDS[hashOf(`moon:${picks}`) % MOON_KINDS.length]
+
+/** Picking the ripe moonlit bed: into the pantry, and a night seed sown at the sleep-read pages so far. */
+export function pickMoon(v: Veg | undefined, sleepTotal: number): Veg | undefined {
+  const b = moonBedOf(v, sleepTotal)
+  if (b.stage !== 'ripe') return v
+  const picks = Math.min(MAX_PICKS, b.picks + 1)
+  return cleanVeg({ ...v, m: [Math.min(MAX_SOWN_AT, sleepTotal), picks, moonSeed(picks)], g: bump(v?.g, b.kindIndex, b.kind.yield, MAX_GOT) })
+}
+
 /** She saw "You cooked every recipe!" for this cookbook. */
 export const sawCelebration = (v: Veg | undefined): Veg | undefined => cleanVeg({ ...v, h: RECIPES.length })
 
@@ -277,10 +312,10 @@ export function needsText(r: Recipe): string {
 /** The line under a bed. */
 export function bedLine(b: Bed): string {
   if (b.stage === 'ripe') return `${capital(b.kind.many)}: ripe, tap to pick`
-  if (b.stage === 'bare') return 'A surprise seed'
+  if (b.stage === 'bare') return b.moon ? 'A night seed: sleep reads grow it' : 'A surprise seed'
   // the name shows once it is halfway
-  const name = b.grown * 2 >= b.needs ? capital(b.kind.many) : 'A surprise'
-  return `${name}: ${b.grown} of ${b.needs} pages`
+  const name = b.grown * 2 >= b.needs ? capital(b.kind.many) : b.moon ? 'A night surprise' : 'A surprise'
+  return `${name}: ${b.grown} of ${b.needs} ${b.moon ? 'sleep-read pages' : 'pages'}`
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)

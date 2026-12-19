@@ -47,10 +47,10 @@ describe('a pose turns the book to the footprint the decision gives it', () => {
 })
 
 describe('which side looks at her', () => {
-  // the book's own frame: front cover +z, spine −x, and the spine's lettering runs from +y down
+  // the book's own frame: front cover +z, spine −x, and the spine's lettering runs up, towards +y (T-0227)
   const COVER = new THREE.Vector3(0, 0, 1)
   const SPINE = new THREE.Vector3(-1, 0, 0)
-  const READING = new THREE.Vector3(0, -1, 0)
+  const READING = new THREE.Vector3(0, 1, 0)
 
   it('standing: the spine faces her', () => {
     expect(facing('standing', SPINE)).toEqual([0, 0, 1])
@@ -60,10 +60,10 @@ describe('which side looks at her', () => {
     expect(facing('faceout', COVER)).toEqual([0, 0, 1])
   })
 
-  it('lying flat: the spine faces her, its lettering reads left to right and the cover points up', () => {
+  it('lying flat: the spine faces her and its lettering reads left to right (back cover up)', () => {
     expect(facing('flat', SPINE)).toEqual([0, 0, 1])
     expect(facing('flat', READING)).toEqual([1, 0, 0])
-    expect(facing('flat', COVER)).toEqual([0, 1, 0])
+    expect(facing('flat', COVER)).toEqual([0, -1, 0])
   })
 
   it('turns the book without squashing or mirroring it', () => {

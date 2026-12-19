@@ -12,6 +12,8 @@ const FULLEST: Veg = {
   g: KINDS.map(() => MAX_GOT),
   c: RECIPES.map(() => MAX_COOKED),
   h: 999,
+  // the moonlit bed (T-0225)
+  m: [MAX_SOWN_AT, MAX_PICKS, KINDS.length - 1],
 }
 
 describe('the Veg patch saved state (T-0189)', () => {
@@ -35,6 +37,19 @@ describe('the Veg patch saved state (T-0189)', () => {
     expect(mergeVeg(undefined, undefined)).toBeUndefined()
   })
 
+  it('keeps and merges the moonlit bed (T-0225), and a patch saved before it loads unchanged', () => {
+    const before: Veg = { b: [[120, 2, 3]], g: [3, 0, 2], c: [1], h: 20 }
+    expect(cleanVeg(before)).toEqual(before)
+    expect(cleanVeg({ m: [40, 1, 33] })).toEqual({ m: [40, 1, 33] })
+    expect(cleanVeg({ m: [40, 1] })).toBeUndefined()
+    const phone: Veg = { m: [60, 2, 32] }
+    const laptop: Veg = { m: [20, 1, 33], c: [1] }
+    expect(mergeVeg(phone, laptop)).toEqual({ c: [1], m: [60, 2, 32] })
+    expect(mergeVeg(laptop, phone)).toEqual(mergeVeg(phone, laptop))
+    expect(mergeVeg(before, phone)).toEqual({ ...before, m: [60, 2, 32] })
+    expect(vegToSaveBack(before, phone)).toEqual({ ...before, m: [60, 2, 32] })
+  })
+
   it('sends back only what the server lacks', () => {
     const server: Veg = { b: [[300, 2, 4]], g: [6], c: [1] }
     expect(vegToSaveBack(server, server)).toBeUndefined()
@@ -51,11 +66,11 @@ describe('the Veg patch saved state (T-0189)', () => {
     expect(cleanExtras({ veg: { b: 'bad' } }, 2026).veg).toBeUndefined()
   })
 
-  it('at its very most stays about 400 bytes, and fits next to her other keys a year ahead', () => {
+  it('at its very most stays about 450 bytes (with the moonlit bed, T-0225), and fits next to her other keys a year ahead', () => {
     expect(cleanVeg(FULLEST)).toEqual(FULLEST)
     const veg = byteSize(FULLEST)
     console.info(`Veg patch at its most: ${veg} bytes`)
-    expect(veg).toBeLessThanOrEqual(420)
+    expect(veg).toBeLessThanOrEqual(450)
     // her other keys a year ahead are about 4.2 kB (the Book post budget test, T-0168); Bookbinding
     // and Book post live in the games field since T-0171
     const others = 4200

@@ -19,6 +19,8 @@ export interface Veg {
   c?: number[]
   /** how many recipes the cookbook had when she saw "You cooked every recipe!" */
   h?: number
+  /** the moonlit bed (T-0225), like a bed but sown at sleep-read pages in all; missing: its first sprig of lavender */
+  m?: [number, number, number]
 }
 
 export const MAX_SOWN_AT = 9_999_999
@@ -58,6 +60,8 @@ export function cleanVeg(raw: unknown): Veg | undefined {
   const c = counts(r.c, RECIPES.length, MAX_COOKED)
   if (c) out.c = c
   if (isInt(r.h, 1, 999)) out.h = r.h
+  const m = cleanBed(r.m)
+  if (m) out.m = m
   return Object.keys(out).length ? out : undefined
 }
 
@@ -80,7 +84,9 @@ export function mergeVeg(a: Veg | undefined, b: Veg | undefined): Veg | undefine
     return y[1] > x[1] ? y : x
   })
   const h = Math.max(ca.h ?? 0, cb.h ?? 0)
-  return cleanVeg({ b: beds, g: maxOf(ca.g, cb.g), c: maxOf(ca.c, cb.c), ...(h && { h }) })
+  // the moonlit bed (T-0225): the copy that picked it more often, like the other beds
+  const m = !ca.m || !cb.m ? (ca.m ?? cb.m) : cb.m[1] > ca.m[1] ? cb.m : ca.m
+  return cleanVeg({ b: beds, g: maxOf(ca.g, cb.g), c: maxOf(ca.c, cb.c), ...(h && { h }), ...(m && { m }) })
 }
 
 /** What to send up after loading: the merge, when it holds something the server's copy lacks. */

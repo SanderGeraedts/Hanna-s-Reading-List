@@ -43,11 +43,13 @@ export function rhythm(
   const best = Math.max(...weekdays)
   if (best === 0) return { weekdays, months }
   const tops = weekdays.map((n, i) => (n === best ? WEEKDAY_NAMES[i] + 's' : null)).filter(Boolean) as string[]
+  // with the count (T-0241): "You read most on Sundays (41 days)."
+  const count = `${best} ${best === 1 ? 'day' : 'days'}`
   const line =
     tops.length === 1
-      ? `You read most on ${tops[0]}.`
+      ? `You read most on ${tops[0]} (${count}).`
       : tops.length === 7
         ? 'You read just as often on every day of the week.'
-        : `You read most on ${tops.slice(0, -1).join(', ')} and ${tops.at(-1)}.`
+        : `You read most on ${tops.slice(0, -1).join(', ')} and ${tops.at(-1)} (${count} each).`
   return { weekdays, months, line }
 }

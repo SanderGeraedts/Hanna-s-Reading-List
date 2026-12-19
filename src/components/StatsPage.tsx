@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatDuration, pagesFromMinutes } from '#/lib/listening'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
@@ -24,7 +24,8 @@ import { TropesCard, tropesBlock } from './TropesCard'
 import { useOwnChallenges } from './OwnChallenges'
 import { useChallengeExtras } from './useChallengeExtras'
 import { useKeptDays } from './KeptDaysContext'
-import { MoreGoalsCard, PersonalBestsCard } from './MoreGoals'
+import { MoreGoalsCard } from './MoreGoals'
+import { AllTimeRecordsCard, BookLengthsCard, PaceCard } from './StatsCards'
 import { NightCard, SleepMoonsCard } from './SleepNight'
 import { hasWeekCompare, weekCompare, weekLine } from '#/lib/weekCompare'
 import { minutesByDay as podcastMinutesByDay } from '#/lib/podcasts/listening'
@@ -37,6 +38,9 @@ import { minutesByDay as podcastMinutesByDay } from '#/lib/podcasts/listening'
  * below, so a chart never argues with its neighbour about which year it is
  * showing. The page is not arrangeable: she stars what she wants to keep an
  * eye on over on the dashboard.
+ *
+ * T-0241: three tabs, This year (the pickers), All years and Records (all time); knitted bars;
+ * Book lengths and Pace on the first two. The old per-period Records card is now Highlights.
  */
 
 const BREAKDOWNS: Array<{ kind: BreakdownKind; label: string }> = [
@@ -51,31 +55,78 @@ interface Props {
   onShowBook: (id: string) => void
   /** "Open ›" on the goal ring: the Challenges page, where the goal is set */
   onOpenGoal?: () => void
-  /** opened from the 📍 line on the dashboard: scroll to the map (T-0128) */
+  /** a series name in Records: the Series page (T-0241) */
+  onOpenSeries?: () => void
+  /** opened from the 📍 line on the dashboard: All years, scrolled to the map (T-0128, T-0241) */
   focusMap?: boolean
   onFocused?: () => void
 }
 
-export function StatsPage({ books, accountId, onShowBook, onOpenGoal, focusMap = false, onFocused }: Props) {
+type StatsTab = 'year' | 'all' | 'records'
+const TABS: Array<{ id: StatsTab; label: string }> = [
+  { id: 'year', label: 'This year' },
+  { id: 'all', label: 'All years' },
+  { id: 'records', label: 'Records' },
+]
+
+/**
+ * Cards in the Design table's order: on a computer two columns, row by row (left, right, left, …);
+ * on a phone one column in the table's order (each card's `order` is its place in the table).
+ */
+function TwoColumns({ cards }: { cards: React.ReactNode[] }) {
+  const slots = cards.map((card, i) => (
+    <div key={i} className="stats-slot" style={{ order: i }}>
+      {card}
+    </div>
+  ))
+  return (
+    <div className="stats-grid stats-ordered">
+      <div className="dash-column">{slots.filter((_, i) => i % 2 === 0)}</div>
+      <div className="dash-column">{slots.filter((_, i) => i % 2 === 1)}</div>
+    </div>
+  )
+}
+
+export function StatsPage({ books, accountId, onShowBook, onOpenGoal, onOpenSeries, focusMap = false, onFocused }: Props) {
+  // T-0241: tabs This year / All years / Records; opens on This year, or on All years at the map
+  const [tab, setTab] = useState<StatsTab>(focusMap ? 'all' : 'year')
+  const [mapPending, setMapPending] = useState(focusMap)
   useEffect(() => {
     if (!focusMap) return
+    setTab('all')
+    setMapPending(true)
+  }, [focusMap])
+  useEffect(() => {
+    if (!mapPending || tab !== 'all') return
     const el = document.getElementById('world-title')
-    el?.scrollIntoView({ block: 'start' })
+    el?.scrollIntoView?.({ block: 'start' })
     el?.focus({ preventScroll: true })
+    setMapPending(false)
     onFocused?.()
-  }, [focusMap, onFocused])
+  }, [mapPending, tab, onFocused])
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const onTabKey = (e: React.KeyboardEvent, i: number) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    const to = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : step ? (i + step + TABS.length) % TABS.length : -1
+    if (to < 0) return
+    e.preventDefault()
+    setTab(TABS[to].id)
+    tabRefs.current[to]?.focus()
+  }
+
   const years = useMemo(() => readingYears(books), [books])
-  const [year, setYear] = useState<StatsYear>(years[0])
+  const [year, setYear] = useState<number>(years[0])
   const [compare, setCompare] = useState<number | null>(null)
   // the wrap-up story she opened with ▶ Play (T-0081); null: no story open
   const [storyYear, setStoryYear] = useState<number | null>(null)
   const others = compareChoices(years, year)
   // a compare year stays what she set it to, even when she then looks at that year itself
   const options = compare !== null && !others.includes(compare) ? [...others, compare].sort((a, b) => b - a) : others
-  const against = year === 'all' || compare === null ? undefined : compare
+  const span: StatsYear = tab === 'all' ? 'all' : year
+  const against = span === 'all' || compare === null ? undefined : compare
 
   const kept = useKeptDays()
-  const numbers = useMemo(() => yearNumbers(books, year, kept), [books, year, kept])
+  const numbers = useMemo(() => yearNumbers(books, span, kept), [books, span, kept])
   // the blocks that left the dashboard (T-0121): her books over all the years, one place only
   const badgeExtras = useChallengeExtras(accountId)
   // the year in darts page of the wrap-up (T-0152)
@@ -99,12 +150,34 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, focusMap =
     // finished blind dates (T-0179): shown once there is one
     {
       key: 'blind',
-      value: `💝 ${blindDateCount(books, year).toLocaleString('en-GB')}`,
-      label: blindDateCount(books, year) === 1 ? 'blind date' : 'blind dates',
-      now: blindDateCount(books, year),
+      value: `💝 ${blindDateCount(books, span).toLocaleString('en-GB')}`,
+      label: blindDateCount(books, span) === 1 ? 'blind date' : 'blind dates',
+      now: blindDateCount(books, span),
       then: against === undefined ? undefined : blindDateCount(books, against),
     },
   ].filter((r) => r.now > 0 || (r.then ?? 0) > 0 || r.key === 'books')
+
+  const numbersCard = (
+    <section className="dash-card stats-numbers-card" aria-labelledby="stats-numbers-title">
+      <h2 id="stats-numbers-title">{span === 'all' ? 'All time in numbers' : `${span} in numbers`}</h2>
+      <div className="stats-numbers" aria-live="polite">
+        {numbers.books === 0 && numbers.readingDays === 0 ? (
+          <p className="muted">{span === 'all' ? 'Nothing finished yet.' : `Nothing finished in ${span} yet.`}</p>
+        ) : (
+          rows.map((r) => {
+            const line = compareLine(r.now, r.then, against)
+            return (
+              <p key={r.key} className="stats-number">
+                <strong>{r.value}</strong>
+                <span className="muted">{r.label}</span>
+                {line && <CompareNote line={line} big />}
+              </p>
+            )
+          })
+        )}
+      </div>
+    </section>
+  )
 
   return (
     <div className="dashboard">
@@ -114,105 +187,121 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, focusMap =
       <div className="stats-page">
         <header className="challenges-head stats-head">
           <h1>Stats</h1>
-          <div className="stats-pickers">
-            <label className="stats-field">
-              <span className="muted">Year</span>
-              <select
-                className="input"
-                value={year === 'all' ? 'all' : String(year)}
-                onChange={(e) => setYear(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+          <div className="segmented stats-tabs" role="tablist" aria-label="Stats">
+            {TABS.map((t, i) => (
+              <button
+                key={t.id}
+                ref={(el) => {
+                  tabRefs.current[i] = el
+                }}
+                type="button"
+                role="tab"
+                id={`stats-tab-${t.id}`}
+                aria-selected={tab === t.id}
+                aria-controls={`stats-panel-${t.id}`}
+                tabIndex={tab === t.id ? 0 : -1}
+                className={tab === t.id ? 'active' : undefined}
+                onClick={() => setTab(t.id)}
+                onKeyDown={(e) => onTabKey(e, i)}
               >
-                {years.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-                <option value="all">All time</option>
-              </select>
-            </label>
-            <label className="stats-field">
-              <span className="muted">Compare with</span>
-              <select
-                className="input"
-                value={compare === null ? '' : String(compare)}
-                disabled={year === 'all' || options.length === 0}
-                onChange={(e) => setCompare(e.target.value === '' ? null : Number(e.target.value))}
-              >
-                <option value="">—</option>
-                {options.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </label>
+                {t.label}
+              </button>
+            ))}
           </div>
+          {tab === 'year' && (
+            <div className="stats-pickers">
+              <label className="stats-field">
+                <span className="muted">Year</span>
+                <select className="input" value={String(year)} onChange={(e) => setYear(Number(e.target.value))}>
+                  {years.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="stats-field">
+                <span className="muted">Compare with</span>
+                <select
+                  className="input"
+                  value={compare === null ? '' : String(compare)}
+                  disabled={options.length === 0}
+                  onChange={(e) => setCompare(e.target.value === '' ? null : Number(e.target.value))}
+                >
+                  <option value="">—</option>
+                  {options.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
         </header>
 
-        <section className="dash-card stats-numbers-card" aria-labelledby="stats-numbers-title">
-          <h2 id="stats-numbers-title">{year === 'all' ? 'All time in numbers' : `${year} in numbers`}</h2>
-          <div className="stats-numbers" aria-live="polite">
-            {numbers.books === 0 && numbers.readingDays === 0 ? (
-              <p className="muted">
-                {year === 'all' ? 'Nothing finished yet.' : `Nothing finished in ${year} yet.`}
-              </p>
-            ) : (
-              rows.map((r) => {
-                const line = compareLine(r.now, r.then, against)
-                return (
-                  <p key={r.key} className="stats-number">
-                    <strong>{r.value}</strong>
-                    <span className="muted">{r.label}</span>
-                    {line && <CompareNote line={line} big />}
-                  </p>
-                )
-              })
-            )}
-          </div>
-        </section>
-
-        <WeekCompareCard books={books} podcasts={podcastDays} />
-
-        <div className="stats-grid">
-          <div className="dash-column">
-            {year !== 'all' && <GoalCard books={books} accountId={accountId} year={year} onOpen={onOpenGoal} readOnly />}
-            {year !== 'all' && <MoreGoalsCard books={books} goals={extras.goals} year={year} />}
-            <HeatmapCard books={books} year={year === 'all' ? undefined : year} compareDays={other?.readingDays} compareYear={against} />
-            {year !== 'all' && <MonthlyChart books={books} year={year} compare={against} />}
-            <GenreFlowerCard books={books} year={year} compare={against} />
-          </div>
-          <div className="dash-column">
-            {year !== 'all' && <PagesPerMonthCard books={books} year={year} compare={against} />}
-            <RhythmCard books={books} year={year} />
-            <StatsBreakdown books={books} year={year} compare={against} />
-            <PersonalBestsCard books={books} kept={kept} onShowBook={onShowBook} />
-            <RecordsCard books={books} period={statsPeriod(year)} label={year === 'all' ? 'all time' : `in ${year}`} onShowBook={onShowBook} />
-            <WrappedCard
-              books={books}
-              onShowBook={onShowBook}
-              year={year === 'all' ? new Date().getFullYear() : year}
-              onPlay={setStoryYear}
+        {tab === 'year' && (
+          <div className="stats-panel" role="tabpanel" id="stats-panel-year" aria-labelledby="stats-tab-year">
+            {numbersCard}
+            <WeekCompareCard books={books} podcasts={podcastDays} />
+            <TwoColumns
+              cards={[
+                <GoalCard key="goal" books={books} accountId={accountId} year={year} onOpen={onOpenGoal} readOnly />,
+                <MoreGoalsCard key="goals" books={books} goals={extras.goals} year={year} />,
+                <HeatmapCard key="heatmap" books={books} year={year} compareDays={other?.readingDays} compareYear={against} />,
+                <MonthlyChart key="monthly" books={books} year={year} compare={against} />,
+                <PagesPerMonthCard key="pages" books={books} year={year} compare={against} />,
+                <GenreFlowerCard key="flower" books={books} year={year} compare={against} />,
+                <RhythmCard key="rhythm" books={books} year={year} />,
+                <StatsBreakdown key="breakdown" books={books} year={year} compare={against} />,
+                <BookLengthsCard key="lengths" books={books} span={year} onShowBook={onShowBook} />,
+                <PaceCard key="pace" books={books} span={year} />,
+                <RecordsCard key="highlights" books={books} period={statsPeriod(year)} label={`in ${year}`} onShowBook={onShowBook} />,
+                <WrappedCard key="wrapped" books={books} onShowBook={onShowBook} year={year} onPlay={setStoryYear} />,
+              ]}
             />
           </div>
-        </div>
+        )}
 
-        <h2 className="stats-section-title">Your books, all the years</h2>
-        <div className="stats-grid">
-          <div className="dash-column">
-            <RatingsCard books={books} onShowBook={onShowBook} />
-            <AuthorsCard books={books} />
-            <PileCard books={books} />
-            <NightCard books={books} />
-            <SleepMoonsCard books={books} />
-            {!noTropes && <TropesCard books={books} onShowBook={onShowBook} />}
+        {tab === 'all' && (
+          <div className="stats-panel" role="tabpanel" id="stats-panel-all" aria-labelledby="stats-tab-all">
+            {numbersCard}
+            <TwoColumns
+              cards={[
+                <HeatmapCard key="heatmap" books={books} />,
+                <GenreFlowerCard key="flower" books={books} year="all" />,
+                <RhythmCard key="rhythm" books={books} year="all" />,
+                <StatsBreakdown key="breakdown" books={books} year="all" />,
+                <BookLengthsCard key="lengths" books={books} span="all" onShowBook={onShowBook} />,
+                <PaceCard key="pace" books={books} span="all" />,
+                <RecordsCard key="highlights" books={books} period={statsPeriod('all')} label="all time" onShowBook={onShowBook} />,
+              ]}
+            />
+            <h2 className="stats-section-title">Your books, all the years</h2>
+            <div className="stats-grid">
+              <div className="dash-column">
+                <RatingsCard books={books} onShowBook={onShowBook} />
+                <AuthorsCard books={books} />
+                <PileCard books={books} />
+                <NightCard books={books} />
+                <SleepMoonsCard books={books} />
+                {!noTropes && <TropesCard books={books} onShowBook={onShowBook} />}
+              </div>
+              <div className="dash-column">
+                <BadgesCard books={books} extras={badgeExtras} />
+                <OnThisDayCard books={books} onShowBook={onShowBook} />
+                <CoverWallCard books={books} onShowBook={onShowBook} />
+                <BooksWorldMapCard books={books} onShowBook={onShowBook} />
+              </div>
+            </div>
           </div>
-          <div className="dash-column">
-            <BadgesCard books={books} extras={badgeExtras} />
-            <OnThisDayCard books={books} onShowBook={onShowBook} />
-            <CoverWallCard books={books} onShowBook={onShowBook} />
-            <BooksWorldMapCard books={books} onShowBook={onShowBook} />
+        )}
+
+        {tab === 'records' && (
+          <div className="stats-panel" role="tabpanel" id="stats-panel-records" aria-labelledby="stats-tab-records">
+            <AllTimeRecordsCard books={books} kept={kept} onShowBook={onShowBook} onOpenSeries={onOpenSeries} />
           </div>
-        </div>
+        )}
       </div>
     </div>
   )

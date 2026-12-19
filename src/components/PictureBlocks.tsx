@@ -119,6 +119,8 @@ export function PagesPerMonthCard({ books, year: forYear, compare }: { books: Bo
   const total = thisYear.reduce((a, m) => a + value(m), 0)
   const W = 300
   const H = 140
+  // the scale numbers stand in a gutter right of the bars, never on them (T-0241 UX review)
+  const GUTTER = 30
   const slot = W / 12
   const bar = slot * 0.36
   return (
@@ -139,12 +141,12 @@ export function PagesPerMonthCard({ books, year: forYear, compare }: { books: Bo
         {total.toLocaleString('en-GB')} {unit === 'pages' ? 'pages' : 'hours'} in {year}
         {year === now.getFullYear() ? ' so far' : ''}
       </p>
-      <svg viewBox={`0 0 ${W} ${H + 18}`} className="months-chart" role="img" aria-label={thisYear.map((m) => `${monthName(m.month, 'short')}: ${value(m)}`).join(', ')}>
+      <svg viewBox={`0 0 ${W + GUTTER} ${H + 18}`} className="months-chart" role="img" aria-label={thisYear.map((m) => `${monthName(m.month, 'short')}: ${value(m)}`).join(', ')}>
         {[0.5, 1].map((f) => (
           <g key={f}>
             <line x1={0} x2={W} y1={H - H * f} y2={H - H * f} className="months-grid" />
-            {/* under its line, so the top number stays inside the picture */}
-            <text x={W} y={H - H * f + 10} textAnchor="end" className="months-scale">
+            {/* in the gutter, under its line, so the top number stays inside the picture */}
+            <text x={W + GUTTER} y={H - H * f + 10} textAnchor="end" className="months-scale">
               {Math.round(top * f).toLocaleString('en-GB')}
             </text>
           </g>

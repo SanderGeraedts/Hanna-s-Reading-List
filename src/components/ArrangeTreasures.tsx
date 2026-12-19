@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react'
 import type { ArrangedShelf } from '#/lib/shelfArrange'
 import type { Treasure } from '#/lib/shelfTreasures'
 import { SHELF_CONTROLS_ATTR } from '#/lib/shelfPan'
-import { SPOTS, SPOT_IDS, thingKey } from '#/lib/roomThings'
-import type { RoomSpot, ThingDef, ThingKind, ThingWhere } from '#/lib/roomThings'
+import { thingKey } from '#/lib/roomThings'
+import type { ThingDef, ThingKind, ThingWhere } from '#/lib/roomThings'
 
 /**
  * Her own things (T-0227 part 3) in the same tray: the ones she has, where each is, the ones still
@@ -13,8 +13,6 @@ export interface MyThings {
   owned: readonly ThingDef[]
   locked: readonly ThingDef[]
   where: ReadonlyMap<ThingKind, ThingWhere>
-  /** put the picked thing on a room surface */
-  onSpot: (kind: ThingKind, spot: RoomSpot) => void
   /** take it back into her collection */
   onRemove: (kind: ThingKind) => void
 }
@@ -74,7 +72,7 @@ export function ArrangeTreasures({
   const onShelf = !!holding && arranged.shelf.some((t) => t.key === holding.key)
   const thing = mine?.owned.find((t) => thingKey(t.kind) === picked) ?? null
   const thingPlaced = !!thing && !!mine?.where.has(thing.kind)
-  const whereLabel = (w: ThingWhere | undefined) => (!w ? 'in your collection' : 'book' in w ? 'on the bookcase' : `on the ${SPOTS[w.spot].label.toLowerCase()}`)
+  const whereLabel = (w: ThingWhere | undefined) => (w ? 'on the bookcase' : 'in your collection')
   const thingChip = (t: ThingDef) => {
     const key = thingKey(t.kind)
     return (
@@ -143,7 +141,7 @@ export function ArrangeTreasures({
       <p className="small-text arrange-hint" aria-live="polite">
         {thing ? (
           <>
-            <strong>{thing.emoji} {thing.name}</strong>: tap the book it should stand next to, or put it in the room.
+            <strong>{thing.emoji} {thing.name}</strong>: now tap the book it should stand next to.
           </>
         ) : holding ? (
           <>
@@ -164,15 +162,6 @@ export function ArrangeTreasures({
           <h3 className="small-text arrange-sub">In the collection · {arranged.collection.length}</h3>
           <ul className="arrange-chips">{arranged.collection.map((t) => chip(t, 'collection'))}</ul>
         </>
-      )}
-      {thing && mine && (
-        <div className="arrange-spots" role="group" aria-label={`Put ${thing.name.toLowerCase()} in the room`}>
-          {SPOT_IDS.map((spot) => (
-            <button key={spot} type="button" className="btn small" onClick={() => mine.onSpot(thing.kind, spot)}>
-              <span aria-hidden>{SPOTS[spot].emoji}</span> {SPOTS[spot].label}
-            </button>
-          ))}
-        </div>
       )}
       {mine && (
         <>

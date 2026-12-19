@@ -155,7 +155,7 @@ export interface Extras {
   bind?: Bind
   /** her Book post: parcels, friends' names, wish cards, postcards (Book post, 5 Dec 2026, T-0168), about 1 kB at most */
   post?: Post
-  /** her Veg patch: beds, vegetables picked, recipes cooked (T-0189, 10 Dec 2026), about 400 bytes at most */
+  /** her Veg patch: beds, vegetables picked, recipes cooked (T-0189, 10 Dec 2026), the moonlit bed (T-0225), about 440 bytes at most */
   veg?: Veg
   /** her Choice tree: her bonus picks per reading year (T-0190, 10 Dec 2026), about 190 bytes at most */
   tree?: Tree

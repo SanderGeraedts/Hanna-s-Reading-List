@@ -75,12 +75,15 @@ export function bookFinish(book: Book): Finish {
   return 'gloss'
 }
 
-/** How shiny each finish is (a three.js roughness: low is glossy). */
+/**
+ * How shiny each finish is (a three.js roughness: low is glossy). Books are matte paper and cloth
+ * (T-0227, Hanna 17 December 2026: less "plastic block"); only a CD case still shines.
+ */
 export const FINISH_ROUGHNESS: Record<Finish | 'cd' | 'cardboard' | 'fabric', number> = {
-  gloss: 0.32,
-  jacket: 0.38,
-  leather: 0.6,
-  library: 0.16,
+  gloss: 0.86,
+  jacket: 0.9,
+  leather: 0.8,
+  library: 0.7,
   cd: 0.08,
   cardboard: 0.85,
   fabric: 0.95,
@@ -151,47 +154,24 @@ export function spineInitial(title: string): string {
 }
 
 /**
- * A little foil shimmer on the titles of fantasy, romance and romantasy books, and gold foil on
- * every hardcover and leather classic (T-0227, Hanna 17 December 2026).
- */
-export function hasFoil(book: Partial<Pick<Book, 'genres' | 'formats' | 'format' | 'year' | 'storytelId'>>): boolean {
-  if (book.genres?.some((g) => /fantas|romance|romantasy/i.test(g))) return true
-  if (isClassic({ genres: book.genres, year: book.year })) return true
-  return formatsOf(book as Book).includes('hardcover')
-}
-
-/**
  * How worn and loved a book looks (T-0227, Hanna 17 December 2026), by how often she read it:
  * once (or not yet) fresh; twice only a hint (a barely softer colour); three or four times gently
  * loved (softer, a little faded, a rounded spine, a few fine creases, a bumped corner); five times
  * or more really battered (clear creases, a faded spine, worn edges, a little tape repair).
  * The same every time for a book; nothing is saved (D-0044). A wish is shop-new.
  */
-export type WearTier = 'fresh' | 'hint' | 'loved' | 'battered'
+export type WearTier = 'new' | 'fresh' | 'hint' | 'loved' | 'battered'
 
-export function wearTier(book: Pick<Book, 'wish' | 'readCount' | 'status'>): WearTier {
-  if (book.wish) return 'fresh'
-  const reads = timesRead(book as Book)
+/** Never finished (on the pile, a wish, reading it now): crisp and new from the bookshop (Hanna, 17 December 2026). */
+export function wearTier(book: Pick<Book, 'wish' | 'readCount' | 'status'> & Partial<Pick<Book, 'finished'>>): WearTier {
+  if (book.wish) return 'new'
+  // the times read, or the finished dates she logged, whichever is more
+  const reads = Math.max(timesRead(book as Book), book.finished?.length ?? 0)
+  if (reads === 0) return 'new'
   if (reads >= 5) return 'battered'
   if (reads >= 3) return 'loved'
   if (reads === 2) return 'hint'
   return 'fresh'
-}
-
-/**
- * The lettering on a spine, to suit the cover (T-0227): a classic's engraved serif, a thriller's
- * bold sans, a romance's swirly script, a children's book's rounded letters, and otherwise the
- * bookish serif every spine had.
- */
-export type SpineFace = 'serif' | 'classic' | 'script' | 'bold' | 'rounded'
-
-export function spineFace(book: Pick<Book, 'genres' | 'year'>): SpineFace {
-  if (isClassic(book)) return 'classic'
-  const g = (book.genres ?? []).join(' ').toLowerCase()
-  if (/romance|romantasy|poetry|poëzie/.test(g)) return 'script'
-  if (/thriller|crime|mystery|detective|horror|suspense/.test(g)) return 'bold'
-  if (/child|kinder|middle grade|picture book|humou?r/.test(g)) return 'rounded'
-  return 'serif'
 }
 
 /** The little emblem at the bottom of the spine: a moon for a sleep read, a star for five stars, a heart for a favourite. */
@@ -283,8 +263,6 @@ export type BandStyle = 0 | 1 | 2
 /** What a paper book's spine shows, besides its colour, title and author. */
 export interface SpineParts {
   finish: Finish
-  /** a gold-foil title (fantasy, romance) */
-  foil: boolean
   /** a very thin book: a coloured strip with an initial instead of the title */
   thin: boolean
   initial: string
@@ -303,17 +281,19 @@ export interface SpineParts {
   wear: number
   /** fresh, a hint, gently loved or battered (wearTier) */
   tier: WearTier
-  /** the lettering style (spineFace) */
-  face: SpineFace
   /** the little emblem at the bottom (spineEmblem) */
   emblem?: SpineEmblem
 }
 
-/** Creases by wear: a soft paperback creases most, boards and leather a little. */
+/**
+ * Creases by wear: a soft paperback creases most, boards and leather a little. A paperback she
+ * read once already has a few fine reading creases; a hardcover's square spine has none yet.
+ */
 export function spineCreases(tier: WearTier, finish: Finish): number {
   const soft = finish === 'gloss' || finish === 'library'
   if (tier === 'battered') return soft ? 9 : 5
-  if (tier === 'loved') return soft ? 3 : 2
+  if (tier === 'loved') return soft ? 4 : 2
+  if (tier === 'fresh' || tier === 'hint') return soft ? 2 : 0
   return 0
 }
 
@@ -322,7 +302,7 @@ const HEX = /^#[0-9a-f]{6}$/i
 /** A colour that's safe to paint, or undefined. */
 export const cleanAccent = (c: unknown): string | undefined => (typeof c === 'string' && HEX.test(c) ? c.toLowerCase() : undefined)
 
-export function spineParts(book: Book, series?: { key: string; index?: number }, digital = true): SpineParts {
+export function spineParts(book: Book, series?: { key: string; index?: number; base?: string }, digital = true): SpineParts {
   const finish = bookFinish(book)
   const wear = wearLevel(book)
   const inSeries = !!series?.key
@@ -331,7 +311,6 @@ export function spineParts(book: Book, series?: { key: string; index?: number },
   const letters = last.replace(/[^\p{L}]/gu, '').slice(0, 3).toUpperCase()
   return {
     finish,
-    foil: hasFoil(book),
     thin: isThin(book, digital),
     initial: spineInitial(book.title),
     ...(inSeries && typeof index === 'number' && index > 0 && Number.isFinite(index) && { seriesNumber: index }),
@@ -342,7 +321,6 @@ export function spineParts(book: Book, series?: { key: string; index?: number },
     creases: spineCreases(wearTier(book), finish),
     wear,
     tier: wearTier(book),
-    face: spineFace(book),
     ...(spineEmblem(book) && { emblem: spineEmblem(book) }),
   }
 }

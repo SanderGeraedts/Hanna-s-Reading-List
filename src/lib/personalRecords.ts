@@ -18,10 +18,13 @@ import { allFinishes } from './stats'
 export interface PersonalRecords {
   pagesDay?: { day: string; pages: number }
   streak?: number
+  /** the last day of that streak (T-0241: "set in March 2026") */
+  streakEnd?: string
   booksMonth?: { month: string; books: number }
-  /** the quickest from first start to finish, in days (1 = the same day) */
-  fastest?: { book: Book; days: number }
-  longest?: { book: Book; pages: number }
+  /** the quickest from first start to finish, in days (1 = the same day); `day`: its finish */
+  fastest?: { book: Book; days: number; day?: string }
+  /** `day`: its first finish since RECORDS_FROM (T-0241) */
+  longest?: { book: Book; pages: number; day?: string }
 }
 
 /** records count from this day on (Hanna, 2 December 2026) */
@@ -52,12 +55,18 @@ export function personalRecords(books: Book[], now = new Date(), kept?: Readonly
   let best = 0
   let run = 0
   let prev: number | null = null
-  for (const n of [...readingDays(books, kept)].filter((d) => d >= RECORDS_FROM && d <= localKey(now)).map(dayNumber).sort((a, b) => a - b)) {
+  let bestEnd = ''
+  for (const day of [...readingDays(books, kept)].filter((d) => d >= RECORDS_FROM && d <= localKey(now)).sort()) {
+    const n = dayNumber(day)
     run = prev !== null && n === prev + 1 ? run + 1 : n === prev ? run : 1
+    if (run > best) bestEnd = day
     best = Math.max(best, run)
     prev = n
   }
-  if (best > 0) out.streak = best
+  if (best > 0) {
+    out.streak = best
+    out.streakEnd = bestEnd
+  }
   // books per month
   const perMonth = new Map<string, Set<string>>()
   for (const f of allFinishes(books)) if (f.day && f.day >= RECORDS_FROM) perMonth.set(f.day.slice(0, 7), (perMonth.get(f.day.slice(0, 7)) ?? new Set()).add(f.book.id))
@@ -70,11 +79,12 @@ export function personalRecords(books: Book[], now = new Date(), kept?: Readonly
       const start = starts.filter((s) => s <= end).at(-1)
       if (!start || start < RECORDS_FROM) continue
       const days = Math.round(dayNumber(end) - dayNumber(start)) + 1
-      if (!out.fastest || days < out.fastest.days) out.fastest = { book: b, days }
+      if (!out.fastest || days < out.fastest.days) out.fastest = { book: b, days, day: end }
     }
-    if ((b.finished ?? []).some((d) => d >= RECORDS_FROM)) {
+    const since = [...(b.finished ?? [])].filter((d) => d >= RECORDS_FROM).sort()[0]
+    if (since) {
       const pages = bookPages(b)
-      if (pages > 0 && (!out.longest || pages > out.longest.pages)) out.longest = { book: b, pages }
+      if (pages > 0 && (!out.longest || pages > out.longest.pages)) out.longest = { book: b, pages, day: since }
     }
   }
   return out

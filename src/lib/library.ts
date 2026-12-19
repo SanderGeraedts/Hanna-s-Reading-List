@@ -126,6 +126,11 @@ export interface Book {
   /** series name and number, entered by hand (otherwise read from the title) */
   series?: string
   seriesIndex?: number
+  /**
+   * the day (yyyy-mm-dd) she typed for the next book of this series (T-0242), kept on the series'
+   * highest-numbered book on her shelf; see seriesShelf.ts. Left out = none (D-0002)
+   */
+  seriesNextOut?: string
   /** the title as it was added, kept while the title is changed by hand */
   originalTitle?: string
   /** every way Hanna has the book, e.g. a paperback and on Storytel (see formatsOf) */

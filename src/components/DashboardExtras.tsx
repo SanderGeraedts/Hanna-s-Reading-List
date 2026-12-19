@@ -610,8 +610,8 @@ export function RecordsCard({ books, period, label, onShowBook }: Props & { peri
     ])
   if (rec.mostReread) rows.push(['Most re-read', bookBtn(rec.mostReread.book, `${rec.mostReread.times}×`)])
   return (
-    <section className="dash-card" aria-labelledby="records-title">
-      <h2 id="records-title">Records</h2>
+    <section className="dash-card" aria-labelledby="highlights-title">
+      <h2 id="highlights-title">Highlights</h2>
       <p className="muted small-text">Among the books read {label}</p>
       {rows.length === 0 ? (
         <p className="muted">No records yet.</p>

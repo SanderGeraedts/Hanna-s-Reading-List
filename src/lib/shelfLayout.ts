@@ -42,6 +42,33 @@ function hash(s: string) {
   return (h >>> 0) / 4294967295
 }
 
+/**
+ * A series as a matching set (T-0227, Hanna 17 December 2026): its paper books stand at one height
+ * and one depth (the first book's height, their average thickness), and share a colour family whose
+ * base is the first book's colour. Changes `dims` in place; returns each series' base colour.
+ */
+export function seriesSet(books: Book[], series: Map<string, { key: string; index?: number }>, dims: Map<string, BookDims>, digital = true): Map<string, string> {
+  const groups = new Map<string, Book[]>()
+  for (const b of books) {
+    const key = series.get(b.id)?.key
+    if (!key || shelfKind(b, digital) !== 'paper') continue
+    groups.set(key, [...(groups.get(key) ?? []), b])
+  }
+  const base = new Map<string, string>()
+  for (const [key, list] of groups) {
+    const first = [...list].sort((a, b) => (series.get(a.id)?.index ?? 1e9) - (series.get(b.id)?.index ?? 1e9))[0]
+    base.set(key, first.color)
+    if (list.length < 2) continue
+    const h = dims.get(first.id)!.h
+    const t = list.reduce((sum, b) => sum + dims.get(b.id)!.t, 0) / list.length
+    for (const b of list) {
+      const d = dims.get(b.id)!
+      dims.set(b.id, { ...d, w: d.w * (h / d.h), h, t })
+    }
+  }
+  return base
+}
+
 /** The size mix (BOOKS A): from a pocket book to a tall hardcover, about 1.5× apart. */
 export const BOOK_HEIGHT = { min: 0.24, max: 0.36 }
 
@@ -257,7 +284,7 @@ export interface ShelfLayout {
   dividers: DividerSlot[]
   dims: Map<string, BookDims>
   /** each book's series (key '' for a standalone), for the series number and box-set spines */
-  series?: Map<string, { key: string; index?: number }>
+  series?: Map<string, { key: string; index?: number; base?: string }>
   /** BOOKS B: the bookends at the ends of the rows (only with ShelfLife) */
   bookends?: BookendSlot[]
   /** BOOKS B: the slim CD cases next to paper books she also listens to (only with ShelfLife) */
@@ -419,6 +446,7 @@ export function computeLayout(
   const dims = new Map<string, BookDims>()
   const series = seriesGroups(books)
   for (const b of books) dims.set(b.id, bookDims(b, series.get(b.id)?.key || undefined, digital))
+  const seriesLook = seriesSet(books, series, dims, digital)
   const bookKind = (b: Book) => shelfKind(b, digital)
   // every shelf keeps a spot at its right end for its decoration (one per
   // shelf, in DECOR order), so full shelves still get their cat, mug or ivy
@@ -629,7 +657,7 @@ export function computeLayout(
   if (life) {
     base.jitter = true
     for (const b of books) {
-      if (b.status === 'reading') base.pulled.add(b.id)
+      // the book she is reading stands in the row like the rest: only its ribbon marks it (Hanna, 17 December 2026)
       if (hasListenCopy(b)) base.companions.add(b.id)
     }
     if (life.justRead && dims.has(life.justRead)) base.drawnPose.set(life.justRead, 'faceout')
@@ -893,7 +921,7 @@ export function computeLayout(
     nooks: placedOf('nook'),
     dividers: placedOf('divider'),
     dims,
-    series: new Map([...series].map(([id, g]) => [id, { key: g.key, ...(g.index !== undefined && { index: g.index }) }])),
+    series: new Map([...series].map(([id, g]) => [id, { key: g.key, ...(g.index !== undefined && { index: g.index }), ...(seriesLook.get(g.key) && { base: seriesLook.get(g.key) }) }])),
     ...(life && {
       bookends: ends.map((e, i) => ({ kind: kinds[i], row: e.row, x: -innerWidth / 2 + e.x, floorY: rowFloorY(e.row, rows) - dip(e.row, -innerWidth / 2 + e.x), z: depthZ(BOOKEND.d) })),
       companions: comps.map((c) => ({ id: c.id, row: c.row, x: -innerWidth / 2 + c.x, y: rowFloorY(c.row, rows) + c.yUp - dip(c.row, -innerWidth / 2 + c.x), z: c.z, lean: c.lean })),

@@ -10,6 +10,9 @@ import { choicesFor, fillBoard, fittingBooks, nameFriend, senderOf, sendersOf, s
 import type { Wrapping } from '#/lib/bookPost/wishes'
 import { FriendFigure, PaperSwatch, ParcelShape, PostOfficeScene, RibbonSwatch, SCENE, SealArt, SenderArt, StampArt } from './BookPostArt'
 import { BookPostcard, BookPostcardAlbum } from './BookPostcards'
+import { GoodnightPostcard } from './GoodnightPostcard'
+import { goodnightCards, thisWeeksGoodnight } from '#/lib/bookPost/goodnight'
+import { sleepReadIds } from '#/lib/sleepSeries'
 import { playChime, playPop } from './gameSound'
 
 interface Props {
@@ -57,6 +60,10 @@ export function BookPostGame({ books, post, today, onChange, volume, onShowBook,
   const [step, setStep] = useState<Step>({ at: 'office' })
   const [wrap, setWrap] = useState<Wrapping>({ paper: 0, ribbon: 0, stamp: 0, seal: 0 })
   const [said, setSaid] = useState('')
+  // the first sleep read of each week brings a goodnight postcard (T-0225): worked out, never saved
+  const goodnight = useMemo(() => goodnightCards(books, sleepReadIds(books as Book[]), post, today), [books, post, today])
+  const pinned = thisWeeksGoodnight(goodnight, today)
+  const [pinFlipped, setPinFlipped] = useState(false)
   const toName = friendsToName(post)
 
   // keep three wish cards on the corkboard (once every friend who wrote has a name)
@@ -79,7 +86,7 @@ export function BookPostGame({ books, post, today, onChange, volume, onShowBook,
           <h2>📬 Your postcards</h2>
         </div>
         <p className="muted small-text">Tap a postcard to turn it over. The newest {max} are kept.</p>
-        <BookPostcardAlbum post={post} books={books} onShowBook={onShowBook} />
+        <BookPostcardAlbum post={post} books={books} onShowBook={onShowBook} goodnight={goodnight} max={max} />
       </div>
     )
   }
@@ -283,12 +290,20 @@ export function BookPostGame({ books, post, today, onChange, volume, onShowBook,
             </ul>
           )}
           {!swapOk && board.length > 0 && <p className="muted small-text">You swapped a wish today. Another swap tomorrow.</p>}
+          {pinned ? (
+            <div className="gn-pin">
+              <p className="small-text gn-pin-title">🌙 Pinned this week: a goodnight postcard</p>
+              <GoodnightPostcard card={pinned} post={post} flipped={pinFlipped} onFlip={() => setPinFlipped(!pinFlipped)} />
+            </div>
+          ) : (
+            <p className="muted small-text gn-hint">🌙 Your first sleep read of the week brings a goodnight postcard.</p>
+          )}
           <p className="small-text bp-said" role="status" aria-live="polite">
             {said}
           </p>
           <div className="bp-foot">
             <button type="button" className="btn" onClick={() => setStep({ at: 'album' })}>
-              📬 Postcards ({post?.c?.length ?? 0})
+              📬 Postcards ({Math.min(max, (post?.c?.length ?? 0) + goodnight.length)})
             </button>
             <span className="small-text muted">
               {post?.n ?? 0} {(post?.n ?? 0) === 1 ? 'parcel' : 'parcels'} posted

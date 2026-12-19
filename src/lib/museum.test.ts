@@ -15,8 +15,13 @@ import {
   sortTreasures,
   topBook,
   treasureLabel,
+  NIGHT_CASE_MAX,
+  nightCase,
+  nightLine,
 } from './museum'
 import type { MuseumDarts, MuseumPet, Treasure } from './museum'
+import { NIGHT_KINDS, fishLook } from './aquarium'
+import type { Book } from './library'
 
 const pet = (id: string, over: Partial<MuseumPet> = {}): MuseumPet => ({
   id,
@@ -200,5 +205,38 @@ describe('the curator', () => {
     expect(museumOpen(list)).toBe(true)
     expect(list.some((x) => x.hall === 'creature') && list.some((x) => x.hall === 'darts')).toBe(true)
     expect(list.every((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.day))).toBe(true)
+  })
+})
+
+describe('the Night room (T-0225)', () => {
+  const b = (id: string, extra: Partial<Book> = {}): Book => ({ id, title: `T ${id}`, authors: ['A'], color: '#888888', status: 'reading', addedAt: 0, ...extra })
+
+  it('rests a night creature for every sleep read she has read in, as in her aquarium, the latest first', () => {
+    const books = [
+      b('s1', { readingLog: { '2026-12-01': 0.1 } }),
+      b('s2', { finished: ['2026-12-10'] }),
+      b('s3'), // never read in yet
+      b('a1', { readingLog: { '2026-12-12': 0.5 } }), // not a sleep read
+    ]
+    const sleep = new Set(['s1', 's2', 's3'])
+    const list = nightCase(books, sleep)
+    expect(list.map((c) => c.bookId)).toEqual(['s2', 's1'])
+    for (const c of list) {
+      const look = fishLook(c.bookId, true)
+      expect(c.kind).toBe(look.kind)
+      expect((NIGHT_KINDS as readonly string[]).includes(c.kind)).toBe(true)
+      expect(c.accent).toBe(look.colours.accent)
+    }
+    expect(nightCase(books, new Set())).toEqual([])
+  })
+
+  it('keeps the newest few, and says how many rest by the lamp', () => {
+    const many = Array.from({ length: 14 }, (_, i) => b(`s${i}`, { readingLog: { [`2026-11-${String(i + 1).padStart(2, '0')}`]: 0.1 } }))
+    const list = nightCase(many, new Set(many.map((x) => x.id)))
+    expect(list).toHaveLength(NIGHT_CASE_MAX)
+    expect(list[0].bookId).toBe('s13')
+    expect(nightLine(0)).toMatch(/sleep read/)
+    expect(nightLine(1)).toBe('1 night creature resting by the lamp')
+    expect(nightLine(3)).toBe('3 night creatures resting by the lamp')
   })
 })

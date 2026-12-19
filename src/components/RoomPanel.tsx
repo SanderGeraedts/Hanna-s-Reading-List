@@ -10,6 +10,7 @@ import {
   ROOM_EXTRAS,
   SHELF_NUDGES,
   WALLPAPERS,
+  WALL_PATTERNS,
   WOODS,
   cleanRoom,
   decorLabel,
@@ -17,7 +18,7 @@ import {
   moveDecor,
   toggleDecor,
 } from '#/lib/room'
-import type { MugColour, Room, Wallpaper, Wood } from '#/lib/room'
+import type { MugColour, Room, WallPattern, Wallpaper, Wood } from '#/lib/room'
 import type { ShopDecorKind } from '#/lib/shelfLayout'
 import { SOUNDS_HINT, SOUND_MIXES } from '#/lib/sounds'
 import { SoundCredits } from './music/SoundCredits'
@@ -199,13 +200,26 @@ export function RoomPanel({
         </div>
       </div>
 
-      <div className="room-row" role="group" aria-label="Wallpaper">
-        <span className="muted small-text">Wallpaper (every page)</span>
+      <div className="room-row" role="group" aria-label="Wallpaper colour">
+        <span className="muted small-text">Wallpaper colour (every page)</span>
         <div className="room-choices">
           {(Object.keys(WALLPAPERS) as Wallpaper[]).map((w) => (
             <button key={w} className={`room-choice${room.wallpaper === w ? ' active' : ''}`} aria-pressed={room.wallpaper === w} onClick={() => onRoom({ ...room, wallpaper: w })}>
               <span className={`room-swatch paper-${w}`} aria-hidden />
               {WALLPAPERS[w]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* the 3D room's wall only (T-0239): the pages keep their own wallpaper colour */}
+      <div className="room-row" role="group" aria-label="Wallpaper pattern">
+        <span className="muted small-text">Wallpaper pattern (the room)</span>
+        <div className="room-choices">
+          {(Object.keys(WALL_PATTERNS) as WallPattern[]).map((p) => (
+            <button key={p} className={`room-choice${room.wallPattern === p ? ' active' : ''}`} aria-pressed={room.wallPattern === p} onClick={() => onRoom({ ...room, wallPattern: p })}>
+              <span className={`room-swatch pattern-swatch pattern-${p} on-${room.wallpaper}`} aria-hidden />
+              {WALL_PATTERNS[p]}
             </button>
           ))}
         </div>

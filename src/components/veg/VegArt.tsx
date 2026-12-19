@@ -306,6 +306,44 @@ function shapeOf(kind: VegKind): ReactNode {
           <circle cx="27.6" cy="23.5" r="0.5" fill={INK} />
         </>
       )
+    case 'lavender':
+      // three felt stems, each with a spike of little buds and a stitched tie round the bunch (T-0225)
+      return (
+        <>
+          <path d="M20 38 L14 10 M20 38 L20 6 M20 38 L26 10" stroke={t} strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          {[
+            [14, 10],
+            [20, 6],
+            [26, 10],
+          ].map(([x, y]) =>
+            [0, 4, 8, 12].map((d) => <ellipse key={`${x}-${d}`} cx={x + (x - 20) * 0.04 * d} cy={y + d} rx={d === 0 ? 1.9 : 2.5} ry="2.6" fill={c} />),
+          )}
+          <path d="M14 10 V22 M20 6 V18 M26 10 V22" {...stitch(THREAD, 0.5, '0.9 0.9', 0.6)} />
+          <path d="M16.5 30 Q20 32 23.5 30" stroke="#d9b8c4" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+        </>
+      )
+    case 'daisy':
+      // two chamomile flowers: white felt petals round a domed yellow middle (T-0225)
+      return (
+        <>
+          <path d="M14 38 Q15 28 13 20 M24 38 Q25 30 27 24" stroke={LEAF.stem} strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          <path d="M14 31 q-5 -2 -6 -6 q4 0 6 3 M25 33 q5 -2 6 -5 q-4 0 -6 3" fill={LEAF.leaf} />
+          {(
+            [
+              [13, 15, 7.5],
+              [27, 20, 6],
+            ] as const
+          ).map(([x, y, r]) => (
+            <g key={`${x}-${y}`}>
+              {[0, 40, 80, 120, 160, 200, 240, 280, 320].map((a) => (
+                <ellipse key={a} cx={x + Math.cos((a * Math.PI) / 180) * r * 0.62} cy={y + Math.sin((a * Math.PI) / 180) * r * 0.62} rx={r * 0.36} ry={r * 0.2} fill={c} transform={`rotate(${a} ${x + Math.cos((a * Math.PI) / 180) * r * 0.62} ${y + Math.sin((a * Math.PI) / 180) * r * 0.62})`} />
+              ))}
+              <circle cx={x} cy={y} r={r * 0.36} fill={t} />
+              <circle cx={x} cy={y} r={r * 0.22} {...stitch(THREAD_DARK, 0.45, '0.8 0.7', 0.6)} />
+            </g>
+          ))}
+        </>
+      )
   }
 }
 
@@ -413,9 +451,10 @@ const Sprout = ({ x, s = 1, c = LEAF.leaf }: { x: number; s?: number; c?: string
 )
 
 /** A bed of felt soil in its wooden frame, with what grows in it at its stage and the season's touch. */
-export function BedArt({ kind, stage, felt: f, season }: { kind: VegKind; stage: Stage; felt?: string; season?: Season }) {
+export function BedArt({ kind, stage, felt: f, season, moon = false }: { kind: VegKind; stage: Stage; felt?: string; season?: Season; moon?: boolean }) {
   return (
     <svg className="veg-bed-svg" viewBox="0 0 100 70" aria-hidden="true" focusable="false">
+      {moon && <MoonSky felt={f} />}
       <g filter={filterOf(f)}>
         {/* the back plank and the soil, with lumps and furrows stitched in */}
         <rect x="6" y="40" width="88" height="9" rx="3" fill={WOOD.inside} />
@@ -445,14 +484,46 @@ export function BedArt({ kind, stage, felt: f, season }: { kind: VegKind; stage:
         <circle cx="5.5" cy="58" r="1.1" fill={WOOD.nail} />
         <circle cx="94.5" cy="58" r="1.1" fill={WOOD.nail} />
       </g>
+      {stage === 'ripe' && moon && (
+        <g className="veg-moon-glow" aria-hidden="true">
+          <ellipse cx="33" cy="30" rx="17" ry="15" fill="#f6efc4" opacity="0.1" />
+          <ellipse cx="66" cy="28" rx="17" ry="15" fill="#f6efc4" opacity="0.1" />
+        </g>
+      )}
       {stage === 'ripe' && (
         <g filter={filterOf(f)}>
           <g transform="translate(14 9) scale(0.95)">{shapeOf(kind)}</g>
           <g transform="translate(47 7) scale(1.02)">{shapeOf(kind)}</g>
         </g>
       )}
-      {season && <g filter={filterOf(f)}>{<SeasonTouch season={season} />}</g>}
+      {season && !moon && <g filter={filterOf(f)}>{<SeasonTouch season={season} />}</g>}
     </svg>
+  )
+}
+
+/**
+ * The moonlit bed's sky (T-0225): a felt night panel behind the bed with a stitched crescent moon
+ * and a few french-knot stars that twinkle softly (still with reduced motion, in the CSS).
+ */
+function MoonSky({ felt: f }: { felt?: string }) {
+  return (
+    <g className="veg-moon-sky">
+      <g filter={filterOf(f)}>
+        <rect x="2" y="0" width="96" height="58" rx="9" fill="#3f4473" />
+        <path d="M2 30 Q50 20 98 30 V50 H2 Z" fill="#4a4f80" opacity="0.7" />
+        <path d="M84 6 a10 10 0 1 0 6 17 a8 8 0 1 1 -6 -17 Z" fill="#f3e6b0" />
+        <path d="M84.5 8.2 a8 8 0 1 0 4.5 13" {...stitch('#fffaf0', 0.6, '1.1 1', 0.8)} />
+      </g>
+      {[
+        [12, 9, 1.3],
+        [27, 17, 1],
+        [44, 7, 1.2],
+        [60, 15, 0.9],
+        [70, 5, 1.1],
+      ].map(([x, y, r], i) => (
+        <circle key={`${x}-${y}`} className={`veg-star veg-star-${i % 3}`} cx={x} cy={y} r={r} fill="#fff6d6" />
+      ))}
+    </g>
   )
 }
 
@@ -611,6 +682,20 @@ export function DishArt({ recipe, felt: f }: { recipe: Recipe; felt?: string }) 
           <path d="M20 22 h40 q-3 12 -20 12 q-17 0 -20 -12 Z" fill={CROCKERY.glass} />
           <path d="M40 34 v12 M30 50 q10 -6 20 0 Z" stroke={CROCKERY.glass} strokeWidth="3" fill={CROCKERY.glass} />
           {kinds[1] && bit(kinds[1], 48, 2, 0.3)}
+        </>
+      )
+      break
+    case 'mug':
+      // a bedtime drink (T-0225): a felt mug with a stitched heart, steam and its flower beside it
+      art = (
+        <>
+          {steam}
+          <path d="M58 26 q10 0 10 9 q0 9 -10 9" stroke={CROCKERY.band} strokeWidth="4" fill="none" strokeLinecap="round" />
+          <path d="M24 18 h36 v26 q0 8 -8 8 h-20 q-8 0 -8 -8 Z" fill={CROCKERY.band} />
+          <ellipse cx="42" cy="18.5" rx="18" ry="3.6" fill={recipe.id === 'warmmilk' ? '#fbf5e8' : '#ecd58f'} />
+          <path d="M26 22 v20 q0 6 6 7 h20 q6 -1 6 -7 v-20" {...stitch(THREAD, 0.7, '1.5 1.3', 0.75)} />
+          <path d="M42 39 c-5 -3 -6 -7 -3 -8 c2 -0.6 3 1 3 2 c0 -1 1 -2.6 3 -2 c3 1 2 5 -3 8 Z" fill="#f2c4cf" />
+          {main && bit(main, 2, 22, 0.5)}
         </>
       )
       break

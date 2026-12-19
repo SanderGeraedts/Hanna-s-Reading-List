@@ -1,19 +1,40 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
+import { localDay } from '#/lib/library'
 import { SORT_LABELS, allSeries, isRead, seriesNext, sortSeries, splitCompleted } from '#/lib/seriesPage'
 import type { SeriesNext, SeriesRow, SeriesSort } from '#/lib/seriesPage'
 import { readNextChoices } from '#/lib/readNext'
 import { isUpNext } from '#/lib/upNext'
-import { Cover } from './common'
+import { seriesGroups } from '#/lib/series'
+import { sleepSeriesKeys } from '#/lib/sleepSeries'
+import {
+  comingSoon,
+  isHanging,
+  lastActivity,
+  monthYear,
+  releaseNotes,
+  seriesMembers,
+  seriesSummary,
+  shortDay,
+  soonLabel,
+  typedDayPatches,
+  typedNextOut,
+  weekdayName,
+} from '#/lib/seriesShelf'
+import type { ReleaseNote, SoonItem, TypedDay } from '#/lib/seriesShelf'
 
 /**
- * The Series page (T-0132, D-0100): every series on her shelf, its books as covers in order;
- * read ones in colour, the rest greyed, the one she is reading with a thin progress bar, and a
- * dashed spot for a number the series skips. A–Z, or sorted as she chooses (kept on this device).
+ * The Series page (T-0132, D-0100), knitted in T-0242: every series on her shelf as a row of spines
+ * on a little wooden shelf (read in colour, unread faded, the one she reads filled to its progress,
+ * a dashed slot for a number the series skips), a knitted name tag and progress strip. On top: the
+ * release-day note, the summary, Coming out soon and the series left hanging.
  */
 
 const SORT_KEY = 'hannas-reading-list:series-sort'
 const SORTS: readonly SeriesSort[] = ['az', 'progress', 'author', 'recent']
+const SOON_SHOWN = 8
+const HANGING_SHOWN = 3
+const NO_WISHES: Book[] = []
 
 function readSort(): SeriesSort {
   try {
@@ -24,15 +45,25 @@ function readSort(): SeriesSort {
   }
 }
 
+type UpNextFn = (book: Book) => void
+
 export function SeriesPage({
   books,
+  wishes = NO_WISHES,
   onShowBook,
   onAddUpNext,
+  onUpdate,
+  today = localDay(),
 }: {
   books: Book[]
+  /** her wishlist: its series books count for Coming out soon and the release-day note */
+  wishes?: Book[]
   onShowBook: (id: string) => void
   /** Put on Up next (upNext.ts): the series books before it come along */
-  onAddUpNext?: (book: Book) => void
+  onAddUpNext?: UpNextFn
+  /** saves a book change: the typed release day of a series' next book */
+  onUpdate?: (id: string, patch: Partial<Book>) => void
+  today?: string
 }) {
   const [sort, setSort] = useState<SeriesSort>(readSort)
   const [query, setQuery] = useState('')
@@ -43,9 +74,37 @@ export function SeriesPage({
     [all, sort, q],
   )
   // the next book up follows the read-next rules (readNext.ts): never book 3 before book 2
-  const choiceIds = useMemo(() => new Set(readNextChoices(books).map((b) => b.id)), [books])
+  const choiceIds = useMemo(() => new Set(readNextChoices(books, today).map((b) => b.id)), [books, today])
+  const sleepKeys = useMemo(() => sleepSeriesKeys(books, seriesGroups(books)), [books])
+  const members = useMemo(() => seriesMembers(books, wishes), [books, wishes])
+  const hanging = useMemo(
+    () =>
+      all
+        .map((r) => ({ row: r, next: seriesNext(r, choiceIds) }))
+        .filter(({ row, next }) => isHanging(row, next, sleepKeys, today))
+        .sort((a, b) => lastActivity(a.row).localeCompare(lastActivity(b.row))),
+    [all, choiceIds, sleepKeys, today],
+  )
+  const hangingKeys = useMemo(() => new Set(hanging.map((h) => h.row.key)), [hanging])
+  const summary = useMemo(() => seriesSummary(all, hangingKeys), [all, hangingKeys])
+  const soon = useMemo(() => comingSoon(all, books, wishes, today), [all, books, wishes, today])
+  const notes = useMemo(() => releaseNotes(all, books, wishes, today), [all, books, wishes, today])
   const { open, completed } = splitCompleted(rows)
-  const card = (r: SeriesRow) => <SeriesCard key={r.key} row={r} choiceIds={choiceIds} onShowBook={onShowBook} onAddUpNext={onAddUpNext} />
+  const card = (r: SeriesRow) => (
+    <SeriesCard
+      key={r.key}
+      row={r}
+      choiceIds={choiceIds}
+      typed={typedNextOut(r, members.get(r.key), today)}
+      canType={!!onUpdate && r.read < r.total && !sleepKeys.has(r.key)}
+      today={today}
+      onShowBook={onShowBook}
+      onAddUpNext={onAddUpNext}
+      onSetDay={(day) => {
+        for (const [id, patch] of typedDayPatches(r, day)) onUpdate?.(id, patch)
+      }}
+    />
+  )
   const pick = (next: SeriesSort) => {
     setSort(next)
     try {
@@ -76,17 +135,25 @@ export function SeriesPage({
         </header>
         {all.length === 0 ? (
           <p className="muted">No series on your shelf yet: a series shows here once two of its books are on your shelf.</p>
-        ) : rows.length === 0 ? (
-          <p className="muted">No series matches “{query}”.</p>
         ) : (
           <>
-            {open.length > 0 && <ul className="series-rows-page">{open.map(card)}</ul>}
-            {/* a whole series finished moves to its own shelf (Hanna, 29 Nov) */}
-            {completed.length > 0 && (
-              <section className="series-completed" aria-label="Completed series">
-                <h2>★ Completed</h2>
-                <ul className="series-rows-page">{completed.map(card)}</ul>
-              </section>
+            {notes.length > 0 && <ReleaseBanner notes={notes} today={today} choiceIds={choiceIds} onShowBook={onShowBook} onAddUpNext={onAddUpNext} />}
+            <SummaryTags summary={summary} />
+            {soon.length > 0 && <ComingSoon items={soon} onShowBook={onShowBook} />}
+            {hanging.length > 0 && <LeftHanging items={hanging} onShowBook={onShowBook} onAddUpNext={onAddUpNext} />}
+            {rows.length === 0 ? (
+              <p className="muted">No series matches “{query}”.</p>
+            ) : (
+              <>
+                {open.length > 0 && <ul className="series-rows-page">{open.map(card)}</ul>}
+                {/* a whole series finished moves to its own shelf (Hanna, 29 Nov) */}
+                {completed.length > 0 && (
+                  <section className="series-completed" aria-label="Completed series">
+                    <h2>★ Completed</h2>
+                    <ul className="series-rows-page">{completed.map(card)}</ul>
+                  </section>
+                )}
+              </>
             )}
           </>
         )}
@@ -95,23 +162,188 @@ export function SeriesPage({
   )
 }
 
-function SeriesCard({
-  row: r,
+/** "★ 3 done" · "5 in progress" · "2 left hanging" (a link to its section); 0 is left out. */
+function SummaryTags({ summary: s }: { summary: ReturnType<typeof seriesSummary> }) {
+  if (!s.done && !s.inProgress && !s.hanging && !s.notStarted) return null
+  return (
+    <section className="series-summary" aria-label="Your series">
+      {(s.done > 0 || s.inProgress > 0 || s.hanging > 0) && (
+        <p className="series-summary-tags">
+          {s.done > 0 && <span className="knit-tag">★ {s.done} done</span>}
+          {s.inProgress > 0 && <span className="knit-tag">{s.inProgress} in progress</span>}
+          {s.hanging > 0 && (
+            <a className="knit-tag" href="#series-hanging">
+              {s.hanging} left hanging
+            </a>
+          )}
+        </p>
+      )}
+      {s.notStarted > 0 && <p className="series-summary-rest small-text">{s.notStarted} not started yet</p>}
+    </section>
+  )
+}
+
+function UpNextButton({ book, canPile, onAddUpNext }: { book: Book; canPile: boolean; onAddUpNext?: UpNextFn }) {
+  if (book.wish) return null
+  if (isUpNext(book)) return <span className="muted">On Up next ✓</span>
+  if (!canPile || !onAddUpNext) return null
+  return (
+    <button type="button" className="btn small primary" onClick={() => onAddUpNext(book)}>
+      Put on Up next
+    </button>
+  )
+}
+
+/** The pink note on a release day and the 6 days after (role status: heard once). */
+function ReleaseBanner({
+  notes,
+  today,
   choiceIds,
   onShowBook,
   onAddUpNext,
 }: {
-  row: SeriesRow
+  notes: ReleaseNote[]
+  today: string
   choiceIds: ReadonlySet<string>
   onShowBook: (id: string) => void
-  onAddUpNext?: (book: Book) => void
+  onAddUpNext?: UpNextFn
+}) {
+  return (
+    <section className="series-release" role="status">
+      {notes.map((n) => (
+        <p key={n.kind === 'book' ? n.book.id : `typed-${n.series}`} className="series-release-line">
+          <ReleaseText note={n} today={today} onShowBook={onShowBook} />
+          {n.kind === 'book' && <UpNextButton book={n.book} canPile={choiceIds.has(n.book.id)} onAddUpNext={onAddUpNext} />}
+        </p>
+      ))}
+    </section>
+  )
+}
+
+function ReleaseText({ note: n, today, onShowBook }: { note: ReleaseNote; today: string; onShowBook: (id: string) => void }) {
+  const isToday = n.day === today
+  if (n.kind === 'typed')
+    return <span>🎉 The next {n.series} book is out {isToday ? 'today' : `since ${weekdayName(n.day)}`} (your date)</span>
+  return (
+    <span>
+      🎉 {isToday ? 'Out today' : `Out since ${weekdayName(n.day)}`}:{' '}
+      <button type="button" className="link-btn" onClick={() => onShowBook(n.book.id)}>
+        {n.book.title}
+      </button>{' '}
+      ({n.series}
+      {n.index !== undefined ? ` #${n.index}` : ''})
+    </span>
+  )
+}
+
+function ComingSoon({ items, onShowBook }: { items: SoonItem[]; onShowBook: (id: string) => void }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? items : items.slice(0, SOON_SHOWN)
+  return (
+    <section className="dash-card series-soon" aria-labelledby="series-soon-h">
+      <h2 id="series-soon-h">Coming out soon</h2>
+      <ul className="series-soon-list">
+        {shown.map((x) => (
+          <li key={x.kind === 'book' ? x.book.id : `typed-${x.key}`}>
+            <span className="knit-tag series-date">{soonLabel(x)}</span>
+            {x.kind === 'book' ? (
+              <>
+                <button type="button" className="link-btn" onClick={() => onShowBook(x.book.id)}>
+                  {x.book.title}
+                </button>
+                <span className="muted small-text">
+                  {x.series}
+                  {x.index !== undefined ? ` #${x.index}` : ''}
+                </span>
+              </>
+            ) : (
+              <>
+                <span>Next {x.series} book</span>
+                <span className="muted small-text">your date</span>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!all && items.length > SOON_SHOWN && (
+        <button type="button" className="link-btn small-text" onClick={() => setAll(true)}>
+          Show {items.length - SOON_SHOWN} more
+        </button>
+      )}
+    </section>
+  )
+}
+
+function LeftHanging({
+  items,
+  onShowBook,
+  onAddUpNext,
+}: {
+  items: Array<{ row: SeriesRow; next: SeriesNext }>
+  onShowBook: (id: string) => void
+  onAddUpNext?: UpNextFn
+}) {
+  const [all, setAll] = useState(false)
+  const shown = all ? items : items.slice(0, HANGING_SHOWN)
+  return (
+    <section className="series-hanging" id="series-hanging" aria-labelledby="series-hanging-h" tabIndex={-1}>
+      <h2 id="series-hanging-h">Left hanging</h2>
+      <ul className="series-rows-page">
+        {shown.map(({ row, next }) => {
+          if (next.kind !== 'book') return null
+          const book = next.book
+          return (
+            <li key={row.key} className="dash-card series-hanging-card">
+              <p>
+                You last read {row.name} in {monthYear(lastActivity(row))}. Pick it back up?
+              </p>
+              <div className="series-hanging-next">
+                <Spine book={book} onShowBook={onShowBook} small />
+                <button type="button" className="link-btn" onClick={() => onShowBook(book.id)}>
+                  {book.title}
+                </button>
+                <UpNextButton book={book} canPile={next.canPile} onAddUpNext={onAddUpNext} />
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      {!all && items.length > HANGING_SHOWN && (
+        <button type="button" className="link-btn small-text" onClick={() => setAll(true)}>
+          Show {items.length - HANGING_SHOWN} more
+        </button>
+      )}
+    </section>
+  )
+}
+
+function SeriesCard({
+  row: r,
+  choiceIds,
+  typed,
+  canType,
+  today,
+  onShowBook,
+  onAddUpNext,
+  onSetDay,
+}: {
+  row: SeriesRow
+  choiceIds: ReadonlySet<string>
+  typed?: TypedDay
+  canType: boolean
+  today: string
+  onShowBook: (id: string) => void
+  onAddUpNext?: UpNextFn
+  onSetDay: (day: string | null) => void
 }) {
   const next = seriesNext(r, choiceIds)
+  const done = next.kind === 'done'
+  const share = r.total ? r.read / r.total : 0
   return (
-    <li className={next.kind === 'done' ? 'dash-card series-page-row done' : 'dash-card series-page-row'}>
+    <li className={done ? 'dash-card series-page-row done' : 'dash-card series-page-row'}>
       <div className="series-row-head">
-        <h2>
-          {next.kind === 'done' && <span aria-label="finished">★ </span>}
+        <h2 className="series-name-tag">
+          {done && <span aria-label="finished">★ </span>}
           {r.name}
         </h2>
         <span className="muted small-text">
@@ -119,37 +351,147 @@ function SeriesCard({
           {r.read} of {r.total} read
         </span>
       </div>
-      {/* "3 of 7" as a row of little spines: read ones filled, the one she reads half, gaps dashed */}
-      <div className="series-spines" role="img" aria-label={`${r.read} of ${r.total} read`}>
-        {r.slots.map((s, i) => (
-          <span
-            key={s.book?.id ?? `gap-${i}`}
-            className={!s.book ? 'spine gap' : isRead(s.book) ? 'spine read' : s.book.status === 'reading' ? 'spine reading' : 'spine'}
-            {...(s.book?.status === 'reading' && !isRead(s.book) && { style: { '--fill': `${Math.round((s.book.progress ?? 0) * 100)}%` } as React.CSSProperties })}
-          >
-            {s.index}
-          </span>
-        ))}
-      </div>
-      <ol className="series-covers">
+      <ol className="series-shelf">
         {r.slots.map((s, i) =>
           s.book ? (
-            <SeriesCover key={s.book.id} book={s.book} index={s.index} onShowBook={onShowBook} />
+            <li key={s.book.id}>
+              <Spine book={s.book} index={s.index} onShowBook={onShowBook} />
+            </li>
           ) : (
-            <li key={`gap-${i}`} className="series-gap" aria-label={`Number ${s.index}: not on your shelf`}>
-              <span>#{s.index}</span>
-              <span className="small-text">not on your shelf</span>
+            <li key={`gap-${i}`} className="series-spine gap" aria-label={`Number ${s.index}: not on your shelf`}>
+              <span className="series-spine-no">#{s.index}</span>
             </li>
           ),
         )}
       </ol>
+      <div className={done ? 'series-knit-progress done' : 'series-knit-progress'} role="img" aria-label={`${r.read} of ${r.total} read`}>
+        <span className="knit" style={{ width: `${Math.round(share * 100)}%` }} />
+      </div>
       <NextUp next={next} onShowBook={onShowBook} onAddUpNext={onAddUpNext} />
+      {canType && <TypedDayRow typed={typed} today={today} onSetDay={onSetDay} />}
     </li>
   )
 }
 
+/** "+ Next book's release day": a day she types herself, shown under Coming out soon. */
+function TypedDayRow({ typed, today, onSetDay }: { typed?: TypedDay; today: string; onSetDay: (day: string | null) => void }) {
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState('')
+  const opener = useRef<HTMLButtonElement>(null)
+  const close = () => {
+    setEditing(false)
+    requestAnimationFrame(() => opener.current?.focus())
+  }
+  if (editing)
+    return (
+      <form
+        className="series-typed-form small-text"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!value) return
+          onSetDay(value)
+          close()
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            close()
+          }
+        }}
+      >
+        <label>
+          Next book comes out on <input className="input" type="date" min={today} value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
+        </label>
+        <button type="submit" className="btn small primary" disabled={!value}>
+          Save
+        </button>
+        <button type="button" className="btn small" onClick={close}>
+          Cancel
+        </button>
+      </form>
+    )
+  const open = () => {
+    setValue(typed?.day ?? '')
+    setEditing(true)
+  }
+  if (typed)
+    return (
+      <p className="series-typed small-text">
+        <span>
+          Next book: {shortDay(typed.day)} <span className="muted">(your date)</span>
+        </span>
+        <button type="button" className="link-btn small-text" ref={opener} onClick={open}>
+          Change
+        </button>
+        <button type="button" className="link-btn small-text" onClick={() => onSetDay(null)}>
+          Remove
+        </button>
+      </p>
+    )
+  return (
+    <p className="series-typed small-text">
+      <button type="button" className="link-btn small-text" ref={opener} onClick={open}>
+        + Next book's release day
+      </button>
+    </p>
+  )
+}
+
+/** Spine size by pages: 76–96 px high, 16–26 px wide; no pages: 86 high, 20 wide. */
+function spineSize(pages?: number): { h: number; w: number } {
+  if (!pages || pages <= 0) return { h: 86, w: 20 }
+  const t = Math.min(1, Math.max(0, (pages - 100) / 600))
+  return { h: Math.round(76 + 20 * t), w: Math.round(16 + 10 * t) }
+}
+
+/** Dark or light ink for text on a spine colour. */
+function inkOn(color: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(color.trim())
+  if (!m) return '#fff'
+  const n = parseInt(m[1], 16)
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
+  return lum > 0.6 ? '#2b2233' : '#fff'
+}
+
+function Spine({ book, index, small, onShowBook }: { book: Book; index?: number; small?: boolean; onShowBook: (id: string) => void }) {
+  const read = isRead(book)
+  const reading = !read && book.status === 'reading'
+  const progress = Math.round((book.progress ?? 0) * 100)
+  const state = read ? 'read' : reading ? `reading, ${progress}%` : 'not read yet'
+  const { h, w } = spineSize(book.pages)
+  const scale = small ? 0.6 : 1
+  const style = {
+    '--c': book.color || '#8a7a9a',
+    '--ink': inkOn(book.color || ''),
+    '--fill': `${progress}%`,
+    height: `${Math.round(h * scale)}px`,
+    width: `${Math.max(16, Math.round(w * scale))}px`,
+  } as React.CSSProperties
+  return (
+    <button
+      type="button"
+      className={`series-spine ${read ? 'read' : reading ? 'reading' : 'unread'}`}
+      style={style}
+      onClick={() => onShowBook(book.id)}
+      aria-label={`${index !== undefined ? `#${index} ` : ''}${book.title}: ${state}`}
+      title={book.title}
+    >
+      {!small && w >= 20 && (
+        <span className="series-spine-title" aria-hidden>
+          {book.title}
+        </span>
+      )}
+      {!small && index !== undefined && (
+        <span className="series-spine-no" aria-hidden>
+          {index}
+        </span>
+      )}
+    </button>
+  )
+}
+
 /** The next book up in an unfinished series, with a button to put it on Up next. */
-function NextUp({ next, onShowBook, onAddUpNext }: { next: SeriesNext; onShowBook: (id: string) => void; onAddUpNext?: (book: Book) => void }) {
+function NextUp({ next, onShowBook, onAddUpNext }: { next: SeriesNext; onShowBook: (id: string) => void; onAddUpNext?: UpNextFn }) {
   if (next.kind === 'done') return null
   if (next.kind === 'missing')
     return <p className="series-next muted small-text">Next up: {next.index !== undefined ? `#${next.index}, ` : ''}not on your shelf yet</p>
@@ -163,32 +505,7 @@ function NextUp({ next, onShowBook, onAddUpNext }: { next: SeriesNext; onShowBoo
   return (
     <p className="series-next small-text">
       <span>Next up: {title}</span>
-      {isUpNext(book) ? (
-        <span className="muted">On Up next ✓</span>
-      ) : next.canPile && onAddUpNext ? (
-        <button type="button" className="btn small primary" onClick={() => onAddUpNext(book)}>
-          Put on Up next
-        </button>
-      ) : null}
+      <UpNextButton book={book} canPile={next.canPile} onAddUpNext={onAddUpNext} />
     </p>
-  )
-}
-
-function SeriesCover({ book, index, onShowBook }: { book: Book; index?: number; onShowBook: (id: string) => void }) {
-  const read = isRead(book)
-  const reading = book.status === 'reading'
-  const state = read ? 'read' : reading ? `reading, ${Math.round((book.progress ?? 0) * 100)}%` : 'not read yet'
-  return (
-    <li className={read || reading ? 'series-cover lit' : 'series-cover'}>
-      <button type="button" className="cover-btn" onClick={() => onShowBook(book.id)} aria-label={`${index !== undefined ? `#${index} ` : ''}${book.title}: ${state}`} title={book.title}>
-        <Cover book={book} />
-      </button>
-      {reading && (
-        <span className="series-progress" aria-hidden>
-          <span style={{ width: `${Math.round((book.progress ?? 0) * 100)}%` }} />
-        </span>
-      )}
-      {index !== undefined && <span className="series-number small-text muted">#{index}</span>}
-    </li>
   )
 }

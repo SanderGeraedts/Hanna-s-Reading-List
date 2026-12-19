@@ -680,7 +680,7 @@ export function RhythmCard({ books, year: forYear }: { books: Book[]; year?: Sta
       <div className="rhythm-bars" role="img" aria-label={values.map((v, i) => `${labels[i]}: ${v}`).join(', ')}>
         {values.map((v, i) => (
           <span key={i} className="rhythm-bar">
-            <span className="rhythm-fill" style={{ height: `${(v / max) * 100}%` }} />
+            <span className={v === max && v > 0 ? 'rhythm-fill top' : 'rhythm-fill'} style={{ height: `${(v / max) * 100}%` }} />
             <span className="rhythm-label muted">{labels[i]}</span>
           </span>
         ))}

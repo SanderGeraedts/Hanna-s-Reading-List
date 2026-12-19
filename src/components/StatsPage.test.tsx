@@ -52,10 +52,10 @@ const comparePicker = () => screen.getByLabelText('Compare with') as HTMLSelectE
 const numbers = () => document.querySelector<HTMLElement>('.stats-numbers')!
 
 describe('the Stats page', () => {
-  it('opens on this year, with every year with data and All time to pick from', () => {
+  it('opens on This year, with every year with data to pick from (All years is its own tab)', () => {
     show()
     expect(yearPicker().value).toBe('2026')
-    expect([...yearPicker().options].map((o) => o.value)).toEqual(['2026', '2025', 'all'])
+    expect([...yearPicker().options].map((o) => o.value)).toEqual(['2026', '2025'])
     expect(numbers().textContent).toContain('2')
     expect(numbers().textContent).toContain('books')
   })
@@ -90,23 +90,24 @@ describe('the Stats page', () => {
     expect(numbers().textContent).toContain('the same as in 2025')
   })
 
-  it('has nothing to compare All time with, and leaves out the goal and the month charts', () => {
+  it('All years has no pickers, nothing to compare with, and leaves out the goal and the month charts', () => {
     show()
     fireEvent.change(comparePicker(), { target: { value: '2025' } })
-    fireEvent.change(yearPicker(), { target: { value: 'all' } })
-    expect(comparePicker().disabled).toBe(true)
+    fireEvent.click(screen.getByRole('tab', { name: 'All years' }))
+    expect(screen.queryByLabelText('Compare with')).toBeNull()
+    expect(screen.queryByLabelText('Year')).toBeNull()
     expect(numbers().textContent).not.toContain('vs 2025')
     expect(screen.getByRole('heading', { name: 'All time in numbers' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: /Books per month/ })).toBeNull()
     expect(screen.queryByRole('heading', { name: /Reading goal/ })).toBeNull()
     // the rest is still there
     expect(screen.getByRole('heading', { name: 'What I read' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Records' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Highlights' })).toBeTruthy()
   })
 
   it('has nothing to compare with in her first year', () => {
     show([BOOKS[0]])
-    expect([...yearPicker().options].map((o) => o.value)).toEqual(['2026', 'all'])
+    expect([...yearPicker().options].map((o) => o.value)).toEqual(['2026'])
     expect(comparePicker().disabled).toBe(true)
   })
 
@@ -131,7 +132,7 @@ describe('the Stats page', () => {
       'Genre flower',
       'When I read most',
       'What I read',
-      'Records',
+      'Highlights',
     ])
       expect(screen.getByRole('heading', { name })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Play your 2026 in books' })).toBeTruthy()

@@ -29,7 +29,21 @@ export function isNight(now: Date = new Date()): boolean {
  * more than in the darkness. The colours are only a little warmer than by day:
  * a deep orange light leaves green and blue spines near black (T-0140).
  */
-export const roomLight = (night: boolean) => ({ dim: night ? 0.95 : 1, key: night ? 0.78 : 1 })
+export const roomLight = (night: boolean, glow = false) => {
+  const dim = night ? 0.95 : 1
+  // `fill`: the hemisphere and ambient light; with the warm evening on (T-0240) a little lower than `dim`
+  return { dim, key: night ? 0.78 : 1, fill: night && glow ? dim * GLOW_DIM : dim }
+}
+
+/**
+ * Warm evenings (T-0240): with *Fairy lights & candles* on, the fill (hemisphere and ambient) goes
+ * to this share of its evening value, so the room is a little darker round the glowing lights.
+ * The design asked 85 %; at 85 % the navy spine (#2e4a7a) keeps only 78 % of its daytime light on a
+ * phone, under T-0140's 80 %, so this is the lowest share that passes.
+ * The key light on the books (and the viewer light) is untouched; T-0140's spine checks hold with
+ * it (roomExtras.test).
+ */
+export const GLOW_DIM = 0.91
 
 /**
  * The room's lights, the numbers `Lights` in BookshelfScene uses, here so a test
@@ -55,8 +69,56 @@ export const SHELF_LIGHT = { day: 0.12, night: 0.2, colour: '#ffd29a' } as const
 /** How strongly the shelf light lifts the books, by day or in the evening. */
 export const shelfLightLevel = (night: boolean): number => (night ? SHELF_LIGHT.night : SHELF_LIGHT.day)
 
-/** Where the key light stands, for a bookcase of that height; it shines at the middle of the floor. */
-export const keyLightPosition = (caseHeight: number): [number, number, number] => [0.9, caseHeight + 0.9, 4.2]
+/**
+ * Where the key light stands, for a bookcase of that height; it shines at the middle of the floor.
+ * By day it follows the sun (`sun`, from `daylight`): from the left in the morning to the right in
+ * the late afternoon; left out, it stands where it always stood (the midday sun).
+ */
+export const keyLightPosition = (caseHeight: number, sun?: Pick<Daylight, 'x' | 'y'>): [number, number, number] => [sun?.x ?? 0.9, caseHeight + (sun?.y ?? 0.9), 4.2]
+
+/** The daylight at one moment of the day: the key light's strength (× by day), colour and place. */
+export interface Daylight {
+  key: number
+  colour: string
+  x: number
+  y: number
+}
+
+/**
+ * The light on the bookcase through the day (T-0227, Hanna 17 December 2026: light follows the
+ * time of day). From 07:00 to 19:00, a soft low morning sun from the left, the usual midday light
+ * from a little right of the middle, then a warmer, lower golden light from the right towards
+ * evening; the evening light (`roomLight`, `roomLightColours`) takes over at 19:00. Only the key
+ * light changes, and never below 88 % of midday, so every spine stays brighter than in the evening
+ * (which T-0140 keeps readable). No new lights: nothing extra to draw on a phone.
+ */
+export const DAYLIGHT: ReadonlyArray<Daylight & { h: number }> = [
+  { h: 7, key: 0.88, colour: '#ffe4c2', x: -2.2, y: 0.3 },
+  { h: 10, key: 0.96, colour: '#ffecd6', x: -1, y: 0.8 },
+  { h: 13, key: 1, colour: ROOM_LIGHTS.key.color.day, x: 0.9, y: 0.9 },
+  { h: 16, key: 0.96, colour: '#ffd6a4', x: 1.8, y: 0.6 },
+  { h: 19, key: 0.9, colour: '#ffcf98', x: 2.4, y: 0.3 },
+]
+
+const lerpHex = (a: string, b: string, t: number) => {
+  const pa = parseInt(a.slice(1), 16)
+  const pb = parseInt(b.slice(1), 16)
+  const ch = (s: number) => Math.round(((pa >> s) & 255) + (((pb >> s) & 255) - ((pa >> s) & 255)) * t)
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`
+}
+
+/** The daylight at `now` (by the device's clock), between the steps of DAYLIGHT; held at its ends outside 07:00–19:00. */
+export function daylight(now: Date): Daylight {
+  const h = Math.min(DAYLIGHT[DAYLIGHT.length - 1].h, Math.max(DAYLIGHT[0].h, now.getHours() + now.getMinutes() / 60))
+  let i = 0
+  while (i < DAYLIGHT.length - 2 && h > DAYLIGHT[i + 1].h) i++
+  const a = DAYLIGHT[i]
+  const b = DAYLIGHT[i + 1]
+  const t = (h - a.h) / (b.h - a.h)
+  // weighted this way, a step's own hour gives exactly its own numbers
+  const at = (p: number, q: number) => p * (1 - t) + q * t
+  return { key: at(a.key, b.key), colour: lerpHex(a.colour, b.colour, t), x: at(a.x, b.x), y: at(a.y, b.y) }
+}
 
 /** The colours of the room's lights by day or in the evening. */
 export function roomLightColours(night: boolean) {
@@ -96,8 +158,8 @@ export function lightLuminance(hex: string): number {
  * so the colour matters (T-0140). White (the default) measures the light itself.
  * The size of the result means nothing on its own; compare evening with day.
  */
-export function spineLight(o: { night: boolean; lite: boolean; shadowed?: boolean; spine?: string; caseHeight?: number }): number {
-  const { dim, key } = roomLight(o.night)
+export function spineLight(o: { night: boolean; lite: boolean; shadowed?: boolean; spine?: string; caseHeight?: number; glow?: boolean }): number {
+  const { dim, key, fill } = roomLight(o.night, o.glow)
   const c = roomLightColours(o.night)
   const L = ROOM_LIGHTS
   const [x, y, z] = keyLightPosition(o.caseHeight ?? 2)
@@ -105,7 +167,7 @@ export function spineLight(o: { night: boolean; lite: boolean; shadowed?: boolea
   const [sky, ground, ambient, keyC, viewer] = [c.sky, c.ground, c.ambient, c.key, c.viewer].map(linearRgb)
   const albedo = linearRgb(o.spine ?? '#ffffff')
   const light = albedo.map((a, i) => {
-    let e = L.hemisphere.intensity * dim * 0.5 * (sky[i] + ground[i]) + L.ambient.intensity * dim * ambient[i]
+    let e = L.hemisphere.intensity * fill * 0.5 * (sky[i] + ground[i]) + L.ambient.intensity * fill * ambient[i]
     if (!o.shadowed) e += L.key.intensity * key * facing * keyC[i]
     if (!o.lite) e += L.viewer.intensity * dim * viewer[i]
     return a * e
@@ -117,8 +179,8 @@ export function spineLight(o: { night: boolean; lite: boolean; shadowed?: boolea
  * How much of its daytime brightness a spine keeps in the evening (T-0140): 1 by
  * day. Without a spine colour, how much of the light itself is left.
  */
-export function spineLightFactor(night: boolean, lite: boolean, shadowed = false, spine?: string): number {
-  return spineLight({ night, lite, shadowed, spine }) / spineLight({ night: false, lite, shadowed, spine })
+export function spineLightFactor(night: boolean, lite: boolean, shadowed = false, spine?: string, glow = false): number {
+  return spineLight({ night, lite, shadowed, spine, glow }) / spineLight({ night: false, lite, shadowed, spine })
 }
 
 /**

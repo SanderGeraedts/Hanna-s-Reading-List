@@ -81,6 +81,8 @@ describe('the Choice tree saved state (T-0190)', () => {
       g: KINDS.map(() => MAX_GOT),
       c: RECIPES.map(() => MAX_COOKED),
       h: 999,
+      // the moonlit bed (T-0225)
+      m: [MAX_SOWN_AT, MAX_PICKS, KINDS.length - 1],
     }
     const others = 4200
     const empty = byteSize(extrasEntry({ treatEvery: undefined } as Extras, 2026))

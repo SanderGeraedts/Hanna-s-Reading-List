@@ -1,27 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { hasFoil, spineCreases, spineEmblem, spineFace, spineParts, spineTitleRun, wearTier } from './bookLooks'
+import { spineCreases, spineEmblem, spineParts, spineTitleRun, wearTier } from './bookLooks'
 import { BOOK_HEIGHT, bookDims, bookHeightRange, bookThickness } from './shelfLayout'
 
 /** T-0227 part 1, as Hanna chose it on 17 December 2026: the books themselves. */
 const book = (over: Partial<Book> = {}): Book => ({ id: 'b1', title: 'A Book', authors: ['Ann Author'], color: '#336699', status: 'want', addedAt: 0, ...over })
 
 describe('worn and loved, by times read', () => {
-  it('read once is fresh, twice a hint, three or four times loved, five or more battered', () => {
-    expect(wearTier(book())).toBe('fresh')
+  it('never finished is new, read once fresh, twice a hint, three or four times loved, five or more battered', () => {
+    expect(wearTier(book())).toBe('new')
+    expect(wearTier(book({ status: 'reading' }))).toBe('new')
     expect(wearTier(book({ status: 'read' }))).toBe('fresh')
     expect(wearTier(book({ status: 'read', readCount: 2 }))).toBe('hint')
     expect(wearTier(book({ status: 'read', readCount: 3 }))).toBe('loved')
     expect(wearTier(book({ status: 'read', readCount: 4 }))).toBe('loved')
     expect(wearTier(book({ status: 'read', readCount: 5 }))).toBe('battered')
     expect(wearTier(book({ status: 'read', readCount: 40 }))).toBe('battered')
+    // the finished dates count too, whichever is more
+    expect(wearTier(book({ status: 'read', readCount: 1, finished: ['2024-01-01', '2024-06-01', '2025-01-01', '2025-06-01', '2026-01-01'] }))).toBe('battered')
   })
   it('a wish is shop-new however often it was read', () => {
-    expect(wearTier(book({ wish: true, readCount: 9 }))).toBe('fresh')
+    expect(wearTier(book({ wish: true, readCount: 9 }))).toBe('new')
   })
-  it('creases only from gently loved on, most on a soft paperback', () => {
-    expect(spineCreases('fresh', 'gloss')).toBe(0)
-    expect(spineCreases('hint', 'gloss')).toBe(0)
+  it('a new book has no creases; a read paperback a few, a hardcover only once loved; most on a paperback', () => {
+    expect(spineCreases('new', 'gloss')).toBe(0)
+    expect(spineCreases('fresh', 'gloss')).toBeGreaterThan(0)
+    expect(spineCreases('fresh', 'jacket')).toBe(0)
+    expect(spineCreases('hint', 'jacket')).toBe(0)
     expect(spineCreases('loved', 'gloss')).toBeGreaterThan(spineCreases('loved', 'jacket'))
     expect(spineCreases('battered', 'gloss')).toBeGreaterThan(spineCreases('loved', 'gloss'))
     expect(spineCreases('battered', 'leather')).toBeGreaterThan(0)
@@ -33,23 +38,10 @@ describe('worn and loved, by times read', () => {
   })
 })
 
-describe('lettering that suits the cover', () => {
-  it('classics engraved, romance in script, thrillers bold, children rounded, the rest serif', () => {
-    expect(spineFace(book({ genres: ['Classics'] }))).toBe('classic')
-    expect(spineFace(book({ year: 1813 }))).toBe('classic')
-    expect(spineFace(book({ genres: ['Romance'] }))).toBe('script')
-    expect(spineFace(book({ genres: ['Romantasy'] }))).toBe('script')
-    expect(spineFace(book({ genres: ['Thriller'] }))).toBe('bold')
-    expect(spineFace(book({ genres: ['Crime'] }))).toBe('bold')
-    expect(spineFace(book({ genres: ["Children's"] }))).toBe('rounded')
-    expect(spineFace(book({ genres: ['Fantasy'] }))).toBe('serif')
-    expect(spineFace(book())).toBe('serif')
-  })
-  it('gold foil on every hardcover and classic, as well as fantasy and romance', () => {
-    expect(hasFoil(book({ formats: ['hardcover'] }))).toBe(true)
-    expect(hasFoil(book({ genres: ['Classics'], formats: ['paperback'] }))).toBe(true)
-    expect(hasFoil(book({ formats: ['paperback'] }))).toBe(false)
-    expect(hasFoil(book({ formats: ['ebook'] }))).toBe(false)
+describe('one modern sans and no gold', () => {
+  it('no gold foil title, not even on a fantasy hardcover or a classic (Hanna, 17 December 2026)', () => {
+    expect('foil' in spineParts(book({ formats: ['hardcover'], genres: ['Fantasy'] }))).toBe(false)
+    expect('foil' in spineParts(book({ genres: ['Classics'], year: 1850 }))).toBe(false)
   })
 })
 
@@ -98,5 +90,28 @@ describe('sizes vary by format and pages', () => {
     const long = bookDims(book({ id: 'x', pages: 700, formats: ['hardcover'] }))
     expect(long.h).toBeGreaterThan(short.h)
     expect(long.t).toBeGreaterThan(short.t)
+  })
+})
+
+describe('a series is a matching set', () => {
+  it("one height and depth for its paper books, and book 1's colour as the family's base", async () => {
+    const { seriesSet } = await import('./shelfLayout')
+    const books = [
+      book({ id: 's2', color: '#aa3300', pages: 600, formats: ['hardcover'] }),
+      book({ id: 's1', color: '#225588', pages: 200, formats: ['paperback'] }),
+      book({ id: 'x', color: '#000000' }),
+    ]
+    const series = new Map([
+      ['s1', { key: 'k', index: 1 }],
+      ['s2', { key: 'k', index: 2 }],
+      ['x', { key: '' }],
+    ])
+    const dims = new Map(books.map((b) => [b.id, bookDims(b, series.get(b.id)?.key || undefined)]))
+    const before = dims.get('x')
+    const base = seriesSet(books, series, dims)
+    expect(base.get('k')).toBe('#225588')
+    expect(dims.get('s1')!.h).toBe(dims.get('s2')!.h)
+    expect(dims.get('s1')!.t).toBe(dims.get('s2')!.t)
+    expect(dims.get('x')).toBe(before)
   })
 })

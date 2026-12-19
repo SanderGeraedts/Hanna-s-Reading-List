@@ -17,7 +17,6 @@ import {
   isBoxSet,
   cdCount,
   coverRoughness,
-  hasFoil,
   isClassic,
   isThin,
   paperAge,
@@ -108,7 +107,7 @@ describe('wear', () => {
   })
 })
 
-describe('thin books, foil and the initial', () => {
+describe('thin books and the initial', () => {
   it('a paper book under 120 pages is thin', () => {
     expect(isThin(book({ pages: 96 }))).toBe(true)
     expect(isThin(book({ pages: 120 }))).toBe(false)
@@ -121,13 +120,6 @@ describe('thin books, foil and the initial', () => {
     expect(spineInitial('Emma')).toBe('E')
     expect(spineInitial('"Quoted"')).toBe('Q')
     expect(spineInitial('')).toBe('?')
-  })
-  it('foil on fantasy, romance and romantasy', () => {
-    expect(hasFoil(book({ genres: ['Fantasy'] }))).toBe(true)
-    expect(hasFoil(book({ genres: ['Romantasy'] }))).toBe(true)
-    expect(hasFoil(book({ genres: ['Romance'] }))).toBe(true)
-    expect(hasFoil(book({ genres: ['Crime'] }))).toBe(false)
-    expect(hasFoil(book())).toBe(false)
   })
 })
 
@@ -264,13 +256,14 @@ describe('spine parts', () => {
     expect(solo.bands).toBe(0)
     expect(solo.seriesNumber).toBeUndefined()
   })
-  it('a library label for library and borrowed books, a price tag on a wish, creases on a re-read paperback (T-0227: read once is fresh)', async () => {
+  it('a library label for library and borrowed books, a price tag on a wish, creases on a re-read paperback (T-0227: a read paperback has a few reading creases, a hardcover none until loved)', async () => {
     const { spineParts } = await import('./bookLooks')
     expect(spineParts(book({ formats: ['borrowed'], authors: ['Jane Austen'] })).label).toBe('AUS')
     expect(spineParts(book({ wish: true, price: 12.5 })).priceTag).toBe('€12.50')
     expect(spineParts(book({ price: 12.5 })).priceTag).toBeUndefined()
-    expect(spineParts(book({ status: 'read', formats: ['paperback'] })).creases).toBe(0)
-    expect(spineParts(book({ status: 'read', readCount: 3, formats: ['paperback'] })).creases).toBe(3)
+    expect(spineParts(book({ status: 'read', formats: ['paperback'] })).creases).toBe(2)
+    expect(spineParts(book({ status: 'want', formats: ['paperback'] })).creases).toBe(0)
+    expect(spineParts(book({ status: 'read', readCount: 3, formats: ['paperback'] })).creases).toBe(4)
     expect(spineParts(book({ status: 'read', readCount: 6, formats: ['paperback'] })).creases).toBe(9)
     expect(spineParts(book({ status: 'read', formats: ['hardcover'] })).creases).toBe(0)
   })

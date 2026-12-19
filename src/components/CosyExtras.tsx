@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -8,9 +8,10 @@ import type { Room, Wood } from '#/lib/room'
 import type { WindowView } from '#/lib/weather'
 import type { Drink, MugSpot } from '#/lib/cosyRoom'
 import { MUG } from '#/lib/cosyRoom'
-import { coverAtSize } from '#/lib/cover'
 import { tallWindow } from '#/lib/tallCase'
 import type { WindowSeason } from '#/lib/seasonLook'
+import type { Book } from '#/lib/library'
+import { GalleryWall } from './GalleryWall'
 
 /**
  * The cosy book room (D-0111, T-0144 Design): a weather window above the bookcase, a mug by
@@ -105,6 +106,16 @@ export function weatherWindowSpot(caseWidth: number, caseHeight: number, corner:
   const side = caseWidth / 2
   if (corner) return { x: -side - 0.52, sill: 1.23, aboveCase: false }
   return { x: Math.min(side * 0.5, side - WINDOW.w / 2 - 0.05), sill: caseHeight + CROWN_HEIGHT + WINDOW.sillGap, aboveCase: true }
+}
+
+/**
+ * Where the gallery wall hangs on a computer (T-0239 Design §4): right of the case, above the
+ * fireplace; on a darts day without the fireplace (the dartboard hangs there) where the framed
+ * favourites hung (framesSpot).
+ */
+export function gallerySpot(caseWidth: number, caseHeight: number, o: { dartsNoFire: boolean; windowBesideCase: boolean }): [number, number] {
+  if (o.dartsNoFire) return framesSpot(caseWidth, caseHeight, o.windowBesideCase)
+  return [caseWidth / 2 + 0.37, 1.26]
 }
 
 /**
@@ -477,7 +488,8 @@ function mugGeometry(colour: string, drink: Drink): THREE.BufferGeometry {
   return mergePainted(pieces)
 }
 
-function steamGeometry(): THREE.BufferGeometry {
+/** The mug's steam, rising from `base` (the cup's rim); the cosy floor's tea reuses it (T-0239). */
+export function steamGeometry(base: number = MUG.height): THREE.BufferGeometry {
   const pieces: Piece[] = []
   for (const [x, phase] of [
     [-0.01, 0],
@@ -485,7 +497,7 @@ function steamGeometry(): THREE.BufferGeometry {
     [0.014, 3.1],
   ] as const) {
     for (let i = 0; i < 5; i++) {
-      const y = MUG.height + 0.014 + i * 0.015
+      const y = base + 0.014 + i * 0.015
       pieces.push({ geometry: ball(0.0075 - i * 0.0009, 8), color: '#ffffff', position: [x + Math.sin(phase + i * 1.2) * 0.006, y, 0.004], scale: [1, 1.5, 0.7] })
     }
   }
@@ -495,7 +507,7 @@ function steamGeometry(): THREE.BufferGeometry {
 function Mug({ colour, drink, steam, still }: { colour: string; drink: Drink; steam: boolean; still: boolean }) {
   const g = useMemo(() => mugGeometry(colour, drink), [colour, drink])
   useEffect(() => () => g.dispose(), [g])
-  const s = useMemo(steamGeometry, [])
+  const s = useMemo(() => steamGeometry(), [])
   useEffect(() => () => s.dispose(), [s])
   const m = useMemo(
     () => ({
@@ -521,102 +533,6 @@ function Mug({ colour, drink, steam, still }: { colour: string; drink: Drink; st
       {/* scenery: no name, and a tap goes through to the book behind it */}
       <mesh geometry={g} material={m.mug} castShadow raycast={() => null} />
       {steam && <mesh ref={wisps} geometry={s} material={m.steam} raycast={() => null} />}
-    </group>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Favourite covers in frames
-// ---------------------------------------------------------------------------
-
-/** Covers in the frames are drawn at most this tall: three together stay under 200 KB (D-0111 §6). */
-const FRAME_COVER_PX = 128
-
-/** A favourite's cover as a small picture, or null while loading or when it can't be loaded. */
-function useSmallCover(url: string | undefined) {
-  const [tex, setTex] = useState<THREE.Texture | null>(null)
-  useEffect(() => {
-    if (!url) return
-    let gone = false
-    let made: THREE.Texture | null = null
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.onload = () => {
-      if (gone) return
-      const scale = Math.min(1, FRAME_COVER_PX / Math.max(img.naturalWidth, img.naturalHeight, 1))
-      const c = document.createElement('canvas')
-      c.width = Math.max(1, Math.round(img.naturalWidth * scale))
-      c.height = Math.max(1, Math.round(img.naturalHeight * scale))
-      c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height)
-      made = new THREE.CanvasTexture(c)
-      made.colorSpace = THREE.SRGBColorSpace
-      made.generateMipmaps = false
-      made.minFilter = THREE.LinearFilter
-      setTex(made)
-    }
-    // a cover that can't load: the cream mount only, never a broken picture
-    img.onerror = () => !gone && setTex(null)
-    img.src = coverAtSize(url, 'M')
-    return () => {
-      gone = true
-      made?.dispose()
-      setTex(null)
-    }
-  }, [url])
-  return tex
-}
-
-function FramedCover({ url, w, h }: { url?: string; w: number; h: number }) {
-  const tex = useSmallCover(url)
-  const m = useMemo(() => (tex ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }) : null), [tex])
-  useEffect(() => () => m?.dispose(), [m])
-  if (!m) return null
-  return (
-    <mesh material={m} position={[0, 0, 0.007]}>
-      <planeGeometry args={[w, h]} />
-    </mesh>
-  )
-}
-
-/** Small soft-gold frames with a cream mount, hanging a degree or two crooked. */
-function Frames({ covers, size, tilts }: { covers: Array<string | undefined>; size: { w: number; h: number }; tilts: number[] }) {
-  const n = covers.length
-  const gap = size.w * 0.3
-  const xs = covers.map((_, i) => (i - (n - 1) / 2) * (size.w + gap))
-  const g = useMemo(() => {
-    const { w, h } = size
-    const bar = w * 0.1
-    const pieces: Piece[] = []
-    xs.forEach((x, i) => {
-      const rot: V3 = [0, 0, tilts[i] ?? 0]
-      const at = (dx: number, dy: number, z: number): V3 => {
-        const c = Math.cos(rot[2])
-        const s = Math.sin(rot[2])
-        return [x + dx * c - dy * s, dx * s + dy * c, z]
-      }
-      pieces.push(
-        { geometry: box(w, bar, 0.012), color: '#d9b26a', position: at(0, h / 2 - bar / 2, 0), rotation: rot },
-        { geometry: box(w, bar, 0.012), color: '#d9b26a', position: at(0, -h / 2 + bar / 2, 0), rotation: rot },
-        { geometry: box(bar, h - bar * 2, 0.012), color: '#d9b26a', position: at(-w / 2 + bar / 2, 0, 0), rotation: rot },
-        { geometry: box(bar, h - bar * 2, 0.012), color: '#d9b26a', position: at(w / 2 - bar / 2, 0, 0), rotation: rot },
-        // the cream mount
-        { geometry: plane(w - bar * 2, h - bar * 2), color: '#f3ead8', position: at(0, 0, 0.002), rotation: rot },
-      )
-    })
-    return mergePainted(pieces)
-  }, [n, size.w, size.h, tilts.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => g.dispose(), [g])
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25 }), [])
-  useEffect(() => () => mat.dispose(), [mat])
-  const cover = { w: size.w * 0.62, h: size.h * 0.68 }
-  return (
-    <group>
-      <mesh geometry={g} material={mat} castShadow />
-      {covers.map((url, i) => (
-        <group key={`${i}-${url ?? ''}`} position={[xs[i], 0, 0]} rotation={[0, 0, tilts[i] ?? 0]}>
-          <FramedCover url={url} w={cover.w} h={cover.h} />
-        </group>
-      ))}
     </group>
   )
 }
@@ -712,7 +628,7 @@ export function CosyExtras({
   fire,
   mug,
   mugAt,
-  covers,
+  gallery,
   portrait,
   lite,
   still,
@@ -739,8 +655,8 @@ export function CosyExtras({
   fire: boolean
   mug: { drink: Drink; steam: boolean }
   mugAt: MugSpot | null
-  /** the favourite covers to frame, already picked for today */
-  covers: Array<string | undefined>
+  /** the gallery wall (T-0239): her best-rated covers, her dog's felt colours (null: not met yet), what a tap opens */
+  gallery: { covers: readonly Book[]; dog: readonly [string, string, string] | null; onOpen: ((id: string) => void) | null; dartsNoFire: boolean }
   portrait: boolean
   /** a phone: no light is ever added */
   lite: boolean
@@ -752,13 +668,12 @@ export function CosyExtras({
   const side = caseWidth / 2
   const top = caseHeight + CROWN_HEIGHT + WINDOW.sillGap
   const aboveX = Math.min(side * 0.5, side - WINDOW.w / 2 - 0.05)
-  const tilts = useMemo(() => [-0.03, 0.02, -0.015], [])
   // the window above the reading corner while it is in view (Hanna, 29 November)
   const besideCase = corner && room.readingCorner
   const win = weatherWindowSpot(caseWidth, caseHeight, besideCase)
   // beside the computer's case it is a tall window that grows with the shelf (Hanna, 2 December, D-0134)
   const winDims: WindowDims = besideCase ? tallWindow(caseHeight + CROWN_HEIGHT) : WINDOW
-  const framesAt = framesSpot(caseWidth, caseHeight, besideCase && room.weatherWindow)
+  const galleryAt = gallerySpot(caseWidth, caseHeight, { dartsNoFire: gallery.dartsNoFire, windowBesideCase: besideCase && room.weatherWindow })
   // with no current book the mug stands at the end of the top shelf's free space: the armchair
   // whose arm it stood on went (Hanna, 30 November)
   const mugPos: V3 | null = mugAt ? [mugAt.x, mugAt.y, mugAt.z] : null
@@ -775,17 +690,13 @@ export function CosyExtras({
           )}
         </group>
       )}
-      {room.frames && covers.length > 0 &&
-        (portrait ? (
-          // one frame, the window's twin in size, above the case left of the middle
-          <group position={[-aboveX, top + WINDOW.h / 2, WALL_Z + 0.008]}>
-            <Frames covers={covers.slice(0, 1)} size={{ w: WINDOW.w, h: WINDOW.h }} tilts={[-0.02]} />
-          </group>
-        ) : (
-          <group position={[framesAt[0], framesAt[1], WALL_Z + 0.008]}>
-            <Frames covers={covers.slice(0, 3)} size={{ w: 0.13, h: 0.17 }} tilts={tilts} />
-          </group>
-        ))}
+      {room.frames && (
+        // the gallery wall (T-0239): two frames above the case left of the middle on an upright
+        // phone, where the single frame hung; five right of the case on a computer
+        <group position={portrait ? [-aboveX, top + WINDOW.h / 2, WALL_Z + 0.008] : [galleryAt[0], galleryAt[1], WALL_Z + 0.008]}>
+          <GalleryWall covers={gallery.covers} dog={gallery.dog} wallpaper={room.wallpaper} portrait={portrait} onOpen={gallery.onOpen} lite={lite} />
+        </group>
+      )}
       {room.mug && mugPos && (
         <group position={mugPos}>
           <Mug colour={MUG_COLOURS[room.mugColour].hex} drink={mug.drink} steam={mug.steam} still={still} />
