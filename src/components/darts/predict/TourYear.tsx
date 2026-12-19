@@ -4,6 +4,7 @@ import type { BracketWindow } from '#/lib/darts/predict'
 import { ET, PC, QUALIFY, RACE_SHOWN, SERIES_NAME, eventFromBracket, eventLine, eventsOf, fillEvent, parseRace, played, seasonTotals } from '#/lib/darts/tour'
 import type { SeriesCode, TourEvent } from '#/lib/darts/tour'
 import { usePredict } from './usePredict'
+import { DashboardFrame } from '../DartsFrame'
 
 /** "12 Sep" */
 const short = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -165,7 +166,7 @@ export function TourYearPage({ code, today, onBack }: { code: SeriesCode; today:
     )
   }
   return (
-    <div className="dashboard">
+    <DashboardFrame>
       <div className="bracket-page tour-year">
         <p>
           <button type="button" className="btn small" onClick={onBack}>
@@ -227,7 +228,7 @@ export function TourYearPage({ code, today, onBack }: { code: SeriesCode; today:
           </div>
         )}
       </div>
-    </div>
+    </DashboardFrame>
   )
 }
 

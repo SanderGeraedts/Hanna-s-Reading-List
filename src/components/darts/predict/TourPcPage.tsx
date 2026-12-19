@@ -5,6 +5,7 @@ import { statsSummary } from '#/lib/darts/predictStats'
 import { PC, eventLine, eventOf, eventToday } from '#/lib/darts/tour'
 import type { TourEvent } from '#/lib/darts/tour'
 import { usePredict } from './usePredict'
+import { DashboardFrame } from '../DartsFrame'
 import { FlagsContext, NameFlag } from './Flag'
 import { AveragesCard, CheckoutCard, HighestCheckoutsCard, StatsSection, TotalsCard } from './BracketStats'
 import { LegsCard } from './BracketDoubles'
@@ -31,7 +32,7 @@ export function TourPcPage({ window: w, today, others = [], onSwitch }: { window
   const line = eventOf(p.tour, { code: PC, start: ev.start }) ?? ev
   const b = p.open.find((x) => x.code === PC && x.start === ev.start)
   return (
-    <div className="dashboard">
+    <DashboardFrame>
       <FlagsContext.Provider value={(n) => flagOf(p, n)}>
         <div className="bracket-page bracket-tv">
           <header className="challenges-head">
@@ -66,7 +67,7 @@ export function TourPcPage({ window: w, today, others = [], onSwitch }: { window
           </div>
         </div>
       </FlagsContext.Provider>
-    </div>
+    </DashboardFrame>
   )
 }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { tournamentOf } from '#/lib/darts/tournaments'
 import type { KeptBracket } from '#/lib/darts/predict'
 import { usePredict } from './usePredict'
@@ -10,10 +10,17 @@ export const scoreLine = (k: KeptBracket) => k.score.map((s) => `${s.n} ${s.ok} 
 /**
  * "Past brackets" on the Darts page (T-0170): every kept bracket, newest first, with its score
  * line; a tap shows the kept last-16 tree (the first two years). Hidden while there are none.
+ * `want`: a row tapped in the season table (T-0245), scrolled to and opened (`n` counts the taps).
  */
-export function PastBrackets() {
+export function PastBrackets({ want }: { want?: { id: string; n: number } | null } = {}) {
   const [p] = usePredict()
   const [open, setOpen] = useState<string | null>(null)
+  useEffect(() => {
+    if (!want) return
+    setOpen(want.id)
+    const el = document.getElementById(`past-bracket-${want.id.replace(':', '-')}`)
+    el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+  }, [want])
   if (!p.kept.length) return null
   const list = [...p.kept].reverse()
   return (
@@ -26,7 +33,7 @@ export function PastBrackets() {
           const title = `${t?.short ?? 'Darts'} ${k.start.slice(0, 4)}${k.won ? ' 🏆' : ''}`
           const shown = open === id
           return (
-            <li key={id}>
+            <li key={id} id={`past-bracket-${k.code}-${k.start}`}>
               {k.names ? (
                 <button type="button" className="past-bracket-btn" aria-expanded={shown} onClick={() => setOpen(shown ? null : id)}>
                   <strong>{title}</strong>

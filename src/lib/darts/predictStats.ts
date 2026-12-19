@@ -1,4 +1,4 @@
-import { LEG_DARTS_MIN, LEG_DARTS_TOP, NONE, matchAt, matchCount, matchesIn, playersOf, roundCount, roundLegs, roundOf, statsOf } from './predict'
+import { LEG_DARTS_MIN, LEG_DARTS_TOP, NONE, matchAt, matchCount, matchesIn, playersOf, roundCount, roundLegs, roundOf, statMatchCount, statsOf } from './predict'
 import type { Bracket, TourRecords } from './predict'
 
 /**
@@ -24,11 +24,11 @@ export interface AverageLine {
 /** Every player-average of a round's played matches (a result in and that player's average known). */
 export function roundAverages(b: Pick<Bracket, 'size' | 'names' | 'res' | 'stats'>, r: number | null): AverageLine[] {
   // the whole tournament (Hanna, 13 Dec 2026): every round's
-  if (r === null) return Array.from({ length: roundCount(b.size) }, (_, k) => roundAverages(b, k)).flat()
+  if (r === null) return Array.from({ length: roundCount(b) }, (_, k) => roundAverages(b, k)).flat()
   const out: AverageLine[] = []
-  if (r < 0 || r >= roundCount(b.size)) return out
-  for (let i = 0; i < matchesIn(b.size, r); i++) {
-    const m = matchAt(b.size, r, i)
+  if (r < 0 || r >= roundCount(b)) return out
+  for (let i = 0; i < matchesIn(b, r); i++) {
+    const m = matchAt(b, r, i)
     const win = b.res[m]
     if (win < 0) continue
     const players = playersOf(b, m)
@@ -60,11 +60,11 @@ export const CHECKOUTS_MIN = 3
 
 /** A player's checkout % (tenths, in `avg`) in one played match, with at least 3 checkouts hit. */
 export function roundCheckouts(b: Pick<Bracket, 'size' | 'names' | 'res' | 'stats'>, r: number | null): AverageLine[] {
-  if (r === null) return Array.from({ length: roundCount(b.size) }, (_, k) => roundCheckouts(b, k)).flat()
+  if (r === null) return Array.from({ length: roundCount(b) }, (_, k) => roundCheckouts(b, k)).flat()
   const out: AverageLine[] = []
-  if (r < 0 || r >= roundCount(b.size)) return out
-  for (let i = 0; i < matchesIn(b.size, r); i++) {
-    const m = matchAt(b.size, r, i)
+  if (r < 0 || r >= roundCount(b)) return out
+  for (let i = 0; i < matchesIn(b, r); i++) {
+    const m = matchAt(b, r, i)
     const win = b.res[m]
     if (win < 0) continue
     const players = playersOf(b, m)
@@ -88,11 +88,11 @@ export const averagesRound = (b: Pick<Bracket, 'size' | 'names' | 'res' | 'stats
 export const checkoutRound = (b: Pick<Bracket, 'size' | 'names' | 'res' | 'stats'>) => openingRound(b, roundCheckouts)
 
 function openingRound(b: Pick<Bracket, 'size' | 'names' | 'res' | 'stats'>, lines: (b: Pick<Bracket, 'size' | 'names' | 'res' | 'stats'>, r: number) => AverageLine[]): number {
-  const rounds = roundCount(b.size)
+  const rounds = roundCount(b)
   let now = rounds - 1
   outer: for (let r = 0; r < rounds; r++)
-    for (let i = 0; i < matchesIn(b.size, r); i++) {
-      const m = matchAt(b.size, r, i)
+    for (let i = 0; i < matchesIn(b, r); i++) {
+      const m = matchAt(b, r, i)
       const [x, y] = playersOf(b, m)
       if (x >= 0 && y >= 0 && b.res[m] < 0) {
         now = r
@@ -129,15 +129,15 @@ const paceOf = (record: [number, string] | null, matches: number, all: number) =
 export function tournamentTotal(b: Pick<Bracket, 'size' | 'stats'>, kind: 't' | 'f', records: TourRecords = {}): Total {
   let total = 0
   let matches = 0
-  for (let m = 0; m < matchCount(b.size); m++) {
+  for (let m = 0; m < matchCount(b); m++) {
     const [x, y] = statsOf(b, m)[kind]
     if (x === null && y === null) continue
     matches++
     total += (x ?? 0) + (y ?? 0)
   }
-  const expected = matches ? Math.round((total / matches) * matchCount(b.size)) : null
+  const expected = matches ? Math.round((total / matches) * statMatchCount(b)) : null
   const record = records[kind] ?? null
-  return { total, matches, expected, record, onTrack: expected !== null && record !== null && expected > record[0], pace: paceOf(record, matches, matchCount(b.size)) }
+  return { total, matches, expected, record, onTrack: expected !== null && record !== null && expected > record[0], pace: paceOf(record, matches, statMatchCount(b)) }
 }
 
 // ---------------------------------------------------------------- legs (T-0211)
@@ -146,7 +146,7 @@ export function tournamentTotal(b: Pick<Bracket, 'size' | 'stats'>, kind: 't' | 
 export function legsIn(b: Pick<Bracket, 'size' | 'legs'>, round: number | null): number[] {
   if (round !== null) return roundLegs(b, round)
   const sum = roundLegs(b, 0).map(() => 0)
-  for (let r = 0; r < roundCount(b.size); r++) roundLegs(b, r).forEach((c, k) => (sum[k] += c))
+  for (let r = 0; r < roundCount(b); r++) roundLegs(b, r).forEach((c, k) => (sum[k] += c))
   return sum
 }
 
@@ -181,12 +181,14 @@ export function dartsPerLeg(hist: readonly number[]): number | null {
 }
 
 /** The 9-darter watch: how many so far, and, like the 180s, on track to beat the record by the matches played. */
-export function nineWatch(b: Pick<Bracket, 'size' | 'res' | 'nine'>, records: TourRecords = {}): Total {
+export function nineWatch(b: Pick<Bracket, 'size' | 'res' | 'nine'> & { code?: string; rd?: number[][] }, records: TourRecords = {}): Total {
   const total = b.nine?.length ?? 0
-  const matches = b.res.filter((x) => x >= 0).length
-  const expected = matches ? Math.round((total / matches) * matchCount(b.size)) : null
+  // a bracket of rounds keeps 9-darters only from the last 32 on (T-0217): only those matches count
+  const from = matchCount(b) - statMatchCount(b)
+  const matches = b.res.filter((x, m) => x >= 0 && m >= from).length
+  const expected = matches ? Math.round((total / matches) * statMatchCount(b)) : null
   const record = records.n ?? null
-  return { total, matches, expected, record, onTrack: expected !== null && record !== null && expected > record[0], pace: paceOf(record, matches, matchCount(b.size)) }
+  return { total, matches, expected, record, onTrack: expected !== null && record !== null && expected > record[0], pace: paceOf(record, matches, statMatchCount(b)) }
 }
 
 // ---------------------------------------------------------------- the leaderboards (T-0212)
@@ -218,7 +220,7 @@ export interface LeaderRow {
 /** The players who lost a match with a result. */
 export function knockedOut(b: Pick<Bracket, 'size' | 'names' | 'res'>): Set<number> {
   const out = new Set<number>()
-  for (let m = 0; m < matchCount(b.size); m++) {
+  for (let m = 0; m < matchCount(b); m++) {
     const win = b.res[m]
     if (win < 0) continue
     for (const s of playersOf(b, m)) if (s >= 0 && s !== win) out.add(s)
@@ -238,9 +240,9 @@ export function knockedOut(b: Pick<Bracket, 'size' | 'names' | 'res'>): Set<numb
 export function leaderboard(b: Pick<Bracket, 'size' | 'names' | 'res' | 'stats'>, tab: LeaderTab, round: number | null = null): LeaderRow[] {
   const out = knockedOut(b)
   const acc = new Map<number, { a: number; c: number; n: number; at: number; any: boolean }>()
-  for (let m = 0; m < matchCount(b.size); m++) {
+  for (let m = 0; m < matchCount(b); m++) {
     // one round (Hanna, 13 Dec 2026): its matches only; null: the whole tournament
-    if (round !== null && roundOf(b.size, m).r !== round) continue
+    if (round !== null && roundOf(b, m).r !== round) continue
     const st = statsOf(b, m)
     playersOf(b, m).forEach((slot, side) => {
       if (slot < 0) return
@@ -311,8 +313,8 @@ export interface CheckoutLine {
 /** The highest checkouts of a round (null: the whole tournament), highest first; a tie: the earlier match first. */
 export function highestCheckouts(b: Pick<Bracket, 'size' | 'names' | 'res' | 'stats'>, r: number | null): CheckoutLine[] {
   const out: CheckoutLine[] = []
-  for (let m = 0; m < matchCount(b.size); m++) {
-    const round = roundOf(b.size, m).r
+  for (let m = 0; m < matchCount(b); m++) {
+    const round = roundOf(b, m).r
     if (r !== null && round !== r) continue
     const st = statsOf(b, m)
     const [a, c] = playersOf(b, m)
@@ -343,7 +345,7 @@ export interface Comeback {
 /** Every comeback with a result in, the biggest first (sets behind, then legs behind), a tie: the earlier match. */
 export function comebacks(b: Pick<Bracket, 'size' | 'names' | 'res' | 'stats'>, legsOnly = false): Comeback[] {
   const out: Comeback[] = []
-  for (let m = 0; m < matchCount(b.size); m++) {
+  for (let m = 0; m < matchCount(b); m++) {
     const won = b.res[m]
     if (won < 0) continue
     const [a, c] = playersOf(b, m)
@@ -358,7 +360,7 @@ export function comebacks(b: Pick<Bracket, 'size' | 'names' | 'res' | 'stats'>, 
     const sets = !legsOnly && cs && cs[1] - cs[0] >= 1 ? cs : null
     const legs = cl && cl[1] - cl[0] >= 2 ? cl : null
     if (!sets && !legs) continue
-    out.push({ match: m, winner: won, loser: won === a ? c : a, round: roundOf(b.size, m).r, score: pair(legsOnly ? st.ch : st.ss), sets, legs, ...(legsOnly && { legsOnly: true }) })
+    out.push({ match: m, winner: won, loser: won === a ? c : a, round: roundOf(b, m).r, score: pair(legsOnly ? st.ch : st.ss), sets, legs, ...(legsOnly && { legsOnly: true }) })
   }
   const behind = (x: [number, number] | null) => (x ? x[1] - x[0] : 0)
   return out.sort((x, y) => behind(y.sets) - behind(x.sets) || behind(y.legs) - behind(x.legs) || x.match - y.match)

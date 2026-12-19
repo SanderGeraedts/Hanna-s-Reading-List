@@ -11,6 +11,9 @@ import { matchTime } from './orderOfPlay'
 // the European Tour and the Players Championships (T-0218); a cycle too, used only inside functions
 import { ET, PC, TOUR_AFTER, cleanTour, eventOf, foldBracket, isByeSlot, isTourCode, tourLabel, tourWindows } from './tour'
 import type { Tour, TourWindow } from './tour'
+// a bracket of rounds, the UK Open and the Grand Slam (T-0217, D-0142); a cycle too, used only inside functions
+import { GROUPS, ROUND_MATCHES, ROUND_NAMES, ROUND_SLOTS, SLAM, STATS_FROM, UK, cleanGt, cleanGw, cleanRd, groupSettled, isRounds, isRoundsCode, pickedGroupWinner, roundPlayers, statsRound } from './rounds'
+import type { Shaped } from './rounds'
 
 /**
  * Darts predictions (T-0170, D-0136): a bracket around a big real tournament. Hanna types the real
@@ -25,7 +28,7 @@ import type { Tour, TourWindow } from './tour'
  */
 
 export const SIZES = [8, 16, 32, 64, 128] as const
-/** the usual full draw per tournament (Hanna, 6 Dec 2026); the Grand Slam's bracket starts at the last 16 */
+/** the usual full draw per tournament (Hanna, 6 Dec 2026); the UK Open (u) and the Grand Slam (s) are brackets of rounds now (D-0142), their sizes here only for older trees */
 export const DEFAULT_SIZE: Readonly<Record<string, number>> = { w: 128, f: 64, u: 128, m: 32, g: 32, e: 32, a: 32, s: 16, c: 32 }
 /** the World Cup is played by countries */
 export const TEAMS = 'c'
@@ -102,6 +105,16 @@ export interface Bracket {
   nine?: number[][]
   /** the big fishes (170 checkouts, T-0214): [player's slot, opponent's slot, round] each, in the order they came, at most `FISH_MAX` */
   fish?: number[][]
+  /**
+   * A bracket of rounds (T-0217, D-0142: the UK Open and the Grand Slam): per round its draw, two
+   * entries a match (a slot, slot count + a match of the round before for its winner, -2 a bye, -1
+   * not drawn), [] while none is typed. Without it a bracket is a tree. See `rounds.ts`.
+   */
+  rd?: number[][]
+  /** the Grand Slam's group winners set by her or Claude, per group a slot or -1 (T-0217) */
+  gw?: number[]
+  /** the Grand Slam: per person per group the group winner chosen when their game picks tie 1-1-1 (T-0217) */
+  gt?: number[][]
 }
 
 /** A tournament's records in one edition (T-0209): most 180s (`t`) and most big fishes (`f`), each [count, edition like "2024/25"]. */
@@ -213,30 +226,54 @@ export const idOf = (b: { code: string; start: string }) => bracketId(b.code, b.
 
 // ---------------------------------------------------------------- match and round maths
 
-export const roundCount = (size: number) => Math.round(Math.log2(size))
-/** the first match of round r */
-export const roundStart = (size: number, r: number) => size - size / 2 ** r
-export const matchesIn = (size: number, r: number) => size / 2 ** (r + 1)
-export const matchCount = (size: number) => size - 1
-export const matchAt = (size: number, r: number, i: number) => roundStart(size, r) + i
+/**
+ * A bracket's shape (D-0142): a tree by its draw size (a number, or a bracket without `rd`), or a
+ * bracket of rounds (the UK Open and the Grand Slam, `rounds.ts`) with its own matches per round.
+ */
+export type Sized = number | Shaped
+const treeSize = (x: Sized): number | null => (typeof x === 'number' ? x : isRounds(x) ? null : x.size)
+const perRound = (x: Sized) => ROUND_MATCHES[(x as Shaped).code!]
 
-export function roundOf(size: number, m: number): { r: number; i: number } {
+export const roundCount = (x: Sized) => {
+  const size = treeSize(x)
+  return size !== null ? Math.round(Math.log2(size)) : perRound(x).length
+}
+/** the first match of round r */
+export const roundStart = (x: Sized, r: number) => {
+  const size = treeSize(x)
+  return size !== null ? size - size / 2 ** r : perRound(x).slice(0, r).reduce((a, n) => a + n, 0)
+}
+export const matchesIn = (x: Sized, r: number) => {
+  const size = treeSize(x)
+  return size !== null ? size / 2 ** (r + 1) : (perRound(x)[r] ?? 0)
+}
+export const matchCount = (x: Sized) => {
+  const size = treeSize(x)
+  return size !== null ? size - 1 : perRound(x).reduce((a, n) => a + n, 0)
+}
+export const matchAt = (x: Sized, r: number, i: number) => roundStart(x, r) + i
+
+export function roundOf(x: Sized, m: number): { r: number; i: number } {
   let r = 0
-  while (r < roundCount(size) - 1 && m >= roundStart(size, r + 1)) r++
-  return { r, i: m - roundStart(size, r) }
+  while (r < roundCount(x) - 1 && m >= roundStart(x, r + 1)) r++
+  return { r, i: m - roundStart(x, r) }
 }
 
-/** the match its winner plays next, or -1 after the final */
-export function nextMatch(size: number, m: number): number {
-  const { r, i } = roundOf(size, m)
-  return r >= roundCount(size) - 1 ? -1 : matchAt(size, r + 1, i >> 1)
+/** the match its winner plays next, or -1 after the final (or where a new draw decides it: a UK Open round) */
+export function nextMatch(x: Sized, m: number): number {
+  const { r, i } = roundOf(x, m)
+  if (r >= roundCount(x) - 1) return -1
+  if (isRounds(x)) return x.code === SLAM && r >= 1 ? matchAt(x, r + 1, i >> 1) : x.code === UK && r === roundCount(x) - 2 ? matchCount(x) - 1 : -1
+  return matchAt(x, r + 1, i >> 1)
 }
 
 /** points for a right pick in round r: 1, 2, 4, 8 … (the final the most) */
 export const pointsFor = (r: number) => 2 ** r
 
 /** The rounds' names: R1, R2 … then Last 16, Quarter-finals, Semi-finals, Final. */
-export function roundLabels(size: number): string[] {
+export function roundLabels(x: Sized): string[] {
+  if (isRounds(x)) return [...ROUND_NAMES[x.code]]
+  const size = treeSize(x)!
   return Array.from({ length: roundCount(size) }, (_, r) => {
     const left = size / 2 ** r
     return left === 2 ? 'Final' : left === 4 ? 'Semi-finals' : left === 8 ? 'Quarter-finals' : left === 16 ? 'Last 16' : left === 32 ? 'Last 32' : left === 64 ? 'Last 64' : `R${r + 1}`
@@ -244,7 +281,8 @@ export function roundLabels(size: number): string[] {
 }
 
 /** The match's two players (slots), -1 while one isn't known yet. */
-export function playersOf(b: Pick<Bracket, 'size' | 'names' | 'res'> & { code?: string }, m: number): [number, number] {
+export function playersOf(b: Pick<Bracket, 'size' | 'names' | 'res'> & { code?: string } & Partial<Pick<Bracket, 'rd' | 'gw' | 'go'>>, m: number): [number, number] {
+  if (isRounds(b)) return roundPlayers(b, m)
   const { r, i } = roundOf(b.size, m)
   // a European Tour draw (T-0218): round 1's even matches are byes; in the last 32 the seed meets round-1 match i's winner
   if (b.code === ET && r === 0 && i % 2 === 0) return [NONE, NONE]
@@ -254,11 +292,20 @@ export function playersOf(b: Pick<Bracket, 'size' | 'names' | 'res'> & { code?: 
 }
 
 /** Both players are known, so the match can be picked. */
-export const known = (b: Pick<Bracket, 'size' | 'names' | 'res'> & { code?: string }, m: number) => playersOf(b, m).every((p) => p >= 0)
+export const known = (b: Pick<Bracket, 'size' | 'names' | 'res'> & { code?: string } & Partial<Pick<Bracket, 'rd' | 'gw' | 'go'>>, m: number) => playersOf(b, m).every((p) => p >= 0)
 
 // ---------------------------------------------------------------- making and changing
 
 export function newBracket(code: string, start: string, opts: { end?: string; hand?: boolean; size?: number } = {}): Bracket {
+  // the UK Open and the Grand Slam: a bracket of rounds (T-0217, D-0142)
+  if (isRoundsCode(code)) {
+    const size = ROUND_SLOTS[code]
+    const shape = { code, size, rd: ROUND_MATCHES[code].map((): number[] => []) }
+    const b: Bracket = { ...shape, start, names: Array(size).fill(''), people: [], res: Array(matchCount(shape)).fill(NONE), picks: [Array(matchCount(shape)).fill(NONE)] }
+    if (opts.end) b.end = opts.end
+    if (opts.hand) b.hand = 1
+    return b
+  }
   const size = isTourCode(code) ? (code === ET ? 64 : 128) : (SIZES as readonly number[]).includes(opts.size ?? 0) ? opts.size! : (DEFAULT_SIZE[code] ?? 32)
   const b: Bracket = { code, start, size, names: Array(size).fill(''), people: [], res: Array(size - 1).fill(NONE), picks: [Array(size - 1).fill(NONE)] }
   if (opts.end) b.end = opts.end
@@ -268,7 +315,7 @@ export function newBracket(code: string, start: string, opts: { end?: string; ha
 
 /** Another draw size: the names kept as far as they fit; results and picks start again. */
 export function resize(b: Bracket, size: number): Bracket {
-  if (!(SIZES as readonly number[]).includes(size) || size === b.size) return b
+  if (!(SIZES as readonly number[]).includes(size) || size === b.size || isRounds(b)) return b
   const names = Array.from({ length: size }, (_, i) => b.names[i] ?? '')
   const next: Bracket = { ...b, size, names, res: Array(size - 1).fill(NONE), picks: b.picks.map(() => Array(size - 1).fill(NONE)) }
   delete next.done
@@ -330,9 +377,9 @@ export function matchDay(b: Pick<Bracket, 'start' | 'days'>, m: number): string 
 }
 
 export function setMatchDay(b: Bracket, m: number, day: string | null): Bracket {
-  if (m < 0 || m >= matchCount(b.size)) return b
+  if (m < 0 || m >= matchCount(b)) return b
   if (day !== null && !isDay(day)) return b
-  const all = (b.days && b.days.length === 4 * (b.size - 1) ? b.days : '0000'.repeat(b.size - 1)).split('')
+  const all = (b.days && b.days.length === 4 * matchCount(b) ? b.days : '0000'.repeat(matchCount(b))).split('')
   const code = day ? day.slice(5, 7) + day.slice(8, 10) : '0000'
   all.splice(4 * m, 4, ...code.split(''))
   const days = all.join('')
@@ -348,7 +395,7 @@ export function setMatchDay(b: Bracket, m: number, day: string | null): Bracket 
 export function winnersToEnter(b: Bracket, today: string): { n: number; yesterday: boolean } {
   let n = 0
   let older = false
-  for (let m = 0; m < matchCount(b.size); m++) {
+  for (let m = 0; m < matchCount(b); m++) {
     const d = matchDay(b, m)
     if (!d || d >= today || b.res[m] >= 0 || !known(b, m)) continue
     n++
@@ -365,7 +412,7 @@ const dayGap = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`
 export function picksForTomorrow(b: Bracket, today: string): number {
   const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
   let n = 0
-  for (let m = 0; m < matchCount(b.size); m++) {
+  for (let m = 0; m < matchCount(b); m++) {
     if (matchDay(b, m) !== tomorrow || b.res[m] >= 0 || !known(b, m)) continue
     const players = playersOf(b, m)
     if (Array.from({ length: b.people.length + 1 }, (_, p) => b.picks[p]?.[m] ?? NONE).some((x) => !players.includes(x))) n++
@@ -374,9 +421,9 @@ export function picksForTomorrow(b: Bracket, today: string): number {
 }
 
 /** Today's games (Hanna, 6 Dec 2026): the matches whose day is today, in match order. */
-export function todaysGames(b: Pick<Bracket, 'size' | 'start' | 'days'>, today: string): number[] {
+export function todaysGames(b: Pick<Bracket, 'size' | 'start' | 'days'> & { code?: string; rd?: number[][] }, today: string): number[] {
   const out: number[] = []
-  for (let m = 0; m < matchCount(b.size); m++) if (matchDay(b, m) === today) out.push(m)
+  for (let m = 0; m < matchCount(b); m++) if (matchDay(b, m) === today) out.push(m)
   return out
 }
 
@@ -400,8 +447,8 @@ export const sessionSet = (b: Pick<Bracket, 'sess'>, m: number): Session | null 
 }
 
 export function setMatchSession(b: Bracket, m: number, s: Session | null): Bracket {
-  if (m < 0 || m >= matchCount(b.size) || (s !== null && s !== 'a' && s !== 'e')) return b
-  const all = (b.sess ?? '').padEnd(matchCount(b.size), '-').split('')
+  if (m < 0 || m >= matchCount(b) || (s !== null && s !== 'a' && s !== 'e')) return b
+  const all = (b.sess ?? '').padEnd(matchCount(b), '-').split('')
   all[m] = s ?? '-'
   const sess = all.join('').replace(/-+$/, '')
   const next: Bracket = { ...b, sess }
@@ -439,9 +486,15 @@ export function pickClosed(b: Pick<Bracket, 'start' | 'days' | 'res'> & Partial<
 }
 
 /** the two matches whose winners meet in match m (none in the first round) */
-export function feeders(size: number, m: number): [number, number] | null {
-  const { r, i } = roundOf(size, m)
-  return r === 0 ? null : [matchAt(size, r - 1, 2 * i), matchAt(size, r - 1, 2 * i + 1)]
+export function feeders(x: Sized, m: number): [number, number] | null {
+  const { r, i } = roundOf(x, m)
+  // a bracket of rounds (D-0142): only where the round before decides the players, the Grand Slam's tree after the last 16 and the UK Open's final
+  if (isRounds(x)) {
+    const drawn = (x.rd[r] ?? []).some((e) => e !== NONE)
+    if (drawn || (x.code === SLAM ? r < 2 : r !== roundCount(x) - 1)) return null
+    return x.code === UK ? [matchAt(x, r - 1, 0), matchAt(x, r - 1, 1)] : [matchAt(x, r - 1, 2 * i), matchAt(x, r - 1, 2 * i + 1)]
+  }
+  return r === 0 ? null : [matchAt(x, r - 1, 2 * i), matchAt(x, r - 1, 2 * i + 1)]
 }
 
 /**
@@ -450,14 +503,14 @@ export function feeders(size: number, m: number): [number, number] | null {
  */
 export function pathMatch(b: Bracket, m: number): boolean {
   if (known(b, m) || b.res[m] >= 0) return false
-  const f = feeders(b.size, m)
+  const f = feeders(b, m)
   const at = closesAt(b, m)
   return !!f && !!at && f.some((k) => b.res[k] < 0 && (closesAt(b, k) === at || pathMatch(b, k)))
 }
 
 /** Who a person can pick in a path match: per side the known player, else their own pick there. */
 export function pathOptions(b: Bracket, person: number, m: number): number[] {
-  const f = feeders(b.size, m)
+  const f = feeders(b, m)
   if (!f) return playersOf(b, m).filter((x) => x >= 0)
   return f.map((k) => (b.res[k] >= 0 ? b.res[k] : (b.picks[person]?.[k] ?? NONE))).filter((x) => x >= 0)
 }
@@ -465,7 +518,7 @@ export function pathOptions(b: Bracket, person: number, m: number): number[] {
 /** A path pick whose player is already out (lost a match with a result): it can't score. */
 export function deadPick(b: Pick<Bracket, 'size' | 'names' | 'res'>, slot: number, m: number): boolean {
   if (slot < 0 || b.res[m] >= 0) return false
-  for (let k = 0; k < matchCount(b.size); k++) if (b.res[k] >= 0 && b.res[k] !== slot && playersOf(b, k).includes(slot)) return true
+  for (let k = 0; k < matchCount(b); k++) if (b.res[k] >= 0 && b.res[k] !== slot && playersOf(b, k).includes(slot)) return true
   return false
 }
 
@@ -525,8 +578,11 @@ function cleanNicks(raw: unknown, b: Pick<Bracket, 'size' | 'names'>): string | 
 /** The other people: up to three names; their picks follow them by place. */
 export function setPeople(b: Bracket, people: readonly string[]): Bracket {
   const list = people.map((p) => cleanName(p) ?? '').filter(Boolean).slice(0, MAX_PEOPLE)
-  const blank = () => Array(b.size - 1).fill(NONE)
-  return { ...b, people: list, picks: [b.picks[0] ?? blank(), ...list.map((_, i) => b.picks[i + 1] ?? blank())] }
+  const blank = () => Array(matchCount(b)).fill(NONE)
+  const next: Bracket = { ...b, people: list, picks: [b.picks[0] ?? blank(), ...list.map((_, i) => b.picks[i + 1] ?? blank())] }
+  // the Grand Slam's choices on tied groups follow their person
+  if (b.gt) next.gt = next.picks.map((_, p) => b.gt?.[p] ?? Array(GROUPS).fill(NONE))
+  return next
 }
 
 /**
@@ -534,37 +590,53 @@ export function setPeople(b: Bracket, people: readonly string[]): Bracket {
  * person has coming through; never once its real result is in or its picks have closed.
  */
 export function setPick(b: Bracket, person: number, m: number, slot: number, today?: string, clock?: string): Bracket {
-  if (person < 0 || person > b.people.length || m < 0 || m >= matchCount(b.size)) return b
+  if (person < 0 || person > b.people.length || m < 0 || m >= matchCount(b)) return b
   if (b.res[m] >= 0) return b
   if (known(b, m) ? !playersOf(b, m).includes(slot) : !(pathMatch(b, m) && pathOptions(b, person, m).includes(slot))) return b
   // closed from the session's closing time on the match's day (T-0219; before it from midnight, Hanna, 6 Dec 2026)
   if (today && pickClosed(b, m, today, clock)) return b
   const picks = b.picks.map((p) => [...p])
-  while (picks.length <= person) picks.push(Array(b.size - 1).fill(NONE))
+  while (picks.length <= person) picks.push(Array(matchCount(b)).fill(NONE))
   picks[person][m] = slot
   return { ...b, picks }
 }
 
 /** The real winner of a match: locks its picks. The final's result ends a bracket started by hand 3 days later. */
 export function setResult(b: Bracket, m: number, slot: number, today: string): Bracket {
-  if (m < 0 || m >= matchCount(b.size) || b.res[m] >= 0 || !known(b, m) || !playersOf(b, m).includes(slot)) return b
+  if (m < 0 || m >= matchCount(b) || b.res[m] >= 0 || !known(b, m) || !playersOf(b, m).includes(slot)) return b
   const res = [...b.res]
   res[m] = slot
   const next: Bracket = { ...b, res, last: [...(b.last ?? []).filter((k) => k !== m), m].slice(-LAST_RESULTS) }
-  if (nextMatch(b.size, m) < 0) next.done = today
+  if (m === matchCount(b) - 1) next.done = today
   return next
 }
 
 /** A wrong tap undone: the result goes, its picks unlock, and later results that depended on it go too. */
 export function undoResult(b: Bracket, m: number): Bracket {
-  if (m < 0 || m >= matchCount(b.size) || b.res[m] < 0) return b
+  if (m < 0 || m >= matchCount(b) || b.res[m] < 0) return b
   const res = [...b.res]
   const gone: number[] = []
-  for (let k = m; k >= 0 && res[k] >= 0; k = nextMatch(b.size, k)) {
-    res[k] = NONE
-    gone.push(k)
-  }
+  let rd = b.rd
+  if (isRounds(b)) {
+    // a bracket of rounds (D-0142): every later result whose winner no longer plays its match goes too;
+    // where the next round's draw names the old winner of a match whose result goes, it becomes "the
+    // winner of that match" again, so the loser doesn't stay drawn (T-0217, the tester)
+    const clear = (k: number) => {
+      const w = res[k]
+      res[k] = NONE
+      gone.push(k)
+      const r = roundOf(b, k).r + 1
+      if (b.code === UK && rd?.[r]?.includes(w) && r < roundCount(b) - 1) rd = rd.map((row, x) => (x === r ? row.map((e) => (e === w ? b.size + k : e)) : row))
+    }
+    clear(m)
+    for (let k = m + 1; k < res.length; k++) if (res[k] >= 0 && !playersOf({ ...b, rd, res }, k).includes(res[k])) clear(k)
+  } else
+    for (let k = m; k >= 0 && res[k] >= 0; k = nextMatch(b.size, k)) {
+      res[k] = NONE
+      gone.push(k)
+    }
   const next: Bracket = { ...b, res }
+  if (rd !== b.rd) next.rd = rd
   // the later matches' stats go with their results (their players can change); this match's stay (a wrong tap)
   if (b.stats && gone.length > 1) {
     const stats = b.stats.map((x, k) => (k !== m && gone.includes(k) ? '' : x))
@@ -574,26 +646,37 @@ export function undoResult(b: Bracket, m: number): Bracket {
   const last = (b.last ?? []).filter((k) => res[k] >= 0)
   if (last.length) next.last = last
   else delete next.last
-  if (res[matchCount(b.size) - 1] < 0) delete next.done
+  if (res[matchCount(b) - 1] < 0) delete next.done
   return next
 }
 
 // ---------------------------------------------------------------- scores
 
 /** Everyone's points and right picks, her first. */
-export function scores(b: Pick<Bracket, 'size' | 'res' | 'picks' | 'people'>, nick: string): ScoreLine[] {
+export function scores(b: Pick<Bracket, 'size' | 'res' | 'picks' | 'people'> & Partial<Pick<Bracket, 'code' | 'rd' | 'gw' | 'gt' | 'names'>>, nick: string): ScoreLine[] {
   return [nick, ...b.people].map((n, p) => {
     let pt = 0
     let ok = 0
     let of = 0
-    for (let m = 0; m < matchCount(b.size); m++) {
+    for (let m = 0; m < matchCount(b); m++) {
       if (b.res[m] < 0) continue
       of++
       if (b.picks[p]?.[m] === b.res[m]) {
         ok++
-        pt += pointsFor(roundOf(b.size, m).r)
+        pt += pointsFor(roundOf(b, m).r)
       }
     }
+    // the Grand Slam (T-0217): a right group winner is one more right pick
+    if (isRounds(b) && b.code === SLAM && b.names)
+      for (let g = 0; g < GROUPS; g++) {
+        const real = groupSettled(b as Bracket, g)
+        if (real < 0) continue
+        of++
+        if (pickedGroupWinner(b as Bracket, p, g) === real) {
+          ok++
+          pt += 1
+        }
+      }
     return { n, pt, ok, of }
   })
 }
@@ -609,7 +692,7 @@ export function leaders(lines: readonly ScoreLine[]): number[] {
 /** Matches she (or `person`) can still pick: both players known, no result yet, no pick between them. */
 export function toFill(b: Bracket, person = 0, today?: string): number {
   let n = 0
-  for (let m = 0; m < matchCount(b.size); m++) {
+  for (let m = 0; m < matchCount(b); m++) {
     if (b.res[m] >= 0 || !known(b, m) || (today && pickClosed(b, m, today))) continue
     if (!playersOf(b, m).includes(b.picks[person]?.[m] ?? NONE)) n++
   }
@@ -617,7 +700,7 @@ export function toFill(b: Bracket, person = 0, today?: string): number {
 }
 
 /** The final has a real result. */
-export const finished = (b: Pick<Bracket, 'size' | 'res'>) => b.res[matchCount(b.size) - 1] >= 0
+export const finished = (b: Pick<Bracket, 'size' | 'res'> & { code?: string; rd?: number[][] }) => b.res[matchCount(b) - 1] >= 0
 
 // ---------------------------------------------------------------- when the tab shows
 
@@ -702,6 +785,13 @@ export function withBracket(p: Predict, b: Bracket): Predict {
 
 /** The last-16 part (the whole draw when it is smaller) and the score line; the rest is cleared. */
 export function archive(b: Bracket, nick: string): KeptBracket {
+  // a bracket of rounds (D-0142) has no last-16 tree to keep: only the score line
+  if (isRounds(b)) {
+    const score = scores(b, nick)
+    const k: KeptBracket = { code: b.code, start: b.start, size: 16, score }
+    if (wins(b, score)) k.won = 1
+    return k
+  }
   const size = Math.min(16, b.size)
   const r0 = roundCount(b.size) - roundCount(size)
   // the slots that reached the kept part, in bracket order
@@ -721,7 +811,7 @@ export function archive(b: Bracket, nick: string): KeptBracket {
 }
 
 /** She won or shared the win: the final is in, someone else played, and she leads. */
-const wins = (b: Pick<Bracket, 'size' | 'res' | 'people'>, score: readonly ScoreLine[]) => b.people.length > 0 && finished(b) && leaders(score).includes(0)
+const wins = (b: Pick<Bracket, 'size' | 'res' | 'people'> & { code?: string; rd?: number[][] }, score: readonly ScoreLine[]) => b.people.length > 0 && finished(b) && leaders(score).includes(0)
 
 /** Two years after its start a kept bracket keeps only its score line. */
 export function trimKept(k: KeptBracket, today: string): KeptBracket {
@@ -899,21 +989,21 @@ export const hasStats = (st: MatchStats) => STAT_KINDS.some((k) => st[k].some((x
  * (1) player; only once both players are known. Her own typing and Claude's filling both come here.
  */
 export function setStat(b: Bracket, m: number, kind: StatKind, side: 0 | 1, value: number | null): Bracket {
-  if (m < 0 || m >= matchCount(b.size) || !known(b, m) || !STAT_KINDS.includes(kind) || (side !== 0 && side !== 1)) return b
+  if (m < 0 || m >= matchCount(b) || !known(b, m) || !statsRound(b, roundOf(b, m).r) || !STAT_KINDS.includes(kind) || (side !== 0 && side !== 1)) return b
   if (value !== null && !(Number.isInteger(value) && value >= statMin(kind) && value <= statMax(kind))) return b
   const st = statsOf(b, m)
   if (st[kind][side] === value) return b
   st[kind][side] = value
-  const stats = Array.from({ length: matchCount(b.size) }, (_, k) => (k === m ? encodeStats(st) : (b.stats?.[k] ?? '')))
+  const stats = Array.from({ length: matchCount(b) }, (_, k) => (k === m ? encodeStats(st) : (b.stats?.[k] ?? '')))
   const next: Bracket = { ...b, stats }
   if (!stats.some(Boolean)) delete next.stats
   return next
 }
 
 /** Stats that fit: one text per match, only for matches whose players are known, each value in range. */
-function cleanStats(raw: unknown, b: Pick<Bracket, 'size' | 'names' | 'res'>): string[] | undefined {
+function cleanStats(raw: unknown, b: Bracket): string[] | undefined {
   if (!Array.isArray(raw)) return undefined
-  const stats = Array.from({ length: matchCount(b.size) }, (_, m) => (typeof raw[m] === 'string' && known(b, m) ? encodeStats(parseStats(raw[m])) : ''))
+  const stats = Array.from({ length: matchCount(b) }, (_, m) => (typeof raw[m] === 'string' && known(b, m) && statsRound(b, roundOf(b, m).r) ? encodeStats(parseStats(raw[m])) : ''))
   return stats.some(Boolean) ? stats : undefined
 }
 
@@ -991,19 +1081,19 @@ export function doublesOf(b: Pick<Bracket, 'dbl'>, round: number | null = null):
  */
 export function addDoubles(b: Bracket, round: number, counts: readonly (number | null)[], matches: number | null): Bracket {
   const ok = (v: number | null, max: number) => v === null || (Number.isInteger(v) && v >= 0 && v <= max)
-  if (!Number.isInteger(round) || round < 0 || round >= roundCount(b.size)) return b
+  if (!Number.isInteger(round) || round < 0 || round >= roundCount(b) || !statsRound(b, round)) return b
   if (counts.length > DOUBLES || !counts.every((v) => ok(v, DOUBLE_MAX)) || !ok(matches, 100_000)) return b
   const now = doublesOf(b, round)
-  const next = [...now.counts.map((c, i) => Math.max(c, counts[i] ?? 0)), Math.min(Math.max(now.matches, matches ?? 0), matchesIn(b.size, round))]
+  const next = [...now.counts.map((c, i) => Math.max(c, counts[i] ?? 0)), Math.min(Math.max(now.matches, matches ?? 0), matchesIn(b, round))]
   if (next.every((v, i) => v === (i < DOUBLES ? now.counts[i] : now.matches))) return b
-  const dbl = Array.from({ length: roundCount(b.size) }, (_, r) => (r === round ? next : [...(b.dbl?.[r] ?? [])]))
+  const dbl = Array.from({ length: roundCount(b) }, (_, r) => (r === round ? next : [...(b.dbl?.[r] ?? [])]))
   return { ...b, dbl: dbl.map(trimZeros) }
 }
 
-function cleanDoubles(raw: unknown, size: number): number[][] | undefined {
+function cleanDoubles(raw: unknown, size: Shaped): number[][] | undefined {
   if (!Array.isArray(raw)) return undefined
   const rows = Array.from({ length: roundCount(size) }, (_, r) => {
-    const row = Array.isArray(raw[r]) ? (raw[r] as unknown[]) : []
+    const row = Array.isArray(raw[r]) && statsRound(size, r) ? (raw[r] as unknown[]) : []
     const v = Array.from({ length: DOUBLES + 1 }, (_, i) => (Number.isInteger(row[i]) && (row[i] as number) >= 0 && (row[i] as number) <= DOUBLE_MAX ? (row[i] as number) : 0))
     v[DOUBLES] = Math.min(v[DOUBLES], matchesIn(size, r))
     return trimZeros(v)
@@ -1040,20 +1130,20 @@ const trimZeros = (v: number[]) => {
  * each place keeps the larger of what it had and what is given.
  */
 export function addLegDarts(b: Bracket, r: number, counts: readonly (number | null)[]): Bracket {
-  if (!Number.isInteger(r) || r < 0 || r >= roundCount(b.size) || counts.length > LEG_PLACES) return b
+  if (!Number.isInteger(r) || r < 0 || r >= roundCount(b) || !statsRound(b, r) || counts.length > LEG_PLACES) return b
   if (!counts.every((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= LEG_COUNT_MAX))) return b
   const now = roundLegs(b, r)
   const next = now.map((c, k) => Math.max(c, counts[k] ?? 0))
   if (next.every((c, k) => c === now[k])) return b
-  const legs = Array.from({ length: roundCount(b.size) }, (_, k) => (k === r ? trimZeros(next) : trimZeros(roundLegs(b, k))))
+  const legs = Array.from({ length: roundCount(b) }, (_, k) => (k === r ? trimZeros(next) : trimZeros(roundLegs(b, k))))
   return { ...b, legs }
 }
 
-function cleanLegs(raw: unknown, size: number): number[][] | undefined {
+function cleanLegs(raw: unknown, size: Shaped): number[][] | undefined {
   if (!Array.isArray(raw)) return undefined
   const legs = Array.from({ length: roundCount(size) }, (_, r) =>
     trimZeros(Array.from({ length: LEG_PLACES }, (_, k) => {
-      const v = Array.isArray(raw[r]) ? raw[r][k] : 0
+      const v = Array.isArray(raw[r]) && statsRound(size, r) ? raw[r][k] : 0
       return Number.isInteger(v) && v >= 0 && v <= LEG_COUNT_MAX ? (v as number) : 0
     })),
   )
@@ -1075,20 +1165,20 @@ export function addBigFish(b: Bracket, player: number, opp: number, r: number): 
 
 function addThrow(b: Bracket, key: 'nine' | 'fish', max: number, player: number, opp: number, r: number): Bracket {
   const ok = (s: number) => Number.isInteger(s) && s >= 0 && s < b.size && !!b.names[s]
-  if (!ok(player) || !ok(opp) || player === opp || !Number.isInteger(r) || r < 0 || r >= roundCount(b.size)) return b
+  if (!ok(player) || !ok(opp) || player === opp || !Number.isInteger(r) || r < 0 || r >= roundCount(b) || !statsRound(b, r)) return b
   const list = b[key] ?? []
   if (list.length >= max || list.some(([p, o, x]) => p === player && o === opp && x === r)) return b
   return { ...b, [key]: [...list, [player, opp, r]] }
 }
 
-function cleanNine(raw: unknown, b: Pick<Bracket, 'size' | 'names'>, max = NINE_MAX): number[][] | undefined {
+function cleanNine(raw: unknown, b: Pick<Bracket, 'size' | 'names'> & { code?: string; rd?: number[][] }, max = NINE_MAX): number[][] | undefined {
   if (!Array.isArray(raw)) return undefined
   const out: number[][] = []
   for (const x of raw) {
     if (!Array.isArray(x) || out.length >= max) continue
     const [p, o, r] = x as unknown[]
     const slot = (s: unknown) => Number.isInteger(s) && (s as number) >= 0 && (s as number) < b.size && !!b.names[s as number]
-    if (!slot(p) || !slot(o) || p === o || !Number.isInteger(r) || (r as number) < 0 || (r as number) >= roundCount(b.size)) continue
+    if (!slot(p) || !slot(o) || p === o || !Number.isInteger(r) || (r as number) < 0 || (r as number) >= roundCount(b) || !statsRound(b, r as number)) continue
     if (out.some(([a, c, d]) => a === p && c === o && d === r)) continue
     out.push([p as number, o as number, r as number])
   }
@@ -1109,29 +1199,45 @@ const nameList = (raw: unknown, length: number) => Array.from({ length }, (_, i)
 const peopleList = (raw: unknown) => (Array.isArray(raw) ? raw.map((x) => cleanName(x)).filter((x): x is string => !!x).slice(0, MAX_PEOPLE) : [])
 
 /** Results that fit the draw: each one a player of its match (in match order, so later ones follow earlier ones). */
-function validResults(b: Pick<Bracket, 'size' | 'names'> & { code?: string }, raw: number[]): number[] {
-  const res = Array(b.size - 1).fill(NONE)
-  for (let m = 0; m < b.size - 1; m++) if (raw[m] >= 0 && known({ ...b, res }, m) && playersOf({ ...b, res }, m).includes(raw[m])) res[m] = raw[m]
+function validResults(b: Pick<Bracket, 'size' | 'names'> & { code?: string } & Partial<Pick<Bracket, 'rd' | 'gw' | 'go'>>, raw: number[]): number[] {
+  const res = Array(matchCount(b)).fill(NONE)
+  for (let m = 0; m < res.length; m++) if (raw[m] >= 0 && known({ ...b, res }, m) && playersOf({ ...b, res }, m).includes(raw[m])) res[m] = raw[m]
   return res
 }
 
 function cleanBracket(raw: unknown): Bracket | null {
   if (!isObj(raw) || !isBracketCode(raw.code) || !isDay(raw.start)) return null
-  const size = (SIZES as readonly number[]).includes(raw.size as number) ? (raw.size as number) : null
+  // a bracket of rounds (D-0142): the UK Open or the Grand Slam with its draw per round; an older one without it stays a tree
+  const rounds = isRoundsCode(raw.code) && Array.isArray(raw.rd)
+  const size = rounds ? ROUND_SLOTS[raw.code] : (SIZES as readonly number[]).includes(raw.size as number) ? (raw.size as number) : null
   if (!size || (isTourCode(raw.code) && size !== (raw.code === ET ? 64 : 128))) return null
   const code = raw.code
   // the European Tour's bye slots stay empty; a Players Championship has no people or picks (T-0218)
   const names = nameList(raw.names, size).map((n, s) => (isByeSlot({ code }, s) ? '' : n))
   const people = code === PC ? [] : peopleList(raw.people)
-  const res = validResults({ size, names, code }, slotList(raw.res, size - 1, size))
-  const picks = Array.from({ length: people.length + 1 }, (_, p) => (code === PC ? Array(size - 1).fill(NONE) : slotList(Array.isArray(raw.picks) ? raw.picks[p] : null, size - 1, size)))
+  const shape: Pick<Bracket, 'code' | 'size' | 'names'> & Partial<Pick<Bracket, 'rd' | 'gw' | 'go'>> = { size, names, code }
+  if (rounds) {
+    shape.rd = cleanRd(raw.rd, { code, size })
+    const gw = cleanGw(raw.gw, { code, names })
+    if (gw) shape.gw = gw
+    if (raw.go === 1) shape.go = 1
+  }
+  const n = matchCount(shape)
+  const res = validResults(shape, slotList(raw.res, n, size))
+  const picks = Array.from({ length: people.length + 1 }, (_, p) => (code === PC ? Array(n).fill(NONE) : slotList(Array.isArray(raw.picks) ? raw.picks[p] : null, n, size)))
   const b: Bracket = { code, start: raw.start, size, names, people, res, picks }
+  if (shape.rd) b.rd = shape.rd
+  if (shape.gw) b.gw = shape.gw
+  if (rounds) {
+    const gt = cleanGt(raw.gt, { code, people })
+    if (gt) b.gt = gt
+  }
   if (isDay(raw.end) && raw.end >= raw.start) b.end = raw.end
   if (raw.hand === 1) b.hand = 1
   if (raw.go === 1) b.go = 1
   if (isDay(raw.done) && finished(b)) b.done = raw.done
-  if (typeof raw.days === 'string' && raw.days.length === 4 * (size - 1) && /^\d+$/.test(raw.days) && !/^0+$/.test(raw.days)) b.days = raw.days
-  if (typeof raw.sess === 'string' && raw.sess.length <= size - 1 && /^[ae-]*[ae]$/.test(raw.sess)) b.sess = raw.sess
+  if (typeof raw.days === 'string' && raw.days.length === 4 * n && /^\d+$/.test(raw.days) && !/^0+$/.test(raw.days)) b.days = raw.days
+  if (typeof raw.sess === 'string' && raw.sess.length <= n && /^[ae-]*[ae]$/.test(raw.sess)) b.sess = raw.sess
   if (isObj(raw.seeds)) {
     const seeds: Record<string, number> = {}
     const used = new Set<number>()
@@ -1144,14 +1250,14 @@ function cleanBracket(raw: unknown): Bracket | null {
     if (Object.keys(seeds).length) b.seeds = seeds
   }
   if (Array.isArray(raw.last)) {
-    const last = [...new Set(raw.last.filter((k): k is number => Number.isInteger(k) && k >= 0 && k < size - 1 && res[k] >= 0))].slice(-LAST_RESULTS)
+    const last = [...new Set(raw.last.filter((k): k is number => Number.isInteger(k) && k >= 0 && k < n && res[k] >= 0))].slice(-LAST_RESULTS)
     if (last.length) b.last = last
   }
   const stats = cleanStats(raw.stats, b)
   if (stats) b.stats = stats
-  const dbl = cleanDoubles(raw.dbl, size)
+  const dbl = cleanDoubles(raw.dbl, b)
   if (dbl) b.dbl = dbl
-  const legs = cleanLegs(raw.legs, size)
+  const legs = cleanLegs(raw.legs, b)
   if (legs) b.legs = legs
   const nine = cleanNine(raw.nine, b)
   if (nine) b.nine = nine
@@ -1265,4 +1371,7 @@ export function mergePredict(device: Predict | null, server: Predict | null): { 
 }
 
 /** The rounds' names for a bracket: a European Tour draw starts with "R1", not "Last 64" (T-0218). */
-export const bracketRoundLabels = (b: Pick<Bracket, 'size' | 'code'>) => (b.code === ET ? ['R1', ...roundLabels(b.size).slice(1)] : roundLabels(b.size))
+export const bracketRoundLabels = (b: Pick<Bracket, 'size' | 'code'> & { rd?: number[][] }) => (b.code === ET ? ['R1', ...roundLabels(b.size).slice(1)] : roundLabels(b))
+
+/** The matches that keep stats (T-0217): all of a tree's, a bracket of rounds' from the last 32 on (D-0139's budget). */
+export const statMatchCount = (b: Shaped) => (isRounds(b) ? matchCount(b) - roundStart(b, STATS_FROM[b.code]) : matchCount(b))

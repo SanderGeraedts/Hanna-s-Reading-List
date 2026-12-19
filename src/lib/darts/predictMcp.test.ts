@@ -125,7 +125,7 @@ describe("set_picks: only Claude's own picks", () => {
   })
   it('rejects a list that is missing or too long', () => {
     expect(() => setPlayerPicks(of(drawn()), 0, 'x', TODAY)).toThrow(McpInputError)
-    expect(() => setPlayerPicks(of(drawn()), 0, Array(129).fill({ match: 0, player: 0 }), TODAY)).toThrow(McpInputError)
+    expect(() => setPlayerPicks(of(drawn()), 0, Array(161).fill({ match: 0, player: 0 }), TODAY)).toThrow(McpInputError)
   })
 })
 

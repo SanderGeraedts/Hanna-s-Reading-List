@@ -33,7 +33,7 @@ export function TodaysGamesList({ bracket: b, games, people }: { bracket: Bracke
         const time = matchTime(b, m)
         return (
           <li key={m}>
-            <span className="small-text muted">{labels[roundOf(b.size, m).r]}{time ? ` · ${matchTimeShort(time)}` : ''}</span>
+            <span className="small-text muted">{labels[roundOf(b, m).r]}{time ? ` · ${matchTimeShort(time)}` : ''}</span>
             <span className="bracket-today-match">
               {[x, y].map((s, j) => {
                 const by = people.map((n, i) => ({ n, i })).filter(({ i }) => s >= 0 && b.picks[i]?.[m] === s)

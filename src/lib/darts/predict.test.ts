@@ -78,10 +78,11 @@ describe('match and round maths', () => {
     expect(playersOf(b, 4)).toEqual([1, 2])
   })
 
-  it('uses the usual draw size per tournament, the Grand Slam from the last 16', () => {
+  it('uses the usual draw size per tournament; the UK Open and the Grand Slam are brackets of rounds (T-0217)', () => {
     expect(newBracket('w', TODAY).size).toBe(128)
     expect(newBracket('f', TODAY).size).toBe(64)
-    expect(newBracket('s', TODAY).size).toBe(16)
+    expect(newBracket('s', TODAY).size).toBe(48)
+    expect(newBracket('u', TODAY).size).toBe(160)
     expect(newBracket('c', TODAY).size).toBe(32)
     expect(newBracket('w', TODAY, { size: 32 }).size).toBe(32)
     expect(resize(drawn('w', 8), 16).names.slice(0, 9)).toEqual([...drawn('w', 8).names, ''])

@@ -68,11 +68,12 @@ import {
   doublesOf,
   statsOf,
 } from './predict'
-import type { Bracket, Predict, StatKind } from './predict'
+import type { Bracket, Predict, Sized, StatKind } from './predict'
 import { cleanName } from './store'
 import { tournamentOf } from './tournaments'
 import { ET, PC, SERIES_NAME, addEvents, cleanEvent, eventsOf, fillEvent, foldBracket, isBye, isByeSlot, isTourCode, parseRace, setRace } from './tour'
 import type { RaceRow, SeriesCode, Tour, TourEvent } from './tour'
+import { BYE, GROUPS, SLAM, lostTwo, STATS_FROM, UK, byeOf, drawEntry, drawOptions, drawable, entrantSlots, groupIndex, groupLabel, groupSlots, groupTied, groupWinner, isRounds, pickTied, pickedGroupWinner, setDrawEntry, setGroupPick, setGroupWinner, statsRound } from './rounds'
 
 /**
  * Claude plays along (T-0172, D-0137): what the bracket MCP server may read and change in Hanna's
@@ -86,8 +87,8 @@ import type { RaceRow, SeriesCode, Tour, TourEvent } from './tour'
  */
 
 export const PLAYER = 'Claude'
-/** at most this many items per call: the biggest draw has 128 slots */
-export const MAX_ITEMS = 128
+/** at most this many items per call: the biggest draw, the UK Open, has 160 slots (T-0217) */
+export const MAX_ITEMS = 160
 
 export class McpInputError extends Error {}
 
@@ -127,7 +128,7 @@ export const playerIndex = (b: Pick<Bracket, 'people'>) => {
 }
 
 /** A round given as a number (1 = the first) or its label ("Last 16", "Final", "R1"); 0-based. */
-export function roundIndex(size: number, round: unknown): number {
+export function roundIndex(size: Sized, round: unknown): number {
   const labels = roundLabels(size)
   if (typeof round === 'number' && Number.isInteger(round) && round >= 1 && round <= labels.length) return round - 1
   if (typeof round === 'string') {
@@ -135,6 +136,9 @@ export function roundIndex(size: number, round: unknown): number {
     if (/^\d+$/.test(s)) return roundIndex(size, Number(s))
     const i = labels.findIndex((l) => l.toLowerCase() === s)
     if (i >= 0) return i
+    // a bracket of rounds (T-0217): "Round 4" for "Round 4 · last 64"
+    const j = labels.findIndex((l) => l.toLowerCase().split(' · ')[0] === s)
+    if (j >= 0) return j
     const r = /^r(\d+)$/.exec(s)
     if (r) return roundIndex(size, Number(r[1]))
   }
@@ -149,7 +153,7 @@ export function clockOn(today: string, now: number): string | undefined {
 
 /** The first round with a match that can still be picked (both players known, picks open), or -1. */
 export function currentRound(b: Bracket, today: string): number {
-  for (let m = 0; m < matchCount(b.size); m++) if (known(b, m) && !pickClosed(b, m, today)) return roundOf(b.size, m).r
+  for (let m = 0; m < matchCount(b); m++) if (known(b, m) && !pickClosed(b, m, today)) return roundOf(b, m).r
   return NONE
 }
 
@@ -175,35 +179,68 @@ export function describeBrackets(p: Predict, today: string) {
       tournament: isTourCode(b.code) ? `${SERIES_NAME[b.code]} ${eventsOf(p.tour?.[b.code]).find((e) => e.start === b.start)?.name ?? ''}`.trim() : (tournamentOf(b.code)?.full ?? b.code),
       start: b.start,
       size: b.size,
-      rounds: roundLabels(b.size),
+      rounds: roundLabels(b),
       people: ['Hanna', ...b.people],
       claude_plays: playerIndex(b) > 0,
       room_for_claude: playerIndex(b) > 0 || b.people.length < MAX_PEOPLE,
-      current_round: r < 0 ? null : { number: r + 1, label: roundLabels(b.size)[r] },
+      current_round: r < 0 ? null : { number: r + 1, label: roundLabels(b)[r] },
       empty_slots: emptySlots(b),
-      finished: b.res[matchCount(b.size) - 1] >= 0,
+      finished: b.res[matchCount(b) - 1] >= 0,
       code: b.code,
       records: describeRecords(recordsOf(p, b.code)),
       doubles: describeDoubles(b),
       legs: describeLegs(b),
+      // a bracket of rounds (T-0217, D-0142): every round's draw, typed by her or filled with set_round_draw; the Grand Slam's groups
+      ...(isRounds(b) && describeShape(p, b)),
     }
   })
+}
+
+/** For list_brackets: how a bracket of rounds is drawn, and the Grand Slam's groups. */
+function describeShape(p: Predict, b: Bracket) {
+  const labels = roundLabels(b)
+  const rounds = labels.map((label, r) => {
+    let drawn = 0
+    for (let k = 0; k < matchesIn(b, r); k++) {
+      const m = matchAt(b, r, k)
+      if (known(b, m) || byeOf(b, m) >= 0) drawn++
+    }
+    return { number: r + 1, label, matches: matchesIn(b, r), drawn, set_round_draw: drawable(b, r), ...(b.code === UK && entrantSlots(UK, r).length > 0 && { joining_slots: [entrantSlots(UK, r)[0], entrantSlots(UK, r).at(-1)] }) }
+  })
+  const out: Record<string, unknown> = {
+    shape: 'rounds',
+    stats_from_round: { number: STATS_FROM[b.code] + 1, label: labels[STATS_FROM[b.code]] },
+    rounds_drawn: rounds,
+  }
+  if (b.code === SLAM)
+    out.groups = Array.from({ length: GROUPS }, (_, g) => ({
+      group: groupLabel(g).slice(-1),
+      players: groupSlots(g).map((s) => player(p, b, s)),
+      winner: nameOf(b, groupWinner(b, g)),
+      ...(groupTied(b, g) && groupWinner(b, g) < 0 && { tied: true }),
+      claude_group_winner: playerIndex(b) > 0 ? nameOf(b, pickedGroupWinner(b, playerIndex(b), g)) : null,
+    }))
+  return out
 }
 
 export function describeRound(p: Predict, i: number, r: number, today: string, now = Date.now()) {
   const b = p.open[i]
   const me = playerIndex(b)
-  const matches = Array.from({ length: matchesIn(b.size, r) }, (_, k) => {
-    const m = matchAt(b.size, r, k)
+  const matches = Array.from({ length: matchesIn(b, r) }, (_, k) => {
+    const m = matchAt(b, r, k)
     const [a, c] = playersOf(b, m)
     const pick = me > 0 ? (b.picks[me]?.[m] ?? NONE) : NONE
     return {
       match: m,
       // round 1: the draw slots, an empty one with name null, so it can be filled with set_draw
-      players: r === 0 ? [player(p, b, 2 * k), player(p, b, 2 * k + 1)] : [player(p, b, a), player(p, b, c)],
+      players: r === 0 && !(isRounds(b) && b.code === SLAM) ? [player(p, b, 2 * k), player(p, b, 2 * k + 1)] : [player(p, b, a), player(p, b, c)],
       // the European Tour's byes (T-0218): never played, the seed waits in the last 32
-      ...(isBye(b, m) && { bye: true }),
-      ...(r === 0 && { slots: [2 * k, 2 * k + 1] }),
+      ...((isBye(b, m) || byeOf(b, m) >= 0) && { bye: true }),
+      ...(r === 0 && !(isRounds(b) && b.code === SLAM) && { slots: [2 * k, 2 * k + 1] }),
+      // the Grand Slam's group games (T-0217)
+      ...(isRounds(b) && b.code === SLAM && r === 0 && { group: groupLabel(Math.floor(k / 3)).slice(-1) }),
+      // a round still to be drawn (T-0217): set_round_draw fills it
+      ...(isRounds(b) && drawable(b, r) && !known(b, m) && byeOf(b, m) < 0 && { drawn: false }),
       day: matchDay(b, m),
       // the session and when picks close, Dutch time (T-0219)
       session: sessionOf(b, m) === 'e' ? 'evening' : 'afternoon',
@@ -216,7 +253,7 @@ export function describeRound(p: Predict, i: number, r: number, today: string, n
       ...(b.res[m] >= 0 && { stats: describeStats(b, m) }),
     }
   })
-  return { bracket: idOf(b), round: { number: r + 1, label: roundLabels(b.size)[r] }, rounds: roundCount(b.size), today, matches }
+  return { bracket: idOf(b), round: { number: r + 1, label: roundLabels(b)[r] }, rounds: roundCount(b), today, matches }
 }
 
 // ---------------------------------------------------------------- the guarantee
@@ -244,26 +281,30 @@ export function keepsHerData(before: Predict, after: Predict, today: string): st
     if (a.names.some((n, s) => n && n !== b.names[s])) return 'a name in the draw'
     if (!same(a.seeds ?? {}, b.seeds ?? {})) return 'the seeds'
     if (a.res.some((w, m) => w >= 0 && b.res[m] !== w)) return 'a result'
-    for (let m = 0; m < matchCount(a.size); m++) if (pickClosed(a, m, today) && matchDay(a, m) !== matchDay(b, m)) return 'a closed match day'
-    for (let m = 0; m < matchCount(a.size); m++) if (sessionSet(a, m) && sessionSet(a, m) !== sessionSet(b, m)) return 'a match session'
+    for (let m = 0; m < matchCount(a); m++) if (pickClosed(a, m, today) && matchDay(a, m) !== matchDay(b, m)) return 'a closed match day'
+    for (let m = 0; m < matchCount(a); m++) if (sessionSet(a, m) && sessionSet(a, m) !== sessionSet(b, m)) return 'a match session'
     if (!same(a.people, b.people.slice(0, a.people.length))) return 'the people'
     const added = b.people.slice(a.people.length)
     if (added.length > 1 || (added.length === 1 && added[0] !== PLAYER)) return 'the people'
     const me = playerIndex(b)
     for (let p = 0; p <= a.people.length; p++) if (p !== me && !same(a.picks[p], b.picks[p])) return 'someone else’s picks'
-    for (let m = 0; m < matchCount(a.size); m++) {
+    // a bracket of rounds (T-0217): her draw entries, group winners and tied-group choices stay
+    if ((a.rd ?? []).some((row, r) => row.some((e, k) => e !== NONE && (b.rd?.[r]?.[k] ?? NONE) !== e))) return 'the draw of a round'
+    if ((a.gw ?? []).some((w, g) => w >= 0 && (b.gw?.[g] ?? NONE) !== w)) return 'a group winner'
+    for (let p = 0; p <= a.people.length; p++) if (p !== me && (a.gt?.[p] ?? []).some((x, g) => x >= 0 && (b.gt?.[p]?.[g] ?? NONE) !== x)) return 'someone else’s group picks'
+    for (let m = 0; m < matchCount(a); m++) {
       const x = statsOf(a, m)
       const y = statsOf(b, m)
       if (STAT_KINDS.some((k) => x[k].some((v, side) => v !== null && y[k][side] !== v))) return 'a match stat'
     }
   }
   for (const [a, c] of pairs) {
-    for (let r = 0; r < roundCount(a.size); r++) {
+    for (let r = 0; r < roundCount(a); r++) {
       const x = doublesOf(a, r)
       const y = doublesOf(c, r)
       if (x.counts.some((n, j) => y.counts[j] < n) || y.matches < x.matches) return 'the doubles used'
     }
-    for (let r = 0; r < roundCount(a.size); r++) if (roundLegs(a, r).some((n, k) => roundLegs(c, r)[k] < n)) return 'the darts per leg'
+    for (let r = 0; r < roundCount(a); r++) if (roundLegs(a, r).some((n, k) => roundLegs(c, r)[k] < n)) return 'the darts per leg'
     if ((a.nine ?? []).some((n) => !(c.nine ?? []).some((m) => same(m, n)))) return 'a 9-darter'
     if ((a.fish ?? []).some((n) => !(c.fish ?? []).some((m) => same(m, n)))) return 'a big fish'
     for (let s = 0; s < a.size; s++) if (nicknameOf(a, s) && nicknameOf(a, s) !== nicknameOf(c, s)) return 'a nickname'
@@ -310,7 +351,7 @@ function items(raw: unknown, what: string): Record<string, unknown>[] {
   return raw.map((x) => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {}))
 }
 
-const matchNumber = (b: Bracket, raw: unknown): number | null => (Number.isInteger(raw) && (raw as number) >= 0 && (raw as number) < matchCount(b.size) ? (raw as number) : null)
+const matchNumber = (b: Bracket, raw: unknown): number | null => (Number.isInteger(raw) && (raw as number) >= 0 && (raw as number) < matchCount(b) ? (raw as number) : null)
 
 /** One of the match's two players, by slot or by (short) name, ignoring case. */
 function resolvePlayer(b: Bracket, m: number, raw: unknown): number | string {
@@ -345,9 +386,22 @@ export function setPlayerPicks(p: Predict, ref: unknown, raw: unknown, today: st
   const set: Change['done'] = []
   const refused: Refused[] = []
   for (const x of list) {
-    const m = matchNumber(b, x.match)
+    const m = x.group !== undefined ? 0 : matchNumber(b, x.match)
     if (m === null) {
       refused.push({ reason: 'no such match' })
+      continue
+    }
+    // the Grand Slam (T-0217): Claude's group winner on a 1-1-1 tie of its own game picks
+    if (x.group !== undefined) {
+      const g = groupIndex(x.group)
+      const slot = g === null ? null : drawSlot(b, x.player)
+      const why = g === null ? 'no such group: A to P' : !isRounds(b) || b.code !== SLAM ? 'only the Grand Slam has groups' : !pickTied(b, me, g) ? 'only when your three game picks of the group tie 1-1-1' : slot === null || !groupSlots(g).includes(slot) ? 'that player is not in the group' : groupWinner(b, g) >= 0 ? 'the group winner is known' : null
+      const next = why ? b : setGroupPick(b, me, g!, slot!, today, clockOn(today, now))
+      if (why || next === b) refused.push({ reason: `group ${String(x.group)}: ${why ?? 'picks closed'}` })
+      else {
+        b = next
+        set.push({ group: groupLabel(g!).slice(-1), winner: b.names[slot!] })
+      }
       continue
     }
     const path = !known(b, m) && pathMatch(b, m)
@@ -568,6 +622,8 @@ function fillMatchStats(b: Bracket, m: number, x: Record<string, unknown>): { b:
   const stats: string[] = []
   const kept: Refused[] = []
   const [first] = playersOf(b, m)
+  // a bracket of rounds keeps stats only from the last 32 on (T-0217, D-0139's budget)
+  if (!statsRound(b, roundOf(b, m).r)) return { b, stats, kept: STAT_FIELDS.some((f) => given(x[f.key])) ? [{ match: m, reason: `stats are kept from the ${roundLabels(b)[STATS_FROM[b.code]]} on` }] : [] }
   for (const f of STAT_FIELDS) {
     const raw = x[f.key]
     if (!given(raw)) continue
@@ -702,10 +758,10 @@ const doubleCounts = (d: ReturnType<typeof doublesOf>) => Object.fromEntries(d.u
 
 /** The legs won per double, for list_brackets: per round (only rounds with data) and the whole tournament. */
 export function describeDoubles(b: Bracket) {
-  const labels = roundLabels(b.size)
+  const labels = roundLabels(b)
   const all = doublesOf(b)
   const per: Record<string, { counts: Record<string, number>; matches_with_data: number }> = {}
-  for (let r = 0; r < roundCount(b.size); r++) {
+  for (let r = 0; r < roundCount(b); r++) {
     const d = doublesOf(b, r)
     if (d.legs || d.matches) per[labels[r]] = { counts: doubleCounts(d), matches_with_data: d.matches }
   }
@@ -720,7 +776,7 @@ export function describeDoubles(b: Bracket) {
 export function fillDoubles(p: Predict, ref: unknown, round: unknown, rawCounts: unknown, matchesWithData: unknown, today: string, now = Date.now()): Change {
   const i = findBracket(p, ref)
   const b = p.open[i]
-  const r = roundIndex(b.size, round)
+  const r = statsRoundIndex(b, round)
   if (!rawCounts || typeof rawCounts !== 'object' || Array.isArray(rawCounts)) throw new McpInputError('Give counts as an object like {"D20": 51, "D16": 30, "BULL": 2}.')
   const given = matchesWithData !== undefined && matchesWithData !== null
   if (given && !(Number.isInteger(matchesWithData) && (matchesWithData as number) >= 0)) throw new McpInputError('Give matches_with_data as a whole number.')
@@ -738,7 +794,7 @@ export function fillDoubles(p: Predict, ref: unknown, round: unknown, rawCounts:
   const next = addDoubles(b, r, counts, given ? (matchesWithData as number) : null)
   const after = doublesOf(next, r)
   const raised = after.counts.flatMap((c, j) => (c !== before.counts[j] ? [`${doubleLabel(j)} ${before.counts[j]} → ${c}`] : []))
-  const set: Change['done'] = next === b ? [] : [{ round: roundLabels(b.size)[r], raised, legs: after.legs, matches_with_data: after.matches }]
+  const set: Change['done'] = next === b ? [] : [{ round: roundLabels(b)[r], raised, legs: after.legs, matches_with_data: after.matches }]
   return done(p, withOpen(p, i, next), set, refused, today, now)
 }
 
@@ -746,9 +802,9 @@ export function fillDoubles(p: Predict, ref: unknown, round: unknown, rawCounts:
 
 /** Darts per leg per round ({ "R1": { "11": 8, … } }, only rounds with legs) and the 9-darters, for list_brackets. */
 export function describeLegs(b: Bracket) {
-  const labels = roundLabels(b.size)
+  const labels = roundLabels(b)
   const per: Record<string, Record<string, number>> = {}
-  for (let r = 0; r < roundCount(b.size); r++) {
+  for (let r = 0; r < roundCount(b); r++) {
     const row = Object.fromEntries(roundLegs(b, r).flatMap((c, k) => (c ? [[String(LEG_DARTS_MIN + k), c]] : [])))
     if (Object.keys(row).length) per[labels[r]] = row
   }
@@ -763,7 +819,7 @@ export function describeLegs(b: Bracket) {
 export function fillLegDarts(p: Predict, ref: unknown, round: unknown, rawCounts: unknown, today: string, now = Date.now()): Change {
   const i = findBracket(p, ref)
   const b = p.open[i]
-  const r = roundIndex(b.size, round)
+  const r = statsRoundIndex(b, round)
   if (!rawCounts || typeof rawCounts !== 'object' || Array.isArray(rawCounts)) throw new McpInputError('Give counts as an object like {"11": 8, "12": 12}.')
   const before = roundLegs(b, r)
   const counts: (number | null)[] = before.map(() => null)
@@ -778,8 +834,146 @@ export function fillLegDarts(p: Predict, ref: unknown, round: unknown, rawCounts
   const next = addLegDarts(b, r, counts)
   const after = roundLegs(next, r)
   const raised = after.flatMap((c, k) => (c !== before[k] ? [`${LEG_DARTS_MIN + k} darts ${before[k]} → ${c}`] : []))
-  const set: Change['done'] = next === b ? [] : [{ round: roundLabels(b.size)[r], raised }]
+  const set: Change['done'] = next === b ? [] : [{ round: roundLabels(b)[r], raised }]
   return done(p, withOpen(p, i, next), set, refused, today, now)
+}
+
+/** A round for doubles, darts per leg, 9-darters and big fishes: a bracket of rounds keeps them only from the last 32 on (T-0217). */
+function statsRoundIndex(b: Bracket, round: unknown): number {
+  const r = roundIndex(b, round)
+  if (!statsRound(b, r)) throw new McpInputError(`This bracket keeps these only from the ${roundLabels(b)[STATS_FROM[b.code]]} on (round ${STATS_FROM[b.code] + 1}).`)
+  return r
+}
+
+// ---------------------------------------------------------------- a bracket of rounds (T-0217, D-0142)
+
+/** A side of a pair: a player by name (or slot), or "bye". */
+const isByeWord = (raw: unknown) => typeof raw === 'string' && raw.trim().toLowerCase() === 'bye'
+
+/**
+ * A round's draw (the UK Open's rounds 2 to the semi-finals, the Grand Slam's last 16), add-only:
+ * the pairs fill the round's matches that have no draw yet, in order. A player is a real winner of
+ * the round before (or had a bye there) or, the UK Open, one joining in this round: a name not in
+ * the draw yet goes into an empty slot of those joining. Never over anything she typed.
+ */
+export function fillRoundDraw(p: Predict, ref: unknown, round: unknown, raw: unknown, today: string, now = Date.now()): Change {
+  const i = findBracket(p, ref)
+  let b = p.open[i]
+  if (!isRounds(b)) throw new McpInputError('This bracket is a tree: its draw is round 1 (set_draw), later rounds follow from the results.')
+  const r = roundIndex(b, round)
+  if (b.code !== UK) throw new McpInputError('The Grand Slam\'s last 16 follows from the group winners in the official order (set_group fills the groups); she can change it in the app.')
+  if (!drawable(b, r)) throw new McpInputError(r === 0 ? 'Round 1 is the draw itself: use set_draw.' : 'The final needs no draw: the semi-final winners meet.')
+  if (!Array.isArray(raw) || !raw.length) throw new McpInputError('Give pairs as a list like [["Luke Littler", "Gerwyn Price"], ["Luke Humphries", "bye"]].')
+  if (raw.length > matchesIn(b, r)) throw new McpInputError(`This round has ${matchesIn(b, r)} matches.`)
+  const set: Change['done'] = []
+  const refused: Refused[] = []
+  const free = () => Array.from({ length: matchesIn(b, r) }, (_, k) => k).filter((k) => drawEntry(b, r, k, 0) === NONE && drawEntry(b, r, k, 1) === NONE)
+  for (const pair of raw) {
+    const sides = Array.isArray(pair) ? pair.slice(0, 2) : []
+    const label = sides.map((x) => String(x)).join(' v ')
+    if (sides.length !== 2) {
+      refused.push({ reason: `give each pair as two players: ${JSON.stringify(pair)}` })
+      continue
+    }
+    const k = free()[0]
+    if (k === undefined) {
+      refused.push({ reason: `${label}: the round's draw is full` })
+      continue
+    }
+    let next = b
+    let why: string | null = null
+    for (const side of [0, 1] as const) {
+      const x = sides[side]
+      let e: number | null = isByeWord(x) ? BYE : null
+      if (e === null) {
+        const name = cleanName(x)
+        e = drawSlot(next, x)
+        // a UK Open player joining in this round, not in the draw yet: into an empty slot of those joining
+        if (e === null && name && b.code === UK && !next.names.includes(name)) {
+          const slot = entrantSlots(UK, r).find((s) => !next.names[s])
+          if (slot !== undefined) {
+            next = setName(next, slot, name)
+            e = slot
+          }
+        }
+      }
+      if (e === null) {
+        why = `${String(x)}: not in the draw (and no empty slot for players joining in this round)`
+        break
+      }
+      // only real players: a winner of the round before, a bye there, or one joining now (never "the winner of match …")
+      if (e !== BYE && !drawOptions(next, r).includes(e)) {
+        why = `${String(x)}: not a winner of the round before${b.code === UK ? ' or a player joining in this round' : ' (a group winner)'}, or already drawn`
+        break
+      }
+      const tried = setDrawEntry(next, r, k, side, e)
+      if (tried === next) {
+        why = `${String(x)}: can not go there`
+        break
+      }
+      next = tried
+    }
+    if (why) {
+      refused.push({ reason: why })
+      continue
+    }
+    b = next
+    const [a, c] = playersOf(b, matchAt(b, r, k))
+    set.push({ match: matchAt(b, r, k), players: [nameOf(b, a) ?? 'bye', nameOf(b, c) ?? 'bye'] })
+  }
+  return done(p, withOpen(p, i, b), set, refused, today, now)
+}
+
+/**
+ * A Grand Slam group (T-0217), add-only: its players into its empty slots (a name already there must
+ * be the same) and, optionally, its winner when none is known yet (a 1-1-1 tie, or known before the
+ * results are in) and the results don't say otherwise.
+ */
+export function fillGroup(p: Predict, ref: unknown, group: unknown, players: unknown, winner: unknown, today: string, now = Date.now()): Change {
+  const i = findBracket(p, ref)
+  let b = p.open[i]
+  if (!isRounds(b) || b.code !== SLAM) throw new McpInputError('Only a Grand Slam bracket has groups.')
+  const g = groupIndex(group)
+  if (g === null) throw new McpInputError('Give the group as a letter, A to P.')
+  const slots = groupSlots(g)
+  const set: Change['done'] = []
+  const refused: Refused[] = []
+  let next = p
+  if (players !== undefined && players !== null) {
+    if (!Array.isArray(players) || players.length !== 3) throw new McpInputError('Give the group\'s three players, in the group\'s order.')
+    players.forEach((x, k) => {
+      const o: Record<string, unknown> = x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : { name: x }
+      const name = cleanName(o.name)
+      const slot = slots[k]
+      if (!name) refused.push({ slot, reason: 'not a name' })
+      else if (b.names[slot]) {
+        if (b.names[slot] !== name) refused.push({ slot, reason: `already ${b.names[slot]}, kept` })
+      } else if (b.names.includes(name)) refused.push({ slot, reason: `${name} is already in another group` })
+      else {
+        b = setName(b, slot, name)
+        const line: Record<string, unknown> = { slot, name }
+        const code = typeof o.country === 'string' ? o.country.trim().toLowerCase() : ''
+        if (code && isCountry(code) && !flagOf(next, name) && Object.keys(next.flags ?? {}).length < MAX_FLAGS) {
+          next = setFlag(next, name, code)
+          line.country = countryName(code)
+        }
+        set.push(line)
+      }
+    })
+  }
+  if (winner !== undefined && winner !== null && winner !== '') {
+    const slot = drawSlot(b, winner)
+    const now2 = groupWinner(b, g)
+    if (slot === null || !slots.includes(slot)) refused.push({ reason: `${String(winner)} is not in ${groupLabel(g)}` })
+    else if (lostTwo(b, g, slot)) refused.push({ reason: `${groupLabel(g)}: ${b.names[slot]} lost two games, so can not win it` })
+    else if (now2 >= 0) {
+      if (now2 !== slot) refused.push({ reason: `${groupLabel(g)}: the winner is ${b.names[now2]}, kept` })
+    } else {
+      b = setGroupWinner(b, g, slot)
+      set.push({ group: groupLabel(g).slice(-1), winner: b.names[slot] })
+    }
+  }
+  return done(p, withOpen(next, i, b), set, refused, today, now)
 }
 
 /** A player in the draw by name (full or short, any case) or slot. */
@@ -804,13 +998,13 @@ export function addFish(p: Predict, ref: unknown, player: unknown, opponent: unk
 function addOneThrow(key: 'nine' | 'fish', p: Predict, ref: unknown, player: unknown, opponent: unknown, round: unknown, today: string, now: number): Change {
   const i = findBracket(p, ref)
   const b = p.open[i]
-  const r = roundIndex(b.size, round)
+  const r = statsRoundIndex(b, round)
   const a = drawSlot(b, player)
   const o = drawSlot(b, opponent)
   if (a === null) throw new McpInputError('No such player in the draw: give the name as shown or the slot.')
   if (o === null || o === a) throw new McpInputError('No such opponent in the draw: give the name as shown or the slot.')
   const next = key === 'nine' ? addNineDarter(b, a, o, r) : addBigFish(b, a, o, r)
-  const line = { player: b.names[a], opponent: b.names[o], round: roundLabels(b.size)[r] }
+  const line = { player: b.names[a], opponent: b.names[o], round: roundLabels(b)[r] }
   if (next === b) {
     const why = (b[key] ?? []).some(([x, y, z]) => x === a && y === o && z === r) ? 'already there' : 'the list is full'
     return { predict: p, changed: false, done: [], refused: [{ reason: `${line.player} v ${line.opponent}, ${line.round}: ${why}` }] }

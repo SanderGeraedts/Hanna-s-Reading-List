@@ -29,7 +29,7 @@ function arc(r1: number, r2: number, a1: number, a2: number) {
 export function doublesLine(b: Pick<Bracket, 'dbl' | 'res' | 'size'>, round: number | null = null): string {
   const d = doublesOf(b, round)
   // the round's played matches, or the whole tournament's
-  const played = b.res.filter((x, m) => x >= 0 && (round === null || roundOf(b.size, m).r === round)).length
+  const played = b.res.filter((x, m) => x >= 0 && (round === null || roundOf(b, m).r === round)).length
   return `${d.used.length} of ${DOUBLES} used · ${d.legs} ${d.legs === 1 ? 'leg' : 'legs'} · from ${d.matches} of ${played} ${played === 1 ? 'match' : 'matches'}`
 }
 

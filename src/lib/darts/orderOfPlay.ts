@@ -99,7 +99,7 @@ export function inPlayingOrder(b: Pick<Bracket, 'code' | 'start' | 'size' | 'nam
  */
 export function resultsOrder(b: Pick<Bracket, 'code' | 'start' | 'size' | 'names' | 'res' | 'days'>, round: number, count: number, timeZone?: string): number[] {
   const key = (i: number) => {
-    const m = matchAt(b.size, round, i)
+    const m = matchAt(b, round, i)
     return { done: b.res[m] >= 0 ? 1 : 0, day: matchDay(b, m) ?? '9999', at: matchTime(b, m, timeZone)?.order ?? Infinity }
   }
   const keys = Array.from({ length: count }, (_, i) => key(i))
