@@ -27,8 +27,8 @@ describe('the demo shows the Someday shelf (D-0133)', () => {
 describe('the demo shelf', () => {
   it('has 60 to 80 books, about 40 finished this year, a few re-reads, wishes, a lent and a Storytel-only book', () => {
     expect(books.length).toBeGreaterThanOrEqual(60)
-    // 80 more since 2 December (Hanna: a fuller bookcase to test with)
-    expect(books.length).toBeLessThanOrEqual(170)
+    // 80 more since 2 December (Hanna: a fuller bookcase to test with), and the A–Z scarf's 40-odd (T-0249)
+    expect(books.length).toBeLessThanOrEqual(200)
     expect(new Set(books.map((b) => b.id)).size).toBe(books.length)
     const finishes = books.flatMap((b) => (b.finished ?? []).filter(inYear))
     expect(finishes.length).toBeGreaterThanOrEqual(35)

@@ -1,5 +1,6 @@
 import type { Book } from './library'
 import type { ChoiceEvent } from './creatures/choices'
+import { LETTERS, alphabetYear } from './alphabet'
 
 /**
  * A rich demo shelf for local testing only (T-0153): about 70 made-up books with a year of
@@ -125,6 +126,54 @@ function moreDemoBooks(
         ...(i % 6 === 0 && { pileFrom: addDays(`${year}-12-02`, -1) }),
       }),
     )
+  return out
+}
+
+/** a word for every letter, so a title can start with any of them */
+const LETTER_WORDS = ['Amber', 'Birch', 'Cinder', 'Dune', 'Echo', 'Fern', 'Garnet', 'Heather', 'Ivy', 'Juniper', 'Kestrel', 'Linden', 'Moss', 'Nettle', 'Opal', 'Pebble', 'Quill', 'Rowan', 'Sorrel', 'Thistle', 'Umber', 'Violet', 'Wren', 'Xenia', 'Yarrow', 'Zephyr']
+
+/**
+ * Books for the A–Z scarf (T-0249), so its finished and nearly finished states can be seen on the
+ * demo shelf (?view=azplan&year=…): two years ago every title letter gets done (tassels and
+ * Finished!), the year before that all but Q (25 of 26). Only the letters still missing get a book,
+ * finished through the year in a shuffled order, from their own random numbers.
+ */
+function scarfDemoBooks(
+  books: Book[],
+  make: (over: Partial<Book> & { title: string }) => Book,
+  year: number,
+  today: string,
+  addDays: (day: string, n: number) => string,
+): Book[] {
+  const rnd = seeded(20261219)
+  const out: Book[] = []
+  for (const [y, skip] of [[year - 2, ''], [year - 3, 'Q']] as const) {
+    const done = alphabetYear([...books, ...out], y, today, 'title').done
+    const missing = LETTERS.filter((l) => !done.has(l) && l !== skip)
+    for (let i = missing.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1))
+      ;[missing[i], missing[j]] = [missing[j], missing[i]]
+    }
+    missing.forEach((l, i) => {
+      const end = `${y}-${String(1 + Math.floor((i * 12) / missing.length)).padStart(2, '0')}-${String(2 + ((i * 5) % 26)).padStart(2, '0')}`
+      out.push(
+        make({
+          title: `${LETTER_WORDS[LETTERS.indexOf(l)]} ${WORDS[Math.floor(rnd() * WORDS.length)]}`,
+          authors: [AUTHORS[Math.floor(rnd() * AUTHORS.length)]],
+          genres: [GENRES[Math.floor(rnd() * GENRES.length)]],
+          language: 'en',
+          pages: 160 + Math.floor(rnd() * 300),
+          status: 'read',
+          readCount: 1,
+          progress: 1,
+          started: [addDays(end, -(5 + Math.floor(rnd() * 15)))],
+          finished: [end],
+          rating: 3 + Math.floor(rnd() * 3),
+          ratingAsked: end,
+        }),
+      )
+    })
+  }
   return out
 }
 
@@ -319,6 +368,8 @@ export function demoShelf(today: string): Book[] {
   const more = moreDemoBooks(make, year, addDays, daysAgo)
 
   const all = [...queue, ...short, ...sleep, thick, crown[2], crown[3], saga[0], saga[1], saga[2], ...before, lent, ...wishes, ...unread, ...someday, ...more].filter((b, i, all) => all.indexOf(b) === i)
+  // the A–Z scarf (T-0249) finished two years ago and one letter short the year before: made last
+  all.push(...scarfDemoBooks(all, make, +year, today, addDays))
   // drawn covers, so the year poster and taken-out books show something (Hanna, 2 December)
   all.forEach((b, i) => {
     b.coverUrl ??= demoCover(b, i)

@@ -21,6 +21,7 @@ import {
 } from '#/lib/azPlan'
 import type { PlanChoice } from '#/lib/azPlan'
 import { plannable, plannedDay } from '#/lib/plannedDays'
+import { AzScarf } from './AzScarf'
 import { Cover } from './common'
 
 interface Props {
@@ -319,7 +320,10 @@ export function AzPlanPage({ books, year: asked, onYear, onBack, onShowBook, onU
           )}
         </section>
 
-        {/* T-0249: the knitted scarf card goes here */}
+        <section className="dash-card azplan-scarf" aria-labelledby="azplan-scarf-title">
+          <h2 id="azplan-scarf-title">Your scarf</h2>
+          <AzScarf books={books} year={year} today={today} />
+        </section>
 
         <StartDays books={[...plan.values()]} year={year} today={today} made={state.made} pace={(b) => daysFor(b, pace)} onOpen={openLetter} />
       </div>
