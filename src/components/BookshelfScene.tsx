@@ -9,6 +9,7 @@ import { dropOrder } from '#/lib/shelfDrop'
 import type { Drop } from '#/lib/shelfDrop'
 import type { BookPose } from '#/lib/pose'
 import type { BookDims, DecorKind } from '#/lib/shelfLayout'
+import { searchGlide } from '#/lib/searchGlide'
 import { FOV, aimCamera, cameraZ, frameCase, newAim, parallaxTarget, topShareFor } from './cameraAim'
 import { rowMiddleY, rowsToFill, shelfScrollY } from '#/lib/tallCase'
 import { LibraryLadder, ladderGrab } from './LibraryLadder'
@@ -194,6 +195,11 @@ export interface BookshelfSceneProps {
   /** the scene puts a function here that eases the shelf's scroll down to the floor or back up to the books */
   floorControl?: RefObject<((to: 'floor' | 'books') => void) | null>
   /**
+   * The scene puts a function here for a pick in shelf search (T-0243): the view glides to the book
+   * and then it comes out as on a tap. It returns false when the book isn't on this bookcase.
+   */
+  searchGlideControl?: RefObject<((id: string) => boolean) | null>
+  /**
    * Her Sinterklaas weeks (Hanna, 5 December 2026): her record (shoe evenings, pepernoten) and what
    * a tap on a pepernoot does (that day's pepernoot `i`). Left out: no pepernoten, no shoe evenings.
    */
@@ -377,6 +383,7 @@ function Scene({
   panControl,
   onFloor,
   floorControl,
+  searchGlideControl,
   shelfPet = null,
   darts = null,
   lemon = null,
@@ -653,7 +660,7 @@ function Scene({
   // books put back and still flying home (BookMesh keeps it): with reduced motion the camera waits for them
   const flyingHome = useMemo(() => new Set<string>(), [])
   const bottomInset = useBottomBar()
-  const { base: cameraBase, placement } = useCameraRig(caseLayout.caseWidth, caseLayout.caseHeight, {
+  const { base: cameraBase, placement, aim: cameraAimAt } = useCameraRig(caseLayout.caseWidth, caseLayout.caseHeight, {
     parallax: !selectedId,
     portrait,
     scroll,
@@ -698,23 +705,84 @@ function Scene({
   const onZoomRef = useRef(onZoom)
   onZoomRef.current = onZoom
 
-  // a new search: scroll (and, zoomed in, pan) to the first book that matches
-  useEffect(() => {
-    if (!highlight || highlight.size === 0) return
-    const first = ordered.find((b) => highlight.has(b.id))
-    const slot = first && layout.slots.get(first.id)
-    const dims = first && layout.dims.get(first.id)
+  // scroll (and, zoomed in, pan) the view to a book; false when it isn't on this bookcase
+  const viewBook = (id: string | undefined) => {
+    const slot = id ? layout.slots.get(id) : undefined
+    const dims = id ? layout.dims.get(id) : undefined
     const s = scroll.current
-    if (!slot || !dims) return
+    if (!slot || !dims) return false
     // a computer shows the book's whole shelf (D-0134); an upright phone its top, as before
     if (s.max > s.min) {
       s.y = portrait ? THREE.MathUtils.clamp(slot.y + dims.h / 2, s.min, s.max) : shelfScrollY(rowMiddleY(slot.row, layout.rows), s.min, s.max)
       s.moved = true
     }
     if (s.xMax > 0) s.x = THREE.MathUtils.clamp(slot.x, -s.xMax, s.xMax)
+    return true
+  }
+  const viewBookRef = useRef(viewBook)
+  viewBookRef.current = viewBook
+  // a new search: to the first book that matches
+  useEffect(() => {
+    if (!highlight || highlight.size === 0) return
+    viewBook(ordered.find((b) => highlight.has(b.id))?.id)
     // only when the search changes, not when the shelf moves under it
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [highlight])
+  // a pick in the search list (T-0243): glide to the book, then it comes out as on a tap (within
+  // 900 ms); with reduced motion the view jumps there and it comes out at once
+  const onSelectRef = useRef(onSelect)
+  onSelectRef.current = onSelect
+  const glideJump = useRef(false)
+  const glide = useMemo(
+    () =>
+      searchGlide({
+        aimAt: (id) => viewBookRef.current(id),
+        jump: () => {
+          glideJump.current = true
+        },
+        open: (id) => onSelectRef.current(id),
+        reduced: () => reducedMotion.current,
+        now: () => performance.now(),
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+  const selectedRef = useRef(selectedId)
+  selectedRef.current = selectedId
+  useEffect(() => {
+    if (!searchGlideControl) return
+    // the page closes an open book just before the pick; that close doesn't drop it
+    searchGlideControl.current = (id) => glide.pick(id, selectedRef.current !== null)
+    return () => {
+      searchGlideControl.current = null
+      glide.cancel()
+    }
+  }, [searchGlideControl, glide])
+  // a waiting pick is dropped when the shelf stops being drawn (another page), when a book is
+  // opened or closed another way (a tap on the shelf), and on Escape: it never comes out later
+  useEffect(() => {
+    if (paused) glide.cancel()
+  }, [paused, glide])
+  useEffect(() => {
+    glide.selected(selectedId)
+  }, [selectedId, glide])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') glide.cancel()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [glide])
+  // after the camera rig's frame: how far the eased view still is from where it is going
+  useFrame(() => {
+    const aim = cameraAimAt
+    if (glideJump.current) {
+      glideJump.current = false
+      aim.lookX = cameraBase.x
+      aim.lookY = cameraBase.y
+    }
+    glide.frame(Math.max(Math.abs((aim.lookX ?? cameraBase.x) - cameraBase.x), Math.abs((aim.lookY ?? cameraBase.y) - cameraBase.y)))
+  })
   // on a computer (D-0134): opening a book scrolls the view to its shelf, and a new filter or
   // bookcase to the shelf of its first book; an upright phone keeps its own scroll
   const toShelfOf = useCallback(
@@ -1543,7 +1611,7 @@ function useCameraRig(
     // jump there on first mount; afterwards the frame loop eases toward the target
   }, [camera])
 
-  return { base, placement }
+  return { base, placement, aim }
 }
 
 // ensure re-export for consumers (BookshelfScene.tsx)

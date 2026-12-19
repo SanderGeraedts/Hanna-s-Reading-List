@@ -3,6 +3,7 @@ import type { Book } from '#/lib/library'
 import type { SeriesInfo } from '#/lib/series'
 import { searchShelf } from '#/lib/search'
 import { loadRecent, recentBooks } from '#/lib/recentBooks'
+import { SearchRow } from './SearchRow'
 
 interface Props {
   books: Book[]
@@ -141,17 +142,7 @@ export function SearchBox({ books, detectedSeries, onPick, onMatches, recentFrom
               <ul className="search-results" aria-labelledby="search-recent">
                 {recent.map((b, i) => (
                   <li key={b.id}>
-                    <button
-                      className={i === active ? 'active' : undefined}
-                      onMouseEnter={() => setActive(i)}
-                      onClick={() => pick(b.id)}
-                    >
-                      <span className="swatch" style={{ background: b.color }} aria-hidden />
-                      <span className="search-text">
-                        <strong>{b.title}</strong>
-                        <span>{b.authors.join(', ') || 'Unknown author'}</span>
-                      </span>
-                    </button>
+                    <SearchRow book={b} active={i === active} onHover={() => setActive(i)} onPick={pick} />
                   </li>
                 ))}
               </ul>
@@ -161,18 +152,7 @@ export function SearchBox({ books, detectedSeries, onPick, onMatches, recentFrom
             <ul className="search-results">
               {hits.slice(0, SHOWN).map((h, i) => (
                 <li key={h.book.id}>
-                  <button
-                    className={i === active ? 'active' : undefined}
-                    onMouseEnter={() => setActive(i)}
-                    onClick={() => pick(h.book.id)}
-                  >
-                    <span className="swatch" style={{ background: h.book.color }} aria-hidden />
-                    <span className="search-text">
-                      <strong>{h.book.title}</strong>
-                      <span>{h.book.authors.join(', ') || 'Unknown author'}</span>
-                      {h.hint && <span className="muted">{h.hint}</span>}
-                    </span>
-                  </button>
+                  <SearchRow book={h.book} hint={h.hint} active={i === active} onHover={() => setActive(i)} onPick={pick} />
                 </li>
               ))}
             </ul>
