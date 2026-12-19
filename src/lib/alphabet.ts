@@ -8,9 +8,11 @@ import { notOutYet } from './upcoming'
  * The A–Z challenges: in one year (1 January to 31 December), finish a book
  * for every letter of the alphabet.
  *
- * - **Titles** (#143): the first letter of the title exactly as it is on the
- *   shelf, so "The Adventures of Gulliver" is T: no "The", "A" or "De" is
- *   skipped.
+ * - **Titles** (#143, D-0144): the first letter of the title, except that a
+ *   title starting with an article (The, A, An, Der, Die, Das, Ein, Eine, De,
+ *   Het, Een, 't) counts for the next word's letter, or for the article's
+ *   letter when Hanna said so (`titleLetter`). Finishes before 2026 keep the
+ *   #143 rule: the first letter exactly as it is.
  * - **Authors** (#151): the first letter of an author's first name and of
  *   their surname (the last part of the name) both count, so one book by
  *   Sarah J. Maas lights up S and M. Every author of the book counts.
@@ -44,10 +46,50 @@ export function authorLetters(name: string): string[] {
   return [...new Set(out)]
 }
 
-/** The letters a book counts for in a challenge. */
-export function lettersOf(book: Book, kind: AlphabetKind): string[] {
+/** The leading articles of D-0144: English, German and Dutch ('t with any apostrophe). */
+const ARTICLES = new Set(['the', 'a', 'an', 'der', 'die', 'das', 'ein', 'eine', 'de', 'het', 'een', "'t"])
+/** The first year the article rule counts in (D-0144 §3): earlier years keep #143. */
+export const ARTICLE_RULE_FROM = 2026
+
+/**
+ * An article title's two letters (D-0144 §1): the article's and the next word's, or undefined
+ * when the title doesn't start with an article followed by a word with a letter.
+ */
+export function articleLetters(title: string): { article: string; next: string } | undefined {
+  const words = title.trim().split(/\s+/)
+  if (words.length < 2) return undefined
+  const first = words[0].toLowerCase().replace(/[’‘`´ʼ]/g, "'").replace(/[.,:;!?]+$/, '')
+  if (!ARTICLES.has(first)) return undefined
+  const article = letterOf(words[0])
+  const next = letterOf(words.slice(1).join(' '))
+  return article && next ? { article, next } : undefined
+}
+
+/** The letters a title can count for: both of an article title's, else its first letter. */
+export function titleChoices(title: string): string[] {
+  const a = articleLetters(title)
+  if (a) return [...new Set([a.article, a.next])]
+  const l = letterOf(title)
+  return l ? [l] : []
+}
+
+/**
+ * The one letter a book's title counts for (D-0144): her answer (`titleLetter`) while it is one of
+ * the title's letters, else the next word's letter for an article title, else the first letter.
+ * A year before 2026 keeps the first letter exactly as it is (#143).
+ */
+export function titleLetterOf(book: Pick<Book, 'title' | 'titleLetter'>, year?: number): string | undefined {
+  if (year !== undefined && year < ARTICLE_RULE_FROM) return letterOf(book.title)
+  const a = articleLetters(book.title)
+  if (!a) return letterOf(book.title)
+  const said = typeof book.titleLetter === 'string' ? book.titleLetter.toUpperCase() : undefined
+  return said === a.article || said === a.next ? said : a.next
+}
+
+/** The letters a book counts for in a challenge (in `year`: before 2026 a title keeps #143). */
+export function lettersOf(book: Book, kind: AlphabetKind, year?: number): string[] {
   if (kind === 'title') {
-    const l = letterOf(book.title)
+    const l = titleLetterOf(book, year)
     return l ? [l] : []
   }
   return [...new Set(book.authors.flatMap(authorLetters))].sort()
@@ -93,7 +135,7 @@ function roundsOf(books: Book[], year: number, kind: AlphabetKind): Finish[][] {
   const finishes: Finish[] = []
   for (const b of books) {
     if (sleep.has(b.id)) continue
-    const letters = lettersOf(b, kind)
+    const letters = lettersOf(b, kind, year)
     if (letters.length === 0) continue
     const first = (b.finished ?? []).filter((d) => d.startsWith(`${year}-`)).sort()[0]
     if (first) finishes.push({ book: b, day: first, letters })
@@ -186,7 +228,7 @@ export function alphabetYear(
   const tips: AlphabetYear['tips'] = []
   for (const letter of LETTERS) {
     if (done.has(letter)) continue
-    const book = pile.find((b) => lettersOf(b, kind).includes(letter))
+    const book = pile.find((b) => lettersOf(b, kind, year).includes(letter))
     if (book) tips.push({ letter, book })
   }
   const completedOn = left === 0 ? finishes.at(-1)?.day : undefined

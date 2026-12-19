@@ -19,7 +19,7 @@ const read = (id: string, title: string, day: string, extra: Partial<Book> = {})
 })
 const day = (month: number, d: number) => `2026-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 /** One book per letter, A on 1 Jan … Z on 26 Jan (or in the given month). */
-const alphabet = (tag: string, month = 1) => LETTERS.map((l, i) => read(`${tag}${l}`, `${l} ${tag}`, day(month, i + 1)))
+const alphabet = (tag: string, month = 1) => LETTERS.map((l, i) => read(`${tag}${l}`, `${l}-${tag}`, day(month, i + 1)))
 
 describe('A–Z rounds (29 Nov 2026)', () => {
   it('starts a fresh round once all 26 letters are done, counting only later books', () => {

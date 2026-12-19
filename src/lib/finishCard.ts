@@ -2,6 +2,8 @@ import type { Book } from './library'
 import { RATING_ASK_FROM, lastFinish, pendingRatings } from './ratingAsk'
 import { reactionsOf } from './reactions'
 import { sleepReadIds } from './sleepSeries'
+import { articleLetters } from './alphabet'
+import { planOf } from './azPlan'
 
 /**
  * One finish card (Hanna, 3 December 2026, TODO (3)): after she finishes a book, Waiting for you
@@ -39,10 +41,28 @@ export const finishAnswered = (b: Book, sleep = false): boolean => {
   return !anyMissing(missingParts(b, sleep))
 }
 
+/** Finishes from this day on ask "Count for T or N?" (D-0144 §4): the day it shipped, not before. */
+export const LETTER_ASK_FROM = '2026-12-19'
+
+/**
+ * The A–Z part of the card (D-0144 §4): an article title she finished from LETTER_ASK_FROM on, with
+ * no answer yet (`titleLetter` one of its two letters), not in her A–Z plan and not a sleep read.
+ * Its two letters: the article's and the next word's.
+ */
+export function letterAsk(b: Book, sleep = false, from = LETTER_ASK_FROM): { article: string; next: string } | undefined {
+  if (sleep || planOf(b)) return undefined
+  const last = lastFinish(b)
+  if (!last || last < from) return undefined
+  const a = articleLetters(b.title)
+  if (!a) return undefined
+  const said = typeof b.titleLetter === 'string' ? b.titleLetter.toUpperCase() : undefined
+  return said === a.article || said === a.next ? undefined : a
+}
+
 /** The finished books with a card waiting, newest finish first. */
 export function finishCards(books: Book[], from = RATING_ASK_FROM, sleep: ReadonlySet<string> = sleepReadIds(books)): Book[] {
   return pendingRatings(books, from)
-    .filter((b) => anyMissing(missingParts(b, sleep.has(b.id))))
+    .filter((b) => anyMissing(missingParts(b, sleep.has(b.id))) || !!letterAsk(b, sleep.has(b.id)))
     .sort((a, b) => lastFinish(b)!.localeCompare(lastFinish(a)!) || a.title.localeCompare(b.title))
 }
 

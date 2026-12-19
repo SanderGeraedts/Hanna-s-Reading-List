@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { drawSuggestion } from '#/lib/bingoSuggest'
 import { letterPool } from '#/lib/alphabetSuggest'
 import type { Book } from '#/lib/library'
-import { LETTERS, alphabetRounds, pickLetter, type AlphabetKind, type AlphabetYear } from '#/lib/alphabet'
+import { ARTICLE_RULE_FROM, LETTERS, alphabetRounds, articleLetters, pickLetter, titleLetterOf, type AlphabetKind, type AlphabetYear } from '#/lib/alphabet'
+import { planYearFor } from '#/lib/azPlan'
 import type { ShareSpec } from '#/lib/shareImage'
 import { Cover } from './common'
 import { ShareButton } from './ShareButton'
@@ -19,6 +20,8 @@ interface Props {
   /** on the dashboard: the letters only, no tips or share */
   compact?: boolean
   onOpen?: () => void
+  /** 📝 Plan on the Titles switch: opens the A–Z plan for that year (T-0248) */
+  onPlan?: (year: number) => void
 }
 
 const TITLES: Record<AlphabetKind, string> = { title: 'A–Z challenge', author: 'A–Z authors' }
@@ -33,8 +36,10 @@ const KINDS: Array<[AlphabetKind, string]> = [
  * tapping it lets Hanna pick which of the books that count stands for it
  * (#152). See alphabet.ts.
  */
-export function AlphabetCard({ books, onShowBook, onUpdate, kind: firstKind = 'title', year: forYear, compact = false, onOpen }: Props) {
+export function AlphabetCard({ books, onShowBook, onUpdate, kind: firstKind = 'title', year: forYear, compact = false, onOpen, onPlan }: Props) {
   const year = forYear ?? new Date().getFullYear()
+  const planYear = planYearFor()
+  const chooseRef = useRef<HTMLDivElement>(null)
   // the titles and the authors challenge in one block, with a switch
   const [kind, setKind] = useState<AlphabetKind>(firstKind)
   // the alphabet being played; finished ones are kept to look back on (29 Nov 2026)
@@ -231,7 +236,7 @@ export function AlphabetCard({ books, onShowBook, onUpdate, kind: firstKind = 't
         </section>
       )}
       {open && choosing && (
-        <div className="alphabet-choose">
+        <div className="alphabet-choose" ref={chooseRef} tabIndex={-1}>
           <p className="small-text">
             {options.length > 1 ? (
               <>
@@ -265,6 +270,33 @@ export function AlphabetCard({ books, onShowBook, onUpdate, kind: firstKind = 't
               })}
             </ul>
           )}
+          {/* an article title counts for one of two letters, hers to change (D-0144) */}
+          {kind === 'title' && year >= ARTICLE_RULE_FROM && (() => {
+            const pair = articleLetters(choosing.book.title)
+            const now = titleLetterOf(choosing.book, year)
+            if (!pair || !now || pair.article === pair.next) return null
+            const other = now === pair.article ? pair.next : pair.article
+            return (
+              <p className="small-text">
+                {choosing.book.title} counts for {now}.{' '}
+                <button
+                  type="button"
+                  className="link-btn small-text"
+                  onClick={() => {
+                    onUpdate(choosing.book.id, { titleLetter: other })
+                    setOpen(other)
+                    // the letter moves: focus stays in the panel
+                    window.setTimeout(() => {
+                      const panel = chooseRef.current
+                      if (panel && !panel.contains(document.activeElement)) panel.focus()
+                    }, 0)
+                  }}
+                >
+                  Count it for {other} instead
+                </button>
+              </p>
+            )
+          })()}
           <button type="button" className="link-btn small-text" onClick={() => onShowBook(choosing.book.id)}>
             Show {choosing.book.title} on the shelf
           </button>
@@ -280,6 +312,12 @@ export function AlphabetCard({ books, onShowBook, onUpdate, kind: firstKind = 't
       )}
       {!compact && (
         <div className="challenge-actions">
+          {/* 📝 Plan: the title A–Z plan page (T-0248), on Titles only */}
+          {kind === 'title' && onPlan && (
+            <button type="button" className="btn" aria-label={`Plan the title A–Z for ${planYear}`} onClick={() => onPlan(planYear)}>
+              <span aria-hidden>📝</span> Plan
+            </button>
+          )}
           <ShareButton spec={share} label={title} />
         </div>
       )}

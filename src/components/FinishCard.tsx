@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Book } from '#/lib/library'
 import { timesRead } from '#/lib/library'
-import { missingParts } from '#/lib/finishCard'
+import { letterAsk, missingParts } from '#/lib/finishCard'
 import { ratingText, spiceText, NO_SPICE } from '#/lib/ratings'
 import { StarRating } from './StarRating'
 import { ReactionStickers } from './ReactionStickers'
@@ -33,6 +33,9 @@ interface Props {
 export function FinishCard({ book, onShowBook, onSave, onSkip, onLater, nominate, bonus, sleep = false }: Props) {
   // what was missing when the card came: fixed, so the card doesn't change shape under her
   const [ask] = useState(() => missingParts(book, sleep))
+  // "Count for T or N?" for an article title (D-0144): nothing chosen beforehand; no choice saves N
+  const [letters] = useState(() => letterAsk(book, sleep))
+  const [letter, setLetter] = useState<string | undefined>(undefined)
   const [rating, setRating] = useState<number | undefined>(undefined)
   const [spice, setSpice] = useState<number | undefined>(undefined)
   const [reactions, setReactions] = useState<string[] | undefined>(undefined)
@@ -42,8 +45,11 @@ export function FinishCard({ book, onShowBook, onSave, onSkip, onLater, nominate
     if (ask.stars && rating) patch.rating = rating
     if (ask.spice && spice !== undefined) patch.spice = spice
     if (ask.stickers && reactions?.length) patch.reactions = reactions
+    if (letters) patch.titleLetter = letter ?? letters.next
     onSave(patch)
   }
+  // Skip saves the next word's letter, so the A–Z question is never asked twice
+  const skip = () => (letters ? onSave({ titleLetter: letters.next }) : onSkip())
   return (
     <li data-rating-for={book.id} className="finish-card">
       <button type="button" className="cover-btn" aria-label={`Open ${book.title}`} onClick={() => onShowBook(book.id)}>
@@ -93,6 +99,26 @@ export function FinishCard({ book, onShowBook, onSave, onSkip, onLater, nominate
             <span className="muted small-text">{spiceText(spice)}</span>
           </div>
         )}
+        {letters && (
+          <div className="waiting-rate finish-part">
+            <span className="finish-part-label small-text">A–Z</span>
+            <span className="small-text">
+              Count for {letters.article} or {letters.next}?
+            </span>
+            {[letters.article, letters.next].map((l) => (
+              <button
+                key={l}
+                type="button"
+                className="format-chip"
+                aria-pressed={letter === l}
+                aria-label={`Count ${book.title} for ${l}`}
+                onClick={() => setLetter(letter === l ? undefined : l)}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        )}
         {nominate}
         {bonus}
         <div className="chips">
@@ -104,7 +130,7 @@ export function FinishCard({ book, onShowBook, onSave, onSkip, onLater, nominate
               Later
             </button>
           )}
-          <button type="button" className="btn small" aria-label={`Skip: ${book.title}`} onClick={onSkip}>
+          <button type="button" className="btn small" aria-label={`Skip: ${book.title}`} onClick={skip}>
             Skip
           </button>
         </div>

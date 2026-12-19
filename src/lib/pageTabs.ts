@@ -272,6 +272,8 @@ export const HUBS: readonly Hub[] = [
 /** The menu entry a view sits under: itself, or the page it is a tab of. */
 export function tabOf(view: string): string {
   if (isValleyPart(view)) return 'valley'
+  // the title A–Z plan (T-0248) is a page of Challenges, under My year
+  if (view === 'azplan') return 'year'
   return HUBS.find((h) => h.subs.some((s) => s.view === view))?.id ?? view
 }
 

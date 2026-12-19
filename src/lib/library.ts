@@ -170,6 +170,17 @@ export interface Book {
   blindDate?: string
   /** the day (yyyy-mm-dd) she planned to start this pile book, from the Calendar (plannedDays.ts); left out = none */
   planned?: string
+  /**
+   * the letter an article title ("The Night Circus": T or N) counts for in the title A–Z, as she
+   * answered it (D-0144); it counts only while it is one of the title's two letters. Left out = the
+   * next word's letter (D-0002); see alphabet.ts
+   */
+  titleLetter?: string
+  /**
+   * the A–Z plan letter of this book: "<year>:<letter>", e.g. "2027:T" (D-0144); its start day is
+   * `planned`. Left out = not in a plan (D-0002); see azPlan.ts
+   */
+  azPlan?: string
   /** the day she last said "Keep it on my pile" after a year on it (someday.ts, stillOnPile); left out = never asked */
   pileAsked?: string
   /**
