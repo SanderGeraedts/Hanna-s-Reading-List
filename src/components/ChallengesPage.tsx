@@ -104,6 +104,8 @@ interface Props {
   wishCount?: number
   /** switches the shelf to the Wishlist bookcase */
   onOpenWishlist?: () => void
+  /** 📝 Plan on the title A–Z card: the A–Z plan page for that year (T-0248) */
+  onOpenPlan?: (year: number) => void
 }
 
 /**
@@ -114,7 +116,7 @@ interface Props {
  * Since D-0064 the page opens with a ring per challenge, and the first visit
  * after one is finished drops a short burst of confetti.
  */
-export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, wishCount = 0, onOpenWishlist }: Props) {
+export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, wishCount = 0, onOpenWishlist, onOpenPlan }: Props) {
   // next year too, so she can draft its challenges already (T-0130, D-0098)
   const years = useMemo(() => {
     const past = challengeYears(books)
@@ -473,7 +475,7 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
               onShowBook={onShowBook}
             />
           ) : (
-            <AlphabetCard key={`alphabet-${year}`} books={books} onShowBook={onShowBook} onUpdate={onUpdate} year={year} />
+            <AlphabetCard key={`alphabet-${year}`} books={books} onShowBook={onShowBook} onUpdate={onUpdate} year={year} onPlan={onOpenPlan} />
           )
         }
       />

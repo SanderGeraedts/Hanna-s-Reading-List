@@ -86,6 +86,7 @@ import { ducksQuack, gardenMood } from '#/lib/garden/gardenSounds'
 import { seriesPond } from '#/lib/garden/corner'
 import { todaysWeather } from '#/lib/garden/gardenDay'
 import { isNight as gardenNight, seasonOf as gardenSeason } from '#/lib/garden/seasons'
+const AzPlanPage = lazy(() => import('#/components/AzPlanPage').then((m) => ({ default: m.AzPlanPage })))
 const ChallengesPage = lazy(() => import('#/components/ChallengesPage').then((m) => ({ default: m.ChallengesPage })))
 import { ReminderToggle } from '#/components/ReminderToggle'
 const StatsPage = lazy(() => import('#/components/StatsPage').then((m) => ({ default: m.StatsPage })))
@@ -124,6 +125,7 @@ import { MissingWalk, openForWalk } from '#/components/MissingWalk'
 import { isCategory, ownedDecor } from '#/lib/creatures/shop'
 import type { ShopCategory } from '#/lib/creatures/shop'
 import type { ChallengeSection } from '#/components/ChallengesPage'
+import { pagePlanYear } from '#/lib/azPlan'
 import { useStorytelSync } from '#/lib/useStorytelSync'
 import { lastAutoSync, markAutoSync, shouldAutoSync } from '#/lib/storytelAutoSync'
 import type { Tab } from '#/components/AddBookDialog'
@@ -203,8 +205,9 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'valley' | 'home'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'valley' | 'home' | 'azplan'
     game?: GameId
+    year?: number
     focus?: ChallengeSection
     album?: AlbumId
     month?: string
@@ -234,7 +237,9 @@ export const Route = createFileRoute('/')({
       // the 🔮 prediction bracket (T-0170), a tab at the top of Darts (T-0235)
       search.view === 'bracket' ||
       // the Pop-up book, a tab at the top of My books (T-0237)
-      search.view === 'popup'
+      search.view === 'popup' ||
+      // the title A–Z plan (T-0248), from 📝 Plan on Challenges; &year= is the year it plans
+      search.view === 'azplan'
         ? search.view
         : // ?view=orchestra (its own page, folded into Night on 17 Dec 2026, T-0234) opens Night
           search.view === 'orchestra'
@@ -256,12 +261,15 @@ export const Route = createFileRoute('/')({
     const shop = isCategory(search.shop) ? search.shop : undefined
     // ?book=<id> opens that book on the shelf (the reminder's link, T-0133); taken off once used
     const book = typeof search.book === 'string' && search.book ? search.book : undefined
+    const planYear = Number(search.year)
+    const planYearOk = Number.isInteger(planYear) && planYear >= 2000 && planYear <= 2100
     return {
       ...(view && { view }),
       ...(!view && book && { book }),
       ...(view === 'challenges' && focus && { focus }),
       ...(view === 'calendar' && month && { month }),
       ...(view === 'calendar' && day && { day }),
+      ...(view === 'azplan' && planYearOk && { year: planYear }),
       ...(view === 'creatures' && step && { step }),
       ...(view === 'creatures' && shop && { shop }),
       // &album=stars opens the Albums page at that album (an "In your albums →" link, 5 Dec 2026)
@@ -1126,6 +1134,16 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     setShelfView({ ...START_VIEW, bookcase: 'sleep' })
     navigate({ search: {} })
   }, [navigate, select])
+  /** 📝 Plan on the title A–Z card: the A–Z plan page for that year (T-0248) */
+  const openAzPlan = useCallback(
+    (year: number) => {
+      select(null)
+      navigate({ search: { view: 'azplan', year } })
+    },
+    [navigate, select],
+  )
+  /** Add a book from the A–Z plan: told the book she added, or null when the dialog closes */
+  const addForPlan = useRef<((added: Book | null) => void) | null>(null)
   const openChallenges = useCallback(
     (focus: ChallengeSection) => {
       select(null)
@@ -2015,7 +2033,24 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             focus={search.focus}
             wishCount={wishes.length}
             onOpenWishlist={openWishlist}
+            onOpenPlan={openAzPlan}
           />
+          </PageWhileLoading>
+        )}
+        {view === 'azplan' && (
+          <PageWhileLoading>
+            <AzPlanPage
+              books={allBooks}
+              year={pagePlanYear(search.year, allBooks)}
+              onYear={(year) => navigate({ search: { view: 'azplan', year }, replace: true })}
+              onBack={() => openChallenges('alphabet')}
+              onShowBook={showBook}
+              onUpdate={updateBook}
+              onAddBook={(done) => {
+                addForPlan.current = done
+                setAdding('search')
+              }}
+            />
           </PageWhileLoading>
         )}
       </main>
@@ -2258,12 +2293,17 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               wishAdded.current()
               wishAdded.current = null
             }
+            // a book added for a letter of the A–Z plan (T-0248)
+            addForPlan.current?.(justAdded.current[justAdded.current.length - 1])
             return added
           }}
           onUpdate={updateBook}
           initialQuery={adding === 'wish' ? wishQuery : undefined}
           onClose={() => {
             setAdding(null)
+            const plan = addForPlan.current
+            addForPlan.current = null
+            plan?.(null)
             setWishQuery(undefined)
             wishAdded.current = null
           }}

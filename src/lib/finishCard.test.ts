@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { finishAnswered, finishCards, laterPatch, missingParts, notLater } from './finishCard'
+import { finishAnswered, finishCards, laterPatch, letterAsk, missingParts, notLater } from './finishCard'
 
 const book = (id: string, over: Partial<Book> = {}): Book => ({
   id,
@@ -56,5 +56,13 @@ describe('one finish card per finished book (3 December 2026)', () => {
     expect(later).toEqual({ a: '2026-12-03' })
     expect(notLater(cards, later, '2026-12-03').map((b) => b.id)).toEqual(['b'])
     expect(notLater(cards, later, '2026-12-04').map((b) => b.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('Count for T or N? (T-0248)', () => {
+  it('a titleLetter that is not a string (a bad sync) asks again instead of throwing', () => {
+    const nc = book('nc', { title: 'The Night Circus', finished: ['2026-12-19'], titleLetter: 7 as unknown as string })
+    expect(letterAsk(nc)).toEqual({ article: 'T', next: 'N' })
+    expect(letterAsk({ ...nc, titleLetter: 'n' })).toBeUndefined()
   })
 })

@@ -26404,3 +26404,362 @@ html[data-wallpaper='midnight'] {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* ---- 📝 The title A–Z plan page (T-0248, 19 Dec 2026): knitted like Stats and Series (T-0241) ----
+   Cream letter tiles stitched inside, a ribbed band along the top of every card, knitted tags.
+   Tile text is #4a3b5c ink on cream (about 9:1), never on the knitting. */
+.azplan-page {
+  max-width: 72rem;
+  margin: 0 auto;
+  display: grid;
+  gap: var(--space-3, 1rem);
+  min-width: 0;
+}
+.azplan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  color: var(--header-ink);
+}
+.azplan-head h1 {
+  margin: 0;
+}
+.azplan-head h1:focus {
+  outline: none;
+}
+.azplan-head h1:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* on the wallpaper: the solid pills of the shelf's filters, so they read on any wallpaper */
+.azplan-back {
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+  border-color: var(--pill-border);
+}
+.azplan-years {
+  order: 3;
+  max-width: 100%;
+  background: var(--pill-bg);
+  border-color: var(--pill-border);
+}
+/* the year switch on a line of its own, under the heading */
+.azplan-head:has(.azplan-years)::after {
+  content: '';
+  order: 2;
+  flex-basis: 100%;
+}
+.azplan-years button {
+  color: var(--pill-muted);
+}
+.azplan-years button[aria-pressed='true'] {
+  background: var(--yarn-cream);
+  color: #4a3b5c;
+  outline: 1.5px dashed var(--yarn-deep);
+  outline-offset: -4px;
+}
+.azplan-years button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* each card reads as knitted: the ribbed band of T-0241 along its top, never behind its text */
+.azplan-page .dash-card {
+  position: relative;
+  overflow: hidden;
+  padding-top: calc(var(--space-5) + 4px);
+  min-width: 0;
+}
+.azplan-page .dash-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, var(--yarn-main) 0 3px, color-mix(in srgb, var(--yarn-main), #000 12%) 3px 6px);
+  pointer-events: none;
+}
+.azplan-page h2 {
+  margin: 0 0 var(--space-3);
+}
+.azplan-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+.azplan-tags .knit-tag {
+  margin-left: 0;
+}
+.azplan-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+}
+.azplan-status p {
+  margin: 0;
+}
+.azplan-status:has(> div:empty) {
+  margin-top: var(--space-2);
+}
+/* the 26 letter tiles: 4 a row on a phone, 6 on a small tablet, 9 from 720 px */
+.azplan-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+@media (min-width: 480px) {
+  .azplan-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (min-width: 720px) {
+  .azplan-grid {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+}
+.azplan-tile {
+  position: relative;
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.35rem 0.35rem 0.3rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--yarn-cream);
+  color: #4a3b5c;
+  outline: 1.5px dashed var(--yarn-deep);
+  outline-offset: -4px;
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
+}
+.azplan-tile.open {
+  box-shadow: 0 0 0 3px var(--yarn-pink);
+}
+.azplan-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.azplan-cover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 3px;
+}
+.azplan-cover .dash-cover {
+  width: 100%;
+  height: 100%;
+  box-shadow: none;
+  font-size: 0.55rem;
+  overflow: hidden;
+  padding: 0.2rem;
+}
+.azplan-cover img.dash-cover {
+  padding: 0;
+}
+.azplan-letter {
+  font-family: var(--serif);
+  font-size: 1.8rem;
+  line-height: 1;
+}
+.azplan-tile.nothing .azplan-letter {
+  /* faded, yet 4.0:1 on the cream tile, which stays cream in every wallpaper and night mode */
+  color: #7d7185;
+}
+.azplan-badge {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  min-width: 1.2rem;
+  padding: 0 0.2rem;
+  border-radius: var(--radius-small);
+  background: #4a3b5c;
+  color: #fff;
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.azplan-tile.done .azplan-badge {
+  background: var(--yarn-pink);
+  color: #4a3b5c;
+  outline: 1px solid #4a3b5c;
+}
+.azplan-small {
+  font-size: var(--fs-tiny);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+/* the letter panel: the A–Z card's panel (D-0070) */
+.azplan-panel p {
+  margin: 0;
+}
+.azplan-picked {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-width: 0;
+}
+.azplan-picked > div {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.azplan-title {
+  font-family: var(--serif);
+  overflow-wrap: anywhere;
+}
+.azplan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.azplan-add {
+  justify-self: start;
+}
+.azplan-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.azplan-choice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.azplan-choice.on {
+  border-color: var(--yarn-pink);
+  box-shadow: 0 0 0 2px var(--yarn-pink);
+  cursor: default;
+}
+.azplan-choice:focus-visible,
+.azplan-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.azplan-choice-text {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.azplan-choice-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+/* start days, month by month: one column on a phone, two from 720 px, three from 1100 px */
+.azplan-months {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3) var(--space-5);
+}
+@media (min-width: 720px) {
+  .azplan-months {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .azplan-months {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.azplan-month {
+  min-width: 0;
+}
+.azplan-month h3 {
+  margin: 0 0 var(--space-1);
+  font-family: var(--serif);
+  font-size: var(--fs-body);
+}
+.azplan-month p {
+  margin: 0;
+}
+.azplan-month ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.azplan-row {
+  display: grid;
+  grid-template-columns: 5.2rem auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.azplan-row:hover {
+  background: var(--surface-sunken);
+}
+.azplan-row .knit-tag {
+  margin-left: 0;
+}
+.azplan-row-day {
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.azplan-row-day.behind {
+  color: var(--warning);
+}
+.azplan-row-text {
+  display: grid;
+  min-width: 0;
+}
+.azplan-row-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.azplan-row-text .knit-tag {
+  margin-left: var(--space-2);
+}
+@media (min-width: 720px) {
+  .azplan-row-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+}
+@media (max-width: 479px) {
+  .azplan-back,
+  .azplan-years {
+    width: 100%;
+  }
+  .azplan-years button {
+    flex: 1;
+  }
+  .azplan-row {
+    grid-template-columns: 4.6rem auto auto minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+}
