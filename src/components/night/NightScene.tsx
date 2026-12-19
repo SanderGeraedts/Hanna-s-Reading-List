@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import type { Sheep } from '#/lib/garden/sheep'
 import { sheepName } from '#/lib/garden/sheep'
 import type { NightInstrument } from '#/lib/music/nightStage'
@@ -9,11 +9,13 @@ import { FIGURES } from '#/lib/stars/figures'
 import type { LitConstellation } from '#/lib/stars/starSky'
 import { moonPath } from '#/lib/night/moon'
 import type { MoonPhase } from '#/lib/night/moon'
-import { SheepIcon } from '../garden/SheepFlat'
 import { DogFlat } from '../garden/CornerFlat'
 import { NightInstrumentIcon } from '../music/NightStage'
+import { PlushFelt, THREAD } from '../PlushFelt'
 import type { Quilt } from '#/lib/night/quilt'
 import { QuiltSquares, quiltBox } from './QuiltDrawing'
+import { NightFelt } from './NightFelt'
+import { NightSheep } from './NightSheep'
 
 /**
  * The night scene on the 🌙 Night page (Hanna, 4 December 2026): one flat storybook drawing, so
@@ -27,6 +29,14 @@ import { QuiltSquares, quiltBox } from './QuiltDrawing'
  *   stage with its instruments, always glowing and swaying.
  *
  * With reduce motion nothing moves. Every constellation, sheep and instrument is a button.
+ *
+ * Felt (T-0229): a woven fabric sky with a pink haze over the hill, cross-stitched background
+ * stars, a sewn felt moon, a layered felt hill with stitched grass, a felt fence and stage, felt-cord
+ * instruments, sleepy felt sheep and a felt quilt. At most two felt filters per scene, in the
+ * scene's own defs (the hidden share copy carries its own): the big one on the moon disc, the
+ * fence, the stage's platform and arch and the quilt; the small one on each sheep. Nothing else is
+ * filtered: not the sky, the hill, the clouds, the stars, the constellations, the instruments or
+ * her dog. The constellations are drawn exactly as before, above the fabric.
  */
 
 export type Pick =
@@ -98,6 +108,10 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
   // in the share picture nothing is a button and nothing is named
   const tap = share ? () => ({}) : press
   const named = (text: string) => (share ? {} : { 'aria-label': text })
+  // the scene's own ids: the page holds the visible scene and the hidden share copy
+  const uid = `night-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const ids = { sky: `${uid}-sky`, haze: `${uid}-haze`, glow: `${uid}-glow`, light: `${uid}-light`, weave: `${uid}-weave`, fibre: `${uid}-fibre`, lit: `${uid}-lit`, big: `${uid}-felt`, small: `${uid}-felt-small` }
+  const big = `url(#${ids.big})`
   const { w: W, h: H } = size
   const phone = W < H
   const moonBox = phone ? 72 : 120
@@ -162,6 +176,19 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
   const stageY = ground(stageX) + (phone ? 52 : 46)
   const step = sheep.length ? (lullabySeconds * 0.7) / sheep.length : 0
   const lit = moonPath(moonX, moonY, moonR, moon)
+  // the hill's edge (placement depends on `ground()` and this curve: both as before)
+  const hillEdge = (dy = 0) => `M 0 ${ground(0) + dy} Q ${W / 2} ${hillTop - 26 + dy} ${W} ${ground(W) + dy}`
+  const hillShape = (dy = 0) => `${hillEdge(dy)} L ${W} ${H} L 0 ${H} Z`
+  // little "V" grass stitches at fixed spots below the hill's edge
+  const grass = useMemo(
+    () =>
+      scatter(phone ? 22 : 40, 11).map(([u, v]) => {
+        const x = 6 + u * (W - 12)
+        const top = ground(x) + 8
+        return { x, y: top + v * Math.max(0, H - top - 8) }
+      }),
+    [phone, W, H, hillTop], // eslint-disable-line react-hooks/exhaustive-deps
+  )
   const label = empty
     ? 'A quiet night sky over a moonlit hill.'
     : `Tonight's sky with ${constellations.filter((l) => l.nights.length).length} constellations lit, the ${moon.name.toLowerCase()}, ${sheep.length + more + (jumper ? 1 : 0)} sheep on the hill and ${instruments.length} night instruments.`
@@ -176,32 +203,65 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
       style={{ ['--night-beat' as string]: '1.86s' }}
     >
       <defs>
-        <linearGradient id="night-sky-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#0e1640" />
-          <stop offset="70%" stopColor="#1c2a66" />
-          <stop offset="100%" stopColor="#2a3a78" />
+        <linearGradient id={ids.sky} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#10163f" />
+          <stop offset="60%" stopColor="#1f2862" />
+          <stop offset="100%" stopColor="#3b3a7a" />
         </linearGradient>
-        <radialGradient id="night-moon-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#fbeec1" stopOpacity={0.35} />
+        <linearGradient id={ids.haze} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#e8b4c4" stopOpacity={0} />
+          <stop offset="100%" stopColor="#e8b4c4" stopOpacity={0.1} />
+        </linearGradient>
+        <radialGradient id={ids.glow} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#fbeec1" stopOpacity={0.32} />
+          <stop offset="45%" stopColor="#fbeec1" stopOpacity={0.12} />
           <stop offset="100%" stopColor="#fbeec1" stopOpacity={0} />
         </radialGradient>
-        <radialGradient id="night-stage-light" cx="50%" cy="70%" r="60%">
+        <radialGradient id={ids.light} cx="50%" cy="70%" r="60%">
           <stop offset="0%" stopColor="#f3e6b0" stopOpacity={0.32} />
           <stop offset="100%" stopColor="#f3e6b0" stopOpacity={0} />
         </radialGradient>
+        {/* the fabric: a faint weave in the sky, fibres in the hill (patterns, no filter) */}
+        <pattern id={ids.weave} width={6} height={6} patternUnits="userSpaceOnUse">
+          <path d="M0 3 H6 M3 0 V6" stroke="#c9c6ee" strokeWidth={0.6} opacity={0.045} />
+        </pattern>
+        <pattern id={ids.fibre} width={7} height={7} patternUnits="userSpaceOnUse">
+          <path d="M1 2 l1.2 -0.7" stroke="#fbf5ea" strokeOpacity={0.07} strokeWidth={0.5} strokeLinecap="round" />
+          <path d="M4 5.6 l1.3 0.5" stroke="#1d2a22" strokeOpacity={0.08} strokeWidth={0.5} strokeLinecap="round" />
+        </pattern>
+        {lit && (
+          <clipPath id={ids.lit}>
+            <path d={lit} />
+          </clipPath>
+        )}
+        <PlushFelt id={ids.big} shadow={0.3} />
+        <NightFelt id={ids.small} />
       </defs>
-      <rect width={W} height={H} fill="url(#night-sky-fill)" />
-      {/* tiny golden background stars */}
-      <g aria-hidden="true">
-        {scatter(phone ? 34 : 60, 5).map(([u, v], i) => (
-          <circle key={i} cx={u * W} cy={v * skyBottom} r={0.5 + (i % 3) * 0.35} fill="#f7e3a1" opacity={0.35 + (i % 4) * 0.1} />
-        ))}
+      <rect width={W} height={H} fill={`url(#${ids.sky})`} />
+      <rect y={hillTop - 0.12 * skyBottom} width={W} height={0.12 * skyBottom + 28} fill={`url(#${ids.haze})`} aria-hidden="true" />
+      <rect width={W} height={hillTop + 28} fill={`url(#${ids.weave})`} aria-hidden="true" />
+      {/* tiny golden background stars, as cross-stitches */}
+      <g aria-hidden="true" stroke="#f7e3a1" strokeWidth={0.5} strokeLinecap="round">
+        {scatter(phone ? 34 : 60, 5).map(([u, v], i) => {
+          const a = (2 * (0.5 + (i % 3) * 0.35) + 0.8) / 2 / Math.SQRT2
+          const x = u * W
+          const y = v * skyBottom
+          return <path key={i} d={`M${x - a} ${y - a} L${x + a} ${y + a} M${x + a} ${y - a} L${x - a} ${y + a}`} opacity={0.35 + (i % 4) * 0.1} />
+        })}
       </g>
-      {/* tonight's real moon */}
+      {/* tonight's real moon: a sewn felt disc in its glow */}
       <g className="night-moon" aria-hidden="true">
-        <circle cx={moonX} cy={moonY} r={moonR * 2.2} fill="url(#night-moon-glow)" />
-        <circle cx={moonX} cy={moonY} r={moonR} fill="#2b3772" />
-        {lit && <path d={lit} fill="#fbeec1" />}
+        <circle cx={moonX} cy={moonY} r={moonR * 2.8} fill={`url(#${ids.glow})`} />
+        <g filter={big}>
+          <circle cx={moonX} cy={moonY} r={moonR} fill="#2e3470" />
+          <circle cx={moonX} cy={moonY} r={moonR * 0.86} fill="none" stroke={THREAD} strokeWidth={0.6} strokeDasharray="1.6 1.3" strokeLinecap="round" opacity={0.3} />
+          {lit && (
+            <>
+              <path d={lit} fill="#fbeec1" />
+              <circle cx={moonX} cy={moonY} r={moonR * 0.82} clipPath={`url(#${ids.lit})`} fill="none" stroke="#c9b27a" strokeWidth={0.7} strokeDasharray="1.6 1.3" strokeLinecap="round" opacity={0.7} />
+            </>
+          )}
+        </g>
       </g>
       {/* this season's constellations */}
       {constellations.map((l, i) => {
@@ -262,26 +322,47 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
           [0.84, 2, 0.9],
         ].map(([u, dy, s], i) => (
           <g key={i} className="night-cloud" style={{ animationDelay: `${-i * 17}s` }} transform={`translate(${u * W} ${skyBottom + 4 + dy}) scale(${s * (phone ? 0.8 : 1.2)})`}>
-            <ellipse cx={-14} cy={2} rx={18} ry={6} fill="#c9cfee" opacity={0.18} />
-            <ellipse cx={4} cy={-2} rx={20} ry={8} fill="#c9cfee" opacity={0.2} />
-            <ellipse cx={20} cy={3} rx={14} ry={5} fill="#c9cfee" opacity={0.16} />
+            <ellipse cx={-14} cy={2} rx={18} ry={6} fill="#8f8fc4" opacity={0.32} />
+            <ellipse cx={4} cy={-2} rx={20} ry={8} fill="#8f8fc4" opacity={0.32} />
+            <ellipse cx={20} cy={3} rx={14} ry={5} fill="#8f8fc4" opacity={0.32} />
+            <path d="M -12 -3 A 16.5 5.5 0 0 1 20 -3" fill="none" stroke={THREAD} strokeWidth={0.6} strokeDasharray="1.6 1.3" strokeLinecap="round" opacity={0.35} />
           </g>
         ))}
       </g>
-      {/* the moonlit soft-green hill, with a pale moonlight edge */}
-      <path d={`M 0 ${ground(0)} Q ${W / 2} ${hillTop - 26} ${W} ${ground(W)} L ${W} ${H} L 0 ${H} Z`} fill="#3d5a4c" />
-      <path d={`M 0 ${ground(0)} Q ${W / 2} ${hillTop - 26} ${W} ${ground(W)}`} fill="none" stroke="#dcebd8" strokeOpacity={0.45} strokeWidth={2} />
-      <ellipse cx={W * 0.35} cy={H - 8} rx={W * 0.45} ry={H * 0.12} fill="#344f42" opacity={0.7} aria-hidden="true" />
+      {/* the moonlit soft-green hill: layered felt with fibres, a running stitch under its moonlit
+          edge and little stitched grass */}
+      <path d={hillShape(-3)} fill="#4a6b5a" aria-hidden="true" />
+      <path d={hillShape()} fill="#3d5a4c" />
+      <path d={hillShape()} fill={`url(#${ids.fibre})`} aria-hidden="true" />
+      <path d={hillEdge(4)} fill="none" stroke="#dcebd8" strokeOpacity={0.5} strokeWidth={1.1} strokeDasharray="3 2.4" strokeLinecap="round" aria-hidden="true" />
+      <ellipse cx={W * 0.35} cy={H - 8} rx={W * 0.45} ry={H * 0.12} fill="#33503f" opacity={0.7} aria-hidden="true" />
+      <g className="night-grass" aria-hidden="true" stroke="#8fb59a" strokeWidth={0.9} strokeLinecap="round" opacity={0.55} fill="none">
+        {grass.map(({ x, y }, i) => (
+          <path key={i} d={`M${x} ${y} l${(-3.5 * Math.sin(0.436)).toFixed(2)} ${(-3.5 * Math.cos(0.436)).toFixed(2)} M${x} ${y} l${(3.5 * Math.sin(0.436)).toFixed(2)} ${(-3.5 * Math.cos(0.436)).toFixed(2)}`} />
+        ))}
+      </g>
       {/* the night stage on the hill, beside the flock */}
       <g className="night-stage-spot" aria-hidden={instruments.length ? undefined : true}>
-        <ellipse cx={stageX} cy={stageY - 20} rx={stageW * 0.62} ry={phone ? 46 : 52} fill="url(#night-stage-light)" />
-        <path
-          d={`M ${stageX - stageW / 2} ${stageY} A ${stageW / 2} ${stageW / 2.2} 0 0 1 ${stageX + stageW / 2} ${stageY} L ${stageX + stageW / 2 - 6} ${stageY} A ${stageW / 2 - 12} ${stageW / 2.2 - 10} 0 0 0 ${stageX - stageW / 2 + 6} ${stageY} Z`}
-          fill="#f3e6b0"
-          opacity={0.5}
-        />
-        <ellipse cx={stageX} cy={stageY + 4} rx={stageW / 2} ry={phone ? 7 : 9} fill="#3a3568" />
-        <ellipse cx={stageX} cy={stageY + 2} rx={stageW / 2 - 3} ry={phone ? 5.5 : 7} fill="#4b4585" />
+        <ellipse cx={stageX} cy={stageY - 20} rx={stageW * 0.62} ry={phone ? 46 : 52} fill={`url(#${ids.light})`} />
+        {/* the felt arch and platform, with running stitches */}
+        <g filter={big}>
+          <path
+            d={`M ${stageX - stageW / 2} ${stageY} A ${stageW / 2} ${stageW / 2.2} 0 0 1 ${stageX + stageW / 2} ${stageY} L ${stageX + stageW / 2 - 6} ${stageY} A ${stageW / 2 - 12} ${stageW / 2.2 - 10} 0 0 0 ${stageX - stageW / 2 + 6} ${stageY} Z`}
+            fill="#efe3c0"
+            opacity={0.75}
+          />
+          <path
+            d={`M ${stageX - stageW / 2 + 3} ${stageY - 1} A ${stageW / 2 - 6} ${stageW / 2.2 - 5} 0 0 1 ${stageX + stageW / 2 - 3} ${stageY - 1}`}
+            fill="none"
+            stroke="#c9b27a"
+            strokeWidth={0.8}
+            strokeDasharray="1.6 1.3"
+            strokeLinecap="round"
+          />
+          <ellipse cx={stageX} cy={stageY + 4} rx={stageW / 2} ry={phone ? 7 : 9} fill="#3a3568" />
+          <ellipse cx={stageX} cy={stageY + 2} rx={stageW / 2 - 3} ry={phone ? 5.5 : 7} fill="#5a5296" />
+          <ellipse cx={stageX} cy={stageY + 2} rx={stageW / 2 - 7} ry={phone ? 3.6 : 5} fill="none" stroke={THREAD} strokeWidth={0.6} strokeDasharray="1.6 1.3" strokeLinecap="round" opacity={0.7} />
+        </g>
         {instruments.map((inst, i) => {
           const n = instruments.length
           const front = Math.min(n, phone ? 4 : 6)
@@ -297,7 +378,7 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
             <g key={`${inst.id}-${i}`} transform={`translate(${x} ${y}) scale(${s})`} data-night-instrument={inst.id} {...named(inst.name)} {...tap(() => onPick({ kind: 'instrument', index: i }))}>
               <g className="night-stage-instrument" style={{ animationDelay: `${(i % 4) * 0.6}s` }}>
                 <ellipse className="night-stage-halo" cx={0} cy={-11} rx={14} ry={15} fill={inst.tint} opacity={0.25} />
-                <NightInstrumentIcon id={inst.id} tint={inst.tint} />
+                <NightInstrumentIcon id={inst.id} tint={inst.tint} felt />
               </g>
             </g>
           )
@@ -306,19 +387,19 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
       {/* the fence: tap it and the newest sheep jumps again */}
       <g className="night-fence" {...named('The fence: let the newest sheep jump again')} {...tap(onFence)} transform={`translate(${fenceX} ${fenceY})`}>
         <rect x={-22} y={-30} width={44} height={34} fill="transparent" />
-        <g fill="#8a6a4a">
-          <rect x={-13} y={-22} width={3} height={22} />
-          <rect x={10} y={-22} width={3} height={22} />
-          <rect x={-16} y={-18} width={32} height={2.4} fill="#a7835e" />
-          <rect x={-16} y={-10} width={32} height={2.4} fill="#a7835e" />
+        <g filter={big}>
+          <rect x={-13} y={-22} width={3} height={22} rx={1.2} fill="#9a7652" />
+          <rect x={10} y={-22} width={3} height={22} rx={1.2} fill="#9a7652" />
+          <rect x={-16} y={-18} width={32} height={2.4} rx={1.1} fill="#b48c64" />
+          <rect x={-16} y={-10} width={32} height={2.4} rx={1.1} fill="#b48c64" />
+          <path d="M-11.5 -21 V-1 M11.5 -21 V-1 M-15 -16.8 H15 M-15 -8.8 H15" fill="none" stroke={THREAD} strokeWidth={0.45} strokeDasharray="1.4 1.2" strokeLinecap="round" opacity={0.8} />
         </g>
       </g>
       {/* the year's patchwork quilt on the grass, and her dog lying on it (scenery: nothing to tap) */}
       {quilt && (
         <g className="night-quilt-on-grass" aria-hidden="true" transform={`translate(${qx} ${qy}) matrix(1 0 ${-lean} ${squash} 0 0)`}>
           <rect x={-qs * 0.12} y={-qs * 0.12} width={qBox.w + qs * 0.24} height={qBox.h + qs * 0.24} rx={qs * 0.14} fill="#2f4639" opacity={0.55} />
-          {quilt.squares.length === 0 && <rect width={qBox.w} height={qBox.h} rx={qs * 0.1} fill="#c8b1ee" opacity={0.35} stroke="#fffaf0" strokeOpacity={0.6} strokeDasharray="3 3" />}
-          <QuiltSquares quilt={quilt} size={qs} />
+          <QuiltSquares quilt={quilt} size={qs} felt={ids.big} />
         </g>
       )}
       {dog && (
@@ -330,14 +411,14 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
           <DogFlat colours={dog.colours} spot={{ x: 0, z: 0, turn: Math.PI / 2 }} sitting={!quilt} onBench={false} roll={false} butterfly={false} />
         </g>
       )}
-      {/* this year's flock, softly glowing white */}
+      {/* this year's flock: sleepy felt sheep */}
       {sheep.map((s, i) => {
         const p = flockSpots[i]
         return (
-          <g key={s.day} className="night-sheep" transform={`translate(${p.x} ${p.y}) scale(${p.flip ? -p.scale : p.scale} ${p.scale})`} {...named(sheepName(s))} {...tap(() => onPick({ kind: 'sheep', sheep: s }))}>
+          <g key={s.day} className="night-sheep" transform={`translate(${p.x} ${p.y}) scale(${p.scale})`} {...named(sheepName(s))} {...tap(() => onPick({ kind: 'sheep', sheep: s }))}>
             <rect x={-11} y={-16} width={22} height={18} fill="transparent" />
-            <g className="night-sheep-body" style={{ transitionDelay: lullaby ? `${i * step}s` : '0s' }}>
-              <SheepIcon kind={s.kind} grazing={i % 3 !== 2} />
+            <g className="night-sheep-body" style={{ transitionDelay: lullaby ? `${i * step}s` : '0s', ['--lie' as string]: `${i * step}s` }}>
+              <NightSheep kind={s.kind} grazing={i % 3 !== 2} flip={p.flip} felt={ids.small} />
             </g>
           </g>
         )
@@ -357,7 +438,7 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
             <g className="night-sheep-more" aria-hidden="true" transform={`rotate(-4 ${fenceX} ${fenceY - 14})`}>
               <rect x={fenceX - w * 0.3} y={y - fs * 0.5} width={fs * 0.12} height={fs * 0.55} fill="#3b2a1a" />
               <rect x={fenceX + w * 0.3 - fs * 0.12} y={y - fs * 0.5} width={fs * 0.12} height={fs * 0.55} fill="#3b2a1a" />
-              <rect x={x} y={y} width={w} height={h} rx={fs * 0.18} fill="#8a6440" stroke="#5e4128" strokeWidth={fs * 0.12} />
+              <rect x={x} y={y} width={w} height={h} rx={fs * 0.18} fill="#82603d" stroke="#5e4128" strokeWidth={fs * 0.12} />
               <text x={x + w / 2} y={y + h * 0.7} fontSize={fs} textAnchor="middle" fill="#f6ead0" fontWeight={700}>
                 {text}
               </text>
@@ -367,8 +448,8 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
       {jumper && (
         <g key={jumpKey} transform={`translate(${fenceX} ${fenceY}) scale(${sheepScale})`} className="night-sheep" {...named(sheepName(jumper))} {...tap(() => onPick({ kind: 'sheep', sheep: jumper }))}>
           <g className={reduce ? 'night-jumper still' : 'night-jumper'}>
-            <g className="night-sheep-body" style={{ transitionDelay: lullaby ? `${sheep.length * step}s` : '0s' }}>
-              <SheepIcon kind={jumper.kind} />
+            <g className="night-sheep-body" style={{ transitionDelay: lullaby ? `${sheep.length * step}s` : '0s', ['--lie' as string]: `${sheep.length * step}s` }}>
+              <NightSheep kind={jumper.kind} felt={ids.small} />
             </g>
           </g>
         </g>

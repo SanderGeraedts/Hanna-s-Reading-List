@@ -173,6 +173,51 @@ describe('the Night page', () => {
     expect(asked).toEqual(['quilts'])
   })
 
+  it('draws the night in felt (T-0229): two felt filters per scene, sleepy sheep, month patches, constellations unfiltered', () => {
+    const { container } = render(<NightPage books={[sleepy('a', [...nights('2026-01-01', 31), ...nights('2026-10-01', 3), ...nights('2026-12-01', 4)])]} today={TODAY} />)
+    const scenes = [...container.querySelectorAll('svg.night-scene')]
+    // the visible scene and the hidden share copy, each with its own two filters
+    expect(scenes).toHaveLength(2)
+    const ids = scenes.map((svg) => [...svg.querySelectorAll('filter')].map((f) => f.id))
+    for (const own of ids) expect(own).toHaveLength(2)
+    expect(new Set(ids.flat()).size).toBe(4)
+    for (const svg of scenes) {
+      // every filter used in a scene is its own
+      const own = [...svg.querySelectorAll('filter')].map((f) => `url(#${f.id})`)
+      for (const g of svg.querySelectorAll('[filter]')) expect(own).toContain(g.getAttribute('filter'))
+      // no filter on or over the constellations, the instruments or the sheep's eyes
+      for (const el of svg.querySelectorAll('.night-constellation, [data-night-instrument], .night-sheep-eye-open, .night-sheep-eye-shut')) expect(el.closest('[filter]')).toBeNull()
+      // every sheep: half-closed eyes, the closed ones hidden by an attribute (the share picture has no CSS)
+      const flock = svg.querySelectorAll('.night-sheep')
+      expect(flock.length).toBeGreaterThan(0)
+      for (const s of flock) {
+        expect(s.querySelector('.night-sheep-eye-open')).toBeTruthy()
+        expect(s.querySelector('.night-sheep-eye-shut')?.getAttribute('opacity')).toBe('0')
+      }
+      // no sheep's felt is mirrored: a mirrored filter lights the back of the felt and the sheep
+      // turns almost black (T-0229 review); a sheep facing left mirrors its shapes inside the filter
+      const mirrored = (el: Element | null): boolean => {
+        for (let a = el?.parentElement; a && a !== svg; a = a.parentElement) {
+          const t = a.getAttribute('transform') ?? ''
+          for (const m of t.matchAll(/scale\(\s*([-\d.e]+)(?:[\s,]+([-\d.e]+))?\s*\)/g)) if (Number(m[1]) < 0 || Number(m[2] ?? m[1]) < 0) return true
+        }
+        return false
+      }
+      const felted = [...flock].map((s) => s.querySelector('[filter]'))
+      expect(felted.every(Boolean)).toBe(true)
+      for (const g of felted) expect(mirrored(g)).toBe(false)
+      // and some of them do face left, mirrored inside the filter
+      expect(felted.some((g) => g?.firstElementChild?.getAttribute('transform') === 'scale(-1 1)')).toBe(true)
+    }
+    // the quilt's patches by month: January slate, October mustard, each with its motif
+    const quilt = scenes[0].querySelector('.night-quilt-on-grass') as Element
+    expect(quilt.querySelector('[data-month="2026-01"]')?.getAttribute('data-patch')).toBe('#9fb1c4')
+    expect(quilt.querySelector('[data-month="2026-10"]')?.getAttribute('data-patch')).toBe('#d8b96a')
+    expect(quilt.querySelectorAll('.night-quilt-motif')).toHaveLength(11)
+    // January's 31 nights are all stitched on
+    expect(quilt.querySelectorAll('.night-quilt > g:not([filter]):not(.night-quilt-cross)')[0].children[0].children).toHaveLength(31)
+  })
+
   it('counts only the shown season’s finished constellations in the link to ✨ Your stars', () => {
     // an autumn constellation finished, and two winter nights: Canis Minor finished
     const books = [sleepy('a', [...nights('2026-09-01', 4), ...nights('2026-12-01', 3)])]
