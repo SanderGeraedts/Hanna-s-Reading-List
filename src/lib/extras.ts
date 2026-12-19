@@ -44,6 +44,8 @@ import { cleanTree } from './tree/store'
 import type { Tree } from './tree/store'
 import { cleanSdMonth } from './somedayMonth/store'
 import type { SdMonth } from './somedayMonth/store'
+import { cleanHome } from './home/store'
+import type { Home } from './home/store'
 
 /**
  * The extras entry (D-0107): small settings that ride in her own challenges, so the server at
@@ -65,6 +67,10 @@ import type { SdMonth } from './somedayMonth/store'
  *
  * And her Someday book of the month (T-0198, 11 December 2026): one `sdMonth` key, the newest
  * three months' picks and two years of stars, under 250 bytes at most (somedayMonth/store.ts, no imports).
+ *
+ * And her 🐨 Home (T-0247, 19 December 2026): one compact `home` key, the koala's name and leaves,
+ * her jobs per day and the day's list, under 300 bytes at most (home/store.ts, which imports only its
+ * jobs list). Her own treats went from at most 10 to at most 7 waiting to make room (D-0143).
  *
  * And her real concerts (5 December 2026): one `concerts` key, at most 16 entries (concerts.ts).
  * And her podcasts (5 December 2026): one `podcasts` key, a bookmark per podcast, at most 6 and
@@ -161,10 +167,14 @@ export interface Extras {
   tree?: Tree
   /** her Someday book of the month: the picks and stars (T-0198, 11 Dec 2026), under 250 bytes at most */
   sdMonth?: SdMonth
+  /** her 🐨 Home: the koala, her jobs per day and the day's list (T-0247, 19 Dec 2026), under 300 bytes at most */
+  home?: Home
 }
 
-/** at most 10 treats at a time (Hanna's cap, 29 November 2026; D-0120 §1, D-0125 §6): room for the dog and the practice tick */
-export const MAX_TREATS = 10
+/** at most 7 treats waiting at once (Hanna, 19 December 2026, D-0143; was 10, D-0120 §1): room for 🐨 Home. No new treat while 7 or more wait. */
+export const MAX_TREATS = 7
+/** treats she already has are never cut by the cap (D-0143): the cleaner still keeps up to 10, as before */
+export const TREATS_KEPT = 10
 export const MAX_TREAT_TEXT = 60
 export const TREAT_EVERY_MIN = 2
 export const TREAT_EVERY_MAX = 100
@@ -210,6 +220,7 @@ export function extrasOf(list: readonly OwnChallenge[]): Extras {
     ...(e.veg !== undefined && { veg: e.veg }),
     ...(e.tree !== undefined && { tree: e.tree }),
     ...(e.sdMonth !== undefined && { sdMonth: e.sdMonth }),
+    ...(e.home !== undefined && { home: e.home }),
   }
 }
 
@@ -217,7 +228,7 @@ export const extrasEmpty = (x: Extras) =>
   x.treatEvery === undefined && !x.treats?.length && !Object.keys(x.keptDays ?? {}).length && !Object.keys(x.darts ?? {}).length &&
   !Object.keys(x.dog ?? {}).length && !Object.keys(x.practice ?? {}).length && !Object.keys(x.repaired ?? {}).length &&
   !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length && !Object.keys(x.awards ?? {}).length &&
-  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen && !x.village?.length && !x.garden && !x.pack?.length && !x.attic && !x.bind && !x.post && !x.veg && !x.tree && !x.sdMonth
+  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen && !x.village?.length && !x.garden && !x.pack?.length && !x.attic && !x.bind && !x.post && !x.veg && !x.tree && !x.sdMonth && !x.home
 
 /** The entry that carries the extras, with its filler fields (D-0107 §1). */
 export function extrasEntry(x: Extras, year: number): OwnChallenge {
@@ -254,6 +265,7 @@ export function extrasEntry(x: Extras, year: number): OwnChallenge {
     ...(x.veg && { veg: x.veg }),
     ...(x.tree && { tree: x.tree }),
     ...(x.sdMonth && { sdMonth: x.sdMonth }),
+    ...(x.home && { home: x.home }),
   }
 }
 
@@ -312,12 +324,12 @@ export function cleanTreat(raw: unknown): Treat | null {
 
 /**
  * The extras keys of a saved entry made safe (D-0107 §3-6): the setting only with both its
- * keys, at most 10 treats, each once, unknown keys dropped, and the whole entry under 5 kB
+ * keys, at most 10 treats kept (a new one only while fewer than 7 wait, D-0143), each once, unknown keys dropped, and the whole entry under 5 kB
  * (the oldest treats go first).
  */
 export function cleanExtras(raw: Record<string, unknown>, year: number): Extras {
   const out: Extras = {}
-  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen, village, garden, pack, bind, post, veg, tree, sdMonth } = raw
+  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen, village, garden, pack, bind, post, veg, tree, sdMonth, home } = raw
   if (
     isInt(treatEvery, TREAT_EVERY_MIN, TREAT_EVERY_MAX) &&
     typeof treatsFrom === 'number' &&
@@ -398,6 +410,9 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
   // the Someday book of the month (T-0198): under 250 bytes at most, kept before the treats
   const sdClean = cleanSdMonth(sdMonth)
   if (sdClean) out.sdMonth = sdClean
+  // 🐨 Home (T-0247): under 300 bytes at most, kept before the treats
+  const homeClean = cleanHome(home)
+  if (homeClean) out.home = homeClean
   if (Array.isArray(treats)) {
     const seen = new Set<string>()
     const list: Treat[] = []
@@ -407,8 +422,8 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
       seen.add(clean.id)
       list.push(clean)
     }
-    // the newest 10; then the oldest go until the entry fits its budget
-    const kept = list.slice(-MAX_TREATS)
+    // the newest 10 (the ones she has are kept, D-0143); then the oldest go until the entry fits its budget
+    const kept = list.slice(-TREATS_KEPT)
     while (kept.length && byteSize(extrasEntry({ ...out, treats: kept }, year)) > EXTRAS_BUDGET) kept.shift()
     if (kept.length) out.treats = kept
   }

@@ -16,6 +16,8 @@ export const TAB_IDS = [
   'books',
   'year',
   'valley',
+  // 🐨 Home (T-0247): under More, unless she pins it
+  'home',
   'veg',
   'night',
   'darts',

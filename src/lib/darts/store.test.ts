@@ -7,7 +7,7 @@ vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async
 
 const { DARTS_BUDGET, cleanDarts, dartsDays, nickOf, opponentOf, setDartsDay } = await import('./store')
 const { cleanChallenges } = await import('../ownChallenges')
-const { EXTRAS_BUDGET, MAX_TREATS, byteSize, extrasOf, withExtras, withoutExtras } = await import('../extras')
+const { EXTRAS_BUDGET, TREATS_KEPT, byteSize, extrasOf, withExtras, withoutExtras } = await import('../extras')
 const { KEPT_BYTES } = await import('../keptDays')
 const { WORST_DOG } = await import('../dog/worstDog')
 
@@ -106,7 +106,7 @@ describe('darts in the extras entry', () => {
       and: 'author',
       andValue: 'Sarah J. Maas',
     }))
-    const treats: Treat[] = Array.from({ length: MAX_TREATS + 5 }, (_, i) => ({
+    const treats: Treat[] = Array.from({ length: TREATS_KEPT + 5 }, (_, i) => ({
       id: `t${(MADE + i).toString(36)}ab${String(i % 100).padStart(2, '0')}`,
       text: 'x'.repeat(60),
       on: 'book',
@@ -120,7 +120,7 @@ describe('darts in the extras entry', () => {
     expect(extras.darts).toEqual(WORST)
     // D-0120: with 10 full treats and a full dog key, all of them still fit
     expect(extras.dog).toEqual(WORST_DOG)
-    expect(extras.treats).toHaveLength(MAX_TREATS)
+    expect(extras.treats).toHaveLength(TREATS_KEPT)
     expect(Object.keys(extras.keptDays!)).toHaveLength(10)
     expect(extras.treats!.length).toBeGreaterThan(0)
     expect(byteSize(extras)).toBeLessThan(EXTRAS_BUDGET)

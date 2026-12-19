@@ -28,6 +28,7 @@ import type { Treehouse } from './podcasts/treehouse'
 import type { Listening } from './podcasts/listening'
 import type { Veg } from './veg/store'
 import type { Tree } from './tree/store'
+import type { Home } from './home/store'
 import type { SdMonth } from './somedayMonth/store'
 import type { VillageRecord } from './villageStore'
 import type { Garden } from './walledGarden'
@@ -174,6 +175,8 @@ export interface OwnChallenge {
   tree?: Tree
   /** only on the extras entry: her Someday book of the month (T-0198, 11 Dec 2026) */
   sdMonth?: SdMonth
+  /** only on the extras entry: her 🐨 Home (T-0247, 19 Dec 2026) */
+  home?: Home
 }
 
 export const RULE_LABELS: Record<RuleKind, string> = {
