@@ -1,6 +1,7 @@
 import type { Book } from './library'
 import { localDay } from './library'
-import { formatDuration, listenedText } from './listening'
+import { MINUTES_PER_PAGE, formatDuration, listenedText } from './listening'
+import { bookPages, personalRecords } from './personalRecords'
 import { amountUnit } from './readingLog'
 import { cleanReleaseDate } from './upcoming'
 
@@ -107,7 +108,11 @@ export function yearLevels(books: Book[], year: number, kept?: ReadonlySet<strin
     }
   }
   const out = new Map<string, number>()
-  for (const [day, n] of amount) out.set(day, n < 15 ? 1 : n < 40 ? 2 : n < 90 ? 3 : 4)
+  // shares are saved to 4 decimals (40 of 300 pages = 0.1333), so round the day's pages first
+  for (const [day, raw] of amount) {
+    const n = Math.round(raw)
+    out.set(day, n < 15 ? 1 : n < 40 ? 2 : n < 90 ? 3 : 4)
+  }
   return out
 }
 
@@ -205,4 +210,190 @@ export function weekReleases(books: readonly Book[], days: readonly string[], to
     if (r?.precision === 'day' && inWeek.has(r.when)) out.set(r.when, [...(out.get(r.when) ?? []), b])
   }
   return out
+}
+
+// ---- the knitted month (T-0244, Hanna's grill of 18 December 2026) ----------------------------------
+
+/**
+ * The wool shade of each day of a month: the year view's levels (1 a little … 4 a lot; a kept day 1),
+ * for the days of `month` only. A day not in the map is level 0: nothing read.
+ */
+export function monthLevels(books: Book[], year: number, month: number, kept?: ReadonlySet<string>): Map<string, number> {
+  const prefix = `${year}-${String(month).padStart(2, '0')}-`
+  return new Map([...yearLevels(books, year, kept)].filter(([day]) => day.startsWith(prefix)))
+}
+
+/** The level in words, for a screen reader: "read a lot", "read", or nothing. */
+export const levelWords = (level: number) => (level >= 4 ? 'read a lot' : level > 0 ? 'read' : '')
+
+/** The marks a day of the month can have, most important first: only the first shows on the day. */
+export const MARK_ORDER = ['celebration', 'concert', 'out', 'planned', 'holiday', 'repaired', 'darts', 'tournament', 'practised', 'note', 'sleep'] as const
+export type MarkKind = (typeof MARK_ORDER)[number]
+
+export interface DayFlags {
+  /** the celebration days on it (calendarMarks order), not her concerts */
+  celebrations?: ReadonlyArray<{ emoji: string; name: string }>
+  /** her concerts on it */
+  concerts?: ReadonlyArray<{ emoji: string; name: string }>
+  /** a book she waits for comes out */
+  out?: boolean
+  planned?: boolean
+  holiday?: boolean
+  /** repaired with a skip day */
+  repaired?: boolean
+  darts?: boolean
+  /** the short name of the tournament on that day */
+  tournament?: string
+  practised?: boolean
+  note?: boolean
+  sleep?: boolean
+}
+
+export interface DayMark {
+  kind: MarkKind
+  /** the emoji, or "✓" / "out" */
+  symbol: string
+  /** what it says in the key */
+  label: string
+}
+
+const FIXED: Record<Exclude<MarkKind, 'celebration' | 'concert'>, Omit<DayMark, 'kind'>> = {
+  out: { symbol: 'out', label: 'a book comes out' },
+  planned: { symbol: '📅', label: 'planned to start' },
+  holiday: { symbol: '🧳', label: 'holiday' },
+  repaired: { symbol: '🛡️', label: 'repaired with a skip day' },
+  darts: { symbol: '✓', label: 'darts day' },
+  tournament: { symbol: '🎯', label: 'tournament' },
+  practised: { symbol: '🎵', label: 'practised' },
+  note: { symbol: '✎', label: 'a note' },
+  sleep: { symbol: '🌙', label: 'a sleep read' },
+}
+
+/** The one mark a day of the month shows (T-0244): the highest in MARK_ORDER, or null. */
+export function dayMark(f: DayFlags): DayMark | null {
+  const first = (list: DayFlags['celebrations'], kind: 'celebration' | 'concert'): DayMark | null =>
+    list && list.length > 0 ? { kind, symbol: list[0].emoji, label: list[0].name } : null
+  const party = first(f.celebrations, 'celebration') ?? first(f.concerts, 'concert')
+  if (party) return party
+  for (const kind of MARK_ORDER) {
+    if (kind === 'celebration' || kind === 'concert') continue
+    if (f[kind]) return { kind, ...FIXED[kind] }
+  }
+  return null
+}
+
+/** The key under the month: each mark that shows on at least one day, once, in MARK_ORDER. */
+export function marksShown(marks: Iterable<DayMark | null>): DayMark[] {
+  const seen = new Map<string, DayMark>()
+  for (const m of marks) if (m && !seen.has(`${m.kind}:${m.label}`)) seen.set(`${m.kind}:${m.label}`, m)
+  return [...seen.values()].sort((a, b) => MARK_ORDER.indexOf(a.kind) - MARK_ORDER.indexOf(b.kind))
+}
+
+/**
+ * The lines the day panel adds for a day's marks that have no list of their own (celebrations,
+ * releases, plans and sleep reads have one), in MARK_ORDER; then a kept day's line.
+ */
+export function dayPanelLines(f: DayFlags & { kept?: boolean }): string[] {
+  return [
+    f.holiday && '🧳 Holiday',
+    f.repaired && '🛡️ Repaired with a skip day',
+    f.darts && '✓ Darts day',
+    f.tournament && `🎯 ${f.tournament}`,
+    f.practised && '🎵 Practised',
+    f.note && '✎ A note',
+    f.kept && '✓ You read (a book you removed)',
+  ].filter((l): l is string => !!l)
+}
+
+/** A line of the month card's highlight: text, the book's title as a link, more text. */
+export interface Highlight {
+  before: string
+  book?: Book
+  after?: string
+}
+
+export type MonthCard =
+  | { kind: 'empty'; text: string }
+  | {
+      kind: 'full'
+      finished: number
+      pages: number
+      minutes: number
+      days: number
+      /** the day with the most pages (listening by the estimate); the earliest of a tie */
+      best?: { day: number; weekday: string; pages: number }
+      highlight?: Highlight
+    }
+
+const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+/**
+ * The card at the top of a month (T-0244): books finished, pages, best day, reading days and one
+ * highlight. Null for a month still to come.
+ */
+export function monthCard(books: Book[], year: number, month: number, today = localDay(), kept?: ReadonlySet<string>, completed: ReadonlyArray<{ name: string; day: string }> = []): MonthCard | null {
+  const key = `${year}-${String(month).padStart(2, '0')}`
+  const prefix = `${key}-`
+  if (key > today.slice(0, 7)) return null
+  const s = monthSummary(books, year, month, kept)
+  if (s.days === 0 && s.finished === 0) {
+    return { kind: 'empty', text: key === today.slice(0, 7) ? 'Nothing read yet this month.' : `Nothing read in ${MONTHS[month - 1]} ${year}.` }
+  }
+  // pages per day, a listen by the estimate (as the records count)
+  const perDay = new Map<string, number>()
+  for (const b of books) {
+    const unit = amountUnit(b)
+    for (const [day, amount] of Object.entries(b.readingLog ?? {})) {
+      if (!day.startsWith(prefix) || !(amount > 0)) continue
+      const p = unit === 'pages' ? amount * b.pages! : unit === 'time' ? (amount * b.minutes!) / MINUTES_PER_PAGE : 0
+      perDay.set(day, (perDay.get(day) ?? 0) + p)
+    }
+  }
+  let best: { day: string; pages: number } | undefined
+  for (const [day, p] of [...perDay].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const pages = Math.round(p)
+    if (pages > 0 && (!best || pages > best.pages)) best = { day, pages }
+  }
+  const card: MonthCard = { kind: 'full', finished: s.finished, pages: s.pages, minutes: s.minutes, days: s.days }
+  if (best) {
+    const d = Number(best.day.slice(8, 10))
+    card.best = { day: d, weekday: WEEKDAY_SHORT[new Date(Date.UTC(year, month - 1, d)).getUTCDay()], pages: best.pages }
+  }
+  card.highlight = monthHighlight(books, year, month, today, kept, completed)
+  return card
+}
+
+function monthHighlight(books: Book[], year: number, month: number, today: string, kept: ReadonlySet<string> | undefined, completed: ReadonlyArray<{ name: string; day: string }>): Highlight | undefined {
+  const prefix = `${year}-${String(month).padStart(2, '0')}-`
+  const inMonth = (d?: string) => !!d && d.startsWith(prefix)
+  // 1. a series she completed this month
+  const series = completed.find((c) => inMonth(c.day))
+  if (series) return { before: `You finished the ${series.name} series.` }
+  // 2. a personal record set this month
+  const r = personalRecords(books, new Date(`${today}T12:00:00`), kept)
+  if (r.pagesDay && inMonth(r.pagesDay.day)) return { before: `New record: most pages in a day, ${r.pagesDay.pages.toLocaleString('en-GB')}.` }
+  if (r.longest && inMonth(r.longest.day)) return { before: 'New record: longest book, ', book: r.longest.book, after: `, ${r.longest.pages.toLocaleString('en-GB')} pages.` }
+  if (r.fastest && inMonth(r.fastest.day))
+    return { before: 'New record: fastest read, ', book: r.fastest.book, after: ` in ${r.fastest.days === 1 ? 'one day' : `${r.fastest.days} days`}.` }
+  // a run of one day is no record worth a line
+  if (r.streak && r.streak >= 2 && inMonth(r.streakEnd)) return { before: `New record: ${r.streak} days in a row.` }
+  // 3. the longest book finished this month
+  let longest: { book: Book; pages: number } | undefined
+  for (const b of books) {
+    if (!(b.finished ?? []).some(inMonth)) continue
+    const pages = bookPages(b)
+    if (pages > 0 && (!longest || pages > longest.pages)) longest = { book: b, pages }
+  }
+  if (longest) return { before: 'Longest book: ', book: longest.book, after: `, ${longest.pages.toLocaleString('en-GB')} pages.` }
+  // 4. her longest run of reading days within the month, 5 or more
+  const days = new Set([...(kept ?? [])].filter((d) => d.startsWith(prefix)))
+  for (const b of books) for (const [d, a] of Object.entries(b.readingLog ?? {})) if (a > 0 && d.startsWith(prefix)) days.add(d)
+  let run = 0
+  let most = 0
+  for (let d = 1; d <= 31; d++) {
+    run = days.has(`${prefix}${String(d).padStart(2, '0')}`) ? run + 1 : 0
+    most = Math.max(most, run)
+  }
+  if (most >= 5) return { before: `${most} days in a row.` }
+  return undefined
 }

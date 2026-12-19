@@ -15810,7 +15810,9 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   color: var(--muted);
 }
 .week-tournament {
-  color: var(--darts-plum);
+  /* the text colour, so it reads on light and dark cards (plum was lost on the dark ones) */
+  color: var(--text);
+  font-weight: 600;
   font-size: var(--fs-tiny);
 }
 @media (max-width: 860px) {
@@ -26761,5 +26763,281 @@ html[data-wallpaper='midnight'] {
   .azplan-row {
     grid-template-columns: 4.6rem auto auto minmax(0, 1fr);
     gap: var(--space-1);
+  }
+}
+
+/* ---- The knitted Calendar (T-0244): wool-shade days, one mark a day, a month card ----------
+   Each day of the month is a knitted patch whose wool is darker the more she read (yearLevels'
+   levels); level 0 stays plain. The number and the one mark sit in cream chips, never on
+   knitting. Today is stitched round inside its square; the picked day has a ring outside it. */
+:root {
+  --yarn-heat: var(--yarn-main);
+}
+html[data-wallpaper='midnight'] {
+  --yarn-heat: var(--yarn-deep);
+}
+.calendar-big td,
+.calendar-swatch {
+  border-radius: 6px;
+  background: var(--surface-raised);
+}
+.calendar-big td.outside {
+  background: none;
+}
+.calendar-big td.level-1,
+.calendar-swatch.level-1 {
+  background: var(--knit-stitch) 0 0 / 10px 12px, color-mix(in srgb, var(--yarn-heat) 30%, var(--surface-raised));
+}
+.calendar-big td.level-2,
+.calendar-swatch.level-2 {
+  background: var(--knit-stitch) 0 0 / 10px 12px, color-mix(in srgb, var(--yarn-heat) 55%, var(--surface-raised));
+}
+.calendar-big td.level-3,
+.calendar-swatch.level-3 {
+  background: var(--knit-stitch) 0 0 / 10px 12px, color-mix(in srgb, var(--yarn-heat) 80%, var(--surface-raised));
+}
+.calendar-big td.level-4,
+.calendar-swatch.level-4 {
+  background: var(--knit-stitch) 0 0 / 10px 12px, var(--yarn-heat);
+}
+.calendar-big td.today {
+  outline: none;
+}
+/* today's stitches are a drawn border, not the outline, so the focus ring below still shows on
+   today (UX review of T-0244) */
+.calendar-big td.today .day-cell::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border: 2px dashed var(--yarn-deep);
+  border-radius: 5px;
+  pointer-events: none;
+}
+/* keyboard focus on a day: a thick ring in the text colour with a gap of card colour round it,
+   so it reads on every wool shade and on today (3:1 or more against the card) */
+.calendar-big .day-cell:focus-visible {
+  z-index: 2;
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.calendar-big td.picked {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.calendar-big .day-cell {
+  border-radius: 6px;
+  padding-top: 1.45rem;
+}
+.calendar-big .day-cell:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.day-chip {
+  position: absolute;
+  top: 0.2rem;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  background: var(--yarn-cream);
+  color: #4a3b5c;
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.day-chip-number {
+  left: 0.2rem;
+}
+.calendar-big td.today .day-chip-number {
+  background: var(--yarn-pink);
+}
+.day-chip-mark {
+  right: 0.2rem;
+}
+/* phones up to 380 px: a day is about 35 px wide, too narrow for both chips side by side, so the
+   mark sits under the number (tester's send-back on T-0244: "out" covered the 3 of 23) */
+@media (max-width: 380px) {
+  .calendar-big .day-chip-mark {
+    left: 0.2rem;
+    right: auto;
+    top: 1.45rem;
+  }
+  .calendar-big .day-cell:has(.day-chip-mark) {
+    padding-top: 2.7rem;
+  }
+}
+.calendar-big .day-cover {
+  z-index: 1;
+}
+/* the key: "Less ▢▢▢▢▢ More", then the marks that show this month */
+.calendar-key {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  line-height: 1.7;
+}
+.calendar-key-wool {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.calendar-key-swatches {
+  display: inline-flex;
+  gap: 2px;
+}
+.calendar-swatch {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+}
+.calendar-key-text {
+  display: inline-block;
+  padding: 0 0.3rem;
+  border-radius: var(--radius-pill);
+  background: var(--yarn-cream);
+  color: #4a3b5c;
+  font-weight: 600;
+}
+.calendar-mark-line {
+  margin: 0;
+}
+/* the month card, with the knitted cards' ribbed band */
+.calendar-month-card {
+  position: relative;
+  overflow: hidden;
+  gap: var(--space-2);
+  padding-top: calc(var(--space-4) + 4px);
+  padding-bottom: var(--space-4);
+}
+.calendar-month-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, var(--yarn-main) 0 3px, color-mix(in srgb, var(--yarn-main), #000 12%) 3px 6px);
+  pointer-events: none;
+}
+.calendar-month-card-title {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--muted);
+}
+.calendar-month-card-empty,
+.calendar-highlight {
+  margin: 0;
+}
+.calendar-month-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.calendar-month-facts li {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+.calendar-month-facts strong,
+.calendar-best-day {
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.15;
+  justify-self: start;
+}
+/* the best day is a big number like the other facts, and a link: .dashboard .link-btn would
+   otherwise make it plain small text */
+.calendar-month-facts .link-btn.calendar-best-day {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+/* the page never runs wider than a phone: its column shrinks, and the Month / Week / Year row
+   and the month's arrows with Wrap-up wrap onto a second line when they don't fit */
+.calendar-page {
+  grid-template-columns: minmax(0, 1fr);
+}
+.calendar-page > .challenges-head,
+.calendar-page > .calendar-nav,
+.calendar-page .segmented {
+  flex-wrap: wrap;
+}
+.calendar-page .segmented {
+  max-width: 100%;
+}
+/* the Week's day numbers in the card's text colour, readable on the dark card */
+.calendar-week-day {
+  color: var(--text);
+}
+/* the Week: today stitched round; the picked day's ring outside it, so both can show */
+.calendar-week-day.today {
+  border-color: var(--border);
+  outline: 2px dashed var(--yarn-deep);
+  outline-offset: -3px;
+}
+.calendar-week-day.picked {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.calendar-week-day.today.picked {
+  outline: 2px dashed var(--yarn-deep);
+}
+/* the Year: the dots in the wool shades (no stitch at that size) */
+.calendar-dot.level-1 {
+  background: color-mix(in srgb, var(--yarn-heat) 30%, var(--surface-sunken));
+}
+.calendar-dot.level-2 {
+  background: color-mix(in srgb, var(--yarn-heat) 55%, var(--surface-sunken));
+}
+.calendar-dot.level-3 {
+  background: color-mix(in srgb, var(--yarn-heat) 80%, var(--surface-sunken));
+}
+.calendar-dot.level-4 {
+  background: var(--yarn-heat);
+}
+@media (max-width: 720px) {
+  /* the month's name keeps its own width, so Today and Wrap-up wrap under it instead of the
+     name running over the › arrow */
+  .calendar-page > .calendar-nav h2 {
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
+  .calendar-month-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .calendar-big .day-cell {
+    padding-top: calc(16px + 0.3rem);
+  }
+  .day-chip {
+    top: 2px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 2px;
+    font-size: 0.62rem;
+  }
+  .day-chip-number {
+    left: 2px;
+  }
+  .day-chip-mark {
+    right: 2px;
   }
 }

@@ -8,18 +8,24 @@ import { sleepReadIds } from '#/lib/sleepSeries'
 import {
   amountsText,
   dayAmounts,
+  dayMark,
+  dayPanelLines,
+  levelWords,
+  marksShown,
+  monthCard,
+  monthLevels,
   monthReleases,
-  monthSummary,
   readCalendarMode,
   shiftDay,
-  summaryText,
   weekDays,
   weekLabel,
   weekReleases,
   writeCalendarMode,
   yearLevels,
 } from '#/lib/calendarPage'
-import type { CalendarMode } from '#/lib/calendarPage'
+import type { CalendarMode, DayFlags, MonthCard } from '#/lib/calendarPage'
+import { completedSeriesDays } from '#/lib/aquarium'
+import { formatDuration } from '#/lib/listening'
 import { dayEntries } from '#/lib/readingLog'
 import { useKeptDays } from './KeptDaysContext'
 import { useRepairedDays } from './StreakContext'
@@ -36,7 +42,7 @@ import { useOwnChallenges } from './OwnChallenges'
 import { dartsDays as dartsDaysOf } from '#/lib/darts/store'
 import { calendarMarks, dayCelebrations, marksKey } from '#/lib/calendarCelebrations'
 import type { DayCelebration } from '#/lib/calendarCelebrations'
-import { concertDayEntries, withConcertMarks } from '#/lib/concerts'
+import { concertDayEntries, concertMarks, withConcertMarks } from '#/lib/concerts'
 import type { Concert } from '#/lib/concerts'
 import { christmasDays } from '#/lib/christmas'
 import { useCelebrationSettings } from './useCelebrations'
@@ -264,16 +270,18 @@ function MonthView({
     () => withConcertMarks(calendarMarks(year, month, celebrationSettings), concerts, String(year) + '-' + String(month).padStart(2, '0') + '-'),
     [year, month, celebrationSettings, concerts],
   )
-  const partyKey = useMemo(() => marksKey(marks), [marks])
   const readingDays = useMemo(() => christmasDays(books, kept), [books, kept])
-  const summary = useMemo(() => monthSummary(books, year, month, kept), [books, year, month, kept])
   const weeks = monthWeeks(year, month)
   const name = monthName(month)
   const dayKey = (d: number) => `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 
   const prefix = `${year}-${String(month).padStart(2, '0')}-`
-  const monthDarts = [...dartsDays].some((d) => d.startsWith(prefix))
-  const monthTour = windows.some((w) => w.start <= `${prefix}31` && w.end >= `${prefix}01`)
+  // the knitted month (T-0244): each day's wool shade, one mark a day, a card at the top
+  const levels = useMemo(() => monthLevels(books, year, month, kept), [books, year, month, kept])
+  const celebrationMarks = useMemo(() => calendarMarks(year, month, celebrationSettings), [year, month, celebrationSettings])
+  const concertsByDay = useMemo(() => concertMarks(concerts, prefix), [concerts, prefix])
+  const completed = useMemo(() => completedSeriesDays(books), [books])
+  const card = useMemo(() => monthCard(books, year, month, today, kept, completed), [books, year, month, today, kept, completed])
   // planned books (Hanna, 29 November 2026) and her holiday dates, as small marks with a key
   const plannedByDay = useMemo(() => {
     const m = new Map<string, Book[]>()
@@ -283,15 +291,38 @@ function MonthView({
     }
     return m
   }, [books, prefix])
-  const monthHoliday = weeks.flat().some((d) => !!d && inHoliday(holiday, dayKey(d)))
+  /** everything on a day of the month: what the cell shows, says and the panel lists */
+  const dayInfo = (d: number) => {
+    const key = dayKey(d)
+    const all = byDay.get(d) ?? []
+    // a kept day (T-0143, D-0110): read in a book she removed, so no book
+    const keptOnly = all.length === 0 && kept.has(key)
+    const tour = windows.find((w) => w.start <= key && key <= w.end)
+    const flags: DayFlags = {
+      celebrations: celebrationMarks.get(key),
+      concerts: concertsByDay.get(key),
+      out: (releases.byDay.get(d) ?? []).length > 0,
+      planned: (plannedByDay.get(key) ?? []).length > 0,
+      holiday: inHoliday(holiday, key),
+      // a repaired day (skip days): no book, no pages
+      repaired: all.length === 0 && !keptOnly && repaired.has(key),
+      darts: dartsDays.has(key),
+      tournament: tour && tournamentOf(tour.code)!.short,
+      practised: practice.has(key),
+      note: hasNote(all.map((e) => e.book), key),
+      sleep: all.some((e) => sleep.has(e.book.id)),
+    }
+    return { all, keptOnly, flags, mark: dayMark(flags), level: levels.get(key) ?? 0 }
+  }
+  const monthDays = weeks.flat().filter((d): d is number => !!d)
+  const shown = marksShown(monthDays.map((d) => dayInfo(d).mark))
   const pickedEntries = picked ? (byDay.get(picked) ?? []) : []
   const pickedReleases = picked ? (releases.byDay.get(picked) ?? []) : []
+  const pickedInfo = picked ? dayInfo(picked) : null
 
   return (
     <>
-      <p className="muted small-text calendar-summary">
-        {name}: {summaryText(summary)}
-      </p>
+      {card && <MonthCardView card={card} title={`${name} ${year}`} onPick={onPick} onShowBook={onShowBook} />}
       {releases.vague.length > 0 && (
         <ul className="calendar-coming" aria-label="Coming, day not known yet">
           {releases.vague.map(({ book, text }) => (
@@ -323,71 +354,42 @@ function MonthView({
               <tr key={i}>
                 {week.map((d, j) => {
                   if (!d) return <td key={j} className="outside" />
-                  const all = byDay.get(d) ?? []
-                  // sleep reads only as a moon, so real reads stay in front
+                  const { all, keptOnly, flags, mark: one, level } = dayInfo(d)
+                  // sleep reads stay out of the covers, so real reads stay in front
                   const entries = all.filter((e) => !sleep.has(e.book.id))
-                  const moon = all.length > entries.length
-                  const noted = hasNote(all.map((e) => e.book), dayKey(d))
                   const coming = releases.byDay.get(d) ?? []
-                  // a kept day (T-0143, D-0110): read in a book she removed, so a mark with no book
-                  const keptOnly = all.length === 0 && kept.has(dayKey(d))
-                  // a repaired day (skip days): a 🛡️ instead of ✓, no book, no pages
-                  const shield = all.length === 0 && !keptOnly && repaired.has(dayKey(d))
-                  const practisedDay = practice.has(dayKey(d))
-                  const darts = dartsDays.has(dayKey(d))
                   const party = marks.get(dayKey(d)) ?? []
                   const planned = plannedByDay.get(dayKey(d)) ?? []
-                  const away = inHoliday(holiday, dayKey(d))
-                  const tour = windows.find((w) => w.start <= dayKey(d) && dayKey(d) <= w.end)
-                  const tourName = tour && tournamentOf(tour.code)!.short
                   const story = [
-                    ...(keptOnly ? ['you read'] : []),
-                    ...(shield ? ['repaired with a skip day'] : []),
+                    ...(level > 0 ? [levelWords(level)] : []),
+                    ...(flags.repaired ? ['repaired with a skip day'] : []),
                     ...all.map((e) => `${e.book.title}, you ${dayStory(e)}`),
                     ...coming.map((b) => `${b.title} comes out`),
-                    ...(darts ? ['darts day'] : []),
+                    ...(flags.darts ? ['darts day'] : []),
                     ...party.map((c) => c.name),
                     ...planned.map((b) => `you planned to start ${b.title}`),
-                    ...(away ? ['holiday'] : []),
-                    ...(tourName ? [tourName] : []),
+                    ...(flags.holiday ? ['holiday'] : []),
+                    ...(flags.tournament ? [flags.tournament] : []),
                   ].join('; ')
                   return (
                     <td
                       key={j}
-                      className={[
-                        dayKey(d) === today && 'today',
-                        (all.length > 0 || coming.length > 0) && 'has-books',
-                        d === picked && 'picked',
-                        tour && 'tournament-day',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
+                      className={[dayKey(d) === today && 'today', d === picked && 'picked', `level-${level}`, keptOnly && 'kept'].filter(Boolean).join(' ')}
                     >
                       <button
                         className="day-cell"
                         aria-pressed={d === picked}
-                        aria-label={`${d} ${name}${story ? `: ${story}` : ''}${practisedDay ? ', practised' : ''}`}
+                        aria-label={`${d} ${name}${story ? `: ${story}` : ''}${flags.practised ? ', practised' : ''}`}
                         onClick={() => onPick(d === picked ? null : d)}
                       >
-                        <span className="day-number">
+                        <span className="day-chip day-chip-number" aria-hidden>
                           {d}
-                          {party.length > 0 && (
-                            <span className="day-marks day-celebration" aria-hidden>
-                              {party.map((c) => c.emoji).join('')}
-                            </span>
-                          )}
-                          {(moon || noted || keptOnly || shield || practisedDay || planned.length > 0 || away) && (
-                            <span className="day-marks" aria-hidden>
-                              {away && '🧳'}
-                              {planned.length > 0 && '📅'}
-                              {keptOnly && '✓'}
-                              {shield && '🛡️'}
-                              {noted && '✎'}
-                              {moon && '🌙'}
-                              {practisedDay && '🎵'}
-                            </span>
-                          )}
                         </span>
+                        {one && (
+                          <span className={`day-chip day-chip-mark${one.kind === 'darts' || one.kind === 'out' ? ' day-chip-text' : ''}`} aria-hidden>
+                            {one.symbol}
+                          </span>
+                        )}
                         <DayCovers entries={entries} day={d} shuffle={shuffle} />
                         {entries.length === 0 && coming.length > 0 && (
                           <span className="day-cover release">
@@ -399,21 +401,6 @@ function MonthView({
                             <Cover book={planned[0]} small />
                           </span>
                         )}
-                        {darts && (
-                          <span className="day-darts" aria-hidden>
-                            ✓
-                          </span>
-                        )}
-                        {tour && (
-                          <span className="day-tournament" aria-hidden>
-                            {tour.start === dayKey(d) ? tourName : ''}
-                          </span>
-                        )}
-                        {coming.length > 0 && (
-                          <span className="day-out" aria-hidden>
-                            out
-                          </span>
-                        )}
                       </button>
                     </td>
                   )
@@ -422,50 +409,32 @@ function MonthView({
             ))}
           </tbody>
         </table>
-        {(monthHoliday || plannedByDay.size > 0) && (
-          <p className="small-text calendar-legend">
-            {plannedByDay.size > 0 && (
-              <span>
-                <span aria-hidden>📅</span> planned to start
-              </span>
-            )}
-            {plannedByDay.size > 0 && monthHoliday && ' · '}
-            {monthHoliday && (
-              <span>
-                <span aria-hidden>🧳</span> holiday
-              </span>
-            )}
-          </p>
-        )}
-        {(monthDarts || monthTour) && (
-          <p className="small-text calendar-legend">
-            {monthDarts && (
-              <span>
-                <span className="legend-tick" aria-hidden>
-                  ✓
-                </span>{' '}
-                darts day
-              </span>
-            )}
-            {monthDarts && monthTour && ' · '}
-            {monthTour && (
-              <span>
-                <span className="legend-band" aria-hidden />
-                tournament
-              </span>
-            )}
-          </p>
-        )}
-        {partyKey.length > 0 && (
-          <p className="small-text calendar-legend calendar-celebration-key" aria-label="Celebration days this month">
-            {partyKey.map((c, i) => (
-              <span key={c.name}>
-                {i > 0 && ' · '}
-                <span aria-hidden>{c.emoji}</span> {c.name}
-              </span>
-            ))}
-          </p>
-        )}
+        {/* one key line (T-0244): the wool shades, then only the marks that show this month */}
+        <p className="small-text calendar-legend calendar-key">
+          <span className="calendar-key-wool">
+            Less
+            <span className="calendar-key-swatches" aria-hidden>
+              {[0, 1, 2, 3, 4].map((l) => (
+                <span key={l} className={`calendar-swatch level-${l}`} />
+              ))}
+            </span>
+            More<span className="visually-hidden"> wool: how much you read</span>
+          </span>
+          {shown.length > 0 && ' · '}
+          {shown.length > 0 && (
+            <span className="calendar-key-marks" aria-label="Marks this month">
+              {shown.map((m, i) => (
+                <span key={`${m.kind}:${m.label}`}>
+                  {i > 0 && ' · '}
+                  <span aria-hidden className={m.kind === 'darts' || m.kind === 'out' ? 'calendar-key-text' : undefined}>
+                    {m.symbol}
+                  </span>{' '}
+                  {m.label}
+                </span>
+              ))}
+            </span>
+          )}
+        </p>
         </div>
         <CalendarDayAside
           celebrations={picked === null ? [] : [...dayCelebrations(dayKey(picked), celebrationSettings, readingDays, today), ...concertDayEntries(concerts, dayKey(picked), today)]}
@@ -476,7 +445,7 @@ function MonthView({
           pickedEntries={pickedEntries}
           pickedReleases={pickedReleases}
           sleep={sleep}
-          practised={picked !== null && practice.has(dayKey(picked))}
+          lines={pickedInfo ? dayPanelLines({ ...pickedInfo.flags, kept: pickedInfo.keptOnly }) : []}
           planned={picked === null ? [] : (plannedByDay.get(dayKey(picked)) ?? [])}
           canPlan={picked !== null && dayKey(picked) >= today}
           onAddUpNext={onAddUpNext}
@@ -684,7 +653,22 @@ function WeekView({
         pickedEntries={picked ? (byDay.get(picked) ?? []) : []}
         pickedReleases={picked ? (releases.get(picked) ?? []) : []}
         sleep={sleep}
-        practised={picked !== null && practice.has(picked)}
+        lines={
+          picked === null
+            ? []
+            : dayPanelLines({
+                holiday: inHoliday(holiday, picked),
+                repaired: (byDay.get(picked) ?? []).length === 0 && !kept.has(picked) && repaired.has(picked),
+                darts: dartsDays.has(picked),
+                tournament: (() => {
+                  const t = windows.find((w) => w.start <= picked && picked <= w.end)
+                  return t && tournamentOf(t.code)!.short
+                })(),
+                practised: practice.has(picked),
+                note: hasNote((byDay.get(picked) ?? []).map((e) => e.book), picked),
+                kept: (byDay.get(picked) ?? []).length === 0 && kept.has(picked),
+              })
+        }
         planned={picked === null ? [] : (plannedByDay.get(picked) ?? [])}
         canPlan={picked !== null && picked >= today}
         onAddUpNext={onAddUpNext}
@@ -704,7 +688,7 @@ function CalendarDayAside({
   pickedEntries,
   pickedReleases,
   sleep,
-  practised = false,
+  lines = [],
   celebrations = [],
   onShowBook,
   onUpdate,
@@ -727,8 +711,8 @@ function CalendarDayAside({
   pickedEntries: DayEntry[]
   pickedReleases: Book[]
   sleep: Set<string>
-  /** she ticked "Practised today" that day (T-0156 Design A3) */
-  practised?: boolean
+  /** the day's other marks, one line each (dayPanelLines, T-0244): holiday … practised (T-0156) … a note, a kept day */
+  lines?: string[]
   onShowBook: (id: string) => void
   onUpdate: (id: string, patch: Partial<Book>) => void
   isFuture: (d: number) => boolean
@@ -760,6 +744,23 @@ function CalendarDayAside({
           {c.keepsake && <span className="muted"> · {c.keepsake}</span>}
         </p>
       ))}
+      {pickedReleases.length > 0 && (
+        <ul className="waiting-list">
+          {pickedReleases.map((b) => (
+            <li key={`out-${b.id}`}>
+              <button className="cover-btn" aria-label={`Open ${b.title}`} onClick={() => onShowBook(b.id)}>
+                <Cover book={b} small />
+              </button>
+              <div className="waiting-info">
+                <p className="waiting-title">
+                  <strong>{b.title}</strong>
+                </p>
+                <p className="muted small-text">Comes out</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
       {planned.length > 0 && (
         <ul className="waiting-list calendar-planned">
           {planned.map((b) => (
@@ -780,11 +781,15 @@ function CalendarDayAside({
           ))}
         </ul>
       )}
+      {lines.map((l) => (
+        <p key={l} className="small-text calendar-mark-line">
+          {l}
+        </p>
+      ))}
       {canPlan && <PlanABook books={books} day={day} onUpdate={onUpdate} onAddUpNext={onAddUpNext} />}
-      {pickedEntries.length === 0 && pickedReleases.length === 0 && planned.length === 0 && !future && !practised && (
+      {pickedEntries.length === 0 && pickedReleases.length === 0 && planned.length === 0 && !future && lines.length === 0 && (
         <p className="muted small-text">Nothing on {picked} {name} yet.</p>
       )}
-      {practised && <p className="small-text calendar-practised">🎵 Practised</p>}
       {pickedEntries.length > 0 && (
         <ul className="waiting-list">
           {pickedEntries.map((e) => (
@@ -829,23 +834,6 @@ function CalendarDayAside({
           <span aria-hidden>🎯</span> {puzzleLine}
         </p>
       )}
-      {pickedReleases.length > 0 && (
-        <ul className="waiting-list">
-          {pickedReleases.map((b) => (
-            <li key={`out-${b.id}`}>
-              <button className="cover-btn" aria-label={`Open ${b.title}`} onClick={() => onShowBook(b.id)}>
-                <Cover book={b} small />
-              </button>
-              <div className="waiting-info">
-                <p className="waiting-title">
-                  <strong>{b.title}</strong>
-                </p>
-                <p className="muted small-text">Comes out</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
       {!future && (
         editing === '__add' ? (
           <AddBookForDay
@@ -867,6 +855,58 @@ function CalendarDayAside({
         )
       )}
     </aside>
+  )
+}
+
+/**
+ * The month card (T-0244): books finished, pages, best day (it opens that day), reading days, and
+ * one highlight. A month with nothing read says so in one line.
+ */
+function MonthCardView({ card, title, onPick, onShowBook }: { card: MonthCard; title: string; onPick: (day: number) => void; onShowBook: (id: string) => void }) {
+  return (
+    <section className="dash-card calendar-month-card" aria-label={`${title} in numbers`}>
+      <h3 className="calendar-month-card-title">{title}</h3>
+      {card.kind === 'empty' ? (
+        <p className="muted small-text calendar-month-card-empty">{card.text}</p>
+      ) : (
+        <>
+          <ul className="calendar-month-facts">
+            <li>
+              <strong>{card.finished}</strong>
+              <span className="muted small-text">{card.finished === 1 ? 'book finished' : 'books finished'}</span>
+            </li>
+            <li>
+              <strong>{card.pages.toLocaleString('en-GB')}</strong>
+              <span className="muted small-text">{card.pages === 1 ? 'page' : 'pages'}</span>
+              {card.minutes > 0 && <span className="muted small-text">{formatDuration(card.minutes)} listened</span>}
+            </li>
+            {card.best && (
+              <li>
+                <button type="button" className="link-btn calendar-best-day" onClick={() => onPick(card.best!.day)}>
+                  {card.best.weekday} {card.best.day}
+                </button>
+                <span className="muted small-text">best day · {card.best.pages.toLocaleString('en-GB')} pages</span>
+              </li>
+            )}
+            <li>
+              <strong>{card.days}</strong>
+              <span className="muted small-text">{card.days === 1 ? 'reading day' : 'reading days'}</span>
+            </li>
+          </ul>
+          {card.highlight && (
+            <p className="small-text calendar-highlight">
+              <span aria-hidden>✨</span> {card.highlight.before}
+              {card.highlight.book && (
+                <button type="button" className="link-btn" onClick={() => onShowBook(card.highlight!.book!.id)}>
+                  {card.highlight.book.title}
+                </button>
+              )}
+              {card.highlight.after}
+            </p>
+          )}
+        </>
+      )}
+    </section>
   )
 }
 
