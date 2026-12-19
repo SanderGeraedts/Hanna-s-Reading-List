@@ -1,5 +1,3 @@
-import type { Book } from '#/lib/library'
-import { hasMedal } from '#/lib/library'
 import { describe, expect, it } from 'vitest'
 import { MATCH_DIM, MATCH_FORWARD, MATCH_GLOW, bookLight } from './BookMesh'
 
@@ -111,19 +109,6 @@ describe('a hardcover on the shelf is one light piece (T-0034, D-0035)', () => {
     const cloth = idx.slice(g.groups[0].count)
     expect(Math.min(...cloth.map((i) => pos.getX(i)))).toBeCloseTo(-dims.w / 2, 6)
   })
-
-  it('has 4 ridges on an unread book and 2 on a read one, none at the bottom, in no group or mesh of its own', async () => {
-    const { ridgeLayout, shelfHardcover, RIDGES_PER_BOOK } = await import('./BookMesh')
-    const dims = sizes[0]
-    expect(ridgeLayout(dims, false).length).toBe(4)
-    const read = ridgeLayout(dims, true)
-    expect(read.length).toBe(2)
-    // both near the top, above the middle of the spine (the medal hangs at the bottom)
-    expect(read.every((r) => r.position[1] > 0)).toBe(true)
-    expect(RIDGES_PER_BOOK).toBe(4)
-    // the ridges are not part of the book's piece: still two groups
-    expect(shelfHardcover(dims).groups.length).toBe(2)
-  })
 })
 
 describe('which look a book gets (T-0034)', () => {
@@ -136,20 +121,3 @@ describe('which look a book gets (T-0034)', () => {
   })
 })
 
-describe('the ridges follow the same "has a medal" rule as the medal (T-0037, F5)', () => {
-  const dims = { w: 0.19, h: 0.29, t: 0.034 }
-  const book = (status: string, readCount?: number) =>
-    ({ id: 'x', title: 'X', authors: [], color: '#000', status, addedAt: 0, ...(readCount ? { readCount } : {}) }) as unknown as Book
-
-  it('read: 2 (top only); did not finish, read before: 2; did not finish, never read: 4; reading: 4; want: 4', async () => {
-    const { ridgesFor } = await import('./BookMesh')
-    expect(ridgesFor(book('read'), dims).length).toBe(2)
-    expect(ridgesFor(book('dnf', 1), dims).length).toBe(2)
-    expect(ridgesFor(book('dnf'), dims).length).toBe(4)
-    expect(ridgesFor(book('reading'), dims).length).toBe(4)
-    expect(ridgesFor(book('want'), dims).length).toBe(4)
-    // a read-before DNF book has a medal, and its two ridges are both at the top, clear of it
-    expect(hasMedal(book('dnf', 1))).toBe(true)
-    expect(ridgesFor(book('dnf', 1), dims).every((r) => r.position[1] > 0)).toBe(true)
-  })
-})

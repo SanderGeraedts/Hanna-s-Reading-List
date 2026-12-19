@@ -152,7 +152,9 @@ describe('shelf nudges (T-0138, D-0106 §1)', () => {
 
   it('stand in their own Shelf nudges list, in the designed words', async () => {
     const { SHELF_NUDGES, ROOM_EXTRAS } = await import('./room')
-    expect(SHELF_NUDGES.map((n) => n.label)).toEqual(["Glow on books I'm reading", 'See-through series gaps', 'Now-reading stack', 'Souvenirs in books'])
+    // the reading glow is off in the scene (T-0227 review, 18 Dec): no switch that does nothing
+    expect(SHELF_NUDGES.map((n) => n.label)).toEqual(['See-through series gaps', 'Now-reading stack', 'Souvenirs in books'])
+    expect(SHELF_NUDGES.map((n) => n.key)).not.toContain('readingGlow')
     expect(ROOM_EXTRAS.map((e) => e.key)).not.toContain('readingGlow')
   })
 })
@@ -207,5 +209,45 @@ describe('the ladder switch (Hanna, 2 December)', () => {
     const { DEFAULT_ROOM, cleanRoom } = await import('./room')
     expect(DEFAULT_ROOM.ladder).toBe(true)
     expect(cleanRoom({ ...DEFAULT_ROOM, ladder: false }).ladder).toBe(false)
+  })
+})
+
+describe('the cosier room settings (T-0239)', () => {
+  it('a fresh device has stars and the cosy floor on; an older saved room gets the same', () => {
+    expect(DEFAULT_ROOM.wallPattern).toBe('stars')
+    expect(DEFAULT_ROOM.cosyFloor).toBe(true)
+    const old = cleanRoom({ wood: 'cherry', wallpaper: 'midnight' })
+    expect(old.wallPattern).toBe('stars')
+    expect(old.cosyFloor).toBe(true)
+  })
+
+  it('keeps a saved pattern, and cleans an unknown one back to stars', () => {
+    expect(cleanRoom({ wallPattern: 'flowers' }).wallPattern).toBe('flowers')
+    expect(cleanRoom({ wallPattern: 'stripes' }).wallPattern).toBe('stripes')
+    for (const v of ['tartan', 3, null, '']) expect(cleanRoom({ wallPattern: v }).wallPattern).toBe('stars')
+  })
+
+  it('turns the cosy floor off only with a saved false', () => {
+    expect(cleanRoom({ cosyFloor: false }).cosyFloor).toBe(false)
+    for (const v of [undefined, 0, 'no']) expect(cleanRoom({ cosyFloor: v }).cosyFloor).toBe(true)
+  })
+
+  it('has Fairy lights & candles on by default and in older saved rooms; off only with a saved false (T-0240)', async () => {
+    expect(DEFAULT_ROOM.eveningGlow).toBe(true)
+    expect(cleanRoom({ wood: 'cherry', cosyFloor: false }).eveningGlow).toBe(true)
+    expect(cleanRoom({ eveningGlow: false }).eveningGlow).toBe(false)
+    for (const v of [undefined, 0, 'no']) expect(cleanRoom({ eveningGlow: v }).eveningGlow).toBe(true)
+    const { ROOM_EXTRAS } = await import('./room')
+    const keys = ROOM_EXTRAS.map((e) => e.key)
+    expect(ROOM_EXTRAS.find((e) => e.key === 'eveningGlow')?.label).toBe('Fairy lights & candles')
+    expect(keys.indexOf('eveningGlow')).toBe(keys.indexOf('cosyFloor') + 1)
+  })
+
+  it('names the switches in the designed words: Gallery wall, and Rug, blanket & tea', async () => {
+    const { ROOM_EXTRAS, WALLPAPERS, WALL_PATTERNS } = await import('./room')
+    expect(ROOM_EXTRAS.find((e) => e.key === 'frames')?.label).toBe('Gallery wall')
+    expect(ROOM_EXTRAS.find((e) => e.key === 'cosyFloor')?.label).toBe('Rug, blanket & tea')
+    expect(Object.values(WALLPAPERS)).toEqual(['Lavender', 'Midnight blue'])
+    expect(Object.values(WALL_PATTERNS)).toEqual(['Stars', 'Flowers', 'Stripes'])
   })
 })

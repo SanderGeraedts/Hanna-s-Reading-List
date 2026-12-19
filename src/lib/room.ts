@@ -24,8 +24,17 @@ export const WOODS: Record<Wood, string> = {
 }
 
 export const WALLPAPERS: Record<Wallpaper, string> = {
-  lavender: 'Lavender stripes',
-  midnight: 'Midnight blue with stars',
+  lavender: 'Lavender',
+  midnight: 'Midnight blue',
+}
+
+/** The 3D room's wallpaper pattern (T-0239 Design §1): the pages keep their own wallpaper colour. */
+export type WallPattern = 'stars' | 'flowers' | 'stripes'
+
+export const WALL_PATTERNS: Record<WallPattern, string> = {
+  stars: 'Stars',
+  flowers: 'Flowers',
+  stripes: 'Stripes',
 }
 
 export const DECOR_NAMES: Record<DecorKind, string> = {
@@ -51,6 +60,8 @@ const isShopDecor = (k: DecorKind): k is ShopDecorKind => SHOP_DECOR.some((d) =>
 export interface Room {
   wood: Wood
   wallpaper: Wallpaper
+  /** the pattern on the 3D room's wall (T-0239), stars on a fresh device */
+  wallPattern: WallPattern
   /** every decoration once, in shelf order (the first on the top shelf), on or off */
   decor: Array<{ kind: DecorKind; on: boolean }>
   /**
@@ -88,6 +99,10 @@ export interface Room {
   mugColour: MugColour
   frames: boolean
   fireplace: boolean
+  /** the cosy floor (T-0239): a round rug, a blanket, tea and her Up next pile; on by default */
+  cosyFloor: boolean
+  /** warm evenings (T-0240): fairy lights above the case, candles on the tea tray, a warm glow; on by default */
+  eveningGlow: boolean
   /**
    * Night mode for the pages (D-0085): `auto` follows **the phone's own dark setting**,
    * so the app matches everything else on it, and the other two hold it. Kept on this
@@ -129,13 +144,16 @@ export const ROOM_EXTRAS: Array<{ key: RoomExtra; label: string }> = [
   // the cosy book room (D-0111 §1)
   { key: 'weatherWindow', label: 'Weather window' },
   { key: 'mug', label: 'Mug' },
-  { key: 'frames', label: 'Framed favourites' },
+  // the gallery wall replaced the framed favourites (T-0239), on the same switch
+  { key: 'frames', label: 'Gallery wall' },
   { key: 'fireplace', label: 'Fireplace' },
+  { key: 'cosyFloor', label: 'Rug, blanket & tea' },
+  { key: 'eveningGlow', label: 'Fairy lights & candles' },
   // the rolling ladder and its tray of current reads, together (Hanna, 2 December 2026)
   { key: 'ladder', label: 'Library ladder & reading pile' },
 ]
 
-export type RoomExtra = 'readingCorner' | 'dayNight' | 'plant' | 'seasonal' | 'weatherWindow' | 'mug' | 'frames' | 'fireplace' | 'ladder'
+export type RoomExtra = 'readingCorner' | 'dayNight' | 'plant' | 'seasonal' | 'weatherWindow' | 'mug' | 'frames' | 'fireplace' | 'ladder' | 'cosyFloor' | 'eveningGlow'
 
 /** A town she picked for the weather window (D-0111 §2): only a name and a place, nothing else. */
 export interface WeatherTown {
@@ -171,10 +189,11 @@ export function cleanTown(raw: unknown): WeatherTown | undefined {
 
 /**
  * The shelf nudges, in the order they stand under *Shelf nudges* in the 🎨 panel (D-0106 §2).
- * Their own group: a later *Looks* group goes beside it, not into it.
+ * Their own group: a later *Looks* group goes beside it, not into it. The reading glow left the
+ * list on 18 Dec 2026 (T-0227 review: the book she reads gets only its ribbon); its saved
+ * `readingGlow` field stays, so older rooms still load.
  */
 export const SHELF_NUDGES: Array<{ key: ShelfNudge; label: string }> = [
-  { key: 'readingGlow', label: "Glow on books I'm reading" },
   { key: 'seriesGaps', label: 'See-through series gaps' },
   { key: 'readingSpot', label: 'Now-reading stack' },
   { key: 'souvenirs', label: 'Souvenirs in books' },
@@ -194,6 +213,7 @@ export const DECOR_ON_BY_DEFAULT: readonly DecorKind[] = ['koala']
 export const DEFAULT_ROOM: Room = {
   wood: 'walnut',
   wallpaper: 'lavender',
+  wallPattern: 'stars',
   // 'shelf-pet' is driven by her shelf choice (T-0033), not by Make-the-room-yours
   decor: DECOR.filter((d) => d.kind !== 'shelf-pet').map((d) => ({ kind: d.kind, on: DECOR_ON_BY_DEFAULT.includes(d.kind) })),
   decorVersion: DECOR_VERSION,
@@ -216,6 +236,8 @@ export const DEFAULT_ROOM: Room = {
   mugColour: 'lilac',
   frames: true,
   fireplace: true,
+  cosyFloor: true,
+  eveningGlow: true,
   // follows the phone by default: she reads in bed, and the pages were bright whatever the hour
   night: 'auto',
   theme: DEFAULT_THEME,
@@ -256,6 +278,8 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
   return {
     wood: isKey(WOODS, r.wood) ? r.wood : DEFAULT_ROOM.wood,
     wallpaper: isKey(WALLPAPERS, r.wallpaper) ? r.wallpaper : DEFAULT_ROOM.wallpaper,
+    // a room saved before the patterns (T-0239), or an unknown one: stars
+    wallPattern: isKey(WALL_PATTERNS, r.wallPattern) ? r.wallPattern : DEFAULT_ROOM.wallPattern,
     decor,
     decorVersion: DECOR_VERSION,
     // only a saved false turns them off: a room saved before the switch counts as on
@@ -282,6 +306,10 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
     mugColour: typeof r.mugColour === 'string' && Object.hasOwn(MUG_COLOURS, r.mugColour) ? (r.mugColour as MugColour) : DEFAULT_ROOM.mugColour,
     frames: r.frames !== false,
     fireplace: r.fireplace !== false,
+    // the cosy floor (T-0239): an older saved room has it on
+    cosyFloor: r.cosyFloor !== false,
+    // warm evenings (T-0240): an older saved room has them on
+    eveningGlow: r.eveningGlow !== false,
     // a room saved before night mode existed follows the clock, like a new one (D-0085)
     night: r.night === 'on' || r.night === 'off' ? r.night : 'auto',
     // a room saved before themes and fonts keeps today's look

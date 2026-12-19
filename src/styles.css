@@ -6106,6 +6106,31 @@ button.alphabet-letter:focus-visible {
 .paper-midnight {
   background: radial-gradient(circle at 35% 35%, #f4d68c 0 1px, transparent 1.6px), #1b2552;
 }
+/* the wallpaper patterns in the chosen colour (T-0239) */
+.pattern-swatch.on-lavender {
+  background-color: #c3afe0;
+}
+.pattern-swatch.on-midnight {
+  background-color: #1b2552;
+}
+.pattern-stars.on-lavender {
+  background-image: radial-gradient(circle at 30% 35%, #fbf6ec 0 1.4px, transparent 1.9px), radial-gradient(circle at 70% 68%, #8e74bb 0 1.2px, transparent 1.7px);
+}
+.pattern-stars.on-midnight {
+  background-image: radial-gradient(circle at 30% 35%, #f4d68c 0 1.2px, transparent 1.7px), radial-gradient(circle at 68% 66%, #f4d68c 0 0.9px, transparent 1.4px);
+}
+.pattern-flowers.on-lavender {
+  background-image: radial-gradient(circle at 50% 50%, #f2d98a 0 1px, #fbf6ec 1.2px 3.2px, transparent 3.6px);
+}
+.pattern-flowers.on-midnight {
+  background-image: radial-gradient(circle at 50% 50%, #f4d68c 0 1px, #b9c6ec 1.2px 3.2px, transparent 3.6px);
+}
+.pattern-stripes.on-lavender {
+  background-image: repeating-linear-gradient(90deg, #d9cbec 0 3px, #c3afe0 3px 6px);
+}
+.pattern-stripes.on-midnight {
+  background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0 3px, transparent 3px 6px);
+}
 .room-decor {
   list-style: none;
   margin: 0;
@@ -10396,55 +10421,6 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
 .series-row-head h2 {
   margin: 0;
 }
-.series-covers {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 0.3rem;
-  display: flex;
-  gap: 0.6rem;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-.series-cover,
-.series-gap {
-  flex: none;
-  width: 5.2rem;
-  display: grid;
-  gap: 0.25rem;
-  justify-items: center;
-}
-.series-cover .dash-cover {
-  width: 5.2rem;
-  height: 7.8rem;
-  object-fit: cover;
-  border-radius: 4px;
-}
-/* not read yet: greyed; read (and the one she is reading): in colour */
-.series-cover:not(.lit) .dash-cover {
-  filter: grayscale(1);
-  opacity: 0.55;
-}
-.series-progress {
-  width: 100%;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--surface-sunken);
-  overflow: hidden;
-}
-.series-progress span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-}
-.series-gap {
-  height: 7.8rem;
-  align-content: center;
-  border: 2px dashed var(--border-strong);
-  border-radius: 4px;
-  color: var(--muted);
-  text-align: center;
-  padding: 0.3rem;
-}
 .series-page-row {
   display: grid;
   gap: 0.5rem;
@@ -10457,47 +10433,6 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
 }
 .series-tools .input::placeholder {
   color: var(--pill-muted);
-}
-/* "3 of 7" as a row of little spines (Hanna, 29 Nov) */
-.series-spines {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  align-items: flex-end;
-}
-.series-spines .spine {
-  /* the series number on each spine (Hanna, 2 December) */
-  min-width: 1.45rem;
-  height: 2rem;
-  padding: 0 2px;
-  border-radius: 2px;
-  background: var(--surface-sunken);
-  border: 1px solid var(--border-strong);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.8rem;
-  font-weight: 700;
-  /* a soft halo so the number reads on the gold fill and on the dark part alike (Hanna, 2 December) */
-  text-shadow: 0 0 2px var(--surface, #1e1814), 0 0 3px var(--surface, #1e1814);
-  line-height: 1;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-.series-spines .spine.read {
-  color: #2b2233;
-  text-shadow: none;
-  background: var(--accent);
-  border-color: var(--accent);
-}
-.series-spines .spine.reading {
-  /* the fill follows her real progress (Hanna, 2 December) */
-  background: linear-gradient(to top, var(--accent) var(--fill, 50%), var(--surface-sunken) var(--fill, 50%));
-  color: var(--text);
-}
-.series-spines .spine.gap {
-  background: transparent;
-  border-style: dashed;
 }
 .series-next {
   margin: 0;
@@ -19020,6 +18955,73 @@ html[data-season='winter'] {
     animation: none;
   }
 }
+/* 🌙 goodnight postcards (T-0225): a navy felt night on the front, a lilac lined back */
+.gn-postcard .bp-postcard-face {
+  border-color: #f3ecfa;
+}
+.gn-back {
+  background: repeating-linear-gradient(#f7f3fc 0 1.3rem, #e3dbf1 1.3rem calc(1.3rem + 1px));
+  color: #3b3258;
+}
+.gn-hello {
+  font-weight: 700;
+}
+.gn-stamp {
+  font-size: 1.4rem;
+}
+.gn-pin {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 20rem;
+  padding: 0.5rem 0.6rem 0.6rem;
+  border-radius: 10px;
+  background: #efe3d0;
+  box-shadow: inset 0 1px 4px rgba(110, 82, 56, 0.25);
+  transform: rotate(-1.2deg);
+}
+.gn-pin-title {
+  margin: 0;
+  font-weight: 700;
+  color: #3b2b45;
+}
+.gn-hint {
+  margin: 0;
+}
+.gn-pin .bp-postcard-about {
+  color: #3b2b45;
+}
+.gn-star {
+  animation: gn-twinkle 3s ease-in-out infinite;
+}
+.gn-star-1 {
+  animation-delay: -1s;
+}
+.gn-star-2 {
+  animation-delay: -2s;
+}
+.gn-zzz {
+  animation: gn-drift 4s ease-in-out infinite;
+}
+@keyframes gn-twinkle {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes gn-drift {
+  50% {
+    transform: translateY(-2px);
+    opacity: 0.7;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gn-star,
+  .gn-zzz {
+    animation: none;
+  }
+  .gn-pin {
+    transform: none;
+  }
+}
 
 /* Packing's attic grows with her boxes (Hanna, 5 Dec 2026): the beam and the floor corner, behind the boxes */
 .pk-attic-roof,
@@ -21927,6 +21929,120 @@ button.past-bracket-btn {
     animation: none;
   }
 }
+/* 🌙 the Night room (T-0225): a navy felt wall with one cosy glass display case */
+.mu-night {
+  background: #2f3459;
+  color: #f4efe2;
+  border-color: #454b7c;
+}
+.mu-night .mu-hall-sign h2 {
+  color: #fbf3d8;
+}
+.mu-night-line {
+  color: #d9d3ee;
+}
+.mu-night-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.mu-case {
+  position: relative;
+  display: grid;
+  gap: 0;
+  margin-top: var(--space-3);
+  overflow: hidden;
+  border: 6px solid #b98f68;
+  border-bottom-width: 14px;
+  border-radius: 12px 12px 6px 6px;
+  background: linear-gradient(170deg, rgba(196, 214, 244, 0.22), rgba(150, 170, 220, 0.12));
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.18),
+    0 4px 10px rgba(0, 0, 0, 0.3);
+}
+.mu-case-shelf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-2) 0.5rem;
+  list-style: none;
+  border-bottom: 8px solid #c7a27a;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+.mu-cosy {
+  display: block;
+  height: auto;
+}
+.mu-lamp {
+  width: 5.6rem;
+}
+.mu-pillow {
+  width: 8rem;
+}
+.mu-tea {
+  width: 5.2rem;
+}
+/* on a phone the lamp, the pillow and the tea stand in one row */
+@media (max-width: 559px) {
+  .mu-case-cosy {
+    gap: var(--space-2);
+  }
+  .mu-lamp {
+    width: 4.2rem;
+  }
+  .mu-pillow {
+    width: 6rem;
+  }
+  .mu-tea {
+    width: 4rem;
+  }
+}
+.mu-case-creatures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.4rem, 7rem));
+  justify-content: center;
+  justify-items: center;
+  border-bottom: 0;
+  box-shadow: none;
+}
+.mu-night-creature {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  min-width: 0;
+  max-width: 7rem;
+}
+.mu-night-fish {
+  display: block;
+  width: 5.2rem;
+  filter: drop-shadow(0 0 6px rgba(205, 230, 255, 0.55));
+}
+.mu-night-fish .aq-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.mu-night-name {
+  padding: 0.05rem 0.4rem;
+  border-radius: 6px;
+  background: #f6e7b8;
+  color: #4a3a12;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.mu-case-glare {
+  position: absolute;
+  inset: -10% auto -10% 8%;
+  width: 7%;
+  background: rgba(255, 255, 255, 0.14);
+  transform: skewX(-16deg);
+  pointer-events: none;
+}
 
 /* ---- 📦 Blind date with a book (T-0179) ---- */
 .blind-date-sheet {
@@ -22746,6 +22862,63 @@ button.past-bracket-btn {
     grid-template-columns: repeat(auto-fill, minmax(10rem, 13rem));
     gap: var(--space-3);
   }
+}
+/* 🌙 the moonlit bed (T-0225): a navy felt square, its stars twinkle softly (still with reduced motion) */
+.veg-moon .veg-bed-btn {
+  background: #353a63;
+  box-shadow:
+    inset 0 -3px 6px rgba(10, 10, 40, 0.3),
+    0 2px 4px rgba(20, 20, 50, 0.3);
+  outline-color: rgba(243, 230, 176, 0.6);
+}
+.veg-moon.veg-ripe .veg-bed-btn:not(:disabled) {
+  border-color: #f3e6b0;
+  background: #41477a;
+}
+.veg-moon .veg-sparkles i {
+  background: #fff3c4;
+}
+.veg-moon-name {
+  margin: 0;
+  font-weight: 700;
+  color: var(--text);
+}
+.veg-moon .veg-grow > span {
+  background: #a99be0;
+}
+.veg-star {
+  animation: veg-twinkle 3.2s ease-in-out infinite;
+}
+.veg-star-1 {
+  animation-delay: -1.1s;
+}
+.veg-star-2 {
+  animation-delay: -2.2s;
+}
+@keyframes veg-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .veg-star {
+    animation: none;
+  }
+}
+/* a bedtime recipe card: a lilac seam and a small moon tag */
+.veg-recipe.night {
+  outline-color: rgba(120, 104, 178, 0.6);
+}
+.veg-recipe.night.cooked {
+  outline-color: rgba(255, 255, 255, 0.95);
+}
+.veg-recipe-night {
+  color: #4b3f7a;
+  font-weight: 700;
 }
 
 /* 🌳 Choice tree (T-0190): felt pastel options on the finish card and the tree's own page */
@@ -25024,58 +25197,7 @@ button.past-bracket-btn {
   font-style: italic;
 }
 
-/* Look around the room (T-0227 part 2): the small turn button by the zoom buttons, and the bar
-   to turn on or go back while she faces another wall */
-.look-around-start {
-  position: absolute;
-  right: calc(var(--space-4) + var(--tap) + var(--space-2));
-  bottom: var(--space-4);
-  z-index: 1;
-  width: var(--tap);
-  height: var(--tap);
-  padding: 0;
-  border-radius: 999px;
-  background: var(--pill-bg-soft);
-  color: var(--pill-ink);
-  border-color: var(--pill-border);
-  font-size: 1.2rem;
-}
-.look-around-bar {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  z-index: 2;
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  white-space: nowrap;
-}
-.look-around-bar .btn:not(.primary) {
-  width: var(--tap);
-  height: var(--tap);
-  padding: 0;
-  border-radius: 999px;
-  background: var(--pill-bg-soft);
-  color: var(--pill-ink);
-  border-color: var(--pill-border);
-  font-size: 1.3rem;
-}
-@media (max-width: 720px) {
-  .look-around-start {
-    bottom: calc(var(--space-4) + var(--bottom-bar-h, 64px));
-  }
-  .look-around-bar {
-    bottom: calc(var(--space-4) + var(--bottom-bar-h, 64px));
-  }
-}
-/* her own things in Arrange treasures (T-0227 part 3): the room's surfaces for the picked thing */
-.arrange-spots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
+/* her own things in Arrange treasures (T-0227 part 3): the line of things still to find */
 .arrange-locked {
   margin-top: 0;
 }
@@ -25083,4 +25205,432 @@ button.past-bracket-btn {
 /* the evening concert at the end of the Night page (T-0234): in the night's own scroll, not a layer over it */
 .night-concert {
   margin-top: var(--space-4);
+}
+
+/* ---- Knitted Stats (T-0241, shared with Series in T-0242) --------------
+   Yarn follows her wallpaper colour (lavender or midnight), with cream and soft pink. One SVG
+   knit-stitch tile (two slanted loops forming a V, light left leg, dark right leg) works over
+   any yarn colour. Text never sits on knitting: every value stands beside its bar. */
+:root {
+  --yarn-main: #c3afe0;
+  --yarn-deep: #8e74bb;
+  --yarn-cream: #f5efe6;
+  --yarn-pink: #efc3cc;
+  --knit-stitch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='12'%3E%3Cellipse cx='3' cy='6' rx='1.8' ry='4.6' transform='rotate(-28 3 6)' fill='none' stroke='rgba(255,255,255,.28)' stroke-width='1.4'/%3E%3Cellipse cx='7' cy='6' rx='1.8' ry='4.6' transform='rotate(28 7 6)' fill='none' stroke='rgba(0,0,0,.12)' stroke-width='1.4'/%3E%3C/svg%3E");
+}
+html[data-wallpaper='midnight'] {
+  --yarn-main: #4a5a96;
+  --yarn-deep: #8da7d8;
+}
+.knit {
+  background: var(--knit-stitch) 0 0 / 10px 12px, var(--yarn, var(--yarn-main));
+  border-radius: 6px;
+}
+.knit-best {
+  --yarn: var(--yarn-pink);
+}
+.knit-compare {
+  --yarn: var(--yarn-cream);
+}
+/* knitted bars: the Stats page's own bars, and the new cards */
+.stats-page .hbar-track {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--knit-stitch) 0 0 / 10px 12px, var(--yarn-cream);
+  background-blend-mode: normal;
+  position: relative;
+  overflow: hidden;
+}
+.stats-page .hbar-track::before {
+  /* the empty track's stitches at half strength */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(245, 239, 230, 0.5);
+}
+.stats-page .hbar {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--knit-stitch) 0 0 / 10px 12px, var(--yarn, var(--yarn-main));
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12);
+}
+.stats-page .hbar.knit-best {
+  --yarn: var(--yarn-pink);
+}
+.stats-page .hbar.knit-compare {
+  --yarn: var(--yarn-cream);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12), inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.stats-page .hbars li {
+  grid-template-columns: minmax(5rem, 11rem) 1fr 2.5rem;
+}
+/* knitted columns: weekdays, months, pace per year (stitches standing upright) */
+.stats-page .rhythm-fill,
+.knit-col {
+  width: 70%;
+  border-radius: 6px 6px 3px 3px;
+  background: var(--knit-stitch) 0 0 / 12px 10px, var(--yarn, var(--yarn-main));
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12);
+}
+.stats-page .rhythm-fill.top {
+  --yarn: var(--yarn-pink);
+}
+.stats-page .bar-chart .bar {
+  fill: var(--yarn-main);
+}
+.knit-columns {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  height: 7rem;
+}
+.knit-column {
+  flex: 1;
+  max-width: 4rem;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+}
+.knit-column .knit-col {
+  min-height: 4px;
+}
+.knit-column-value {
+  font-size: var(--fs-tiny);
+}
+/* each card reads as knitted: a ribbed band along its top, never behind its text */
+.stats-page .dash-card,
+.series-page .dash-card {
+  position: relative;
+  overflow: hidden;
+  padding-top: calc(var(--space-5) + 4px);
+}
+.stats-page .dash-card::before,
+.series-page .dash-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, var(--yarn-main) 0 3px, color-mix(in srgb, var(--yarn-main), #000 12%) 3px 6px);
+  pointer-events: none;
+}
+/* a knitted tag: cream pill with stitching inside (labels, "New this year") */
+.knit-tag {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0.1rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--yarn-cream);
+  color: #4a3b5c;
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  outline: 1.5px dashed var(--yarn-deep);
+  outline-offset: -4px;
+  white-space: nowrap;
+}
+.knit-tag-new {
+  background: var(--yarn-pink);
+}
+/* the tabs: the app's segmented row, the chosen one a knitted tag */
+.stats-tabs button[aria-selected='true'] {
+  background: var(--yarn-cream);
+  color: #4a3b5c;
+  outline: 1.5px dashed var(--yarn-deep);
+  outline-offset: -4px;
+}
+.stats-tabs button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.stats-panel {
+  display: grid;
+  gap: var(--space-4);
+}
+@media (max-width: 720px) {
+  .stats-head .stats-tabs {
+    width: 100%;
+  }
+  .stats-head .stats-tabs button {
+    flex: 1;
+  }
+  .stats-head .stats-pickers {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .stats-head .stats-pickers .stats-field {
+    flex: 1;
+  }
+  .stats-head .stats-pickers select {
+    width: 100%;
+  }
+}
+/* the cards' slots: an empty one (a card with nothing to show) takes no gap */
+.stats-slot {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  display: grid;
+}
+.stats-slot:empty {
+  display: none;
+}
+@media (max-width: 860px) {
+  /* one column in the Design table's order */
+  .stats-ordered {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  .stats-ordered > .dash-column {
+    display: contents;
+  }
+}
+/* the two month charts (SVG) in yarn colours: this year main, the compare year cream */
+.stats-page .months-chart .months-now,
+.stats-page .bar-chart .bar {
+  fill: var(--yarn-main);
+}
+.stats-page .months-chart .months-last,
+.stats-page .bar-chart .bar-was {
+  fill: var(--yarn-cream);
+  opacity: 0.6;
+}
+.stats-page .months-swatch.now {
+  background: var(--yarn-main);
+}
+.stats-page .months-swatch.last {
+  background: var(--yarn-cream);
+}
+
+/* ---- Knitted Series (T-0242): spines on a little wooden shelf, knitted tags and progress ---- */
+.series-name-tag {
+  justify-self: start;
+  max-width: 100%;
+  padding: 0.15rem 0.75rem;
+  border-radius: 10px;
+  background: var(--yarn-cream);
+  color: #4a3b5c;
+  font-size: var(--fs-body, 1rem);
+  outline: 1.5px dashed var(--yarn-deep);
+  outline-offset: -4px;
+  /* a long name wraps, two lines at most */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.series-shelf {
+  list-style: none;
+  margin: 0;
+  padding: 0.4rem 0.5rem 10px;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  /* the plank: 10 px of wood, its top edge 2 px lighter; it runs under every book when scrolled */
+  background: linear-gradient(to top, #7d5436 0, #a8794f 8px, #c4976b 8px, #c4976b 10px, transparent 10px) local;
+  border-radius: 0 0 4px 4px;
+}
+.series-shelf::-webkit-scrollbar {
+  display: none;
+}
+.series-shelf > li {
+  flex: none;
+  display: flex;
+  scroll-snap-align: start;
+}
+.series-spine {
+  position: relative;
+  flex: none;
+  min-width: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px 3px 1px 1px;
+  background: var(--c);
+  color: var(--ink);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset -2px 0 0 rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  overflow: hidden;
+}
+.series-spine.unread {
+  background: color-mix(in srgb, var(--c) 45%, transparent);
+  outline: 1px dashed color-mix(in srgb, var(--c), #000 25%);
+  outline-offset: -1px;
+}
+.series-spine.reading {
+  /* filled from the bottom to her progress, the rest faded */
+  background: linear-gradient(to top, var(--c) var(--fill), color-mix(in srgb, var(--c) 45%, transparent) var(--fill));
+}
+.series-spine:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.series-spine:hover {
+  filter: brightness(1.08);
+}
+.series-spine-title {
+  position: absolute;
+  top: 5px;
+  bottom: 24px;
+  left: 0;
+  right: 0;
+  writing-mode: vertical-rl;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0 auto;
+}
+.series-spine.unread .series-spine-title {
+  color: var(--text);
+}
+.series-spine-no {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+  min-width: 14px;
+  height: 14px;
+  padding: 0 2px;
+  border-radius: 7px;
+  background: var(--yarn-cream);
+  color: #4a3b5c;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* a number the series skips: a dashed empty slot */
+.series-spine.gap {
+  width: 20px;
+  height: 80px;
+  background: transparent;
+  outline: 1.5px dashed var(--border-strong);
+  outline-offset: -1.5px;
+  box-shadow: none;
+}
+.series-spine.gap .series-spine-no {
+  background: transparent;
+  color: var(--muted);
+}
+.series-knit-progress {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--knit-stitch) 0 0 / 10px 12px, var(--yarn-cream);
+  overflow: hidden;
+}
+.series-knit-progress > .knit {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12);
+}
+.series-knit-progress.done > .knit {
+  --yarn: var(--yarn-pink);
+}
+.series-typed,
+.series-typed-form {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+.series-typed-form label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+/* the top: summary tags, the release-day note, Coming out soon, Left hanging */
+.series-summary {
+  display: grid;
+  gap: 0.3rem;
+}
+.series-summary-tags {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.series-summary-tags .knit-tag {
+  margin: 0;
+  font-size: var(--fs-small, 0.9rem);
+  padding: 0.25rem 0.8rem;
+}
+.series-summary-tags a.knit-tag {
+  text-decoration: underline;
+}
+.series-summary-rest {
+  margin: 0;
+  color: var(--header-muted);
+}
+.series-release {
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius-card);
+  color: #4a3b5c;
+  /* plain pink with the knitted tag's stitched edge: no stitches behind its text (UX review) */
+  background: var(--yarn-pink);
+  outline: 1.5px dashed var(--yarn-deep);
+  outline-offset: -4px;
+  display: grid;
+  gap: 0.4rem;
+}
+.series-release-line {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  font-weight: 600;
+}
+.series-release .link-btn {
+  color: inherit;
+  text-decoration: underline;
+}
+.series-soon h2,
+.series-hanging > h2 {
+  margin: 0;
+}
+.series-hanging > h2 {
+  color: var(--header-ink);
+}
+.series-hanging {
+  display: grid;
+  gap: var(--space-3, 1rem);
+  scroll-margin-top: 4rem;
+}
+.series-soon-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+.series-soon-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+}
+.series-soon-list .series-date {
+  margin: 0;
+}
+.series-hanging-card p {
+  margin: 0;
+}
+.series-hanging-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.75rem;
 }

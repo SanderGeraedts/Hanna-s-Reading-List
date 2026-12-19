@@ -44,14 +44,16 @@ const show = (books: Book[]) => render(<StatsPage books={books} accountId={null}
 const year = () => document.querySelectorAll<HTMLSelectElement>('.stats-field select')[0]
 const compare = () => document.querySelectorAll<HTMLSelectElement>('.stats-field select')[1]
 const numbers = () => document.querySelector<HTMLElement>('.stats-numbers')!
+const allYears = () => document.getElementById('stats-tab-all')!
+const thisYear = () => document.getElementById('stats-tab-year')!
 
 describe('the Stats page under pressure', () => {
   it('opens on a shelf with no books at all', () => {
     show([])
-    expect([...year().options].map((o) => o.value)).toEqual(['2026', 'all'])
+    expect([...year().options].map((o) => o.value)).toEqual(['2026'])
     expect(numbers().textContent).toContain('Nothing finished in 2026 yet.')
     expect(compare().disabled).toBe(true)
-    fireEvent.change(year(), { target: { value: 'all' } })
+    fireEvent.click(allYears())
     expect(numbers().textContent).toContain('Nothing finished yet.')
   })
 
@@ -59,12 +61,12 @@ describe('the Stats page under pressure', () => {
     show([book({ id: 'a', title: 'A', pages: 200 }), book({ id: 'b', title: 'B', pages: 100, readCount: 2 })])
     // no dates: nothing lands in a year, everything in All time
     expect(numbers().textContent).toContain('Nothing finished in 2026 yet.')
-    fireEvent.change(year(), { target: { value: 'all' } })
+    fireEvent.click(allYears())
     expect(numbers().textContent).toContain('2books')
     expect(numbers().textContent).toContain('400pages')
   })
 
-  it('survives the pickers being thrown about', () => {
+  it('survives the pickers and the tabs being thrown about', () => {
     show([
       book({ id: 'a', title: 'A', pages: 100, finished: ['2026-01-01'] }),
       book({ id: 'b', title: 'B', pages: 100, finished: ['2025-01-01'] }),
@@ -78,8 +80,13 @@ describe('the Stats page under pressure', () => {
       ['all', ''],
       ['2026', ''],
     ] as const) {
-      fireEvent.change(year(), { target: { value: y } })
-      if (!compare().disabled) fireEvent.change(compare(), { target: { value: c } })
+      // All years is a tab now (T-0241), with no pickers on it
+      if (y === 'all') fireEvent.click(allYears())
+      else {
+        fireEvent.click(thisYear())
+        fireEvent.change(year(), { target: { value: y } })
+        if (!compare().disabled) fireEvent.change(compare(), { target: { value: c } })
+      }
       expect(document.querySelector('.stats-numbers')).toBeTruthy()
     }
     expect(numbers().textContent).toContain('1book')

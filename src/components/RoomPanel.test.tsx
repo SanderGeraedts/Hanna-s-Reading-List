@@ -22,14 +22,14 @@ describe('the Detailed books switch in the room panel (T-0034, D-0035)', () => {
     expect(box.checked).toBe(true)
   })
 
-  it('sits between Wallpaper and the decorations', () => {
+  it('sits between Wallpaper pattern and the decorations', () => {
     panel(DEFAULT_ROOM)
     const boxes = screen.getAllByRole('checkbox').map((b) => b.closest('label')?.textContent)
     // the first checkbox in the panel, before the decorations' ones
     expect(boxes[0]).toBe('Detailed books')
     const groups = screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))
     // "Your room" holds the cosy extras, between Books and the decorations (T-0053, D-0045)
-    expect(groups).toEqual(['Wood', 'Wallpaper', 'Books', 'Colours', 'Font', 'Night mode', 'Your room', 'Mug colour', 'Celebrations', 'Celebration switches', 'Sounds', 'Shelf nudges'])
+    expect(groups).toEqual(['Wood', 'Wallpaper colour', 'Wallpaper pattern', 'Books', 'Colours', 'Font', 'Night mode', 'Your room', 'Mug colour', 'Celebrations', 'Celebration switches', 'Sounds', 'Shelf nudges'])
   })
 
   it('switches it off, leaving the rest of the room as it was', () => {
@@ -84,9 +84,14 @@ describe('the Detailed books switch in the room panel (T-0034, D-0035)', () => {
 })
 
 describe('the Shelf nudges switches in the room panel (T-0138, D-0106)', () => {
-  const NUDGES = ["Glow on books I'm reading", 'See-through series gaps', 'Now-reading stack', 'Souvenirs in books']
+  const NUDGES = ['See-through series gaps', 'Now-reading stack', 'Souvenirs in books']
 
-  it('shows four switches (Souvenirs in books since 1 Dec) under Shelf nudges, all ticked, between Your room and the decorations', () => {
+  it('has no switch for the reading glow, which the scene no longer draws (T-0227 review)', () => {
+    panel(DEFAULT_ROOM)
+    expect(screen.queryByRole('checkbox', { name: "Glow on books I'm reading" })).toBeNull()
+  })
+
+  it('shows three switches (Souvenirs in books since 1 Dec) under Shelf nudges, all ticked, between Your room and the decorations', () => {
     panel(DEFAULT_ROOM)
     const group = screen.getByRole('group', { name: 'Shelf nudges' })
     expect(within(group).getByText('Shelf nudges')).toBeTruthy()
@@ -96,11 +101,11 @@ describe('the Shelf nudges switches in the room panel (T-0138, D-0106)', () => {
     // after Your room, before the first decoration
     const labels = screen.getAllByRole('checkbox').map((b) => b.closest('label')?.textContent)
     expect(labels.indexOf(NUDGES[0])).toBeGreaterThan(labels.indexOf('Seasonal decorations'))
-    expect(labels.indexOf(NUDGES[3]) + 1).toBe(labels.indexOf('Koala'))
+    expect(labels.indexOf(NUDGES[2]) + 1).toBe(labels.indexOf('Koala'))
   })
 
   it('switches each one off on its own, leaving the rest of the room as it was', () => {
-    const keys = ['readingGlow', 'seriesGaps', 'readingSpot', 'souvenirs'] as const
+    const keys = ['seriesGaps', 'readingSpot', 'souvenirs'] as const
     NUDGES.forEach((name, i) => {
       const onRoom = panel(DEFAULT_ROOM)
       fireEvent.click(screen.getByRole('checkbox', { name }))
@@ -121,5 +126,29 @@ describe('the Shelf nudges switches in the room panel (T-0138, D-0106)', () => {
     const onRoom = panel({ ...DEFAULT_ROOM, readingGlow: false, seriesGaps: false, readingSpot: false })
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
     expect(onRoom.mock.calls[0][0]).toMatchObject({ readingGlow: true, seriesGaps: true, readingSpot: true })
+  })
+})
+
+describe('the wallpaper colour and pattern rows (T-0239 Design §1)', () => {
+  it('offers Lavender and Midnight blue, then Stars, Flowers and Stripes; a fresh device has stars', () => {
+    panel(DEFAULT_ROOM)
+    const colour = screen.getByRole('group', { name: 'Wallpaper colour' })
+    expect(within(colour).getByText('Wallpaper colour (every page)')).toBeTruthy()
+    expect(within(colour).getAllByRole('button').map((b) => b.textContent)).toEqual(['Lavender', 'Midnight blue'])
+    const pattern = screen.getByRole('group', { name: 'Wallpaper pattern' })
+    expect(within(pattern).getByText('Wallpaper pattern (the room)')).toBeTruthy()
+    const buttons = within(pattern).getAllByRole('button')
+    expect(buttons.map((b) => b.textContent)).toEqual(['Stars', 'Flowers', 'Stripes'])
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
+  })
+
+  it('picks a pattern without touching the colour, and each swatch shows the pattern in the chosen colour', () => {
+    const room: Room = { ...DEFAULT_ROOM, wallpaper: 'midnight' }
+    const onRoom = panel(room)
+    const pattern = screen.getByRole('group', { name: 'Wallpaper pattern' })
+    const flowers = within(pattern).getByRole('button', { name: 'Flowers' })
+    expect(flowers.querySelector('.pattern-flowers.on-midnight')).toBeTruthy()
+    fireEvent.click(flowers)
+    expect(onRoom).toHaveBeenCalledWith({ ...room, wallPattern: 'flowers' })
   })
 })

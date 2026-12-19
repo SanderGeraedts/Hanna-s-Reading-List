@@ -39,7 +39,7 @@ import {
 import type { PanDirection, PanEdges } from '#/lib/shelfPan'
 import { arrangementSeparators } from '#/lib/separators'
 import type { ShelfLayout } from '#/lib/shelfLayout'
-import { BookMesh, CLIP_OUT, RAINBOW, ShelfRidges, hasClip } from './BookMesh'
+import { BookMesh, CLIP_OUT, RAINBOW, hasClip } from './BookMesh'
 import { Decorations, FairyLights, ShelfPetContext, StillDecorations } from './Decorations'
 import type { ShelfPetShows } from './creatures/ShelfPet'
 import { BookNooks } from './BookNook'
@@ -48,20 +48,26 @@ import { useSkyDots } from './StarSky'
 import { SeriesDividers } from './SeriesDivider'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import type { InspectTarget } from './BookMesh'
-import { FLOOR_TILE_METRES, WALLPAPER_REPEAT_M, floorTexture, wallTexture, woodColour, woodTexture } from './textures'
-import { ROOM_LIGHTS, isNight, keyLightPosition, roomLight, roomLightColours, seasonOf, shelfLightLevel } from '#/lib/roomExtras'
+import { FLOOR_TILE_METRES, FLOOR_TINT, WALLPAPER_REPEAT_M, WALL_TILE_M, floorTexture, wallColourAt, wallPatternTexture, woodColour, woodTexture } from './textures'
+import { ROOM_LIGHTS, daylight, isNight, keyLightPosition, roomLight, roomLightColours, seasonOf, shelfLightLevel } from '#/lib/roomExtras'
+import type { Daylight } from '#/lib/roomExtras'
 import { ShelfLightStrips } from './ShelfLight'
-import { RoomExtras, lemonDecemberSpot, plantSpot } from './RoomExtras'
+import { LAMP_AT, LAMP_SCALE, LAMP_SHADE_Y, RoomExtras, lemonDecemberSpot, plantSpot } from './RoomExtras'
 import { AlbumWallShelf, albumShelfSpot } from './AlbumWallShelf'
 import { openAlbum } from './albums/openAlbum'
 import { DogInRoom, dogGrab } from './dog/DogInRoom'
+import { useDog } from './dog/DogContext'
+import { CosyFloor, PILE_MAX, candleStand } from './CosyFloor'
+import { EveningLights, eveningLook, flameSpots } from './EveningLights'
+import { cosyFloorLayout } from './cosyFloorSpot'
+import { galleryCovers, upNextPile } from '#/lib/gallery'
 import { HolidaySuitcase } from './HolidaySuitcase'
 import { GardenVase } from './garden/GardenVase'
 import { ReadingStack } from './ReadingStack'
 import { cameraLift, shelfNudges, stackCameraOffset, stackScrollY, stackSpan } from '#/lib/shelfNudges'
 import { DEFAULT_ROOM, drawnDecor } from '#/lib/room'
 import { ABOVE_CASE, CosyExtras } from './CosyExtras'
-import { currentBook, fireLit, framedFavourites, mugSpot, mugState, wreathShelfSpot } from '#/lib/cosyRoom'
+import { currentBook, fireLit, mugSpot, mugState, wreathShelfSpot } from '#/lib/cosyRoom'
 import { windowView } from '#/lib/weather'
 import { lookSeason, windowSeason } from '#/lib/seasonLook'
 import { christmasDays, christmasRoom, christmasYear, litCandles, openDoors, roomDecorations, windowSnow } from '#/lib/christmas'
@@ -88,7 +94,7 @@ import type { DartsNightRoom, RoomTrophy } from './darts/DartsRoom'
 import { DartsLookContext } from './darts/DartsLook'
 import type { DartsLookState } from './darts/DartsLook'
 import type { Board } from '#/lib/darts/board'
-import type { Room as RoomChoice, Wallpaper, Wood } from '#/lib/room'
+import type { Room as RoomChoice, WallPattern, Wallpaper, Wood } from '#/lib/room'
 import { CassetteContext } from './podcasts/CassetteCorner'
 import type { CassetteShows } from './podcasts/CassetteCorner'
 
@@ -329,6 +335,10 @@ export function BookshelfScene(props: BookshelfSceneProps) {
 function ContextLoss({ onLost }: { onLost?: () => void }) {
   const gl = useThree((s) => s.gl)
   useEffect(() => watchContextLoss(gl.domElement, () => onLost?.()), [gl, onLost])
+  // in the dev server only: the renderer, so a check can read its draw calls and triangles (T-0227)
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __shelfGl?: THREE.WebGLRenderer }).__shelfGl = gl
+  }, [gl])
   return null
 }
 
@@ -533,13 +543,16 @@ function Scene({
   const detailed = room.detailedBooks
   // the cosy room extras (D-0045): the clock comes from BookshelfScene, shared with the evening glow
   const night = room.dayNight && isNight(clock)
+  // the light on the bookcase follows the time of day (T-0227), with Day & night on; the clock ticks every minute
+  const sun = room.dayNight && !night ? daylight(clock) : null
   const anyExtra = room.readingCorner || room.plant || room.seasonal
   // the lemon tree grows with the months her pile shrank (D-0131): a sprout until it is told otherwise
   const tree = lemon ?? { stage: 'sprout' as const, lemons: 0 }
   // the shelf nudges (D-0106): worked out in one pure function, the scene only reads its answer
   const nudges = useMemo(
-    () => shelfNudges(books, { readingGlow: room.readingGlow, seriesGaps: room.seriesGaps, readingSpot: room.readingSpot }),
-    [books, room.readingGlow, room.seriesGaps, room.readingSpot],
+    () => // the book she is reading: only its ribbon, no glow (Hanna, 17 December 2026)
+      shelfNudges(books, { readingGlow: false, seriesGaps: room.seriesGaps, readingSpot: room.readingSpot }),
+    [books, room.seriesGaps, room.readingSpot],
   )
   // the stack's books, and the room the camera leaves above the crown while it shows (D-0106 §6)
   const stackDims = useMemo(() => nudges.stack.map((id) => layout.dims.get(id)).filter((d): d is BookDims => !!d), [nudges.stack, layout.dims])
@@ -571,9 +584,29 @@ function Scene({
   const bedtimeKey = `${localDay(clock)}|${clock.getHours() >= 7}|${room.dayNight}`
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const bed = useMemo(() => bedtimeLook(shelf ?? books, clock, room.dayNight, bedtimePreviewRead()), [shelf, books, bedtimeKey, night])
-  const today = clock.toDateString()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const favourites = useMemo(() => (room.frames ? framedFavourites(books, clock, portrait ? 1 : 3).map((b) => b.coverUrl) : []), [room.frames, books, today, portrait])
+  // the gallery wall (T-0239): her best-rated covers from her whole shelf; they change when she rates or finishes one
+  const whole = shelf ?? books
+  const galleryBooks = useMemo(() => (room.frames ? galleryCovers(whole, portrait ? 1 : 3) : []), [room.frames, whole, portrait])
+  const dogApi = useDog()
+  const dogColours = dogApi?.met ? dogApi.colours : null
+  // the cosy floor (T-0239): her first Up next books lie in a pile in front of the case
+  // where it lies on a computer: clear of her dog's things and the season's pieces (cosyFloorSpot)
+  const cosyAt = useMemo(() => cosyFloorLayout(Math.round(layout.caseWidth * 100) / 100), [layout.caseWidth])
+  const pile = useMemo(() => (room.cosyFloor ? upNextPile(whole, portrait ? PILE_MAX.phone : PILE_MAX.desk) : []), [room.cosyFloor, whole, portrait])
+  // warm evenings (T-0240): candles on the tea tray (three, two on a phone; on the blanket's right
+  // end when there is no tray; the upright phone has neither, so no candles), lit with the fairy lights
+  // in the evening. With Fairy lights & candles off none of it shows, at any hour (T-0240 review)
+  const stand = useMemo(() => (room.cosyFloor && !portrait ? candleStand(cosyAt) : null), [room.cosyFloor, portrait, cosyAt])
+  const evening = eveningLook({ on: room.eveningGlow, night, lite, stand: !!stand })
+  const glowLit = evening.lit
+  const candleN = evening.candles
+  const candleFlames = useMemo(() => (stand ? flameSpots(stand, candleN) : []), [stand, candleN])
+  const lampShade = useMemo((): [number, number, number] | null => {
+    if (!room.readingCorner || portrait) return null
+    const [x, , z] = LAMP_AT(layout.caseWidth / 2, SHELF.depth / 2)
+    return [x, LAMP_SHADE_Y * LAMP_SCALE, z]
+  }, [room.readingCorner, portrait, layout.caseWidth])
   // Christmas (D-0113): the doors, decorations and wreath from her reading days and the room's clock
   const xmasDay = localDay(clock)
   const xmas = room.seasonal && christmasRoom(clock)
@@ -597,13 +630,6 @@ function Scene({
   // on 5 December her dog sits by the shoe (on a computer, where the shoe stands on the floor)
   const sintEve = sintOn && sintDay.slice(5) === '12-05'
   const reading = useMemo(() => (room.mug ? currentBook(books, sleepIds)?.id : undefined), [room.mug, books, sleepIds])
-  // every book on the shelf has a place for its ridges in one instanced mesh
-  const ridges = useRef<THREE.InstancedMesh>(null)
-  const ridgeSlots = useMemo(() => {
-    const slots = new Map<string, number>()
-    for (const b of ordered) if (layout.slots.has(b.id) && layout.dims.has(b.id)) slots.set(b.id, slots.size)
-    return slots
-  }, [ordered, layout])
 
   // keep the case size stable while dragging so the camera doesn't jump around
   const stableLayout = useRef<ShelfLayout>(layout)
@@ -617,7 +643,7 @@ function Scene({
   // on an upright phone the Advent wreath lies on a shelf, clear of the books and the mug (Hanna, 29 November)
   const wreathShelf = useMemo(() => (portrait && candles !== null ? wreathShelfSpot(caseLayout, mugAt && mugAt.kind !== 'top' ? mugAt : null) : null), [portrait, candles, caseLayout, mugAt])
   // on an upright phone the camera leaves room above the case for the window or the single frame (T-0144 Design)
-  const aboveCase = portrait && (room.weatherWindow || favourites.length > 0) ? ABOVE_CASE : 0
+  const aboveCase = portrait && (room.weatherWindow || room.frames) ? ABOVE_CASE : 0
   // the trophy cabinet in the fireplace's place (a darts day, or her fireplace off): the Advent wreath
   // stands on it and the stockings are put away, darts day or not (Hanna, 30 November)
   const cabinetAtFire = cabinetInFireplaceSpot({ dartsCorner: !!darts?.room, portrait, fireplace: !!room.fireplace })
@@ -1081,8 +1107,8 @@ function Scene({
 
   return (
     <DartsLookContext.Provider value={darts?.look ?? null}>
-      <Lights caseHeight={caseLayout.caseHeight} caseWidth={caseLayout.caseWidth} cameraBase={cameraBase} lite={lite} night={night} />
-      <Room wallpaper={room.wallpaper} />
+      <Lights caseHeight={caseLayout.caseHeight} caseWidth={caseLayout.caseWidth} cameraBase={cameraBase} lite={lite} night={night} sun={sun} glow={room.eveningGlow} />
+      <Room wallpaper={room.wallpaper} pattern={room.wallPattern} />
       {anyExtra && (
         <RoomExtras
           room={room}
@@ -1146,7 +1172,7 @@ function Scene({
           fire={fire}
           mug={mug}
           mugAt={mugAt}
-          covers={favourites}
+          gallery={{ covers: galleryBooks, dog: dogColours, onOpen: selectedId || drag || arrange ? null : onSelect, dartsNoFire: !!darts?.room && !room.fireplace }}
           portrait={portrait}
           lite={lite}
           still={lite || reducedMotion.current}
@@ -1173,6 +1199,31 @@ function Scene({
         bedtime={bed.on ? { book: bed.pillow?.color || (bed.pillow ? '#8e6b54' : null), lamp: portrait || !room.readingCorner } : null}
         shoe={sintEve && !portrait ? shoeSpot({ caseWidth: caseLayout.caseWidth, fireplace: room.fireplace, dartsDay: dayRoom || cabinetAtFire, cabinetTop: cabinetTopAt, christmas: xmas }) : null}
       />
+      {/* the cosy floor (T-0239): rug, blanket, tea and her Up next pile in front of the case */}
+      {room.cosyFloor && (
+        <CosyFloor
+          wallpaper={room.wallpaper}
+          portrait={portrait}
+          bedtime={bed.on}
+          upNext={pile}
+          onOpen={selectedId || drag || arrange ? null : onSelect}
+          layout={cosyAt}
+          lite={lite}
+          still={lite || reducedMotion.current}
+          candles={candleN}
+        />
+      )}
+      {/* warm evenings (T-0240): fairy lights on the wall above the case, candle flames, soft glow patches */}
+      {evening.wall && (
+      <EveningLights
+        caseWidth={caseLayout.caseWidth}
+        caseHeight={caseLayout.caseHeight}
+        lit={glowLit}
+        still={lite || reducedMotion.current}
+        candles={candleFlames}
+        lamp={lampShade}
+      />
+      )}
       {/* holiday mode (30 November 2026): a suitcase by the case's right foot while a holiday is on */}
       <HolidaySuitcase caseWidth={caseLayout.caseWidth} front={SHELF.depth / 2} />
       {/* the flower she picked in the garden today, in a vase on top of the case (TODO LIST part 2, item 10a) */}
@@ -1253,7 +1304,6 @@ function Scene({
         />
       )}
 
-      {detailed && <ShelfRidges books={ridgeSlots.size} meshRef={ridges} />}
       {ordered.map((book) => {
         const slot = layout.slots.get(book.id)
         const dims = layout.dims.get(book.id)
@@ -1264,8 +1314,6 @@ function Scene({
             book={book}
             detailed={detailed}
             lite={lite}
-            ridges={ridges}
-            ridgeSlot={ridgeSlots.get(book.id)}
             clipColor={clipColors.get(book.id)}
             sleep={sleepIds.has(book.id)}
             series={layout.series?.get(book.id)}
@@ -1512,6 +1560,8 @@ function Lights({
   cameraBase,
   lite,
   night,
+  sun = null,
+  glow = false,
 }: {
   caseHeight: number
   caseWidth: number
@@ -1522,8 +1572,12 @@ function Lights({
       the lower shelves too, so the fill stays well up and its ground light is lighter
       (T-0140). The numbers live in roomExtras, where a test adds them up. */
   night: boolean
+  /** by day, with Day & night on: the sun's place, strength and colour for the time of day (T-0227) */
+  sun?: Daylight | null
+  /** Fairy lights & candles (T-0240): in the evening the fill goes a little lower round the glowing lights; the key light stays */
+  glow?: boolean
 }) {
-  const { dim, key } = roomLight(night)
+  const { dim, key, fill } = roomLight(night, glow)
   const colours = roomLightColours(night)
   const keyLight = useRef<THREE.DirectionalLight>(null)
   // the shadow frustum follows the bookcase height; three.js needs telling when it changes
@@ -1532,13 +1586,13 @@ function Lights({
   }, [caseHeight])
   return (
     <>
-      <hemisphereLight args={[colours.sky, colours.ground, ROOM_LIGHTS.hemisphere.intensity * dim]} />
-      <ambientLight intensity={ROOM_LIGHTS.ambient.intensity * dim} color={colours.ambient} />
+      <hemisphereLight args={[colours.sky, colours.ground, ROOM_LIGHTS.hemisphere.intensity * fill]} />
+      <ambientLight intensity={ROOM_LIGHTS.ambient.intensity * fill} color={colours.ambient} />
       <directionalLight
         ref={keyLight}
-        position={keyLightPosition(caseHeight)}
-        intensity={ROOM_LIGHTS.key.intensity * key}
-        color={colours.key}
+        position={keyLightPosition(caseHeight, sun ?? undefined)}
+        intensity={ROOM_LIGHTS.key.intensity * key * (sun?.key ?? 1)}
+        color={sun?.colour ?? colours.key}
         castShadow
         shadow-mapSize={lite ? [1024, 1024] : [2048, 2048]}
         // Bias is a fraction of the shadow camera's depth range, so keep that range
@@ -1584,13 +1638,54 @@ const WALL_HEIGHT = 8
 const WALL_WIDTH = 30
 const FLOOR_SIZE = 30
 
-function Room({ wallpaper }: { wallpaper: Wallpaper }) {
-  const wall = useMemo(() => {
-    const t = wallTexture(wallpaper)
-    // the striped wallpaper repeats sideways along the whole wall
-    t.repeat.set(WALL_WIDTH / WALLPAPER_REPEAT_M, 1)
-    return t
-  }, [wallpaper])
+/** rows of the wall's vertices, 10 cm apart, so the gradient's stops (0.9, 2 and 3.2 m) land on a row */
+const WALL_ROWS = WALL_HEIGHT * 10
+
+/**
+ * The wall (T-0239 Design §1): its colour gradient as vertex colours, with the pattern tile
+ * repeating over it both ways, so stars and petals stay crisp. Still one draw.
+ */
+export function wallGeometry(wallpaper: Wallpaper): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(WALL_WIDTH, WALL_HEIGHT, 1, WALL_ROWS)
+  const pos = g.attributes.position
+  const colors = new Float32Array(pos.count * 3)
+  for (let i = 0; i < pos.count; i++) {
+    const c = wallColourAt(wallpaper, pos.getY(i) + WALL_HEIGHT / 2)
+    colors.set([c.r, c.g, c.b], i * 3)
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  return g
+}
+
+/** A standard material that lays the tile's motifs over the vertex colours (the tile is see-through between them). */
+function wallMaterial(tile: THREE.Texture): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ map: tile, vertexColors: true, roughness: 1 })
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '').replace(
+      '#include <color_fragment>',
+      // the tile is premultiplied: its colour where it has a motif, the wall's colour elsewhere
+      'vec4 tile = texture2D( map, vMapUv );\n\tdiffuseColor.rgb = diffuseColor.rgb * vColor.rgb * ( 1.0 - tile.a ) + tile.rgb;',
+    )
+  }
+  m.customProgramCacheKey = () => 'wall-tile'
+  return m
+}
+
+function Room({ wallpaper, pattern }: { wallpaper: Wallpaper; pattern: WallPattern }) {
+  const wallGeo = useMemo(() => wallGeometry(wallpaper), [wallpaper])
+  const wallMat = useMemo(() => {
+    const t = wallPatternTexture(wallpaper, pattern)
+    t.repeat.set(WALL_WIDTH / WALL_TILE_M, WALL_HEIGHT / WALL_TILE_M)
+    return wallMaterial(t)
+  }, [wallpaper, pattern])
+  useEffect(
+    () => () => {
+      wallGeo.dispose()
+      wallMat.map?.dispose()
+      wallMat.dispose()
+    },
+    [wallGeo, wallMat],
+  )
   const floor = useMemo(() => {
     const t = floorTexture()
     // boards run away from the viewer
@@ -1599,23 +1694,15 @@ function Room({ wallpaper }: { wallpaper: Wallpaper }) {
     t.repeat.set(FLOOR_SIZE / FLOOR_TILE_METRES, FLOOR_SIZE / FLOOR_TILE_METRES)
     return t
   }, [])
-  useEffect(
-    () => () => {
-      wall.dispose()
-      floor.dispose()
-    },
-    [wall, floor],
-  )
+  useEffect(() => () => floor.dispose(), [floor])
   return (
     <>
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[FLOOR_SIZE, FLOOR_SIZE]} />
-        <meshStandardMaterial map={floor} color="#f2ebe2" roughness={0.55} />
+        {/* warm floorboards (T-0239 Design §2) */}
+        <meshStandardMaterial map={floor} color={FLOOR_TINT} roughness={0.55} />
       </mesh>
-      <mesh position={[0, WALL_HEIGHT / 2, -SHELF.depth / 2 - 0.02]} receiveShadow>
-        <planeGeometry args={[WALL_WIDTH, WALL_HEIGHT]} />
-        <meshStandardMaterial map={wall} roughness={1} />
-      </mesh>
+      <mesh position={[0, WALL_HEIGHT / 2, -SHELF.depth / 2 - 0.02]} receiveShadow geometry={wallGeo} material={wallMat} />
     </>
   )
 }

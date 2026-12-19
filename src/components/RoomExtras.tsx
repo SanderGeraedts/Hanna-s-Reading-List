@@ -59,7 +59,12 @@ const accentFor = (room: Room) => (room.wallpaper === 'midnight' ? '#8da7d8' : '
 // basket stands where it stood)
 // ---------------------------------------------------------------------------
 
-function ReadingLamp({ night }: { night: boolean }) {
+/** the lamp shade's evening glow; a little stronger with Fairy lights & candles on (T-0240) */
+export const LAMP_GLOW = { evening: 1.1, warm: 1.3 } as const
+/** how strongly the shade glows: not by day; 1.1 in the evening, 1.3 with Fairy lights & candles on */
+export const lampShadeGlow = (night: boolean, glow: boolean) => (night ? (glow ? LAMP_GLOW.warm : LAMP_GLOW.evening) : 0)
+
+function ReadingLamp({ night, glow = false }: { night: boolean; glow?: boolean }) {
   const g = useMemo(() => {
     // a slim pole on a disc
     const pole = merge([
@@ -67,7 +72,7 @@ function ReadingLamp({ night }: { night: boolean }) {
       { geometry: cyl(0.012, 1.1, 8), position: [0, 0.56, 0] },
     ])
     const shade = new THREE.CylinderGeometry(0.1, 0.13, 0.17, 14, 1, true)
-    shade.translate(0, 1.18, 0)
+    shade.translate(0, LAMP_SHADE_Y, 0)
     shade.deleteAttribute('uv')
     return { pole, shade }
   }, [])
@@ -88,7 +93,7 @@ function ReadingLamp({ night }: { night: boolean }) {
   )
   useEffect(() => () => Object.values(m).forEach((x) => x.dispose()), [m])
   // the shade glows in the evening; the glow itself costs no light
-  m.shade.emissiveIntensity = night ? 1.1 : 0
+  m.shade.emissiveIntensity = lampShadeGlow(night, glow)
 
   return (
     <group>
@@ -104,6 +109,8 @@ function ReadingLamp({ night }: { night: boolean }) {
  */
 export const LAMP_AT = (side: number, front: number): [number, number, number] => [-side - 0.31, 0, front - 0.27]
 export const LAMP_SCALE = 0.88
+/** the shade's middle above the lamp's foot, before LAMP_SCALE */
+export const LAMP_SHADE_Y = 1.18
 /** the lamp disc's radius on the floor, as drawn */
 export const LAMP_FOOT = 0.1 * LAMP_SCALE
 
@@ -283,7 +290,7 @@ export function RoomExtras({
           Hanna 30 Nov; the basket stands where it stood) */}
       {room.readingCorner && corner && (
         <group position={LAMP_AT(side, front)} scale={LAMP_SCALE}>
-          <ReadingLamp night={night} />
+          <ReadingLamp night={night} glow={room.eveningGlow} />
           {/* on a computer the lamp lights its corner at night; never on a phone */}
           {lampLightOn({ night, readingCorner: true, lite }) && <pointLight position={[0, 1.14, 0]} intensity={0.9} distance={2.2} decay={2} color="#ffd79a" />}
         </group>

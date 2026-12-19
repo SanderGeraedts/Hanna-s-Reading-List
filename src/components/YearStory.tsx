@@ -24,6 +24,7 @@ import { albumYearCounts } from '#/lib/albumYear'
 import { yearAlbums } from '#/lib/albums'
 import type { YearAlbum } from '#/lib/albums'
 import { useCelebrationSettings } from './useCelebrations'
+import { useKeptDays } from './KeptDaysContext'
 
 /**
  * The album shelf on its slide (Hanna, 5 December 2026): the albums that got something that year,
@@ -104,7 +105,8 @@ export function YearStory({
     const puzzle = yearPuzzleRows(readLog(), year)
     return fromGame || puzzle.length ? { rows: [...(fromGame?.rows ?? []), ...puzzle] } : null
   }, [books, darts, year, entries, dog, podcast])
-  const base = yearStory(books, year, undefined, dartsYear)
+  const kept = useKeptDays()
+  const base = yearStory(books, year, undefined, dartsYear, kept)
   // the year's concert (T-0156): only for a year with at least one musician
   const practice = usePractice().days
   const music = yearMusic(books, year, practice, comboDays(books, practice))
@@ -232,7 +234,7 @@ export function YearStory({
               {slide.stars !== undefined && <StarRating value={slide.stars} size="small" />}
               {slide.label && <p className="muted">{slide.label}</p>}
             </div>
-          ) : slide.kind === 'darts' && slide.rows ? (
+          ) : (slide.kind === 'darts' || slide.kind === 'records') && slide.rows ? (
             <div className="story-summary">
               <dl className="records">
                 {slide.rows.map(([k, v]) => (

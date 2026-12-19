@@ -9,6 +9,7 @@ import { periodStats } from './stats'
 import { cleanRating } from './ratings'
 import { topReaction } from './reactions'
 import { yearNights } from './sleepNights'
+import { yearNewRecords } from './statsMore'
 
 /**
  * The year wrap-up story (T-0081, D-0061): her year as a handful of slides she
@@ -19,7 +20,7 @@ import { yearNights } from './sleepNights'
  * Nothing here draws or saves anything: it turns the shelf into slides.
  */
 
-export type SlideKind = 'open' | 'number' | 'book' | 'name' | 'map' | 'darts' | 'sleep' | 'summary'
+export type SlideKind = 'open' | 'number' | 'book' | 'name' | 'map' | 'darts' | 'sleep' | 'records' | 'summary'
 
 export interface StorySlide {
   /** stable, so a test and a screenshot can name a slide */
@@ -37,7 +38,7 @@ export interface StorySlide {
   stars?: number
   /** the places on the map slide, most books first */
   places?: string[]
-  /** the darts page's rows (T-0152): "Legs won", "23" */
+  /** the darts page's rows (T-0152): "Legs won", "23"; the records slide's (T-0241) */
   rows?: Array<[string, string]>
 }
 
@@ -101,6 +102,7 @@ export function yearStory(
   year: number,
   today = localDay(),
   darts?: { rows: Array<[string, string]> } | null,
+  kept?: ReadonlySet<string>,
 ): YearStory {
   const period = { kind: 'year', year } as const
   const stats = periodStats(books, period)
@@ -276,6 +278,12 @@ export function yearStory(
   }
 
   if (darts?.rows.length) slides.push({ id: 'darts', kind: 'darts', title: 'Darts', rows: darts.rows })
+  // the all-time records the year beat (T-0241): none in her first year, no pop-up cheer
+  const beaten = yearNewRecords(books, year, kept)
+  if (beaten.length) {
+    slides.push({ id: 'records', kind: 'records', title: 'New records', rows: beaten })
+    facts.push(['New records', number(beaten.length)])
+  }
   slides.push({ id: 'summary', kind: 'summary', title: `${year} in books`, label: closing })
   return { year, current, empty: false, slides, facts, closing, books: list }
 }

@@ -8,6 +8,8 @@ import type { SpeciesId, Tier } from './creatures/species'
 import type { Season } from './darts/season'
 import { meritOf } from './darts/season'
 import type { DartsPages } from './darts/pages'
+import { fishLook } from './aquarium'
+import type { FishKind } from './aquarium'
 
 /**
  * The 🏛️ Village museum (Hanna, 9 December 2026, T-0178): a special building on the village lane
@@ -232,6 +234,48 @@ export function welcomeLines(count: number): string[] {
     `I'm ${CURATOR.name}, the curator. Your creatures stand in the Creature hall and your darts trophies shine in the Darts hall.`,
     'Tap any treasure to read its plaque.',
   ]
+}
+
+// ---- the Night room (T-0225) --------------------------------------------------------------------
+
+/** A sleep read's night creature resting in the Night room's glass case, as it swims in her aquarium (T-0224). */
+export interface NightCreature {
+  bookId: string
+  title: string
+  kind: FishKind
+  body: string
+  fin: string
+  accent: string
+}
+
+/** The glass case holds this many night creatures: the newest. */
+export const NIGHT_CASE_MAX = 9
+
+/** The last night she read a sleep read: a night logged or a finish day ('' when neither). */
+const lastNight = (b: Book) => [...Object.entries(b.readingLog ?? {}).filter(([, s]) => s > 0).map(([d]) => d), ...(b.finished ?? [])].sort().at(-1) ?? ''
+
+/**
+ * The night creatures in the Night room's case (Hanna, 14 December 2026, T-0225): one for each
+ * sleep read she has read in (a night logged, or finished), the same kind and colours as in her
+ * aquarium, the most recently read first, at most NIGHT_CASE_MAX. Worked out, never saved.
+ */
+export function nightCase(books: readonly Book[], sleep: ReadonlySet<string>): NightCreature[] {
+  return books
+    .filter((b) => sleep.has(b.id))
+    .map((b) => ({ b, last: lastNight(b) }))
+    .filter((x) => x.last)
+    .sort((x, y) => y.last.localeCompare(x.last) || x.b.title.localeCompare(y.b.title))
+    .slice(0, NIGHT_CASE_MAX)
+    .map(({ b }) => {
+      const look = fishLook(b.id, true)
+      return { bookId: b.id, title: b.title, kind: look.kind, ...look.colours }
+    })
+}
+
+/** The line on the Night room's sign. */
+export function nightLine(count: number): string {
+  if (count === 0) return 'Read a sleep read and its night creature comes to rest here.'
+  return count === 1 ? '1 night creature resting by the lamp' : `${count} night creatures resting by the lamp`
 }
 
 // ---- dev-only preview ---------------------------------------------------------------------------

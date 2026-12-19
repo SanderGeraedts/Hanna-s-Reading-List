@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Book } from '#/lib/library'
-import type { Wallpaper, Wood } from '#/lib/room'
+import type { WallPattern, Wallpaper, Wood } from '#/lib/room'
 import { hasMedal, timesRead } from '#/lib/library'
 import type { BookDims } from '#/lib/shelfLayout'
 import { listenOnly, listenPages } from '#/lib/listening'
@@ -8,8 +8,9 @@ import type { PageEdges } from '#/lib/edges'
 import { pictureScale } from '#/lib/roomPictures'
 import { casesOf, cdCount, cdLook, coverOrnament, shelfKind, spineParts } from '#/lib/bookLooks'
 import type { Ornament } from '#/lib/bookLooks'
-import type { SpineEmblem, SpineFace, SpineParts } from '#/lib/bookLooks'
-import { spineTitleRun } from '#/lib/bookLooks'
+import type { SpineEmblem, SpineParts } from '#/lib/bookLooks'
+import { spineTitleRun, wearTier } from '#/lib/bookLooks'
+import type { WearTier } from '#/lib/bookLooks'
 
 /**
  * Procedural textures. No public API provides spine or back-cover images,
@@ -117,7 +118,8 @@ export function inkFor(bg: string) {
 function accentFor(bg: string) {
   const [r, g, b] = parseHex(bg)
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-  return lum > 0.6 ? '#6b4b1f' : '#d8b66a'
+  // no gold lines (Hanna, 17 December 2026): a deeper or paler shade of the cover's own colour
+  return lum > 0.6 ? shade(bg, -0.45) : mix(bg, '#f4ede0', 0.55)
 }
 
 /** Subtle cloth/paper grain so flat colours don't look plasticky. */
@@ -213,73 +215,68 @@ interface Lettering {
   start: number
   end: number
   maxFont: number
-  /** gold foil for the title (fantasy, romance, hardcovers), when it reads as well as the plain ink */
-  foil?: string | null
-  /** the lettering style that suits the cover (spineFace, T-0227) */
-  face?: SpineFace
 }
 
 /**
- * The fonts for each lettering style (T-0227): only fonts most computers and phones have, with
- * the bookish serif as the fall-back, so a spine never shows a missing font.
+ * One clean, modern sans-serif on every spine, like modern paperbacks (T-0227, Hanna 17 December
+ * 2026, instead of a font per genre): fonts most computers and phones have.
  */
-export const SPINE_FONTS: Record<SpineFace, { family: string; weight: string; italic: boolean; caps: boolean; spacing: number }> = {
-  serif: { family: SERIF, weight: '700', italic: false, caps: false, spacing: 0 },
-  classic: { family: `"Palatino Linotype", Palatino, "Book Antiqua", ${SERIF}`, weight: '600', italic: false, caps: true, spacing: 0.08 },
-  script: { family: `"Segoe Script", "Brush Script MT", "Snell Roundhand", "Apple Chancery", cursive, ${SERIF}`, weight: '700', italic: true, caps: false, spacing: 0 },
-  bold: { family: `Impact, "Arial Black", "Helvetica Neue", Arial, sans-serif`, weight: '800', italic: false, caps: true, spacing: 0.04 },
-  rounded: { family: `"Comic Sans MS", "Chalkboard SE", "Trebuchet MS", ${SANS}`, weight: '700', italic: false, caps: false, spacing: 0 },
-}
+export const SPINE_FONT = {
+  family: '"Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif',
+  weight: '600',
+  /** a little air between the letters of a short title in capitals */
+  spacing: 0.04,
+} as const
 
-/** The title, running top to bottom (English convention), in the lettering that suits the cover. */
+/**
+ * The title, small, running UP the spine like a real paperback's (Hanna, 17 December 2026), in the
+ * one spine font, in the middle of its run with plenty of room round it.
+ */
 function letterSpine(ctx: CanvasRenderingContext2D, W: number, H: number, book: Book, l: Lettering) {
   ctx.save()
-  ctx.translate(W / 2, 0)
-  ctx.rotate(Math.PI / 2)
+  // from the bottom up: x runs up the spine
+  ctx.translate(W / 2, H)
+  ctx.rotate(-Math.PI / 2)
   ctx.fillStyle = l.ink
   ctx.textBaseline = 'middle'
   // only the title, as big as the spine allows (Hanna, 17 December 2026: no author on the spine)
-  const { from, length } = spineTitleRun(H, l.start, l.end)
-  const font = SPINE_FONTS[l.face ?? 'serif']
-  const text = font.caps ? book.title.toUpperCase() : book.title
-  const weight = `${font.italic ? 'italic ' : ''}${font.weight}`
-  const big = Math.round(Math.min(l.maxFont * 1.45, W * 0.78))
+  const run = spineTitleRun(H, l.start, l.end)
+  // a modest title: at most 60 % of its run, centred in it
+  const length = run.length * 0.6
+  const mid = H - (run.from + run.length / 2)
+  const font = SPINE_FONT
+  // as printed: capitals only for a short title (Hanna, 17 December 2026: readable, normal spacing)
+  const text = book.title.length <= 12 ? book.title.toUpperCase() : book.title
+  const weight = font.weight
+  const big = Math.round(Math.min(l.maxFont * 0.55, W * 0.26, H * 0.021))
   const spaced = ctx as CanvasRenderingContext2D & { letterSpacing?: string }
   if ('letterSpacing' in spaced) spaced.letterSpacing = '0px'
-  const titleSize = fitFont(ctx, text, length, big, 12, weight, font.family)
+  const titleSize = fitFont(ctx, text, length, big, 9, weight, font.family)
   ctx.font = `${weight} ${titleSize}px ${font.family}`
-  if (font.spacing && 'letterSpacing' in spaced && ctx.measureText(text).width + text.length * titleSize * font.spacing <= length) {
+  if (text === book.title.toUpperCase() && 'letterSpacing' in spaced && ctx.measureText(text).width + text.length * titleSize * font.spacing <= length) {
     spaced.letterSpacing = `${Math.round(titleSize * font.spacing)}px`
   }
-  ctx.textAlign = 'left'
+  ctx.textAlign = 'center'
   const title = ellipsize(ctx, text, length)
-  // a fine halo in the spine's opposite tone, so the letters stand out from a busy or mid-tone spine
+  // a faint halo in the spine's opposite tone, so the letters stand out from a busy or mid-tone spine
   ctx.save()
   ctx.lineJoin = 'round'
-  ctx.lineWidth = Math.max(1.5, titleSize * 0.1)
-  ctx.strokeStyle = l.ink === DARK_INK ? 'rgba(255, 255, 255, 0.35)' : 'rgba(0, 0, 0, 0.45)'
-  ctx.strokeText(title, from, 0)
+  ctx.lineWidth = Math.max(1, titleSize * 0.06)
+  ctx.strokeStyle = l.ink === DARK_INK ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.3)'
+  ctx.strokeText(title, mid, 0)
   ctx.restore()
-  if (l.foil) {
-    // foil: the gold catches the light along the letters, never closer to the spine than the gold that reads
-    const away = l.ink === DARK_INK ? '#000000' : '#ffffff'
-    const w = ctx.measureText(title).width
-    const g = ctx.createLinearGradient(from, 0, from + w, 0)
-    g.addColorStop(0, l.foil)
-    g.addColorStop(0.45, mix(l.foil, away, 0.45))
-    g.addColorStop(0.55, l.foil)
-    g.addColorStop(1, mix(l.foil, away, 0.25))
-    ctx.fillStyle = g
-  }
-  ctx.fillText(title, from, 0)
+  // plain ink, never gold foil (Hanna, 17 December 2026)
+  ctx.fillText(title, mid, 0)
   if ('letterSpacing' in spaced) spaced.letterSpacing = '0px'
   ctx.restore()
 }
 
-/** The foil colour for a title on this spine: the bands' gold when it reads at least 4.5:1, otherwise none (plain ink). */
-export function foilFor(bg: string): string | null {
-  const { bands } = spineColours(bg)
-  return contrastRatio(bands, bg) >= 4.5 ? bands : null
+/**
+ * The quiet second colour on a paper spine (series label, emblem, a thin book's strip): the title's
+ * own ink, softened a little towards the spine, so nothing on it is gold (Hanna, 17 December 2026).
+ */
+export function spineTone(bg: string, ink: string): string {
+  return mix(ink, bg, 0.22)
 }
 
 /** The cloth of a hardcover's boards under its dust jacket: a deeper, quieter shade of the book's colour. */
@@ -291,7 +288,7 @@ export function clothFor(bg: string) {
  * A spine, with a layer of dust on top when the book waited long on her pile (dust.ts, 0–2):
  * a soft grey-beige haze, thickest at the top where dust settles, and fine flecks.
  */
-export function paintSpine(book: Book, dims: BookDims, sleep = false, series?: { key: string; index?: number }, dust = 0, digital = true) {
+export function paintSpine(book: Book, dims: BookDims, sleep = false, series?: { key: string; index?: number; base?: string }, dust = 0, digital = true) {
   const t = paintSpineBase(book, dims, sleep, series, digital)
   if (dust > 0 || sleep) {
     const c = t.image as HTMLCanvasElement
@@ -320,25 +317,27 @@ export function paintSleepVeil(ctx: Pick<CanvasRenderingContext2D, 'save' | 'res
 }
 
 function paintDust(ctx: CanvasRenderingContext2D, W: number, H: number, level: number, id: string) {
-  const a = level >= 2 ? 0.42 : 0.26
+  // a fine, soft, matte grey layer only at the top of the spine, where dust settles (T-0227);
+  // the page block's top greys with it (BookMesh)
+  const a = level >= 2 ? 0.34 : 0.2
+  const depth = H * (level >= 2 ? 0.07 : 0.045)
   ctx.save()
-  const g = ctx.createLinearGradient(0, 0, 0, H)
-  g.addColorStop(0, `rgba(196, 188, 172, ${a})`)
-  g.addColorStop(0.35, `rgba(196, 188, 172, ${a * 0.55})`)
-  g.addColorStop(1, `rgba(196, 188, 172, ${a * 0.3})`)
+  const g = ctx.createLinearGradient(0, 0, 0, depth)
+  g.addColorStop(0, `rgba(178, 174, 166, ${a})`)
+  g.addColorStop(0.4, `rgba(178, 174, 166, ${a * 0.5})`)
+  g.addColorStop(1, 'rgba(178, 174, 166, 0)')
   ctx.fillStyle = g
-  ctx.fillRect(0, 0, W, H)
+  ctx.fillRect(0, 0, W, depth)
   let seed = 7
   for (let i = 0; i < id.length; i++) seed = (seed * 31 + id.charCodeAt(i)) >>> 0
   const rand = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
-  const flecks = Math.round(((W * H) / 90) * level)
+  const flecks = Math.round(((W * depth) / 60) * level)
   for (let i = 0; i < flecks; i++) {
-    ctx.fillStyle = `rgba(230, 224, 210, ${0.25 + rand() * 0.3})`
-    const y = Math.pow(rand(), 1.6) * H
-    ctx.fillRect(rand() * W, y, 1 + rand() * 1.5, 1 + rand())
+    ctx.fillStyle = `rgba(200, 196, 188, ${0.12 + rand() * 0.16})`
+    ctx.fillRect(rand() * W, Math.pow(rand(), 1.5) * depth, 1, 1)
   }
   ctx.restore()
 }
@@ -347,13 +346,32 @@ function paintDust(ctx: CanvasRenderingContext2D, W: number, H: number, level: n
 const seriesNo = (s?: { index?: number }) => (typeof s?.index === 'number' && s.index > 0 && Number.isFinite(s.index) ? s.index : undefined)
 
 /** How big a spine's series label is: as wide as the spine allows, never huge on a tall book. */
-const seriesBadgeSize = (W: number, H: number) => Math.round(Math.min(W * 0.58, H * 0.05))
+const seriesBadgeSize = (W: number, H: number) => Math.round(Math.min(W * 0.42, H * 0.032))
 
 /**
- * The series number in a small round label (Hanna, 2 December): a pale disc (dark on a light
- * spine) with a fine ring and the number in bold, so it reads from across the room.
+ * The series number in a small round label: a thin ring in the spine's soft ink with the number
+ * in the spine font (T-0227, Hanna 17 December 2026: there, but subtle, and no gold).
  */
-function paintSeriesBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, n: number, bg: string, ink: string) {
+function paintSeriesBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, n: number, gold: string) {
+  const r = size * 0.6
+  ctx.save()
+  ctx.globalAlpha = 0.85
+  ctx.beginPath()
+  ctx.arc(cx, cy, r, 0, Math.PI * 2)
+  ctx.lineWidth = Math.max(1, size * 0.05)
+  ctx.strokeStyle = gold
+  ctx.stroke()
+  const text = String(n)
+  ctx.font = `${SPINE_FONT.weight} ${Math.round(size * (text.length > 2 ? 0.42 : text.length > 1 ? 0.55 : 0.66))}px ${SPINE_FONT.family}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = gold
+  ctx.fillText(text, cx, cy + size * 0.03)
+  ctx.restore()
+}
+
+/** A CD case's or e-reader's series number (unchanged by T-0227): a pale disc with a fine ring. */
+function paintCaseBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, n: number, bg: string, ink: string) {
   const r = size * 0.62
   const light = ink === DARK_INK
   ctx.save()
@@ -375,7 +393,22 @@ function paintSeriesBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number,
   ctx.restore()
 }
 
-function paintSpineBase(book: Book, dims: BookDims, sleep = false, series?: { key: string; index?: number }, digital = true) {
+/**
+ * A book's own colour (T-0227): its cover's main colour (book.color is the cover's dominant colour
+ * unless she picked another), and in a series a shared family: book 1's colour, nudged a little
+ * towards this book's own, so the series reads as a row of siblings.
+ */
+export function baseColour(book: Pick<Book, 'color'>, series?: { base?: string }): string {
+  return series?.base && /^#[0-9a-f]{6}$/i.test(series.base) && /^#[0-9a-f]{6}$/i.test(book.color) ? mix(series.base, book.color, 0.3) : book.color
+}
+
+/** The spine's pixels per book unit, so the covers can paint their material at the same scale. */
+export const spinePxPerUnit = (dims: BookDims) => Math.min(1024, Math.round(dims.h * PX_PER_UNIT * 1.3)) / dims.h
+
+/** Which material a paper book is: cloth on a hardcover, paper on a paperback (leather keeps its grain). */
+const materialOf = (finish: string): 'cloth' | 'paper' | null => (finish === 'leather' ? null : finish === 'jacket' ? 'cloth' : 'paper')
+
+function paintSpineBase(book: Book, dims: BookDims, sleep = false, series?: { key: string; index?: number; base?: string }, digital = true) {
   // the digital look: CD cases and e-readers; elsewhere every book is a paper book (Hanna, 2 Dec)
   const kind = shelfKind(book, digital)
   if (kind === 'cd') return paintCdSpine(book, dims, sleep, seriesNo(series))
@@ -385,35 +418,25 @@ function paintSpineBase(book: Book, dims: BookDims, sleep = false, series?: { ke
   const W = Math.max(40, Math.round((H * dims.t) / dims.h))
   const c = canvas(W, H)
   const ctx = c.getContext('2d', { willReadFrequently: true })!
-  const bg = book.color
+  const bg = baseColour(book, series)
   const parts = spineParts(book, series, digital)
-  // every book has gold bands and plain lettering
-  const { ink, bands: accent } = spineColours(bg)
+  const { ink } = spineColours(bg)
+  // no gold anywhere on a paper spine (Hanna, 17 December 2026): its second colour is a soft ink
+  const accent = spineTone(bg, ink)
 
-  // rounded-spine shading: darker at the edges, a highlight just off-centre
-  const grad = ctx.createLinearGradient(0, 0, W, 0)
-  grad.addColorStop(0, shade(bg, -0.35))
-  grad.addColorStop(0.35, shade(bg, 0.08))
-  grad.addColorStop(0.5, bg)
-  grad.addColorStop(1, shade(bg, -0.4))
-  ctx.fillStyle = grad
+  // one flat colour, the same as the covers': the spine's curve and the light do the shading (T-0227)
+  ctx.fillStyle = bg
   ctx.fillRect(0, 0, W, H)
-
-  // the material (by format): leather grain, or a dust jacket's cloth showing at the ends
   if (parts.finish === 'leather') paintLeather(ctx, W, H, book.id)
-  if (parts.finish === 'jacket') paintClothEnds(ctx, W, H, clothFor(bg))
 
-  // decorative bands (a finished book's medal takes the place of the bottom pair); a series
-  // shares one pattern, like a box set
+  // no gold lines across the spine (Hanna, 17 December 2026)
   const read = hasMedal(book)
-  ctx.fillStyle = accent
-  for (const y of read ? [H * 0.05] : [H * 0.05, H * 0.9]) paintBands(ctx, W, H, y, parts.bands)
 
   // a small language tag above the top bands, read across the spine
   if (book.language) {
     const code = book.language.toUpperCase()
     ctx.save()
-    ctx.font = `600 ${Math.round(Math.min(W * 0.36, H * 0.03))}px ${SANS}`
+    ctx.font = `${SPINE_FONT.weight} ${Math.round(Math.min(W * 0.36, H * 0.03))}px ${SPINE_FONT.family}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillStyle = ink
@@ -436,50 +459,126 @@ function paintSpineBase(book: Book, dims: BookDims, sleep = false, series?: { ke
   // the series number in its small round label near the top (Hanna, 17 December 2026)
   if (parts.seriesNumber !== undefined && !parts.thin) {
     const size = seriesBadgeSize(W, H)
-    paintSeriesBadge(ctx, W / 2, top + size * 0.75, size, parts.seriesNumber, bg, ink)
+    paintSeriesBadge(ctx, W / 2, top + size * 0.75, size, parts.seriesNumber, accent)
     top += size * 1.7
   }
   // from the bottom up: the medal (or the bands), the little emblem, a wish's price tag
   let bottom = read ? H * (1 - medalLayout(dims).top / dims.h) - H * 0.02 : H * 0.87
   const emblem = parts.emblem ?? (sleep ? 'moon' : undefined)
   if (emblem && !parts.thin) {
-    const r = Math.min(W * 0.26, H * 0.018)
-    paintEmblem(ctx, emblem, W / 2, bottom - r * 1.3, r)
-    bottom -= r * 2.8
+    const r = Math.min(W * 0.17, H * 0.011)
+    paintEmblem(ctx, emblem, W / 2, bottom - r * 1.4, r, accent)
+    bottom -= r * 3
   }
   if (parts.priceTag) {
     paintPriceTag(ctx, W, H, bottom, parts.priceTag)
     bottom -= H * 0.075
+  } else if (parts.tier === 'new' && !parts.thin) {
+    // a new book: a tiny bookshop sticker near the foot of the spine (Hanna, 17 December 2026)
+    paintNewSticker(ctx, W, H, bottom)
+    bottom -= H * 0.045
   }
 
   if (parts.thin) {
     // a very thin book: a coloured strip with a tiny initial; the title shows when she taps it
     paintThinStrip(ctx, W, H, top, bottom, parts.accent ?? accent, parts.initial)
   } else {
-    letterSpine(ctx, W, H, book, { ink, start: top, end: bottom, maxFont: W * 0.5, foil: parts.foil ? foilFor(bg) : null, face: parts.face })
+    letterSpine(ctx, W, H, book, { ink, start: top, end: bottom, maxFont: W * 0.5 })
   }
 
-  // a glossy card or library cover: a soft shine down the spine
-  if (parts.finish === 'gloss' || parts.finish === 'library') paintShine(ctx, W, H, parts.finish === 'library' ? 0.2 : 0.12)
-
-  grain(ctx, W, H, parts.finish === 'leather' ? 0.07 : 0.05)
+  // matte paper and cloth (T-0227): no shine; a fine cloth weave on a hardcover, paper grain on a
+  // paperback, from one small tile per kind
+  const material = materialOf(parts.finish)
+  if (material) paintMaterial(ctx, W, H, material)
+  else grain(ctx, W, H, 0.07)
   paintWear(ctx, W, H, book, parts)
   if (read) paintMedalRibbon(ctx, W, H, dims)
   return bookTexture(c)
 }
 
-/** The gold bands at height y, in the series' pattern. */
-function paintBands(ctx: CanvasRenderingContext2D, W: number, H: number, y: number, style: 0 | 1 | 2) {
-  if (style === 1) {
-    ctx.fillRect(0, y, W, Math.max(3, H * 0.014))
-    return
+/**
+ * The tile of a spine's material (T-0227), painted once per kind and kept: a fine cloth weave of
+ * threads over and under, with a few thicker slubs, or paper's grain of short fibres and specks.
+ * Light and dark marks round a middle grey, laid over the spine with a soft-light blend.
+ */
+const materialTiles = new Map<'cloth' | 'paper', HTMLCanvasElement>()
+function materialTile(kind: 'cloth' | 'paper'): HTMLCanvasElement {
+  const kept = materialTiles.get(kind)
+  if (kept) return kept
+  const S = 96
+  const c = canvas(S, S)
+  const ctx = c.getContext('2d')!
+  const rnd = seeded(`material:${kind}`)
+  ctx.fillStyle = '#808080'
+  ctx.fillRect(0, 0, S, S)
+  if (kind === 'cloth') {
+    // threads every 3 px both ways; over-under: a thread is lighter where it lies on top
+    for (let y = 0; y < S; y += 3) {
+      const slub = rnd() < 0.12 ? 0.08 : 0
+      for (let x = 0; x < S; x += 3) {
+        const over = ((x + y) / 3) % 2 === 0
+        ctx.fillStyle = over ? `rgba(255, 255, 255, ${0.16 + slub + rnd() * 0.06})` : `rgba(0, 0, 0, ${0.1 + rnd() * 0.06})`
+        ctx.fillRect(x, y, 3, 2)
+      }
+      // the gap between rows
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)'
+      ctx.fillRect(0, y + 2, S, 1)
+    }
+    for (let x = 2; x < S; x += 3) {
+      ctx.fillStyle = `rgba(0, 0, 0, ${0.1 + rnd() * 0.08})`
+      ctx.fillRect(x, 0, 1, S)
+    }
+  } else {
+    // short fibres at every angle and fine specks
+    for (let i = 0; i < 260; i++) {
+      const x = rnd() * S
+      const y = rnd() * S
+      const a = rnd() * Math.PI
+      const l = 2 + rnd() * 6
+      ctx.strokeStyle = rnd() < 0.55 ? `rgba(255, 255, 255, ${0.12 + rnd() * 0.14})` : `rgba(0, 0, 0, ${0.08 + rnd() * 0.12})`
+      ctx.lineWidth = 0.6 + rnd() * 0.6
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l)
+      ctx.stroke()
+    }
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = rnd() < 0.5 ? `rgba(255, 255, 255, ${rnd() * 0.18})` : `rgba(0, 0, 0, ${rnd() * 0.14})`
+      ctx.fillRect(Math.floor(rnd() * S), Math.floor(rnd() * S), 1, 1)
+    }
   }
-  if (style === 2) {
-    for (const dy of [0, H * 0.008, H * 0.016]) ctx.fillRect(0, y + dy, W, Math.max(1, H * 0.0025))
-    return
-  }
-  ctx.fillRect(0, y, W, Math.max(2, H * 0.006))
-  ctx.fillRect(0, y + H * 0.014, W, Math.max(1, H * 0.003))
+  materialTiles.set(kind, c)
+  return c
+}
+
+/** A tiny round "new" sticker from the bookshop, across the spine at `bottom`. */
+function paintNewSticker(ctx: CanvasRenderingContext2D, W: number, H: number, bottom: number) {
+  const r = Math.min(W * 0.2, H * 0.014)
+  const cy = bottom - r * 1.5
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(W / 2, cy, r, 0, Math.PI * 2)
+  ctx.fillStyle = 'rgba(248, 244, 234, 0.92)'
+  ctx.fill()
+  ctx.font = `700 ${Math.round(r * 0.62)}px ${SPINE_FONT.family}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = '#b5523b'
+  ctx.fillText('NEW', W / 2, cy + r * 0.04)
+  ctx.restore()
+}
+
+/** The material over a picture; `scale` > 1 paints its threads bigger (a cover matching its spine). */
+function paintMaterial(ctx: CanvasRenderingContext2D, W: number, H: number, kind: 'cloth' | 'paper', scale = 1) {
+  const pattern = ctx.createPattern?.(materialTile(kind), 'repeat')
+  if (!pattern) return
+  if (scale !== 1 && typeof DOMMatrix !== 'undefined') pattern.setTransform?.(new DOMMatrix([scale, 0, 0, scale, 0, 0]))
+  ctx.save()
+  ctx.globalCompositeOperation = 'soft-light'
+  ctx.globalAlpha = kind === 'cloth' ? 0.9 : 0.75
+  ctx.fillStyle = pattern
+  ctx.fillRect(0, 0, W, H)
+  ctx.restore()
 }
 
 /** Leather: a fine, uneven grain and darker, rubbed ends. */
@@ -506,25 +605,6 @@ function paintLeather(ctx: CanvasRenderingContext2D, W: number, H: number, seed:
   ctx.restore()
 }
 
-/** A hardcover's dust jacket stops a little short: a sliver of woven cloth shows at the top and bottom. */
-function paintClothEnds(ctx: CanvasRenderingContext2D, W: number, H: number, cloth: string) {
-  const band = Math.max(3, H * 0.013)
-  ctx.save()
-  for (const y of [0, H - band]) {
-    ctx.fillStyle = cloth
-    ctx.fillRect(0, y, W, band)
-    // the weave
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.07)'
-    for (let x = 0; x < W; x += 2) ctx.fillRect(x, y, 1, band)
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.1)'
-    for (let yy = y; yy < y + band; yy += 2) ctx.fillRect(0, yy, W, 1)
-  }
-  // the jacket's edge throws a hair of shadow on the cloth
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'
-  ctx.fillRect(0, band, W, 1)
-  ctx.fillRect(0, H - band - 1, W, 1)
-  ctx.restore()
-}
 
 /** A soft vertical shine, for glossy card and plastic. */
 function paintShine(ctx: CanvasRenderingContext2D, W: number, H: number, strength: number) {
@@ -553,7 +633,7 @@ function paintLibraryLabel(ctx: CanvasRenderingContext2D, W: number, H: number, 
   ctx.fillStyle = DARK_INK
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.font = `700 ${Math.round(Math.min(w * 0.36, h * 0.6))}px ${SANS}`
+  ctx.font = `700 ${Math.round(Math.min(w * 0.36, h * 0.6))}px ${SPINE_FONT.family}`
   ctx.fillText(letters, W / 2, y + h / 2, w * 0.9)
   ctx.restore()
 }
@@ -716,7 +796,7 @@ function paintCaseSpine(ctx: CanvasRenderingContext2D, W: number, H: number, boo
   const start = top
   // the series number in its round label, at the bottom of the strip (Hanna, 2 December)
   const badge = no === undefined ? 0 : seriesBadgeSize(W - rail * 2, H)
-  if (no !== undefined) paintSeriesBadge(ctx, W / 2, H - end - H * 0.02 - badge * 0.7, badge, no, bg, ink)
+  if (no !== undefined) paintCaseBadge(ctx, W / 2, H - end - H * 0.02 - badge * 0.7, badge, no, bg, ink)
   letterSpine(ctx, W, H, book, { ink, start, end: H - end - H * 0.03 - badge * 1.5, maxFont: (W - rail * 2) * 0.55 })
   // the rails: clear plastic over the strip's edge, a bright line where the light catches them
   ctx.fillStyle = 'rgba(225, 236, 242, 0.55)'
@@ -789,7 +869,7 @@ function paintBoxSetSpine(ctx: CanvasRenderingContext2D, W: number, H: number, b
   const start = paintDiscCount(ctx, W, H, book, ink, top)
   // the series number in its round label, at the bottom of the sleeve (Hanna, 2 December)
   const badge = no === undefined ? 0 : seriesBadgeSize(W * 0.9, H)
-  if (no !== undefined) paintSeriesBadge(ctx, W / 2, H - band - H * 0.02 - badge * 0.7, badge, no, bg, ink)
+  if (no !== undefined) paintCaseBadge(ctx, W / 2, H - band - H * 0.02 - badge * 0.7, badge, no, bg, ink)
   letterSpine(ctx, W, H, book, { ink, start, end: H - band - H * 0.03 - badge * 1.5, maxFont: W * 0.5 })
 }
 
@@ -821,7 +901,7 @@ function paintEreaderSpine(book: Book, dims: BookDims, no?: number) {
   const strapY = H * EREADER_STRAP_Y
   // the series number in its round label, just above the strap (Hanna, 2 December)
   const badge = no === undefined ? 0 : seriesBadgeSize(W * 0.9, H)
-  if (no !== undefined) paintSeriesBadge(ctx, W / 2, strapY - H * 0.02 - badge * 0.7, badge, no, bg, ink)
+  if (no !== undefined) paintCaseBadge(ctx, W / 2, strapY - H * 0.02 - badge * 0.7, badge, no, bg, ink)
   letterSpine(ctx, W, H, book, { ink, start: H * 0.07, end: strapY - H * 0.03 - badge * 1.5, maxFont: W * 0.45 })
   paintStrap(ctx, W, H, strapY, bg)
   return bookTexture(c)
@@ -936,7 +1016,7 @@ export function spineColours(bg: string) {
  */
 function paintWear(ctx: CanvasRenderingContext2D, W: number, H: number, book: Book, parts: Pick<SpineParts, 'wear' | 'creases' | 'tier'>) {
   const rnd = seeded(`wear:${book.id}`)
-  if (book.wish) return
+  if (book.wish || parts.tier === 'new') return
   const reads = timesRead(book)
   const tier = parts.tier ?? 'fresh'
   ctx.save()
@@ -980,7 +1060,7 @@ function paintWear(ctx: CanvasRenderingContext2D, W: number, H: number, book: Bo
     const x = W * (0.22 + rnd() * 0.56)
     const y = H * (0.08 + rnd() * 0.55)
     const len = H * (0.1 + rnd() * 0.28)
-    ctx.strokeStyle = `rgba(255, 250, 240, ${hard ? 0.34 : 0.18})`
+    ctx.strokeStyle = `rgba(255, 250, 240, ${hard ? 0.34 : tier === 'loved' ? 0.18 : 0.11})`
     ctx.lineWidth = Math.max(1, W * (hard ? 0.02 : 0.011))
     ctx.beginPath()
     ctx.moveTo(x, y)
@@ -1025,11 +1105,116 @@ function paintWear(ctx: CanvasRenderingContext2D, W: number, H: number, book: Bo
   ctx.restore()
 }
 
-/** The little emblem at the bottom of a spine (T-0227): a moon, a star or a heart, with a dark rim. */
-function paintEmblem(ctx: CanvasRenderingContext2D, emblem: SpineEmblem, cx: number, cy: number, r: number) {
-  if (emblem === 'moon') return paintMoon(ctx, cx, cy, r)
+/** A cover's cloth or paper, at exactly the spine's scale, so cover and spine read as one material. */
+function coverMaterial(ctx: CanvasRenderingContext2D, W: number, H: number, book: Book, dims: BookDims, digital: boolean) {
+  const material = materialOf(spineParts(book, undefined, digital).finish)
+  if (!material) return grain(ctx, W, H, 0.05)
+  paintMaterial(ctx, W, H, material, W / dims.w / spinePxPerUnit(dims))
+}
+
+/** How many times the material's tile repeats per book unit: the spine's own scale (about 3,100 px a unit, a 96 px tile). */
+export const CLOTH_REPEAT = (PX_PER_UNIT * 1.3) / 96
+
+/**
+ * A book's plain cloth or paper (T-0227): its colour with the material tile, faded by wear like its
+ * covers, for the boards' edges and the hinge, so the whole outside is one material. Kept per
+ * colour, kind and wear step; tiled with CLOTH_REPEAT on world-scale UVs (BookMesh).
+ */
+const clothTextures = new Map<string, THREE.CanvasTexture>()
+export function clothTexture(book: Book, series: { base?: string } | undefined, digital = true): THREE.CanvasTexture {
+  const bg = baseColour(book, series)
+  const material = materialOf(spineParts(book, undefined, digital).finish)
+  const tier = wearTier(book)
+  const key = `${bg}:${material}:${tier}`
+  let t = clothTextures.get(key)
+  if (!t) {
+    const c = canvas(96, 96)
+    const ctx = c.getContext('2d')!
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, 96, 96)
+    if (material) paintMaterial(ctx, 96, 96, material)
+    if (COVER_FADE[tier]) {
+      ctx.fillStyle = `rgba(246, 238, 222, ${COVER_FADE[tier]})`
+      ctx.fillRect(0, 0, 96, 96)
+    }
+    t = toTexture(c)
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    clothTextures.set(key, t)
+  }
+  return t
+}
+
+/**
+ * The wear over a real cover photo (T-0227): the faded colour, rubbed edges and bumped corners of
+ * paintCoverWear on a clear sheet, one per wear step, shared by every book of that step.
+ */
+const coverWearSheets = new Map<WearTier, THREE.CanvasTexture>()
+export function coverWearSheet(tier: WearTier): THREE.CanvasTexture | null {
+  if (!COVER_FADE[tier]) return null
+  let t = coverWearSheets.get(tier)
+  if (!t) {
+    const c = canvas(320, 480)
+    const ctx = c.getContext('2d')!
+    ctx.scale(0.5, 0.5)
+    paintCoverWear(ctx, 640, 960, tier, 'sheet')
+    t = toTexture(c)
+    coverWearSheets.set(tier, t)
+  }
+  return t
+}
+
+/** How faded a cover is by wear (T-0227): the whole book fades, not only its spine. */
+export const COVER_FADE: Record<WearTier, number> = { new: 0, fresh: 0, hint: 0.05, loved: 0.12, battered: 0.22 }
+
+/**
+ * Wear on a painted cover or back (T-0227, Hanna 17 December 2026): faded colour over the whole
+ * cover, rubbed paler edges and bumped corners from gently loved on.
+ */
+function paintCoverWear(ctx: CanvasRenderingContext2D, W: number, H: number, tier: WearTier, id: string) {
+  const fade = COVER_FADE[tier]
+  if (!fade) return
+  const rnd = seeded(`cover-wear:${id}`)
   ctx.save()
+  ctx.fillStyle = `rgba(246, 238, 222, ${fade})`
+  ctx.fillRect(0, 0, W, H)
+  if (tier === 'loved' || tier === 'battered') {
+    // rubbed edges all round
+    const e = tier === 'battered' ? 14 : 8
+    ctx.fillStyle = `rgba(250, 244, 230, ${tier === 'battered' ? 0.3 : 0.18})`
+    for (let x = 0; x < W; x += 4) {
+      ctx.fillRect(x, 0, 4, rnd() * e)
+      ctx.fillRect(x, H - rnd() * e, 4, e)
+    }
+    for (let y = 0; y < H; y += 4) {
+      ctx.fillRect(0, y, rnd() * e, 4)
+      ctx.fillRect(W - rnd() * e, y, e, 4)
+    }
+    // the corners: a soft pale patch where they were bumped
+    const r = tier === 'battered' ? 46 : 26
+    for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H]]) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+      g.addColorStop(0, `rgba(250, 244, 230, ${tier === 'battered' ? 0.55 : 0.35})`)
+      g.addColorStop(1, 'rgba(250, 244, 230, 0)')
+      ctx.fillStyle = g
+      ctx.fillRect(x - r, y - r, r * 2, r * 2)
+    }
+  }
+  ctx.restore()
+}
+
+/** The little emblem at the bottom of a spine (T-0227): a moon, a star or a heart, small, in the spine's soft ink (no gold). */
+function paintEmblem(ctx: CanvasRenderingContext2D, emblem: SpineEmblem, cx: number, cy: number, r: number, gold: string) {
+  ctx.save()
+  ctx.globalAlpha = 0.85
+  ctx.fillStyle = gold
   ctx.beginPath()
+  if (emblem === 'moon') {
+    ctx.arc(cx, cy, r, 0, Math.PI * 2)
+    ctx.arc(cx + r * 0.5, cy - r * 0.3, r * 0.82, 0, Math.PI * 2, true)
+    ctx.fill('evenodd')
+    ctx.restore()
+    return
+  }
   if (emblem === 'star') {
     for (let i = 0; i < 10; i++) {
       const a = -Math.PI / 2 + (i * Math.PI) / 5
@@ -1037,17 +1222,12 @@ function paintEmblem(ctx: CanvasRenderingContext2D, emblem: SpineEmblem, cx: num
       ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr)
     }
     ctx.closePath()
-    ctx.fillStyle = '#f2cf6b'
   } else {
     ctx.moveTo(cx, cy + r * 0.95)
     ctx.bezierCurveTo(cx - r * 1.4, cy - r * 0.1, cx - r * 0.7, cy - r * 1.2, cx, cy - r * 0.45)
     ctx.bezierCurveTo(cx + r * 0.7, cy - r * 1.2, cx + r * 1.4, cy - r * 0.1, cx, cy + r * 0.95)
     ctx.closePath()
-    ctx.fillStyle = '#f08aa4'
   }
-  ctx.lineWidth = Math.max(1, r * 0.18)
-  ctx.strokeStyle = 'rgba(40, 24, 16, 0.65)'
-  ctx.stroke()
   ctx.fill()
   ctx.restore()
 }
@@ -1257,7 +1437,7 @@ export function medalFaceTexture(tier: MedalTier, count: number) {
   return tex
 }
 
-export function paintBack(book: Book, dims: BookDims) {
+export function paintBack(book: Book, dims: BookDims, series?: { base?: string }, digital = true) {
   const W = 640
   const H = Math.round((W * dims.h) / dims.w)
   // on a phone a smaller picture, drawn with the same layout: quicker to paint when a book is taken out
@@ -1265,14 +1445,12 @@ export function paintBack(book: Book, dims: BookDims) {
   const c = canvas(W * px, H * px)
   const ctx = c.getContext('2d', { willReadFrequently: true })!
   ctx.scale(px, px)
-  const bg = book.color
+  // the same flat colour as the spine (T-0227): one continuous material
+  const bg = baseColour(book, series)
   const ink = inkFor(bg)
   const accent = accentFor(bg)
 
-  const grad = ctx.createLinearGradient(0, 0, W, H)
-  grad.addColorStop(0, shade(bg, 0.06))
-  grad.addColorStop(1, shade(bg, -0.18))
-  ctx.fillStyle = grad
+  ctx.fillStyle = bg
   ctx.fillRect(0, 0, W, H)
   // hinge shadow next to the spine (spine is on the right when viewing the back)
   const hinge = ctx.createLinearGradient(W - 40, 0, W, 0)
@@ -1335,16 +1513,17 @@ export function paintBack(book: Book, dims: BookDims) {
     ctx.globalAlpha = 1
   }
 
-  grain(ctx, W, H, 0.04)
+  coverMaterial(ctx, W, H, book, dims, digital)
+  paintCoverWear(ctx, W, H, wearTier(book), book.id)
   return bookTexture(c)
 }
 
 /**
  * A designed plain cover, for a book without a cover picture (BOOKS A): the
- * book's colour, a gilt frame, the title and author in nice type, and a small
+ * book's colour, a fine frame in a shade of it (no gilt, T-0227), the title and author in nice type, and a small
  * ornament for its genre (a sword, a teacup, a moon…).
  */
-export function paintFallbackCover(book: Book, dims: BookDims) {
+export function paintFallbackCover(book: Book, dims: BookDims, series?: { base?: string }, digital = true) {
   const W = 640
   const H = Math.round((W * dims.h) / dims.w)
   // on a phone a smaller picture, drawn with the same layout: quicker to paint when a book is taken out
@@ -1352,14 +1531,11 @@ export function paintFallbackCover(book: Book, dims: BookDims) {
   const c = canvas(W * px, H * px)
   const ctx = c.getContext('2d', { willReadFrequently: true })!
   ctx.scale(px, px)
-  const bg = book.color
+  // the same flat colour as the spine (T-0227): one continuous material; the light does the shading
+  const bg = baseColour(book, series)
   const ink = inkFor(bg)
   const accent = accentFor(bg)
-  // a soft light across the cover, so it isn't a flat sheet of colour
-  const light = ctx.createLinearGradient(0, 0, W, H)
-  light.addColorStop(0, shade(bg, 0.08))
-  light.addColorStop(1, shade(bg, -0.12))
-  ctx.fillStyle = light
+  ctx.fillStyle = bg
   ctx.fillRect(0, 0, W, H)
   ctx.strokeStyle = accent
   ctx.lineWidth = 4
@@ -1407,7 +1583,8 @@ export function paintFallbackCover(book: Book, dims: BookDims) {
   ctx.fillStyle = ink
   ctx.font = `italic 400 30px ${SERIF}`
   ctx.fillText(ellipsize(ctx, authorLine(book), W - 160), W / 2, authorY)
-  grain(ctx, W, H, 0.05)
+  coverMaterial(ctx, W, H, book, dims, digital)
+  paintCoverWear(ctx, W, H, wearTier(book), book.id)
   return bookTexture(c)
 }
 
@@ -1552,19 +1729,18 @@ function paintPages(vertical: boolean) {
   const rnd = seeded('pages')
   const n = vertical ? W : H
   for (let i = 0; i < n; i++) {
-    const a = i % 16 === 0 ? 0.2 + rnd() * 0.1 : i % 2 ? 0.02 + rnd() * 0.05 : 0.05 + rnd() * 0.1
+    const a = i % 16 === 0 ? 0.09 + rnd() * 0.05 : i % 2 ? 0.015 + rnd() * 0.03 : 0.04 + rnd() * 0.05
     ctx.fillStyle = `rgba(120, 100, 70, ${a})`
     if (vertical) ctx.fillRect(i, 0, 1, H)
     else ctx.fillRect(0, i, W, 1)
   }
-  // slightly uneven page tops (T-0227): here and there a few pages stand proud and catch the light,
-  // a few sit lower in a hair of shadow
-  if (!vertical) {
-    for (let i = 0; i < H; i += 6 + Math.floor(rnd() * 14)) {
-      const n = 2 + Math.floor(rnd() * 4)
-      ctx.fillStyle = rnd() < 0.6 ? `rgba(255, 251, 238, ${0.2 + rnd() * 0.2})` : `rgba(90, 70, 40, ${0.08 + rnd() * 0.08})`
-      ctx.fillRect(0, i, W, n)
-    }
+  // slightly uneven pages (T-0227), on the top, the bottom and the fore-edge alike: here and there
+  // a few pages stand proud and catch the light, a few sit lower in a hair of shadow
+  for (let i = 0; i < n; i += 6 + Math.floor(rnd() * 14)) {
+    const k = 2 + Math.floor(rnd() * 4)
+    ctx.fillStyle = rnd() < 0.6 ? `rgba(255, 251, 238, ${0.2 + rnd() * 0.2})` : `rgba(90, 70, 40, ${0.08 + rnd() * 0.08})`
+    if (vertical) ctx.fillRect(i, 0, k, H)
+    else ctx.fillRect(0, i, W, k)
   }
   // the outermost pages, next to the covers, catch a little grime
   const g = vertical ? ctx.createLinearGradient(0, 0, W, 0) : ctx.createLinearGradient(0, 0, 0, H)
@@ -1741,21 +1917,32 @@ export function woodTexture(wood: Wood = 'walnut') {
   return t
 }
 
-/** Honey oak floorboards: one tile holds 4 boards with staggered end joints. */
+/** Warm oak floorboards: one tile holds 6 boards (13 cm each, T-0239) with staggered end joints. */
 export const FLOOR_TILE_METRES = 0.8
+/** the boards in one floor tile (T-0239 Design §2: 6 per 0.8 m) */
+export const FLOOR_BOARDS = 6
+/** the floor's warm tint, laid over the oak picture (T-0239 Design §2) */
+export const FLOOR_TINT = '#f6e3cc'
+
+/** Each board's shade over the oak (a light or a dark wash and how strong), the same every load. */
+export function boardShades(boards = FLOOR_BOARDS): Array<{ light: boolean; alpha: number }> {
+  const rnd = seeded('floorboards')
+  return Array.from({ length: boards }, () => ({ light: rnd() < 0.5, alpha: 0.04 + rnd() * 0.07 }))
+}
 
 export function floorTexture() {
   const W = 2048
   const H = 1024
-  const boards = 4
+  const boards = FLOOR_BOARDS
   const { c, ctx } = roomCanvas(W, H)
   paintOak(ctx, W, H, HONEY_OAK)
 
   const bh = H / boards
+  const shades = boardShades(boards)
   for (let b = 0; b < boards; b++) {
     const y = b * bh
-    // each board a slightly different shade
-    ctx.fillStyle = `rgba(${Math.random() < 0.5 ? '255, 245, 225' : '60, 40, 20'}, ${0.04 + Math.random() * 0.06})`
+    // each board a slightly different shade, seeded so it looks the same every load
+    ctx.fillStyle = `rgba(${shades[b].light ? '255, 245, 225' : '60, 40, 20'}, ${shades[b].alpha})`
     ctx.fillRect(0, y, W, bh)
     // seam between boards
     ctx.fillStyle = 'rgba(55, 38, 20, 0.55)'
@@ -1771,6 +1958,142 @@ export function floorTexture() {
 }
 
 const WALL_HEIGHT_M = 8
+
+/**
+ * The 3D room's wall colour by height (T-0239 Design §1): the stops of the old painted gradient,
+ * pale at the top and deeper near the floor, in metres above the floor. The wall carries them as
+ * vertex colours, and the pattern tile repeats over them.
+ */
+export const WALL_GRADIENT: Record<Wallpaper, Array<[number, string]>> = {
+  lavender: [
+    [0, '#8e74bb'],
+    [0.9, '#a990cf'],
+    [2, '#c3afe0'],
+    [3.2, '#d9cbec'],
+    [WALL_HEIGHT_M, '#ece4f5'],
+  ],
+  midnight: [
+    [0, '#0f1536'],
+    [0.9, '#151d44'],
+    [2, '#1b2552'],
+    [3.2, '#222d62'],
+    [WALL_HEIGHT_M, '#2a3670'],
+  ],
+}
+
+/** The wall's colour at a height (metres), between the gradient's stops. */
+export function wallColourAt(wallpaper: Wallpaper, metres: number): THREE.Color {
+  const stops = WALL_GRADIENT[wallpaper]
+  const y = Math.min(Math.max(metres, 0), WALL_HEIGHT_M)
+  for (let i = 1; i < stops.length; i++) {
+    const [h1, c1] = stops[i]
+    const [h0, c0] = stops[i - 1]
+    if (y <= h1) return new THREE.Color(c0).lerp(new THREE.Color(c1), (y - h0) / (h1 - h0))
+  }
+  return new THREE.Color(stops[stops.length - 1][1])
+}
+
+/** One tile of the pattern, in metres (T-0239 Design §1): it repeats both ways. */
+export const WALL_TILE_M = 0.24
+/** the tile's pixels a side */
+export const WALL_TILE_PX = 512
+
+/** A motif in the tile: drawn again on the far side of each edge it crosses, so the repeat has no seams. */
+function wrapped(size: number, x: number, y: number, r: number, draw: (x: number, y: number) => void) {
+  for (const dx of [-size, 0, size])
+    for (const dy of [-size, 0, size]) {
+      const px = x + dx
+      const py = y + dy
+      if (px + r < 0 || px - r > size || py + r < 0 || py - r > size) continue
+      draw(px, py)
+    }
+}
+
+/** Where the motifs stand in one tile (0 to 1), the same every load. */
+export function patternSpots(wallpaper: Wallpaper, pattern: WallPattern): Array<{ u: number; v: number; kind: 'star' | 'dot' | 'flower' | 'twinkle'; size: number; deep?: boolean; alpha: number }> {
+  const rnd = seeded(`wall-${wallpaper}-${pattern}`)
+  if (pattern === 'flowers') {
+    // a half-drop repeat: two columns, the second dropped half a row
+    return [
+      [0.25, 0.25],
+      [0.25, 0.75],
+      [0.75, 0.0],
+      [0.75, 0.5],
+    ].map(([u, v]) => ({ u, v, kind: 'flower' as const, size: 0.012 + rnd() * 0.004, alpha: 0.9 }))
+  }
+  if (pattern !== 'stars') return []
+  if (wallpaper === 'midnight') {
+    // today's soft gold stars and four-point twinkles, a tile's share of them (70 in 0.24 x 8 m before)
+    return Array.from({ length: 3 }, () => ({ u: rnd(), v: rnd(), kind: rnd() < 0.25 ? ('twinkle' as const) : ('dot' as const), size: 0.002 + rnd() * 0.0045, alpha: 0.45 + rnd() * 0.5 }))
+  }
+  // lavender: little five-point stars in cream, a few in deep lilac, and tiny dots; about 6 a tile
+  const out: ReturnType<typeof patternSpots> = []
+  for (let i = 0; i < 6; i++) out.push({ u: (i % 3) / 3 + rnd() * 0.25, v: Math.floor(i / 3) / 2 + rnd() * 0.4, kind: 'star', size: 0.007 + rnd() * 0.003, deep: i === 2 || i === 4, alpha: 0.55 + rnd() * 0.3 })
+  for (let i = 0; i < 5; i++) out.push({ u: rnd(), v: rnd(), kind: 'dot', size: 0.0012, alpha: 0.5 })
+  return out
+}
+
+/**
+ * The wall's pattern tile (T-0239 Design §1): 0.24 x 0.24 m in 512 px, transparent between the
+ * motifs, so the colour gradient underneath shows through. Its colours are premultiplied, so the
+ * edges of a star blend cleanly into the wall when the tile is shrunk.
+ */
+export function wallPatternTexture(wallpaper: Wallpaper, pattern: WallPattern) {
+  const S = WALL_TILE_PX
+  const c = canvas(S, S)
+  const ctx = c.getContext('2d')!
+  const px = S / WALL_TILE_M
+  const night = wallpaper === 'midnight'
+  if (pattern === 'stripes') {
+    // today's stripes: the second 12 cm stripe a touch deeper, and a fine line at each edge
+    ctx.fillStyle = night ? 'rgba(255, 255, 255, 0.025)' : 'rgba(80, 50, 130, 0.09)'
+    ctx.fillRect(S / 2, 0, S / 2, S)
+    if (!night) {
+      ctx.fillStyle = 'rgba(90, 60, 140, 0.12)'
+      ctx.fillRect(S / 2 - 2, 0, 2, S)
+      ctx.fillRect(S - 2, 0, 2, S)
+    }
+  }
+  for (const m of patternSpots(wallpaper, pattern)) {
+    // stars and flowers: `size` is their width; dots and twinkles: their radius
+    const r = m.kind === 'star' || m.kind === 'flower' ? (m.size * px) / 2 : Math.max(1.5, m.size * px)
+    const reach = m.kind === 'flower' ? r * 1.6 : m.kind === 'twinkle' ? r * 2 : r
+    wrapped(S, m.u * S, m.v * S, reach, (x, y) => {
+      if (m.kind === 'star') {
+        ctx.fillStyle = m.deep ? `rgba(142, 116, 187, ${m.alpha})` : `rgba(251, 246, 236, ${m.alpha})`
+        star(ctx, x, y, r)
+      } else if (m.kind === 'dot') {
+        ctx.fillStyle = night ? `rgba(244, 214, 140, ${m.alpha})` : `rgba(251, 246, 236, ${m.alpha})`
+        ctx.beginPath()
+        ctx.arc(x, y, night ? r : 2.2, 0, Math.PI * 2)
+        ctx.fill()
+      } else if (m.kind === 'twinkle') {
+        const t = r
+        ctx.fillStyle = `rgba(244, 214, 140, ${m.alpha})`
+        ctx.fillRect(x - t * 2, y - 0.75, t * 4, 1.5)
+        ctx.fillRect(x - 0.75, y - t * 2, 1.5, t * 4)
+        ctx.beginPath()
+        ctx.arc(x, y, t, 0, Math.PI * 2)
+        ctx.fill()
+      } else {
+        // two tiny sage leaves, then the five petals and the centre
+        ctx.fillStyle = '#9fb89a'
+        for (const a of [0.6, 2.4]) {
+          ctx.beginPath()
+          ctx.ellipse(x + Math.cos(a) * r * 1.05, y + Math.sin(a) * r * 1.05, r * 0.42, r * 0.18, a, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        ctx.fillStyle = night ? '#b9c6ec' : '#fbf6ec'
+        flower(ctx, x, y, r, night ? '#f4d68c' : '#f2d98a')
+      }
+    })
+  }
+  const t = toTexture(c)
+  t.wrapS = THREE.RepeatWrapping
+  t.wrapT = THREE.RepeatWrapping
+  t.premultiplyAlpha = true
+  return t
+}
 
 /** One repeat of the wallpaper: a cream stripe and a warm-beige one, in metres. */
 export const WALLPAPER_REPEAT_M = 0.24

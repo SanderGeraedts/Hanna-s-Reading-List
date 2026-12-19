@@ -1,8 +1,9 @@
 /**
  * Her own things in the room (T-0227 part 3, Hanna 14 December 2026): a free starter set (a plant,
  * a candle, little bookends, a photo frame, a mug) and things unlocked by reading, that she puts on
- * the bookcase's shelves (after a book, like her treasures) or on the room's surfaces (the window
- * seat, the mantelpiece, the side table, the floor).
+ * the bookcase's shelves, after a book, like her treasures. (The other walls of the room, with their
+ * window seat, mantelpiece, side table and floor, came out again on 17 December 2026: a thing saved
+ * to one of those spots is quietly forgotten.)
  *
  * Where she put them is saved **on this device only** (localStorage): Hanna chose that over the
  * nearly full synced extras, so the server at Sander's home never changes. Which things she has is
@@ -70,18 +71,8 @@ export const lockedThings = (p: ThingProgress): ThingDef[] => THINGS.filter((t) 
 
 // ---- where she put them --------------------------------------------------------------------
 
-/** The room's surfaces, and how many things each holds. */
-export type RoomSpot = 'seat' | 'mantel' | 'table' | 'floor'
-export const SPOTS: Readonly<Record<RoomSpot, { label: string; emoji: string; holds: number }>> = {
-  seat: { label: 'Window seat', emoji: '🪟', holds: 3 },
-  mantel: { label: 'Mantelpiece', emoji: '🔥', holds: 4 },
-  table: { label: 'Side table', emoji: '🛋️', holds: 2 },
-  floor: { label: 'Floor', emoji: '🧺', holds: 3 },
-}
-export const SPOT_IDS = Object.keys(SPOTS) as RoomSpot[]
-
-/** Where a thing is: after a book on the shelf, or on a room surface. */
-export type ThingWhere = { book: string } | { spot: RoomSpot }
+/** Where a thing is: after a book on the shelf. */
+export type ThingWhere = { book: string }
 
 /** Her placements, oldest first: [kind, where]. */
 export type Placements = Array<[ThingKind, ThingWhere]>
@@ -94,11 +85,11 @@ const MAX_BOOK = 40
 
 export const STORAGE_KEY = 'hannas-reading-list:room-things'
 
+/** Only a book: a spot from the old room (window seat, mantelpiece, side table, floor) is not kept. */
 const okWhere = (w: unknown): w is ThingWhere => {
   if (!w || typeof w !== 'object') return false
   const o = w as Record<string, unknown>
-  if (typeof o.book === 'string') return o.book.length > 0 && o.book.length <= MAX_BOOK
-  return typeof o.spot === 'string' && o.spot in SPOTS
+  return typeof o.book === 'string' && o.book.length > 0 && o.book.length <= MAX_BOOK
 }
 
 /** Her placements made safe: known things, known places, each thing once, every limit kept. */
@@ -107,35 +98,28 @@ export function cleanPlacements(raw: unknown): Placements {
   let out: Placements = []
   for (const e of list) {
     if (!Array.isArray(e) || e.length !== 2 || typeof e[0] !== 'string' || !THING_KINDS.has(e[0]) || !okWhere(e[1])) continue
-    const where: ThingWhere = 'book' in e[1] ? { book: e[1].book } : { spot: e[1].spot }
-    out = placeThing(out, e[0] as ThingKind, where)
+    out = placeThing(out, e[0] as ThingKind, { book: e[1].book })
   }
   return out
 }
 
-const sameSpot = (a: ThingWhere, b: ThingWhere) => ('book' in a && 'book' in b && a.book === b.book) || ('spot' in a && 'spot' in b && a.spot === b.spot)
-
 /**
- * She puts `kind` at `where` (it leaves wherever it was). A full surface, a book with two things
- * already, or a seventh thing on the bookcase bumps the oldest one there back into her collection.
+ * She puts `kind` after a book (it leaves wherever it was). A book with two things already, or a
+ * seventh thing on the bookcase, bumps the oldest one there back into her collection.
  */
 export function placeThing(list: Placements, kind: ThingKind, where: ThingWhere): Placements {
   if (!THING_KINDS.has(kind) || !okWhere(where)) return list
   let p = list.filter(([k]) => k !== kind)
-  const holds = 'spot' in where ? SPOTS[where.spot].holds : PER_BOOK
-  const here = p.filter(([, w]) => sameSpot(w, where))
-  if (here.length >= holds) {
+  const here = p.filter(([, w]) => w.book === where.book)
+  if (here.length >= PER_BOOK) {
     const bump = here[0][0]
     p = p.filter(([k]) => k !== bump)
   }
-  if ('book' in where) {
-    const shelf = p.filter(([, w]) => 'book' in w)
-    if (shelf.length >= MAX_ON_SHELF) {
-      const bump = shelf[0][0]
-      p = p.filter(([k]) => k !== bump)
-    }
+  if (p.length >= MAX_ON_SHELF) {
+    const bump = p[0][0]
+    p = p.filter(([k]) => k !== bump)
   }
-  return [...p, [kind, where]]
+  return [...p, [kind, { book: where.book }]]
 }
 
 /** She takes it back into her collection. */
@@ -147,12 +131,9 @@ export const ownedPlacements = (list: Placements, owned: readonly ThingDef[]): P
   return list.filter(([k]) => has.has(k))
 }
 
-/** The things on one surface, in the order she put them there (slot 0 first). */
-export const onSpot = (list: Placements, spot: RoomSpot): ThingKind[] => list.filter(([, w]) => 'spot' in w && w.spot === spot).map(([k]) => k)
-
 /** The things on the bookcase, as the shelf layout takes treasures: after their book. */
 export const onShelf = (list: Placements): Array<{ kind: ThingKind; key: string; bookIds: string[] }> =>
-  list.flatMap(([k, w]) => ('book' in w ? [{ kind: k, key: thingKey(k), bookIds: [w.book] }] : []))
+  list.map(([k, w]) => ({ kind: k, key: thingKey(k), bookIds: [w.book] }))
 
 /** Read her placements from this device (nothing, or something broken: none). */
 export function loadPlacements(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Placements {

@@ -11,19 +11,21 @@ import type { Recipe, VegKind } from './catalogue'
 /** Small things go in a glass jar with a felt lid, the rest in a wooden crate. */
 export type Holder = 'jar' | 'crate'
 
-const JARRED = new Set<VegKind['form']>(['berry', 'cluster', 'herb', 'pod', 'mushroom'])
+const JARRED = new Set<VegKind['form']>(['berry', 'cluster', 'herb', 'pod', 'mushroom', 'lavender', 'daisy'])
 
 export const holderOf = (kind: Pick<VegKind, 'form'>): Holder => (JARRED.has(kind.form) ? 'jar' : 'crate')
 
 /** What a dish is served in on its recipe card. */
-export type Dish = 'bowl' | 'plate' | 'pie' | 'jar' | 'glass' | 'coupe'
+export type Dish = 'bowl' | 'plate' | 'pie' | 'jar' | 'glass' | 'coupe' | 'mug'
 
 /** A recipe's dish, from its name (soups and stews in a bowl, crumbles, pies and tarts in a pie dish, …). */
 export function dishOf(recipe: Pick<Recipe, 'name'>): Dish {
   const name = recipe.name.toLowerCase()
   if (/\bjam\b/.test(name)) return 'jar'
   if (/lemonade/.test(name)) return 'glass'
-  if (/sorbet/.test(name)) return 'coupe'
+  // the bedtime drinks (T-0225) in a felt mug
+  if (/\bmilk\b|\btea\b/.test(name)) return 'mug'
+  if (/sorbet|pudding/.test(name)) return 'coupe'
   if (/crumble|\bpie\b|\btart\b/.test(name)) return 'pie'
   if (/soup|stew|chowder|ratatouille/.test(name)) return 'bowl'
   return 'plate'

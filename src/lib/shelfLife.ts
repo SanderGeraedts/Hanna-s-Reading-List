@@ -31,7 +31,10 @@ export const LEAN = { min: 0.09, max: 0.13 }
 /** How far the book she is reading now sticks out of the row, as if just put back. */
 export const PULLED_OUT = 0.03
 
-/** The tiny, tidy untidiness of every other standing book: pushed in a little, a hair off upright. */
+/**
+ * The tiny, lived-in untidiness of every other standing book: pushed in a little or pulled forward
+ * a few millimetres, a hair off upright (Hanna, 17 December 2026: a little lived-in).
+ */
 export const JITTER = { push: 0.009, tilt: 0.004 }
 
 /**
@@ -140,19 +143,29 @@ export function leanAngle(id: string, side: 1 | -1): number {
 
 /** Every other standing book's tiny push-in (metres, into the case) and tilt (radians). */
 export function jitterOf(id: string): { push: number; tilt: number } {
-  return { push: hash(`push:${id}`) * JITTER.push, tilt: (hash(`tilt:${id}`) * 2 - 1) * JITTER.tilt }
+  // push > 0: pushed in; < 0: pulled forward (at most 60 % of the push)
+  return { push: (hash(`push:${id}`) * 1.6 - 0.6) * JITTER.push, tilt: (hash(`tilt:${id}`) * 2 - 1) * JITTER.tilt }
 }
 
 /** The cute pastel animal bookends, always there. */
 export const ANIMAL_BOOKENDS = ['cat', 'owl', 'fox', 'bunny', 'bear'] as const
 export type AnimalBookend = (typeof ANIMAL_BOOKENDS)[number]
 /**
+ * Real bookends (T-0227, Hanna 17 December 2026: realer books), mixed in with the animals: a heavy
+ * block of oak with a rounded top, a black iron L-bracket and a block of pale marble. Plain and
+ * heavy, like the ones that hold up the books in a real bookcase.
+ */
+export const REAL_BOOKENDS = ['oak', 'iron', 'marble'] as const
+export type RealBookend = (typeof REAL_BOOKENDS)[number]
+/** The bookends every shelf may get, earned or not: the animals and the real ones. */
+export const PLAIN_BOOKENDS: readonly (AnimalBookend | RealBookend)[] = [...ANIMAL_BOOKENDS, ...REAL_BOOKENDS]
+/**
  * The earned bookends (Hanna, 29 November): her dog (at friendship "Best friend"), a darts trophy
  * (her first darts title), a series trophy for every 5 series finished, and a creature when one of
  * hers is fully grown. Each needs the other feature's data; without it, it simply isn't there.
  */
 export type EarnedBookend = 'dog' | 'darts' | 'series' | 'creature'
-export type BookendKind = AnimalBookend | EarnedBookend
+export type BookendKind = AnimalBookend | RealBookend | EarnedBookend
 
 export interface Earned {
   /** her dog's friendship points (Best friend at 900); undefined before she met her dog */
@@ -178,12 +191,12 @@ export function earnedBookends(e: Earned): EarnedBookend[] {
 }
 
 /**
- * The bookends dealt out across the shelves, in shelf order: her earned ones and the animals in a
- * random-looking mix that is the same every time (no reshuffle), each earned one shown once, and
- * the animals repeating as often as there are shelves. `count` is how many are wanted.
+ * The bookends dealt out across the shelves, in shelf order: her earned ones, the animals and the
+ * real ones in a random-looking mix that is the same every time (no reshuffle), each earned one
+ * shown once, and the others repeating as often as there are shelves. `count` is how many are wanted.
  */
 export function bookendMix(earned: readonly EarnedBookend[], count: number): BookendKind[] {
-  const animals = [...ANIMAL_BOOKENDS].sort((a, b) => hash(`end:${a}`) - hash(`end:${b}`))
+  const animals = [...PLAIN_BOOKENDS].sort((a, b) => hash(`end:${a}`) - hash(`end:${b}`))
   const out: BookendKind[] = []
   let e = 0
   let n = 0

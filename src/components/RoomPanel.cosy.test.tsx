@@ -31,13 +31,13 @@ function livePanel(props: Partial<Parameters<typeof RoomPanel>[0]> = {}) {
 const saved = () => JSON.parse(localStorage.getItem('hannas-reading-list:room') ?? '{}')
 
 describe('the 🎨 panel: four new switches among the cosy extras', () => {
-  it('reads Weather window, Mug, Framed favourites, Fireplace after the four extras and the music corner (T-0156), all ticked', () => {
+  it('reads Weather window, Mug, Gallery wall, Fireplace, Rug, blanket & tea, Fairy lights & candles after the four extras (T-0239: the gallery wall replaced Framed favourites), all ticked', () => {
     render(<RoomPanel room={DEFAULT_ROOM} onRoom={vi.fn()} onClose={() => {}} />)
     const group = screen.getByRole('group', { name: 'Your room' })
     const labels = within(group)
       .getAllByRole('checkbox')
       .map((b) => b.closest('label')?.textContent)
-    expect(labels).toEqual(['Reading corner', 'Day & night', 'Lemon tree', 'Seasonal decorations', 'Weather window', 'Mug', 'Framed favourites', 'Fireplace', 'Library ladder & reading pile'])
+    expect(labels).toEqual(['Reading corner', 'Day & night', 'Lemon tree', 'Seasonal decorations', 'Weather window', 'Mug', 'Gallery wall', 'Fireplace', 'Rug, blanket & tea', 'Fairy lights & candles', 'Library ladder & reading pile'])
     expect((within(group).getAllByRole('checkbox') as HTMLInputElement[]).every((b) => b.checked)).toBe(true)
   })
 
@@ -47,8 +47,10 @@ describe('the 🎨 panel: four new switches among the cosy extras', () => {
     for (const [label, key] of [
       ['Weather window', 'weatherWindow'],
       ['Mug', 'mug'],
-      ['Framed favourites', 'frames'],
+      ['Gallery wall', 'frames'],
       ['Fireplace', 'fireplace'],
+      ['Rug, blanket & tea', 'cosyFloor'],
+      ['Fairy lights & candles', 'eveningGlow'],
     ] as const) {
       const onRoom = vi.fn()
       render(<RoomPanel room={room} onRoom={onRoom} onClose={() => {}} />)
@@ -107,7 +109,13 @@ describe('the town field', () => {
     fireEvent.change(screen.getByLabelText('Your town'), { target: { value: 'Springfield' } })
     fireEvent.click(screen.getByRole('button', { name: 'Find' }))
     const first = await screen.findByRole('button', { name: 'Springfield, Illinois, United States' })
-    fireEvent.keyDown(first, { key: 'Escape' })
+    // the list can be in the page before the effect that focuses its first town has run; pressing
+    // Escape then let that late effect focus a button about to be removed, leaving focus on <body>
+    // (flaky, 13 and 19 Dec 2026). Wait for focus where she would see it, as a real press would.
+    await waitFor(() => expect(document.activeElement).toBe(first))
+    act(() => {
+      fireEvent.keyDown(first, { key: 'Escape' })
+    })
     expect(onClose).not.toHaveBeenCalled()
     // focus moves back after the results close: wait for it (a slow CI run flaked here, 13 Dec 2026)
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Your town')))

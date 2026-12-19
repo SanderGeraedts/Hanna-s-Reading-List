@@ -24,7 +24,11 @@ const PLATE = 0.008
 const BASE = 0.007
 
 /** The pastel figure colour of each bookend (the earned ones in their own colours). */
-const FIGURE: Record<BookendKind, { color: string; metal?: boolean }> = {
+const FIGURE: Record<BookendKind, { color: string; metal?: boolean; rough?: number; face?: string; real?: boolean }> = {
+  // the real ones (T-0227): no cream stand, the whole bookend in its own heavy material
+  oak: { color: '#9a6a3c', rough: 0.78, face: '#6e4626', real: true },
+  iron: { color: '#2b2b2e', rough: 0.6, face: '#5a4636', real: true },
+  marble: { color: '#ebe7e0', rough: 0.32, face: '#a39d94', real: true },
   cat: { color: '#c9b6e4' },
   owl: { color: '#e9c9a3' },
   fox: { color: '#f4b393' },
@@ -62,7 +66,37 @@ function figureParts(kind: BookendKind): { body: THREE.BufferGeometry[]; face: T
   const cx = PLATE / 2 + 0.006 // the figure's centre, a little right of the middle
   const y0 = BASE
   const front = 0.03
+  // the real ones stand right against the books: their left side is the bookend's left side
+  const left = -W / 2
+  const deep = D - 0.02
   switch (kind) {
+    case 'oak': {
+      // a heavy block of oak, as tall as the bookend (a leaning book rests on its top corner), its
+      // top a little rounded towards her, a fine groove across its front
+      const w = W * 0.5
+      return {
+        body: [box(w, H - 0.006, deep, left + w / 2, (H - 0.006) / 2), new THREE.CylinderGeometry(0.006, 0.006, w, 10).rotateZ(Math.PI / 2).translate(left + w / 2, H - 0.006, deep / 2 - 0.006), box(w, 0.006, deep - 0.006, left + w / 2, H - 0.003, -0.003)],
+        face: [box(w * 0.7, 0.003, 0.002, left + w / 2, H * 0.18, deep / 2 + 0.001)],
+      }
+    }
+    case 'iron':
+      // a black iron L-bracket: a thin upright plate and its foot, on a little cork pad
+      return {
+        body: [box(0.004, H, deep, left + 0.002, H / 2), box(W * 0.75, 0.003, deep, left + (W * 0.75) / 2, 0.0025)],
+        face: [box(W * 0.72, 0.001, deep - 0.01, left + (W * 0.75) / 2, 0.0005)],
+      }
+    case 'marble': {
+      // pale marble in two steps: a tall slab against the books and a low block beside it, a few grey veins on its front
+      const w = W * 0.62
+      const slab = w * 0.42
+      return {
+        body: [box(slab, H, deep, left + slab / 2, H / 2), box(w, H * 0.42, deep, left + w / 2, H * 0.21)],
+        face: [
+          new THREE.BoxGeometry(slab * 0.9, 0.0012, 0.001).rotateZ(0.9).translate(left + slab / 2, H * 0.7, deep / 2 + 0.0005),
+          box(w * 0.5, 0.001, 0.001, left + w * 0.6, H * 0.25, deep / 2 + 0.0005),
+        ],
+      }
+    }
     case 'cat':
       return {
         body: [ball(0.03, cx, y0 + 0.03, 0, 1, 1.05, 0.9), ball(0.024, cx, y0 + 0.082), cone(0.009, 0.022, cx - 0.013, y0 + 0.106, 0, 0.25), cone(0.009, 0.022, cx + 0.013, y0 + 0.106, 0, -0.25), cyl(0.004, 0.004, 0.05, cx + 0.03, y0 + 0.03, -0.01)],
@@ -116,7 +150,8 @@ function figureParts(kind: BookendKind): { body: THREE.BufferGeometry[]; face: T
 }
 
 interface BookendLook {
-  stand: THREE.BufferGeometry
+  /** the cream ceramic stand of the animals and the earned ones; a real bookend has none (two draws) */
+  stand: THREE.BufferGeometry | null
   body: THREE.BufferGeometry
   face: THREE.BufferGeometry
   bodyMat: THREE.Material
@@ -126,7 +161,7 @@ const looks = new Map<BookendKind, BookendLook>()
 let standMat: THREE.Material | null = null
 let standGeo: THREE.BufferGeometry | null = null
 
-/** A bookend's three pieces, made once per kind. */
+/** A bookend's three pieces (a real one's two), made once per kind. */
 export function bookendLook(kind: BookendKind): BookendLook {
   const known = looks.get(kind)
   if (known) return known
@@ -136,12 +171,13 @@ export function bookendLook(kind: BookendKind): BookendLook {
   const parts = figureParts(kind)
   const fig = FIGURE[kind]
   const look: BookendLook = {
-    stand: standGeo,
+    stand: fig.real ? null : standGeo,
     body: merge(parts.body),
     face: merge(parts.face),
-    bodyMat: new THREE.MeshStandardMaterial({ color: fig.color, roughness: fig.metal ? 0.3 : 0.55, metalness: fig.metal ? 0.8 : 0 }),
-    faceMat:
-      kind === 'darts'
+    bodyMat: new THREE.MeshStandardMaterial({ color: fig.color, roughness: fig.rough ?? (fig.metal ? 0.3 : 0.55), metalness: fig.metal ? 0.8 : 0 }),
+    faceMat: fig.face
+      ? new THREE.MeshStandardMaterial({ color: fig.face, roughness: 0.8 })
+      : kind === 'darts'
         ? dartboardMaterial()
         : kind === 'owl'
           ? new THREE.MeshStandardMaterial({ color: '#fbf6ec', roughness: 0.6 })
@@ -175,7 +211,7 @@ function PlacedBookend({ slot }: { slot: BookendSlot }) {
   const look = bookendLook(slot.kind)
   return (
     <group ref={group} position={[slot.x, slot.floorY, slot.z]}>
-      <mesh geometry={look.stand} material={standMat!} castShadow receiveShadow />
+      {look.stand && <mesh geometry={look.stand} material={standMat!} castShadow receiveShadow />}
       <mesh geometry={look.body} material={look.bodyMat} castShadow />
       <mesh geometry={look.face} material={look.faceMat} />
     </group>

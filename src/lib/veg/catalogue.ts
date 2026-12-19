@@ -32,6 +32,8 @@ export type VegForm =
   | 'star'
   | 'mushroom'
   | 'apple'
+  | 'lavender'
+  | 'daisy'
 
 export interface VegKind {
   id: string
@@ -49,6 +51,8 @@ export interface VegKind {
   /** the seasons its surprise seed leans to; rare ones have none */
   seasons: readonly Season[]
   rare?: true
+  /** grows only in the moonlit bed, from sleep-read pages (T-0225), never from a surprise seed in the other beds */
+  night?: true
 }
 
 /** Append-only (see above). The first six are the seed box she starts with. */
@@ -86,6 +90,9 @@ export const KINDS: readonly VegKind[] = [
   { id: 'bookwormapple', one: 'bookworm apple', many: 'bookworm apples', form: 'apple', color: '#ef7d7d', top: '#8cc98a', pages: 150, yield: 2, seasons: [], rare: true },
   { id: 'bookmarkpumpkin', one: 'pumpkin with a bookmark leaf', many: 'pumpkins with a bookmark leaf', form: 'pumpkin', color: '#f7b86a', top: '#c9a6e8', pages: 250, yield: 1, seasons: [], rare: true },
   { id: 'letterradish', one: 'letter-shaped radish', many: 'letter-shaped radishes', form: 'roundroot', color: '#f6a7c8', top: '#8cc98a', pages: 80, yield: 3, seasons: [], rare: true },
+  // the night ones (T-0225, Hanna 14 December 2026): only the moonlit bed grows them, from sleep reads
+  { id: 'lavender', one: 'sprig of lavender', many: 'sprigs of lavender', form: 'lavender', color: '#b9a3e3', top: '#8fae8a', pages: 60, yield: 3, seasons: [], night: true },
+  { id: 'chamomile', one: 'chamomile flower', many: 'chamomile flowers', form: 'daisy', color: '#fbf6e6', top: '#f2cf63', pages: 75, yield: 4, seasons: [], night: true },
 ]
 
 export const kindIndex = (id: string): number => KINDS.findIndex((k) => k.id === id)
@@ -106,6 +113,8 @@ export interface Recipe {
   special?: true
   /** a felt card colour */
   card: string
+  /** a bedtime recipe (T-0225): made from what the moonlit bed grows */
+  night?: true
 }
 
 /**
@@ -135,7 +144,21 @@ export const RECIPES: readonly Recipe[] = [
   { id: 'glasstart', name: 'Glass strawberry tart', emoji: '✨', needs: [[k('glassberry'), 2], [k('strawberry'), 3]], unlocks: [], special: true, card: '#ddeff8' },
   { id: 'fairysoup', name: 'Fairy-tale star soup', emoji: '⭐', needs: [[k('starcourgette'), 1], [k('nightshroom'), 2], [k('onion'), 1]], unlocks: [], special: true, card: '#fbf0c8' },
   { id: 'alphabetpie', name: 'Story-time alphabet pie', emoji: '📖', needs: [[k('letterradish'), 3], [k('bookmarkpumpkin'), 1], [k('pumpkin'), 1]], unlocks: [], special: true, card: '#efe0f8' },
+  // the bedtime ones (T-0225), from the moonlit bed
+  { id: 'warmmilk', name: 'Warm milk with honey and lavender', emoji: '🥛', needs: [[k('lavender'), 3]], unlocks: [], night: true, card: '#e7e1f6' },
+  { id: 'chamomiletea', name: 'Chamomile bedtime tea', emoji: '🍵', needs: [[k('chamomile'), 4]], unlocks: [], night: true, card: '#f6efd2' },
+  { id: 'moonpudding', name: 'Moon melon dream pudding', emoji: '🍮', needs: [[k('moonmelon'), 1], [k('lavender'), 2]], unlocks: [], night: true, card: '#dfe2f6' },
 ]
+
+/**
+ * The moonlit bed (T-0225, Hanna 14 December 2026): a tenth bed under the moon, grown only by
+ * sleep-read pages. It grows the two night kinds and the two rare night ones (glowing mushroom,
+ * moon melon), a sprig of lavender first. Sleep reads are a few pages a night, so it needs a third
+ * of a kind's pages.
+ */
+export const MOON_KINDS: readonly number[] = [k('lavender'), k('chamomile'), k('nightshroom'), k('moonmelon')]
+export const MOON_FIRST = k('lavender')
+export const MOON_PACE = 3
 
 /** Beds: 3 to start, one more for every 3 recipes cooked, up to 9. */
 export const START_BEDS = 3

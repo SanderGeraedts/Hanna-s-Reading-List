@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { SAG, SHELF, computeLayout, fitShelf, footprint, rowFloorY, sagAt, shelfSag, stackRoom } from './shelfLayout'
+import { SAG, computeLayout, fitShelf, footprint, rowFloorY, sagAt, shelfSag, stackRoom } from './shelfLayout'
 import type { ShelfLayout, ShelfLife } from './shelfLayout'
 import { BOOKEND, CD_LEAN_SHARE, PILE, PULLED_OUT, SLIM_CD } from './shelfLife'
 
@@ -161,7 +161,7 @@ describe('leaning books and bookends', () => {
     expect(l.bookends!.length).toBeGreaterThanOrEqual(1)
     expectTidy(l)
   })
-  it('every other standing book is a hair off upright and pushed in a little, never more', () => {
+  it('every other standing book is a hair off upright, pushed in or pulled forward a few mm, never more', () => {
     const books = shelf(14)
     const plain = layoutOf(books, 1.4, null)
     const l = layoutOf(books)
@@ -169,7 +169,8 @@ describe('leaning books and bookends', () => {
       const s = l.slots.get(b.id)!
       if (s.pose !== 'standing' || Math.abs(s.lean ?? 0) > 0.05) continue
       expect(Math.abs(s.lean ?? 0)).toBeLessThanOrEqual(0.004)
-      expect(s.z).toBeLessThanOrEqual(plain.slots.get(b.id)!.z + 1e-9)
+      // pulled forward at most 60 % of the push (5.4 mm), pushed in at most 9 mm
+      expect(s.z - plain.slots.get(b.id)!.z).toBeLessThanOrEqual(0.009 * 0.6 + 1e-9)
       expect(plain.slots.get(b.id)!.z - s.z).toBeLessThanOrEqual(0.009 + 1e-9)
     }
   })
@@ -244,17 +245,14 @@ describe('the just-read face-out and the book she is reading', () => {
     expect(posed[3].pose).toBe('flat')
     expect(books[3].pose).toBeUndefined()
   })
-  it('the book she is reading is pulled out a little, as if just put back', () => {
+  it('the book she is reading is not pulled out: only its ribbon marks it (17 December 2026)', () => {
     const books = shelf(10, (i) => (i === 2 ? { status: 'reading' } : {}))
     const plain = layoutOf(books, 1.4, null)
-    expect(layoutOf(books).slots.get('b2')!.z - plain.slots.get('b2')!.z).toBeCloseTo(PULLED_OUT, 9)
-    expect(layoutOf(books).slots.get('b2')!.lean).toBeUndefined()
-    // still on the shelf
-    expect(layoutOf(books).slots.get('b2')!.z + l2(books) / 2).toBeLessThanOrEqual(SHELF.depth / 2 + PULLED_OUT)
+    expect(Math.abs(layoutOf(books).slots.get('b2')!.z - plain.slots.get('b2')!.z)).toBeLessThan(PULLED_OUT / 2)
+    // at most the hair off upright every standing book may have
+    expect(Math.abs(layoutOf(books).slots.get('b2')!.lean ?? 0)).toBeLessThanOrEqual(0.004)
   })
 })
-
-const l2 = (books: Book[]) => layoutOf(books, 1.4, null).dims.get('b2')!.w
 
 describe('shelf boards sag a little under heavy rows', () => {
   it('barely: nothing under a row of ordinary books, at most 4 mm under the thickest, less on a short board', () => {

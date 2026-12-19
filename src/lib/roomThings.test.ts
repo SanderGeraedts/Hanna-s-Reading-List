@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   MAX_ON_SHELF,
-  SPOTS,
   STORAGE_KEY,
   cleanPlacements,
   kindOfKey,
   loadPlacements,
   lockedThings,
   onShelf,
-  onSpot,
   ownedPlacements,
   ownedThings,
   placeThing,
@@ -56,28 +54,15 @@ describe('her own things (T-0227 part 3)', () => {
 })
 
 describe('placing them', () => {
-  it('a candle on a shelf and a plant on the window seat', () => {
-    let p: Placements = []
-    p = placeThing(p, 'thing-candle', { book: 'b1' })
-    p = placeThing(p, 'thing-plant', { spot: 'seat' })
+  it('a candle on a shelf', () => {
+    const p = placeThing([], 'thing-candle', { book: 'b1' })
     expect(onShelf(p)).toEqual([{ kind: 'thing-candle', key: 'mine:thing-candle', bookIds: ['b1'] }])
-    expect(onSpot(p, 'seat')).toEqual(['thing-plant'])
-    expect(onSpot(p, 'mantel')).toEqual([])
   })
 
   it('moving a thing takes it from where it was', () => {
-    let p = placeThing([], 'thing-mug', { spot: 'table' })
+    let p = placeThing([], 'thing-mug', { book: 'b1' })
     p = placeThing(p, 'thing-mug', { book: 'b2' })
-    expect(onSpot(p, 'table')).toEqual([])
-    expect(onShelf(p)).toHaveLength(1)
-  })
-
-  it('a full surface bumps its oldest thing back into the collection', () => {
-    let p: Placements = []
-    const kinds: ThingKind[] = ['thing-plant', 'thing-candle', 'thing-photo', 'thing-mug']
-    for (const k of kinds) p = placeThing(p, k, { spot: 'seat' })
-    expect(onSpot(p, 'seat')).toHaveLength(SPOTS.seat.holds)
-    expect(onSpot(p, 'seat')).not.toContain('thing-plant')
+    expect(onShelf(p)).toEqual([{ kind: 'thing-mug', key: 'mine:thing-mug', bookIds: ['b2'] }])
   })
 
   it('two by one book, and at most six on the bookcase', () => {
@@ -94,23 +79,30 @@ describe('placing them', () => {
   })
 
   it('back into the collection, and only the things she has', () => {
-    let p = placeThing([], 'thing-starlamp', { spot: 'floor' })
-    p = placeThing(p, 'thing-plant', { spot: 'floor' })
+    let p = placeThing([], 'thing-starlamp', { book: 'b1' })
+    p = placeThing(p, 'thing-plant', { book: 'b2' })
     expect(ownedPlacements(p, ownedThings(none)).map(([k]) => k)).toEqual(['thing-plant'])
     expect(removeThing(p, 'thing-plant').map(([k]) => k)).toEqual(['thing-starlamp'])
   })
 
-  it('cleans what it reads: unknown things, places and broken entries go', () => {
-    expect(cleanPlacements([['thing-plant', { spot: 'seat' }], ['thing-sofa', { spot: 'seat' }], ['thing-mug', { spot: 'roof' }], 'x', ['thing-candle', { book: '' }]])).toEqual([['thing-plant', { spot: 'seat' }]])
+  it('cleans what it reads: unknown things, broken entries and the old room spots go quietly', () => {
+    expect(
+      cleanPlacements([['thing-plant', { book: 'b1' }], ['thing-sofa', { book: 'b1' }], ['thing-mug', { spot: 'seat' }], ['thing-fox', { spot: 'floor' }], 'x', ['thing-candle', { book: '' }]]),
+    ).toEqual([['thing-plant', { book: 'b1' }]])
     expect(cleanPlacements(null)).toEqual([])
   })
 })
 
 describe('saved on this device only', () => {
+  it('a plant saved on the old window seat is ignored; the candle on the shelf still loads', () => {
+    const s = memory()
+    s.setItem(STORAGE_KEY, JSON.stringify({ v: 1, p: [['thing-plant', { spot: 'seat' }], ['thing-candle', { book: 'b1' }]] }))
+    expect(loadPlacements(s)).toEqual([['thing-candle', { book: 'b1' }]])
+  })
   it('stays after a reload (written and read back from localStorage)', () => {
     const s = memory()
     let p = placeThing([], 'thing-candle', { book: 'b1' })
-    p = placeThing(p, 'thing-plant', { spot: 'seat' })
+    p = placeThing(p, 'thing-plant', { book: 'b2' })
     savePlacements(p, s)
     expect(JSON.parse(s.getItem(STORAGE_KEY)!).v).toBe(1)
     expect(loadPlacements(s)).toEqual(p)
@@ -120,15 +112,15 @@ describe('saved on this device only', () => {
     expect(loadPlacements(s)).toEqual([])
     s.setItem(STORAGE_KEY, '{not json')
     expect(loadPlacements(s)).toEqual([])
-    s.setItem(STORAGE_KEY, JSON.stringify({ v: 2, p: [['thing-plant', { spot: 'seat' }]] }))
+    s.setItem(STORAGE_KEY, JSON.stringify({ v: 2, p: [['thing-plant', { book: 'b1' }]] }))
     expect(loadPlacements(s)).toEqual([])
   })
-  it('an empty room clears the key; a blocked storage is quiet', () => {
+  it('an empty shelf clears the key; a blocked storage is quiet', () => {
     const s = memory()
-    savePlacements(placeThing([], 'thing-mug', { spot: 'floor' }), s)
+    savePlacements(placeThing([], 'thing-mug', { book: 'b1' }), s)
     savePlacements([], s)
     expect(s.getItem(STORAGE_KEY)).toBeNull()
     const blocked = { setItem: () => { throw new Error('full') }, removeItem: () => { throw new Error('no') } }
-    expect(() => savePlacements(placeThing([], 'thing-mug', { spot: 'floor' }), blocked)).not.toThrow()
+    expect(() => savePlacements(placeThing([], 'thing-mug', { book: 'b1' }), blocked)).not.toThrow()
   })
 })

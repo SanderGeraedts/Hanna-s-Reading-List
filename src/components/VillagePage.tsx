@@ -43,7 +43,8 @@ import { festivalOn, festivalReadDays, previewFestivalDays, readDays, stagesUp, 
 import { SuggestionBubble, VillagerWelcome, useTodaysSuggestion } from './VillageSuggestion'
 import { openAlbum } from './albums/openAlbum'
 import { Museum, MuseumTile } from './MuseumPage'
-import { curatorHello, museumOpen, museumTreasures, previewTreasures } from '#/lib/museum'
+import { curatorHello, museumOpen, museumTreasures, nightCase, previewTreasures } from '#/lib/museum'
+import { sleepReadIds } from '#/lib/sleepSeries'
 import type { MuseumDarts } from '#/lib/museum'
 import { readShopSeen, shopInfo, shopNextLine, shopPop, shopkeeperOf, shops as shopsOf, writeShopSeen } from '#/lib/shops'
 import type { Shop, ShopPop, Shops } from '#/lib/shops'
@@ -229,7 +230,7 @@ export function VillagePage({ books, record, treehouse, podcasts, onNote, canNot
     return (
       <div className="dashboard">
         <div className="village-page">
-          <Museum treasures={treasures} hello={curator} onBack={() => setInside(false)} />
+          <Museum treasures={treasures} hello={curator} onBack={() => setInside(false)} night={nightCase(books, sleepReadIds(books))} />
         </div>
       </div>
     )

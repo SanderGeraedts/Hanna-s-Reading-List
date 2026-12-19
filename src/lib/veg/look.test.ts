@@ -29,6 +29,12 @@ describe('the felt Veg patch look (T-0223)', () => {
     expect(by.glasstart).toBe('pie')
     expect(by.gardensalad).toBe('plate')
     expect(by.pesto).toBe('plate')
+    // the bedtime recipes (T-0225)
+    expect(by.warmmilk).toBe('mug')
+    expect(by.chamomiletea).toBe('mug')
+    expect(by.moonpudding).toBe('coupe')
+    expect(holderOf(kind('lavender'))).toBe('jar')
+    expect(holderOf(kind('chamomile'))).toBe('jar')
   })
 
   it('wears the garden’s season, and on the dev server any season by ?season=', () => {

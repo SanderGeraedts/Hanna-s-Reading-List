@@ -25,7 +25,7 @@ function Harness({ books, start, canSave = true }: { books: Book[]; start?: Veg;
   )
 }
 const saved = (): Veg | null => JSON.parse(screen.getByTestId('saved').textContent ?? 'null')
-const beds = () => [...document.querySelectorAll<HTMLElement>('.veg-bed:not(.veg-locked)')]
+const beds = () => [...document.querySelectorAll<HTMLElement>('.veg-bed:not(.veg-locked):not(.veg-moon)')]
 
 describe('the 🥕 Veg patch page (T-0189)', () => {
   it('shows 3 bare beds and the sprout line before any reading', () => {
@@ -33,7 +33,7 @@ describe('the 🥕 Veg patch page (T-0189)', () => {
     expect(screen.getByRole('heading', { name: '🥕 Veg patch' })).toBeTruthy()
     expect(screen.getByText('Read a few pages and something will sprout.')).toBeTruthy()
     expect(beds()).toHaveLength(3)
-    expect(document.querySelectorAll('.veg-bare')).toHaveLength(3)
+    expect(document.querySelectorAll('.veg-bare:not(.veg-moon)')).toHaveLength(3)
     expect(screen.getByText(/Cook 3 more recipes to open this bed/)).toBeTruthy()
     expect(screen.getByText(/Empty for now/)).toBeTruthy()
   })
@@ -72,7 +72,31 @@ describe('the 🥕 Veg patch page (T-0189)', () => {
   it('opens a 4th bed after 3 recipes', () => {
     render(<Harness books={[]} start={{ c: [1, 1, 1] }} />)
     expect(beds()).toHaveLength(4)
-    expect(screen.getByText(/4 beds · cook 3 more recipes for another bed/)).toBeTruthy()
+    expect(screen.getByText(/4 beds and the moonlit bed · cook 3 more recipes for another bed/)).toBeTruthy()
+  })
+
+  it('the moonlit bed (T-0225) grows only from sleep reads; a tap picks it and sows a night seed', () => {
+    const awake = readPages(500)
+    const { unmount } = render(<Harness books={[awake]} />)
+    const moon = () => document.querySelector<HTMLElement>('.veg-moon')!
+    expect(moon().className).toContain('veg-bare')
+    expect(within(moon()).getByText('🌙 The moonlit bed')).toBeTruthy()
+    expect(within(moon()).getByText('A night seed: sleep reads grow it')).toBeTruthy()
+    unmount()
+    // 25 sleep-read pages: the first sprig of lavender (20) is ripe
+    const sleepy = book('s', { pages: 100, sleepRead: true, readingLog: { [TODAY]: 0.25 } })
+    render(<Harness books={[sleepy]} />)
+    expect(moon().className).toContain('veg-ripe')
+    expect(moon().querySelector('.veg-moon-sky')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Pick the sprigs of lavender' }))
+    expect(document.querySelector('.veg-said')!.textContent).toContain('You picked 3 sprigs of lavender under the moon!')
+    expect(saved()!.m![0]).toBe(25)
+    expect(saved()!.g![kindIndex('lavender')]).toBe(3)
+    // the bedtime recipes are in the cookbook, and warm milk can be cooked now
+    const milk = document.querySelector<HTMLElement>('[data-recipe="warmmilk"]')!
+    expect(within(milk).getByText('🌙 Bedtime recipe')).toBeTruthy()
+    fireEvent.click(within(milk).getByRole('button', { name: 'Cook' }))
+    expect(saved()!.c![RECIPES.findIndex((r) => r.id === 'warmmilk')]).toBe(1)
   })
 
   it('celebrates every recipe once, and keeps the note to ask Claude for more', () => {

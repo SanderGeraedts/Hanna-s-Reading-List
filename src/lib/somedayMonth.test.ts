@@ -240,9 +240,9 @@ describe('the sdMonth extras key (T-0198)', () => {
     console.info(`Someday book of the month at its most: ${size} bytes`)
     expect(size).toBeLessThan(250)
     // her other keys a year ahead (about 4.2 kB, the Book post budget test, T-0168), the Veg patch
-    // and the Choice tree at their most (about 590 B together, tree/store.test.ts)
-    const total = 4785 + size
-    console.info(`extras: others with the Veg patch and the Choice tree 4785 B + Someday month ${size} B = ${total} B of ${EXTRAS_BUDGET} B`)
+    // and the Choice tree at their most (about 630 B together with the moonlit bed of T-0225, tree/store.test.ts)
+    const total = 4827 + size
+    console.info(`extras: others with the Veg patch and the Choice tree 4827 B + Someday month ${size} B = ${total} B of ${EXTRAS_BUDGET} B`)
     expect(total).toBeLessThan(EXTRAS_BUDGET)
   })
 })

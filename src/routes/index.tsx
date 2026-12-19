@@ -910,7 +910,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     [treasures, keepsakesFound, treatExtras.arrange, holidayToday, bookIdSet],
   )
   // her own things (T-0227 part 3): a starter set and things unlocked by reading, placed on the
-  // bookcase or in the room, saved on this device only
+  // bookcase next to books, saved on this device only
   const [placements, setPlacements] = useState<Placements>([])
   useEffect(() => setPlacements(loadPlacements()), [])
   const thingProgress = useMemo(() => {
@@ -1583,10 +1583,6 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               owned: ownedMine,
               locked,
               where: thingWhere,
-              onSpot: (kind, spot) => {
-                changePlacements((p) => placeThing(p, kind, { spot }))
-                setPicked(null)
-              },
               onRemove: (kind) => {
                 changePlacements((p) => removeThing(p, kind))
                 setPicked(null)
@@ -1787,7 +1783,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         )}
         {view === 'series' && (
           <PageWhileLoading>
-            <SeriesPage books={books} onShowBook={showBook} onAddUpNext={addUpNext} />
+            <SeriesPage books={books} wishes={wishes} onShowBook={showBook} onAddUpNext={addUpNext} onUpdate={updateBook} />
           </PageWhileLoading>
         )}
         {view === 'stats' && (
@@ -1797,6 +1793,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             accountId={account?.id ?? null}
             onShowBook={showBook}
             onOpenGoal={() => openChallenges('goal')}
+            onOpenSeries={() => navigate({ search: { view: 'series' } })}
             focusMap={mapWanted}
             onFocused={() => setMapWanted(false)}
           />
