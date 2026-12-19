@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Book } from '../library'
 import { addDays } from '../creatures/days'
 import type { Sheep } from '../garden/sheep'
-import { hillSheep, quiltAlbum, quiltLine, quiltOn, quiltRows, stitchSpots } from './quilt'
+import { hillSheep, quiltAlbum, quiltLine, quiltOn, quiltRows, squareMonth, stitchSpots } from './quilt'
 
 const sheep = (days: string[]): Sheep[] => days.map((day) => ({ day, kind: 'white' }))
 const nights = (from: string, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i))
@@ -41,7 +41,7 @@ describe('the patchwork quilt (Night page, 4 Dec 2026)', () => {
     ])
   })
 
-  it('lays out four squares wide and up to 36 stitched sheep inside a square', () => {
+  it('lays out four squares wide and up to 32 stitched sheep inside a square, clear of the motif corner', () => {
     expect(quiltRows(11)).toBe(3)
     expect(quiltRows(0)).toBe(0)
     const spots = stitchSpots(31, 60)
@@ -50,6 +50,10 @@ describe('the patchwork quilt (Night page, 4 Dec 2026)', () => {
       expect(p.x).toBeGreaterThan(0)
       expect(p.x).toBeLessThan(60)
       expect(p.y).toBeLessThan(60)
+      // the sewn-on month motif sits in the top-left box (0.08–0.38 of the square): no sheep on it
+      expect(p.x > 0.38 * 60 || p.y > 0.38 * 60).toBe(true)
     }
+    expect(stitchSpots(40, 60)).toHaveLength(32)
+    expect(squareMonth({ month: '2026-10' })).toBe(10)
   })
 })

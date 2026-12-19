@@ -64,10 +64,19 @@ export const quiltLine = (q: Quilt) => `${q.year} · ${q.squares.length} ${q.squ
 export const QUILT_COLS = 4
 export const quiltRows = (n: number) => Math.ceil(n / QUILT_COLS)
 
-/** Where the stitched sheep sit in a square: rows of up to six, filled from the top. */
+/**
+ * Where the stitched sheep sit in a square: a 6 × 6 grid filled from the top, leaving out its four
+ * top-left cells (2 × 2), where the month's sewn-on motif is (T-0229): 32 places, and a month has at
+ * most 31 nights.
+ */
 export function stitchSpots(n: number, size: number): Array<{ x: number; y: number }> {
   const per = 6
   const pad = size * 0.1
   const step = (size - pad * 2) / per
-  return Array.from({ length: Math.min(n, per * per) }, (_, i) => ({ x: pad + step * ((i % per) + 0.5), y: pad + step * (Math.floor(i / per) + 0.5) }))
+  const cells: Array<[number, number]> = []
+  for (let row = 0; row < per; row++) for (let col = 0; col < per; col++) if (row >= 2 || col >= 2) cells.push([col, row])
+  return cells.slice(0, n).map(([col, row]) => ({ x: pad + step * (col + 0.5), y: pad + step * (row + 0.5) }))
 }
+
+/** The month (1–12) of a quilt square. */
+export const squareMonth = (sq: { month: string }) => Number(sq.month.slice(5, 7))
