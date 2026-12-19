@@ -5,7 +5,7 @@ import { MAX_CHALLENGES, cleanChallenges } from './ownChallenges'
 import type { OwnChallenge } from './ownChallenges'
 import {
   EXTRAS_BUDGET,
-  MAX_TREATS,
+  TREATS_KEPT,
   byteSize,
   challengesFullLine,
   extrasFrom,
@@ -159,27 +159,27 @@ describe('the extras entry in her challenges', () => {
       badge: '🕯️',
       colour: 'butter',
     }))
-    const treats = Array.from({ length: MAX_TREATS + 5 }, (_, i) => fullTreat(i))
+    const treats = Array.from({ length: TREATS_KEPT + 5 }, (_, i) => fullTreat(i))
     const saved = cleanChallenges(withExtras([...monthly, ...ordinary], { treatEvery: 100, treatsFrom: MADE, treats, dog: WORST_DOG }, 2026))
     expect(withoutExtras(saved)).toHaveLength(49)
     const extras = saved.find((c) => c.kind === 'extras')!
     // D-0120: 10 full treats and a full dog key all fit
-    expect(MAX_TREATS).toBe(10)
-    expect(extras.treats!.length).toBe(MAX_TREATS)
+    expect(TREATS_KEPT).toBe(10)
+    expect(extras.treats!.length).toBe(TREATS_KEPT)
     expect(extras.dog).toEqual(WORST_DOG)
     expect(byteSize(extras)).toBeLessThan(EXTRAS_BUDGET)
     expect(byteSize(saved)).toBeLessThan(20 * 1024)
   })
 
-  it('keeps at most 10 treats: an 11th is never kept (the newest 10 stay)', () => {
-    const treats = Array.from({ length: MAX_TREATS + 1 }, (_, i) => fullTreat(i))
+  it('keeps at most 10 treats she has (D-0143): an 11th is never kept (the newest 10 stay)', () => {
+    const treats = Array.from({ length: TREATS_KEPT + 1 }, (_, i) => fullTreat(i))
     const x = extrasOf(cleanChallenges([{ id: 'extras', kind: 'extras', year: 2026, treats }]))
     expect(x.treats).toHaveLength(10)
     expect(x.treats![0].id).toBe(treatId(1))
   })
 
   it('trims the oldest treats first to stay in budget, and keeps an emoji whole', () => {
-    const treats = Array.from({ length: MAX_TREATS }, (_, i) => ({ ...fullTreat(i), text: '🎁'.repeat(70) }))
+    const treats = Array.from({ length: TREATS_KEPT }, (_, i) => ({ ...fullTreat(i), text: '🎁'.repeat(70) }))
     // with treats capped at 10 (D-0120, D-0125 §6) the other keys, full (her dog and practice too), make the entry too big: the treats go first
     const full = btoa(String.fromCharCode(...new Uint8Array(KEPT_BYTES).fill(255))).replace(/=+$/, '')
     const years = (from: number, n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [String(from + i), full]))
@@ -188,8 +188,8 @@ describe('the extras entry in her challenges', () => {
     const x = extrasOf(cleanChallenges([{ id: 'extras', kind: 'extras', year: 2026, treats, ...others }]))
     expect(Object.keys(x.practice!)).toHaveLength(5)
     expect(x.dog).toEqual(WORST_DOG)
-    expect(x.treats!.length).toBeLessThan(MAX_TREATS)
-    expect(x.treats!.at(-1)!.id).toBe(treatId(MAX_TREATS - 1))
+    expect(x.treats!.length).toBeLessThan(TREATS_KEPT)
+    expect(x.treats!.at(-1)!.id).toBe(treatId(TREATS_KEPT - 1))
     expect(Array.from(x.treats![0].text)).toHaveLength(60)
     expect(byteSize(cleanChallenges([{ id: 'extras', kind: 'extras', year: 2026, treats, ...others }]))).toBeLessThan(EXTRAS_BUDGET)
   })

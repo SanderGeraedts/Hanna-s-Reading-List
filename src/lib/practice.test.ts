@@ -7,7 +7,7 @@ vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async
 
 const { PRACTICE_BUDGET, cleanPractice, practiceDays, practiceWeekLine, practiceDaysLine, practised, setPractised } = await import('./practice')
 const { cleanChallenges } = await import('./ownChallenges')
-const { EXTRAS_BUDGET, MAX_TREATS, byteSize, cleanExtras, extrasOf, withExtras, withoutExtras } = await import('./extras')
+const { EXTRAS_BUDGET, MAX_TREATS, TREATS_KEPT, byteSize, cleanExtras, extrasOf, withExtras, withoutExtras } = await import('./extras')
 const { KEPT_BYTES, toBase64 } = await import('./keptDays')
 
 /** Music practice (T-0156, D-0125). */
@@ -134,12 +134,13 @@ describe('the extras entry with practice', () => {
     andValue: 'Sarah J. Maas',
   }))
 
-  it('treats are capped at 10 (Hanna, 29 November 2026)', () => {
-    expect(MAX_TREATS).toBe(10)
+  it('treats: at most 7 waiting (Hanna, 19 December 2026, D-0143; was 10), the 10 she may have are kept', () => {
+    expect(MAX_TREATS).toBe(7)
+    expect(TREATS_KEPT).toBe(10)
   })
 
   it("D-0107's worst case (10 full treats, 10 kept years, full darts and practice) keeps the extras under 3.8 kB and the field under 20 kB", () => {
-    const treats: Treat[] = Array.from({ length: MAX_TREATS + 5 }, (_, i) => ({
+    const treats: Treat[] = Array.from({ length: TREATS_KEPT + 5 }, (_, i) => ({
       id: `t${(MADE + i).toString(36)}ab${String(i % 100).padStart(2, '0')}`,
       text: 'x'.repeat(60),
       on: 'book',
@@ -151,7 +152,7 @@ describe('the extras entry with practice', () => {
     const saved = cleanChallenges(withExtras([...monthly, ...ordinary], { treatEvery: 100, treatsFrom: MADE, treats, keptDays, darts: WORST_DARTS, practice }, 2026))
     expect(withoutExtras(saved)).toHaveLength(49)
     const extras = saved.find((c) => c.kind === 'extras')!
-    expect(extras.treats).toHaveLength(MAX_TREATS)
+    expect(extras.treats).toHaveLength(TREATS_KEPT)
     expect(Object.keys(extras.keptDays!)).toHaveLength(10)
     expect(extras.darts).toEqual(WORST_DARTS)
     expect(Object.keys(extras.practice!)).toEqual(['2022', '2023', '2024', '2025', '2026'])

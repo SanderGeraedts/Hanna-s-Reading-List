@@ -228,11 +228,18 @@ describe('the Treat yourself block', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change Cake' }))
   })
 
-  it('at 10 treats the add button is greyed out', () => {
-    const treats: Treat[] = Array.from({ length: 10 }, (_, i) => ({ id: `t${(at('2026-11-01') + i).toString(36)}abcd`, text: `T${i}`, on: 'series' }))
+  it('at 7 treats the add button is greyed out (D-0143)', () => {
+    const treats: Treat[] = Array.from({ length: 7 }, (_, i) => ({ id: `t${(at('2026-11-01') + i).toString(36)}abcd`, text: `T${i}`, on: 'series' }))
     render(<Harness start={{ treats }} />)
     expect((screen.getByRole('button', { name: '＋ Add a treat' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText('10 treats is the most.')).toBeTruthy()
+    expect(screen.getByText('7 treats is the most.')).toBeTruthy()
+  })
+
+  it('the 10 treats she already has all stay (D-0143), only no new one', () => {
+    const treats: Treat[] = Array.from({ length: 10 }, (_, i) => ({ id: `t${(at('2026-11-01') + i).toString(36)}abcd`, text: `T${i}`, on: 'series' }))
+    render(<Harness start={{ treats }} />)
+    for (let i = 0; i < 10; i++) expect(screen.getByText(`T${i}`)).toBeTruthy()
+    expect((screen.getByRole('button', { name: '＋ Add a treat' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
 
