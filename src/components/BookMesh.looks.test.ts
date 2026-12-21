@@ -48,6 +48,20 @@ describe('soft spines and wear on the whole book (T-0227, Hanna 17 December 2026
     const p = hardcoverSizes(dims, true)
     expect(span(curvedSpine(p.board, dims.h, dims.t, true)).x).toBeGreaterThan(p.board * 1.5)
   })
+  it('the spine shows its whole picture, unstretched: the texture follows the height (Hanna, 21 December 2026)', () => {
+    for (const soft of [false, true]) {
+      const s = hardcoverSizes(dims, soft)
+      const g = curvedSpine(s.board, dims.h, dims.t, soft)
+      const pos = g.attributes.position
+      const uv = g.attributes.uv
+      const face = g.groups.find((grp) => grp.materialIndex === 1)!
+      for (let k = face.start; k < face.start + face.count; k++) {
+        const i = g.index!.getX(k)
+        // v runs from 0 at the bottom to 1 at the top, in step with the spine's own height
+        expect(uv.getY(i)).toBeCloseTo((pos.getY(i) + dims.h / 2) / dims.h, 6)
+      }
+    }
+  })
   it('a battered book splays and its corners are softer; a new one is crisp', () => {
     expect(BODY_WEAR.new).toEqual({ round: 0, corner: 0, fan: 0, lift: 0 })
     expect(span(shelfHardcover(dims, false, 'battered')).z).toBeGreaterThan(dims.t + BODY_WEAR.battered.fan)

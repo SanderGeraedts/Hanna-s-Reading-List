@@ -229,6 +229,16 @@ export const SPINE_FONT = {
 } as const
 
 /**
+ * How big a spine's title may be: on a computer (`large`) small with plenty of room round it, as
+ * Hanna chose on 17 December 2026; on a phone or a narrow window (`small`) the same spine is only a
+ * few screen pixels wide, so the title fills more of it and is bolder, to stay readable and sharp.
+ */
+export const SPINE_TITLE_FIT = {
+  large: { run: 0.6, ofMax: 0.55, ofWidth: 0.3, ofHeight: 0.04, weight: SPINE_FONT.weight },
+  small: { run: 0.8, ofMax: 0.8, ofWidth: 0.42, ofHeight: 0.06, weight: '700' },
+} as const
+
+/**
  * The title, small, running UP the spine like a real paperback's (Hanna, 17 December 2026), in the
  * one spine font, in the middle of its run with plenty of room round it.
  */
@@ -241,14 +251,17 @@ function letterSpine(ctx: CanvasRenderingContext2D, W: number, H: number, book: 
   ctx.textBaseline = 'middle'
   // only the title, as big as the spine allows (Hanna, 17 December 2026: no author on the spine)
   const run = spineTitleRun(H, l.start, l.end)
-  // a modest title: at most 60 % of its run, centred in it
-  const length = run.length * 0.6
+  // on a small screen the spines are only a few screen pixels wide, so the title there is bigger,
+  // bolder and may use more of the spine (Hanna, 21 December 2026: tiny, cut off and fuzzy on a phone)
+  const fit = SPINE_TITLE_FIT[onPhone() ? 'small' : 'large']
+  // a modest title: at most 60 % of its run (80 % on a small screen), centred in it
+  const length = run.length * fit.run
   const mid = H - (run.from + run.length / 2)
   const font = SPINE_FONT
   // as printed: capitals only for a short title (Hanna, 17 December 2026: readable, normal spacing)
   const text = book.title.length <= 12 ? book.title.toUpperCase() : book.title
-  const weight = font.weight
-  const big = Math.round(Math.min(l.maxFont * 0.55, W * 0.26, H * 0.021))
+  const weight = fit.weight
+  const big = Math.round(Math.min(l.maxFont * fit.ofMax, W * fit.ofWidth, H * fit.ofHeight))
   const spaced = ctx as CanvasRenderingContext2D & { letterSpacing?: string }
   if ('letterSpacing' in spaced) spaced.letterSpacing = '0px'
   const titleSize = fitFont(ctx, text, length, big, 9, weight, font.family)
