@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { RefObject } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
@@ -8,7 +8,7 @@ import type { ThreeEvent } from '@react-three/fiber'
 import type { Book } from '#/lib/library'
 import { hasMedal, localDay, timesRead } from '#/lib/library'
 import type { BookDims, Slot } from '#/lib/shelfLayout'
-import { CLOTH_REPEAT, METALS, caseEdgeTexture, clothTexture, coverWearSheet, fabricTexture, shade, medalFaceTexture, medalLayout, medalTier, pageTextures, paintBack, paintEdges, paintFallbackCover, paintSpine, plainTexture, toTexture } from './textures'
+import { CLOTH_REPEAT, METALS, caseEdgeTexture, clothTexture, coverWearSheet, fabricTexture, shade, medalFaceTexture, medalLayout, medalTier, pageTextures, paintBack, paintEdges, onPhone, paintFallbackCover, paintSpine, plainTexture, toTexture } from './textures'
 import { EREADER_STRAP_Y } from './textures'
 import { casesOf, cdLook, coverRoughness, isSoftcover, paperAge, paperTint, shelfKind, wearTier } from '#/lib/bookLooks'
 import type { WearTier } from '#/lib/bookLooks'
@@ -320,6 +320,18 @@ function useCoverTexture(url: string | undefined, bookAspect: number, max = COVE
   return { tex, failed: !!url && failedUrl === url }
 }
 
+/** The small-screen query `onPhone` reads, so the spines repaint when the window crosses it. */
+const SMALL_SCREEN = '(max-width: 720px), (pointer: coarse)'
+function subscribeSmallScreen(change: () => void) {
+  const m = window.matchMedia?.(SMALL_SCREEN)
+  m?.addEventListener?.('change', change)
+  return () => m?.removeEventListener?.('change', change)
+}
+/** Whether the spines are painted for a small screen (their titles are bigger there). */
+function useSmallScreen() {
+  return useSyncExternalStore(subscribeSmallScreen, onPhone, () => false)
+}
+
 export function BookMesh(props: BookMeshProps) {
   const darts = useContext(DartsLookContext)
   const {
@@ -394,8 +406,10 @@ export function BookMesh(props: BookMeshProps) {
   const today = localDay()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const dust = useMemo(() => dustLevel(book, today), [book, today])
+  // the spine's title is painted bigger on a small screen: repaint when the window crosses it
+  const smallScreen = useSmallScreen()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const spineTex = useMemo(() => paintSpine(book, dims, sleep, series, dust, digital), [...looks, sleep, series?.key, series?.index, series?.base, dust, digital])
+  const spineTex = useMemo(() => paintSpine(book, dims, sleep, series, dust, digital), [...looks, sleep, series?.key, series?.index, series?.base, dust, digital, smallScreen])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const backTex = useMemo(() => (paint.back ? paintBack(book, dims, series, digital) : null), [...looks, paint.back, series?.base, digital])
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -873,6 +887,7 @@ export function curvedSpine(board: number, h: number, t: number, soft: boolean, 
   const bow = soft ? t * (0.045 + BODY_WEAR[tier].round * 0.06) : 0
   const bevel = Math.min(board * 0.5, h * 0.004, 0.0012)
   const pos = g.attributes.position
+  const uv = g.attributes.uv
   const half = h / 2
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i)
@@ -886,6 +901,10 @@ export function curvedSpine(board: number, h: number, t: number, soft: boolean, 
       if (end) x += bevel * 0.8
     }
     pos.setXYZ(i, x, y, z)
+    // the picture follows the rows: moving the inner rows out to the bevel left their texture
+    // coordinates at a third and two thirds, so the spine showed only the middle third of its
+    // picture, stretched three times (the title smeared and cut, the ends' marks hidden)
+    uv.setY(i, (y + half) / h)
   }
   g.computeVertexNormals()
   return g
