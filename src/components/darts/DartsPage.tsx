@@ -181,6 +181,17 @@ export function DartsPage({ books, accountId, onShowBook, today, start, renderBr
     requestAnimationFrame(() => heading.current?.focus())
   }
 
+  // the tab row stays at the top while she scrolls (Hanna, 23 Dec 2026: deep in the Worlds bracket on
+  // her phone there was no way to Season, Players or More); the bracket's own bar sticks just below it
+  useEffect(() => {
+    const el = row.current
+    const page = scroller.current
+    if (!el || !page || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => page.style.setProperty('--darts-tabs-h', `${el.offsetHeight}px`))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [tourYear])
+
   const choose = (next: DartsTab, focus = false) => {
     setTab(next)
     // keep the place at the tab row, not the top, when she was further down

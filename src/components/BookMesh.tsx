@@ -789,7 +789,8 @@ export function BookMesh(props: BookMeshProps) {
         </mesh>
       )}
       {/* the rim follows the phone, not Detailed books (T-0034 design) */}
-      {hasMedal(book) && <Medal dims={dims} count={timesRead(book)} rim={!lite} darts={!!darts} />}
+      {/* in front of a paperback's bowed spine, which otherwise hid the medal's middle (Hanna, 23 Dec 2026) */}
+      {hasMedal(book) && <Medal dims={dims} count={timesRead(book)} rim={!lite} darts={!!darts} out={look === 'block' || look === 'shelf-block' ? 0 : spineBow(dims.t, soft, tier)} />}
     </group>
   )
 }
@@ -880,11 +881,16 @@ function wearSheetMaterial(tier: WearTier): THREE.MeshStandardMaterial | null {
  * paperback's softly curved, its middle bowing out a little past the covers, rounder the more it
  * was read. Top and bottom edges bevelled.
  */
+/** How far a paperback's spine bows out past its covers in the middle (book units); 0 for a hardcover. */
+export function spineBow(t: number, soft: boolean, tier: WearTier = 'fresh') {
+  return soft ? t * (0.045 + BODY_WEAR[tier].round * 0.06) : 0
+}
+
 export function curvedSpine(board: number, h: number, t: number, soft: boolean, tier: WearTier = 'fresh') {
   const g = new THREE.BoxGeometry(board, h, t, 1, 3, 4)
   // hardcover: the edges drawn in a hair towards the boards; paperback: the middle bowed out
   const curve = soft ? 0 : board * Math.min(0.5, 0.15 + BODY_WEAR[tier].round * 0.5)
-  const bow = soft ? t * (0.045 + BODY_WEAR[tier].round * 0.06) : 0
+  const bow = spineBow(t, soft, tier)
   const bevel = Math.min(board * 0.5, h * 0.004, 0.0012)
   const pos = g.attributes.position
   const uv = g.attributes.uv
@@ -1738,14 +1744,14 @@ export function getMedalMaterials(count: number) {
   return mats
 }
 
-function Medal({ dims, count, rim = true, darts = false }: { dims: BookDims; count: number; rim?: boolean; darts?: boolean }) {
+function Medal({ dims, count, rim = true, darts = false, out = 0 }: { dims: BookDims; count: number; rim?: boolean; darts?: boolean; out?: number }) {
   const { r, fromBottom } = medalLayout(dims)
   const metal = getMedalMaterials(count)
   // the darts look (D-0119): a tiny dartboard, outer ring once, inner ring twice, bullseye 3+
   const mats = darts ? { rim: metal.rim, face: dartsMedalMaterial(count) } : metal
   return (
     // spine is the -x face; the disc faces outwards along -x
-    <group position={[-dims.w / 2, -dims.h / 2 + fromBottom, 0]}>
+    <group position={[-dims.w / 2 - out, -dims.h / 2 + fromBottom, 0]}>
       {/* on a phone just the face: the thin rim is one more draw for every finished book */}
       {rim && (
         <mesh castShadow material={mats.rim} position={[-MEDAL_DEPTH / 2, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
