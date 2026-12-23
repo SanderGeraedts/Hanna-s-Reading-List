@@ -27270,3 +27270,16 @@ html[data-wallpaper='midnight'] {
     right: 2px;
   }
 }
+/* the Darts tab row stays at the top while scrolling (Hanna, 23 Dec 2026: deep in the Worlds bracket
+   on her phone there was no way to Season, Players or More); the bracket's bar sticks just below it */
+.darts-tabs-wrap .darts-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  /* solid over the bracket: the card colour on the page colour */
+  background: linear-gradient(var(--surface), var(--surface)), var(--bg);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+}
+.darts-tabpanel .bracket-bar {
+  top: var(--darts-tabs-h, 3.5rem);
+}
