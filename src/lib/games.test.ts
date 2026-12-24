@@ -5,10 +5,12 @@ import { GAMES, gamesWaiting, isGameId, mergeGamesExtras, waitingText, waitsIn }
 const book = (id: string, finished: string[]): Book => ({ id, title: id, authors: ['A'], color: '#888888', status: 'read', addedAt: 0, finished })
 
 describe('the Games page (Hanna, 5 Dec 2026)', () => {
-  it('has a card per game: Garden, Packing, Bookbinding, Treasure map, Paper boats, Cover jigsaw, Spine sort, Bookish Battles and Book post last (Tidy up and the Kitchen are gone, T-0166)', () => {
-    expect(GAMES.map((g) => g.id)).toEqual(['garden', 'pack', 'bind', 'map', 'boats', 'jigsaw', 'sort', 'battles', 'post'])
-    expect(isGameId('bind')).toBe(true)
+  it('has a card per game she plays: Walled garden and Packing (the other seven went on 24 Dec 2026; Tidy up and the Kitchen in T-0166)', () => {
+    expect(GAMES.map((g) => g.id)).toEqual(['garden', 'pack'])
+    expect(isGameId('garden')).toBe(true)
     expect(isGameId('pack')).toBe(true)
+    // an old link to a removed game opens the playroom
+    for (const gone of ['bind', 'map', 'boats', 'jigsaw', 'sort', 'battles', 'post']) expect(isGameId(gone)).toBe(false)
     expect(isGameId('tidy')).toBe(false)
     expect(isGameId('kitchen')).toBe(false)
   })
@@ -16,15 +18,10 @@ describe('the Games page (Hanna, 5 Dec 2026)', () => {
   it('knows what waits in each game', () => {
     const books = [book('a', ['2026-11-10']), book('b', ['2026-12-06'])]
     const w = gamesWaiting(books, ['2026-12-05', '2026-12-06'], {}, '2026-12-07')
-    expect(w).toEqual({ garden: 3, pack: 0, bind: 0, map: 0, boats: 0, jigsaw: 0, sort: 0, battles: 0, post: 0 })
-    // Bookbinding never has a dot: it is always there to play (T-0167)
-    expect(waitsIn(w, 'bind')).toBe(false)
-    expect(waitingText(w, 'bind')).toBeNull()
-    // Book post: only a new friend who wrote for the first time puts a dot out (T-0168)
+    expect(w).toEqual({ garden: 3, pack: 0 })
+    // Book post is gone: its saved friends no longer put a line out anywhere
     const post = gamesWaiting([], [], { post: { n: 3, f: ['A', 'B', 'C', 'D'] } }, '2026-12-07')
-    expect(waitsIn(post, 'post')).toBe(true)
-    expect(waitingText(post, 'post')).toBe('A new friend wrote to you in Book post')
-    expect(waitsIn(gamesWaiting([], [], {}, '2026-12-07'), 'post')).toBe(false)
+    expect(post).toEqual({ garden: 0, pack: 0 })
     expect(waitsIn(w, 'garden')).toBe(true)
     expect(waitingText(w, 'garden')).toBe('3 seed packets in the basket')
     // Packing never has a dot either: she packs when she feels like it (Hanna, T-0176)
@@ -38,5 +35,11 @@ describe('the Games page (Hanna, 5 Dec 2026)', () => {
     const merged = mergeGamesExtras({ pack: ['2026-10'], garden: { s: 9, o: 1, g: 'f0'.repeat(30), p: [] } }, { pack: ['2026-11'], garden: { s: 5, o: 2, g: 's0'.repeat(30), p: [] } })
     expect(merged.pack).toEqual(['2026-10', '2026-11'])
     expect(merged.garden?.s).toBe(9)
+  })
+
+  it("still keeps the removed games' saved state, so nothing she earned is lost (24 Dec 2026)", () => {
+    const post = { n: 3, f: ['A', 'B', 'C', 'D'] }
+    const merged = mergeGamesExtras({ post }, { post })
+    expect(merged.post).toBeDefined()
   })
 })

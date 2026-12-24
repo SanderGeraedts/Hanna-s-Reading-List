@@ -2008,17 +2008,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 books={books}
                 days={gameDays}
                 games={games}
-                caps={gamesRoom.caps}
                 onGamesChange={gamesChange}
                 today={holidayToday}
                 game={search.game ?? null}
                 onOpen={(game) => navigate({ search: game ? { view: 'games', game } : { view: 'games' } })}
                 volume={room.calmSounds ? room.soundVolume : 0}
                 onShowBook={showBook}
-                onSetColour={(id, color) => updateBook(id, { color })}
                 holiday={treatExtras.holiday}
                 onOpenPage={(page) => (page === 'bookshop' ? openBookshop(showView)() : showView('veg'))}
-                accountId={account?.id ?? null}
               />
             </PageWhileLoading>
           </ClientOnly>
