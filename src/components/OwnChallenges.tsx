@@ -52,7 +52,6 @@ import { mergePost, postToSaveBack } from '#/lib/bookPost/store'
 import { mergeVeg, vegToSaveBack } from '#/lib/veg/store'
 import { mergeTree, treeToSaveBack } from '#/lib/tree/store'
 import { mergeSdMonth, sdMonthToSaveBack } from '#/lib/somedayMonth/store'
-import { homeToSaveBack, mergeHome } from '#/lib/home/store'
 import type { PendingPractice } from '#/lib/practice'
 import { loadChallenges, saveChallenges } from '#/server/shelf'
 
@@ -174,13 +173,11 @@ export function useOwnChallenges(accountId: string | null) {
           const treeBack = treeToSaveBack(fromServer.tree, mergeTree(extrasOf(local).tree, device.tree))
           // the Someday book of the month (T-0198): a pick or a re-pick from either device, the newest winning
           const sdBack = sdMonthToSaveBack(fromServer.sdMonth, mergeSdMonth(extrasOf(local).sdMonth, device.sdMonth))
-          // 🐨 Home (T-0247): the later day wins, leaves never fewer, ticks from either device kept
-          const homeBack = homeToSaveBack(fromServer.home, mergeHome(extrasOf(local).home, device.home))
           writeLocal(key, remote)
           setList(remote)
           if (!tick) writePending(key, null)
-          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack || gardenBack || packBack || bindBack || postBack || vegBack || treeBack || sdBack || homeBack) {
-            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }), ...(gardenBack && { garden: gardenBack }), ...(packBack && { pack: packBack }), ...(postBack && { post: postBack }), ...(bindBack && { bind: bindBack }), ...(vegBack && { veg: vegBack }), ...(treeBack && { tree: treeBack }), ...(sdBack && { sdMonth: sdBack }), ...(homeBack && { home: homeBack }) }
+          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack || gardenBack || packBack || bindBack || postBack || vegBack || treeBack || sdBack) {
+            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }), ...(gardenBack && { garden: gardenBack }), ...(packBack && { pack: packBack }), ...(postBack && { post: postBack }), ...(bindBack && { bind: bindBack }), ...(vegBack && { veg: vegBack }), ...(treeBack && { tree: treeBack }), ...(sdBack && { sdMonth: sdBack }) }
             if (tick) {
               if (tick.practice) x.practice = tick.practice
               else delete x.practice

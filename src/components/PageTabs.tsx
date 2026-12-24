@@ -4,7 +4,7 @@ import { requestBookshop } from './bookshop/BookshopCard'
 import { DEFAULT_TABS, HUBS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subscribeTabs, tabOf, underMore, writeTabs } from '#/lib/pageTabs'
 import type { TabId } from '#/lib/pageTabs'
 
-export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'year' | 'books' | 'valley' | 'home' | 'azplan'
+export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'year' | 'books' | 'valley' | 'azplan'
 
 export const VIEWS = [
   { view: 'shelf', icon: '📚', label: 'Bookshelf' },
@@ -18,8 +18,6 @@ export const VIEWS = [
   { view: 'garden', icon: '🌱', label: 'Garden' },
   // the valley: the village, pond, creatures, garden and Choice tree on one felt page (T-0231, 17 Dec 2026)
   { view: 'valley', icon: '🏞️', label: 'Valley' },
-  // a few household jobs a day grow her koala (T-0247, 19 Dec 2026): under More, unless she pins it
-  { view: 'home', icon: '🐨', label: 'Home' },
   // her village of cottages, surprise buildings and treehouses on a drawn hillside (T-0173, 9 Dec 2026)
   { view: 'village', icon: '🏡', label: 'Village' },
   // a fish for every finished book, one tank per reading year (T-0177, 9 Dec 2026)
