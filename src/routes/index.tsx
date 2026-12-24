@@ -98,7 +98,6 @@ const NightPage = lazy(() => import('#/components/night/NightPage').then((m) => 
 const VillagePage = lazy(() => import('#/components/VillagePage').then((m) => ({ default: m.VillagePage })))
 const ValleyPage = lazy(() => import('#/components/ValleyPage').then((m) => ({ default: m.ValleyPage })))
 const AquariumPage = lazy(() => import('#/components/AquariumPage').then((m) => ({ default: m.AquariumPage })))
-const HomePage = lazy(() => import('#/components/home/HomePage').then((m) => ({ default: m.HomePage })))
 const VegPatchPage = lazy(() => import('#/components/veg/VegPatchPage').then((m) => ({ default: m.VegPatchPage })))
 const ChoiceTreePage = lazy(() => import('#/components/tree/ChoiceTreePage').then((m) => ({ default: m.ChoiceTreePage })))
 const GamesPage = lazy(() => import('#/components/games/GamesPage').then((m) => ({ default: m.GamesPage })))
@@ -205,7 +204,7 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'valley' | 'home' | 'azplan'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'valley' | 'azplan'
     game?: GameId
     year?: number
     focus?: ChallengeSection
@@ -225,7 +224,6 @@ export const Route = createFileRoute('/')({
       search.view === 'creatures' ||
       search.view === 'garden' ||
       search.view === 'valley' ||
-      search.view === 'home' ||
       search.view === 'village' ||
       search.view === 'aquarium' ||
       search.view === 'veg' ||
@@ -1953,20 +1951,6 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             </PageWhileLoading>
           </ClientOnly>
         )}
-        {/* 🐨 Home: daily household jobs and a koala that grows (T-0247, 19 Dec 2026) */}
-        {view === 'home' && (
-          <ClientOnly fallback={null}>
-            <PageWhileLoading>
-              <HomePage
-                home={treatExtras.home}
-                heard={extrasHeard}
-                signedIn={!!account?.id}
-                notSent={dartsNotSent}
-                onChange={(change) => updateExtras((now) => ({ ...now, home: change(now.home) }))}
-              />
-            </PageWhileLoading>
-          </ClientOnly>
-        )}
         {/* a fish for every finished book, one tank per reading year (T-0177, 9 Dec 2026) */}
         {view === 'aquarium' && (
           <ClientOnly fallback={null}>
@@ -2008,17 +1992,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 books={books}
                 days={gameDays}
                 games={games}
-                caps={gamesRoom.caps}
                 onGamesChange={gamesChange}
                 today={holidayToday}
                 game={search.game ?? null}
                 onOpen={(game) => navigate({ search: game ? { view: 'games', game } : { view: 'games' } })}
                 volume={room.calmSounds ? room.soundVolume : 0}
                 onShowBook={showBook}
-                onSetColour={(id, color) => updateBook(id, { color })}
                 holiday={treatExtras.holiday}
                 onOpenPage={(page) => (page === 'bookshop' ? openBookshop(showView)() : showView('veg'))}
-                accountId={account?.id ?? null}
               />
             </PageWhileLoading>
           </ClientOnly>

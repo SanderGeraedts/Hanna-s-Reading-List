@@ -4,7 +4,7 @@ import { mergeGarden, packetsEarned, packetsWaiting } from './walledGarden'
 import { mergePack } from './packing'
 import type { Bind } from './bookbinding'
 import { mergeBind } from './bookbinding'
-import { mergePost, newFriendsWaiting } from './bookPost/store'
+import { mergePost } from './bookPost/store'
 import type { Post } from './bookPost/store'
 
 /**
@@ -17,19 +17,11 @@ import type { Post } from './bookPost/store'
 export const GAMES = [
   { id: 'garden', icon: '🌷', name: 'Walled garden', blurb: 'Grow two of a kind into something new.' },
   { id: 'pack', icon: '📦', name: 'Packing', blurb: "Pack a month's books snugly into a box." },
-  { id: 'bind', icon: '🪡', name: 'Bookbinding', blurb: 'Rebind a finished book as a special edition.' },
-  // Treasure map (Hanna, 9 Dec 2026, T-0180): a step per reading day, keepsakes only
-  { id: 'map', icon: '🗺️', name: 'Treasure map', blurb: 'Every reading day is a step to this month’s chest.' },
-  // Paper boats (Hanna, 9 Dec 2026, T-0181): just sailing, never a dot
-  { id: 'boats', icon: '⛵', name: 'Paper boats', blurb: 'Watch a paper boat sail for every book you are reading.' },
-  // Cover jigsaw (Hanna, 9 Dec 2026, T-0183): never a dot
-  { id: 'jigsaw', icon: '🧩', name: 'Cover jigsaw', blurb: 'Put a finished book’s cover back together, piece by piece.' },
-  // Spine sort (Hanna, 9 Dec 2026, T-0184): endless levels, never a dot
-  { id: 'sort', icon: '📚', name: 'Spine sort', blurb: 'Sort mixed-up spines into one colour per shelf.' },
-  // Bookish Battles (Hanna, 14 Dec 2026, T-0228): never a dot, a battle never nags
-  { id: 'battles', icon: '⚔️', name: 'Bookish Battles', blurb: 'Your reading makes your felt hero stronger, one creature a week.' },
-  // Book post (Hanna, 5 Dec 2026, T-0168): always the last card
-  { id: 'post', icon: '📮', name: 'Book post', blurb: "Wrap a finished book for an animal friend's wish." },
+  // Bookbinding, Treasure map, Paper boats, Cover jigsaw, Spine sort, Bookish Battles and Book post
+  // were taken out on 24 Dec 2026 (Hanna: never played). What they made stays: Book post's
+  // postcards and Bookbinding's editions in the albums, picked spine colours on the shelf; their
+  // saved state (bind, post, battles) is still merged and kept, so nothing she earned is lost.
+  // An old ?game= link to one of them opens the playroom.
 ] as const
 
 export type GameId = (typeof GAMES)[number]['id']
@@ -47,20 +39,6 @@ export interface Waiting {
   garden: number
   /** months ready to pack */
   pack: number
-  /** Bookbinding is always there to play: never a dot (Hanna, T-0167) */
-  bind: number
-  /** the treasure map just walks along with her reading: never a dot (T-0180) */
-  map: number
-  /** Paper boats only sail: never a dot (T-0181) */
-  boats: number
-  /** the cover jigsaw is always there to play: never a dot (T-0183) */
-  jigsaw: number
-  /** Spine sort is always there to play: never a dot (T-0184) */
-  sort: number
-  /** Bookish Battles never nags: never a dot (T-0228) */
-  battles: number
-  /** new post friends who wrote for the first time (Book post, T-0168) */
-  post: number
 }
 
 /** What waits in each game. `days` are her reading days (readingDays). */
@@ -68,13 +46,6 @@ export function gamesWaiting(books: readonly Book[], days: Iterable<string>, x: 
   return {
     garden: packetsWaiting(x.garden, packetsEarned(days, books)),
     pack: 0,
-    bind: 0,
-    map: 0,
-    boats: 0,
-    jigsaw: 0,
-    sort: 0,
-    battles: 0,
-    post: newFriendsWaiting(x.post),
   }
 }
 
@@ -84,8 +55,6 @@ export const waitsIn = (w: Waiting, id: GameId) => w[id] > 0
 export function waitingText(w: Waiting, id: GameId): string | null {
   const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`
   if (id === 'garden') return w.garden ? `${n(w.garden, 'seed packet', 'seed packets')} in the basket` : null
-  if (id === 'bind') return null
-  if (id === 'post') return w.post ? `${w.post === 1 ? 'A new friend' : `${w.post} new friends`} wrote to you in Book post` : null
   return null
 }
 

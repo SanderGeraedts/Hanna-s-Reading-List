@@ -29,7 +29,7 @@ describe('her tabs on a computer (Hanna, 3 Dec 2026)', () => {
     const more = within(screen.getByRole('menu', { name: 'More pages' }))
       .getAllByRole('menuitem')
       .map((b) => b.textContent?.trim())
-    expect(more).toEqual(['📖 My books', '🏞️ Valley', '🐨 Home', '🎲 Games', '✏️ Pick my tabs'])
+    expect(more).toEqual(['📖 My books', '🏞️ Valley', '🎲 Games', '✏️ Pick my tabs'])
   })
 
   it('opening the Bookshop (now from its Games tile) asks for the shop and goes to the dashboard', () => {

@@ -2,12 +2,12 @@
 id: D-0143
 title: "Her own treats go to at most 7 waiting, to make room for the Home page's 'home' key in the extras entry"
 description: "No new treat while 7 or more wait (was 10, D-0120 §1); treats she already has are never deleted (the cleaner still keeps up to 10); the room goes to one compact 'home' key (koala, jobs per day, the day's list) of about 274 bytes at most; EXTRAS_BUDGET stays 5 kB."
-status: Accepted
+status: Replaced
 date: 2026-12-19
 decided_by: requester
 overrules: []
 replaces: []
-replaced_by: []
+replaced_by: [D-0145]
 resolves: []
 tags: [extras, treats, home, storage]
 ---

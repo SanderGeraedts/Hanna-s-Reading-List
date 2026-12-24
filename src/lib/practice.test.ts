@@ -134,8 +134,8 @@ describe('the extras entry with practice', () => {
     andValue: 'Sarah J. Maas',
   }))
 
-  it('treats: at most 7 waiting (Hanna, 19 December 2026, D-0143; was 10), the 10 she may have are kept', () => {
-    expect(MAX_TREATS).toBe(7)
+  it('treats: at most 10 waiting again (D-0145: back from 7 when 🐨 Home went, 24 Dec 2026), the 10 she may have are kept', () => {
+    expect(MAX_TREATS).toBe(10)
     expect(TREATS_KEPT).toBe(10)
   })
 
