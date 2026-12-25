@@ -87,6 +87,8 @@ import { seriesPond } from '#/lib/garden/corner'
 import { todaysWeather } from '#/lib/garden/gardenDay'
 import { isNight as gardenNight, seasonOf as gardenSeason } from '#/lib/garden/seasons'
 const NookPage = lazy(() => import('#/components/nook/NookPage').then((m) => ({ default: m.NookPage })))
+const SweetShopPage = lazy(() => import('#/components/sweetshop/SweetShopPage').then((m) => ({ default: m.SweetShopPage })))
+const MacaronsPage = lazy(() => import('#/components/macarons/MacaronsPage').then((m) => ({ default: m.MacaronsPage })))
 const PassportPage = lazy(() => import('#/components/PassportPage').then((m) => ({ default: m.PassportPage })))
 const AzPlanPage = lazy(() => import('#/components/AzPlanPage').then((m) => ({ default: m.AzPlanPage })))
 const ChallengesPage = lazy(() => import('#/components/ChallengesPage').then((m) => ({ default: m.ChallengesPage })))
@@ -213,7 +215,7 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons'
     game?: GameId
     year?: number
     focus?: ChallengeSection
@@ -252,7 +254,11 @@ export const Route = createFileRoute('/')({
       // 🛂 the reading passport (T-0255)
       search.view === 'passport' ||
       // ✍️ Authors (T-0260)
-      search.view === 'authors'
+      search.view === 'authors' ||
+      // 🍭 the Sweet shop (T-0265)
+      search.view === 'sweets' ||
+      // 🧁 the Macarons page (T-0266)
+      search.view === 'macarons'
         ? search.view
         : // ?view=orchestra (its own page, folded into Night on 17 Dec 2026, T-0234) opens Night
           search.view === 'orchestra'
@@ -2120,6 +2126,22 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           <ClientOnly fallback={null}>
             <PageWhileLoading>
               <NookPage books={books} accountId={account?.id ?? null} />
+            </PageWhileLoading>
+          </ClientOnly>
+        )}
+        {/* 🍭 a felt sweet jar for every finished book, one shop per year (T-0265, 25 Dec 2026) */}
+        {view === 'sweets' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <SweetShopPage books={books} onShowBook={showBook} />
+            </PageWhileLoading>
+          </ClientOnly>
+        )}
+        {/* 🧁 a crocheted macaron for every finished book on a vintage cake stand, one per year (T-0266, 25 Dec 2026) */}
+        {view === 'macarons' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <MacaronsPage books={books} onShowBook={showBook} />
             </PageWhileLoading>
           </ClientOnly>
         )}

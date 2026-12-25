@@ -4,7 +4,7 @@ import { requestBookshop } from './bookshop/BookshopCard'
 import { DEFAULT_TABS, HUBS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subscribeTabs, tabOf, underMore, writeTabs } from '#/lib/pageTabs'
 import type { TabId } from '#/lib/pageTabs'
 
-export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'year' | 'books' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors'
+export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'year' | 'books' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons'
 
 export const VIEWS = [
   { view: 'shelf', icon: '📚', label: 'Bookshelf' },
@@ -40,6 +40,10 @@ export const VIEWS = [
   { view: 'nook', icon: '🛋️', label: 'Reading nook' },
   // a felt reading passport per year, a stamp per story country (T-0255): under More, unless she pins it
   { view: 'passport', icon: '🛂', label: 'Passport' },
+  // a felt sweet jar for every finished book, one shop per year (T-0265): under More, unless she pins it
+  { view: 'sweets', icon: '🍭', label: 'Sweet shop' },
+  // a crocheted macaron for every finished book on a vintage cake stand, one per year (T-0266): under More, unless she pins it
+  { view: 'macarons', icon: '🧁', label: 'Macarons' },
 ] as const
 
 /**

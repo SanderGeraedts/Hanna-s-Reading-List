@@ -25,6 +25,10 @@ export const TAB_IDS = [
   'nook',
   // 🛂 Passport (T-0255), under More by default
   'passport',
+  // 🍭 Sweet shop (T-0265), under More by default
+  'sweets',
+  // 🧁 Macarons (T-0266), under More by default
+  'macarons',
   'bookshop',
 ] as const
 export type TabId = (typeof TAB_IDS)[number]

@@ -89,18 +89,83 @@ function star(cx: number, cy: number, r: number): string {
  * The quilt as six paths (plain, the four levels, the stars), so hundreds of squares are drawn as a
  * handful of elements under one felt filter. `step` is a square plus its seam.
  */
-export function quiltPaths(q: Quilt, step: number, gap = 1): { levels: string[]; stars: string } {
+export function quiltPaths(
+  q: Quilt,
+  step: number,
+  gap = 1,
+  covers?: ReadonlyMap<string, string>,
+): { levels: string[]; stars: string; covers: [fill: string, d: string][] } {
   const s = step - gap
   const levels = ['', '', '', '', '']
+  const byFill = new Map<string, string>()
   let stars = ''
   for (const d of q.days) {
     const { col, row } = cellOf(d.day)
     const x = col * step
     const y = row * step
-    levels[d.level] += square(x, y, s)
+    const fill = d.level > 0 ? covers?.get(d.day) : undefined
+    if (fill) byFill.set(fill, (byFill.get(fill) ?? '') + square(x, y, s))
+    else levels[d.level] += square(x, y, s)
     if (d.star) stars += star(x + s / 2, y + s / 2, s * 0.36)
   }
-  return { levels, stars }
+  return { levels, stars, covers: [...byFill] }
+}
+
+/** The quilt's two looks (Hanna, 25 December 2026, T-0264): how much she read, or cover colours. */
+export type QuiltLook = 'amount' | 'covers'
+export const QUILT_LOOK_KEY = 'hrl-quilt-look'
+
+/** The look this device last chose; 'amount' when none (or storage is out of reach). */
+export function readQuiltLook(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): QuiltLook {
+  try {
+    return storage?.getItem(QUILT_LOOK_KEY) === 'covers' ? 'covers' : 'amount'
+  } catch {
+    return 'amount'
+  }
+}
+
+export function writeQuiltLook(look: QuiltLook, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage): void {
+  try {
+    storage?.setItem(QUILT_LOOK_KEY, look)
+  } catch {
+    // private mode or full storage: the look just isn't remembered
+  }
+}
+
+const FABRIC = [0xef, 0xe3, 0xd0]
+const HEX = /^#([0-9a-f]{6})$/i
+
+/** A cover colour softened to felt: a third of the way to the quilt's plain fabric. */
+export function feltOf(color: string): string {
+  const m = HEX.exec(color.trim())
+  if (!m) return color
+  const n = parseInt(m[1], 16)
+  const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+  return '#' + rgb.map((v, i) => Math.round(v + (FABRIC[i] - v) * 0.3).toString(16).padStart(2, '0')).join('')
+}
+
+/**
+ * The 'Cover colours' look (T-0264): each reading day in `year` → the felt-softened cover colour of
+ * the book with the most read that day (pages, or minutes for an audiobook; a sleep read counts like
+ * any book). A day she only finished a book takes that book's colour. Days without a book (a kept
+ * day, the nearest the quilt has to a podcast-only day) are left out, so they keep the 'how much'
+ * colour; so are books without a usable colour.
+ */
+export function coverColours(books: readonly Book[], year: number): Map<string, string> {
+  const best = new Map<string, { amount: number; color: string }>()
+  const offer = (day: string, amount: number, color: string) => {
+    const now = best.get(day)
+    if (!now || amount > now.amount) best.set(day, { amount, color })
+  }
+  for (const b of books) {
+    if (!HEX.test(b.color ?? '')) continue
+    const size = b.pages || b.minutes || 0
+    for (const [day, part] of Object.entries(b.readingLog ?? {})) {
+      if (day.startsWith(`${year}-`) && part > 0) offer(day, size ? part * size : 5, b.color)
+    }
+    for (const day of b.finished ?? []) if (day.startsWith(`${year}-`)) offer(day, 0, b.color)
+  }
+  return new Map([...best].map(([day, { color }]) => [day, feltOf(color)]))
 }
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']

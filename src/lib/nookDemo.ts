@@ -15,11 +15,14 @@ export const NOOK_PREVIEWS = ['nook-empty', 'nook', 'nook-full', 'nook-next'] as
 export type NookPreview = (typeof NOOK_PREVIEWS)[number]
 export const isNookPreview = (x: unknown): x is NookPreview => typeof x === 'string' && (NOOK_PREVIEWS as readonly string[]).includes(x)
 
+/** made-up cover colours, so the quilt's 'Cover colours' look (T-0264) has something to show */
+const COVERS = ['#b5838d', '#4f7cac', '#6a994e', '#e09f3e', '#7b2cbf', '#2a9d8f', '#d1495b', '#8d6e63']
+
 const book = (n: number, pages: number, finished: string[], log: Record<string, number> = {}): Book => ({
   id: `demo-nook-${n}`,
   title: `Nook book ${n}`,
   authors: ['A. Writer'],
-  color: '#b5838d',
+  color: COVERS[(n - 1) % COVERS.length],
   status: finished.length ? 'read' : 'reading',
   addedAt: 1,
   editedAt: 1,
