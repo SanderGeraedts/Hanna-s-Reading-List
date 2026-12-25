@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { cellOf, dayAt, dayDetails, dayLabel, finishDays, quiltOf, quiltPaths, quiltSummary, yearDays } from './nookQuilt'
+import { QUILT_LOOK_KEY, cellOf, coverColours, dayAt, dayDetails, dayLabel, feltOf, finishDays, quiltOf, quiltPaths, quiltSummary, readQuiltLook, writeQuiltLook, yearDays } from './nookQuilt'
 
 /** 🛏️ The reading quilt on the nook's daybed (T-0262). */
 
@@ -69,5 +69,67 @@ describe('the reading quilt', () => {
     expect(dayDetails(books, '2027-05-12')).toEqual(['Circe · 32 pages, finished ⭐'])
     expect(dayDetails(books, '2027-05-13')).toEqual([])
     expect(dayDetails(books, '2027-05-13', new Set(['2027-05-13']))).toEqual(['You read'])
+  })
+})
+
+/** 🎨 The quilt's 'Cover colours' look (T-0264). */
+describe('the cover colours look', () => {
+  const red = '#c03030'
+  const blue = '#3050c0'
+  const green = '#30a050'
+
+  it('gives a day the felt colour of the book with the most pages read that day', () => {
+    const books = [
+      book({ id: 'a', color: red, pages: 300, readingLog: { '2027-03-01': 30 / 300, '2027-03-02': 10 / 300 } }),
+      book({ id: 'b', color: blue, pages: 100, readingLog: { '2027-03-01': 20 / 100, '2027-03-02': 50 / 100 } }),
+    ]
+    const c = coverColours(books, 2027)
+    expect(c.get('2027-03-01')).toBe(feltOf(red))
+    expect(c.get('2027-03-02')).toBe(feltOf(blue))
+    // softened towards the fabric, not the bare cover colour
+    expect(feltOf(red)).not.toBe(red)
+    expect(feltOf(red)).toMatch(/^#[0-9a-f]{6}$/)
+  })
+
+  it('gives a sleep read or an audiobook its own cover colour', () => {
+    const books = [
+      book({ id: 's', color: green, pages: 120, sleepRead: true, readingLog: { '2027-04-01': 0.25 } }),
+      book({ id: 'l', color: blue, minutes: 600, formats: ['audiobook'], readingLog: { '2027-04-02': 0.1 } }),
+    ]
+    const c = coverColours(books, 2027)
+    expect(c.get('2027-04-01')).toBe(feltOf(green))
+    expect(c.get('2027-04-02')).toBe(feltOf(blue))
+  })
+
+  it('leaves a day without a book (a podcast or kept day) to the how-much colour, and a day without reading plain', () => {
+    const books = [book({ id: 'a', color: red, pages: 100, readingLog: { '2027-05-01': 0.5 } })]
+    const kept = new Set(['2027-05-02'])
+    const q = quiltOf(books, 2027, kept)
+    const c = coverColours(books, 2027)
+    expect(c.has('2027-05-02')).toBe(false)
+    expect(c.has('2027-05-03')).toBe(false)
+    const { levels, covers } = quiltPaths(q, 10, 1, c)
+    // 1 May in its cover colour, 2 May still in the palest 'how much' felt, the rest plain fabric
+    expect(covers).toEqual([[feltOf(red), 'M0 40h9v9h-9Z']])
+    expect(levels[1]).toBe('M10 40h9v9h-9Z')
+    expect(levels[0].match(/M/g)).toHaveLength(363)
+  })
+
+  it('lets a finish-only day take the finished book colour, and keeps its star', () => {
+    const books = [book({ id: 'a', color: red, pages: 100, finished: ['2027-06-10'] })]
+    const q = quiltOf(books, 2027)
+    const { covers, stars } = quiltPaths(q, 10, 1, coverColours(books, 2027))
+    expect(covers.map(([f]) => f)).toEqual([feltOf(red)])
+    expect(stars.match(/M/g)).toHaveLength(1)
+  })
+
+  it('remembers the chosen look on this device, how much by default', () => {
+    const store = new Map<string, string>()
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) }
+    expect(readQuiltLook(storage)).toBe('amount')
+    writeQuiltLook('covers', storage)
+    expect(store.get(QUILT_LOOK_KEY)).toBe('covers')
+    expect(readQuiltLook(storage)).toBe('covers')
+    expect(readQuiltLook(undefined)).toBe('amount')
   })
 })

@@ -138,6 +138,27 @@ describe('the Reading nook page', () => {
     expect(within(dialog).getByText('No reading this day')).toBeTruthy()
   })
 
+  it('the quilt switches to cover colours, remembered on this device, and the daybed follows (T-0264)', () => {
+    const books = [{ ...fin(1, '2027-05-10', 300), color: '#c03030', readingLog: { '2027-05-09': 0.1, '2027-05-10': 0.2 } }]
+    const felt = '#ce6660' // #c03030 a third of the way to the fabric
+    const daybed = () => screen.getByRole('button', { name: /Show the quilt big/ })
+    const { unmount } = render(<NookPage books={books} now={MAY} />)
+    expect(daybed().querySelector(`path[fill="${felt}"]`)).toBeNull()
+    fireEvent.click(daybed())
+    const dialog = screen.getByRole('dialog', { name: '🛏️ Your 2027 quilt' })
+    const amount = within(dialog).getByRole('button', { name: 'How much I read' })
+    expect(amount.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cover colours' }))
+    expect(within(dialog).getByRole('button', { name: 'Cover colours' }).getAttribute('aria-pressed')).toBe('true')
+    expect(dialog.querySelector(`path[fill="${felt}"]`)).toBeTruthy()
+    // the finish day keeps its stitched star
+    expect(dialog.querySelector('path[fill="#fff6d8"]')).toBeTruthy()
+    expect(localStorage.getItem('hrl-quilt-look')).toBe('covers')
+    unmount()
+    render(<NookPage books={books} now={MAY} />)
+    expect(daybed().querySelector(`path[fill="${felt}"]`)).toBeTruthy()
+  })
+
   it('before the nook opens there is no quilt', () => {
     render(<NookPage books={THREE} now={new Date(2026, 11, 24, 10)} />)
     expect(screen.queryByRole('button', { name: /quilt/ })).toBeNull()

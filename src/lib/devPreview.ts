@@ -81,6 +81,13 @@ export const CELEBRATION_PREVIEWS: Record<
   nook: { at: [2027, 5, 12, 10, 0] },
   'nook-full': { at: [2027, 12, 20, 10, 0] },
   'nook-next': { at: [2028, 1, 3, 10, 0] },
+  // 🍭 the Sweet shop (T-0265): today, with made-up jars this year and before, or an empty year
+  sweets: { todayAt: [12, 0] },
+  'sweets-empty': { todayAt: [12, 0] },
+  // 🧁 the Macarons page (T-0266): today, with made-up macarons this year and before, a big year or an empty year
+  macarons: { todayAt: [12, 0] },
+  'macarons-big': { todayAt: [12, 0] },
+  'macarons-empty': { todayAt: [12, 0] },
   // 🛂 the reading passport (T-0255): 1 Jan 2027 (empty), 15 Sep 2027 (7 countries) and 3 Jan 2028 (a new passport)
   'passport-jan': { at: [2027, 1, 1, 10, 0] },
   passport: { at: [2027, 9, 15, 10, 0] },

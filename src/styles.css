@@ -28894,3 +28894,331 @@ html[data-wallpaper='midnight'] {
 .byline-author:focus-visible {
   text-decoration: underline;
 }
+
+/* 🍭 the Sweet shop (T-0265): a felt shop front, wooden shelves of sweet jars, a label card */
+.sweet-shop {
+  --jar-scale: 1;
+  position: relative;
+  display: grid;
+  gap: 0;
+  padding: 0 0 var(--space-4);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: #f3e6d6;
+  color: #4a3a2e;
+}
+@media (min-width: 640px) {
+  .sweet-shop {
+    --jar-scale: 1.35;
+  }
+}
+.sweet-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.sweet-awning {
+  height: 34px;
+  background:
+    radial-gradient(circle at 50% 0, transparent 13px, #f3e6d6 14px) 0 22px / 28px 14px repeat-x,
+    repeating-linear-gradient(90deg, #f2b8c6 0 28px, #fdf3ea 28px 56px);
+  box-shadow: inset 0 -2px 0 rgba(120, 80, 60, 0.08);
+}
+.sweet-sign-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+.sweet-sign {
+  margin: 0;
+  padding: 4px 14px;
+  border-radius: 10px;
+  background: #fdf6ec;
+  box-shadow: 0 2px 4px rgba(90, 60, 40, 0.15);
+  border: 2px dashed #e3b9a6;
+  font-family: 'Patrick Hand', 'Segoe Print', var(--serif);
+  /* one line at 375 px (UX review): shrinks with the screen, never wraps */
+  font-size: clamp(1rem, 5vw, 1.35rem);
+  font-weight: 400;
+  text-align: center;
+  white-space: nowrap;
+  min-width: 0;
+}
+@media (max-width: 420px) {
+  .sweet-sign {
+    padding: 3px 8px;
+  }
+  .sweet-sign-row {
+    gap: 6px;
+    padding: var(--space-2) 8px;
+  }
+}
+.sweet-arrow,
+.sweet-arrow-space {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+.sweet-arrow {
+  border: 0;
+  border-radius: 50%;
+  background: #fdf6ec;
+  color: inherit;
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(90, 60, 40, 0.2);
+}
+.sweet-arrow:focus-visible,
+.sweet-jar:focus-visible,
+.sweet-label button:focus-visible {
+  outline: 2px solid #b5838d;
+  outline-offset: 2px;
+}
+.sweet-shelves {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3) 0;
+}
+.sweet-shelf-wrap {
+  display: grid;
+}
+.sweet-shelf {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: calc(84px * var(--jar-scale));
+  padding: 0 6px;
+}
+.sweet-plank {
+  height: 12px;
+  border-radius: 4px;
+  background: linear-gradient(#c9a07a, #a97e5a);
+  box-shadow: 0 4px 6px rgba(90, 60, 40, 0.18);
+}
+.sweet-jar {
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+  transition: transform 0.2s ease;
+}
+.sweet-jar.is-open {
+  transform: translateY(-8px);
+}
+.sweet-jar-art {
+  display: block;
+}
+.sweet-twinkle {
+  animation: sweet-twinkle 3.4s ease-in-out infinite;
+}
+.sweet-twinkle:nth-of-type(2n) {
+  animation-delay: 1.3s;
+}
+@keyframes sweet-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+/* hangs on the middle shelf, in the shelf's own space, so it never covers the plank above (UX review) */
+.sweet-empty-sign {
+  align-self: center;
+  margin: 8px auto;
+  transform: rotate(-2deg);
+  padding: 6px 12px;
+  max-width: 90%;
+  border-radius: 8px;
+  background: #fdf6ec;
+  box-shadow: 0 2px 4px rgba(90, 60, 40, 0.15);
+  font-family: 'Patrick Hand', 'Segoe Print', var(--serif);
+  font-size: 1.1rem;
+  text-align: center;
+}
+.sweet-label {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  margin: var(--space-2) auto 0;
+  width: min(100%, 320px);
+  padding: var(--space-3);
+  border-radius: 10px;
+  background: #fffaf0;
+  box-shadow: 0 4px 12px rgba(90, 60, 40, 0.2);
+  color: #4a3a2e;
+}
+.sweet-label p {
+  margin: 0;
+}
+/* a wide screen: the label stands next to the tapped jar (left set from the jar) */
+.sweet-label.is-beside {
+  position: absolute;
+  top: 0;
+  z-index: 5;
+  width: 280px;
+  margin: 0;
+}
+.sweet-shelf-wrap {
+  position: relative;
+}
+.sweet-label-title {
+  margin: 0;
+  padding-right: 28px;
+  font-family: 'Patrick Hand', 'Segoe Print', var(--serif);
+  font-size: 1.3rem;
+  font-weight: 400;
+}
+.sweet-label-author,
+.sweet-label-day,
+.sweet-label-sleep {
+  font-size: 0.9rem;
+}
+.sweet-label-stars {
+  color: #c08a1e;
+  letter-spacing: 1px;
+}
+.sweet-label-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+.sweet-label-open {
+  justify-self: start;
+  margin-top: var(--space-2);
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #9b5f6b;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+@media (max-width: 639px) {
+  .sweet-label {
+    position: fixed;
+    left: 50% !important;
+    top: auto;
+    /* above the bottom tab bar, like the other bottom sheets (UX review) */
+    bottom: calc(12px + var(--bottom-bar-h, 0px));
+    z-index: 40;
+    width: min(calc(100% - 24px), 360px);
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sweet-twinkle {
+    animation: none;
+  }
+  .sweet-jar {
+    transition: none;
+  }
+}
+
+/* 🧁 the Macarons page (T-0266): a vintage cake stand of crocheted macarons on a gingham cloth */
+.macaron-page {
+  position: relative;
+  display: grid;
+  padding: var(--space-2) 0 0;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.35) 0 2px, transparent 3px) 0 0 / 26px 26px,
+    #f6e3e4;
+  color: #4a3a2e;
+}
+/* the stand and, on a wide screen, the label standing next to the tapped macaron */
+.macaron-frame {
+  position: relative;
+  width: calc(100% - 2 * var(--space-3));
+  max-width: 520px;
+  margin: var(--space-2) auto 0;
+}
+.macaron-stage {
+  position: relative;
+}
+.macaron-stand-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.macaron {
+  position: absolute;
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+  transition: transform 0.2s ease;
+}
+.macaron.is-open {
+  transform: translateY(-6px);
+  z-index: 2;
+}
+.macaron:focus-visible {
+  outline: 2px solid #b5838d;
+  outline-offset: 2px;
+  border-radius: 40%;
+}
+.macaron-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  transform-origin: 50% 90%;
+}
+.macaron-glitter {
+  animation: macaron-glitter 2.8s ease-in-out infinite;
+}
+@keyframes macaron-glitter {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.2;
+  }
+}
+.macaron-tag {
+  position: absolute;
+  margin: 0;
+  max-width: 42%;
+  padding: 5px 9px;
+  border-radius: 4px 10px 10px 4px;
+  background: #fdf6e3;
+  box-shadow: 0 2px 4px rgba(90, 60, 40, 0.18);
+  font-family: 'Patrick Hand', 'Segoe Print', var(--serif);
+  font-size: 0.95rem;
+  line-height: 1.2;
+  transform: rotate(4deg);
+  transform-origin: 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .macaron-glitter {
+    animation: none;
+  }
+  .macaron {
+    transition: none;
+  }
+}
