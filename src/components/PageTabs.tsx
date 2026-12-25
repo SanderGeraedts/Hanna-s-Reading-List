@@ -4,13 +4,15 @@ import { requestBookshop } from './bookshop/BookshopCard'
 import { DEFAULT_TABS, HUBS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subscribeTabs, tabOf, underMore, writeTabs } from '#/lib/pageTabs'
 import type { TabId } from '#/lib/pageTabs'
 
-export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'year' | 'books' | 'valley' | 'azplan'
+export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'year' | 'books' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors'
 
 export const VIEWS = [
   { view: 'shelf', icon: '📚', label: 'Bookshelf' },
   { view: 'dashboard', icon: '📊', label: 'Dashboard' },
   // every series with its covers (T-0132, D-0100)
   { view: 'series', icon: '🗂️', label: 'Series' },
+  // every author on her shelf, most read first, a page each (T-0260): under More, unless she pins it
+  { view: 'authors', icon: '✍️', label: 'Authors' },
   { view: 'stats', icon: '📈', label: 'Stats' },
   { view: 'challenges', icon: '🏆', label: 'Challenges' },
   { view: 'calendar', icon: '📅', label: 'Calendar' },
@@ -34,6 +36,10 @@ export const VIEWS = [
   { view: 'albums', icon: '📚', label: 'Albums' },
   // the playroom: the walled garden and Packing (Hanna, 5 Dec 2026): under More, unless she pins it
   { view: 'games', icon: '🎲', label: 'Games' },
+  // a felt reading corner that fills up with the year's reading (T-0254, 24 Dec 2026): under More, unless she pins it
+  { view: 'nook', icon: '🛋️', label: 'Reading nook' },
+  // a felt reading passport per year, a stamp per story country (T-0255): under More, unless she pins it
+  { view: 'passport', icon: '🛂', label: 'Passport' },
 ] as const
 
 /**

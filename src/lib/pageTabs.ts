@@ -14,12 +14,17 @@ export const TAB_IDS = [
   'shelf',
   'dashboard',
   'books',
+  // ✍️ Authors (T-0260), right after My books (where Series is), under More by default
+  'authors',
   'year',
   'valley',
   'veg',
   'night',
   'darts',
   'games',
+  'nook',
+  // 🛂 Passport (T-0255), under More by default
+  'passport',
   'bookshop',
 ] as const
 export type TabId = (typeof TAB_IDS)[number]

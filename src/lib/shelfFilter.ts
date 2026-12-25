@@ -31,6 +31,12 @@ export const BOOKCASES: Array<{ id: BookcaseId; label: string }> = [
   { id: 'wish', label: 'Wishlist' },
 ]
 
+/**
+ * The bookcases in the switcher (T-0259, Hanna 24 December 2026): Someday is a part of To read now,
+ * so it leaves the switch; the book list PDF still offers it on its own (BOOKCASES).
+ */
+export const SWITCHER_BOOKCASES = BOOKCASES.filter((b) => b.id !== 'someday')
+
 /** The formats that make a book digital: an e-book or an audiobook, however she has it. */
 export const DIGITAL_FORMATS: readonly BookFormat[] = ['ebook', 'audiobook', 'storytel', 'storytel-read']
 
@@ -47,7 +53,9 @@ export function inBookcase(book: Book, bookcase: BookcaseId, sleep: ReadonlySet<
   // the sleep shelf (Hanna, 3 December 2026) has every sleep read (`sleep`: their ids, from
   // sleepShelfIds); from 4 December 2026 (Hanna) a sleep read is there and in no other bookcase,
   // also the one she is listening to and the ones she has read
-  if (bookcase === 'sleep') return sleep.has(book.id)
+  // from 24 December 2026 (Hanna, T-0259) the waiting ones stand on the moonlit shelf of To read:
+  // the Sleep bookcase keeps the sleep reads she is listening to or has read
+  if (bookcase === 'sleep') return sleep.has(book.id) && book.status !== 'want'
   if (sleep.has(book.id)) return false
   // a book on Someday (D-0133) is on the Someday bookcase and in no other
   // a let-go book (T-0192) rests in the ☁️ Let go cloud, off the bookcase; it stays on Someday

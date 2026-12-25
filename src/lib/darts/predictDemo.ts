@@ -1,5 +1,5 @@
 import { addDaysIso } from './ical'
-import { archive, cleanPredict, matchAt, matchCount, newBracket, playersOf, setMatchDay, setName, setPeople, setRecord, setSeed, addDoubles, addLegDarts, addNineDarter, addBigFish, roundCount, setMatchSession, setNickname, setPick, setResult, setStat, statsOf } from './predict'
+import { archive, cleanPredict, seasonOf, matchAt, matchCount, newBracket, playersOf, setMatchDay, setName, setPeople, setRecord, setSeed, addDoubles, addLegDarts, addNineDarter, addBigFish, roundCount, setMatchSession, setNickname, setPick, setResult, setStat, statsOf } from './predict'
 import type { Bracket, Predict } from './predict'
 import { demoTourPredict, isTourDemo, tourDemoMode } from './tourDemo'
 import { demoGrandSlam, demoUkOpen } from './roundsDemo'
@@ -138,7 +138,10 @@ export function demoPredict(today: string, code = 'w', size = 32): Predict {
   const by = { eng: 'Luke Humphries,Ricky Evans,Michael Smith,Ross Smith,Joe Cullen,Luke Littler,Ryan Joyce,Stephen Bunting,Dave Chisnall,Rob Cross,Chris Dobey,Ritchie Edhouse,Nathan Aspinall,James Wade,Ryan Searle,Andrew Gilding', wal: 'Gerwyn Price,Jonny Clayton', nl: 'Dirk van Duijvenbode,Danny Noppert,Michael van Gerwen,Gian van Veen,Jermaine Wattimena', sco: 'Peter Wright,Gary Anderson', nir: 'Daryl Gurney,Josh Rock', be: 'Mike De Decker,Dimitri Van den Bergh', au: 'Damon Heta', de: 'Martin Schindler', pl: 'Krzysztof Ratajski' }
   for (const [c, names] of Object.entries(by)) for (const n of names.split(',')) flags[n] = c
   // made-up records for the demo: one this draw is on track to beat, one it is behind
-  let p: Predict = { at: Date.now(), tick: [code], open: [b], kept: [archive(old, 'Hanna')], flags }
+  // 🃏 trading cards (T-0261) banked from a bracket of this season that closed: Littler three times and
+  // Price twice, so 3 doubles for a swap, and players outside the top 32 for the extra pages
+  const cards = { [seasonOf(today)]: 'Luke Littler*3*The Nuke|Gerwyn Price*2*The Iceman|Ricky Evans*1*Rapid|Mike De Decker*1*The Real Deal|Ryan Searle*1*Heavy Metal' }
+  let p: Predict = { at: Date.now(), tick: [code], open: [b], kept: [archive(old, 'Hanna')], flags, cards }
   p = setRecord(p, code, 't', [100, '2024/25'])
   p = setRecord(p, code, 'f', [12, '2021/22'])
   p = setRecord(p, code, 'n', [2, '2022/23'])

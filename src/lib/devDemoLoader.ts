@@ -9,6 +9,8 @@ import { extrasEntry } from './extras'
 import { POPUP_DEMO_KEY } from './popupBook'
 
 export const SIGNED_OUT_SHELF_KEY = 'hannas-reading-list:v1'
+/** the demo shelf from before a Predict your year preview (T-0253), back with ?preview=off */
+export const PREDICT_SHELF_BACKUP_KEY = 'hrl-dev-preview:predict-shelf-backup'
 /** her signed-out own challenges, where the extras entry (her dog among them) rides (D-0107) */
 const OWN_LOCAL = 'hannas-reading-list:own-challenges:local'
 
@@ -24,9 +26,12 @@ export async function loadDemoIfAsked(opts: {
   reload: (search: string) => void
 }): Promise<boolean> {
   if (!demoRequested(opts.dev, opts.search)) return false
-  const { demoShelf, demoCreatureLog } = await import('./devDemo')
+  const { demoShelf, demoCreatureLog, fillDemoPile } = await import('./devDemo')
+  // &pile=full (T-0259): a full demo pile, to try the swap question
+  const pileFull = new URLSearchParams(opts.search).get('pile') === 'full'
   const write = () => {
-    opts.storage.setItem(SIGNED_OUT_SHELF_KEY, JSON.stringify(demoShelf(opts.today)))
+    const shelf = demoShelf(opts.today)
+    opts.storage.setItem(SIGNED_OUT_SHELF_KEY, JSON.stringify(pileFull ? fillDemoPile(shelf, opts.today) : shelf))
     opts.storage.setItem(creaturesKey(null), JSON.stringify(demoCreatureLog(opts.today)))
     // a demo dog (Hanna, 2 December: "there is no dog in the demo"): a made-up name, never hers.
     // Her dog lives in the signed-out extras; the demo device has met a dog called Biscuit.
@@ -42,6 +47,7 @@ export async function loadDemoIfAsked(opts: {
   write()
   const params = new URLSearchParams(opts.search)
   params.delete('demo')
+  params.delete('pile')
   const rest = params.toString()
   opts.reload(rest ? `?${rest}` : '')
   return true
@@ -63,6 +69,41 @@ export async function applyPreviewIfAsked(opts: {
   if (!opts.dev) return false
   const params = new URLSearchParams(opts.search)
   const asked = params.get('preview')
+  // 🔮 Predict your year (T-0253): July and December get the demo shelf made again for that day,
+  // so the year has made-up reading; the demo shelf it replaces comes back with ?preview=off
+  // 🛂 the passport previews (T-0255) the same way, with made-up places on the year's books
+  if (asked === 'predict-july' || asked === 'predict-reveal' || asked === 'passport-jan' || asked === 'passport' || asked === 'passport-next') {
+    const { predictDemoShelf } = await import('./predictYearDemo')
+    const { passportDemoShelf, isPassportPreview } = await import('./passportDemo')
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const before = opts.storage.getItem(SIGNED_OUT_SHELF_KEY)
+    let shelf: unknown = null
+    try {
+      shelf = JSON.parse(before ?? 'null')
+    } catch {
+      shelf = null
+    }
+    const next = isPassportPreview(asked) ? passportDemoShelf(shelf, today, asked) : predictDemoShelf(shelf, today, asked === 'predict-reveal')
+    if (next) {
+      if (opts.storage.getItem(PREDICT_SHELF_BACKUP_KEY) === null && before) opts.storage.setItem(PREDICT_SHELF_BACKUP_KEY, before)
+      const value = JSON.stringify(next)
+      opts.storage.setItem(SIGNED_OUT_SHELF_KEY, value)
+      await new Promise((r) => setTimeout(r, 50))
+      opts.storage.setItem(SIGNED_OUT_SHELF_KEY, value)
+    }
+    params.delete('preview')
+    const rest = params.toString()
+    opts.reload(rest ? `?${rest}` : '')
+    return true
+  }
+  if (asked === 'off') {
+    const shelfBackup = opts.storage.getItem(PREDICT_SHELF_BACKUP_KEY)
+    if (shelfBackup !== null) {
+      opts.storage.setItem(SIGNED_OUT_SHELF_KEY, shelfBackup)
+      opts.storage.removeItem(PREDICT_SHELF_BACKUP_KEY)
+    }
+  }
   if (asked !== 'darts-night' && asked !== 'world-cup' && asked !== 'holiday' && asked !== 'holiday-over' && asked !== 'off') return false
   const { PREVIEW_BACKUP_KEY, PREVIEW_HOLIDAY_BACKUP_KEY, previewDarts, previewHoliday, previewHolidayOver, previewWorldCup } = await import('./devPreview')
   const { extrasFrom, listToSave } = await import('./extras')

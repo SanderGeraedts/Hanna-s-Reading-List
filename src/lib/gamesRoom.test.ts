@@ -8,6 +8,11 @@ import { byteSize } from './extras'
 import { LEVELS_MAX } from './darts/levels'
 import type { MatchLevels } from './darts/levels'
 import { BATTLES_BUDGET } from './battles'
+import { GUESS_BUDGET, guessBytes } from './predictYear'
+import type { YearGuess } from './predictYear'
+import { PICKS_BUDGET, PICKS_KEPT, picksBytes } from './sleepMonth'
+import { NOOK_BUDGET, PIECE_COUNT, packCorner } from './nook'
+import { SWAPS_MAX, TC_BUDGET, tcBytes } from './darts/cards'
 import { ROOM_BUDGET, cleanRoom, mergeRoom, moveBack, moveIn, roomBytes, roomToSaveBack } from './gamesRoom'
 
 /** Bookbinding and Book post in the `games` field (T-0171, D-0136): caps of 30, move-over, merge, size. */
@@ -144,7 +149,7 @@ describe('size (T-0171 Done when)', () => {
     expect(room.bb).toBeDefined()
     expect(room.bb!.f!.l).toHaveLength(3)
     expect(byteSize(room.bb)).toBeLessThan(BATTLES_BUDGET)
-    expect(ROOM_BUDGET).toBe(5 * 1024)
+    expect(ROOM_BUDGET).toBe(8 * 1024)
     expect(roomBytes(room)).toBeLessThan(ROOM_BUDGET)
     expect(byteSize({ predict: 'p'.repeat(PREDICT_BUDGET), ...room })).toBeLessThan(40 * 1024)
     // the newest copy of the battles wins, whichever side it is on
@@ -153,6 +158,43 @@ describe('size (T-0171 Done when)', () => {
     expect(mergeRoom({ bb: room.bb }, { bb: older }).bb).toEqual(room.bb)
     // and the other games are untouched by it
     expect(cleanRoom({ bind: FULLEST_BIND, bb }).bind).toEqual(cleanRoom({ bind: FULLEST_BIND }).bind)
+  })
+
+
+  it('the fullest room fits: every key at its most, the year guesses (T-0253), the sleep reads of the month (T-0258) and the Reading nook (T-0254) too', () => {
+    const lv: MatchLevels = { a: 9_999_999_999_999, s: 999_999, x: 'h'.repeat(LEVELS_MAX + 50) }
+    const long = '🦊'.repeat(200)
+    const bb = { at: Number.MAX_SAFE_INTEGER, st: '2026-12-17', h: [4, 5, 7], lv: [5, 5, 5, 5], o: 7, rs: '2026-12-14', n: 19, w: '2026-12-17', r: '2026-12-17', f: { h: 999, c: 9999, t: 999, e: 255, u: 7, l: [long, long, long, long] }, wd: Array.from({ length: 30 }, () => '2026-12-17'), hi: 1 }
+    const big: YearGuess = { s: 999, m: 12, f: 999, p: 999, sealed: Number.MAX_SAFE_INTEGER, made: '2099-01-14', peek: Number.MAX_SAFE_INTEGER, at: Number.MAX_SAFE_INTEGER }
+    const guess = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [String(2027 + i), big]))
+    const all = Array.from({ length: PIECE_COUNT }, (_, i) => i)
+    const full = packCorner({ kept: all, spots: Array.from({ length: 12 }, (_, s) => s * 5 + 4) })
+    const nook = { at: Number.MAX_SAFE_INTEGER, y: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [String(2027 + i), full])) }
+    const p = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`${2027 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`, crypto.randomUUID()]))
+    // 🃏 the trading cards at their most (T-0261): 3 seasons given (2 kept), 40 swap names of 40 characters
+    // given; the newest season keeps 32 of 30 characters (the Design's fallback), the older one only its count.
+    // Measured worst: tc 1,142 bytes, the fullest room 7,465 bytes (8,192 allowed)
+    const swapNames = (s: number, c = 'x') => Array.from({ length: 40 }, (_, i) => `${String(i).padStart(2, '0')}${String.fromCharCode(65 + s)}${c.repeat(37)}`)
+    const tc = { at: Number.MAX_SAFE_INTEGER, s: Object.fromEntries(['2026/27', '2027/28', '2028/29'].map((k, s) => [k, { n: 99_999, w: swapNames(s) }])) }
+    const room = cleanRoom({ bind: FULLEST_BIND, post: FULLEST_POST, lv, bb, guess, nook, sm: { p, at: Number.MAX_SAFE_INTEGER }, tc })
+    expect(Object.keys(room.tc!.s)).toEqual(['2027/28', '2028/29'])
+    expect(room.tc!.s['2027/28'].w).toEqual([])
+    expect(room.tc!.s['2028/29'].w).toHaveLength(SWAPS_MAX)
+    expect(tcBytes(room.tc)).toBeLessThanOrEqual(TC_BUDGET)
+    // accented names (2 bytes a letter) are cut to the budget too
+    expect(tcBytes(cleanRoom({ tc: { ...tc, s: { '2028/29': { n: 99_999, w: swapNames(0, 'é') } } } }).tc)).toBeLessThanOrEqual(TC_BUDGET)
+    expect(Object.keys(room.sm!.p)).toHaveLength(PICKS_KEPT)
+    expect(picksBytes(room.sm)).toBeLessThan(PICKS_BUDGET)
+    expect(guessBytes(room.guess)).toBeLessThan(GUESS_BUDGET)
+    expect(byteSize(room.guess)).toBeLessThan(GUESS_BUDGET)
+    expect(byteSize(room.nook)).toBeLessThanOrEqual(NOOK_BUDGET)
+    expect(ROOM_BUDGET).toBe(8 * 1024)
+    expect(roomBytes(room)).toBeLessThan(ROOM_BUDGET)
+    // brackets and the fullest room together stay far under the 64 kB field
+    expect(byteSize({ predict: 'p'.repeat(PREDICT_BUDGET), ...room })).toBeLessThan(40 * 1024)
+    // the nook merges by its own rule and leaves the other keys alone
+    expect(mergeRoom({ bind: FULLEST_BIND }, { nook }).bind).toEqual(cleanRoom({ bind: FULLEST_BIND }).bind)
+    expect(mergeRoom({ bind: FULLEST_BIND }, { nook }).nook).toEqual(room.nook)
   })
 
   it('the whole games field (brackets at their 31 kB most (D-0139), both games at their most) stays well under 64 kB', () => {

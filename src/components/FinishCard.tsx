@@ -2,9 +2,8 @@ import { useState } from 'react'
 import type { Book } from '#/lib/library'
 import { timesRead } from '#/lib/library'
 import { letterAsk, missingParts } from '#/lib/finishCard'
-import { ratingText, spiceText, NO_SPICE } from '#/lib/ratings'
+import { ratingText } from '#/lib/ratings'
 import { StarRating } from './StarRating'
-import { ReactionStickers } from './ReactionStickers'
 import { Cover } from './common'
 import { BLIND_DATE_STICKER, finishedBlindDate } from '#/lib/blindDate'
 
@@ -21,13 +20,13 @@ interface Props {
   nominate?: React.ReactNode
   /** "Choose your bonus" from her 🌳 Choice tree (T-0190), when this finish still has a choice waiting */
   bonus?: React.ReactNode
-  /** a sleep read: the card asks only for stars (Hanna, 3 December 2026) */
+  /** a sleep read (every card asks only for stars since T-0263) */
   sleep?: boolean
 }
 
 /**
- * One finished book's card in Waiting for you (Hanna, 3 December 2026): stars, stickers and spice
- * on one card, only the parts still missing on the book. Her taps stay on the card until Save,
+ * One finished book's card in Waiting for you (Hanna, 3 December 2026): stars, when the book has
+ * none yet (stickers and spice no longer asked here, T-0263: they stay in the book panel). Her taps stay on the card until Save,
  * so a part she has just answered doesn't jump away while she is still choosing.
  */
 export function FinishCard({ book, onShowBook, onSave, onSkip, onLater, nominate, bonus, sleep = false }: Props) {
@@ -37,14 +36,10 @@ export function FinishCard({ book, onShowBook, onSave, onSkip, onLater, nominate
   const [letters] = useState(() => letterAsk(book, sleep))
   const [letter, setLetter] = useState<string | undefined>(undefined)
   const [rating, setRating] = useState<number | undefined>(undefined)
-  const [spice, setSpice] = useState<number | undefined>(undefined)
-  const [reactions, setReactions] = useState<string[] | undefined>(undefined)
   const again = timesRead(book) > 1
   const save = () => {
     const patch: Partial<Book> = {}
     if (ask.stars && rating) patch.rating = rating
-    if (ask.spice && spice !== undefined) patch.spice = spice
-    if (ask.stickers && reactions?.length) patch.reactions = reactions
     if (letters) patch.titleLetter = letter ?? letters.next
     onSave(patch)
   }
@@ -76,27 +71,6 @@ export function FinishCard({ book, onShowBook, onSave, onSkip, onLater, nominate
             <span className="finish-part-label small-text">Stars</span>
             <StarRating value={rating} onChange={setRating} label={`Rating for ${book.title}`} />
             <span className="muted small-text">{ratingText(rating)}</span>
-          </div>
-        )}
-        {ask.stickers && (
-          <div className="finish-part">
-            <span className="finish-part-label small-text">Stickers</span>
-            <ReactionStickers book={{ ...book, reactions }} onUpdate={(patch) => setReactions(patch.reactions)} />
-          </div>
-        )}
-        {ask.spice && (
-          <div className="waiting-rate finish-part">
-            <span className="finish-part-label small-text">Spice</span>
-            <StarRating kind="spice" value={spice} onChange={setSpice} label={`Spice level for ${book.title}`} />
-            <button
-              type="button"
-              className="format-chip no-spice"
-              aria-pressed={spice === NO_SPICE}
-              onClick={() => setSpice(spice === NO_SPICE ? undefined : NO_SPICE)}
-            >
-              No spice
-            </button>
-            <span className="muted small-text">{spiceText(spice)}</span>
           </div>
         )}
         {letters && (

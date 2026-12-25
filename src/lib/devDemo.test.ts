@@ -12,15 +12,13 @@ const books = demoShelf(TODAY)
 const inYear = (d: string) => d.startsWith('2026')
 
 describe('the demo shows the Someday shelf (D-0133)', () => {
-  it('has a Storytel save asking "Still want it?", books on the pile and on Someday, and a mini tournament after today’s finish', async () => {
+  it('has a Storytel save asking "Still want it?", books on the pile and on Someday, and today’s finish', async () => {
     const { isSomeday, onThePile, stillWantIt } = await import('./someday')
-    const { miniTournamentDue } = await import('./miniTournament')
     const today = '2026-12-10'
     const shelf = demoShelf(today).filter((b) => !b.wish)
     expect(stillWantIt(shelf, today).map((b) => b.title)).toEqual(['The Saltwater Letters'])
     expect(shelf.filter(isSomeday).length).toBeGreaterThanOrEqual(4)
     expect(shelf.filter(onThePile).map((b) => b.title)).toEqual(expect.arrayContaining(['The Velvet Harbour', 'Paper Stars']))
-    expect(miniTournamentDue(shelf, null, today)?.book.title).toBe('Dragon Saga 1')
   })
 })
 
@@ -225,5 +223,19 @@ describe('the holiday preview in a browser with the demo open (UX review)', () =
     setTimeout(() => s.setItem(key, old), 10)
     await applyPreviewIfAsked({ dev: true, search: '?preview=holiday', storage: s, reload: vi.fn() })
     expect(holidayOn(extrasOf(JSON.parse(s.getItem(key)!)).holiday, localDay())).toBe(true)
+  })
+})
+
+describe('the demo shows author pages (T-0260)', () => {
+  it('has J. K. Wren spelled three ways, merged into one author, and a book by Mira Holt and Ada Brennan', async () => {
+    const { allAuthors } = await import('./authors')
+    const authors = allAuthors(books)
+    const wren = authors.filter((a) => a.name.toLowerCase().replace(/[\s.]/g, '') === 'jkwren')
+    expect(wren.map((a) => a.name)).toEqual(['J. K. Wren'])
+    expect(wren[0].books).toHaveLength(4)
+    expect(wren[0].read).toBe(1)
+    const duo = books.find((b) => b.authors.length === 2)!
+    expect(duo.authors).toEqual(['Mira Holt', 'Ada Brennan'])
+    for (const name of duo.authors) expect(authors.find((a) => a.name === name)?.books).toContain(duo)
   })
 })

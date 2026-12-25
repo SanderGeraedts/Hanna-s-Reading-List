@@ -44,7 +44,7 @@ import { QuickUpdate } from '#/components/QuickUpdate'
 import { SparkleLayer, puffDust, sparkle } from '#/components/Sparkles'
 import { blowDustPatch, dustLevel, openedPatch } from '#/lib/dust'
 import { addToUpNext, canUpNext, isUpNext, nextInSeries, upNextNeedsSwap } from '#/lib/upNext'
-import { fullPileAddPatch, isSomeday, leaveUpNextPatch, pileFill, sleepMoveUpPatch, sleepShelfIds, somedayBooks, toPilePatch, toSomedayPatch } from '#/lib/someday'
+import { PILE_CAP, fullPileAddPatch, isSomeday, leaveUpNextPatch, pileFill, sleepMoveUpPatch, sleepShelfIds, somedayBooks, toPilePatch, toSomedayPatch } from '#/lib/someday'
 import { PileMeter, SomedayToSleep } from '#/components/Someday'
 import { usePileJoin } from '#/components/PileSwap'
 import { againFromBookOne, startSleepPatch } from '#/lib/sleepNights'
@@ -86,6 +86,8 @@ import { ducksQuack, gardenMood } from '#/lib/garden/gardenSounds'
 import { seriesPond } from '#/lib/garden/corner'
 import { todaysWeather } from '#/lib/garden/gardenDay'
 import { isNight as gardenNight, seasonOf as gardenSeason } from '#/lib/garden/seasons'
+const NookPage = lazy(() => import('#/components/nook/NookPage').then((m) => ({ default: m.NookPage })))
+const PassportPage = lazy(() => import('#/components/PassportPage').then((m) => ({ default: m.PassportPage })))
 const AzPlanPage = lazy(() => import('#/components/AzPlanPage').then((m) => ({ default: m.AzPlanPage })))
 const ChallengesPage = lazy(() => import('#/components/ChallengesPage').then((m) => ({ default: m.ChallengesPage })))
 import { ReminderToggle } from '#/components/ReminderToggle'
@@ -120,6 +122,8 @@ import type { View } from '#/components/PageTabs'
 import { shelfLine } from '#/lib/shelfHeader'
 import { MissingDetails } from '#/components/MissingDetails'
 import { SeriesPage } from '#/components/SeriesPage'
+import { AuthorsPage } from '#/components/AuthorsPage'
+import { authorNameKey } from '#/lib/authors'
 import { MissingWalk, openForWalk } from '#/components/MissingWalk'
 import { isCategory, ownedDecor } from '#/lib/creatures/shop'
 import type { ShopCategory } from '#/lib/creatures/shop'
@@ -135,7 +139,10 @@ import { genreSuggestions } from '#/lib/genres'
 import { useBookDetails } from '#/lib/useBookDetails'
 import type { Book } from '#/lib/library'
 import { NO_GENRE, reorderShown } from '#/lib/genreFilter'
-import { START_VIEW, applyView, cleanFilters, digitalView, filterOptions, viewSummary } from '#/lib/shelfFilter'
+import { START_VIEW, applyView, byLastListened, cleanFilters, digitalView, filterOptions, passesFilters, viewSummary } from '#/lib/shelfFilter'
+import { partLabel, partMove, partSign, splitToRead, tournamentKinds } from '#/lib/toRead'
+import type { ToReadPart } from '#/lib/toRead'
+import type { ToReadShelf } from '#/components/BookshelfScene'
 import { ensureSdMonth, guestId } from '#/lib/somedayMonth'
 import type { ShelfView } from '#/lib/shelfFilter'
 import { PILE_ORDERS, isPileOrder, sortPile } from '#/lib/pileOrder'
@@ -192,6 +199,8 @@ import { sleepReadIds } from '#/lib/sleepSeries'
 import { PodcastSheet } from '#/components/podcasts/PodcastSheet'
 import { NewYearFireworks } from '#/components/NewYearFireworks'
 import { YearStory } from '#/components/YearStory'
+import { ShelfReplayDialog } from '#/components/ShelfReplay'
+import { FIRST_REPLAY_YEAR, yearStarted } from '#/lib/replay'
 import { withPodcasts } from '#/lib/podcasts/sheet'
 import type { PodcastsChange } from '#/lib/podcasts/sheet'
 import { hasNew } from '#/lib/podcasts/store'
@@ -204,7 +213,7 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'valley' | 'azplan'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors'
     game?: GameId
     year?: number
     focus?: ChallengeSection
@@ -237,7 +246,13 @@ export const Route = createFileRoute('/')({
       // the Pop-up book, a tab at the top of My books (T-0237)
       search.view === 'popup' ||
       // the title A–Z plan (T-0248), from 📝 Plan on Challenges; &year= is the year it plans
-      search.view === 'azplan'
+      search.view === 'azplan' ||
+      // the 🛋️ Reading nook (T-0254)
+      search.view === 'nook' ||
+      // 🛂 the reading passport (T-0255)
+      search.view === 'passport' ||
+      // ✍️ Authors (T-0260)
+      search.view === 'authors'
         ? search.view
         : // ?view=orchestra (its own page, folded into Night on 17 Dec 2026, T-0234) opens Night
           search.view === 'orchestra'
@@ -591,6 +606,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   /** the wish she just bought, while the follow-up asks how she has it (T-0072) */
   const [bought, setBought] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  /** ✍️ Authors (T-0260): the author whose page shows (their name key), kept in memory only; null is the list */
+  const [authorPage, setAuthorPage] = useState<string | null>(null)
   // the 3D shelf: zoomed in (1 is the whole case) and what a search lights up
   const [zoom, setZoom] = useState(1)
   // zoomed in: whether the shelf can move sideways and is at an end; the ‹ › buttons move it (T-0025)
@@ -805,10 +822,12 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const [rawShelfView, setShelfView] = useState<ShelfView>(START_VIEW)
   const filterChoices = useMemo(() => filterOptions(books), [books])
   // a filter whose value has left the shelf counts as "any" (D-0046 §9)
+  // Someday is a part of To read now (T-0259): a view on Someday opens To read at that part
   const shelfView = useMemo<ShelfView>(
-    () => ({ bookcase: rawShelfView.bookcase, filters: cleanFilters(rawShelfView.filters, filterChoices) }),
+    () => ({ bookcase: rawShelfView.bookcase === 'someday' ? 'want' : rawShelfView.bookcase, filters: cleanFilters(rawShelfView.filters, filterChoices) }),
     [rawShelfView, filterChoices],
   )
+  const toReadFocus: ToReadPart | undefined = rawShelfView.bookcase === 'someday' ? 'someday' : undefined
   /**
    * What the shelf draws. The whole library goes in and `inBookcase` narrows it, which is
    * how the Wishlist bookcase gets her wishes and the other four never see one (D-0074 §2-3).
@@ -819,16 +838,31 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const [pileOrder, setPileOrder] = usePileOrder()
   // the Someday bookcase has six orders of its own, kept apart from the pile's (T-0192)
   const [somedayOrder, setSomedayOrder] = useSomedayOrder()
-  const pileSorted = (shelfView.bookcase === 'want' && pileOrder !== null) || (shelfView.bookcase === 'someday' && somedayOrder !== null)
-  const shown = useMemo(() => {
-    const view = applyView(allBooks, shelfView, sdGuest)
-    if (shelfView.bookcase === 'someday' && somedayOrder) return sortSomeday(view, somedayOrder, books)
-    return shelfView.bookcase === 'want' && pileOrder ? sortPile(view, pileOrder, books) : view
-  }, [allBooks, shelfView, pileOrder, somedayOrder, books, sdGuest])
+  const toReadCase = shelfView.bookcase === 'want'
+  // the To read bookcase in three parts (T-0259): the pile, the sleep reads that wait, Someday;
+  // each part sorts on its own (the pile's and Someday's orders), the sleep reads last listened first
+  const toReadSplit = useMemo(() => {
+    if (!toReadCase) return null
+    const sleep = sleepShelfIds(books)
+    const parts = splitToRead(
+      allBooks.filter((b) => passesFilters(b, shelfView.filters)),
+      sleep,
+      sdGuest,
+    )
+    return {
+      pile: pileOrder ? sortPile(parts.pile, pileOrder, books) : parts.pile,
+      sleep: byLastListened(parts.sleep),
+      someday: somedayOrder ? sortSomeday(parts.someday, somedayOrder, books) : parts.someday,
+    }
+  }, [toReadCase, allBooks, shelfView.filters, sdGuest, pileOrder, somedayOrder, books])
+  const shown = useMemo(
+    () => (toReadSplit ? [...toReadSplit.pile, ...toReadSplit.sleep, ...toReadSplit.someday] : applyView(allBooks, shelfView, sdGuest)),
+    [toReadSplit, allBooks, shelfView, sdGuest],
+  )
   const summary = useMemo(() => viewSummary(shelfView, filterChoices), [shelfView, filterChoices])
   const sleepCase = shelfView.bookcase === 'sleep'
   // a sorted pile, like the Sleep bookcase, has its own order: a drag there would only jump back
-  const ownOrder = sleepCase || pileSorted
+  const ownOrder = sleepCase || (toReadCase && pileOrder !== null && somedayOrder !== null)
   // a rearrange on a narrowed shelf is mapped back onto the whole library, so the books it
   // does not show (another bookcase's, and her wishes) keep the place they had
   const reorderShelf = useCallback(
@@ -836,6 +870,38 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     [reorder, allBooks],
   )
   const noReorder = useCallback(() => {}, [])
+  // a drop on To read (T-0259): a reorder in its own part, or the same move the book panel makes
+  const dropOnToRead = useCallback(
+    (id: string, from: ToReadPart, to: ToReadPart, order: string[]) => {
+      const book = books.find((b) => b.id === id)
+      if (!book) return
+      const move = partMove(books, book, from, to, sleepShelfIds(books))
+      if (move.kind === 'reorder') {
+        // a sorted part, like the sleep reads (last listened first), keeps its own order
+        const fixed = from === 'sleep' || (from === 'pile' && pileOrder !== null) || (from === 'someday' && somedayOrder !== null)
+        if (!fixed) reorderShelf(order)
+      } else if (move.kind === 'swap') pileJoin.ask(book)
+      else {
+        if (move.kind === 'update') for (const [bookId, patch] of move.patches) updateBook(bookId, patch)
+        setNotice({ text: move.line, ok: true })
+      }
+    },
+    [books, pileOrder, somedayOrder, reorderShelf, pileJoin, updateBook],
+  )
+  const toReadShelf = useMemo<ToReadShelf | null>(() => {
+    if (!toReadSplit) return null
+    const pileCount = pileFill(books).count
+    const parts = (['pile', 'sleep', 'someday'] as const)
+      // the sleep reads' part only when one waits (no empty moonlit shelf)
+      .filter((part) => part !== 'sleep' || toReadSplit.sleep.length > 0)
+      .map((part) => ({
+        part,
+        ids: toReadSplit[part].map((b) => b.id),
+        sign: partSign(part, toReadSplit[part].length, pileCount),
+        ...(part === 'pile' && pileCount >= PILE_CAP && { full: true }),
+      }))
+    return { parts, onDrop: dropOnToRead, ...(toReadFocus && { focus: toReadFocus }) }
+  }, [toReadSplit, books, dropOnToRead, toReadFocus])
   // Make a wish starts from a picked genre, as it did when genre lived in the header
   const activeGenre = shelfView.filters.genre
 
@@ -1022,10 +1088,32 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const offShelf = view !== 'shelf'
   // the year story opened from New Year's "2027!" card (T-0204)
   const [newYearStory, setNewYearStory] = useState<number | null>(null)
+  // the shelf replay (T-0250): ▶ Year so far, from 2027. `?replay-demo=` on the dev server only
+  // swaps its books and today for a made-up 2027 year in memory; a production build drops it
+  const [replayOpen, setReplayOpen] = useState(false)
+  const [replayDemo, setReplayDemo] = useState<{ case: string; books: Book[]; today: string } | null>(null)
+  useEffect(() => {
+    if (import.meta.env.DEV)
+      void import('#/lib/replayDemo').then((m) => {
+        const kase = m.replayDemoCase(window.location.search)
+        if (!kase) return
+        setReplayDemo(m.replayDemo(kase))
+        if (kase === 'mid') setReplayOpen(true)
+        if (kase === 'year') setNewYearStory(2027)
+      })
+  }, [])
+  const replayBooksFrom = replayDemo?.books ?? allBooks
+  const replayToday = replayDemo?.today ?? localDay()
+  const replayYear = Number(replayToday.slice(0, 4))
+  const replayShown = replayYear >= FIRST_REPLAY_YEAR
+  const replayStarted = useMemo(() => replayShown && yearStarted(replayBooksFrom, replayYear, replayToday), [replayShown, replayBooksFrom, replayYear, replayToday])
+  const replayPill = useRef<HTMLButtonElement>(null)
   const navigate = useNavigate({ from: '/' })
   const showView = useCallback(
     (to: View) => {
       if (to !== 'shelf') select(null)
+      // ✍️ Authors from the menu opens on the list
+      setAuthorPage(null)
       // a page with tabs at the top opens on one of them (My year: the one used last)
       const target = openHub(to) as Exclude<View, 'year' | 'books'>
       navigate({ search: target === 'shelf' ? {} : { view: target } })
@@ -1123,6 +1211,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   /** "☁️ This week's dream" in the dashboard's pile block (T-0192): the shelf, on the Someday bookcase */
   const openSomedayCase = useCallback(() => {
     select(null)
+    // To read, at its Someday part (T-0259)
     setShelfView({ ...START_VIEW, bookcase: 'someday' })
     navigate({ search: {} })
   }, [navigate, select])
@@ -1246,8 +1335,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   // the pile tournament (Hanna, 29 November): its winner goes to the top of Up next
   const [touring, setTouring] = useState<false | 'pile' | 'someday'>(false)
   const touringSomeday = touring === 'someday'
-  const tourKind = () => (shelfView.bookcase === 'someday' ? 'someday' : 'pile')
-  const tourChoices = shelfView.bookcase === 'someday' ? somedayTournamentChoices : wishChoices
+  // on To read (T-0259): with 4+ books on both her pile and Someday she picks which one plays
+  const tourKinds = toReadCase ? tournamentKinds(wishChoices.length, somedayTournamentChoices.length) : []
+  const [tourAsking, setTourAsking] = useState(false)
+  const startTour = () => {
+    if (tourKinds.length === 2) setTourAsking(true)
+    else setTouring(tourKinds[0] ?? 'pile')
+  }
+  const tourReady = toReadCase ? tourKinds.length > 0 : wishChoices.length >= 4
   // several Someday books to the Sleep bookcase at once (Hanna, 5 December 2026)
   const [sleepPicking, setSleepPicking] = useState(false)
   const arrangeOptions = MENU_SORT_KEYS.filter((k) => k !== 'darts' || !!dartsGame).map((k) => (
@@ -1259,7 +1354,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     <select
       className="input"
       // on the To read bookcase the pile order she picked shows in the box
-      value={pileSorted ? (shelfView.bookcase === 'someday' ? `someday:${somedayOrder}` : `pile:${pileOrder}`) : ''}
+      value={toReadCase && pileOrder !== null ? `pile:${pileOrder}` : toReadCase && somedayOrder !== null ? `someday:${somedayOrder}` : ''}
       disabled={books.length < 2}
       aria-label="Sort"
       onChange={(e) => {
@@ -1275,40 +1370,42 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         } else if (v) {
           sortBy(v as SortKey)
           // an arrangement picked on the To read or Someday bookcase shows there too
-          if (shelfView.bookcase === 'want') setPileOrder(null)
-          if (shelfView.bookcase === 'someday') setSomedayOrder(null)
+          if (toReadCase) {
+            setPileOrder(null)
+            setSomedayOrder(null)
+          }
         }
         done?.()
       }}
     >
       <option value="">Sort…</option>
-      {shelfView.bookcase === 'someday' && (
-        <optgroup label="Someday">
-          {SOMEDAY_ORDERS.map((o) => (
-            <option key={o.id} value={`someday:${o.id}`}>
-              {o.label}
-            </option>
-          ))}
-          {pileSorted && <option value="someday:off">Shelf order</option>}
-        </optgroup>
-      )}
-      {shelfView.bookcase === 'want' && (
+      {toReadCase && (
         <optgroup label="Your pile">
           {PILE_ORDERS.map((o) => (
             <option key={o.id} value={`pile:${o.id}`}>
               {o.label}
             </option>
           ))}
-          {pileSorted && <option value="pile:off">Shelf order</option>}
+          {pileOrder !== null && <option value="pile:off">Shelf order</option>}
         </optgroup>
       )}
-      {shelfView.bookcase === 'want' || shelfView.bookcase === 'someday' ? <optgroup label="The whole shelf">{arrangeOptions}</optgroup> : arrangeOptions}
+      {toReadCase && (
+        <optgroup label="Someday">
+          {SOMEDAY_ORDERS.map((o) => (
+            <option key={o.id} value={`someday:${o.id}`}>
+              {o.label}
+            </option>
+          ))}
+          {somedayOrder !== null && <option value="someday:off">Shelf order</option>}
+        </optgroup>
+      )}
+      {toReadCase ? <optgroup label="The whole shelf">{arrangeOptions}</optgroup> : arrangeOptions}
     </select>
   )
 
   // swiping on a phone between the Dashboard, the Shelf and Darts (Hanna, 3 Dec 2026), not while
   // a book or a sheet is open; it goes through showView like a tab, so Back keeps working
-  useSwipePages(view, showView, !selected && adding === null && !wishing && !blindDating && !touring && !missingOpen && !walking)
+  useSwipePages(view, showView, !selected && adding === null && !wishing && !blindDating && !touring && !missingOpen && !walking && !replayOpen)
 
   const shelfBar = <ShelfBar view={shelfView} options={filterChoices} onView={setShelfView} empty={shown.length === 0} books={allBooks} />
   return (
@@ -1352,10 +1449,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                       <span aria-hidden>📦</span> Blind date
                     </button>
                     <button
-                      disabled={tourChoices.length < 4}
+                      disabled={!tourReady}
                       onClick={() => {
                         close()
-                        setTouring(tourKind())
+                        startTour()
                       }}
                     >
                       <span aria-hidden>🏆</span> Pile tournament
@@ -1368,7 +1465,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                     >
                       <span aria-hidden>🔎</span> Missing details
                     </button>
-                    {shelfView.bookcase === 'someday' && (
+                    {toReadCase && (
                       <button
                         onClick={() => {
                           close()
@@ -1376,6 +1473,25 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                         }}
                       >
                         <span aria-hidden>🌙</span> Move to Sleep…
+                      </button>
+                    )}
+                    {replayShown && (
+                      <button
+                        aria-disabled={replayStarted ? undefined : 'true'}
+                        title={replayStarted ? 'Watch your shelf grow: your year so far in about a minute' : 'Your first book of the year starts the replay'}
+                        onClick={() => {
+                          if (!replayStarted) return
+                          close()
+                          setReplayOpen(true)
+                        }}
+                      >
+                        {replayStarted ? (
+                          <>
+                            <span aria-hidden>▶</span> Year so far
+                          </>
+                        ) : (
+                          'Your year starts today'
+                        )}
                       </button>
                     )}
                   </div>
@@ -1432,16 +1548,18 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               </button>
               <button
                 className="btn header-pill desktop-only"
-                disabled={tourChoices.length < 4}
-                onClick={() => setTouring(tourKind())}
+                disabled={!tourReady}
+                onClick={startTour}
                 title={
-                  tourChoices.length < 4
-                    ? shelfView.bookcase === 'someday'
-                      ? 'You need at least 4 books on Someday'
+                  !tourReady
+                    ? toReadCase
+                      ? 'You need at least 4 books on your pile or on Someday'
                       : 'You need at least 4 books on your pile you could read next'
-                    : shelfView.bookcase === 'someday'
-                      ? 'Your Someday books, two at a time: the winner joins your pile'
-                      : 'Two books at a time: pick the one you want more, until one wins'
+                    : toReadCase && tourKinds.length === 2
+                      ? 'Your pile or your Someday books, two at a time'
+                      : toReadCase && tourKinds[0] === 'someday'
+                        ? 'Your Someday books, two at a time: the winner joins your pile'
+                        : 'Two books at a time: pick the one you want more, until one wins'
                 }
               >
                 <span aria-hidden>🏆</span> Pile tournament
@@ -1450,9 +1568,27 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               <button className="btn header-pill desktop-only" onClick={() => setMissingOpen(true)}>
                 <span aria-hidden>🔎</span> Missing details
               </button>
-              {shelfView.bookcase === 'someday' && (
+              {toReadCase && (
                 <button className="btn header-pill desktop-only" onClick={() => setSleepPicking(true)} title="Pick Someday books to move to the Sleep bookcase">
                   <span aria-hidden>🌙</span> Move to Sleep…
+                </button>
+              )}
+              {/* Watch your shelf grow (T-0250): from 2027; before the year's first book it waits */}
+              {replayShown && (
+                <button
+                  ref={replayPill}
+                  className="btn header-pill desktop-only"
+                  aria-disabled={replayStarted ? undefined : 'true'}
+                  title={replayStarted ? 'Watch your shelf grow: your year so far in about a minute' : 'Your first book of the year starts the replay'}
+                  onClick={() => replayStarted && setReplayOpen(true)}
+                >
+                  {replayStarted ? (
+                    <>
+                      <span aria-hidden>▶</span> Year so far
+                    </>
+                  ) : (
+                    'Your year starts today'
+                  )}
                 </button>
               )}
               {!narrow && books.length > 0 && shelfBar}
@@ -1480,6 +1616,18 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       </header>
 
       <main className="stage">
+        {/* To read for a screen reader (T-0259): the three groups with their counts */}
+        {toReadShelf && !offShelf && (
+          <div className="visually-hidden" role="region" aria-label="To read">
+            {toReadShelf.parts.map((p) => (
+              <ul key={p.part} aria-label={partLabel(p.part, p.ids.length, pileFill(books).count)}>
+                {toReadSplit![p.part].map((b) => (
+                  <li key={b.id}>{b.title}</li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        )}
         <ClientOnly fallback={<div className="stage-loading">Building the shelf…</div>}>
           <SafeBookshelf
             books={shown}
@@ -1487,10 +1635,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             shelf={books}
             // the Digital bookcase or a digital-only filter: e-readers and CD cases, else paper books (Hanna, 2 Dec)
             digital={digitalView(shelfView)}
-            // the Someday bookcase dreams: lilac wood, a sky-blue back, clouds and stars on top (T-0186)
-            dreamy={shelfView.bookcase === 'someday'}
+            // To read in three parts (T-0259): the pile, the moonlit sleep reads, the pale cloud Someday
+            toRead={toReadShelf}
             // a new filter or bookcase: on a computer the view goes to its first book's shelf (D-0134)
-            viewKey={JSON.stringify(shelfView)}
+            viewKey={JSON.stringify(shelfView) + (toReadFocus ?? '')}
             selectedId={selectedId}
             inspect={inspect}
             onSelect={select}
@@ -1557,10 +1705,19 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             year={newYearStory}
             onShowBook={showBook}
             onClose={() => setNewYearStory(null)}
+            accountId={account?.id ?? null}
             darts={dartsState.darts}
             dog={treatExtras.dog}
             podcast={dartsState.podcast}
             awards={treatExtras.awards}
+            replay={{ wood: room.wood, arrangement, books: replayDemo?.case === 'year' ? replayDemo.books : undefined, open: replayDemo?.case === 'year' }}
+          />
+        )}
+        {replayOpen && replayStarted && (
+          <ShelfReplayDialog
+            props={{ books: replayBooksFrom, year: replayYear, to: replayToday, arrangement, wood: room.wood }}
+            onClose={() => setReplayOpen(false)}
+            returnFocus={() => (narrow ? document.querySelector<HTMLElement>('.view-menu > summary') : replayPill.current)}
           />
         )}
         {/* the lit fire's still amber warmth at the lower right of the room: no light, no draw call */}
@@ -1626,7 +1783,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           <SintCorner books={books} rec={treatExtras.sint} now={sintClock} settings={sintSettings} onChange={sintChange} onShowBook={showBook} onAddUpNext={addUpNext} />
         )}
         {/* Someday, round 2 (T-0192): the dream sky, the ☁️ Let go cloud, Tidy Someday and this week's dream */}
-        {!offShelf && !selected && loaded && shelfView.bookcase === 'someday' && <SomedayCorner books={books} onUpdate={updateBook} onShowBook={showBook} />}
+        {!offShelf && !selected && loaded && toReadCase && <SomedayCorner books={books} guest={sdGuest} onUpdate={updateBook} onShowBook={showBook} />}
         {/* the album shelf on the wall from the keyboard (Hanna, 5 Dec 2026): seen when it has focus */}
         {!offShelf && !selected && (
           <button type="button" className="room-thing-button" onClick={() => showView('albums')}>
@@ -1817,6 +1974,12 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             <SeriesPage books={books} wishes={wishes} onShowBook={showBook} onAddUpNext={addUpNext} onUpdate={updateBook} />
           </PageWhileLoading>
         )}
+        {/* ✍️ every author on her shelf, and a page per author (T-0260); a book opens over the page */}
+        {view === 'authors' && (
+          <PageWhileLoading>
+            <AuthorsPage books={books} author={authorPage} onAuthor={setAuthorPage} onShowBook={select} onAddUpNext={addUpNext} panelOpen={!!selected} />
+          </PageWhileLoading>
+        )}
         {view === 'stats' && (
           <PageWhileLoading>
           <StatsPage
@@ -1870,6 +2033,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 soundVolume={room.soundVolume}
                 onShowBook={showBook}
                 onOpenSleepCase={openSleepCase}
+                accountId={account?.id ?? null}
                 after={<OrchestraPage embedded books={books} soundVolume={room.soundVolume} sint={treatExtras.sint} concerts={treatExtras.concerts} onConcertsChange={concertsChange} audience={audience} />}
               />
             </PageWhileLoading>
@@ -1951,6 +2115,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             </PageWhileLoading>
           </ClientOnly>
         )}
+        {/* a felt reading corner that fills up with the year's reading (T-0254, 24 Dec 2026) */}
+        {view === 'nook' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <NookPage books={books} accountId={account?.id ?? null} />
+            </PageWhileLoading>
+          </ClientOnly>
+        )}
         {/* a fish for every finished book, one tank per reading year (T-0177, 9 Dec 2026) */}
         {view === 'aquarium' && (
           <ClientOnly fallback={null}>
@@ -2017,6 +2189,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             onOpenPlan={openAzPlan}
           />
           </PageWhileLoading>
+        )}
+        {/* 🛂 a felt reading passport per year (T-0255) */}
+        {view === 'passport' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <PassportPage books={allBooks} onShowBook={showBook} onUpdate={updateBook} />
+            </PageWhileLoading>
+          </ClientOnly>
         )}
         {view === 'azplan' && (
           <PageWhileLoading>
@@ -2096,6 +2276,41 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           }}
           onClose={() => setTouring(false)}
         />
+      )}
+      {tourAsking && (
+        // 🏆 on To read with 4+ books on both (T-0259): which one plays
+        <div className="quick-backdrop" onClick={() => setTourAsking(false)}>
+          <section className="quick-sheet tournament-sheet" role="dialog" aria-modal="true" aria-label="Pile tournament" onClick={(e) => e.stopPropagation()}>
+            <div className="quick-head">
+              <h2>
+                <span aria-hidden>🏆</span> Which tournament?
+              </h2>
+              <button className="btn icon small" aria-label="Close" onClick={() => setTourAsking(false)}>
+                ×
+              </button>
+            </div>
+            <div className="tour-pick">
+              <button
+                className="btn"
+                onClick={() => {
+                  setTourAsking(false)
+                  setTouring('pile')
+                }}
+              >
+                Your pile
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  setTourAsking(false)
+                  setTouring('someday')
+                }}
+              >
+                <span aria-hidden>☁️</span> Someday
+              </button>
+            </div>
+          </section>
+        </div>
       )}
       {missingOpen && (
         <MissingDetails
@@ -2216,6 +2431,14 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             },
           })}
           onClose={() => select(null)}
+          {...(!selected.wish && {
+            // an author's name: their page under ✍️ Authors (T-0260); the panel closes
+            onAuthor: (name: string) => {
+              select(null)
+              setAuthorPage(authorNameKey(name))
+              if (view !== 'authors') navigate({ search: { view: 'authors' } })
+            },
+          })}
           onSheet={onSheet}
           headerPx={headerPx}
         />

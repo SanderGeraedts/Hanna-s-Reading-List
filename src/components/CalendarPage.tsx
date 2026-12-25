@@ -45,6 +45,9 @@ import type { DayCelebration } from '#/lib/calendarCelebrations'
 import { concertDayEntries, concertMarks, withConcertMarks } from '#/lib/concerts'
 import type { Concert } from '#/lib/concerts'
 import { christmasDays } from '#/lib/christmas'
+import { birthdayAge, bookBirthdaysOn, longDay, monthRange, withBookBirthdays } from '#/lib/bookBirthdays'
+import type { BookBirthday } from '#/lib/bookBirthdays'
+import { ratingText } from '#/lib/ratings'
 import { useCelebrationSettings } from './useCelebrations'
 import { decodeWindows, tournamentOf } from '#/lib/darts/tournaments'
 import type { Window } from '#/lib/darts/tournaments'
@@ -266,9 +269,14 @@ function MonthView({
   const celebrationSettings = useCelebrationSettings()
   // and Christmas Day (Hanna, 2 December 2026), with a key of this month's icons under the calendar
   // and her concerts (Hanna, 5 December 2026): a 🎼 on the day, in the key too
+  // and her book birthdays (T-0256): a 🧁 1 and 6 months after a finish, a 🎂 every year
+  const celebrationMarks = useMemo(
+    () => withBookBirthdays(calendarMarks(year, month, celebrationSettings), books, ...monthRange(year, month)),
+    [year, month, celebrationSettings, books],
+  )
   const marks = useMemo(
-    () => withConcertMarks(calendarMarks(year, month, celebrationSettings), concerts, String(year) + '-' + String(month).padStart(2, '0') + '-'),
-    [year, month, celebrationSettings, concerts],
+    () => withConcertMarks(celebrationMarks, concerts, String(year) + '-' + String(month).padStart(2, '0') + '-'),
+    [year, month, celebrationMarks, concerts],
   )
   const readingDays = useMemo(() => christmasDays(books, kept), [books, kept])
   const weeks = monthWeeks(year, month)
@@ -278,7 +286,6 @@ function MonthView({
   const prefix = `${year}-${String(month).padStart(2, '0')}-`
   // the knitted month (T-0244): each day's wool shade, one mark a day, a card at the top
   const levels = useMemo(() => monthLevels(books, year, month, kept), [books, year, month, kept])
-  const celebrationMarks = useMemo(() => calendarMarks(year, month, celebrationSettings), [year, month, celebrationSettings])
   const concertsByDay = useMemo(() => concertMarks(concerts, prefix), [concerts, prefix])
   const completed = useMemo(() => completedSeriesDays(books), [books])
   const card = useMemo(() => monthCard(books, year, month, today, kept, completed), [books, year, month, today, kept, completed])
@@ -438,6 +445,7 @@ function MonthView({
         </div>
         <CalendarDayAside
           celebrations={picked === null ? [] : [...dayCelebrations(dayKey(picked), celebrationSettings, readingDays, today), ...concertDayEntries(concerts, dayKey(picked), today)]}
+          birthdays={picked === null ? [] : bookBirthdaysOn(books, dayKey(picked))}
           books={books}
           picked={picked}
           name={name}
@@ -508,8 +516,8 @@ function WeekView({
     for (const key of new Set(days.map((d) => d.slice(0, 7)))) {
       for (const [d, list] of calendarMarks(Number(key.slice(0, 4)), Number(key.slice(5, 7)), celebrationSettings)) out.set(d, list)
     }
-    return withConcertMarks(out, concerts)
-  }, [days, celebrationSettings, concerts])
+    return withConcertMarks(withBookBirthdays(out, books, first, last), concerts)
+  }, [days, celebrationSettings, concerts, books, first, last])
   const readingDays = useMemo(() => christmasDays(books, kept), [books, kept])
   const plannedByDay = useMemo(() => {
     const m = new Map<string, Book[]>()
@@ -646,6 +654,7 @@ function WeekView({
       </div>
       <CalendarDayAside
         celebrations={picked === null ? [] : [...dayCelebrations(picked, celebrationSettings, readingDays, today), ...concertDayEntries(concerts, picked, today)]}
+        birthdays={picked === null ? [] : bookBirthdaysOn(books, picked)}
         books={books}
         picked={pickedNumber}
         name={monthName(pickedMonth)}
@@ -690,6 +699,7 @@ function CalendarDayAside({
   sleep,
   lines = [],
   celebrations = [],
+  birthdays = [],
   onShowBook,
   onUpdate,
   isFuture,
@@ -704,6 +714,8 @@ function CalendarDayAside({
   onAddUpNext?: (book: Book) => void
   /** the celebration days on the picked day, with their keepsake line (Hanna, 2 December 2026) */
   celebrations?: DayCelebration[]
+  /** her book birthdays that day (T-0256): the cover, "remember this?", when she finished it, her stars */
+  birthdays?: BookBirthday[]
   books: Book[]
   picked: number | null
   name: string
@@ -744,6 +756,27 @@ function CalendarDayAside({
           {c.keepsake && <span className="muted"> · {c.keepsake}</span>}
         </p>
       ))}
+      {birthdays.length > 0 && (
+        <ul className="waiting-list calendar-birthdays" aria-label="Book birthdays">
+          {birthdays.map((b) => (
+            <li key={`bday-${b.book.id}-${b.finished}`}>
+              <button className="cover-btn" aria-label={`Open ${b.book.title}`} onClick={() => onShowBook(b.book.id)}>
+                <Cover book={b.book} small />
+              </button>
+              <div className="waiting-info">
+                <p className="waiting-title">
+                  <span aria-hidden>{b.kind === 'big' ? '🎂' : '🧁'}</span> <strong>{b.book.title}</strong>
+                </p>
+                <p className="small-text">Remember this?</p>
+                <p className="muted small-text">
+                  You finished it on {longDay(b.finished)}, {birthdayAge(b)}
+                  {b.book.rating ? ` · ${ratingText(b.book.rating)}` : ''}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
       {pickedReleases.length > 0 && (
         <ul className="waiting-list">
           {pickedReleases.map((b) => (
@@ -787,7 +820,7 @@ function CalendarDayAside({
         </p>
       ))}
       {canPlan && <PlanABook books={books} day={day} onUpdate={onUpdate} onAddUpNext={onAddUpNext} />}
-      {pickedEntries.length === 0 && pickedReleases.length === 0 && planned.length === 0 && !future && lines.length === 0 && (
+      {pickedEntries.length === 0 && pickedReleases.length === 0 && planned.length === 0 && birthdays.length === 0 && !future && lines.length === 0 && (
         <p className="muted small-text">Nothing on {picked} {name} yet.</p>
       )}
       {pickedEntries.length > 0 && (

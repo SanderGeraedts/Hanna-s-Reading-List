@@ -9,6 +9,8 @@ import {
   cleanTop,
   topSource,
   cleanPredict,
+  bankCards,
+  cardsKept,
   flagOf,
   idOf,
   newBracket,
@@ -268,6 +270,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export function keepsHerData(before: Predict, after: Predict, today: string): string | null {
   if (!same(before.tick, after.tick)) return 'the ticked tournaments'
   if (!same(before.kept, after.kept)) return 'the kept brackets'
+  // the trading cards banked from closed brackets stay (T-0261)
+  if (!cardsKept(before, after)) return 'the banked trading cards'
   for (const [k, v] of Object.entries(before.flags ?? {})) if (after.flags?.[k] !== v) return 'a remembered country'
   // by id (T-0218): Claude may add a European Tour or PC bracket, and a PC bracket may go once folded into its short line
   for (const b of after.open) if (!before.open.some((a) => idOf(a) === idOf(b)) && !isTourCode(b.code)) return 'the open brackets'
@@ -1170,8 +1174,14 @@ export function startTourEvent(p: Predict, series: unknown, year: unknown, numbe
   const id = `${code}:${e.start}`
   if (p.open.some((b) => idOf(b) === id)) return { predict: p, changed: false, done: [], refused: [{ reason: `already open as ${id}` }] }
   let tour = p.tour
-  for (const b of p.open) if (b.code === PC && code === PC) tour = foldBracket(tour, b)
+  let cards = p.cards
+  for (const b of p.open)
+    if (b.code === PC && code === PC) {
+      tour = foldBracket(tour, b)
+      // its cards banked first (T-0261)
+      cards = bankCards(cards, b)
+    }
   const open = p.open.filter((b) => !(b.code === PC && code === PC))
   const b = newBracket(code, e.start, { end: e.end })
-  return done(p, { ...p, tour, open: [...open, code === PC ? { ...b, go: 1 as const } : b] }, [{ bracket: id, size: b.size }], [], today, now)
+  return done(p, { ...p, tour, ...(cards && { cards }), open: [...open, code === PC ? { ...b, go: 1 as const } : b] }, [{ bracket: id, size: b.size }], [], today, now)
 }

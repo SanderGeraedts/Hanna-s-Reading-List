@@ -76,6 +76,12 @@ function onPileAt(b: Book, day: string): boolean {
   return b.status === 'want'
 }
 
+/** How many books stood on her pile at the start of `day`, sleep reads left out (T-0253: a past year's pile). */
+export function pileOnDay(books: Book[], day: string): number {
+  const sleep = sleepShelfIds(books)
+  return books.filter((b) => !sleep.has(b.id) && onPileAt(b, day)).length
+}
+
 /** The pile goal's progress: how many books smaller the pile is now than on 1 January. */
 export function pileProgress(books: Book[], year: number, today = localDay()) {
   // a year that began before the Someday shelf starts counting on the day it began (D-0133)

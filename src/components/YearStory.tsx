@@ -25,6 +25,13 @@ import { yearAlbums } from '#/lib/albums'
 import type { YearAlbum } from '#/lib/albums'
 import { useCelebrationSettings } from './useCelebrations'
 import { useKeptDays } from './KeptDaysContext'
+import { ReplayPlayer } from './ShelfReplay'
+import { FIRST_REPLAY_YEAR, replayEvents } from '#/lib/replay'
+import type { SortKey } from '#/lib/sortKeys'
+import type { Wood } from '#/lib/room'
+import { DEFAULT_ROOM } from '#/lib/room'
+import { GuessReveal, useGuessSlide } from './PredictYear'
+import type { YearGuess } from '#/lib/predictYear'
 
 /**
  * The album shelf on its slide (Hanna, 5 December 2026): the albums that got something that year,
@@ -65,7 +72,10 @@ function StorySky({ books, year }: { books: Book[]; year: number }) {
 }
 
 /** The year's concert and its programme (T-0156 Design B4, B5), before the closing slide. */
-type Slide = StorySlide | (Omit<StorySlide, 'id' | 'kind'> & { id: 'concert' | 'programme' | 'poster' | 'albums'; kind: 'concert' | 'programme' | 'poster' | 'albums' })
+type Slide =
+  | StorySlide
+  | (Omit<StorySlide, 'id' | 'kind'> & { id: 'concert' | 'programme' | 'poster' | 'albums' | 'replay'; kind: 'concert' | 'programme' | 'poster' | 'albums' | 'replay' })
+  | (Omit<StorySlide, 'id' | 'kind'> & { id: 'guess'; kind: 'guess'; guess: YearGuess })
 
 /**
  * The year wrap-up story (T-0081, D-0061): her year full screen, one fact per
@@ -84,6 +94,8 @@ export function YearStory({
   dog,
   podcast,
   awards,
+  replay,
+  accountId = null,
 }: {
   books: Book[]
   year: number
@@ -97,6 +109,13 @@ export function YearStory({
   podcast?: Record<string, number>
   /** her year awards (2 Dec 2026): each winner is a slide before the closing one */
   awards?: Awards
+  /**
+   * the shelf replay's slide (T-0250 Design 9): her wood and Arrange by for the little bookcase;
+   * `books` swaps in the dev demo's year, `open` starts the story on that slide (the demo)
+   */
+  replay?: { wood?: Wood; arrangement?: SortKey | null; books?: Book[]; open?: boolean }
+  /** for her year guesses (T-0253): revealed on a slide before the closing one */
+  accountId?: string | null
 }) {
   const [entries] = useEntries()
   const dartsYear = useMemo(() => {
@@ -125,9 +144,16 @@ export function YearStory({
   const albums = useMemo(() => yearAlbums(albumYearCounts(books, year, localDay(), { celebrations })), [books, year, celebrations])
   const gotAll = albums.reduce((n, a) => n + a.got, 0)
   const shelf: Slide[] = base.empty || albums.length === 0 ? [] : [{ id: 'albums', kind: 'albums', title: 'Your albums', label: `${gotAll} new ${gotAll === 1 ? 'thing' : 'things'} in ${albums.length} ${albums.length === 1 ? 'album' : 'albums'}` }]
-  const slides: Slide[] = [...base.slides.slice(0, -1), ...shelf, ...concert, ...won, ...base.slides.slice(-1), ...poster]
+  // Watch your shelf grow (T-0250): right after the opening slide, from 2027, when anything happened
+  const replayBooks = replay?.books ?? books
+  const grows = useMemo(() => year >= FIRST_REPLAY_YEAR && replayEvents(replayBooks, year, `${year}-12-31`).length > 0, [replayBooks, year])
+  const replaySlide: Slide[] = grows ? [{ id: 'replay', kind: 'replay', title: 'Watch your shelf grow' }] : []
+  const opened: Slide[] = [...base.slides.slice(0, 1), ...replaySlide, ...base.slides.slice(1)]
+  // her year guesses (T-0253): after the award winners, before the closing summary
+  const guesses: Slide[] = useGuessSlide(year, accountId)
+  const slides: Slide[] = [...opened.slice(0, -1), ...shelf, ...concert, ...won, ...guesses, ...opened.slice(-1), ...poster]
   const story = { ...base, slides }
-  const [at, setAt] = useState(0)
+  const [at, setAt] = useState(() => (replay?.open && grows ? 1 : 0))
   const slide: Slide = story.slides[Math.min(at, story.slides.length - 1)]
   const last = at >= story.slides.length - 1
   const stage = useRef<HTMLDivElement>(null)
@@ -205,9 +231,23 @@ export function YearStory({
           </button>
         </div>
 
-        <div className="story-slide" aria-live="polite">
+        {/* the replay's ticker would chatter: there only its highlight line is live (T-0250 Design 7) */}
+        <div className="story-slide" aria-live={slide.kind === 'replay' ? 'off' : 'polite'}>
           <h2 className={slide.kind === 'darts' ? 'story-heading big' : 'story-heading'}>{slide.title}</h2>
-          {slide.kind === 'albums' ? (
+          {slide.kind === 'replay' ? (
+            <div className="story-replay">
+              <ReplayPlayer
+                props={{ books: replayBooks, year, to: `${year}-12-31`, arrangement: replay?.arrangement ?? null, wood: replay?.wood ?? DEFAULT_ROOM.wood }}
+                endDay="31 December"
+                endLine="Your year"
+              />
+            </div>
+          ) : slide.kind === 'guess' && 'guess' in slide ? (
+            <>
+              {slide.label && <p className="story-label">{slide.label}</p>}
+              <GuessReveal books={books} year={year} guess={slide.guess} />
+            </>
+          ) : slide.kind === 'albums' ? (
             <div className="story-summary">
               <StoryAlbums albums={albums} />
               {slide.label && <p className="story-label">{slide.label}</p>}

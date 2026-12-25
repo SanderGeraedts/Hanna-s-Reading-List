@@ -98,6 +98,8 @@ import type { Board } from '#/lib/darts/board'
 import type { Room as RoomChoice, WallPattern, Wallpaper, Wood } from '#/lib/room'
 import { CassetteContext } from './podcasts/CassetteCorner'
 import type { CassetteShows } from './podcasts/CassetteCorner'
+import type { ToReadPart } from '#/lib/toRead'
+import { rowAt } from '#/lib/shelfDrop'
 
 export interface SceneDarts {
   /** the darts look is on (dartsLookOn): her flights and the nook trophies */
@@ -106,6 +108,16 @@ export interface SceneDarts {
   room: { board: Board; dart: string; trophies: RoomTrophy[]; night?: DartsNightRoom | null; dayRoom?: boolean; sign?: string | null; festive?: readonly string[] | null } | null
   onBoard: () => void
   onTrophy: (t: RoomTrophy | null) => void
+}
+
+/** The To read bookcase's parts, for the scene (T-0259). */
+export interface ToReadShelf {
+  /** `full`: the pile has 15 or more, its sign turns warm amber */
+  parts: Array<{ part: ToReadPart; ids: string[]; sign: string; full?: boolean }>
+  /** a book let go: in its own part `from === to` (`order` is the new arrangement), else a move between parts */
+  onDrop: (id: string, from: ToReadPart, to: ToReadPart, order: string[]) => void
+  /** a link to one part (an old Someday link): the view goes to that part's first shelf when the bookcase opens */
+  focus?: ToReadPart
 }
 
 export interface BookshelfSceneProps {
@@ -123,6 +135,12 @@ export interface BookshelfSceneProps {
    * sky-blue back and little clouds and stars on top. Left out: her own wood.
    */
   dreamy?: boolean
+  /**
+   * The To read bookcase in parts (T-0259): the pile, the moonlit sleep reads (left out when none
+   * waits) and the pale cloud Someday, top to bottom, each with its sign. A drop is handed to
+   * `onDrop` (instead of onReorder) with the part it came from and the part it landed in.
+   */
+  toRead?: ToReadShelf | null
   /** what the shelf is filtered to and which bookcase shows (any string that changes with them): on a computer a change scrolls to its first book's shelf (D-0134) */
   viewKey?: string
   selectedId: string | null
@@ -360,6 +378,8 @@ interface DragState {
   order: string[]
   /** the drop is on a lying book or its pile, so letting go lays this book flat (D-0073 §4) */
   lay?: boolean
+  /** the To read part it would land in (T-0259), by its index in toRead.parts */
+  part?: number
 }
 
 function Scene({
@@ -399,6 +419,7 @@ function Scene({
   holdDrops = false,
   digital = true,
   dreamy = false,
+  toRead = null,
   viewKey = '',
   sint = null,
 }: BookshelfSceneProps & { lite?: boolean; clock: Date }) {
@@ -509,7 +530,20 @@ function Scene({
   arrangeRef.current = arrange
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const life = useMemo(() => ({ justRead, earned: earnedEnds ?? [], treasures: treasures ?? [] }), [justRead, earnedKey, treasureKey])
-  const layout = useMemo(() => computeLayout(ordered, fit, separators, decorKinds, life), [ordered, fit, separators, decorKinds, life])
+  // the To read bookcase's parts (T-0259); while a book is lifted it counts in the part it would land in
+  const dragId = drag?.id
+  const dragPart = drag?.part
+  const partIds = useMemo(() => {
+    if (!toRead) return null
+    const ids = toRead.parts.map((p) => p.ids.filter((id) => id !== dragId))
+    if (dragId !== undefined) {
+      const home = toRead.parts.findIndex((p) => p.ids.includes(dragId))
+      const into = dragPart ?? home
+      if (into >= 0) ids[into] = [...ids[into], dragId]
+    }
+    return ids
+  }, [toRead, dragId, dragPart])
+  const layout = useMemo(() => computeLayout(ordered, fit, separators, decorKinds, life, partIds), [ordered, fit, separators, decorKinds, life, partIds])
   // taken out: its neighbours on the shelf tip slightly into the gap (BOOKS B)
   const tips = useMemo(() => {
     const open = selectedId ? layout.slots.get(selectedId) : undefined
@@ -804,6 +838,14 @@ function Scene({
   useEffect(() => {
     if (firstView.current === viewKey) return
     firstView.current = viewKey
+    // a link to a part of To read (T-0259): that part's first shelf, on a phone too
+    const focus = toRead?.focus ? toRead.parts.findIndex((p) => p.part === toRead.focus) : -1
+    const s = scroll.current
+    if (focus >= 0 && layout.parts?.[focus] && s.max > s.min) {
+      s.y = shelfScrollY(rowMiddleY(layout.parts[focus].from, layout.rows), s.min, s.max)
+      s.moved = true
+      return
+    }
     toShelfOf(ordered.find((b) => layout.slots.has(b.id))?.id)
     // only when the filters or the bookcase change
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -903,10 +945,16 @@ function Scene({
   const insertionOrder = useCallback(
     (id: string, x: number, y: number): Drop => {
       const others = books.filter((b) => b.id !== id)
-      const layout = computeLayout(others, { innerWidth: fit.innerWidth, minRows: caseLayout.rows, digital }, undefined, decorKinds)
-      return dropOrder(others, layout, id, x, y)
+      const without = toRead ? toRead.parts.map((p) => p.ids.filter((x) => x !== id)) : null
+      const layout = computeLayout(others, { innerWidth: fit.innerWidth, minRows: caseLayout.rows, digital }, undefined, decorKinds, null, without)
+      const drop = dropOrder(others, layout, id, x, y)
+      if (!layout.parts) return drop
+      // which part of To read the pointer is over (T-0259)
+      const row = rowAt(layout, y)
+      const part = layout.parts.findIndex((p) => row >= p.from && row <= p.to)
+      return { ...drop, part: part < 0 ? layout.parts.length - 1 : part }
     },
-    [books, caseLayout.rows, fit.innerWidth, decorKinds, digital],
+    [books, caseLayout.rows, fit.innerWidth, decorKinds, digital, toRead],
   )
 
   const onPointerDown = useCallback(
@@ -951,9 +999,9 @@ function Scene({
         THREE.MathUtils.clamp(hit.y, 0.1, caseLayout.caseHeight),
         hit.z,
       )
-      const { order, lay } = insertionOrder(id, hit.x, hit.y)
+      const { order, lay, part } = insertionOrder(id, hit.x, hit.y)
       if (!drag) setHovered(null)
-      if (!drag || lay !== !!drag.lay || order.join() !== drag.order.join()) updateDrag({ id, order, lay })
+      if (!drag || lay !== !!drag.lay || part !== drag.part || order.join() !== drag.order.join()) updateDrag({ id, order, lay, ...(part !== undefined && { part }) })
     },
     [dragPlane, hit, insertionOrder, caseLayout.caseHeight, caseLayout.innerWidth, updateDrag],
   )
@@ -978,13 +1026,21 @@ function Scene({
       pending.current = null
       const drag = dragRef.current
       updateDrag(null)
-      if (drag) {
+      if (drag && toRead) {
+        // To read (T-0259): the page decides what a drop does, in its part or into another
+        const from = toRead.parts.find((p) => p.ids.includes(drag.id))?.part
+        const to = drag.part !== undefined ? toRead.parts[drag.part]?.part : from
+        if (from && to) {
+          toRead.onDrop(drag.id, from, to, drag.order)
+          if (drag.lay && from === to) onLayFlat?.(drag.id)
+        }
+      } else if (drag) {
         onReorder(drag.order)
         // dropped on a pile: it lies down too, so it is really on the pile (D-0073 §4)
         if (drag.lay) onLayFlat?.(drag.id)
       } else onSelect(id)
     },
-    [onReorder, onSelect, onLayFlat, updateDrag],
+    [onReorder, onSelect, onLayFlat, updateDrag, toRead],
   )
 
   // ---- scrolling: mouse wheel, or a swipe on touch screens -------------------
@@ -1252,6 +1308,9 @@ function Scene({
         />
       )}
       <Bookcase layout={caseLayout} wood={room.wood} dreamy={dreamy} />
+      {toRead && caseLayout.parts && (
+        <ToReadParts layout={caseLayout} parts={toRead.parts} lifted={!!drag} />
+      )}
       <ShelfLightStrips rows={caseLayout.rows} innerWidth={caseLayout.innerWidth} night={night} />
       {/* her dog (T-0154): the basket where the armchair stood, left of the case (in front of its left foot on an upright phone) */}
       {/* she stays in her basket on a darts day too (Hanna, 11 December 2026, T-0193): no longer by the oche */}
@@ -1874,6 +1933,160 @@ function Bookcase({ layout, wood: woodKind, dreamy = false }: { layout: ShelfLay
         <meshStandardMaterial map={backWood} color={dreamy ? '#b4d4f7' : '#c9b6a3'} roughness={0.75} />
       </mesh>
       {dreamy && <DreamyTop width={outer} top={crown.reduce((y, [, h]) => y + h, caseHeight)} depth={D} />}
+    </group>
+  )
+}
+
+/** The back of each To read part (T-0259): her own wood for the pile, a night sky for the sleep reads, a pale sky for Someday. */
+const PART_BACK: Record<ToReadPart, string | null> = { pile: null, sleep: '#2b3566', someday: '#cfe3fa' }
+/** Someday's shelves: the dreamy lilac (T-0186), about 15 % paler */
+const SOMEDAY_EDGE = '#e6dcff'
+/** a few tiny stars on the night back, as [x share of the width, depth below the shelf above] */
+const NIGHT_STARS: Array<[number, number]> = [
+  [-0.4, 0.05],
+  [-0.12, 0.09],
+  [0.14, 0.04],
+  [0.3, 0.1],
+]
+
+/** A part's sign as a little wooden plate: its picture and its width / height. */
+function signTexture(text: string): { texture: THREE.CanvasTexture; aspect: number } {
+  const h = 96
+  const font = '600 54px system-ui, -apple-system, "Segoe UI", sans-serif'
+  const probe = document.createElement('canvas').getContext('2d')!
+  probe.font = font
+  const w = Math.ceil(probe.measureText(text).width + 56)
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = '#e9d3ae'
+  ctx.beginPath()
+  ctx.roundRect(2, 2, w - 4, h - 4, 18)
+  ctx.fill()
+  ctx.strokeStyle = '#8a6440'
+  ctx.lineWidth = 4
+  ctx.stroke()
+  ctx.font = font
+  ctx.fillStyle = '#4a2f1a'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, 28, h / 2 + 3)
+  const texture = new THREE.CanvasTexture(c)
+  texture.colorSpace = THREE.SRGBColorSpace
+  return { texture, aspect: w / h }
+}
+
+function PartSign({ text, x, y, z, height, maxWidth, lit, warm }: { text: string; x: number; y: number; z: number; height: number; maxWidth: number; lit: boolean; warm?: boolean }) {
+  const { texture, aspect } = useMemo(() => signTexture(text), [text])
+  useEffect(() => () => texture.dispose(), [texture])
+  const w = Math.min(maxWidth, height * aspect)
+  const h = w / aspect
+  return (
+    <mesh position={[x + w / 2, y - h / 2, z]} renderOrder={2}>
+      <planeGeometry args={[w, h]} />
+      {/* while a book is lifted every sign brightens as a drop target; warm amber when the pile is full */}
+      <meshBasicMaterial map={texture} color={lit ? '#ffffff' : warm ? '#ffd27a' : '#e6ddd2'} toneMapped={false} />
+    </mesh>
+  )
+}
+
+/**
+ * The To read bookcase's three parts (T-0259, Hanna 24 December 2026): a sign on each part, a
+ * thicker plank between them, the moonlit night back (tiny stars, a felt crescent moon) behind the
+ * waiting sleep reads, and pale clouds and a pale sky for Someday. Cheap for her phone: a handful
+ * of plain meshes, no lights, no shadows, no animation.
+ */
+function ToReadParts({ layout, parts, lifted }: { layout: ShelfLayout; parts: ToReadShelf['parts']; lifted: boolean }) {
+  const { rows, innerWidth: W } = layout
+  const D = SHELF.depth
+  const rh = SHELF.rowHeight
+  const puff = useMemo(() => new THREE.SphereGeometry(1, 10, 6), [])
+  const star = useMemo(() => new THREE.OctahedronGeometry(1, 0), [])
+  useEffect(() => () => puff.dispose(), [puff])
+  useEffect(() => () => star.dispose(), [star])
+  const cloudMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#e6dcff', emissiveIntensity: 0.35, roughness: 1 }), [])
+  const starMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffe9a8' }), [])
+  useEffect(() => () => cloudMat.dispose(), [cloudMat])
+  useEffect(() => () => starMat.dispose(), [starMat])
+  const ranges = layout.parts ?? []
+  // the sign's height in the world: readable on a phone's narrow case and a computer's wide one
+  const signH = Math.min(0.05, Math.max(0.036, W * 0.075))
+  return (
+    <group>
+      {ranges.map((range, i) => {
+        const p = parts[i]
+        if (!p) return null
+        // the part's inside: from the floor of its last shelf up to the board over its first
+        const bottom = (rows - 1 - range.to) * rh + SHELF.board
+        const top = (rows - range.from) * rh
+        const back = PART_BACK[p.part]
+        const shelvesIn = Array.from({ length: range.to - range.from + 1 }, (_, k) => range.from + k)
+        return (
+          <group key={p.part}>
+            {back && (
+              <mesh position={[0, (top + bottom) / 2, -D / 2 + 0.0112]}>
+                <planeGeometry args={[W, top - bottom + SHELF.board]} />
+                <meshStandardMaterial color={back} roughness={0.95} emissive={p.part === 'sleep' ? '#1b2457' : '#000000'} emissiveIntensity={p.part === 'sleep' ? 0.35 : 0} />
+              </mesh>
+            )}
+            {p.part === 'sleep' &&
+              shelvesIn.map((r) => {
+                const shelfTop = (rows - r) * rh
+                return NIGHT_STARS.map(([share, down], k) => (
+                  <mesh key={`star-${r}-${k}`} geometry={star} material={starMat} position={[share * W, shelfTop - down, -D / 2 + 0.014]} scale={[0.008, 0.012, 0.002]} />
+                ))
+              })}
+            {p.part === 'sleep' && (
+              // a felt crescent moon at the right end of the first night shelf: a pale disc, half hidden by the night
+              <group position={[W / 2 - 0.06, top - 0.07, -D / 2 + 0.014]}>
+                <mesh>
+                  <circleGeometry args={[0.03, 20]} />
+                  <meshStandardMaterial color="#f6e7b0" emissive="#f3dc8a" emissiveIntensity={0.45} roughness={1} />
+                </mesh>
+                <mesh position={[0.013, 0.008, 0.001]}>
+                  <circleGeometry args={[0.026, 20]} />
+                  <meshStandardMaterial color={PART_BACK.sleep!} emissive="#1b2457" emissiveIntensity={0.35} roughness={0.95} />
+                </mesh>
+              </group>
+            )}
+            {p.part === 'someday' &&
+              shelvesIn.map((r) => (
+                // the shelves' front edges in the pale dreamy lilac
+                <mesh key={`edge-${r}`} position={[0, (rows - 1 - r) * rh + SHELF.board / 2, D / 2 + 0.002]}>
+                  <boxGeometry args={[W, SHELF.board + 0.001, 0.004]} />
+                  <meshStandardMaterial color={SOMEDAY_EDGE} roughness={0.7} />
+                </mesh>
+              ))}
+            {i > 0 && (
+              // a thicker divider plank over the part: a lip on the board's front
+              <mesh position={[0, top + SHELF.board / 2, D / 2 + 0.006]}>
+                <boxGeometry args={[W, SHELF.board * 1.8, 0.012]} />
+                <meshStandardMaterial color={p.part === 'someday' ? SOMEDAY_EDGE : '#a27a55'} roughness={0.6} />
+              </mesh>
+            )}
+            {i > 0 &&
+              p.part === 'someday' &&
+              CLOUD_PUFFS.map(([share, puffs], c) =>
+                // DreamyTop's little clouds, small, along the divider plank's front
+                puffs.map(([radius, dx, dy], k) => {
+                  const r = radius * 0.45
+                  return <mesh key={`cloud-${c}-${k}`} geometry={puff} material={cloudMat} position={[share * W + dx * 0.5, top + SHELF.board + dy * 0.5, D / 2 + 0.014]} scale={[r, r * 0.8, r * 0.6]} />
+                }),
+              )}
+            <PartSign
+              text={p.sign}
+              x={-W / 2 + 0.012}
+              // the pile's sign hangs a little lower: the rolling ladder's rail runs along the top
+              y={top - (i === 0 ? 0.03 : 0.002)}
+              z={D / 2 + 0.016}
+              height={signH}
+              maxWidth={W * 0.7}
+              lit={lifted}
+              warm={!!p.full}
+            />
+          </group>
+        )
+      })}
     </group>
   )
 }

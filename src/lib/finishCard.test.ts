@@ -15,13 +15,12 @@ const book = (id: string, over: Partial<Book> = {}): Book => ({
 })
 
 describe('one finish card per finished book (3 December 2026)', () => {
-  it('asks only what is missing on the book', () => {
-    expect(missingParts(book('a'))).toEqual({ stars: true, stickers: true, spice: true })
-    expect(missingParts(book('a', { rating: 4.5 }))).toEqual({ stars: false, stickers: true, spice: true })
-    // No spice (0) is an answer
-    expect(missingParts(book('a', { spice: 0, reactions: ['cried'] }))).toEqual({ stars: true, stickers: false, spice: false })
-    // unknown stickers don't count
-    expect(missingParts(book('a', { reactions: ['nope'] })).stickers).toBe(true)
+  it('asks only stars, when the book has none (T-0263: no stickers or spice at a finish)', () => {
+    expect(missingParts(book('a'))).toEqual({ stars: true })
+    expect(missingParts(book('a', { rating: 4.5 }))).toEqual({ stars: false })
+    expect(missingParts(book('a', { spice: 0, reactions: ['cried'] }))).toEqual({ stars: true })
+    // a rated book without stickers or spice has no card
+    expect(finishCards([book('r', { rating: 4 })])).toEqual([])
   })
 
   it('a book with stars, stickers and spice all answered gets no card', () => {
@@ -32,7 +31,7 @@ describe('one finish card per finished book (3 December 2026)', () => {
 
   it('several finished books: one card each, newest finish first', () => {
     const old = book('old', { finished: ['2026-11-20'] })
-    const mid = book('mid', { finished: ['2026-11-28'], rating: 4 })
+    const mid = book('mid', { finished: ['2026-11-28'], spice: 2 })
     const newest = book('new', { finished: ['2026-12-02'] })
     expect(finishCards([old, newest, mid]).map((b) => b.id)).toEqual(['new', 'mid', 'old'])
   })

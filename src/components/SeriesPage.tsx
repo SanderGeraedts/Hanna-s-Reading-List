@@ -317,7 +317,7 @@ function LeftHanging({
   )
 }
 
-function SeriesCard({
+export function SeriesCard({
   row: r,
   choiceIds,
   typed,

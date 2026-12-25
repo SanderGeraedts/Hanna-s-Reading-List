@@ -59,13 +59,14 @@ describe('the sleep shelf bookcase (Hanna, 3 December 2026)', () => {
     const pile = book('pile', '2026-12-05')
     const shelf = [waiting, done, pile]
     const sleep = sleepShelfIds(shelf)
-    expect(inBookcase(waiting, 'sleep', sleep)).toBe(true)
+    // from 24 December 2026 (T-0259) a waiting one stands on To read's moonlit shelf instead
+    expect(inBookcase(waiting, 'sleep', sleep)).toBe(false)
     for (const c of ['all', 'read', 'want', 'someday', 'digital', 'wish'] as const) expect(inBookcase(waiting, c, sleep)).toBe(false)
     expect(inBookcase(done, 'sleep', sleep)).toBe(true)
     expect(inBookcase(done, 'read', sleep)).toBe(false)
     expect(inBookcase(done, 'all', sleep)).toBe(false)
     expect(inBookcase(pile, 'sleep', sleep)).toBe(false)
-    expect(applyView(shelf, view('sleep')).map((b) => b.id)).toEqual(['waiting', 'done'])
+    expect(applyView(shelf, view('sleep')).map((b) => b.id)).toEqual(['done'])
     expect(applyView(shelf, view('all')).map((b) => b.id)).toEqual(['pile'])
     expect(applyView(shelf, view('want')).map((b) => b.id)).toEqual(['pile'])
     expect(applyView(shelf, view('someday')).map((b) => b.id)).toEqual([])
@@ -74,7 +75,9 @@ describe('the sleep shelf bookcase (Hanna, 3 December 2026)', () => {
   it('takes a whole marked series, by rule', () => {
     const shelf = [1, 2, 3].map((i) => book(`p${i}`, '2026-06-01', { series: 'Percy Jackson', seriesIndex: i }))
     const marked = shelf.map((b) => ({ ...b, ...markSleepSeries(shelf, 'percy jackson', true).get(b.id) }))
-    expect(applyView(marked, view('sleep'))).toHaveLength(3)
+    expect(sleepShelfIds(marked).size).toBe(3)
+    // all three wait: on To read's moonlit shelf (T-0259), not on Sleep or Someday
+    expect(applyView(marked, view('sleep'))).toHaveLength(0)
     expect(applyView(marked, view('someday'))).toHaveLength(0)
   })
 })
@@ -203,7 +206,7 @@ describe('sleep series move up by themselves', () => {
     expect(sleepJoins(moved, '2026-12-06').map((j) => j.book.id)).toEqual(['p2'])
     expect(pileJoins(moved, '2026-12-06')).toEqual([])
     expect(pileBooks(moved)).toEqual([])
-    expect(applyView(moved, view('sleep')).map((b) => b.id)).toEqual(['p1', 'p2', 'p3'])
+    expect(applyView(moved, view('sleep')).map((b) => b.id)).toEqual(['p1'])
     expect(applyView(moved, view('want'))).toEqual([])
     // only once
     expect(sleepMoveUpPatch(moved[1], sleep, '2026-12-07')).toBeUndefined()

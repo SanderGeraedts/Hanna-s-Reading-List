@@ -73,6 +73,8 @@ export function mergeBooks(keep: Book, other: Book): Book {
     seriesAsked: keep.seriesAsked || other.seriesAsked || undefined,
     ratingAsked: [keep.ratingAsked, other.ratingAsked].filter(Boolean).sort().at(-1),
     challengeMonth: keep.challengeMonth ?? other.challengeMonth,
+    // her passport stamp choice (T-0255): the kept copy's, else the other's
+    passportPlace: keep.passportPlace ?? other.passportPlace,
     // both copies' journal notes; the kept copy's note wins on the same day
     ...((keep.journal || other.journal) && { journal: { ...other.journal, ...keep.journal } }),
     ...((keep.alphabetPicks?.length || other.alphabetPicks?.length) && {

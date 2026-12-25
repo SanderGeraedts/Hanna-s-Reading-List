@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BOOKCASES, clearFilters, formatList, isFiltered, toggleFormat } from '#/lib/shelfFilter'
+import { SWITCHER_BOOKCASES, clearFilters, formatList, isFiltered, toggleFormat } from '#/lib/shelfFilter'
 import type { Book, BookFormat } from '#/lib/library'
 import { BookListPdfButton } from './BookListPdf'
 import { ReadingJournalButton } from './ReadingJournal'
@@ -72,7 +72,7 @@ export function ShelfBar({
   return (
     <div className="shelf-bar" ref={bar}>
       <div className="segmented shelf-cases" role="group" aria-label="Bookcase">
-        {BOOKCASES.map(({ id, label }) => (
+        {SWITCHER_BOOKCASES.map(({ id, label }) => (
           <button
             key={id}
             type="button"

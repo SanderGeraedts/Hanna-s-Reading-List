@@ -182,7 +182,7 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, onOpenSeri
   return (
     <div className="dashboard">
       {storyYear !== null && (
-        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} darts={extras.darts} dog={extras.dog} awards={extras.awards} />
+        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} accountId={accountId} darts={extras.darts} dog={extras.dog} awards={extras.awards} />
       )}
       <div className="stats-page">
         <header className="challenges-head stats-head">

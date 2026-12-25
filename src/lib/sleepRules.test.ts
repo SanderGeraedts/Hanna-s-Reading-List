@@ -134,14 +134,15 @@ describe('(24) the streak: a sleep-read-only day keeps it only on holiday', () =
 
 describe('(25) a sleep read’s finish card asks only for stars', () => {
   it('asks no stickers or spice for a sleep read', () => {
-    expect(missingParts(book('s'), true)).toEqual({ stars: true, stickers: false, spice: false })
-    expect(missingParts(book('n'))).toEqual({ stars: true, stickers: true, spice: true })
+    expect(missingParts(book('s'), true)).toEqual({ stars: true })
+    // since T-0263 every card asks only for stars
+    expect(missingParts(book('n'))).toEqual({ stars: true })
   })
 
-  it('a rated sleep read has no card; a rated ordinary book still does', () => {
+  it('a rated sleep read has no card; since T-0263 neither has a rated ordinary book', () => {
     const sleepy = read('s', ['2026-12-05'], { sleepRead: true, rating: 4 })
     const plain = read('p', ['2026-12-05'], { rating: 4 })
-    expect(finishCards([sleepy, plain], '2026-12-01').map((b) => b.id)).toEqual(['p'])
+    expect(finishCards([sleepy, plain], '2026-12-01').map((b) => b.id)).toEqual([])
     expect(finishAnswered(sleepy, true)).toBe(true)
   })
 })
@@ -196,10 +197,11 @@ describe('(26)/(29) a sleep read is never what she reads by day, nor in Up next'
 
 describe('(27) the Sleep bookcase stands in last-listened order', () => {
   it('newest listened first, whatever the shelf order; never-listened ones at the end in shelf order', () => {
-    const a = book('a', { sleepRead: true, readingLog: { '2026-11-01': 0.2 } })
-    const b = book('b', { sleepRead: true, readingLog: { '2026-12-02': 0.2, '2026-10-01': 0.3 } })
-    const c = book('c', { sleepRead: true })
-    const d = book('d', { sleepRead: true })
+    // the Sleep bookcase has the ones she listens to or has read; the waiting ones are on To read (T-0259)
+    const a = book('a', { sleepRead: true, status: 'read', readingLog: { '2026-11-01': 0.2 } })
+    const b = book('b', { sleepRead: true, status: 'reading', readingLog: { '2026-12-02': 0.2, '2026-10-01': 0.3 } })
+    const c = book('c', { sleepRead: true, status: 'read' })
+    const d = book('d', { sleepRead: true, status: 'read' })
     const plain = book('p', { readingLog: { '2026-12-09': 0.2 } })
     const shown = applyView([c, a, d, plain, b], { ...START_VIEW, bookcase: 'sleep' })
     expect(shown.map((x) => x.id)).toEqual(['b', 'a', 'c', 'd'])

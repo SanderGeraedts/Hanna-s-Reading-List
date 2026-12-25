@@ -23,6 +23,8 @@ import { answerSleepAsk, seriesQuestions, sleepAsks, sleepReadIds } from '#/lib/
 import { WaitingCard } from './WaitingCard'
 import { useSomedayWaiting } from './Someday'
 import { FreshStartCard } from './FreshStartCard'
+import { usePredictWaiting } from './PredictYear'
+import { useSleepMonthWaiting } from './night/SleepMonth'
 import { freshStartYear } from '#/lib/freshStart'
 import { NightDashCard, useSleepLoopWaiting } from './SleepNight'
 import { useStarWaiting } from './StarSky'
@@ -482,7 +484,7 @@ export function Dashboard({
     }
   })
   const today = localDay()
-  // the Someday shelf (D-0133): "Still want it?" and the mini tournament after a finish
+  // the Someday shelf (D-0133): "Still want it?" and "Still on your pile?"
   const somedayOnly = useSomedayWaiting(books, onUpdate, onShowBook, today).node
   // planned books and release reminders from the Calendar (Hanna, 29 November 2026)
   const calendarWaiting = useCalendarWaiting(books, onUpdate, onShowBook, onAddUpNext, today).node
@@ -685,6 +687,10 @@ export function Dashboard({
     freshYear !== null ? (
       <FreshStartCard books={books} goals={treatExtras.goals} year={freshYear} accountId={accountId} today={today} onGoals={(f) => updateExtras((now) => ({ ...now, goals: f(now.goals) }))} />
     ) : null
+  // 🔮 Predict your year (T-0253): the January guesses, or the 1 July sneak peek
+  const predict = usePredictWaiting(books, accountId, today, extrasHeard)
+  // 🌙 Sleep read of the month (T-0258): last month's sleep reads, until she picks the cosiest
+  const sleepMonth = useSleepMonthWaiting(books, accountId, today, extrasHeard)
   // every Veg patch recipe cooked (T-0189): a line until the cookbook grows
   const vegLine = vegAllCookedLine(treatExtras.veg, onOpenVeg)
   const atticLine = atticFullLines(treatExtras.pack, treatExtras.attic === 1, () => updateExtras((now) => ({ ...now, attic: 1 })))
@@ -714,6 +720,8 @@ export function Dashboard({
     !holiday &&
     !somedayWaiting &&
     !freshStart &&
+    !predict &&
+    !sleepMonth &&
     !tidyLine &&
     !atticLine &&
     !vegLine &&
@@ -777,9 +785,11 @@ export function Dashboard({
         repair={repair}
         holiday={holiday}
         someday={
-          freshStart || somedayWaiting || tidyLine || atticLine || vegLine ? (
+          freshStart || predict || sleepMonth || somedayWaiting || tidyLine || atticLine || vegLine ? (
             <>
               {freshStart}
+              {predict}
+              {sleepMonth}
               {somedayWaiting}
               {tidyLine}
               {atticLine}
@@ -1169,7 +1179,7 @@ export function Dashboard({
         <WrapUpCard books={books} year={wrapOpen.year} month={wrapOpen.month} onShowBook={onShowBook} onClose={() => setWrapOpen(null)} />
       )}
       {storyYear !== null && (
-        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} darts={darts.darts} dog={treatExtras.dog} podcast={darts.podcast} awards={treatExtras.awards} />
+        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} accountId={accountId} darts={darts.darts} dog={treatExtras.dog} podcast={darts.podcast} awards={treatExtras.awards} />
       )}
       {/* the shop over the dashboard, for More › Bookshop and the bookshop line (T-0124) */}
       <BookshopHost books={books} log={creatures.api.choices.log} record={creatures.api.choices.record} accountId={accountId} />

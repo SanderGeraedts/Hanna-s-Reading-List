@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
 import type { Book } from '#/lib/library'
 import {
@@ -23,6 +23,7 @@ import {
 import type { Code, Garden } from '#/lib/walledGarden'
 import { playChime, playPop } from './gameSound'
 import { GardenThing, WalledBackdrop, fromLawn, lawnPoint } from './GardenArt'
+import { PlushFelt } from '../PlushFelt'
 
 interface Props {
   books: readonly Book[]
@@ -65,6 +66,8 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
   const cells = cellsOf(garden)
   const waiting = packetsWaiting(garden, earned)
   const placed = (garden?.p ?? []).map(readPlaced)
+  // the scene's one felt filter (T-0230 round 2), shared by the board, the picture and the dragged thing
+  const felt = `wg-felt-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const [selected, setSelected] = useState<Sel | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const [said, setSaid] = useState('')
@@ -209,6 +212,11 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
 
   return (
     <div className="wg">
+      <svg className="felt-defs" width="0" height="0" aria-hidden focusable="false">
+        <defs>
+          <PlushFelt id={felt} />
+        </defs>
+      </svg>
       <div className="wg-basket">
         <svg viewBox="-24 -20 48 40" className="wg-basket-art" aria-hidden>
           <path d="M-20 -2 H20 L16 16 H-16 Z" fill="#d9b48c" />
@@ -264,7 +272,7 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
                     >
                       {code && (
                         <svg viewBox="-22 -22 44 44" aria-hidden className={drag?.moved && drag.from.kind === 'cell' && drag.from.i === i ? 'wg-lifted' : ''}>
-                          <GardenThing code={code} />
+                          <GardenThing code={code} felt={felt} />
                         </svg>
                       )}
                     </button>
@@ -277,7 +285,7 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
 
         <div className="wg-garden">
           <svg ref={svgRef} className={`wg-picture${sel && isTop(sel) ? ' wg-planting' : ''}`} viewBox="0 0 400 260" role="group" aria-label={`The walled garden: ${placed.filter(Boolean).length} things placed`} onClick={onPictureClick}>
-            <WalledBackdrop />
+            <WalledBackdrop felt={felt} />
             {placed.map((p, i) => {
               if (!p) return null
               const { px, py } = lawnPoint(p.x, p.y)
@@ -301,7 +309,7 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
                   onClick={(e) => e.stopPropagation()}
                 >
                   <g className={isAnimal(p.code) ? `wg-wander wg-wander-${i % 3}` : undefined}>
-                    <GardenThing code={p.code} />
+                    <GardenThing code={p.code} felt={felt} />
                   </g>
                 </g>
               )
@@ -332,7 +340,7 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
       </p>
       {drag?.moved && dragCode && (
         <svg className="wg-ghost" viewBox="-22 -22 44 44" aria-hidden style={{ left: drag.x, top: drag.y }}>
-          <GardenThing code={dragCode} />
+          <GardenThing code={dragCode} felt={felt} />
         </svg>
       )}
     </div>

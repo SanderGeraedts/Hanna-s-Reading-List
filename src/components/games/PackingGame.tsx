@@ -1,6 +1,6 @@
 import { AtticArt } from './AtticArt'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { KeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { KeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import type { Book } from '#/lib/library'
 import type { Holiday } from '#/lib/holidayStore'
 import {
@@ -32,6 +32,7 @@ import {
 import type { BoxMark, BoxPuzzle, Piece, Spot, Tape } from '#/lib/packing'
 import { suitcaseBooks, suitcaseWaiting } from '#/lib/packingHoliday'
 import { playChime, playPop } from './gameSound'
+import { PlushFelt, THREAD, THREAD_DARK, stitch } from '../PlushFelt'
 
 interface Props {
   books: readonly Book[]
@@ -356,111 +357,160 @@ function trayLayout(pieces: readonly Piece[], turned: Record<string, boolean>, w
   return { at: out, bottom: y + rowH + PADDING }
 }
 
-export function PieceArt({ piece, w, h }: { piece: Piece; w: number; h: number }) {
+/**
+ * A thing to pack, as a little felt toy (T-0230 round 2, Hanna 24 Dec 2026): its shapes under the
+ * box's one felt filter (`felt`), a running stitch inside the bigger pieces, and the signs that
+ * help fitting (the fragile glass, "this way up") crisp on top. Each piece keeps a darker felt
+ * edge, so where it ends stays easy to see. The box, tape and twine stay cardboard and paper.
+ */
+export function PieceArt({ piece, w, h, felt }: { piece: Piece; w: number; h: number; felt?: string }) {
   const W = w * C
   const H = h * C
+  const { body, marks } = pieceParts(piece, W, H)
+  return (
+    <g>
+      <g filter={felt ? `url(#${felt})` : undefined}>{body}</g>
+      {marks}
+    </g>
+  )
+}
+
+const EDGE = 'rgba(60,40,60,0.45)'
+const sewn = (dark = false) => stitch(dark ? THREAD_DARK : THREAD, 0.8, '1.6 1.3', dark ? 0.6 : 0.8)
+
+function pieceParts(piece: Piece, W: number, H: number): { body: ReactNode; marks?: ReactNode } {
   const flat = W >= H
   if (piece.kind === 'book') {
-    return (
-      <g>
-        <rect x={1} y={1} width={W - 2} height={H - 2} rx={3} fill={piece.colour} stroke="rgba(60,40,60,0.45)" strokeWidth={1.5} />
-        {flat ? (
-          <rect x={W - 9} y={3} width={6} height={H - 6} rx={1} fill="#fffaf0" opacity={0.85} />
-        ) : (
-          <rect x={3} y={H - 9} width={W - 6} height={6} rx={1} fill="#fffaf0" opacity={0.85} />
-        )}
-        {piece.accent && (flat ? <rect x={10} y={2} width={4} height={H - 4} fill={piece.accent} /> : <rect x={2} y={10} width={W - 4} height={4} fill={piece.accent} />)}
-      </g>
-    )
+    return {
+      body: (
+        <g>
+          <rect x={1} y={1} width={W - 2} height={H - 2} rx={3} fill={piece.colour} stroke={EDGE} strokeWidth={1.5} />
+          {flat ? (
+            <rect x={W - 9} y={3} width={6} height={H - 6} rx={1} fill="#fffaf0" opacity={0.85} />
+          ) : (
+            <rect x={3} y={H - 9} width={W - 6} height={6} rx={1} fill="#fffaf0" opacity={0.85} />
+          )}
+          {piece.accent && (flat ? <rect x={10} y={2} width={4} height={H - 4} fill={piece.accent} /> : <rect x={2} y={10} width={W - 4} height={4} fill={piece.accent} />)}
+          <rect x={4.5} y={4.5} width={W - 9} height={H - 9} rx={1.5} {...sewn()} />
+        </g>
+      ),
+    }
   }
   if (piece.kind === 'mug') {
-    return (
-      <g>
-        <rect x={6} y={8} width={W - 18} height={H - 12} rx={5} fill={piece.colour} stroke="rgba(60,40,60,0.35)" />
-        <path d={`M${W - 12} ${14} q10 0 10 ${(H - 20) / 2} t-10 ${(H - 20) / 2}`} fill="none" stroke={piece.colour} strokeWidth={4} />
-        <path d={`M${W / 2 - 6} 6 q-3 -3 0 -5 M${W / 2} 6 q-3 -3 0 -5`} stroke="rgba(120,100,110,0.5)" fill="none" />
-      </g>
-    )
+    return {
+      body: (
+        <g>
+          <path d={`M${W - 12} ${14} q10 0 10 ${(H - 20) / 2} t-10 ${(H - 20) / 2}`} fill="none" stroke={piece.colour} strokeWidth={4} />
+          <rect x={6} y={8} width={W - 18} height={H - 12} rx={5} fill={piece.colour} stroke={EDGE} />
+          <rect x={9} y={11} width={W - 24} height={H - 18} rx={3} {...sewn(true)} />
+        </g>
+      ),
+      marks: <path d={`M${W / 2 - 6} 6 q-3 -3 0 -5 M${W / 2} 6 q-3 -3 0 -5`} stroke="rgba(120,100,110,0.5)" fill="none" />,
+    }
   }
   if (piece.kind === 'teacup') {
     // a teacup on its saucer, with the fragile glass on its side
-    return (
-      <g>
-        <ellipse cx={W / 2} cy={H - 7} rx={W / 2 - 3} ry={4} fill="#fffaf0" stroke="rgba(60,40,60,0.35)" />
-        <path d={`M8 ${H / 2 - 4} h${W - 22} q0 ${H / 2 - 4} -${(W - 22) / 2} ${H / 2 - 4} q-${(W - 22) / 2} 0 -${(W - 22) / 2} -${H / 2 - 4} z`} fill={piece.colour} stroke="rgba(60,40,60,0.4)" />
-        <path d={`M${W - 14} ${H / 2 - 1} q7 0 5 6 q-2 4 -6 3`} fill="none" stroke={piece.colour} strokeWidth={3} />
-        <FragileMark x={4} y={3} />
-      </g>
-    )
+    return {
+      body: (
+        <g>
+          <ellipse cx={W / 2} cy={H - 7} rx={W / 2 - 3} ry={4} fill="#fffaf0" stroke={EDGE} />
+          <path d={`M${W - 14} ${H / 2 - 1} q7 0 5 6 q-2 4 -6 3`} fill="none" stroke={piece.colour} strokeWidth={3} />
+          <path d={`M8 ${H / 2 - 4} h${W - 22} q0 ${H / 2 - 4} -${(W - 22) / 2} ${H / 2 - 4} q-${(W - 22) / 2} 0 -${(W - 22) / 2} -${H / 2 - 4} z`} fill={piece.colour} stroke={EDGE} />
+          <path d={`M11 ${H / 2 - 1.5} h${W - 28}`} {...sewn(true)} />
+        </g>
+      ),
+      marks: <FragileMark x={4} y={3} />,
+    }
   }
   if (piece.kind === 'globe') {
     // a snow globe standing on its base, an arrow for "this way up"
-    return (
-      <g>
-        <circle cx={W / 2} cy={H / 2 - 3} r={W / 2 - 2} fill={piece.colour} stroke="rgba(60,40,60,0.4)" />
-        <circle cx={W / 2 - 3} cy={H / 2 - 6} r={1.4} fill="#fff" />
-        <circle cx={W / 2 + 3} cy={H / 2 - 1} r={1.2} fill="#fff" />
-        <path d={`M${W / 2 - 4} ${H / 2 + 2} l4 -6 l4 6 z`} fill="#7fb38a" />
-        <rect x={3} y={H / 2 + W / 2 - 4} width={W - 6} height={7} rx={2} fill="#b07a55" />
-        <path d={`M${W / 2} ${H - 3} v-8 M${W / 2 - 3} ${H - 8} l3 -3 l3 3`} stroke="#8a3f5c" strokeWidth={1.6} fill="none" />
-        <FragileMark x={W - 9} y={2} />
-      </g>
-    )
+    return {
+      body: (
+        <g>
+          <circle cx={W / 2} cy={H / 2 - 3} r={W / 2 - 2} fill={piece.colour} stroke={EDGE} />
+          <circle cx={W / 2} cy={H / 2 - 3} r={W / 2 - 5} {...sewn()} />
+          <path d={`M${W / 2 - 4} ${H / 2 + 2} l4 -6 l4 6 z`} fill="#86a88a" />
+          <rect x={3} y={H / 2 + W / 2 - 4} width={W - 6} height={7} rx={2} fill="#a87a5a" stroke={EDGE} />
+        </g>
+      ),
+      marks: (
+        <g>
+          <circle cx={W / 2 - 3} cy={H / 2 - 6} r={1.4} fill="#fff" />
+          <circle cx={W / 2 + 3} cy={H / 2 - 1} r={1.2} fill="#fff" />
+          <path d={`M${W / 2} ${H - 3} v-8 M${W / 2 - 3} ${H - 8} l3 -3 l3 3`} stroke="#8a3f5c" strokeWidth={1.6} fill="none" />
+          <FragileMark x={W - 9} y={2} />
+        </g>
+      ),
+    }
   }
   if (piece.kind === 'hat') {
-    return (
-      <g>
-        <ellipse cx={W / 2} cy={H * 0.62} rx={W / 2 - 2} ry={H * 0.18} fill={piece.colour} stroke="rgba(60,40,60,0.35)" />
-        <path d={`M${W * 0.28} ${H * 0.6} q0 -${H * 0.42} ${W * 0.22} -${H * 0.42} q${W * 0.22} 0 ${W * 0.22} ${H * 0.42} z`} fill={piece.colour} stroke="rgba(60,40,60,0.35)" />
-        <rect x={W * 0.28} y={H * 0.48} width={W * 0.44} height={4} fill="#f08fa8" />
-      </g>
-    )
+    return {
+      body: (
+        <g>
+          <ellipse cx={W / 2} cy={H * 0.62} rx={W / 2 - 2} ry={H * 0.18} fill={piece.colour} stroke={EDGE} />
+          <path d={`M${W * 0.28} ${H * 0.6} q0 -${H * 0.42} ${W * 0.22} -${H * 0.42} q${W * 0.22} 0 ${W * 0.22} ${H * 0.42} z`} fill={piece.colour} stroke={EDGE} />
+          <rect x={W * 0.28} y={H * 0.48} width={W * 0.44} height={4} fill="#d98fa0" />
+          <ellipse cx={W / 2} cy={H * 0.64} rx={W / 2 - 6} ry={H * 0.1} {...sewn(true)} />
+        </g>
+      ),
+    }
   }
   if (piece.kind === 'sunglasses') {
     // two lenses on a bridge, along the long side
     const L = flat ? W : H
-    const lens = (c: number) => (flat ? <ellipse cx={c} cy={H / 2} rx={L * 0.17} ry={H / 2 - 3} fill="#3d4a66" stroke={piece.colour} strokeWidth={2} /> : <ellipse cx={W / 2} cy={c} rx={W / 2 - 3} ry={L * 0.17} fill="#3d4a66" stroke={piece.colour} strokeWidth={2} />)
-    return (
-      <g>
-        {lens(L * 0.3)}
-        {lens(L * 0.7)}
-        {flat ? <path d={`M${L * 0.47} ${H / 2} h${L * 0.06}`} stroke={piece.colour} strokeWidth={2} /> : <path d={`M${W / 2} ${L * 0.47} v${L * 0.06}`} stroke={piece.colour} strokeWidth={2} />}
-      </g>
-    )
+    const lens = (c: number) => (flat ? <ellipse cx={c} cy={H / 2} rx={L * 0.17} ry={H / 2 - 3} fill="#46506a" stroke={piece.colour} strokeWidth={2} /> : <ellipse cx={W / 2} cy={c} rx={W / 2 - 3} ry={L * 0.17} fill="#46506a" stroke={piece.colour} strokeWidth={2} />)
+    return {
+      body: (
+        <g>
+          {lens(L * 0.3)}
+          {lens(L * 0.7)}
+          {flat ? <path d={`M${L * 0.47} ${H / 2} h${L * 0.06}`} stroke={piece.colour} strokeWidth={2} /> : <path d={`M${W / 2} ${L * 0.47} v${L * 0.06}`} stroke={piece.colour} strokeWidth={2} />}
+        </g>
+      ),
+    }
   }
   if (piece.kind === 'passport') {
-    return (
-      <g>
-        <rect x={3} y={3} width={W - 6} height={H - 6} rx={2} fill={piece.colour} stroke="rgba(30,30,60,0.5)" />
-        <circle cx={W / 2} cy={H / 2} r={Math.min(W, H) / 2 - 6} fill="none" stroke="#e8c36a" strokeWidth={1.5} />
-      </g>
-    )
+    return {
+      body: (
+        <g>
+          <rect x={3} y={3} width={W - 6} height={H - 6} rx={2} fill={piece.colour} stroke="rgba(30,30,60,0.5)" />
+          <rect x={6} y={6} width={W - 12} height={H - 12} rx={1} {...sewn()} />
+          <circle cx={W / 2} cy={H / 2} r={Math.min(W, H) / 2 - 8} fill="none" stroke="#e0c070" strokeWidth={1.5} />
+        </g>
+      ),
+    }
   }
   if (piece.kind === 'candle') {
-    return flat ? (
-      <g>
-        <rect x={10} y={5} width={W - 14} height={H - 10} rx={3} fill={piece.colour} stroke="#e0c47a" />
-        <path d="M8 12 q-6 0 -6 0 q2 -5 6 0" fill="#f2a06b" />
-      </g>
-    ) : (
-      <g>
-        <rect x={5} y={10} width={W - 10} height={H - 14} rx={3} fill={piece.colour} stroke="#e0c47a" />
-        <path d={`M${W / 2} 9 q-4 -4 0 -8 q4 4 0 8`} fill="#f2a06b" />
-      </g>
-    )
+    return flat
+      ? {
+          body: <rect x={10} y={5} width={W - 14} height={H - 10} rx={3} fill={piece.colour} stroke="#d8bd78" />,
+          marks: <path d="M8 12 q-6 0 -6 0 q2 -5 6 0" fill="#f2a06b" />,
+        }
+      : {
+          body: <rect x={5} y={10} width={W - 10} height={H - 14} rx={3} fill={piece.colour} stroke="#d8bd78" />,
+          marks: <path d={`M${W / 2} 9 q-4 -4 0 -8 q4 4 0 8`} fill="#f2a06b" />,
+        }
   }
   // bookmark
-  return W > H ? (
-    <g>
-      <rect x={4} y={H / 2 - 5} width={W - 8} height={10} rx={2} fill={piece.colour} />
-      <path d={`M${W - 4} ${H / 2} l6 -4 v8 z`} fill="#9b6fd6" />
-    </g>
-  ) : (
-    <g>
-      <rect x={W / 2 - 5} y={4} width={10} height={H - 8} rx={2} fill={piece.colour} />
-      <path d={`M${W / 2} ${H - 4} l-4 6 h8 z`} fill="#9b6fd6" />
-    </g>
-  )
+  return W > H
+    ? {
+        body: (
+          <g>
+            <rect x={4} y={H / 2 - 5} width={W - 8} height={10} rx={2} fill={piece.colour} stroke={EDGE} strokeWidth={0.8} />
+            <path d={`M${W - 4} ${H / 2} l6 -4 v8 z`} fill="#9b6fd6" />
+            <path d={`M7 ${H / 2} H${W - 7}`} {...sewn()} />
+          </g>
+        ),
+      }
+    : {
+        body: (
+          <g>
+            <rect x={W / 2 - 5} y={4} width={10} height={H - 8} rx={2} fill={piece.colour} stroke={EDGE} strokeWidth={0.8} />
+            <path d={`M${W / 2} ${H - 4} l-4 6 h8 z`} fill="#9b6fd6" />
+            <path d={`M${W / 2} 7 V${H - 7}`} {...sewn()} />
+          </g>
+        ),
+      }
 }
 
 /** The little "fragile" glass on a fragile thing. */
@@ -523,6 +573,8 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
   const [said, setSaid] = useState('')
   const [done, setDone] = useState<null | { star: boolean }>(null)
   const svgRef = useRef<SVGSVGElement>(null)
+  // the box's one felt filter for the things to pack (T-0230 round 2)
+  const felt = `pk-felt-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const boxRef = useRef<SVGGElement>(null)
   const pieceRefs = useRef(new Map<string, SVGGElement>())
   const justDragged = useRef(false)
@@ -783,6 +835,7 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
       </p>
       <svg ref={svgRef} className={`pk-svg${done ? ' pk-done' : ''}`} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`The ${box.suitcase ? 'suitcase' : 'box'} for ${label}`}>
         <defs>
+          <PlushFelt id={felt} shadow={0.36} />
           <pattern id="pk-dots" width="8" height="8" patternUnits="userSpaceOnUse">
             <rect width="8" height="8" fill="#f7c6d8" />
             <circle cx="4" cy="4" r="1.6" fill="#fffaf0" />
@@ -855,7 +908,7 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
               onKeyDown={(e) => onPieceKey(p.id, e)}
             >
               <rect className="pk-grab" x={-2} y={-2} width={w * C + 4} height={h * C + 4} rx={5} />
-              <PieceArt piece={p} w={w} h={h} />
+              <PieceArt piece={p} w={w} h={h} felt={felt} />
             </g>
           )
         })}

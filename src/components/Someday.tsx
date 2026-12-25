@@ -1,12 +1,9 @@
 import { useMemo, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
-import { somedayChoices } from '#/lib/readNext'
 import { keepOnPilePatch, letGoPatch, monthBalance, balanceLine, onPileSince, pileFill, pileMeterText, scaleTilt, stillOnPile, stillWantIt, toSomedayPatch, totalBalance } from '#/lib/someday'
 import type { PileBalance as Balance } from '#/lib/someday'
 import { noteLetGo } from '#/lib/somedayDreams'
-import { MINI_SIZE, miniTournamentDue, readMiniAnswer, writeMiniAnswer } from '#/lib/miniTournament'
-import { PileTournament } from './PileTournament'
 import { usePileJoin } from './PileSwap'
 import { Cover } from './common'
 
@@ -30,28 +27,20 @@ function waitedFor(day: string, today: string): string {
 
 /**
  * The Someday shelf in Waiting for you (D-0133): "Still want it?" for Storytel saves that have
- * waited 2 weeks, and the mini tournament after a finish. `node` is undefined when nothing waits,
- * so the dashboard knows whether Waiting for you has anything.
+ * waited 2 weeks and "Still on your pile?". `node` is undefined when nothing waits, so the
+ * dashboard knows whether Waiting for you has anything. The mini tournament after a finish was
+ * dropped on 24 December 2026 (T-0263); the Someday tournament from the bookcase stays.
  */
 export function useSomedayWaiting(books: Book[], onUpdate: Update, onShowBook: (id: string) => void, today = localDay()) {
-  const [answered, setAnswered] = useState<string | null>(readMiniAnswer)
   const asks = useMemo(() => stillWantIt(books, today).slice(0, 3), [books, today])
   // a year on the pile (Hanna, 3 December 2026): stay on the pile, or back to Someday?
   const long = useMemo(() => stillOnPile(books, today).slice(0, 3), [books, today])
-  const due = useMemo(() => miniTournamentDue(books, answered, today), [books, answered, today])
   const fill = useMemo(() => pileFill(books), [books])
   // joining the pile minds the cap: when it is full she picks a book to make room (D-0138)
   const pile = usePileJoin(books, onUpdate, today)
-  /** the tournament being played: its books, and whether the pile had room, are fixed when it starts */
-  const [playing, setPlaying] = useState<{ key: string; choices: Book[]; room: boolean } | null>(null)
-
-  const answer = (key: string) => {
-    writeMiniAnswer(key)
-    setAnswered(key)
-  }
 
   const node =
-    asks.length > 0 || long.length > 0 || due || playing || pile.node ? (
+    asks.length > 0 || long.length > 0 || pile.node ? (
       <>
         {long.length > 0 && (
           <ul className="waiting-list still-on-pile">
@@ -111,48 +100,6 @@ export function useSomedayWaiting(books: Book[], onUpdate: Update, onShowBook: (
               </li>
             ))}
           </ul>
-        )}
-        {due && (
-          <ul className="waiting-list someday-mini">
-            <li>
-              <span className="new-record-medal" aria-hidden>
-                🏆
-              </span>
-              <div className="waiting-info">
-                <p className="waiting-title">
-                  You finished <strong>{due.book.title}</strong>! Pick a book from Someday for your pile?
-                </p>
-                <p className="muted small-text">A mini tournament of {MINI_SIZE} · free · {pileMeterText(fill)}</p>
-                <div className="chips">
-                  <button
-                    type="button"
-                    className="btn small primary tall"
-                    onClick={() => setPlaying({ key: due.key, choices: somedayChoices(books, today), room: fill.room })}
-                  >
-                    Play
-                  </button>
-                  <button type="button" className="btn small tall" aria-label="Not now: the Someday tournament" onClick={() => answer(due.key)}>
-                    Not now
-                  </button>
-                </div>
-              </div>
-            </li>
-          </ul>
-        )}
-        {playing && (
-          <PileTournament
-            choices={playing.choices}
-            mini={{ size: MINI_SIZE, room: playing.room }}
-            onWinner={(winner) => {
-              pile.join(winner)
-              answer(playing.key)
-            }}
-            onOpen={(id) => {
-              setPlaying(null)
-              onShowBook(id)
-            }}
-            onClose={() => setPlaying(null)}
-          />
         )}
         {pile.node}
       </>

@@ -6,7 +6,6 @@ import type { Book } from '#/lib/library'
 vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async () => ({ updated: 't' }) }))
 
 const { useSomedayWaiting, PileBalance } = await import('./Someday')
-const { MINI_KEY } = await import('#/lib/miniTournament')
 
 const at = (day: string) => new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10), 12).getTime()
 const book = (id: string, extra: Partial<Book> = {}): Book => ({
@@ -63,20 +62,6 @@ describe('Waiting for you: the Someday shelf (D-0133)', () => {
     expect(screen.queryByText('Your pile is full: 15 of 15.')).toBeNull()
   })
 
-  it('the mini tournament winner on a full pile gets the swap question; keeping it on Someday moves nothing', () => {
-    const patches: Array<[string, Partial<Book>]> = []
-    const finished = book('done', { status: 'read', readCount: 1, finished: ['2026-12-19'], ratingAsked: '2026-12-19', pileFrom: '2026-12-01' })
-    const pile = Array.from({ length: 16 }, (_, i) => book(`p${i}`, { addedAt: at('2026-12-04') }))
-    render(<Host start={[finished, ...pile, ...['a', 'b', 'c', 'd'].map((id) => book(id))]} patches={patches} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
-    for (let i = 0; i < 3; i++) fireEvent.click(document.querySelectorAll<HTMLButtonElement>('.tournament-pair .tournament-book')[0])
-    expect(patches).toEqual([])
-    // over the cap, said plainly
-    expect(screen.getByText(/Your pile has 16 of 15\. A swap keeps it at 16/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /^Keep Title . on Someday$/ }))
-    expect(patches).toEqual([])
-  })
-
   it('No lets it go: it stays on Someday and is not asked again', () => {
     const patches: Array<[string, Partial<Book>]> = []
     render(<Host start={[book('save', { addedAt: at('2026-12-03'), storytelId: 's', someday: { since: '2026-12-03', storytel: true } })]} patches={patches} />)
@@ -85,28 +70,12 @@ describe('Waiting for you: the Someday shelf (D-0133)', () => {
     expect(screen.getByText('Nothing waiting.')).toBeTruthy()
   })
 
-  it('after a rated finish, plays a mini tournament of 4 Someday books; the winner joins the pile', () => {
-    const patches: Array<[string, Partial<Book>]> = []
+  it('after a rated finish no Someday tournament is offered any more (T-0263)', () => {
     const finished = book('done', { status: 'read', readCount: 1, finished: ['2026-12-19'], ratingAsked: '2026-12-19', pileFrom: '2026-12-01' })
-    const pool = ['a', 'b', 'c', 'd', 'e'].map((id) => book(id))
-    render(<Host start={[finished, ...pool]} patches={patches} />)
-    expect(screen.getByText(/Pick a book from Someday for your pile\?/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
-    expect(screen.getByRole('dialog', { name: 'Someday tournament' })).toBeTruthy()
-    // three matches: two semi-finals and the final
-    for (let i = 0; i < 3; i++) fireEvent.click(document.querySelectorAll<HTMLButtonElement>('.tournament-pair .tournament-book')[0])
-    expect(patches).toHaveLength(1)
-    expect(patches[0][1]).toEqual({ pileFrom: TODAY, someday: undefined })
-    expect(screen.getByText(/It’s on your pile now/)).toBeTruthy()
-    expect(localStorage.getItem(MINI_KEY)).toBe('done:2026-12-19')
-  })
-
-  it('Not now skips it for this finish', () => {
-    const finished = book('done', { status: 'read', readCount: 1, finished: ['2026-12-19'], ratingAsked: '2026-12-19', pileFrom: '2026-12-01' })
-    render(<Host start={[finished, book('a'), book('b')]} patches={[]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Not now: the Someday tournament' }))
+    render(<Host start={[finished, ...['a', 'b', 'c', 'd', 'e'].map((id) => book(id))]} patches={[]} />)
+    expect(screen.queryByText(/Pick a book from Someday for your pile\?/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull()
     expect(screen.getByText('Nothing waiting.')).toBeTruthy()
-    expect(localStorage.getItem(MINI_KEY)).toBe('done:2026-12-19')
   })
 })
 

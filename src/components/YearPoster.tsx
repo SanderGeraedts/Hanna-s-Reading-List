@@ -6,7 +6,8 @@ import type { PosterStyle } from '#/lib/yearPoster'
 
 /**
  * The year poster slide (Hanna, 29 November): the poster drawn once when the slide opens, shown
- * small, with a switch between its two styles (the cover grid, or covers forming the year), Share (the phone's own share menu: WhatsApp, Instagram, messages…) and Save picture.
+ * small, with a switch between its styles (the cover grid, covers forming the year, or the rainbow of
+ * covers round a colour wheel, T-0257), Share (the phone's own share menu: WhatsApp, Instagram, messages…) and Save picture.
  */
 export function YearPosterSlide({ books, year }: { books: Book[]; year: number }) {
   const data = useMemo(() => posterData(books, year), [books, year])
@@ -48,6 +49,9 @@ export function YearPosterSlide({ books, year }: { books: Book[]; year: number }
         </button>
         <button type="button" className={`btn small${style === 'digits' ? ' primary' : ''}`} aria-pressed={style === 'digits'} onClick={() => setStyle('digits')}>
           Covers only
+        </button>
+        <button type="button" className={`btn small${style === 'rainbow' ? ' primary' : ''}`} aria-pressed={style === 'rainbow'} onClick={() => setStyle('rainbow')}>
+          Rainbow
         </button>
       </div>
       {url ? <img className={`year-poster-img${style === 'digits' ? ' wide' : ''}`} src={url} alt={`Your ${year} poster: ${text}`} /> : <p className="muted">{state === 'failed' ? 'The poster could not be drawn.' : 'Drawing your poster…'}</p>}

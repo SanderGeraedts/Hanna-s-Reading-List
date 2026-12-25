@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { seriesEggs } from '#/lib/creatures/seriesEggs'
 import { formatPublished, normalizeIsbn, parsePublished, publishedYear } from '#/lib/bookFacts'
 import { seriesGroups } from '#/lib/series'
@@ -32,6 +32,7 @@ import { MergeSection } from './MergeSection'
 import { EdgesField } from './EdgesField'
 import { SpineColourField } from './SpineColourField'
 import { SetInField } from './SetInField'
+import { PassportStampRow } from './PassportStamp'
 import { WishRow } from './WishRow'
 import { SeasonField } from './SeasonField'
 import { EbookButton, EbookLinkField } from './EbookLink'
@@ -116,6 +117,8 @@ interface Props {
   /** wishlist books her reading has earned and she hasn't bought yet (T-0139), for the wish row */
   treatBooks?: number
   onClose: () => void
+  /** an author's name in the byline tapped: their ✍️ Authors page (T-0260) */
+  onAuthor?: (name: string) => void
   /** on phones: called with the share of the screen height the sheet covers */
   onSheet?: (share: number) => void
   /** the header's height in px (0 until measured): the sheet stops below the room the open book needs */
@@ -272,6 +275,7 @@ export function BookPanel({
   onBought,
   treatBooks = 0,
   onClose,
+  onAuthor,
   onSheet,
   headerPx = 0,
   focusStart = false,
@@ -560,7 +564,16 @@ export function BookPanel({
             </p>
           )}
           <p className="byline">
-            {book.authors.join(', ') || 'Unknown author'}
+            {book.authors.length === 0 || !onAuthor
+              ? book.authors.join(', ') || 'Unknown author'
+              : book.authors.map((name, i) => (
+                  <Fragment key={`${i}-${name}`}>
+                    {i > 0 && ', '}
+                    <button type="button" className="link-btn byline-author" onClick={() => onAuthor(name)} aria-label={`All your books by ${name}`}>
+                      {name}
+                    </button>
+                  </Fragment>
+                ))}
             {book.signed && (
               <span className="signed-pen" role="img" aria-label="Signed copy" title="Signed copy">
                 {' '}
@@ -1165,6 +1178,8 @@ export function BookPanel({
       <SeasonField book={book} onUpdate={onUpdate} />
 
       <SetInField book={book} shelf={shelf} onUpdate={onUpdate} />
+      {/* 🛂 the book's passport stamp, for a book finished in 2027 or later (T-0255) */}
+      <PassportStampRow book={book} onUpdate={onUpdate} />
 
       <label className="field">
         <span>Back cover</span>

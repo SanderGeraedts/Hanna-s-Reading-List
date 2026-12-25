@@ -138,6 +138,18 @@ const ALIASES: Record<string, string> = {
   eire: 'Ireland',
   brasil: 'Brazil',
   'u.s.a.': 'United States of America',
+  // T-0255: the full names of the map's short ones ("Bosnia and Herz.")
+  'bosnia and herzegovina': 'Bosnia and Herz.',
+  bosnia: 'Bosnia and Herz.',
+  sarajevo: 'Bosnia and Herz.',
+  'central african republic': 'Central African Rep.',
+  'democratic republic of the congo': 'Dem. Rep. Congo',
+  'dominican republic': 'Dominican Rep.',
+  'equatorial guinea': 'Eq. Guinea',
+  'falkland islands': 'Falkland Is.',
+  'solomon islands': 'Solomon Is.',
+  'south sudan': 'S. Sudan',
+  'western sahara': 'W. Sahara',
 }
 
 /** Lower case without accents ("België" → "belgie", "Ελλάδα" → "ελλαδα"), for the country lookup (T-0041). */

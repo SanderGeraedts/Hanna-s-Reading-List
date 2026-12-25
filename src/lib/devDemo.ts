@@ -1,6 +1,7 @@
 import type { Book } from './library'
 import type { ChoiceEvent } from './creatures/choices'
 import { LETTERS, alphabetYear } from './alphabet'
+import { PILE_CAP, isSomeday, pileBooks, sleepShelfIds, toPilePatch } from './someday'
 
 /**
  * A rich demo shelf for local testing only (T-0153): about 70 made-up books with a year of
@@ -354,7 +355,7 @@ export function demoShelf(today: string): Book[] {
   // ---- the Someday shelf (D-0133): everything above waits on Someday by the rule; made last, so the
   // books above stay as they were. Two Storytel saves (one asks "Still want it?"), two books added
   // by hand on the pile, one of them in Up next. Dragon Saga 1, finished and rated today, brings
-  // the mini tournament.
+  // a finish card for its stars.
   const daysAgo = (k: number) => toUtc(addDays(today, -k)) + 10 * 3_600_000
   const someday = [
     make({ title: 'The Saltwater Letters', formats: ['storytel'], storytelId: 'demo-storytel-save-1', minutes: 540, pages: undefined, addedAt: daysAgo(21), editedAt: daysAgo(21), someday: { since: addDays(today, -21), storytel: true } }),
@@ -370,6 +371,18 @@ export function demoShelf(today: string): Book[] {
   const all = [...queue, ...short, ...sleep, thick, crown[2], crown[3], saga[0], saga[1], saga[2], ...before, lent, ...wishes, ...unread, ...someday, ...more].filter((b, i, all) => all.indexOf(b) === i)
   // the A–Z scarf (T-0249) finished two years ago and one letter short the year before: made last
   all.push(...scarfDemoBooks(all, make, +year, today, addDays))
+  // two Bedtime Fox books waiting on the moonlit shelf of To read (T-0259): made last, so nothing above changes
+  all.push(...[4, 5].map((i) => make({ title: `Bedtime Fox ${i}`, series: 'Bedtime Fox', seriesIndex: i, pages: 90, sleepRead: true, genres: ['Cozy'] })))
+  // ✍️ Authors (T-0260): one author spelled three ways, merged into one page, and a co-written book;
+  // made last, so nothing above changes. The read one was finished last year, so this year's numbers stay.
+  const wrenRead = `${+year - 1}-09-18`
+  all.push(
+    make({ title: 'The Wren House', authors: ['J. K. Wren'], pages: 310, genres: ['Mystery'] }),
+    make({ title: 'A Nest of Letters', authors: ['J. K. Wren'], pages: 280, genres: ['Mystery'] }),
+    make({ title: 'Feathers in the Fog', authors: ['J.K. Wren'], pages: 344, genres: ['Mystery'] }),
+    make({ title: 'Small Wings', authors: ['jk wren'], pages: 236, genres: ['Mystery'], status: 'read', readCount: 1, finished: [wrenRead], started: [addDays(wrenRead, -8)], progress: 1, rating: 4.5, ratingAsked: wrenRead }),
+    make({ title: 'Two Pens, One Harbour', authors: ['Mira Holt', 'Ada Brennan'], pages: 360, genres: ['Literary fiction'] }),
+  )
   // drawn covers, so the year poster and taken-out books show something (Hanna, 2 December)
   all.forEach((b, i) => {
     b.coverUrl ??= demoCover(b, i)
@@ -379,6 +392,20 @@ export function demoShelf(today: string): Book[] {
     b.reactions = i % 2 ? ['cosy'] : ['cried', 'twist']
   })
   return all
+}
+
+/**
+ * `?demo=1&pile=full` (T-0259, dev only): Someday books move onto the demo pile until it holds
+ * PILE_CAP, so the swap question can be tried. The demo shelf only, in this browser.
+ */
+export function fillDemoPile(books: Book[], today: string): Book[] {
+  const sleep = sleepShelfIds(books)
+  let count = pileBooks(books, sleep).length
+  return books.map((b) => {
+    if (count >= PILE_CAP || !isSomeday(b) || sleep.has(b.id) || b.someday?.letGo) return b
+    count++
+    return { ...b, ...toPilePatch(today) }
+  })
 }
 
 /**

@@ -7,6 +7,10 @@ import { cleanRoom, mergeRoom, moveBack, moveIn, roomToSaveBack, sameRoom } from
 import type { Room } from '#/lib/gamesRoom'
 import type { MatchLevels } from '#/lib/darts/levels'
 import type { Battles } from '#/lib/battles'
+import type { Guesses } from '#/lib/predictYear'
+import type { SleepPicks } from '#/lib/sleepMonth'
+import type { Nook } from '#/lib/nook'
+import type { TradingCards } from '#/lib/darts/cards'
 import { loadRoom, saveRoom } from '#/server/games'
 
 /**
@@ -68,7 +72,7 @@ function storeSaved(accountId: string, s: Saved | null) {
   for (const l of listeners) l()
 }
 
-const roomOf = (s: Saved): Room => ({ ...(s.bind && { bind: s.bind }), ...(s.post && { post: s.post }), ...(s.lv && { lv: s.lv }), ...(s.bb && { bb: s.bb }) })
+const roomOf = (s: Saved): Room => ({ ...(s.bind && { bind: s.bind }), ...(s.post && { post: s.post }), ...(s.lv && { lv: s.lv }), ...(s.bb && { bb: s.bb }), ...(s.guess && { guess: s.guess }), ...(s.sm && { sm: s.sm }), ...(s.nook && { nook: s.nook }), ...(s.tc && { tc: s.tc }) })
 
 function subscribe(l: () => void) {
   listeners.add(l)
@@ -127,6 +131,14 @@ export interface GamesRoom {
   lv: MatchLevels | undefined
   /** Bookish Battles (T-0228) */
   bb: Battles | undefined
+  /** 🔮 her year guesses (T-0253) */
+  guess: Guesses | undefined
+  /** 🌙 her sleep reads of the month (T-0258) */
+  sm: SleepPicks | undefined
+  /** 🛋️ the Reading nook (T-0254) */
+  nook: Nook | undefined
+  /** 🃏 the darts trading cards (T-0261) */
+  tc: TradingCards | undefined
   /** how many special editions and postcards are kept */
   caps: { bind: number; post: number }
   read: () => Room
@@ -149,6 +161,10 @@ export function useGamesRoom(accountId: string | null): GamesRoom {
       post: saved?.post,
       lv: saved?.lv,
       bb: saved?.bb,
+      guess: saved?.guess,
+      sm: saved?.sm,
+      nook: saved?.nook,
+      tc: saved?.tc,
       caps: saved ? ROOM_CAPS : EXTRAS_CAPS,
       read: () => {
         const s = readSaved(accountId)
