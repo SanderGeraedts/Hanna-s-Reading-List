@@ -4,6 +4,7 @@ import { PILE_ORDERS, pileLength, sortBySeries, sortPile } from './pileOrder'
 import type { PileOrder } from './pileOrder'
 import { somedayChoices } from './readNext'
 import { SOMEDAY_FROM, isSomeday, pileStateAt, sleepShelfIds, somedayStartDay } from './someday'
+import { toReadPartOf } from './toRead'
 
 /**
  * Someday, round 2 (Hanna, 10 December 2026, T-0192): order choices for the Someday bookcase, a
@@ -130,9 +131,13 @@ export function sortSomeday(someday: readonly Book[], order: SomedayOrder, shelf
 
 const letGo = (b: Book) => !!b.someday?.letGo
 
-/** The books on the Someday bookcase: Someday, not let go, not a sleep read. */
-export function dreamShelf(books: readonly Book[], sleep: ReadonlySet<string> = sleepShelfIds(books)): Book[] {
-  return books.filter((b) => isSomeday(b) && !letGo(b) && !sleep.has(b.id))
+/**
+ * The books on the Someday shelves of the To read bookcase: Someday, not let go, not a sleep read,
+ * and not the month's Someday guest, who stands on the pile (T-0198). The same rule as the
+ * bookcase's sign (toReadPartOf), so the corner's "39 dreams" and "☁️ Someday · 39" agree (T-0259).
+ */
+export function dreamShelf(books: readonly Book[], sleep: ReadonlySet<string> = sleepShelfIds(books), guest?: string): Book[] {
+  return books.filter((b) => toReadPartOf(b, sleep, guest) === 'someday')
 }
 
 /** When she let a book go, on this device (the cloud lists the newest first). */

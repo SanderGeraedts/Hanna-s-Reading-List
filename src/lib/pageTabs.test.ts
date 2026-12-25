@@ -66,7 +66,7 @@ describe('her tabs (Hanna, 3 Dec 2026)', () => {
   })
 
   it('More holds the rest in the usual order (the Veg patch and Bookshop are in Games, 15 Dec 2026)', () => {
-    expect(underMore(DEFAULT_TABS)).toEqual(['books', 'valley', 'games'])
+    expect(underMore(DEFAULT_TABS)).toEqual(['books', 'authors', 'valley', 'games', 'nook', 'passport'])
   })
 
   it('adds up to five, always keeps one, and moves within the row', () => {

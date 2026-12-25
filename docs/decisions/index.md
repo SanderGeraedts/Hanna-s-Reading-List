@@ -174,3 +174,5 @@ None.
 Read the global decisions first (`node_modules/@sandergeraedts/harness/decisions/index.md`),
 # Decisions
 - [D-0145 The Home page is removed, its saved 'home' key is cleared, and her own treats go back to at most 10 waiting](D-0145-home-removed-treats-back-to-10.md): Replaces D-0143: Home (T-0247) taken out; the 'home' key is no longer kept, so the koala, leaves and jobs are cleared on the next save (Hanna's choice); MAX_TREATS back to 10, TREATS_KEPT stays 10; EXTRAS_BUDGET stays 5 kB.
+- [D-0146 One To read bookcase shows the pile, the waiting sleep reads and Someday, and a finish no longer starts a Someday tournament](D-0146-one-to-read-bookcase-and-no-tournament-after-a-finish.md): Pile, moonlit shelf of waiting sleep reads and Someday in one To read bookcase; Someday leaves the switcher, a small Sleep bookcase stays; drags use the existing moves; the after-finish Someday mini tournament is dropped.
+- [D-0147 The games room's own cap is 8 kB](D-0147-the-games-room-cap-is-8-kb.md): ROOM_BUDGET 6 → 8 kB for guess, sm, nook and tc, each with its own budget and a fullest-room test; the games field still holds 64 kB.

@@ -6,6 +6,7 @@ import { sparkle } from './Sparkles'
 import { daysLeftText, daysToFinish } from '#/lib/finishEstimate'
 import { DartsLookOn } from './darts/lookContext'
 import { checkoutSaying, pagesLeft } from '#/lib/darts/sayings'
+import { usualLabel, usualOffer } from '#/lib/usualStep'
 
 type Update = (id: string, patch: Partial<Book> | ((book: Book) => Partial<Book>)) => void
 
@@ -77,6 +78,7 @@ export function QuickUpdate({
             {picked && picked.status !== 'read' ? (
               <QuickCard
                 book={picked}
+                books={books}
                 onUpdate={onUpdate}
                 onMore={() => {
                   close()
@@ -107,14 +109,16 @@ export function QuickUpdate({
   )
 }
 
-/** One book: where she is in big numbers, − / + (hold to go faster), +10, typing, Finished!, More. */
+/** One book: where she is in big numbers, − / + (hold to go faster), +10, her usual, typing, Finished!, More. */
 function QuickCard({
   book,
+  books,
   onUpdate,
   onMore,
   onFinished,
 }: {
   book: Book
+  books: Book[]
   onUpdate: Update
   onMore: () => void
   onFinished: () => void
@@ -128,6 +132,13 @@ function QuickCard({
   const [typing, setTyping] = useState<string | null>(null)
   const [refused, setRefused] = useState(false)
   const step = (n: number) => onUpdate(book.id, (b) => stepPatch(b, n))
+  // "+32 pages, like usual" (T-0263): learned from her logs, hidden without any
+  const usual = useMemo(() => usualOffer(book, books), [book, books])
+  const finish = () => {
+    onUpdate(book.id, (b) => finishPatch(b))
+    onFinished()
+    sparkle()
+  }
 
   const save = () => {
     if (typing === null) return
@@ -197,18 +208,17 @@ function QuickCard({
         </button>
       </div>
 
+      {usual && (
+        <button className="btn quick-usual" onClick={() => (usual.kind === 'finish' ? finish() : step(usual.usual.n))}>
+          {usualLabel(usual)}
+        </button>
+      )}
+
       <div className="quick-actions">
         <button className="btn small" onClick={onMore}>
           More
         </button>
-        <button
-          className="btn primary"
-          onClick={() => {
-            onUpdate(book.id, (b) => finishPatch(b))
-            onFinished()
-            sparkle()
-          }}
-        >
+        <button className="btn primary" onClick={finish}>
           Finished! 🎉
         </button>
       </div>

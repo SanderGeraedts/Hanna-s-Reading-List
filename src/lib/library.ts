@@ -143,6 +143,11 @@ export interface Book {
   genres?: string[]
   /** where the story is set, from Open Library (looked up once for finished books; an empty list means none known) */
   places?: string[]
+  /**
+   * her choice for the book's 🛂 passport stamp (T-0255): a map country, a made-up land's name, or
+   * "-" for "Not in my passport"; missing means automatic, from `places` (passport.ts)
+   */
+  passportPlace?: string
   /** story tropes, hers and from the ready list; one spelling per trope (D-0042); see tropes.ts */
   tropes?: string[]
   /**

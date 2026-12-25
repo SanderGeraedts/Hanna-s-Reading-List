@@ -44,6 +44,7 @@ import { NightScene, PHONE_SCENE, WIDE_SCENE } from './NightScene'
 import { QuiltPicture } from './QuiltDrawing'
 import { hillSheep, quiltAlbum, quiltLine, quiltOn } from '#/lib/night/quilt'
 import type { Pick } from './NightScene'
+import { SleepMonthShelf } from './SleepMonth'
 
 /**
  * The 🌙 Night page (Hanna, 4 December 2026): always night, the whole page dark, also in light
@@ -52,6 +53,7 @@ import type { Pick } from './NightScene'
  * up for whatever she taps, and below it Tonight's listening, the star list and Counting sheep.
  * Nothing plays by itself: only ▶ Lullaby, and an instrument's own ▶ in its card. Worked out
  * from her books; nothing new is saved (only the jump's "seen today" mark on this device).
+ * The felt shelf of sleep reads of the month (T-0258) saves her picks in the games room.
  */
 
 export const NIGHT_JUMP_KEY = 'hannas-reading-list:night-sheep-jumped'
@@ -73,6 +75,8 @@ interface Props {
   /** her calm-sounds volume (0 to 1), which the lullaby plays at */
   soundVolume?: number
   onShowBook?: (id: string) => void
+  /** whose sleep reads of the month (T-0258) */
+  accountId?: string | null
   /** "🌙 Sleep bookcase ›": the shelf, on the Sleep bookcase */
   onOpenSleepCase?: () => void
   /** what follows on the page: the evening concert (T-0234), in the same scroll as the night */
@@ -127,7 +131,7 @@ function Milestones({ list }: { list: readonly Milestone[] }) {
   )
 }
 
-export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOLUME, onShowBook, onOpenSleepCase, after }: Props) {
+export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOLUME, onShowBook, accountId = null, onOpenSleepCase, after }: Props) {
   const phone = usePhone()
   const reduce = useReducedMotion()
   const dogApi = useDog()
@@ -353,6 +357,7 @@ export function NightPage({ books, today = localDay(), soundVolume = DEFAULT_VOL
             </button>
           )}
         </section>
+        <SleepMonthShelf books={books} accountId={accountId} today={today} onShowBook={onShowBook} />
         <section className="dash-card night-lullabies" aria-labelledby="night-lullabies-title">
           <h2 id="night-lullabies-title">Lullabies</h2>
           <p className="small-text">

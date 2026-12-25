@@ -8,6 +8,18 @@ export interface Drop {
   order: string[]
   /** the drop is on a lying book or its pile, so the book is laid flat too (D-0073 §4) */
   lay: boolean
+  /** on the To read bookcase (T-0259): the part it lands in, by its index in the layout's parts */
+  part?: number
+}
+
+/** Which shelf (row, 0 = top) a height `y` above the case's floor is over. */
+export function rowAt(layout: Pick<ShelfLayout, 'rows'>, y: number): number {
+  let row = 0
+  for (let r = 0; r < layout.rows; r++) {
+    row = r
+    if (y >= rowFloorY(r, layout.rows) - SHELF.board) break
+  }
+  return row
 }
 
 /**
@@ -25,11 +37,7 @@ export interface Drop {
  */
 export function dropOrder(others: Book[], layout: ShelfLayout, id: string, x: number, y: number): Drop {
   // which shelf is the pointer over?
-  let row = 0
-  for (let r = 0; r < layout.rows; r++) {
-    row = r
-    if (y >= rowFloorY(r, layout.rows) - SHELF.board) break
-  }
+  const row = rowAt(layout, y)
   const inRow = others.filter((b) => layout.slots.get(b.id)!.row === row)
   const place = (index: number, lay: boolean): Drop => {
     const ids = others.map((b) => b.id)

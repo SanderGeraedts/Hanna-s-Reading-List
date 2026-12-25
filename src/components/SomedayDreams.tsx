@@ -95,7 +95,7 @@ function readFolded(): boolean {
  * of gold and silver stars, joined by thin lines), the count line, the ☁️ Let go cloud with its
  * count, ☁️ Tidy Someday and this week's dream. Flat HTML and SVG over the 3D shelf, no geometry.
  */
-export function SomedayCorner({ books, onUpdate, onShowBook, today = localDay() }: { books: Book[]; onUpdate: Update; onShowBook: (id: string) => void; today?: string }) {
+export function SomedayCorner({ books, onUpdate, onShowBook, guest, today = localDay() }: { books: Book[]; onUpdate: Update; onShowBook: (id: string) => void; /** the month's Someday guest, on the pile (T-0198) */ guest?: string; today?: string }) {
   const [memory, setMemory] = useDreamMemory()
   const [folded, setFoldedState] = useState(readFolded)
   const setFolded = (f: boolean) => {
@@ -111,7 +111,7 @@ export function SomedayCorner({ books, onUpdate, onShowBook, today = localDay() 
   const [letGoDays, setLetGoDays] = useState<Record<string, string>>(readLetGoDays)
   const pile = usePileJoin(books, onUpdate, today)
 
-  const shelf = useMemo(() => dreamShelf(books), [books])
+  const shelf = useMemo(() => dreamShelf(books, undefined, guest), [books, guest])
   const cloud = useMemo(() => cloudBooks(books, letGoDays), [books, letGoDays])
   const stars = useMemo(() => dreamStars(books, memory.swaps, today), [books, memory.swaps, today])
   const week = weekOf(today)

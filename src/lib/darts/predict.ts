@@ -177,6 +177,12 @@ export interface Predict {
   records?: Record<string, TourRecords>
   /** the European Tour's and the Players Championships' seasons: short lines and the race (T-0218) */
   tour?: Tour
+  /**
+   * Trading cards banked from brackets that closed (T-0261): per season ("2026/27") one short list
+   * `name*count*nickname|…` (nickname optional) of her right picks' winners, so no card goes when a
+   * bracket is trimmed to its last 16 or folded into a short line. The two newest seasons only.
+   */
+  cards?: Record<string, string>
 }
 
 export const TOP_SIZE = 32
@@ -775,10 +781,15 @@ export const bracketLabel = (code: string) => `${tournamentOf(code)?.short ?? 'D
 /** The tab's name for a window: "Worlds bracket", "Baltic Sea Open bracket", "📊 PC 17" (T-0218). */
 export const windowLabel = (w: Pick<BracketWindow, 'code' | 'tour'>) => (w.tour ? tourLabel(w.tour) : bracketLabel(w.code))
 
-/** A bracket put in (or replaced in) the open list. */
+/** A bracket put in (or replaced in) the open list; one pushed out of it banks its cards first (T-0261). */
 export function withBracket(p: Predict, b: Bracket): Predict {
-  const open = p.open.filter((x) => idOf(x) !== idOf(b))
-  return { ...p, open: [...open, b].slice(-MAX_OPEN) }
+  const all = [...p.open.filter((x) => idOf(x) !== idOf(b)), b]
+  const open = all.slice(-MAX_OPEN)
+  let cards = p.cards
+  for (const x of all.slice(0, all.length - open.length)) cards = bankCards(cards, x)
+  const out: Predict = { ...p, open }
+  if (cards) out.cards = cards
+  return out
 }
 
 // ---------------------------------------------------------------- afterwards
@@ -820,6 +831,115 @@ export function trimKept(k: KeptBracket, today: string): KeptBracket {
   return rest
 }
 
+// ---------------------------------------------------------------- trading cards (T-0261)
+
+/** the trading cards count from the 2026/27 season */
+export const CARDS_FROM = '2026-12-01'
+/** a season's banked list at most this long (about 3 kB, the architect, 24 Dec 2026) */
+export const CARDS_SEASON_CHARS = 3000
+/** banked seasons kept: the current and the one before */
+export const CARDS_SEASONS = 2
+export const CARD_COUNT_MAX = 999
+const SEASON = /^\d{4}\/\d{2}$/
+export const isSeason = (x: unknown): x is string => typeof x === 'string' && SEASON.test(x)
+
+/** The darts season of a day: 1 Dec to 30 Nov, named by its two years ("2026/27" from 1 Dec 2026). */
+export function seasonOf(day: string): string {
+  const y = Number(day.slice(0, 4))
+  const s = day.slice(5, 7) === '12' ? y : y - 1
+  return `${s}/${String((s + 1) % 100).padStart(2, '0')}`
+}
+
+/** The matches, in playing order, where her pick (person 0) is the real winner; none before CARDS_FROM. */
+export function herRightPicks(b: Pick<Bracket, 'start' | 'size' | 'names' | 'res' | 'picks'> & { code?: string; rd?: number[][] }): number[] {
+  if (b.start < CARDS_FROM) return []
+  const out: number[] = []
+  for (let m = 0; m < matchCount(b as Sized); m++) {
+    const w = b.res[m]
+    if (w >= 0 && b.picks[0]?.[m] === w && b.names[w]) out.push(m)
+  }
+  return out
+}
+
+export interface BankedCard {
+  name: string
+  count: number
+  nick: string | null
+}
+
+const bankText = (s: string) => s.replace(/[*|\u0000-\u001f]/g, '').trim()
+
+/** A season's banked list read: names, counts and nicknames, in their order. */
+export function parseBank(text: string | undefined): BankedCard[] {
+  const out: BankedCard[] = []
+  for (const part of (text ?? '').split('|')) {
+    const [rawName, rawCount, rawNick] = part.split('*')
+    const name = cleanName(bankText(rawName ?? ''))
+    const count = Number(rawCount)
+    if (!name || !Number.isInteger(count) || count < 1) continue
+    const nick = cleanNick(bankText(rawNick ?? ''))
+    const known = out.find((x) => plainName(x.name) === plainName(name))
+    if (known) {
+      known.count = Math.min(CARD_COUNT_MAX, known.count + count)
+      known.nick ??= nick
+    } else out.push({ name, count: Math.min(CARD_COUNT_MAX, count), nick })
+  }
+  return out
+}
+
+/** A banked list written, under CARDS_SEASON_CHARS: nicknames go first (from the end), then the last entries. */
+export function writeBank(list: readonly BankedCard[]): string {
+  const items = list.map((c) => ({ ...c }))
+  const text = () => items.map((c) => `${c.name}*${c.count}${c.nick ? `*${c.nick}` : ''}`).join('|')
+  for (let i = items.length - 1; i >= 0 && text().length > CARDS_SEASON_CHARS; i--) items[i].nick = null
+  while (items.length && text().length > CARDS_SEASON_CHARS) items.pop()
+  return text()
+}
+
+/** A closing bracket's cards added to the bank of its season (the same object back when it gives none). */
+export function bankCards(cards: Record<string, string> | undefined, b: Bracket): Record<string, string> | undefined {
+  const wins = herRightPicks(b)
+  if (!wins.length) return cards
+  const season = seasonOf(b.start)
+  const list = parseBank(cards?.[season])
+  for (const m of wins) {
+    const slot = b.res[m]
+    const name = cleanName(bankText(b.names[slot]))
+    if (!name) continue
+    const nick = cleanNick(bankText(nicknameOf(b, slot) ?? ''))
+    const known = list.find((x) => plainName(x.name) === plainName(name))
+    if (known) {
+      known.count = Math.min(CARD_COUNT_MAX, known.count + 1)
+      if (nick) known.nick = nick
+    } else list.push({ name, count: 1, nick })
+  }
+  return cleanCards({ ...(cards ?? {}), [season]: writeBank(list) })
+}
+
+/** The banked cards made safe: season keys, readable lists, the two newest seasons. */
+export function cleanCards(raw: unknown): Record<string, string> | undefined {
+  if (!isObj(raw)) return undefined
+  const keys = Object.keys(raw)
+    .filter((k) => isSeason(k) && typeof raw[k] === 'string')
+    .sort()
+    .slice(-CARDS_SEASONS)
+  const out: Record<string, string> = {}
+  for (const k of keys) {
+    const text = writeBank(parseBank(raw[k] as string))
+    if (text) out[k] = text
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
+/** Every banked card of `before` is still there in `after` (the bracket MCP server's check). */
+export function cardsKept(before: Pick<Predict, 'cards'>, after: Pick<Predict, 'cards'>): boolean {
+  for (const [season, text] of Object.entries(before.cards ?? {})) {
+    const now = parseBank(after.cards?.[season])
+    for (const c of parseBank(text)) if ((now.find((x) => plainName(x.name) === plainName(c.name))?.count ?? 0) < c.count) return false
+  }
+  return true
+}
+
 /**
  * Brackets whose window has passed (the tab gone) are archived; one where nothing was typed is
  * dropped. Kept brackets older than two years keep only their score line. The same object back
@@ -830,6 +950,7 @@ export function tidyPredict(p: Predict, windows: readonly Window[], today: strin
   const open: Bracket[] = []
   const kept = [...p.kept]
   let tour = p.tour
+  let cards = p.cards
   let changed = false
   for (const b of p.open) {
     // a European Tour event or a PC (T-0218): after its window only its short line stays, in the year view
@@ -838,6 +959,7 @@ export function tidyPredict(p: Predict, windows: readonly Window[], today: strin
       if (today <= addDaysIso(e?.end ?? b.end ?? b.start, TOUR_AFTER)) open.push(b)
       else {
         tour = foldBracket(tour, b)
+        cards = bankCards(cards, b)
         changed = true
       }
       continue
@@ -853,6 +975,8 @@ export function tidyPredict(p: Predict, windows: readonly Window[], today: strin
       continue
     }
     changed = true
+    // its cards are banked first, so none goes with the rounds the archive drops (T-0261)
+    cards = bankCards(cards, b)
     if (b.names.some(Boolean)) kept.push(archive(b, nick))
   }
   const trimmed = kept.map((k) => trimKept(k, today))
@@ -861,6 +985,7 @@ export function tidyPredict(p: Predict, windows: readonly Window[], today: strin
   trimmed.sort((a, b) => a.start.localeCompare(b.start))
   const out: Predict = { ...p, open, kept: trimmed.slice(-MAX_KEPT) }
   if (tour) out.tour = tour
+  if (cards) out.cards = cards
   return out
 }
 
@@ -1335,6 +1460,8 @@ export function cleanPredict(raw: unknown): Predict {
   if (records) out.records = records
   const tour = cleanTour(raw.tour)
   if (tour) out.tour = tour
+  const cards = cleanCards(raw.cards)
+  if (cards) out.cards = cards
   while (byteSize(out) > PREDICT_BUDGET) {
     const i = out.kept.findIndex((k) => k.names)
     if (i >= 0) {
@@ -1350,6 +1477,8 @@ export function cleanPredict(raw: unknown): Predict {
       const code = out.tour.y?.ev.length ? PC : ET
       out.tour = { ...out.tour, [code]: { ...out.tour[code]!, ev: out.tour[code]!.ev.slice(1) } }
     }
+    // the older season's banked cards before an open bracket (T-0261)
+    else if (out.cards && Object.keys(out.cards).length > 1) out.cards = Object.fromEntries(Object.entries(out.cards).sort(([a], [b]) => a.localeCompare(b)).slice(1))
     else if (out.open.length) out.open = out.open.slice(1)
     else break
   }

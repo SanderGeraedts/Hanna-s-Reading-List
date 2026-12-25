@@ -105,7 +105,7 @@ interface Props {
   repair?: { line: string; note: string; onRepair: () => void; onNotNow: () => void }
   /** Holiday mode (30 November 2026): while it is on, her goal and her holiday reads */
   holiday?: { line: string; note: string; reads: Book[] }
-  /** the Someday shelf (D-0133): "Still want it?" and the mini tournament after a finish */
+  /** the Someday shelf (D-0133): "Still want it?" and "Still on your pile?" */
   someday?: React.ReactNode
   /** her sleep reads' ids: their finish card asks only for stars (Hanna, 3 December 2026) */
   sleepIds?: ReadonlySet<string>

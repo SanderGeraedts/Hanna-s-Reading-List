@@ -73,6 +73,21 @@ describe('the Someday order (T-0192)', () => {
   })
 })
 
+describe('the Someday corner counts what is on the Someday shelves (T-0259)', () => {
+  it('leaves out the month’s Someday guest, who stands on the pile, like the bookcase’s sign', async () => {
+    const { splitToRead, partSign } = await import('./toRead')
+    const books = [book('a', { someday: { since: '2026-04-01' } }), book('b', { someday: { since: '2026-04-02' } }), book('guest', { someday: { since: '2026-04-03' } }), book('pile', { addedAt: Date.now() })]
+    const sleep = new Set<string>()
+    const corner = dreamShelf(books, sleep, 'guest')
+    const parts = splitToRead(books, sleep, 'guest')
+    expect(ids(corner)).toEqual(['a', 'b'])
+    expect(ids(parts.someday)).toEqual(ids(corner))
+    expect(partSign('someday', parts.someday.length)).toBe('☁️ Someday · 2')
+    // without a guest this month the guest's book is back on Someday in both
+    expect(dreamShelf(books, sleep)).toHaveLength(splitToRead(books, sleep).someday.length)
+  })
+})
+
 describe('the Let go cloud (T-0192)', () => {
   const gone = (id: string, since: string, extra: Partial<Book> = {}) => book(id, { someday: { since, letGo: true }, ...extra })
 

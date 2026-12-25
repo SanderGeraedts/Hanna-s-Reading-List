@@ -3,6 +3,8 @@ import { allFinishes } from './stats'
 import { bookPages } from './personalRecords'
 import { drawCover, fitText, loadImage, roundRect, wrapText } from './shareImage'
 import type { Rect } from './shareImage'
+import { dominantColour, parseHex, rainbowLayout, rainbowOrder } from './rainbowPoster'
+import type { Rgb } from './rainbowPoster'
 
 /**
  * The year poster (Hanna, 29 November 2026): the year story's last slide, for this year so far or
@@ -57,8 +59,11 @@ export function posterGrid(count: number, box: Rect): { cols: number; cell: { w:
   return { cols, cell: { w, h: w * 1.5 }, gap }
 }
 
-/** The two poster styles (Hanna, 29 November): the cover grid with highlights, or covers only, forming the year. */
-export type PosterStyle = 'grid' | 'digits'
+/**
+ * The poster styles: the cover grid with highlights, or covers only, forming the year (Hanna,
+ * 29 November); and the rainbow, covers in rings round a colour wheel (Hanna, 24 December, T-0257).
+ */
+export type PosterStyle = 'grid' | 'digits' | 'rainbow'
 
 /** Each digit drawn on 5 columns × 7 rows; a 1 is a cover. */
 const DIGITS: Record<string, string[]> = {
@@ -122,6 +127,10 @@ export async function renderYearPoster(d: PosterData, style: PosterStyle = 'grid
   ctx.fillRect(0, 0, W, H)
   if (style === 'digits') {
     await drawDigits(ctx, d)
+    return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not draw the poster'))), 'image/png'))
+  }
+  if (style === 'rainbow') {
+    await drawRainbow(ctx, d)
     return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not draw the poster'))), 'image/png'))
   }
   // soft pastel dots in the corners
@@ -238,4 +247,87 @@ async function drawDigits(ctx: CanvasRenderingContext2D, d: PosterData) {
     if (img) drawCover(ctx, img, r)
     ctx.restore()
   })
+}
+
+/** A cover picture's colour, read from a tiny copy of it; null when the picture can't be read. */
+function pictureColour(img: HTMLImageElement): Rgb | null {
+  try {
+    const c = document.createElement('canvas')
+    c.width = 24
+    c.height = 24
+    const ctx = c.getContext('2d', { willReadFrequently: true })!
+    ctx.drawImage(img, 0, 0, 24, 24)
+    return dominantColour(ctx.getImageData(0, 0, 24, 24).data)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The rainbow (T-0257): every cover of the year in rings round a colour wheel, red at the top going
+ * round to purple, the greys, black and white round the year in the middle. Portrait, like the grid.
+ */
+async function drawRainbow(ctx: CanvasRenderingContext2D, d: PosterData) {
+  const { w: W, h: H, pad } = POSTER
+  const centre = { x: W / 2, y: H / 2 + 20 }
+  const outer = W / 2 - pad
+  const inner = 130
+  // a soft colour wheel behind the covers
+  if ('createConicGradient' in ctx) {
+    const g = ctx.createConicGradient(-Math.PI / 2, centre.x, centre.y)
+    ;['#f6b3b3', '#f9cfa6', '#f7ec9f', '#bfe6b4', '#b3d4f3', '#d2bdf1', '#f6b3b3'].forEach((col, i, all) => g.addColorStop(i / (all.length - 1), col))
+    ctx.globalAlpha = 0.55
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(centre.x, centre.y, outer + 24, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.globalAlpha = 1
+  }
+  ctx.fillStyle = BG
+  ctx.beginPath()
+  ctx.arc(centre.x, centre.y, inner - 8, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.textAlign = 'center'
+  ctx.fillStyle = SOFT
+  ctx.font = `40px ${SERIF}`
+  const pages = d.pages.toLocaleString('en-GB')
+  ctx.fillText(`${d.books.length} ${d.books.length === 1 ? 'book' : 'books'} · ${pages} pages`, W / 2, 170)
+  ctx.font = `italic 34px ${SERIF}`
+  ctx.fillText('My year in colour', W / 2, 225)
+  ctx.fillStyle = INK
+  ctx.font = `700 76px ${SERIF}`
+  ctx.textBaseline = 'middle'
+  ctx.fillText(String(d.year), centre.x, centre.y + 4)
+  ctx.textBaseline = 'alphabetic'
+
+  const images = await Promise.all(d.books.map((b) => (b.coverUrl ? loadImage(b.coverUrl) : Promise.resolve(null))))
+  const colours = d.books.map((b, i) => (images[i] && pictureColour(images[i])) || parseHex(b.color))
+  if (d.books.length === 0) {
+    ctx.fillStyle = SOFT
+    ctx.font = `36px ${SERIF}`
+    ctx.fillText('Your covers fill the wheel as you finish books.', W / 2, centre.y + outer + 90)
+  }
+  const lay = rainbowLayout(rainbowOrder(colours), centre, inner, outer)
+  const cw = lay.w
+  const ch = cw * 1.5
+  for (const s of lay.slots) {
+    const b = d.books[s.index]
+    const r = { x: -cw / 2, y: -ch / 2, w: cw, h: ch }
+    ctx.save()
+    ctx.translate(s.x, s.y)
+    ctx.rotate(s.angle)
+    roundRect(ctx, r, Math.min(12, cw / 7))
+    ctx.clip()
+    ctx.fillStyle = b.color || PASTELS[s.index % PASTELS.length]
+    ctx.fillRect(r.x, r.y, r.w, r.h)
+    const img = images[s.index]
+    if (img) drawCover(ctx, img, r)
+    ctx.restore()
+  }
+
+  ctx.fillStyle = SOFT
+  ctx.font = `28px ${SERIF}`
+  ctx.fillText("Hanna's Reading List", W / 2, H - 50)
+  ctx.textAlign = 'left'
 }

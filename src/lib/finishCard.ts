@@ -1,6 +1,5 @@
 import type { Book } from './library'
 import { RATING_ASK_FROM, lastFinish, pendingRatings } from './ratingAsk'
-import { reactionsOf } from './reactions'
 import { sleepReadIds } from './sleepSeries'
 import { articleLetters } from './alphabet'
 import { planOf } from './azPlan'
@@ -12,27 +11,20 @@ import { planOf } from './azPlan'
  * on the book; a book with all three answered gets no card. Save or Skip counts the finish as
  * asked (`ratingAsked`, as before); Later puts the card away for the rest of the day on this device.
  * No new fields on the book: the answers go in `rating`, `reactions` and `spice`.
+ *
+ * From 24 December 2026 (T-0263) the card asks only for stars: stickers and spice are no longer
+ * asked at a finish, and stay editable in the book panel.
  */
 
 /** What the card still has to ask about this book. */
 export interface FinishParts {
   stars: boolean
-  stickers: boolean
-  spice: boolean
 }
 
-/**
- * What the card asks. A sleep read's card (`sleep`) asks only for stars, never stickers or spice
- * (Hanna, 3 December 2026, (25)).
- */
-export const missingParts = (b: Book, sleep = false): FinishParts => ({
-  stars: !b.rating,
-  stickers: !sleep && reactionsOf(b).length === 0,
-  // 0 is No spice, said on purpose
-  spice: !sleep && b.spice === undefined,
-})
+/** What the card asks: only stars, for every book (T-0263); `sleep` is kept for the callers. */
+export const missingParts = (b: Book, _sleep = false): FinishParts => ({ stars: !b.rating })
 
-export const anyMissing = (p: FinishParts) => p.stars || p.stickers || p.spice
+export const anyMissing = (p: FinishParts) => p.stars
 
 /** The latest finish has been answered: Save or Skip on the card, or all it asks filled in anywhere. */
 export const finishAnswered = (b: Book, sleep = false): boolean => {

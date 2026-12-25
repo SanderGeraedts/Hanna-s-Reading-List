@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { LAWN } from '#/components/games/GardenArt'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -283,6 +284,12 @@ describe('colour check: everything stays readable', () => {
     // the box view's ← All months / Hint / Turn were cream on lilac (1.2:1): now on a card
     expect(rule('.pk-play > .tidy-play-head')).toContain('background: var(--surface)')
   })
+  it('gives the author page’s ← Authors the wallpaper’s dark ink, over the dashboard’s link button (T-0260)', () => {
+    // it was cream var(--text) on the pale lilac page: `.dashboard .link-btn` outranked `.authors-back`
+    const body = rule('.dashboard .link-btn.authors-back')
+    expect(body).toContain('color: var(--header-ink)')
+    expect(body).toContain('font-size: var(--fs-body, 1rem)')
+  })
   it('puts More Packing’s text on cards with their own ink (T-0182)', () => {
     // the open box's heading and its tapes were dark on the night card
     expect(rule('.pk-contents')).toContain('color: var(--text)')
@@ -405,7 +412,7 @@ describe('Games stay readable (Hanna, 5 Dec 2026)', () => {
     for (const card of cardsOnWall) expect(contrast(colourOf('.games-waits', 'color'), card)).toBeGreaterThanOrEqual(4.5)
   })
   it('the empty garden line is dark green on the lawn', () => {
-    expect(contrast(colourOf('.wg-empty-text', 'fill'), parse('#b2dba6'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(colourOf('.wg-empty-text', 'fill'), parse(LAWN))).toBeGreaterThanOrEqual(4.5)
   })
   it('box labels are dark ink on cream paper', () => {
     expect(contrast(colourOf('.pk-label', 'color'), parse('#fffaf0'))).toBeGreaterThanOrEqual(4.5)

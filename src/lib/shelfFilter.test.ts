@@ -306,7 +306,8 @@ describe('sleep reads only on the Sleep bookcase (Hanna, 4 December 2026)', () =
     const read = book({ id: 's2', status: 'read' })
     const want = book({ id: 's3', status: 'want' })
     for (const b of [reading, read, want]) {
-      expect(inBookcase(b, 'sleep', sleep)).toBe(true)
+      // from 24 December 2026 (T-0259) a waiting one stands on To read's moonlit shelf, not on Sleep
+      expect(inBookcase(b, 'sleep', sleep)).toBe(b !== want)
       for (const c of ['all', 'read', 'want', 'digital', 'someday'] as const) expect(inBookcase(b, c, sleep)).toBe(false)
     }
     expect(inBookcase(book({ id: 'x', status: 'reading' }), 'all', sleep)).toBe(true)

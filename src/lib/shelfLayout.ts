@@ -293,6 +293,11 @@ export interface ShelfLayout {
   treasures?: TreasureSlot[]
   /** BOOKS B: how far each row's board sags in the middle (metres, by row), 0 for most (only with ShelfLife) */
   sag?: number[]
+  /**
+   * A bookcase in parts (T-0259: the To read case's pile, sleep reads and Someday): each part's
+   * first and last row (row 0 = top), in the order the parts were given. Only with `parts`.
+   */
+  parts?: Array<{ from: number; to: number }>
   innerWidth: number
   rows: number
   caseWidth: number
@@ -441,7 +446,15 @@ export function computeLayout(
   decorKinds: DecorKind[] = DECOR.map((d) => d.kind).filter((k) => k !== 'shelf-pet'),
   /** life on the shelf (BOOKS B): gap piles, leaning, bookends and the rest; left out, none of it */
   life: ShelfLife | null = null,
+  /**
+   * A bookcase in parts (T-0259): the book ids of each part, top part first. Each part starts on a
+   * shelf of its own, and an empty part still gets one empty shelf (so a drop can land there). A
+   * book in no part stays with the part before it. Left out, the shelf is packed as before.
+   */
+  parts: ReadonlyArray<readonly string[]> | null = null,
 ): ShelfLayout {
+  const partOf = new Map<string, number>()
+  parts?.forEach((ids, i) => ids.forEach((id) => partOf.set(id, i)))
   const decorList = decorKinds.map((k) => ALL_DECOR.find((d) => d.kind === k)!).filter(Boolean)
   const dims = new Map<string, BookDims>()
   const series = seriesGroups(books)
@@ -483,6 +496,19 @@ export function computeLayout(
     let x = 0
     // how tall the thing just left of `x` stands, for a book leaning on it
     let prevTop = 0
+    // the part being packed, and the shelf each part starts on (T-0259)
+    let part = 0
+    const partFrom: number[] = parts ? [0] : []
+    const nextPart = (to: number) => {
+      // each part after the first starts on a new shelf, even after an empty part (its one empty shelf)
+      while (part < to) {
+        part++
+        row++
+        x = 0
+        prevTop = 0
+        partFrom.push(row)
+      }
+    }
     const fit = (width: number, roomy = false) => {
       if (x > 0 && x + width > (roomy ? poseRoom : roomFor(row))) {
         row++
@@ -516,6 +542,8 @@ export function computeLayout(
 
     for (const item of items) {
       const first = item.books[0]
+      const inPart = partOf.get(first.id)
+      if (inPart !== undefined && inPart > part) nextPart(inPart)
       const sep = separators.get(first.id)
       if (sep) {
         const { width, gap, height } = sep.kind === 'nook' ? NOOK : DIVIDER
@@ -650,7 +678,9 @@ export function computeLayout(
       }
       return end
     }
-    return { placed, sepPlaced, ends, comps, gems, row, usedEnd }
+    // empty parts at the end still get their shelf
+    if (parts) nextPart(parts.length - 1)
+    return { placed, sepPlaced, ends, comps, gems, row, usedEnd, partFrom }
   }
 
   const base = noPlan()
@@ -877,7 +907,7 @@ export function computeLayout(
     return { order, plan }
   }
 
-  const { placed, sepPlaced, ends, comps, gems, row, usedEnd } = pass
+  const { placed, sepPlaced, ends, comps, gems, row, usedEnd, partFrom } = pass
 
   let rows = Math.max(minRows, row + 1)
   let decor = placeDecor(rows, usedEnd)
@@ -930,6 +960,7 @@ export function computeLayout(
       }),
       sag: sag!,
     }),
+    ...(parts && { parts: partFrom.map((from, i) => ({ from, to: i + 1 < partFrom.length ? partFrom[i + 1] - 1 : rows - 1 })) }),
     innerWidth,
     rows,
     caseWidth: innerWidth + SHELF.side * 2,

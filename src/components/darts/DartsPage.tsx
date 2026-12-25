@@ -14,6 +14,7 @@ import { DartsMore } from './DartsMore'
 import { Tonight, nextTournament } from './Tonight'
 import { SeasonTab } from './SeasonTab'
 import { PlayersTab } from './PlayersTab'
+import { CardsTab, usePackCount } from './CardsTab'
 import { PlayerPage } from './PlayerPage'
 import { PlayerOpenContext } from './PlayerLink'
 import { InDartsPage } from './DartsFrame'
@@ -27,7 +28,7 @@ export { REAL_DARTS_SCHEDULE } from './Tonight'
 
 /**
  * The 🎯 Darts tab (T-0245 Design, Hanna's grill of 18 Dec 2026): the Tonight card on top, then a
- * row of four tabs, 🔮 Bracket · 📊 Season · 👤 Players · ⋯ More, then the chosen tab's cards.
+ * row of tabs, 🔮 Bracket · 📊 Season · 👤 Players · 🃏 Cards (T-0261) · ⋯ More, then the chosen tab's cards.
  * The old "The Bookworm" page is ⋯ More now; the bracket page is 🔮 Bracket. The walk-on still
  * plays over the page when a new leg starts, whichever tab is open.
  */
@@ -41,12 +42,14 @@ export const forgetDartsTab = () => {
 
 const playerIn = (state: unknown): string | null => (isPlayerEntry(state) ? String((state as Record<string, unknown>)[PLAYER_KEY]) : null)
 
-export type DartsTab = 'bracket' | 'season' | 'players' | 'more'
+export type DartsTab = 'bracket' | 'season' | 'players' | 'cards' | 'more'
 
 export const DARTS_TABS: readonly { id: DartsTab; icon: string; label: string }[] = [
   { id: 'bracket', icon: '🔮', label: 'Bracket' },
   { id: 'season', icon: '📊', label: 'Season' },
   { id: 'players', icon: '👤', label: 'Players' },
+  // 🃏 the trading cards (T-0261)
+  { id: 'cards', icon: '🃏', label: 'Cards' },
   { id: 'more', icon: '⋯', label: 'More' },
 ]
 
@@ -71,6 +74,7 @@ export function DartsPage({ books, accountId, onShowBook, today, start, renderBr
   const nick = nickOf(state.darts)
   const worm = opponentOf(state.darts)
   const [p] = usePredict()
+  const pack = usePackCount(accountId, state.today, p)
   const windows = useMemo(() => decodeWindows(state.darts.t), [state.darts.t])
   const heading = useRef<HTMLHeadingElement>(null)
   const row = useRef<HTMLDivElement>(null)
@@ -236,11 +240,13 @@ export function DartsPage({ books, accountId, onShowBook, today, start, renderBr
               aria-selected={x.id === tab}
               aria-controls="darts-tabpanel"
               tabIndex={x.id === tab ? 0 : -1}
+              aria-label={x.id === 'cards' && pack > 0 ? `Cards, ${pack} new ${pack === 1 ? 'card' : 'cards'} to open` : undefined}
               onClick={() => choose(x.id)}
             >
               <span aria-hidden className="bracket-tab-icon">
                 {x.icon}
                 {x.id === 'bracket' && due > 0 && <span className="bracket-due-dot" />}
+                {x.id === 'cards' && pack > 0 && <span className="tcards-badge">{pack > 9 ? '9+' : pack}</span>}
               </span>
               <span className="darts-tab-word">{x.label}</span>
               {x.id === 'bracket' && due > 0 && <span className="visually-hidden">: something to fill in</span>}
@@ -257,6 +263,7 @@ export function DartsPage({ books, accountId, onShowBook, today, start, renderBr
             ))}
           {tab === 'season' && <SeasonTab nick={nick} today={state.today} onOpenBracket={(id) => (onPickBracket?.(id), choose('bracket'))} onTourYear={setTourYear} />}
           {tab === 'players' && <PlayersTab />}
+          {tab === 'cards' && <CardsTab accountId={accountId} today={state.today} />}
           {tab === 'more' && <DartsMore books={books} state={state} nick={nick} worm={worm} onShowBook={onShowBook} />}
           </InDartsPage.Provider>
         </div>

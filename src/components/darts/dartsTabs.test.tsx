@@ -39,14 +39,14 @@ afterEach(() => {
 })
 
 describe('the tabs (T-0245)', () => {
-  it('Tonight on top, then a tab row "Darts" of four; no bracket on: Season first; the keyboard moves between tabs', () => {
+  it('Tonight on top, then a tab row "Darts" of five (🃏 Cards, T-0261); no bracket on: Season first; the keyboard moves between tabs', () => {
     page()
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(headings[0]).toBe('🎯 Tonight · Mon 1 Mar')
     expect(screen.getByText('No darts on the calendar yet.')).toBeTruthy()
     const row = screen.getByRole('tablist', { name: 'Darts' })
     const tabs = within(row).getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['🔮Bracket', '📊Season', '👤Players', '⋯More'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['🔮Bracket', '📊Season', '👤Players', '🃏Cards', '⋯More'])
     expect(screen.queryByRole('tab', { name: /The Bookworm/ })).toBeNull()
     expect(screen.getByRole('tab', { name: 'Season' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('tabpanel', { name: 'Season' })).toBeTruthy()
@@ -67,7 +67,7 @@ describe('the tabs (T-0245)', () => {
     fireEvent.keyDown(row, { key: 'Home' })
     expect(screen.getByRole('tab', { name: 'Bracket' }).getAttribute('aria-selected')).toBe('true')
     // only the chosen tab is in the Tab order
-    expect(within(row).getAllByRole('tab').map((t) => t.tabIndex)).toEqual([0, -1, -1, -1])
+    expect(within(row).getAllByRole('tab').map((t) => t.tabIndex)).toEqual([0, -1, -1, -1, -1])
   })
 
   it('a link to the old Bookworm page opens More', () => {

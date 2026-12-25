@@ -6,8 +6,8 @@ import { finishCards } from '#/lib/finishCard'
 import { WaitingCard } from './WaitingCard'
 
 /**
- * One finish card in Waiting for you (3 December 2026): stars, stickers and spice together on one
- * card per finished book, only what is missing, saved in one go with Save; Later and Skip.
+ * One finish card in Waiting for you (3 December 2026): one card per finished book; since T-0263 it
+ * asks only stars (stickers and spice stay in the book panel), saved with Save; Later and Skip.
  */
 
 const book = (id: string, over: Partial<Book> = {}): Book => ({
@@ -45,34 +45,35 @@ const cardOf = (id: string) => document.querySelector(`[data-rating-for="${id}"]
 afterEach(cleanup)
 
 describe('the finish card', () => {
-  it('has stars, stickers and spice on one card, and Save saves them together', () => {
+  it('asks only stars (no stickers or spice), and Save saves them (T-0263)', () => {
     render(<Waiting start={[book('a')]} />)
     const card = cardOf('a')!
     expect(card.textContent).toContain('Stars')
-    expect(card.textContent).toContain('Stickers')
-    expect(card.textContent).toContain('Spice')
+    expect(card.textContent).not.toContain('Stickers')
+    expect(card.textContent).not.toContain('Spice')
+    expect(screen.queryByRole('button', { name: 'cried' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'No spice' })).toBeNull()
     // nothing is saved while she picks
     fireEvent.keyDown(screen.getByRole('slider', { name: 'Rating for Book a' }), { key: 'ArrowRight' })
-    fireEvent.click(screen.getByRole('button', { name: 'cried' }))
-    fireEvent.click(screen.getByRole('button', { name: 'No spice' }))
     expect(saved('a').rating).toBeUndefined()
     expect(cardOf('a')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Save: Book a' }))
     const b = saved('a')
     expect(b.rating).toBe(0.5)
-    expect(b.reactions).toEqual(['cried'])
-    expect(b.spice).toBe(0)
+    expect(b.reactions).toBeUndefined()
+    expect(b.spice).toBeUndefined()
     expect(b.ratingAsked).toBe('2026-12-01')
     expect(cardOf('a')).toBeNull()
   })
 
-  it('only asks what is missing: a rated book asks stickers and spice', () => {
-    render(<Waiting start={[book('a', { rating: 4 })]} />)
-    const card = cardOf('a')!
-    expect(card.textContent).not.toContain('Stars')
-    expect(screen.queryByRole('slider', { name: 'Rating for Book a' })).toBeNull()
-    expect(card.textContent).toContain('Stickers')
-    expect(card.textContent).toContain('Spice')
+  it('a rated book without stickers or spice has no card; its stickers and spice stay untouched', () => {
+    render(<Waiting start={[book('a', { rating: 4 }), book('s', { reactions: ['cosy'], spice: 2 })]} />)
+    expect(cardOf('a')).toBeNull()
+    expect(cardOf('s')).not.toBeNull()
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Rating for Book s' }), { key: 'ArrowRight' })
+    fireEvent.click(screen.getByRole('button', { name: 'Save: Book s' }))
+    expect(saved('s').reactions).toEqual(['cosy'])
+    expect(saved('s').spice).toBe(2)
   })
 
   it('a fully answered book has no card', () => {
@@ -83,9 +84,9 @@ describe('the finish card', () => {
 
   it('Skip saves nothing and takes the card off', () => {
     render(<Waiting start={[book('a')]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'cried' }))
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Rating for Book a' }), { key: 'ArrowRight' })
     fireEvent.click(screen.getByRole('button', { name: 'Skip: Book a' }))
-    expect(saved('a').reactions).toBeUndefined()
+    expect(saved('a').rating).toBeUndefined()
     expect(saved('a').ratingAsked).toBe('2026-12-01')
     expect(cardOf('a')).toBeNull()
   })

@@ -22,7 +22,7 @@ export function readNextChoices(books: Book[], today = localDay()): Book[] {
 
 /**
  * The Someday books she could start, by the same rules (never book 3 before book 2), without
- * the ones she let go: the mini tournament after a finish picks from these (D-0133).
+ * the ones she let go: the Someday tournament picks from these (D-0133).
  */
 export function somedayChoices(books: Book[], today = localDay()): Book[] {
   return startable(books, today).filter((b) => isSomeday(b) && !b.someday?.letGo)

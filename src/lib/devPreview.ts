@@ -69,6 +69,22 @@ export const CELEBRATION_PREVIEWS: Record<
   'new-year': { at: [2028, 1, 1, 10, 0] },
   // the New Year goal card (T-0174): 2 January 2027, so last year is 2026
   'fresh-start': { at: [2027, 1, 2, 10, 0] },
+  // 🔮 Predict your year (T-0253): the January card, the 1 July sneak peek and the year story's reveal
+  'predict-jan': { at: [2027, 1, 2, 10, 0] },
+  'predict-july': { at: [2027, 7, 1, 10, 0] },
+  'predict-reveal': { at: [2027, 12, 31, 10, 0] },
+  // 🌙 Sleep read of the month (T-0258): the card for July with a year of picks, lone winners and moons; the first card (December 2026)
+  'sleep-month': { at: [2027, 8, 2, 10, 0] },
+  'sleep-month-jan': { at: [2027, 1, 2, 10, 0] },
+  // 🛋️ the Reading nook (T-0254): opening day, May with 3 to pick, a full corner, and 3 January 2028
+  'nook-empty': { at: [2027, 1, 1, 10, 0] },
+  nook: { at: [2027, 5, 12, 10, 0] },
+  'nook-full': { at: [2027, 12, 20, 10, 0] },
+  'nook-next': { at: [2028, 1, 3, 10, 0] },
+  // 🛂 the reading passport (T-0255): 1 Jan 2027 (empty), 15 Sep 2027 (7 countries) and 3 Jan 2028 (a new passport)
+  'passport-jan': { at: [2027, 1, 1, 10, 0] },
+  passport: { at: [2027, 9, 15, 10, 0] },
+  'passport-next': { at: [2028, 1, 3, 10, 0] },
   // year awards (2 Dec 2026): award night for this year's books
   'award-night': { at: [2026, 12, 21, 19, 0] },
   // the first day of each season (Hanna, 5 Dec 2026): the book room, the window and the dashboard's accent switch
