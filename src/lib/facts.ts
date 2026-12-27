@@ -809,6 +809,10 @@ export function unlockedFacts(
  * The fact a reading day gave her, for the calendar's day panel: the day's own
  * place in her reading days, counted the same way the dashboard counts it. A day
  * she didn't read on, or one still to come, has no fact.
+ *
+ * Counted exactly like the dashboard's Fact of the day (Hanna, 27 December 2026: the two
+ * didn't match): darts days take a darts fact (`dartsDay`), and her newest reading day shows
+ * the fact her mark (`seen`, D-0079) has reached, which is the one the dashboard shows.
  */
 export function factForDay(
   books: Book[],
@@ -817,10 +821,12 @@ export function factForDay(
   facts = FACTS,
   general = GENERAL_FACTS,
   dartsDay?: (day: string) => boolean,
+  seen = 0,
 ): string | null {
   const days = readingDays(books, localDay(now))
   const at = days.indexOf(day)
   if (at < 0) return null
-  const fact = unlockedSequence(days, facts, general, MIX_FROM, 0, INTEREST_TOPICS, INTERESTS_FROM, dartsDay)[at] ?? null
+  const seq = unlockedSequence(days, facts, general, MIX_FROM, factCount(days, seen), INTEREST_TOPICS, INTERESTS_FROM, dartsDay)
+  const fact = (at === days.length - 1 ? seq.at(-1) : seq[at]) ?? null
   return fact === CHECKOUT_OF_THE_DAY ? null : fact
 }

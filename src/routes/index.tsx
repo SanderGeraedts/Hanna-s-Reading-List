@@ -2001,7 +2001,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         )}
         {view === 'calendar' && (
           <PageWhileLoading>
-            <CalendarPage books={books} onShowBook={showBook} onUpdate={updateBook} onAddUpNext={addUpNext} startMonth={search.month} startDay={search.day} accountId={account?.id ?? null} />
+            <CalendarPage books={books} factMark={factMark} onShowBook={showBook} onUpdate={updateBook} onAddUpNext={addUpNext} startMonth={search.month} startDay={search.day} accountId={account?.id ?? null} />
           </PageWhileLoading>
         )}
         {view === 'creatures' && (
