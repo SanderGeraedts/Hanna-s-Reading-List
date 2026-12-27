@@ -7,7 +7,7 @@ import { almostThere } from '#/lib/almostThere'
 import { badgePartyKey, badgePartyNow, bigParty, partyLine } from '#/lib/badgeParty'
 import { confetti } from './Confetti'
 import { birthdayOf, clearBirthday, daysInMonth, readBirthday, subscribeBirthday, writeBirthday } from '#/lib/birthday'
-import { rhythm, WEEKDAY_NAMES } from '#/lib/rhythm'
+import { rhythm, weekdayPages, WEEKDAY_NAMES } from '#/lib/rhythm'
 import type { StatsYear } from '#/lib/yearCompare'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import type { ShareSpec } from '#/lib/shareImage'
@@ -660,23 +660,38 @@ export function RhythmCard({ books, year: forYear }: { books: Book[]; year?: Sta
   const scope = forYear === undefined ? 'recent' : 'period'
   const kept = useKeptDays()
   const r = useMemo(() => rhythm(books, year, undefined, scope, kept), [books, year, scope, kept])
-  const [view, setView] = useState<'week' | 'year'>('week')
-  const values = view === 'week' ? r.weekdays : r.months
-  const labels = view === 'week' ? WEEKDAY_NAMES.map((d) => d.slice(0, 2)) : Array.from({ length: 12 }, (_, i) => monthName(i + 1, 'short').slice(0, 1))
+  const [view, setView] = useState<'week' | 'year' | 'pages'>('week')
+  // average pages per weekday (Hanna, 27 Dec 2026): on the Stats page only
+  const views = scope === 'period' ? (['week', 'pages', 'year'] as const) : (['week', 'year'] as const)
+  const wp = useMemo(() => (view === 'pages' ? weekdayPages(books, year) : null), [books, year, view])
+  const values = view === 'week' ? r.weekdays : view === 'pages' ? wp!.pages : r.months
+  const labels = view === 'year' ? Array.from({ length: 12 }, (_, i) => monthName(i + 1, 'short').slice(0, 1)) : WEEKDAY_NAMES.map((d) => d.slice(0, 2))
   const max = Math.max(1, ...values)
   return (
     <section className="dash-card" aria-labelledby="rhythm-title">
       <div className="dash-card-head">
         <h2 id="rhythm-title">When I read most</h2>
-        <div className="segmented" role="group" aria-label="Weekdays or months">
-          {(['week', 'year'] as const).map((k) => (
+        <div className="segmented" role="group" aria-label={scope === 'period' ? 'Weekdays, pages or months' : 'Weekdays or months'}>
+          {views.map((k) => (
             <button key={k} type="button" className={view === k ? 'active' : undefined} aria-pressed={view === k} onClick={() => setView(k)}>
-              {k === 'week' ? 'Weekdays' : 'Months'}
+              {k === 'week' ? 'Weekdays' : k === 'pages' ? 'Pages' : 'Months'}
             </button>
           ))}
         </div>
       </div>
-      {r.line ? <p className="small-text">{r.line}</p> : <p className="muted small-text">Your reading days show up here.</p>}
+      {view === 'pages' ? (
+        wp!.early ? (
+          <p className="muted small-text">Your pages per weekday fill in once you've read for a couple of weeks.</p>
+        ) : wp!.line ? (
+          <p className="small-text">{wp!.line}</p>
+        ) : (
+          <p className="muted small-text">Your pages per weekday show up here.</p>
+        )
+      ) : r.line ? (
+        <p className="small-text">{r.line}</p>
+      ) : (
+        <p className="muted small-text">Your reading days show up here.</p>
+      )}
       <div className="rhythm-bars" role="img" aria-label={values.map((v, i) => `${labels[i]}: ${v}`).join(', ')}>
         {values.map((v, i) => (
           <span key={i} className="rhythm-bar">
@@ -685,6 +700,11 @@ export function RhythmCard({ books, year: forYear }: { books: Book[]; year?: Sta
           </span>
         ))}
       </div>
+      {view === 'pages' && wp!.unknown > 0 && (
+        <p className="muted small-text">
+          {wp!.unknown === 1 ? "1 book without a page count isn't counted." : `${wp!.unknown} books without a page count aren't counted.`}
+        </p>
+      )}
     </section>
   )
 }

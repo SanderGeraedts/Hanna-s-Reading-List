@@ -1121,7 +1121,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       // ✍️ Authors from the menu opens on the list
       setAuthorPage(null)
       // a page with tabs at the top opens on one of them (My year: the one used last)
-      const target = openHub(to) as Exclude<View, 'year' | 'books'>
+      const target = openHub(to) as Exclude<View, 'year' | 'books' | 'worlds' | 'treats'>
       navigate({ search: target === 'shelf' ? {} : { view: target } })
     },
     [navigate, select],

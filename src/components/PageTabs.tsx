@@ -4,7 +4,7 @@ import { requestBookshop } from './bookshop/BookshopCard'
 import { DEFAULT_TABS, HUBS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subscribeTabs, tabOf, underMore, writeTabs } from '#/lib/pageTabs'
 import type { TabId } from '#/lib/pageTabs'
 
-export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'year' | 'books' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons'
+export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'year' | 'books' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons' | 'worlds' | 'treats'
 
 export const VIEWS = [
   { view: 'shelf', icon: '📚', label: 'Bookshelf' },
@@ -62,6 +62,9 @@ export function tabInfo(id: TabId): { icon: string; label: string; short: string
   // Series, Stats and Albums as three tabs at the top (Hanna, 15 Dec 2026)
   if (id === 'books') return { icon: '📖', label: 'My books', short: 'My books' }
   if (id === 'year') return { icon: '📅', label: 'My year', short: 'My year' }
+  // pages with tabs at the top (Hanna, 27 Dec 2026)
+  if (id === 'worlds') return { icon: '🌍', label: 'Worlds', short: 'Worlds' }
+  if (id === 'treats') return { icon: '🍬', label: 'Treats', short: 'Treats' }
   const v = VIEWS.find((x) => x.view === id)!
   return { icon: v.icon, label: v.label, short: id === 'shelf' ? 'Shelf' : v.label }
 }

@@ -1,6 +1,8 @@
 import type { Book } from './library'
 import { localDay } from './library'
 import { readingDays } from './keptDays'
+import { amountUnit } from './readingLog'
+import { pagesByDay } from './statsMore'
 
 /**
  * When I read most: on which weekdays and in which months the reading log
@@ -52,4 +54,62 @@ export function rhythm(
         ? 'You read just as often on every day of the week.'
         : `You read most on ${tops.slice(0, -1).join(', ')} and ${tops.at(-1)} (${count} each).`
   return { weekdays, months, line }
+}
+
+export interface WeekdayPages {
+  /** average pages on each weekday, Monday first, rounded */
+  pages: number[]
+  /** "You read the most pages on Sundays: 34 on average." */
+  line?: string
+  /** too few days in the span yet to say much (under two weeks) */
+  early: boolean
+  /** books with reading in the span but no page count or length, so not counted */
+  unknown: number
+}
+
+const dayNum = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86_400_000
+
+/**
+ * Pages per weekday (Hanna, 27 December 2026): the average pages she reads on each weekday,
+ * counted over **every** Monday, Tuesday, … in the span (also the ones she didn't read on), so it
+ * shows her habit and not only her good days. A year: 1 January up to today (a past year in
+ * full); all years: from her first reading day; `recent`: the last twelve months. Listening
+ * counts by the estimate, as in Pace; a book with no page count or length is left out.
+ */
+export function weekdayPages(books: Book[], year: number | 'all', today = localDay(), scope: 'recent' | 'period' = 'period'): WeekdayPages {
+  const perDay = pagesByDay(books)
+  const thisYear = Number(today.slice(0, 4))
+  let from: string
+  let to = today
+  if (scope === 'recent') from = `${thisYear - 1}${today.slice(4)}`
+  else if (year === 'all') from = [...perDay.keys()].filter((d) => d <= today).sort()[0] ?? today
+  else {
+    from = `${year}-01-01`
+    if (year < thisYear) to = `${year}-12-31`
+  }
+  const sums = Array(7).fill(0)
+  const counts = Array(7).fill(0)
+  const start = dayNum(from)
+  const end = dayNum(to)
+  for (let n = start; n <= end; n++) counts[(new Date(n * 86_400_000).getUTCDay() + 6) % 7]++
+  for (const [day, p] of perDay) {
+    if (day < from || day > to) continue
+    sums[(new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7] += p
+  }
+  const pages = sums.map((s, i) => (counts[i] ? Math.round(s / counts[i]) : 0))
+  const unknown = books.filter(
+    (b) => amountUnit(b) === 'percent' && Object.entries(b.readingLog ?? {}).some(([d, a]) => a > 0 && d >= from && d <= to),
+  ).length
+  const early = end - start + 1 < 14
+  const best = Math.max(...pages)
+  if (best === 0) return { pages, early, unknown }
+  const tops = pages.map((n, i) => (n === best ? WEEKDAY_NAMES[i] + 's' : null)).filter(Boolean) as string[]
+  const avg = `${best} ${best === 1 ? 'page' : 'pages'} on average`
+  const line =
+    tops.length === 1
+      ? `You read the most pages on ${tops[0]}: ${avg}.`
+      : tops.length === 7
+        ? 'You read just as many pages on every day of the week.'
+        : `You read the most pages on ${tops.slice(0, -1).join(', ')} and ${tops.at(-1)}: ${avg}.`
+  return { pages, line, early, unknown }
 }
