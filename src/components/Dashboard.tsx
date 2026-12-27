@@ -17,7 +17,7 @@ import {
 import { AuthorsCard, BingoCard, PaceCard, SpiceCard, WrappedCard } from './DashboardMore'
 import { MyYearCard } from './MyYearCard'
 import { YearStory } from './YearStory'
-import { pickReadNext, readNextChoices } from '#/lib/readNext'
+import { nextChances, pickReadNextSmart, readNextChoices } from '#/lib/readNext'
 import { finishCards, laterPatch, notLater, readLater, writeLater } from '#/lib/finishCard'
 import { answerSleepAsk, seriesQuestions, sleepAsks, sleepReadIds } from '#/lib/sleepSeries'
 import { WaitingCard } from './WaitingCard'
@@ -1590,11 +1590,14 @@ function TopRatedCard({ books, onShowBook, switcher }: Props & { switcher?: Reac
 
 function ReadNextCard({ books, onShowBook }: Props) {
   const choices = useMemo(() => readNextChoices(books), [books])
+  // the smarter 🎲 (Hanna, 27 Dec 2026): a bigger chance for the books that fit her, and a line why
+  const chances = useMemo(() => nextChances(books, choices), [books, choices])
   const [pickedId, setPickedId] = useState<string | null>(null)
   const picked = choices.find((b) => b.id === pickedId)
+  const why = picked && chances.get(picked.id)?.why
   // on a phone this opens the Storytel app (#65)
   const storytel = picked && storytelLink(picked)
-  const pick = () => setPickedId(pickReadNext(choices, pickedId)?.id ?? null)
+  const pick = () => setPickedId(pickReadNextSmart(choices, chances, pickedId)?.id ?? null)
 
   return (
     <section className="dash-card next-card" aria-labelledby="next-title">
@@ -1613,6 +1616,7 @@ function ReadNextCard({ books, onShowBook }: Props) {
               </button>
             </p>
             {picked.authors.length > 0 && <p className="muted">{picked.authors.join(', ')}</p>}
+            {why && <p className="small-text next-why">{why}</p>}
             <div className="next-actions">
               <button className="btn primary" onClick={() => onShowBook(picked.id)}>
                 Show on the shelf
