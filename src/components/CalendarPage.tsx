@@ -65,6 +65,8 @@ interface Props {
   startDay?: string
   /** signed in: her darts days and tournaments come from her settings (T-0152) */
   accountId?: string | null
+  /** how far along her facts are (D-0079), so a day shows the same fact as the dashboard */
+  factMark?: number
   /** planning a book on a day also puts it in Up next (asks which to swap out when full) */
   onAddUpNext?: (book: Book) => void
 }
@@ -75,11 +77,16 @@ interface Props {
  * reading-day dots with each month's finished covers. Only for looking:
  * dates are changed in the book panel.
  */
-export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay, accountId = null, onAddUpNext }: Props) {
+export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay, accountId = null, onAddUpNext, factMark = 0 }: Props) {
   // darts days (✓) and tournament days (a lilac band) on the month (T-0152 Design §3)
   const [, , , extras] = useOwnChallenges(accountId)
   const dartsDays = useMemo(() => dartsDaysOf(extras.darts), [extras.darts])
   const windows = useMemo(() => decodeWindows(extras.darts?.t, dartsDays), [extras.darts, dartsDays])
+  // the fact a reading day gave her, counted exactly like the dashboard: darts days and her mark too
+  const factOf = useMemo(() => {
+    const dartsDay = dartsDays.size ? (d: string) => dartsDays.has(d) : undefined
+    return (day: string) => factForDay(books, day, new Date(), undefined, undefined, dartsDay, factMark)
+  }, [books, dartsDays, factMark])
   const now = new Date()
   const today = localDay(now)
   const [mode, setModeState] = useState<CalendarMode>('month')
@@ -188,6 +195,7 @@ export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay
             onShowBook={onShowBook}
             onUpdate={onUpdate}
             dartsDays={dartsDays}
+            factOf={factOf}
             windows={windows}
             holiday={extras.holiday}
             concerts={extras.concerts}
@@ -204,6 +212,7 @@ export function CalendarPage({ books, onShowBook, onUpdate, startMonth, startDay
             onShowBook={onShowBook}
             onUpdate={onUpdate}
             dartsDays={dartsDays}
+            factOf={factOf}
             windows={windows}
             holiday={extras.holiday}
             concerts={extras.concerts}
@@ -237,6 +246,7 @@ function MonthView({
   onShowBook,
   onUpdate,
   dartsDays,
+  factOf,
   windows,
   holiday,
   concerts,
@@ -247,6 +257,8 @@ function MonthView({
   concerts?: Concert[]
   onAddUpNext?: (book: Book) => void
   dartsDays: Set<string>
+  /** the fact a reading day gave her, counted like the dashboard (factForDay) */
+  factOf: (day: string) => string | null
   windows: Window[]
   books: Book[]
   year: number
@@ -444,6 +456,7 @@ function MonthView({
         </p>
         </div>
         <CalendarDayAside
+          factOf={factOf}
           celebrations={picked === null ? [] : [...dayCelebrations(dayKey(picked), celebrationSettings, readingDays, today), ...concertDayEntries(concerts, dayKey(picked), today)]}
           birthdays={picked === null ? [] : bookBirthdaysOn(books, dayKey(picked))}
           books={books}
@@ -481,6 +494,7 @@ function WeekView({
   onShowBook,
   onUpdate,
   dartsDays,
+  factOf,
   windows,
   holiday,
   concerts,
@@ -498,6 +512,8 @@ function WeekView({
   onShowBook: (id: string) => void
   onUpdate: (id: string, patch: Partial<Book>) => void
   dartsDays: Set<string>
+  /** the fact a reading day gave her, counted like the dashboard (factForDay) */
+  factOf: (day: string) => string | null
   windows: Window[]
   holiday?: Holiday
   onAddUpNext?: (book: Book) => void
@@ -653,6 +669,7 @@ function WeekView({
         )}
       </div>
       <CalendarDayAside
+        factOf={factOf}
         celebrations={picked === null ? [] : [...dayCelebrations(picked, celebrationSettings, readingDays, today), ...concertDayEntries(concerts, picked, today)]}
         birthdays={picked === null ? [] : bookBirthdaysOn(books, picked)}
         books={books}
@@ -690,6 +707,7 @@ function WeekView({
 }
 
 function CalendarDayAside({
+  factOf,
   books,
   picked,
   name,
@@ -707,6 +725,7 @@ function CalendarDayAside({
   canPlan = false,
   onAddUpNext,
 }: {
+  factOf: (day: string) => string | null
   /** pile books she planned to start that day */
   planned?: Book[]
   /** today or a day to come: she can plan a book on it */
@@ -743,7 +762,7 @@ function CalendarDayAside({
     )
   }
   const day = dayKey(picked)
-  const dayFact = factForDay(books, day)
+  const dayFact = factOf(day)
   const puzzleLine = puzzleDayLine(readLog(), day)
   return (
     <aside className="calendar-day" aria-live="polite">
