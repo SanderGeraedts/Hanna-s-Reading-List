@@ -2,8 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '#/lib/library'
-import { underMore, DEFAULT_TABS } from '#/lib/pageTabs'
-import { tabInfo } from './PageTabs'
+import { HUBS, tabOf } from '#/lib/pageTabs'
 import { PassportPage } from './PassportPage'
 import { PassportStampRow } from './PassportStamp'
 
@@ -47,9 +46,9 @@ const shelf = [
 ]
 
 describe('the Passport page', () => {
-  it('is under More with its icon', () => {
-    expect(underMore(DEFAULT_TABS)).toContain('passport')
-    expect(tabInfo('passport')).toMatchObject({ icon: '🛂', label: 'Passport' })
+  it('is a tab of 🌍 Worlds, with its icon (27 Dec 2026)', () => {
+    expect(tabOf('passport')).toBe('worlds')
+    expect(HUBS.find((h) => h.id === 'worlds')!.subs).toContainEqual({ view: 'passport', label: '🛂 Passport' })
   })
 
   it('before 1 January 2027: a closed passport and when the first one opens', () => {

@@ -14,21 +14,14 @@ export const TAB_IDS = [
   'shelf',
   'dashboard',
   'books',
-  // ✍️ Authors (T-0260), right after My books (where Series is), under More by default
-  'authors',
   'year',
-  'valley',
+  // 🌍 Worlds and 🍬 Treats (Hanna, 27 Dec 2026): the Valley, Night, Reading nook and Passport,
+  // and the Sweet shop and Macarons, each a page with tabs at the top
+  'worlds',
+  'treats',
   'veg',
-  'night',
   'darts',
   'games',
-  'nook',
-  // 🛂 Passport (T-0255), under More by default
-  'passport',
-  // 🍭 Sweet shop (T-0265), under More by default
-  'sweets',
-  // 🧁 Macarons (T-0266), under More by default
-  'macarons',
   'bookshop',
 ] as const
 export type TabId = (typeof TAB_IDS)[number]
@@ -36,8 +29,8 @@ export type TabId = (typeof TAB_IDS)[number]
 /** How many tabs are always in view; the rest go under More. */
 export const MAX_TABS = 5
 
-/** The usual tabs (Hanna's menu, 15 Dec 2026): Bookshelf, Dashboard, My year, Darts and Night. */
-export const DEFAULT_TABS: readonly TabId[] = ['shelf', 'dashboard', 'year', 'darts', 'night']
+/** The usual tabs (Hanna's menu, 15 Dec 2026; Night went into Worlds on 27 Dec 2026). */
+export const DEFAULT_TABS: readonly TabId[] = ['shelf', 'dashboard', 'year', 'darts', 'worlds']
 
 export const isTabId = (x: unknown): x is TabId => typeof x === 'string' && (TAB_IDS as readonly string[]).includes(x)
 
@@ -55,20 +48,32 @@ const inMenus = (id: TabId) => !IN_GAMES.includes(id)
 export const FOLDED_INTO: Readonly<Record<string, TabId>> = {
   calendar: 'year',
   challenges: 'year',
-  orchestra: 'night',
   series: 'books',
   stats: 'books',
   albums: 'books',
-  // the Village, Aquarium, Creatures, Garden and Choice tree are opened from the valley (T-0231)
-  village: 'valley',
-  aquarium: 'valley',
-  creatures: 'valley',
-  garden: 'valley',
-  tree: 'valley',
+  // the Village, Aquarium, Creatures, Garden and Choice tree are opened from the valley (T-0231),
+  // and the valley is a tab of 🌍 Worlds (Hanna, 27 Dec 2026), like Night, the nook and Passport
+  village: 'worlds',
+  aquarium: 'worlds',
+  creatures: 'worlds',
+  garden: 'worlds',
+  tree: 'worlds',
+  valley: 'worlds',
+  night: 'worlds',
+  orchestra: 'worlds',
+  nook: 'worlds',
+  passport: 'worlds',
+  // ✍️ Authors is a tab of My books, the Sweet shop and Macarons of 🍬 Treats (Hanna, 27 Dec 2026)
+  authors: 'books',
+  sweets: 'treats',
+  macarons: 'treats',
 }
 const folded = (t: unknown) => (typeof t === 'string' && Object.hasOwn(FOLDED_INTO, t) ? FOLDED_INTO[t] : t)
 
-/** A stored value made safe: unknown ids and repeats dropped, at most five; nothing left is the usual tabs. */
+/**
+ * A stored value made safe: unknown ids and repeats dropped (two tabs folded into the same page
+ * become one), at most five; nothing left is the usual tabs.
+ */
 export function cleanTabs(raw: unknown): TabId[] {
   if (!Array.isArray(raw)) return [...DEFAULT_TABS]
   // a pinned 🧹 Tidy up became 🎲 Games (5 Dec 2026); Tidy up itself was taken out later that day (T-0166)
@@ -231,8 +236,9 @@ export function addNightOnce(): void {
     return
   }
   const tabs = readTabs()
-  if (tabs.includes('night')) return
-  if (tabs.length < MAX_TABS) writeTabs([...tabs, 'night'])
+  // Night is a tab of 🌍 Worlds now (27 Dec 2026)
+  if (tabs.includes('worlds')) return
+  if (tabs.length < MAX_TABS) writeTabs([...tabs, 'worlds'])
 }
 
 /* ---- pages with tabs at the top (Hanna, 15 Dec 2026) ----------------------------------------- */
@@ -263,6 +269,28 @@ export const HUBS: readonly Hub[] = [
       { view: 'albums', label: '📚 Albums' },
       // the Pop-up book: a paper page per season (T-0237)
       { view: 'popup', label: '📖 Pop-up book' },
+      // ✍️ Authors (T-0260; a tab here since Hanna, 27 Dec 2026)
+      { view: 'authors', label: '✍️ Authors' },
+    ],
+  },
+  // 🌍 Worlds (Hanna, 27 Dec 2026): reopens on the world she visited last
+  {
+    id: 'worlds',
+    remember: true,
+    subs: [
+      { view: 'valley', label: '🏞️ Valley' },
+      { view: 'night', label: '🌙 Night' },
+      { view: 'nook', label: '🛋️ Reading nook' },
+      { view: 'passport', label: '🛂 Passport' },
+    ],
+  },
+  // 🍬 Treats (Hanna, 27 Dec 2026)
+  {
+    id: 'treats',
+    remember: true,
+    subs: [
+      { view: 'sweets', label: '🍭 Sweet shop' },
+      { view: 'macarons', label: '🧁 Macarons' },
     ],
   },
   // playing The Bookworm and the prediction bracket (T-0235)
@@ -278,7 +306,8 @@ export const HUBS: readonly Hub[] = [
 
 /** The menu entry a view sits under: itself, or the page it is a tab of. */
 export function tabOf(view: string): string {
-  if (isValleyPart(view)) return 'valley'
+  // a part of the valley sits under 🌍 Worlds, like the valley itself
+  if (isValleyPart(view)) return 'worlds'
   // the title A–Z plan (T-0248) is a page of Challenges, under My year
   if (view === 'azplan') return 'year'
   return HUBS.find((h) => h.subs.some((s) => s.view === view))?.id ?? view

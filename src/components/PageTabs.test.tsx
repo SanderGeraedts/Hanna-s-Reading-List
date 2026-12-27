@@ -24,12 +24,12 @@ describe('her tabs on a computer (Hanna, 3 Dec 2026)', () => {
     const names = pages()
       .getAllByRole('button')
       .map((t) => t.getAttribute('aria-label'))
-    expect(names).toEqual(['Bookshelf', 'Dashboard', 'My year', 'Darts', 'Night', 'More pages'])
+    expect(names).toEqual(['Bookshelf', 'Dashboard', 'My year', 'Darts', 'Worlds', 'More pages'])
     fireEvent.click(screen.getByRole('button', { name: 'More pages' }))
     const more = within(screen.getByRole('menu', { name: 'More pages' }))
       .getAllByRole('menuitem')
       .map((b) => b.textContent?.trim())
-    expect(more).toEqual(['📖 My books', '✍️ Authors', '🏞️ Valley', '🎲 Games', '🛋️ Reading nook', '🛂 Passport', '🍭 Sweet shop', '🧁 Macarons', '✏️ Pick my tabs'])
+    expect(more).toEqual(['📖 My books', '🍬 Treats', '🎲 Games', '✏️ Pick my tabs'])
   })
 
   it('opening the Bookshop (now from its Games tile) asks for the shop and goes to the dashboard', () => {
@@ -39,17 +39,20 @@ describe('her tabs on a computer (Hanna, 3 Dec 2026)', () => {
     expect(onView).toHaveBeenCalledWith('dashboard')
   })
 
-  it('a page under More opens from there, and More shows as current on it; a part of the valley counts as the Valley', () => {
+  it('a page under More opens from there, and More shows as current on it; a part of the valley counts as Worlds', () => {
     const onView = vi.fn()
-    render(<PageTabs view="creatures" onView={onView} onBookshop={() => {}} />)
+    render(<PageTabs view="macarons" onView={onView} onBookshop={() => {}} />)
     const more = screen.getByRole('button', { name: 'More pages' })
     expect(more.className).toContain('active')
     fireEvent.click(more)
-    const item = screen.getByRole('menuitem', { name: /Valley/ })
+    const item = screen.getByRole('menuitem', { name: /Treats/ })
     expect(item.getAttribute('aria-current')).toBe('page')
     fireEvent.click(item)
-    expect(onView).toHaveBeenCalledWith('valley')
-    for (const old of ['Creatures', 'Garden', 'Village', 'Aquarium', 'Choice tree']) expect(screen.queryByRole('menuitem', { name: new RegExp(old) })).toBeNull()
+    expect(onView).toHaveBeenCalledWith('treats')
+    for (const old of ['Creatures', 'Garden', 'Valley', 'Night', 'Passport', 'Sweet shop', 'Macarons', 'Authors']) expect(screen.queryByRole('menuitem', { name: new RegExp(old) })).toBeNull()
+    cleanup()
+    render(<PageTabs view="creatures" onView={onView} onBookshop={() => {}} />)
+    expect(pages().getByRole('button', { name: 'Worlds' }).className).toContain('active')
   })
 
   it('Pick my tabs: making one a tab and moving it changes the tabs on the computer and the phone alike', () => {
@@ -63,23 +66,23 @@ describe('her tabs on a computer (Hanna, 3 Dec 2026)', () => {
     fireEvent.click(within(top).getByRole('button', { name: 'More pages' }))
     fireEvent.click(screen.getByRole('menuitem', { name: /Pick my tabs/ }))
     const sheet = within(screen.getByRole('dialog', { name: 'Pick my tabs' }))
-    // five already: Valley can't be added until one goes under More
-    expect((sheet.getByRole('button', { name: 'Make Valley a tab' }) as HTMLButtonElement).disabled).toBe(true)
+    // five already: Treats can't be added until one goes under More
+    expect((sheet.getByRole('button', { name: 'Make Treats a tab' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(sheet.getByRole('button', { name: 'Put My year under More' }))
-    fireEvent.click(sheet.getByRole('button', { name: 'Make Valley a tab' }))
-    fireEvent.click(sheet.getByRole('button', { name: 'Move Valley earlier' }))
+    fireEvent.click(sheet.getByRole('button', { name: 'Make Treats a tab' }))
+    fireEvent.click(sheet.getByRole('button', { name: 'Move Treats earlier' }))
     fireEvent.click(sheet.getByRole('button', { name: 'Done' }))
     const [computer, phone] = screen.getAllByRole('navigation', { name: 'Pages' })
     expect(
       within(computer)
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-label')),
-    ).toEqual(['Bookshelf', 'Dashboard', 'Darts', 'Valley', 'Night', 'More pages'])
+    ).toEqual(['Bookshelf', 'Dashboard', 'Darts', 'Treats', 'Worlds', 'More pages'])
     expect(
       within(phone)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['📚Shelf', '📊Dashboard', '🎯Darts', '🏞️Valley', '🌙Night', '⋯More'])
+    ).toEqual(['📚Shelf', '📊Dashboard', '🎯Darts', '🍬Treats', '🌍Worlds', '⋯More'])
   })
 
   it('a Bookshop or Veg patch tab pinned before they moved into Games is gone (15 Dec 2026)', () => {
@@ -120,14 +123,33 @@ describe('pages with tabs at the top (15 Dec 2026)', () => {
     )
     expect(pages().getByRole('button', { name: 'My books' }).className).toContain('active')
     const tabs = within(screen.getByRole('tablist', { name: 'My books' }))
-    expect(tabs.getAllByRole('tab').map((t) => t.textContent)).toEqual(['🗂️ Series', '📈 Stats', '📚 Albums', '📖 Pop-up book'])
+    expect(tabs.getAllByRole('tab').map((t) => t.textContent)).toEqual(['🗂️ Series', '📈 Stats', '📚 Albums', '📖 Pop-up book', '✍️ Authors'])
     fireEvent.click(tabs.getByRole('tab', { name: '📚 Albums' }))
     expect(onView).toHaveBeenCalledWith('albums')
   })
 
   it('no tabs at the top on a page that is not a tab page', () => {
-    const { container } = render(<HubTabs view="valley" onView={() => {}} />)
+    const { container } = render(<HubTabs view="games" onView={() => {}} />)
     expect(container.innerHTML).toBe('')
+  })
+
+  it('Worlds has the Valley, Night, Reading nook and Passport at the top; Treats the Sweet shop and Macarons (27 Dec 2026)', () => {
+    const onView = vi.fn()
+    render(<HubTabs view="night" onView={onView} />)
+    const tabs = within(screen.getByRole('tablist', { name: 'Worlds' }))
+    expect(tabs.getAllByRole('tab').map((t) => t.textContent)).toEqual(['🏞️ Valley', '🌙 Night', '🛋️ Reading nook', '🛂 Passport'])
+    expect(tabs.getByRole('tab', { name: '🌙 Night' }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(tabs.getByRole('tab', { name: '🛂 Passport' }))
+    expect(onView).toHaveBeenCalledWith('passport')
+    cleanup()
+    render(<HubTabs view="sweets" onView={onView} />)
+    expect(within(screen.getByRole('tablist', { name: 'Treats' })).getAllByRole('tab').map((t) => t.textContent)).toEqual(['🍭 Sweet shop', '🧁 Macarons'])
+  })
+
+  it('a Garden and a Night tab pinned before the change become one Worlds tab', () => {
+    localStorage.setItem(TABS_KEY, JSON.stringify(['shelf', 'garden', 'night', 'darts']))
+    render(<PageTabs view="shelf" onView={() => {}} onBookshop={() => {}} />)
+    expect(pages().getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Bookshelf', 'Worlds', 'Darts', 'More pages'])
   })
 
   it('a Calendar tab pinned before the change shows as My year', () => {

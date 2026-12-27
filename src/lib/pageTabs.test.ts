@@ -26,14 +26,14 @@ afterEach(() => {
 })
 
 describe('her tabs (Hanna, 3 Dec 2026)', () => {
-  it('start as Bookshelf, Dashboard, My year, Darts and Night (15 Dec 2026)', () => {
-    expect(DEFAULT_TABS).toEqual(['shelf', 'dashboard', 'year', 'darts', 'night'])
+  it('start as Bookshelf, Dashboard, My year, Darts and Worlds (Night went into Worlds, 27 Dec 2026)', () => {
+    expect(DEFAULT_TABS).toEqual(['shelf', 'dashboard', 'year', 'darts', 'worlds'])
     expect(readTabs()).toEqual(DEFAULT_TABS)
   })
 
   it('a stored value is made safe: unknown ids and repeats dropped, at most five, nothing left is the usual', () => {
-    expect(cleanTabs(['valley', 'nope', 'valley', 'shelf'])).toEqual(['valley', 'shelf'])
-    expect(cleanTabs(['shelf', 'dashboard', 'books', 'valley', 'games', 'darts'])).toHaveLength(5)
+    expect(cleanTabs(['worlds', 'nope', 'worlds', 'shelf'])).toEqual(['worlds', 'shelf'])
+    expect(cleanTabs(['shelf', 'dashboard', 'books', 'worlds', 'games', 'darts'])).toHaveLength(5)
     expect(cleanTabs([])).toEqual(DEFAULT_TABS)
     expect(cleanTabs('shelf')).toEqual(DEFAULT_TABS)
     expect(cleanTabs(null)).toEqual(DEFAULT_TABS)
@@ -42,23 +42,27 @@ describe('her tabs (Hanna, 3 Dec 2026)', () => {
   it('a pinned Calendar, Challenges or Orchestra tab becomes the page it went into (15 Dec 2026)', () => {
     expect(cleanTabs(['shelf', 'calendar', 'challenges', 'darts'])).toEqual(['shelf', 'year', 'darts'])
     expect(cleanTabs(['challenges', 'shelf', 'calendar'])).toEqual(['year', 'shelf'])
-    expect(cleanTabs(['shelf', 'orchestra', 'night'])).toEqual(['shelf', 'night'])
-    expect(cleanTabs(['orchestra', 'valley'])).toEqual(['night', 'valley'])
+    expect(cleanTabs(['shelf', 'orchestra', 'night'])).toEqual(['shelf', 'worlds'])
   })
 
-  it('a pinned Village, Aquarium, Creatures, Garden or Choice tree tab becomes the Valley tab, once (T-0231)', () => {
-    for (const old of ['village', 'aquarium', 'creatures', 'garden', 'tree']) expect(cleanTabs(['shelf', old, 'darts'])).toEqual(['shelf', 'valley', 'darts'])
-    expect(cleanTabs(['garden', 'shelf', 'village', 'tree', 'valley'])).toEqual(['valley', 'shelf'])
-    expect(cleanTabs(['aquarium'])).toEqual(['valley'])
+  it('a pinned Valley, Night, nook or Passport tab (or a part of the valley) becomes Worlds, once (27 Dec 2026)', () => {
+    for (const old of ['village', 'aquarium', 'creatures', 'garden', 'tree', 'valley', 'night', 'nook', 'passport']) expect(cleanTabs(['shelf', old, 'darts'])).toEqual(['shelf', 'worlds', 'darts'])
+    expect(cleanTabs(['garden', 'shelf', 'night', 'passport', 'valley'])).toEqual(['worlds', 'shelf'])
   })
 
-  it('the valley\'s five parts are no tab or More entry, and each sits under the Valley tab (T-0231)', () => {
-    for (const part of ['village', 'aquarium', 'creatures', 'garden', 'tree']) {
+  it('a pinned Sweet shop or Macarons tab becomes Treats, and Authors becomes My books (27 Dec 2026)', () => {
+    expect(cleanTabs(['sweets', 'shelf', 'macarons'])).toEqual(['treats', 'shelf'])
+    expect(cleanTabs(['authors', 'series'])).toEqual(['books'])
+  })
+
+  it('the pages in Worlds, Treats and the valley are no tab or More entry of their own', () => {
+    for (const part of ['village', 'aquarium', 'creatures', 'garden', 'tree', 'valley', 'night', 'nook', 'passport']) {
       expect(TAB_IDS as readonly string[]).not.toContain(part)
       expect(underMore([])).not.toContain(part)
-      expect(tabOf(part)).toBe('valley')
+      expect(tabOf(part)).toBe('worlds')
     }
-    expect(tabOf('valley')).toBe('valley')
+    for (const part of ['sweets', 'macarons']) expect(tabOf(part)).toBe('treats')
+    expect(tabOf('authors')).toBe('books')
   })
 
   it('a pinned Tidy up tab becomes Games (5 Dec 2026)', () => {
@@ -66,18 +70,18 @@ describe('her tabs (Hanna, 3 Dec 2026)', () => {
   })
 
   it('More holds the rest in the usual order (the Veg patch and Bookshop are in Games, 15 Dec 2026)', () => {
-    expect(underMore(DEFAULT_TABS)).toEqual(['books', 'authors', 'valley', 'games', 'nook', 'passport', 'sweets', 'macarons'])
+    expect(underMore(DEFAULT_TABS)).toEqual(['books', 'treats', 'games'])
   })
 
   it('adds up to five, always keeps one, and moves within the row', () => {
-    const four = ['shelf', 'dashboard', 'darts', 'valley'] as const
+    const four = ['shelf', 'dashboard', 'darts', 'worlds'] as const
     expect(addTab(four, 'books')).toEqual([...four, 'books'])
-    expect(addTab(DEFAULT_TABS, 'valley')).toEqual(DEFAULT_TABS)
-    expect(removeTab(DEFAULT_TABS, 'year')).toEqual(['shelf', 'dashboard', 'darts', 'night'])
+    expect(addTab(DEFAULT_TABS, 'treats')).toEqual(DEFAULT_TABS)
+    expect(removeTab(DEFAULT_TABS, 'year')).toEqual(['shelf', 'dashboard', 'darts', 'worlds'])
     expect(removeTab(['shelf'], 'shelf')).toEqual(['shelf'])
-    expect(moveTab(DEFAULT_TABS, 'darts', -1)).toEqual(['shelf', 'dashboard', 'darts', 'year', 'night'])
+    expect(moveTab(DEFAULT_TABS, 'darts', -1)).toEqual(['shelf', 'dashboard', 'darts', 'year', 'worlds'])
     expect(moveTab(DEFAULT_TABS, 'shelf', -1)).toEqual(DEFAULT_TABS)
-    expect(moveTab(DEFAULT_TABS, 'night', 1)).toEqual(DEFAULT_TABS)
+    expect(moveTab(DEFAULT_TABS, 'worlds', 1)).toEqual(DEFAULT_TABS)
   })
 
   it('are kept on this device, and bad stored text reads as the usual', () => {
@@ -143,12 +147,12 @@ describe('swiping on a phone', () => {
   })
 })
 
-describe('🌙 Night joins her tabs once (4 Dec 2026)', () => {
+describe('🌙 Night joins her tabs once (4 Dec 2026), as Worlds since 27 Dec 2026', () => {
   it('is added at the end once when there is room, and not again after she moves it away', async () => {
     const { addNightOnce } = await import('./pageTabs')
     writeTabs(['shelf', 'dashboard', 'darts'])
     addNightOnce()
-    expect(readTabs()).toEqual(['shelf', 'dashboard', 'darts', 'night'])
+    expect(readTabs()).toEqual(['shelf', 'dashboard', 'darts', 'worlds'])
     writeTabs(['shelf', 'dashboard', 'darts'])
     addNightOnce()
     expect(readTabs()).toEqual(['shelf', 'dashboard', 'darts'])
@@ -160,12 +164,12 @@ describe('🌙 Night joins her tabs once (4 Dec 2026)', () => {
     expect(readTabs()).toEqual(DEFAULT_TABS)
   })
 
-  it('with five tabs and no Night it waits under More', async () => {
+  it('with five tabs and no Worlds it waits under More', async () => {
     const { addNightOnce } = await import('./pageTabs')
-    writeTabs(['shelf', 'dashboard', 'year', 'darts', 'valley'])
+    writeTabs(['shelf', 'dashboard', 'year', 'darts', 'books'])
     addNightOnce()
-    expect(readTabs()).toEqual(['shelf', 'dashboard', 'year', 'darts', 'valley'])
-    expect(underMore(readTabs())).toContain('night')
+    expect(readTabs()).toEqual(['shelf', 'dashboard', 'year', 'darts', 'books'])
+    expect(underMore(readTabs())).toContain('worlds')
   })
 })
 
@@ -180,11 +184,21 @@ describe('pages with tabs at the top (15 Dec 2026)', () => {
   it('a tab of My year is under the My year entry, other pages under themselves', () => {
     expect(tabOf('calendar')).toBe('year')
     expect(tabOf('challenges')).toBe('year')
-    expect(tabOf('valley')).toBe('valley')
-    expect(openHub('valley')).toBe('valley')
-    // a part of the valley is under the Valley entry, and opens itself when asked for (T-0231)
-    expect(tabOf('garden')).toBe('valley')
+    expect(tabOf('games')).toBe('games')
+    expect(openHub('games')).toBe('games')
+    // a part of the valley is under Worlds, and opens itself when asked for (T-0231)
+    expect(tabOf('garden')).toBe('worlds')
     expect(openHub('garden')).toBe('garden')
+  })
+  it('Worlds reopens on the world she visited last, and starts on the Valley (27 Dec 2026)', () => {
+    expect(openHub('worlds')).toBe('valley')
+    rememberSub('passport')
+    expect(openHub('worlds')).toBe('passport')
+    expect(openHub('treats')).toBe('sweets')
+    rememberSub('macarons')
+    expect(openHub('treats')).toBe('macarons')
+    // each page keeps its own
+    expect(openHub('worlds')).toBe('passport')
   })
   it('a bad stored value or blocked storage reads as the first tab', () => {
     localStorage.setItem(HUB_KEY, '{oops')
