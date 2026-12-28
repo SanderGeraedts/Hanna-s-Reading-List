@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { NIGHT_TAB_KEY, TABS_KEY, writeTabs } from '#/lib/pageTabs'
 
 const requestBookshop = vi.fn()
-vi.mock('./bookshop/BookshopCard', () => ({ requestBookshop: () => requestBookshop() }))
+vi.mock('./bookshop/bookshopRequest', () => ({ requestBookshop: () => requestBookshop() }))
 
 const { BottomBar, HubTabs, PageTabs, openBookshop } = await import('./PageTabs')
 

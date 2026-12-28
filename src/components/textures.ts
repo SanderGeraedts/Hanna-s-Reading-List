@@ -1,3 +1,5 @@
+import { parseHex, shade, contrastRatio, inkFor, DARK_INK, relativeLuminance } from '#/lib/ink'
+import { backText } from '#/lib/sceneMath'
 import * as THREE from 'three'
 import type { Book } from '#/lib/library'
 import type { WallPattern, Wallpaper, Wood } from '#/lib/room'
@@ -70,51 +72,8 @@ function bookTexture(c: HTMLCanvasElement) {
   return t
 }
 
-function parseHex(hex: string): [number, number, number] {
-  const n = parseInt(hex.replace('#', ''), 16)
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}
-
-export function shade(hex: string, amount: number) {
-  const [r, g, b] = parseHex(hex)
-  const f = (v: number) =>
-    Math.round(amount >= 0 ? v + (255 - v) * amount : v * (1 + amount))
-      .toString(16)
-      .padStart(2, '0')
-  return `#${f(r)}${f(g)}${f(b)}`
-}
-
-const DARK_INK = '#1d1a16'
-const LIGHT_INK = '#f6efe1'
-
-function relativeLuminance(hex: string) {
-  const [r, g, b] = parseHex(hex).map((v) => {
-    const c = v / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-/** The WCAG contrast ratio of two colours (1–21). */
-export function contrastRatio(a: string, b: string) {
-  const la = relativeLuminance(a)
-  const lb = relativeLuminance(b)
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
-}
-
-/**
- * Dark or light text, whichever reads on `bg`: white on dark and dark on light
- * by brightness (#180), switching to the other ink only where the first would
- * read below 3:1 and the other reads better (T-0019, chosen spine colours).
- */
-export function inkFor(bg: string) {
-  const [r, g, b] = parseHex(bg)
-  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-  const ink = lum > 0.6 ? DARK_INK : LIGHT_INK
-  const other = ink === DARK_INK ? LIGHT_INK : DARK_INK
-  const mine = contrastRatio(ink, bg)
-  return mine < 3 && contrastRatio(other, bg) > mine ? other : ink
-}
+// colour sums in ink.ts, without three.js, for the book panel (T-0271)
+export { shade, contrastRatio, inkFor }
 
 function accentFor(bg: string) {
   const [r, g, b] = parseHex(bg)
@@ -2187,13 +2146,8 @@ function midnightWall() {
   return t
 }
 
-/** Text printed on the back cover: the blurb, or a short placeholder when there is none. */
-export function backText(book: Book) {
-  return (
-    book.description?.trim() ||
-    `A book on Hanna's reading list${book.year ? `, first published in ${book.year}` : ''}.`
-  )
-}
+/** Text printed on the back cover: in sceneMath.ts, without three.js (T-0271). */
+export { backText }
 
 // ---------------------------------------------------------------------------
 // Coloured and patterned page edges (#98)

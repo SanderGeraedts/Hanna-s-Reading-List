@@ -1,6 +1,6 @@
 import type { Book } from '#/lib/library'
 import { DETAILS, DETAIL_LABEL, DETAIL_TAB, misses, onShelf } from '#/lib/missingDetails'
-import { openNextBookOn } from './BookPanel'
+import { openNextBookOn } from './bookPanelTab'
 
 /**
  * Going through the books one at a time (T-0129): the books that still miss something, in title

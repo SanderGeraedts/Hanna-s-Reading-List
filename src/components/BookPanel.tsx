@@ -27,7 +27,8 @@ import { StarRating } from './StarRating'
 import { ReactionStickers } from './ReactionStickers'
 import { AwardNominate } from './Awards'
 import { NO_SPICE, ratingText, spiceText } from '#/lib/ratings'
-import { backText } from './textures'
+import { backText } from '#/lib/sceneMath'
+import { openNextBookOn, peekWantedTab, takeWantedTab } from './bookPanelTab'
 import { MergeSection } from './MergeSection'
 import { EdgesField } from './EdgesField'
 import { SpineColourField } from './SpineColourField'
@@ -69,15 +70,8 @@ export type TabId = (typeof TABS)[number][0]
  * detail is filled in. The next panel to open takes it once; otherwise it opens on Reading.
  * The old Details and Looks tabs are now More.
  */
-let wantedTab: TabId | null = null
-export function openNextBookOn(tab: TabId | 'details' | 'looks') {
-  wantedTab = tab === 'details' || tab === 'looks' ? 'more' : tab
-}
-function takeWantedTab(): TabId | null {
-  const t = wantedTab
-  wantedTab = null
-  return t
-}
+// in bookPanelTab.ts, so pages can ask for a tab without loading the panel (T-0271)
+export { openNextBookOn }
 
 interface Props {
   /** her account, for the year awards' nominations (2 Dec 2026); left out = this device only */
@@ -472,7 +466,7 @@ export function BookPanel({
   // the wanted tab (T-0129) is read on mount and taken once per opened book (T-0147): reading
   // it in the initializer without taking it survives StrictMode's double call, and the
   // effect only takes it again when another book is shown in the same panel
-  const [tab, setTab] = useState<TabId>(() => wantedTab ?? 'reading')
+  const [tab, setTab] = useState<TabId>(() => peekWantedTab() ?? 'reading')
   const tabFor = useRef<string | null>(null)
   useEffect(() => {
     if (tabFor.current === book.id) return

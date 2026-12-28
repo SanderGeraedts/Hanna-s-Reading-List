@@ -44,6 +44,9 @@ export function usePrefetchPages(ready: boolean): void {
       void import('#/components/StatsPage')
       void import('#/components/ChallengesPage')
       void import('#/components/CalendarPage')
+      // the book panel and the Add dialog: their own files since T-0271, the likeliest taps
+      void import('#/components/BookPanel')
+      void import('#/components/AddBookDialog')
     }, 2000)
   }, [ready])
 }

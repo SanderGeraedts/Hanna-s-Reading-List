@@ -1,7 +1,9 @@
-import * as THREE from 'three'
 import { PHONE_MAX_WIDTH } from '#/lib/phoneLayout'
 
 /** share of a phone screen taken by the header at the top, until its real height is known */
+// three.js's MathUtils.DEG2RAD, without loading three.js for the book panel (T-0271)
+const DEG2RAD = Math.PI / 180
+
 export const HEADER_SHARE = 0.1
 
 /** the details sheet on a phone: its lowest height (the handle and the title) and its highest share */
@@ -108,7 +110,7 @@ export const SHEET_MAX_WIDTH = PHONE_MAX_WIDTH
 
 /** distance from the camera at which a book of height `h` fills `fill` of the view's height */
 export function inspectDistance(h: number, fill: number, fov: number) {
-  return h / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * fill)
+  return h / (2 * Math.tan((fov / 2) * DEG2RAD) * fill)
 }
 
 export interface PlacementInput {

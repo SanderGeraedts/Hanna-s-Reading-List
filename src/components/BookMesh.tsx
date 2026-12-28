@@ -1,3 +1,4 @@
+import { nearestTurn } from '#/lib/sceneMath'
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { RefObject } from 'react'
 import * as THREE from 'three'
@@ -249,9 +250,8 @@ function signedMaterial() {
 /** The colour the pages' top edges take under dust. */
 const DUST_GREY = new THREE.Color('#9e988c')
 
-export function nearestTurn(angle: number, ref: number) {
-  return angle + Math.round((ref - angle) / TAU) * TAU
-}
+// in sceneMath.ts, without three.js (T-0271)
+export { nearestTurn }
 
 /**
  * `fill`: for a CD case or box set (Hanna, 1 Dec: no stretched covers), a cover narrower than the

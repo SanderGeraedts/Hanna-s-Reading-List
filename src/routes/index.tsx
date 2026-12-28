@@ -1,27 +1,30 @@
-import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ClientOnly, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { ZOOM_MAX, clampZoom } from '#/components/BookshelfScene'
+import { ZOOM_MAX, clampZoom } from '#/lib/sceneMath'
 import type { FloorState } from '#/components/BookshelfScene'
-import { SintCorner } from '#/components/SintCorner'
+const SintCorner = lazy(() => import('#/components/SintCorner').then((m) => ({ default: m.SintCorner })))
 import { useCelebrationSettings } from '#/components/useCelebrations'
 import { useMinuteClock } from '#/components/creatures/CreaturesContext'
 import { sintOffset } from '#/lib/sinterklaasShoe'
 import { withPepernoot } from '#/lib/sintStore'
 import type { SintRecord } from '#/lib/sintStore'
 import type { Concert } from '#/lib/concerts'
-import { SafeBookshelf } from '#/components/SafeBookshelf'
+// T-0271: the 3D shelf (three.js) comes in a file of its own, so the page around it and the
+// dashboard are up before it; until it arrives the stage shows the same "Building the shelf…"
+const SafeBookshelf = lazy(() => import('#/components/SafeBookshelf').then((m) => ({ default: m.SafeBookshelf })))
 import { useNarrow } from '#/components/common'
 import { ShelfPanButtons } from '#/components/ShelfPanButtons'
 import type { PanDirection, PanEdges } from '#/lib/shelfPan'
 import { SHELF_CONTROLS_ATTR } from '#/lib/shelfPan'
-import { AddBookDialog } from '#/components/AddBookDialog'
-import { BookPanel, openNextBookOn } from '#/components/BookPanel'
+const AddBookDialog = lazy(() => import('#/components/AddBookDialog').then((m) => ({ default: m.AddBookDialog })))
+const BookPanel = lazy(() => import('#/components/BookPanel').then((m) => ({ default: m.BookPanel })))
+import { openNextBookOn } from '#/components/bookPanelTab'
 import { useBookFromLink } from '#/components/useBookFromLink'
 import { CoverPicker } from '#/components/CoverPicker'
 import type { SeriesChoice } from '#/lib/sleepSeries'
 import { joinSeries, markSleepSeries, notInSeries, readingDay, seriesQuestions, sleepSeriesKeys } from '#/lib/sleepSeries'
 import type { Face } from '#/components/BookPanel'
-import { nearestTurn } from '#/components/BookMesh'
+import { nearestTurn } from '#/lib/sceneMath'
 import type { InspectTarget } from '#/components/BookMesh'
 import { SORT_LABELS, inStatusOrder, localDay, statusPatch, timesRead, useLibrary } from '#/lib/library'
 import { progressPatch } from '#/lib/readingLog'
@@ -39,7 +42,7 @@ import { readNextChoices, somedayChoices } from '#/lib/readNext'
  * until she taps them.
  */
 const Dashboard = lazy(() => import('#/components/Dashboard').then((m) => ({ default: m.Dashboard })))
-import { BadgeToasts } from '#/components/NewBlocks'
+const BadgeToasts = lazy(() => import('#/components/NewBlocks').then((m) => ({ default: m.BadgeToasts })))
 import { QuickUpdate } from '#/components/QuickUpdate'
 import { SparkleLayer, puffDust, sparkle } from '#/components/Sparkles'
 import { blowDustPatch, dustLevel, openedPatch } from '#/lib/dust'
@@ -66,8 +69,8 @@ import { repairedDaySet, streakDaySet } from '#/lib/repair'
 import { streakCandle } from '#/lib/streakCandle'
 import { readingStreak } from '#/lib/insights'
 import { holidayOn } from '#/lib/holiday'
-import { DogContextProvider, useDogState } from '#/components/dog/DogContext'
-import { DogSheet } from '#/components/dog/DogSheet'
+import { DogContextProvider, useDog, useDogState } from '#/components/dog/DogContext'
+const DogSheet = lazy(() => import('#/components/dog/DogSheet').then((m) => ({ default: m.DogSheet })))
 import { daysToKeep, keptDaySet } from '#/lib/keptDays'
 import { PracticeContext } from '#/components/PracticeContext'
 import type { PracticeState } from '#/components/PracticeContext'
@@ -79,7 +82,8 @@ import { WishCard } from '#/components/WishCard'
 import { BlindDateCard } from '#/components/BlindDateCard'
 import { acceptPatch } from '#/lib/blindDate'
 import { PileTournament } from '#/components/PileTournament'
-import { RoomPanel, useRoom } from '#/components/RoomPanel'
+import { useRoom } from '#/components/useRoom'
+const RoomPanel = lazy(() => import('#/components/RoomPanel').then((m) => ({ default: m.RoomPanel })))
 import { useWeather } from '#/components/useWeather'
 import { windowView } from '#/lib/weather'
 import { ducksQuack, gardenMood } from '#/lib/garden/gardenSounds'
@@ -123,8 +127,8 @@ import { useSwipePages } from '#/components/useSwipePages'
 import type { View } from '#/components/PageTabs'
 import { shelfLine } from '#/lib/shelfHeader'
 import { MissingDetails } from '#/components/MissingDetails'
-import { SeriesPage } from '#/components/SeriesPage'
-import { AuthorsPage } from '#/components/AuthorsPage'
+const SeriesPage = lazy(() => import('#/components/SeriesPage').then((m) => ({ default: m.SeriesPage })))
+const AuthorsPage = lazy(() => import('#/components/AuthorsPage').then((m) => ({ default: m.AuthorsPage })))
 import { authorNameKey } from '#/lib/authors'
 import { MissingWalk, openForWalk } from '#/components/MissingWalk'
 import { isCategory, ownedDecor } from '#/lib/creatures/shop'
@@ -186,8 +190,8 @@ import { bracketOf, bracketsOn, bracketTrophies, picksForTomorrow, tidyPredict, 
 import { decodeWindows } from '#/lib/darts/tournaments'
 import { usePredict, usePredictSync } from '#/components/darts/predict/usePredict'
 import { useGamesRoom, useGamesRoomSync } from '#/components/games/useGamesRoom'
-import { BracketPage } from '#/components/darts/predict/BracketPage'
-import { TourPcPage } from '#/components/darts/predict/TourPcPage'
+const BracketPage = lazy(() => import('#/components/darts/predict/BracketPage').then((m) => ({ default: m.BracketPage })))
+const TourPcPage = lazy(() => import('#/components/darts/predict/TourPcPage').then((m) => ({ default: m.TourPcPage })))
 import { PC } from '#/lib/darts/tour'
 import { christmasDays, christmasRoom } from '#/lib/christmas'
 import { allShelfTreasures, arrangeShelf, celebrationTreasures } from '#/lib/shelfArrange'
@@ -200,13 +204,24 @@ import { setDartsShelfInfo } from '#/lib/darts/arrange'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import { PodcastSheet } from '#/components/podcasts/PodcastSheet'
 import { NewYearFireworks } from '#/components/NewYearFireworks'
-import { YearStory } from '#/components/YearStory'
-import { ShelfReplayDialog } from '#/components/ShelfReplay'
+const YearStory = lazy(() => import('#/components/YearStory').then((m) => ({ default: m.YearStory })))
+const ShelfReplayDialog = lazy(() => import('#/components/ShelfReplay').then((m) => ({ default: m.ShelfReplayDialog })))
 import { FIRST_REPLAY_YEAR, yearStarted } from '#/lib/replay'
 import { withPodcasts } from '#/lib/podcasts/sheet'
 import type { PodcastsChange } from '#/lib/podcasts/sheet'
 import { hasNew } from '#/lib/podcasts/store'
 import { episodesOf, useFeeds } from '#/lib/podcasts/useFeeds'
+
+/** Her dog's sheet (T-0155), its file fetched only once the panel opens (T-0271). */
+function DogSheetWhenOpen() {
+  const dog = useDog()
+  if (!dog?.panel) return null
+  return (
+    <Suspense fallback={null}>
+      <DogSheet />
+    </Suspense>
+  )
+}
 
 export const Route = createFileRoute('/')({
   component: Home,
@@ -1642,6 +1657,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           </div>
         )}
         <ClientOnly fallback={<div className="stage-loading">Building the shelf…</div>}>
+          <Suspense fallback={<div className="stage-loading">Building the shelf…</div>}>
           <SafeBookshelf
             books={shown}
             // bedtime's pillow book (T-0226) comes from her whole shelf, whatever the filter
@@ -1708,11 +1724,13 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             sint={sintScene}
             podcasts={podcastScene}
           />
+          </Suspense>
         </ClientOnly>
         <PodcastSheet podcasts={treatExtras.podcasts} onChange={podcastsChange} />
         {/* New Year's fireworks over the shelf (T-0204): at midnight or the first visit on 1 January, once per device */}
         <NewYearFireworks books={books} shown={!offShelf} onStory={setNewYearStory} />
         {newYearStory !== null && (
+          <Suspense fallback={null}>
           <YearStory
             books={books}
             year={newYearStory}
@@ -1725,13 +1743,16 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             awards={treatExtras.awards}
             replay={{ wood: room.wood, arrangement, books: replayDemo?.case === 'year' ? replayDemo.books : undefined, open: replayDemo?.case === 'year' }}
           />
+          </Suspense>
         )}
         {replayOpen && replayStarted && (
+          <Suspense fallback={null}>
           <ShelfReplayDialog
             props={{ books: replayBooksFrom, year: replayYear, to: replayToday, arrangement, wood: room.wood }}
             onClose={() => setReplayOpen(false)}
             returnFocus={() => (narrow ? document.querySelector<HTMLElement>('.view-menu > summary') : replayPill.current)}
           />
+          </Suspense>
         )}
         {/* the lit fire's still amber warmth at the lower right of the room: no light, no draw call */}
         {!offShelf && !selected && fireGlow !== 'off' && <div className={`cosy-fire-glow${fireGlow === 'cold' ? ' cold-day' : ''}`} aria-hidden />}
@@ -1793,7 +1814,9 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         )}
         {/* her Sinterklaas weeks (Hanna, 5 Dec 2026): the shoe, its surprise, the present and the pepernoten */}
         {!offShelf && !selected && loaded && (
-          <SintCorner books={books} rec={treatExtras.sint} now={sintClock} settings={sintSettings} onChange={sintChange} onShowBook={showBook} onAddUpNext={addUpNext} />
+          <Suspense fallback={null}>
+            <SintCorner books={books} rec={treatExtras.sint} now={sintClock} settings={sintSettings} onChange={sintChange} onShowBook={showBook} onAddUpNext={addUpNext} />
+          </Suspense>
         )}
         {/* Someday, round 2 (T-0192): the dream sky, the ☁️ Let go cloud, Tidy Someday and this week's dream */}
         {!offShelf && !selected && loaded && toReadCase && <SomedayCorner books={books} guest={sdGuest} onUpdate={updateBook} onShowBook={showBook} />}
@@ -1835,6 +1858,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           }
         />
         {roomOpen && !offShelf && (
+          <Suspense fallback={null}>
           <RoomPanel
             books={books}
             treasures={{
@@ -1894,9 +1918,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 : undefined
             }
           />
+          </Suspense>
         )}
         {/* her panel also opens over the dashboard, from the dog line in Reading today (T-0155) */}
-        <DogSheet />
+        <DogSheetWhenOpen />
         {dartsTrophy !== undefined && (
           <TrophyCard
             trophy={dartsTrophy}
@@ -2068,11 +2093,13 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 renderBracket={
                   bracketWindow
                     ? ({ mode }) =>
-                        bracketWindow.code === PC ? (
+                        <Suspense fallback={<p className="page-loading">One moment…</p>}>
+                        {bracketWindow.code === PC ? (
                           <TourPcPage key={bracketWindow.id} window={bracketWindow} today={dartsState.today} others={bracketsToday.filter((w) => w.id !== bracketWindow.id)} onSwitch={setBracketPick} />
                         ) : (
                           <BracketPage key={bracketWindow.id} window={bracketWindow} nick={dartsNick} today={dartsState.today} others={bracketsToday.filter((w) => w.id !== bracketWindow.id)} onSwitch={setBracketPick} startMode={mode} />
-                        )
+                        )}
+                        </Suspense>
                     : undefined
                 }
               />
@@ -2245,7 +2272,9 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         )}
       </main>
 
-      <BadgeToasts books={books} accountId={account?.id ?? null} ready={loaded} extras={badgeExtras} />
+      <Suspense fallback={null}>
+        <BadgeToasts books={books} accountId={account?.id ?? null} ready={loaded} extras={badgeExtras} />
+      </Suspense>
       <SparkleLayer />
       <ConfettiLayer />
       {/* the finishing party before the rating question (T-0134, D-0102) */}
@@ -2367,6 +2396,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       )}
 
       {selected && (
+        <Suspense fallback={null}>
         <BookPanel
           key={selected.id}
           accountId={account?.id ?? null}
@@ -2471,6 +2501,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           onSheet={onSheet}
           headerPx={headerPx}
         />
+        </Suspense>
       )}
 
       {upNextSwap && (
@@ -2508,6 +2539,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       )}
 
       {adding && (
+        <Suspense fallback={null}>
         <AddBookDialog
           existing={allBooks}
           onAdd={(b) => {
@@ -2544,6 +2576,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           onStorytelLogin={storytel.setLogin}
           initialTab={adding}
         />
+        </Suspense>
       )}
 
       {/* the swap question when the pile is full (D-0138): its own modal, over the add dialog too */}

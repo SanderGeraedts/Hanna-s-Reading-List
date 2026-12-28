@@ -1,3 +1,4 @@
+import { ZOOM_MAX, clampZoom } from '#/lib/sceneMath'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import * as THREE from 'three'
@@ -231,8 +232,8 @@ export interface FloorState {
   atFloor: boolean
 }
 
-export const ZOOM_MAX = 3
-export const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(1, z))
+// in sceneMath.ts, without three.js, for the page around the shelf (T-0271)
+export { ZOOM_MAX, clampZoom }
 
 /** whether she asked her device for less motion; the camera then jumps instead of gliding (T-0026) */
 /** The phone's page bar height in px (0 where there is none), kept up to date on resize. */

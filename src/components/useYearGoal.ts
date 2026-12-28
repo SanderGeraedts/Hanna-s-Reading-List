@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { loadGoals } from '#/server/shelf'
-import { goalKey, readLocalGoal } from './DashboardExtras'
+import { goalKey, readLocalGoal } from '#/lib/localGoal'
 
 /** A year's reading goal: the copy in this browser, then the server's. */
 export function useYearGoal(accountId: string | null, year: number): number | null {

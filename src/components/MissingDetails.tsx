@@ -4,7 +4,7 @@ import { DETAILS, DETAIL_LABEL, DETAIL_TAB, LOOKABLE, foundPatch, missingByDetai
 import type { Detail, Found } from '#/lib/missingDetails'
 import { findBackText } from '#/lib/findBackText'
 import { lookUpGenres, lookUpPlaces } from '#/lib/useBookDetails'
-import { openNextBookOn } from './BookPanel'
+import { openNextBookOn } from './bookPanelTab'
 import { walkList } from './MissingWalk'
 
 /**
