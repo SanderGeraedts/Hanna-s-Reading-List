@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Book, SyncStatus } from '#/lib/library'
 import { NIGHT_MODES } from '#/lib/room'
@@ -43,6 +43,12 @@ export interface SettingsPageProps {
   onDecorate: () => void
 }
 
+/**
+ * How long the pointer rests after the page moved under it: longer than a double click (500 ms on
+ * most computers and phones), so its second click can't land on a setting that just moved there.
+ */
+export const REST_MS = 600
+
 /** Scrolls to a heading (below the header, by `.dashboard`'s scroll padding) and gives it the focus. */
 function goTo(id: string) {
   const el = document.getElementById(id)
@@ -59,17 +65,28 @@ function goTo(id: string) {
 export function SettingsPage({ books, room, onRoom, darts, dartsLook, holiday, onHoliday, companion, known, account, section, asked = 0, onStorytel, onDecorate }: SettingsPageProps) {
   const [picking, setPicking] = useState(false)
   const everywhere = !!account
+  // the page moved: taps and clicks do nothing for a moment (the keyboard always works)
+  const [resting, setResting] = useState(0)
+  const jump = useCallback((id: string) => {
+    goTo(id)
+    setResting((n) => n + 1)
+  }, [])
+  useEffect(() => {
+    if (!resting) return
+    const t = setTimeout(() => setResting(0), REST_MS)
+    return () => clearTimeout(t)
+  }, [resting])
 
   // on opening: the page's title, or the card asked for (written to run twice, for React's StrictMode)
   const target = section ? headingId(section) : 'settings-title'
-  useEffect(() => goTo(target), [target, asked])
+  useEffect(() => jump(target), [jump, target, asked])
   // her account's settings come in a moment later and push the cards down: stay at the card asked for
   const arrived = useRef(known)
   useEffect(() => {
     if (arrived.current === known) return
     arrived.current = known
-    if (section && document.activeElement?.id === target) goTo(target)
-  }, [known, section, target])
+    if (section && document.activeElement?.id === target) jump(target)
+  }, [jump, known, section, target])
 
   const card: Record<SettingsSection, ReactNode> = {
     app: (
@@ -171,8 +188,9 @@ export function SettingsPage({ books, room, onRoom, darts, dartsLook, holiday, o
   }
 
   return (
-    <div className="dashboard">
-      <div className="settings-page">
+    // a click on the resting page lands on the empty page behind it, and must not take the focus from the title
+    <div className="dashboard" onMouseDown={(e) => resting > 0 && e.target === e.currentTarget && e.preventDefault()}>
+      <div className="settings-page" style={resting ? { pointerEvents: 'none' } : undefined}>
         <header className="challenges-head settings-head">
           <h1 id="settings-title" tabIndex={-1}>
             <span aria-hidden>⚙️</span> Settings
@@ -180,7 +198,7 @@ export function SettingsPage({ books, room, onRoom, darts, dartsLook, holiday, o
           <p className="muted small-text">Changes are saved right away.</p>
           <nav className="settings-jump" aria-label="Settings sections">
             {SETTINGS_SECTIONS.map((s) => (
-              <button key={s.id} type="button" className="btn small" onClick={() => goTo(headingId(s.id))}>
+              <button key={s.id} type="button" className="btn small" onClick={() => jump(headingId(s.id))}>
                 {s.label}
               </button>
             ))}

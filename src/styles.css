@@ -1631,6 +1631,9 @@ textarea.input {
   position: absolute;
   right: 0;
   top: calc(100% + 0.5rem);
+  /* over the shelf bar and its open filters (30), which come later in the header (T-0274); the header
+     is a layer of its own (2), so this never reaches the pop-ups or the bottom bar */
+  z-index: 31;
   width: max-content;
   max-width: min(18rem, calc(100vw - 2rem));
   display: grid;

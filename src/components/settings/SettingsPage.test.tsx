@@ -25,7 +25,7 @@ vi.mock('#/server/shelf', () => ({
 const support = vi.fn(() => 'ok')
 vi.mock('#/lib/pushClient', () => ({ reminderSupport: () => support(), reminderOn: async () => false, turnReminderOn: async () => null, turnReminderOff: async () => {} }))
 
-const { SettingsPage } = await import('./SettingsPage')
+const { REST_MS, SettingsPage } = await import('./SettingsPage')
 const { useOwnChallenges } = await import('../OwnChallenges')
 const { useDartsFrom } = await import('../darts/useDarts')
 const { useRoom } = await import('../useRoom')
@@ -127,6 +127,32 @@ describe('the focus', () => {
     cleanup()
     render(<App section="darts" />)
     expect(document.activeElement?.id).toBe('settings-darts')
+  })
+
+  it('after a jump the page rests, so a double click can not land on a setting; then it works again (tester)', () => {
+    vi.useFakeTimers()
+    try {
+      render(<App accountId={null} />)
+      const page = document.querySelector<HTMLElement>('.settings-page')!
+      const rests = () => page.style.pointerEvents === 'none'
+      act(() => void vi.advanceTimersByTime(REST_MS))
+      expect(rests()).toBe(false)
+      const jump = within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', { name: 'Room' })
+      fireEvent.click(jump)
+      expect(rests()).toBe(true)
+      // the second click lands behind the page and leaves the focus on the card's title
+      expect(fireEvent.mouseDown(page.parentElement!)).toBe(false)
+      expect(document.activeElement?.id).toBe('settings-room')
+      // longer than a double click, and not much longer
+      act(() => void vi.advanceTimersByTime(500))
+      expect(rests()).toBe(true)
+      act(() => void vi.advanceTimersByTime(REST_MS - 500))
+      expect(rests()).toBe(false)
+      expect(REST_MS).toBeLessThanOrEqual(700)
+      expect(fireEvent.mouseDown(page.parentElement!)).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('Pick my tabs gives the focus back to its button', () => {
