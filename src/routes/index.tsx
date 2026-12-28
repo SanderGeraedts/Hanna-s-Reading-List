@@ -110,6 +110,7 @@ const VegPatchPage = lazy(() => import('#/components/veg/VegPatchPage').then((m)
 const ChoiceTreePage = lazy(() => import('#/components/tree/ChoiceTreePage').then((m) => ({ default: m.ChoiceTreePage })))
 const GamesPage = lazy(() => import('#/components/games/GamesPage').then((m) => ({ default: m.GamesPage })))
 const PopupBookPage = lazy(() => import('#/components/popup/PopupBookPage').then((m) => ({ default: m.PopupBookPage })))
+const LookBackPage = lazy(() => import('#/components/LookBackPage').then((m) => ({ default: m.LookBackPage })))
 const AlbumsPage = lazy(() => import('#/components/albums/AlbumsPage').then((m) => ({ default: m.AlbumsPage })))
 const OrchestraPage = lazy(() => import('#/components/music/OrchestraPage').then((m) => ({ default: m.OrchestraPage })))
 import { CreaturesProvider, useCreaturesValue } from '#/components/creatures/CreaturesContext'
@@ -230,7 +231,7 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'lookback' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons'
     game?: GameId
     year?: number
     focus?: ChallengeSection
@@ -260,8 +261,10 @@ export const Route = createFileRoute('/')({
       search.view === 'games' ||
       // the 🔮 prediction bracket (T-0170), a tab at the top of Darts (T-0235)
       search.view === 'bracket' ||
-      // the Pop-up book, a tab at the top of My books (T-0237)
+      // the Pop-up book (T-0237): a page of My year › Look back since T-0273, old links still open it
       search.view === 'popup' ||
+      // 🎞️ Look back, a tab of My year (T-0273)
+      search.view === 'lookback' ||
       // the title A–Z plan (T-0248), from 📝 Plan on Challenges; &year= is the year it plans
       search.view === 'azplan' ||
       // the 🛋️ Reading nook (T-0254)
@@ -1128,7 +1131,13 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const replayYear = Number(replayToday.slice(0, 4))
   const replayShown = replayYear >= FIRST_REPLAY_YEAR
   const replayStarted = useMemo(() => replayShown && yearStarted(replayBooksFrom, replayYear, replayToday), [replayShown, replayBooksFrom, replayYear, replayToday])
-  const replayPill = useRef<HTMLButtonElement>(null)
+  // back from the Pop-up book to Look back: the focus goes to its `Open the pop-up book` (T-0273)
+  const lastView = useRef<View>(view)
+  const [fromPopup, setFromPopup] = useState(false)
+  useEffect(() => {
+    setFromPopup(view === 'lookback' && lastView.current === 'popup')
+    lastView.current = view
+  }, [view])
   const navigate = useNavigate({ from: '/' })
   const showView = useCallback(
     (to: View) => {
@@ -1496,25 +1505,6 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                         <span aria-hidden>🌙</span> Move to Sleep…
                       </button>
                     )}
-                    {replayShown && (
-                      <button
-                        aria-disabled={replayStarted ? undefined : 'true'}
-                        title={replayStarted ? 'Watch your shelf grow: your year so far in about a minute' : 'Your first book of the year starts the replay'}
-                        onClick={() => {
-                          if (!replayStarted) return
-                          close()
-                          setReplayOpen(true)
-                        }}
-                      >
-                        {replayStarted ? (
-                          <>
-                            <span aria-hidden>▶</span> Year so far
-                          </>
-                        ) : (
-                          'Your year starts today'
-                        )}
-                      </button>
-                    )}
                   </div>
                 ))}
               </ViewMenu>
@@ -1601,24 +1591,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                   <span aria-hidden>🌙</span> Move to Sleep…
                 </button>
               )}
-              {/* Watch your shelf grow (T-0250): from 2027; before the year's first book it waits */}
-              {replayShown && (
-                <button
-                  ref={replayPill}
-                  className="btn header-pill desktop-only"
-                  aria-disabled={replayStarted ? undefined : 'true'}
-                  title={replayStarted ? 'Watch your shelf grow: your year so far in about a minute' : 'Your first book of the year starts the replay'}
-                  onClick={() => replayStarted && setReplayOpen(true)}
-                >
-                  {replayStarted ? (
-                    <>
-                      <span aria-hidden>▶</span> Year so far
-                    </>
-                  ) : (
-                    'Your year starts today'
-                  )}
-                </button>
-              )}
+              {/* ▶ Year so far (T-0250) is a card of My year › Look back now (T-0273) */}
               {!narrow && books.length > 0 && shelfBar}
             </>
           )}
@@ -1750,7 +1723,6 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           <ShelfReplayDialog
             props={{ books: replayBooksFrom, year: replayYear, to: replayToday, arrangement, wood: room.wood }}
             onClose={() => setReplayOpen(false)}
-            returnFocus={() => (narrow ? document.querySelector<HTMLElement>('.view-menu > summary') : replayPill.current)}
           />
           </Suspense>
         )}
@@ -2106,11 +2078,31 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             </PageWhileLoading>
           </ClientOnly>
         )}
-        {/* the Pop-up book: a paper page per season, a tab of My books (T-0237) */}
+        {/* the Pop-up book: a paper page per season (T-0237), a page of My year › Look back (T-0273) */}
         {view === 'popup' && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
-              <PopupBookPage books={books} onShowBook={showBook} volume={room.calmSounds ? room.soundVolume : 0} />
+              <PopupBookPage books={books} onShowBook={showBook} volume={room.calmSounds ? room.soundVolume : 0} onBack={() => showView('lookback')} />
+            </PageWhileLoading>
+          </ClientOnly>
+        )}
+        {/* 🎞️ Look back, a tab of My year (T-0273): the year so far, stories, wrap-ups and the Pop-up book */}
+        {view === 'lookback' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <LookBackPage
+                books={books}
+                accountId={account?.id ?? null}
+                onShowBook={showBook}
+                onOpenPopup={() => showView('popup')}
+                focusPopup={fromPopup}
+                replay={{ books: replayBooksFrom, today: replayToday, arrangement, wood: room.wood }}
+                darts={dartsState.darts}
+                dog={treatExtras.dog}
+                podcast={dartsState.podcast}
+                awards={treatExtras.awards}
+                sint={treatExtras.sint}
+              />
             </PageWhileLoading>
           </ClientOnly>
         )}

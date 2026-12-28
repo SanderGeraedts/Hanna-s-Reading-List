@@ -13,8 +13,6 @@ import { GoalCard, MonthlyChart, RecordsCard } from './DashboardExtras'
 import { HeatmapCard } from './DashboardMore'
 import { GenreFlowerCard, PagesPerMonthCard } from './PictureBlocks'
 import { RhythmCard } from './NewBlocks'
-import { WrappedCard } from './DashboardMore'
-import { YearStory } from './YearStory'
 import { AuthorsCard } from './DashboardMore'
 import { OnThisDayCard, PileCard } from './DashboardExtras'
 import { RatingsCard } from './Dashboard'
@@ -117,8 +115,6 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, onOpenSeri
   const years = useMemo(() => readingYears(books), [books])
   const [year, setYear] = useState<number>(years[0])
   const [compare, setCompare] = useState<number | null>(null)
-  // the wrap-up story she opened with ▶ Play (T-0081); null: no story open
-  const [storyYear, setStoryYear] = useState<number | null>(null)
   const others = compareChoices(years, year)
   // a compare year stays what she set it to, even when she then looks at that year itself
   const options = compare !== null && !others.includes(compare) ? [...others, compare].sort((a, b) => b - a) : others
@@ -129,7 +125,7 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, onOpenSeri
   const numbers = useMemo(() => yearNumbers(books, span, kept), [books, span, kept])
   // the blocks that left the dashboard (T-0121): her books over all the years, one place only
   const badgeExtras = useChallengeExtras(accountId)
-  // the year in darts page of the wrap-up (T-0152)
+  // her goals and podcast minutes (the year story moved to My year › Look back, T-0273)
   const [, , , extras] = useOwnChallenges(accountId)
   // podcasts count as minutes listened in This week vs last week (Hanna, 17 Dec 2026)
   const podcastDays = useMemo(() => podcastMinutesByDay(extras.listen), [extras.listen])
@@ -181,9 +177,6 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, onOpenSeri
 
   return (
     <div className="dashboard">
-      {storyYear !== null && (
-        <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} accountId={accountId} darts={extras.darts} dog={extras.dog} awards={extras.awards} />
-      )}
       <div className="stats-page">
         <header className="challenges-head stats-head">
           <h1>Stats</h1>
@@ -257,7 +250,6 @@ export function StatsPage({ books, accountId, onShowBook, onOpenGoal, onOpenSeri
                 <BookLengthsCard key="lengths" books={books} span={year} onShowBook={onShowBook} />,
                 <PaceCard key="pace" books={books} span={year} />,
                 <RecordsCard key="highlights" books={books} period={statsPeriod(year)} label={`in ${year}`} onShowBook={onShowBook} />,
-                <WrappedCard key="wrapped" books={books} onShowBook={onShowBook} year={year} onPlay={setStoryYear} />,
               ]}
             />
           </div>

@@ -96,6 +96,7 @@ export function YearStory({
   awards,
   replay,
   accountId = null,
+  start,
 }: {
   books: Book[]
   year: number
@@ -116,6 +117,8 @@ export function YearStory({
   replay?: { wood?: Wood; arrangement?: SortKey | null; books?: Book[]; open?: boolean }
   /** for her year guesses (T-0253): revealed on a slide before the closing one */
   accountId?: string | null
+  /** `poster` opens the story straight on its poster page (🖼️ Poster in Look back, T-0273) */
+  start?: 'poster'
 }) {
   const [entries] = useEntries()
   const dartsYear = useMemo(() => {
@@ -153,13 +156,15 @@ export function YearStory({
   const guesses: Slide[] = useGuessSlide(year, accountId)
   const slides: Slide[] = [...opened.slice(0, -1), ...shelf, ...concert, ...won, ...guesses, ...opened.slice(-1), ...poster]
   const story = { ...base, slides }
-  const [at, setAt] = useState(() => (replay?.open && grows ? 1 : 0))
-  const slide: Slide = story.slides[Math.min(at, story.slides.length - 1)]
+  // the poster is always the last page: Infinity stays on it while pages load in before it
+  const [rawAt, setAt] = useState(() => (start === 'poster' ? Infinity : replay?.open && grows ? 1 : 0))
+  const at = Math.min(rawAt, story.slides.length - 1)
+  const slide: Slide = story.slides[at]
   const last = at >= story.slides.length - 1
   const stage = useRef<HTMLDivElement>(null)
 
   const next = useCallback(() => setAt((i) => Math.min(i + 1, story.slides.length - 1)), [story.slides.length])
-  const back = useCallback(() => setAt((i) => Math.max(0, i - 1)), [])
+  const back = useCallback(() => setAt((i) => Math.max(0, Math.min(i, story.slides.length - 1) - 1)), [story.slides.length])
 
   // the story takes the keyboard while it is open; focus comes back to ▶ Play on close. Once,
   // on opening: the parent hands a new onClose on every render, and running this again would pull

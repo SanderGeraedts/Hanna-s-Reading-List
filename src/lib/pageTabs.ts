@@ -258,6 +258,8 @@ export const HUBS: readonly Hub[] = [
     subs: [
       { view: 'calendar', label: '📅 Calendar' },
       { view: 'challenges', label: '🏆 Challenges' },
+      // 🎞️ Look back (Hanna, 28 Dec 2026, T-0273): the year so far, stories, wrap-ups, the Pop-up book
+      { view: 'lookback', label: '🎞️ Look back' },
     ],
   },
   {
@@ -267,8 +269,6 @@ export const HUBS: readonly Hub[] = [
       { view: 'series', label: '🗂️ Series' },
       { view: 'stats', label: '📈 Stats' },
       { view: 'albums', label: '📚 Albums' },
-      // the Pop-up book: a paper page per season (T-0237)
-      { view: 'popup', label: '📖 Pop-up book' },
       // ✍️ Authors (T-0260; a tab here since Hanna, 27 Dec 2026)
       { view: 'authors', label: '✍️ Authors' },
     ],
@@ -304,13 +304,23 @@ export const HUBS: readonly Hub[] = [
   },
 ]
 
+/**
+ * Pages opened from a tab, which show that tab as selected while they are open: the Pop-up book is
+ * a page of 🎞️ Look back (T-0273; a tab of My books before), so old `?view=popup` links land there.
+ */
+export const PAGE_OF_TAB: Readonly<Record<string, string>> = { popup: 'lookback' }
+
+/** The tab of a page with tabs at the top that a view shows as selected: itself, or the tab it is a page of. */
+export const subOf = (view: string): string => (Object.hasOwn(PAGE_OF_TAB, view) ? PAGE_OF_TAB[view] : view)
+
 /** The menu entry a view sits under: itself, or the page it is a tab of. */
 export function tabOf(view: string): string {
   // a part of the valley sits under 🌍 Worlds, like the valley itself
   if (isValleyPart(view)) return 'worlds'
   // the title A–Z plan (T-0248) is a page of Challenges, under My year
   if (view === 'azplan') return 'year'
-  return HUBS.find((h) => h.subs.some((s) => s.view === view))?.id ?? view
+  const sub = subOf(view)
+  return HUBS.find((h) => h.subs.some((s) => s.view === sub))?.id ?? view
 }
 
 export const HUB_KEY = 'hannas-reading-list:hub-last'
@@ -333,7 +343,8 @@ export function openHub(view: string): string {
 }
 
 /** Keep the tab she is on, so the page reopens on it. Never throws. */
-export function rememberSub(view: string): void {
+export function rememberSub(page: string): void {
+  const view = subOf(page)
   const hub = HUBS.find((h) => h.remember && h.subs.some((s) => s.view === view))
   if (!hub) return
   try {

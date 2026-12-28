@@ -47,7 +47,7 @@ import { BATCH_TIME_LINE, adventSeason, batchLine } from '#/lib/christmas'
 import type { OfferRow } from './WaitingCard'
 import { BooksWorldMapCard } from './PictureBlocks'
 import { WrapUpCard } from './WrapUpCard'
-import { wrapKey, wrapUpDue } from '#/lib/wrapup'
+import { WRAP_SEEN, wrapKey, wrapUpDue } from '#/lib/wrapup'
 import { UpNextCard } from './UpNext'
 import { PodcastsCard } from './podcasts/PodcastsCard'
 import { TreehouseCard } from './podcasts/TreehouseCard'
@@ -158,8 +158,6 @@ function writeRecordsSeen(marks: RecordMarks) {
 }
 /** the missed day whose repair she put away with Not now (skip days), on this device */
 const REPAIR_NOT_NOW = 'hannas-reading-list:repair-not-now'
-/** the month whose wrap-up was opened or put away under Waiting for you (yyyy-mm) */
-const WRAP_SEEN = 'hannas-reading-list:wrapup-seen'
 /** the year the November batch line was put away with Not now, on this device (T-0146) */
 const XMAS_BATCH_SEEN = 'hannas-reading-list:xmas-batch-seen'
 /** the celebration whose "ask for new keepsakes" line she put away, and its year (this device only) */

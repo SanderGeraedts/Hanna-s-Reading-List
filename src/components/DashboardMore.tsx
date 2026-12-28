@@ -41,10 +41,10 @@ const dayText = (day: string, weekday = false) =>
   })
 
 /** A year to look at: the years with something finished, and this one. */
-function YearSelect({ books, year, onYear }: { books: Book[]; year: number; onYear: (y: number) => void }) {
+export function YearSelect({ books, year, onYear, label = 'Year' }: { books: Book[]; year: number; onYear: (y: number) => void; label?: string }) {
   const years = useMemo(() => readingYears(books), [books])
   return (
-    <select className="input year-select" value={year} onChange={(e) => onYear(Number(e.target.value))} aria-label="Year">
+    <select className="input year-select" value={year} onChange={(e) => onYear(Number(e.target.value))} aria-label={label}>
       {(years.includes(year) ? years : [...years, year].sort((a, b) => b - a)).map((y) => (
         <option key={y} value={y}>
           {y}
