@@ -6290,10 +6290,16 @@ button.alphabet-letter:focus-visible {
   margin: 0;
   max-width: none;
 }
-/* fewer blocks (Hanna, 3 Dec 2026): the blocks she hid, at the bottom of Arrange, and the small
-   More row that blocks untapped for two weeks fold into */
-.dash-hidden,
-.dash-more {
+/* Fun & extras' fold row (T-0272): the same pill, a tap target of at least 44 px */
+.dash-fun-head {
+  min-height: 44px;
+}
+/* while arranging an empty section stays a place to drop blocks into (T-0272) */
+.dash-section-grid.arranging .dash-column {
+  min-height: 4rem;
+}
+/* fewer blocks (Hanna, 3 Dec 2026): the blocks she hid, at the bottom of Arrange */
+.dash-hidden {
   display: grid;
   gap: var(--space-2);
   justify-items: start;
@@ -6302,8 +6308,7 @@ button.alphabet-letter:focus-visible {
   margin: 0;
   font: inherit;
 }
-.dash-hidden-list,
-.dash-more-list {
+.dash-hidden-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -6318,20 +6323,6 @@ button.alphabet-letter:focus-visible {
   padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
   border: 1px dashed var(--border);
   border-radius: var(--radius-pill);
-}
-.dash-more-head {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 36px;
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--fs-small);
-  cursor: pointer;
 }
 .count-monthly {
   display: grid;
