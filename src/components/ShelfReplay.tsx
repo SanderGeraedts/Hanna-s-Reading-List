@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Book } from '#/lib/library'
@@ -398,7 +399,8 @@ export function ShelfReplayDialog({ props, onClose, returnFocus }: { props: Repl
     }
   }, [])
   const end = `Today, ${tickerDay(props.to)}`
-  return (
+  // over the whole app, never under the bottom bar (T-0273)
+  return createPortal(
     <div className="quick-backdrop replay-backdrop" onClick={onClose}>
       <section className="quick-sheet replay-sheet" role="dialog" aria-modal="true" aria-labelledby="replay-heading" ref={sheet} onClick={(e) => e.stopPropagation()}>
         <div className="quick-head">
@@ -420,6 +422,7 @@ export function ShelfReplayDialog({ props, onClose, returnFocus }: { props: Repl
           }
         />
       </section>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
@@ -99,8 +100,9 @@ function PredictSheet({ title, onClose, children }: { title: string; onClose: ()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-  return (
-    <div className="quick-backdrop" onClick={onClose}>
+  // over the whole app, never under the bottom bar or the round 📖 button
+  return createPortal(
+    <div className="quick-backdrop lookback-predict-backdrop" onClick={onClose}>
       <section className="quick-sheet lookback-predict-sheet" role="dialog" aria-modal="true" aria-labelledby="lookback-predict-title" ref={sheet} onClick={(e) => e.stopPropagation()}>
         <div className="quick-head">
           <h2 id="lookback-predict-title">{title}</h2>
@@ -110,7 +112,8 @@ function PredictSheet({ title, onClose, children }: { title: string; onClose: ()
         </div>
         {children}
       </section>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -161,6 +164,7 @@ export function LookBackPage({
   const [open, setOpen] = useState<Open | null>(null)
   const opener = useRef<HTMLElement | null>(null)
   const popupBtn = useRef<HTMLButtonElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const firstEarlier = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -176,7 +180,9 @@ export function LookBackPage({
     // after the pop-up has gone (some give the focus back themselves; this makes sure)
     setTimeout(() => {
       const el = opener.current
+      // the card that opened it may have gone (the guesses sealed, the peek put back): the heading then
       if (el && document.contains(el)) el.focus()
+      else heading.current?.focus()
     }, 0)
   }
 
@@ -198,7 +204,11 @@ export function LookBackPage({
   const noStory = review.books === 0
 
   // 🗓️ Month wrap-ups
-  const [wrapYear, setWrapYear] = useState(thisYear)
+  // in January the wrap-ups open on last year while December's wrap-up is still new (T-0273)
+  const [wrapYear, setWrapYear] = useState(() => {
+    const due = wrapUpDue(today)
+    return due && readKey(WRAP_SEEN) !== wrapKey(due.year, due.month) ? due.year : thisYear
+  })
   const months = useMemo(() => monthChips(books, wrapYear, today, kept), [books, wrapYear, today, kept])
   const [wrapSeen, setWrapSeen] = useState(() => readKey(WRAP_SEEN))
   const wrapDue = wrapUpDue(today)
@@ -254,7 +264,7 @@ export function LookBackPage({
       <div className="lookback-page">
         <header className="challenges-head lookback-head">
           <div>
-            <h1>
+            <h1 tabIndex={-1} ref={heading}>
               <span aria-hidden>🎞️</span> Look back
             </h1>
             <p className="muted">Your year so far, your stories and your wrap-ups, all in one place.</p>
@@ -436,6 +446,7 @@ export function LookBackPage({
               // "No guesses this year" seals at once: nothing more to show
               if (!keepPredict.current && f(guesses?.[year]).sealed) close()
             }}
+            bare
             onKeep={(keep) => {
               keepPredict.current = keep
               if (!keep) close()
@@ -444,12 +455,13 @@ export function LookBackPage({
         </PredictSheet>
       )}
       {open?.kind === 'predict' && open.predict.kind === 'peek' && guesses?.[open.predict.year] && (
-        <PredictSheet title={`Sneak peek: ${open.predict.year}`} onClose={close}>
+        <PredictSheet title={`Sneak peek: halfway through ${open.predict.year}`} onClose={close}>
           <PredictPeekCard
             books={books}
             year={open.predict.year}
             guess={guesses[open.predict.year]!}
             today={today}
+            bare
             onSeen={() => {
               change((open.predict as { year: number }).year, (now) => ({ ...now, peek: Date.now() }))
               close()

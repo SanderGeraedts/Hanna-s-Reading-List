@@ -440,7 +440,8 @@ export function PopupBookPage({ books, onShowBook, today = localDay(), volume = 
     <div className="dashboard popup-page">
       {onBack && (
         <div className="popup-back">
-          <button type="button" className="btn small" onClick={onBack}>
+          {/* the look of the page's own round ‹ › buttons: light paper, dark words, 44 px tall */}
+          <button type="button" className="btn popup-turn-btn" onClick={onBack}>
             ← Look back
           </button>
         </div>

@@ -44,6 +44,7 @@ export function PredictYearCard({
   today,
   onChange,
   onKeep,
+  bare = false,
 }: {
   books: Book[]
   year: number
@@ -52,6 +53,8 @@ export function PredictYearCard({
   onChange: (change: (now: YearGuess | undefined) => Omit<YearGuess, 'at'>) => void
   /** keeps the card up after sealing, until OK */
   onKeep: (keep: boolean) => void
+  /** inside a pop-up with its own title: no "Predict your <year>" line of its own */
+  bare?: boolean
 }) {
   const step = guessStep(guess)
   const [draft, setDraft] = useState('')
@@ -86,7 +89,14 @@ export function PredictYearCard({
   const n = Number(draft)
   const ok = draft.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= MAX_GUESS
 
-  const head = (
+  const head = bare ? (
+    // in Look back's pop-up the pop-up's own title says "Predict your <year>" (T-0273)
+    step < GUESS_KEYS.length && !done && (
+      <p className="waiting-title muted small-text">
+        Step {step + 1} of {GUESS_KEYS.length}
+      </p>
+    )
+  ) : (
     <p className="waiting-title">
       <strong>Predict your {year}</strong>
       {step < GUESS_KEYS.length && !done && (
@@ -234,7 +244,7 @@ export function PredictYearCard({
 }
 
 /** 👀 The 1 July sneak peek (T-0253): the guesses next to the year so far, no verdicts; once. */
-export function PredictPeekCard({ books, year, guess, today, onSeen }: { books: Book[]; year: number; guess: YearGuess; today: string; onSeen: () => void }) {
+export function PredictPeekCard({ books, year, guess, today, onSeen, bare = false }: { books: Book[]; year: number; guess: YearGuess; today: string; onSeen: () => void; bare?: boolean }) {
   const rows = useMemo(() => peekRows(guess, yearReal(books, year, today)), [books, year, guess, today])
   return (
     <ul className="waiting-list fresh-start predict-card">
@@ -243,9 +253,11 @@ export function PredictPeekCard({ books, year, guess, today, onSeen }: { books: 
           👀
         </span>
         <div className="waiting-info">
-          <p className="waiting-title">
-            <strong>Sneak peek: halfway through {year}</strong>
-          </p>
+          {!bare && (
+            <p className="waiting-title">
+              <strong>Sneak peek: halfway through {year}</strong>
+            </p>
+          )}
           <ul className="predict-check">
             {rows.map((r) => (
               <li key={r}>{r}</li>

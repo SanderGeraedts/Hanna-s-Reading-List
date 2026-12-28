@@ -29365,3 +29365,17 @@ html[data-wallpaper='midnight'] {
     font-size: 0.95rem;
   }
 }
+/* the Predict steps from Look back: centred on a computer, like the replay (T-0273) */
+@media (min-width: 600px) and (pointer: fine), (min-width: 600px) and (pointer: none), (min-width: 600px) and (min-height: 501px) {
+  .quick-backdrop.lookback-predict-backdrop {
+    align-items: center;
+    justify-content: center;
+  }
+}
+/* and My year's three tabs on one row at 360 px too */
+@media (max-width: 374px) {
+  .hub-tabs .tab {
+    padding-inline: 0.3rem;
+    font-size: 0.88rem;
+  }
+}

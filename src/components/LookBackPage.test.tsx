@@ -119,7 +119,8 @@ describe('opening and closing', () => {
   it('a new wrap-up has the pink dot; opening it here marks it seen for Waiting for you', () => {
     vi.setSystemTime(new Date('2027-01-03T12:00:00'))
     show('2027-01-03')
-    fireEvent.change(screen.getByRole('combobox', { name: 'Year of the wrap-ups' }), { target: { value: '2026' } })
+    // in January the card opens on last year while December's wrap-up is new (UX review 6)
+    expect((screen.getByRole('combobox', { name: 'Year of the wrap-ups' }) as HTMLSelectElement).value).toBe('2026')
     const chip = screen.getByRole('button', { name: /^December 2026 wrap-up/ })
     expect(within(chip).getByRole('img', { name: 'new' })).toBeTruthy()
     fireEvent.click(chip)
@@ -209,5 +210,49 @@ describe('▶ Year so far and 🔮 Predict in 2027', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(within(card('Year so far')).getByRole('button', { name: 'Play' }))
+  })
+})
+
+describe('the UX review’s fixes (T-0273 send-back)', () => {
+  it('the wrap-up, replay and Predict pop-ups are drawn over the whole app, not inside the page’s layer', () => {
+    vi.setSystemTime(new Date('2027-01-05T12:00:00'))
+    show('2027-01-20', [...BOOKS, book({ id: 'New', finished: ['2027-01-02'] })])
+    const opened = (name: string | RegExp) => {
+      const dialog = screen.getByRole('dialog', { name })
+      expect(dialog.closest('.dashboard'), String(name)).toBeNull()
+      expect(dialog.closest('.quick-backdrop')!.parentElement).toBe(document.body)
+      fireEvent.keyDown(window, { key: 'Escape' })
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'January 2027 wrap-up' }))
+    opened(/January 2027/)
+    fireEvent.click(within(card('Year so far')).getByRole('button', { name: 'Play' }))
+    opened('Your 2027 so far')
+  })
+
+  it('the Predict pop-up is over the whole app too, says its title once, and after sealing the focus goes to the Look back heading', () => {
+    vi.setSystemTime(new Date('2027-01-05T12:00:00'))
+    show('2027-01-05')
+    fireEvent.click(screen.getByRole('button', { name: 'Make your guesses' }))
+    const dialog = screen.getByRole('dialog', { name: 'Predict your 2027' })
+    expect(dialog.closest('.dashboard')).toBeNull()
+    expect(within(dialog).getAllByText(/Predict your 2027/)).toHaveLength(1)
+    // one guess, three skipped, then seal them
+    fireEvent.change(within(dialog).getByRole('spinbutton'), { target: { value: '12' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Guess' }))
+    for (let i = 0; i < 3; i++) fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Skip' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Seal them' }))
+    vi.useRealTimers()
+    vi.useFakeTimers()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'OK' }))
+    act(() => vi.runAllTimers())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Make your guesses' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: /Look back/ }))
+  })
+
+  it('the wrap-up takes the focus when it opens', () => {
+    show('2026-12-28')
+    fireEvent.click(screen.getByRole('button', { name: 'November 2026 wrap-up' }))
+    expect(document.activeElement).toBe(screen.getByRole('dialog'))
   })
 })
