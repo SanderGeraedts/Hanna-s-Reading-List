@@ -170,6 +170,19 @@ describe('nothing she saved is lost', () => {
     expect(screen.getByRole('button', { name: 'Always' }).getAttribute('aria-pressed')).toBe('true')
   })
 
+  it('the chosen sound mix looks chosen, like the companion (UX review)', () => {
+    localStorage.setItem(ROOM, JSON.stringify({ calmSounds: true, soundMix: 'nature' }))
+    render(<App accountId={null} />)
+    const mixes = within(screen.getByRole('radiogroup', { name: 'Sounds to play' })).getAllByRole('radio')
+    const chosen = () => mixes.filter((m) => m.classList.contains('room-choice') && m.classList.contains('active'))
+    expect(mixes.every((m) => m.classList.contains('room-choice'))).toBe(true)
+    expect(chosen()).toEqual(mixes.filter((m) => m.getAttribute('aria-checked') === 'true'))
+    expect(chosen()).toHaveLength(1)
+    const other = mixes.find((m) => !m.classList.contains('active'))!
+    fireEvent.click(other)
+    expect(chosen()).toEqual([other])
+  })
+
   it('opened directly: the names and the holiday show once her account’s data is in; leaving the fields saves nothing', async () => {
     server.mode = 'wait'
     render(<App section="darts" />)

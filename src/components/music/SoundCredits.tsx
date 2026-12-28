@@ -12,6 +12,7 @@ export function SoundCredits() {
   return (
     <div className="sound-credits">
       <button type="button" className="link-btn small-text" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="fold-mark" aria-hidden />
         Sound credits
       </button>
       {open && (

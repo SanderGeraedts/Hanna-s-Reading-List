@@ -13666,6 +13666,17 @@ button.dog-tile:hover {
   align-items: center;
   cursor: pointer;
 }
+/* ▸ closed, ▾ open, for a fold whose own marker is gone (T-0274 review) */
+.fold-mark {
+  margin-right: 0.35em;
+}
+.fold-mark::before {
+  content: '▸';
+}
+[open] > summary > .fold-mark::before,
+[aria-expanded='true'] > .fold-mark::before {
+  content: '▾';
+}
 .celebration-switches > .room-toggle {
   display: flex;
   width: 100%;

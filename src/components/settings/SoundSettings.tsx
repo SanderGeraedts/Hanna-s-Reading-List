@@ -16,9 +16,9 @@ export function SoundSettings({ room, onRoom }: { room: Room; onRoom: (room: Roo
       </p>
       {room.calmSounds && (
         <>
-          <div className="chips" role="radiogroup" aria-label="Sounds to play">
+          <div className="room-choices" role="radiogroup" aria-label="Sounds to play">
             {SOUND_MIXES.map(({ id, label }) => (
-              <button key={id} type="button" role="radio" aria-checked={room.soundMix === id} className={room.soundMix === id ? 'btn small active' : 'btn small'} onClick={() => onRoom({ ...room, soundMix: id })}>
+              <button key={id} type="button" role="radio" aria-checked={room.soundMix === id} className={room.soundMix === id ? 'room-choice active' : 'room-choice'} onClick={() => onRoom({ ...room, soundMix: id })}>
                 {label}
               </button>
             ))}

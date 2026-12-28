@@ -16,6 +16,14 @@ describe('⚙️ Settings in the address (T-0274)', () => {
     expect(page).toContain('section={isSettingsSection(search.section) ? search.section : undefined}')
   })
 
+  it('the router leaves the scroll of Settings alone, and restores it on the other pages (UX review)', async () => {
+    const { getRouter } = await import('#/router')
+    const restores = getRouter().options.scrollRestoration as (o: { location: unknown }) => boolean
+    expect(restores({ location: { state: {}, search: { view: 'settings' } } })).toBe(false)
+    expect(restores({ location: { state: {}, search: { view: 'settings', section: 'darts' } } })).toBe(false)
+    for (const search of [{}, { view: 'dashboard' }, { view: 'darts' }]) expect(restores({ location: { state: {}, search } })).toBe(true)
+  })
+
   it('the old links still open their pages', () => {
     for (const view of ['bracket', 'albums', 'calendar', 'challenges', 'garden', 'popup']) expect(validate({ view })).toEqual({ view })
   })

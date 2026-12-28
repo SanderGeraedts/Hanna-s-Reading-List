@@ -87,7 +87,10 @@ export function CelebrationsSettings({ books }: { books?: Book[] }) {
       <DayMonth label="Your birthday" value={birthday} onChange={(v) => writeBirthday(v)} />
       <DayMonth label="Your dog's birthday" value={stored.dog} onChange={(v) => writeCelebrations({ ...stored, dog: v })} />
       <details className="celebration-switches" aria-label="Celebration switches">
-        <summary className="small-text">Switch celebrations on or off</summary>
+        <summary className="small-text">
+          <span className="fold-mark" aria-hidden />
+          Switch celebrations on or off
+        </summary>
         {CELEBRATIONS.map((c) => (
           <label key={c.id} className="room-toggle">
             <input type="checkbox" checked={isOn(c.id, settings)} onChange={(e) => writeCelebrations(setCelebrationOn(stored, c.id, e.target.checked))} />
