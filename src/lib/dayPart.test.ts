@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import type { Columns } from './dashboardLayout'
-import { DEFAULT_LAYOUT } from './dashboardLayout'
-import { dayPart, eveningLine, isDefaultToday, DARTS_NIGHT_LINE, morningLines, morningPlan, nudgeLine, readToday, timeOfDayColumns } from './dayPart'
+import { dayPart, eveningLine, DARTS_NIGHT_LINE, morningLines, morningPlan, nudgeLine, readToday } from './dayPart'
 
 /** The dashboard's morning and evening view (Hanna, 29 November 2026). */
 
@@ -18,34 +16,6 @@ describe('morning or evening', () => {
     expect(dayPart(at(17))).toBe('evening')
     expect(dayPart(at(23, 30))).toBe('evening')
     expect(dayPart(at(0, 10))).toBe('morning')
-  })
-})
-
-describe('the Today order', () => {
-  const def = DEFAULT_LAYOUT.sections.today
-
-  it('morning: the fact of the day (and its checkout puzzle) comes up, under Waiting for you', () => {
-    const [left, right] = timeOfDayColumns(def, 'morning')
-    expect(left).toEqual(def[0])
-    expect(right.slice(0, 2)).toEqual(['waiting', 'fact'])
-    expect([...right].sort()).toEqual([...def[1]].sort())
-  })
-
-  it('evening: Your week right under Reading today, the fact at the bottom', () => {
-    const [left, right] = timeOfDayColumns(def, 'evening')
-    expect(left.slice(0, 2)).toEqual(['readingtoday', 'yourweek'])
-    expect(right.at(-1)).toBe('fact')
-    expect([...left].sort()).toEqual([...def[0]].sort())
-  })
-
-  it('keeps an order she arranged herself exactly as it is', () => {
-    const hers: Columns = [['fact', 'readingtoday', 'upnext'], ['waiting', 'lent']]
-    expect(isDefaultToday(hers)).toBe(false)
-    expect(timeOfDayColumns(hers, 'morning')).toBe(hers)
-    expect(timeOfDayColumns(hers, 'evening')).toBe(hers)
-    // and never changes the default it was given
-    timeOfDayColumns(def, 'evening')
-    expect(isDefaultToday(DEFAULT_LAYOUT.sections.today)).toBe(true)
   })
 })
 

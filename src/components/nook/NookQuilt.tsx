@@ -126,7 +126,7 @@ export function QuiltDialog({ books, year, kept, felt, today, onClose }: { books
         </div>
         <svg className="nook-quilt-big" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={quiltSummary(quilt)} onClick={pick}>
           {Array.from(MONTH_LETTERS, (m, i) => (
-            <text key={i} x={4} y={PAD_T + i * STEP + 8} fontSize={7} fill="#7a6a5a">
+            <text key={i} x={PAD_L / 2 - 1} y={PAD_T + i * STEP + 8} fontSize={9} fontWeight={700} textAnchor="middle" fill="currentColor">
               {m}
             </text>
           ))}

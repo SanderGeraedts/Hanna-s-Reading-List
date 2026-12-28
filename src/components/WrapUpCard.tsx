@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import type { Book } from '#/lib/library'
 import { monthWrap } from '#/lib/wrapup'
 import { listenedText } from '#/lib/listening'
@@ -30,6 +31,15 @@ export function WrapUpCard({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+  // the card takes the focus when it opens and gives it back on close (T-0273). Once, on opening
+  const sheet = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const came = document.activeElement
+    sheet.current?.focus()
+    return () => {
+      if (came instanceof HTMLElement && came !== document.body && document.contains(came)) came.focus()
+    }
+  }, [])
 
   const numbers = [
     `${w.books.length} ${w.books.length === 1 ? 'book' : 'books'}`,
@@ -46,9 +56,10 @@ export function WrapUpCard({
     tiles: w.books.map((b) => ({ label: '', caption: b.title, cover: b.coverUrl, color: b.color, on: true })),
   })
 
-  return (
+  // over the whole app, never under the bottom bar or the round 📖 button (T-0273)
+  return createPortal(
     <div className="quick-backdrop" onClick={onClose}>
-      <section className="quick-sheet wrapup-sheet" role="dialog" aria-modal="true" aria-labelledby="wrapup-title" onClick={(e) => e.stopPropagation()}>
+      <section className="quick-sheet wrapup-sheet" role="dialog" aria-modal="true" aria-labelledby="wrapup-title" tabIndex={-1} ref={sheet} onClick={(e) => e.stopPropagation()}>
         <div className="quick-head">
           <h2 id="wrapup-title">
             <span aria-hidden>✨ </span>
@@ -96,6 +107,7 @@ export function WrapUpCard({
           </>
         )}
       </section>
-    </div>
+    </div>,
+    document.body,
   )
 }

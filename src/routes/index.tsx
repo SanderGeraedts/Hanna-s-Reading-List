@@ -1,27 +1,30 @@
-import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ClientOnly, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { ZOOM_MAX, clampZoom } from '#/components/BookshelfScene'
+import { ZOOM_MAX, clampZoom } from '#/lib/sceneMath'
 import type { FloorState } from '#/components/BookshelfScene'
-import { SintCorner } from '#/components/SintCorner'
+const SintCorner = lazy(() => import('#/components/SintCorner').then((m) => ({ default: m.SintCorner })))
 import { useCelebrationSettings } from '#/components/useCelebrations'
 import { useMinuteClock } from '#/components/creatures/CreaturesContext'
 import { sintOffset } from '#/lib/sinterklaasShoe'
 import { withPepernoot } from '#/lib/sintStore'
 import type { SintRecord } from '#/lib/sintStore'
 import type { Concert } from '#/lib/concerts'
-import { SafeBookshelf } from '#/components/SafeBookshelf'
+// T-0271: the 3D shelf (three.js) comes in a file of its own, so the page around it and the
+// dashboard are up before it; until it arrives the stage shows the same "Building the shelf…"
+const SafeBookshelf = lazy(() => import('#/components/SafeBookshelf').then((m) => ({ default: m.SafeBookshelf })))
 import { useNarrow } from '#/components/common'
 import { ShelfPanButtons } from '#/components/ShelfPanButtons'
 import type { PanDirection, PanEdges } from '#/lib/shelfPan'
 import { SHELF_CONTROLS_ATTR } from '#/lib/shelfPan'
-import { AddBookDialog } from '#/components/AddBookDialog'
-import { BookPanel, openNextBookOn } from '#/components/BookPanel'
+const AddBookDialog = lazy(() => import('#/components/AddBookDialog').then((m) => ({ default: m.AddBookDialog })))
+const BookPanel = lazy(() => import('#/components/BookPanel').then((m) => ({ default: m.BookPanel })))
+import { openNextBookOn } from '#/components/bookPanelTab'
 import { useBookFromLink } from '#/components/useBookFromLink'
 import { CoverPicker } from '#/components/CoverPicker'
 import type { SeriesChoice } from '#/lib/sleepSeries'
 import { joinSeries, markSleepSeries, notInSeries, readingDay, seriesQuestions, sleepSeriesKeys } from '#/lib/sleepSeries'
 import type { Face } from '#/components/BookPanel'
-import { nearestTurn } from '#/components/BookMesh'
+import { nearestTurn } from '#/lib/sceneMath'
 import type { InspectTarget } from '#/components/BookMesh'
 import { SORT_LABELS, inStatusOrder, localDay, statusPatch, timesRead, useLibrary } from '#/lib/library'
 import { progressPatch } from '#/lib/readingLog'
@@ -39,7 +42,7 @@ import { readNextChoices, somedayChoices } from '#/lib/readNext'
  * until she taps them.
  */
 const Dashboard = lazy(() => import('#/components/Dashboard').then((m) => ({ default: m.Dashboard })))
-import { BadgeToasts } from '#/components/NewBlocks'
+const BadgeToasts = lazy(() => import('#/components/NewBlocks').then((m) => ({ default: m.BadgeToasts })))
 import { QuickUpdate } from '#/components/QuickUpdate'
 import { SparkleLayer, puffDust, sparkle } from '#/components/Sparkles'
 import { blowDustPatch, dustLevel, openedPatch } from '#/lib/dust'
@@ -66,8 +69,8 @@ import { repairedDaySet, streakDaySet } from '#/lib/repair'
 import { streakCandle } from '#/lib/streakCandle'
 import { readingStreak } from '#/lib/insights'
 import { holidayOn } from '#/lib/holiday'
-import { DogContextProvider, useDogState } from '#/components/dog/DogContext'
-import { DogSheet } from '#/components/dog/DogSheet'
+import { DogContextProvider, useDog, useDogState } from '#/components/dog/DogContext'
+const DogSheet = lazy(() => import('#/components/dog/DogSheet').then((m) => ({ default: m.DogSheet })))
 import { daysToKeep, keptDaySet } from '#/lib/keptDays'
 import { PracticeContext } from '#/components/PracticeContext'
 import type { PracticeState } from '#/components/PracticeContext'
@@ -79,7 +82,8 @@ import { WishCard } from '#/components/WishCard'
 import { BlindDateCard } from '#/components/BlindDateCard'
 import { acceptPatch } from '#/lib/blindDate'
 import { PileTournament } from '#/components/PileTournament'
-import { RoomPanel, useRoom } from '#/components/RoomPanel'
+import { useRoom } from '#/components/useRoom'
+const RoomPanel = lazy(() => import('#/components/RoomPanel').then((m) => ({ default: m.RoomPanel })))
 import { useWeather } from '#/components/useWeather'
 import { windowView } from '#/lib/weather'
 import { ducksQuack, gardenMood } from '#/lib/garden/gardenSounds'
@@ -106,11 +110,12 @@ const VegPatchPage = lazy(() => import('#/components/veg/VegPatchPage').then((m)
 const ChoiceTreePage = lazy(() => import('#/components/tree/ChoiceTreePage').then((m) => ({ default: m.ChoiceTreePage })))
 const GamesPage = lazy(() => import('#/components/games/GamesPage').then((m) => ({ default: m.GamesPage })))
 const PopupBookPage = lazy(() => import('#/components/popup/PopupBookPage').then((m) => ({ default: m.PopupBookPage })))
+const LookBackPage = lazy(() => import('#/components/LookBackPage').then((m) => ({ default: m.LookBackPage })))
 const AlbumsPage = lazy(() => import('#/components/albums/AlbumsPage').then((m) => ({ default: m.AlbumsPage })))
 const OrchestraPage = lazy(() => import('#/components/music/OrchestraPage').then((m) => ({ default: m.OrchestraPage })))
 import { CreaturesProvider, useCreaturesValue } from '#/components/creatures/CreaturesContext'
 import { useFactMark } from '#/components/useFactMark'
-import { PageWhileLoading, usePrefetchPages } from '#/components/PageWhileLoading'
+import { PageWhileLoading, ShelfWhileLoading, usePrefetchPages } from '#/components/PageWhileLoading'
 import { useCookieMark } from '#/components/useCookieMark'
 import { canKeepApp, keepAppOnThisDevice } from '#/lib/offline'
 import { troubleFromSync, troubleSentence } from '#/lib/trouble'
@@ -123,8 +128,8 @@ import { useSwipePages } from '#/components/useSwipePages'
 import type { View } from '#/components/PageTabs'
 import { shelfLine } from '#/lib/shelfHeader'
 import { MissingDetails } from '#/components/MissingDetails'
-import { SeriesPage } from '#/components/SeriesPage'
-import { AuthorsPage } from '#/components/AuthorsPage'
+const SeriesPage = lazy(() => import('#/components/SeriesPage').then((m) => ({ default: m.SeriesPage })))
+const AuthorsPage = lazy(() => import('#/components/AuthorsPage').then((m) => ({ default: m.AuthorsPage })))
 import { authorNameKey } from '#/lib/authors'
 import { MissingWalk, openForWalk } from '#/components/MissingWalk'
 import { isCategory, ownedDecor } from '#/lib/creatures/shop'
@@ -186,8 +191,8 @@ import { bracketOf, bracketsOn, bracketTrophies, picksForTomorrow, tidyPredict, 
 import { decodeWindows } from '#/lib/darts/tournaments'
 import { usePredict, usePredictSync } from '#/components/darts/predict/usePredict'
 import { useGamesRoom, useGamesRoomSync } from '#/components/games/useGamesRoom'
-import { BracketPage } from '#/components/darts/predict/BracketPage'
-import { TourPcPage } from '#/components/darts/predict/TourPcPage'
+const BracketPage = lazy(() => import('#/components/darts/predict/BracketPage').then((m) => ({ default: m.BracketPage })))
+const TourPcPage = lazy(() => import('#/components/darts/predict/TourPcPage').then((m) => ({ default: m.TourPcPage })))
 import { PC } from '#/lib/darts/tour'
 import { christmasDays, christmasRoom } from '#/lib/christmas'
 import { allShelfTreasures, arrangeShelf, celebrationTreasures } from '#/lib/shelfArrange'
@@ -200,13 +205,24 @@ import { setDartsShelfInfo } from '#/lib/darts/arrange'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import { PodcastSheet } from '#/components/podcasts/PodcastSheet'
 import { NewYearFireworks } from '#/components/NewYearFireworks'
-import { YearStory } from '#/components/YearStory'
-import { ShelfReplayDialog } from '#/components/ShelfReplay'
+const YearStory = lazy(() => import('#/components/YearStory').then((m) => ({ default: m.YearStory })))
+const ShelfReplayDialog = lazy(() => import('#/components/ShelfReplay').then((m) => ({ default: m.ShelfReplayDialog })))
 import { FIRST_REPLAY_YEAR, yearStarted } from '#/lib/replay'
 import { withPodcasts } from '#/lib/podcasts/sheet'
 import type { PodcastsChange } from '#/lib/podcasts/sheet'
 import { hasNew } from '#/lib/podcasts/store'
 import { episodesOf, useFeeds } from '#/lib/podcasts/useFeeds'
+
+/** Her dog's sheet (T-0155), its file fetched only once the panel opens (T-0271). */
+function DogSheetWhenOpen() {
+  const dog = useDog()
+  if (!dog?.panel) return null
+  return (
+    <Suspense fallback={null}>
+      <DogSheet />
+    </Suspense>
+  )
+}
 
 export const Route = createFileRoute('/')({
   component: Home,
@@ -215,7 +231,7 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'lookback' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons'
     game?: GameId
     year?: number
     focus?: ChallengeSection
@@ -245,8 +261,10 @@ export const Route = createFileRoute('/')({
       search.view === 'games' ||
       // the 🔮 prediction bracket (T-0170), a tab at the top of Darts (T-0235)
       search.view === 'bracket' ||
-      // the Pop-up book, a tab at the top of My books (T-0237)
+      // the Pop-up book (T-0237): a page of My year › Look back since T-0273, old links still open it
       search.view === 'popup' ||
+      // 🎞️ Look back, a tab of My year (T-0273)
+      search.view === 'lookback' ||
       // the title A–Z plan (T-0248), from 📝 Plan on Challenges; &year= is the year it plans
       search.view === 'azplan' ||
       // the 🛋️ Reading nook (T-0254)
@@ -1113,7 +1131,13 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const replayYear = Number(replayToday.slice(0, 4))
   const replayShown = replayYear >= FIRST_REPLAY_YEAR
   const replayStarted = useMemo(() => replayShown && yearStarted(replayBooksFrom, replayYear, replayToday), [replayShown, replayBooksFrom, replayYear, replayToday])
-  const replayPill = useRef<HTMLButtonElement>(null)
+  // back from the Pop-up book to Look back: the focus goes to its `Open the pop-up book` (T-0273)
+  const lastView = useRef<View>(view)
+  const [fromPopup, setFromPopup] = useState(false)
+  useEffect(() => {
+    setFromPopup(view === 'lookback' && lastView.current === 'popup')
+    lastView.current = view
+  }, [view])
   const navigate = useNavigate({ from: '/' })
   const showView = useCallback(
     (to: View) => {
@@ -1362,7 +1386,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       // on the To read bookcase the pile order she picked shows in the box
       value={toReadCase && pileOrder !== null ? `pile:${pileOrder}` : toReadCase && somedayOrder !== null ? `someday:${somedayOrder}` : ''}
       disabled={books.length < 2}
-      aria-label="Sort"
+      aria-label="Arrange by"
       onChange={(e) => {
         const v = e.target.value
         if (v === 'pile:off') setPileOrder(null)
@@ -1481,25 +1505,6 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                         <span aria-hidden>🌙</span> Move to Sleep…
                       </button>
                     )}
-                    {replayShown && (
-                      <button
-                        aria-disabled={replayStarted ? undefined : 'true'}
-                        title={replayStarted ? 'Watch your shelf grow: your year so far in about a minute' : 'Your first book of the year starts the replay'}
-                        onClick={() => {
-                          if (!replayStarted) return
-                          close()
-                          setReplayOpen(true)
-                        }}
-                      >
-                        {replayStarted ? (
-                          <>
-                            <span aria-hidden>▶</span> Year so far
-                          </>
-                        ) : (
-                          'Your year starts today'
-                        )}
-                      </button>
-                    )}
                   </div>
                 ))}
               </ViewMenu>
@@ -1531,7 +1536,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 {sortSelect()}
               </label>
               <button
-                className="btn read-next desktop-only"
+                className="btn read-next tool-icon desktop-only"
                 aria-label="What to read next"
                 disabled={wishChoices.length === 0}
                 // pressing again shows another one
@@ -1542,18 +1547,20 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                     : 'No wishes left: no unread books waiting on the shelf'
                 }
               >
-                <span aria-hidden>⭐</span> Make a wish
+                <span aria-hidden>⭐</span> <span className="tool-word">Make a wish</span>
               </button>
               <button
-                className="btn header-pill desktop-only"
+                className="btn header-pill tool-icon desktop-only"
+                aria-label="Blind date"
                 disabled={wishChoices.length === 0}
                 onClick={() => setBlindDating(true)}
                 title={wishChoices.length ? 'Blind date: a wrapped book from your pile, with only its length as a clue' : 'No unread books waiting on the shelf'}
               >
-                <span aria-hidden>📦</span> Blind date
+                <span aria-hidden>📦</span> <span className="tool-word">Blind date</span>
               </button>
               <button
-                className="btn header-pill desktop-only"
+                className="btn header-pill tool-icon desktop-only"
+                aria-label="Pile tournament"
                 disabled={!tourReady}
                 onClick={startTour}
                 title={
@@ -1568,35 +1575,23 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                         : 'Two books at a time: pick the one you want more, until one wins'
                 }
               >
-                <span aria-hidden>🏆</span> Pile tournament
+                <span aria-hidden>🏆</span> <span className="tool-word">Pile tournament</span>
               </button>
               {/* the books missing a back text, genres, tropes, characters or a country (T-0129) */}
-              <button className="btn header-pill desktop-only" onClick={() => setMissingOpen(true)}>
-                <span aria-hidden>🔎</span> Missing details
+              <button
+                className="btn header-pill tool-icon desktop-only"
+                aria-label="Missing details"
+                title="Missing details: books without a back text, genres, tropes, characters or a country"
+                onClick={() => setMissingOpen(true)}
+              >
+                <span aria-hidden>🔎</span> <span className="tool-word">Missing details</span>
               </button>
               {toReadCase && (
                 <button className="btn header-pill desktop-only" onClick={() => setSleepPicking(true)} title="Pick Someday books to move to the Sleep bookcase">
                   <span aria-hidden>🌙</span> Move to Sleep…
                 </button>
               )}
-              {/* Watch your shelf grow (T-0250): from 2027; before the year's first book it waits */}
-              {replayShown && (
-                <button
-                  ref={replayPill}
-                  className="btn header-pill desktop-only"
-                  aria-disabled={replayStarted ? undefined : 'true'}
-                  title={replayStarted ? 'Watch your shelf grow: your year so far in about a minute' : 'Your first book of the year starts the replay'}
-                  onClick={() => replayStarted && setReplayOpen(true)}
-                >
-                  {replayStarted ? (
-                    <>
-                      <span aria-hidden>▶</span> Year so far
-                    </>
-                  ) : (
-                    'Your year starts today'
-                  )}
-                </button>
-              )}
+              {/* ▶ Year so far (T-0250) is a card of My year › Look back now (T-0273) */}
               {!narrow && books.length > 0 && shelfBar}
             </>
           )}
@@ -1635,6 +1630,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           </div>
         )}
         <ClientOnly fallback={<div className="stage-loading">Building the shelf…</div>}>
+          <Suspense fallback={<ShelfWhileLoading covered={offShelf} />}>
           <SafeBookshelf
             books={shown}
             // bedtime's pillow book (T-0226) comes from her whole shelf, whatever the filter
@@ -1701,11 +1697,13 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             sint={sintScene}
             podcasts={podcastScene}
           />
+          </Suspense>
         </ClientOnly>
         <PodcastSheet podcasts={treatExtras.podcasts} onChange={podcastsChange} />
         {/* New Year's fireworks over the shelf (T-0204): at midnight or the first visit on 1 January, once per device */}
         <NewYearFireworks books={books} shown={!offShelf} onStory={setNewYearStory} />
         {newYearStory !== null && (
+          <Suspense fallback={null}>
           <YearStory
             books={books}
             year={newYearStory}
@@ -1718,13 +1716,15 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             awards={treatExtras.awards}
             replay={{ wood: room.wood, arrangement, books: replayDemo?.case === 'year' ? replayDemo.books : undefined, open: replayDemo?.case === 'year' }}
           />
+          </Suspense>
         )}
         {replayOpen && replayStarted && (
+          <Suspense fallback={null}>
           <ShelfReplayDialog
             props={{ books: replayBooksFrom, year: replayYear, to: replayToday, arrangement, wood: room.wood }}
             onClose={() => setReplayOpen(false)}
-            returnFocus={() => (narrow ? document.querySelector<HTMLElement>('.view-menu > summary') : replayPill.current)}
           />
+          </Suspense>
         )}
         {/* the lit fire's still amber warmth at the lower right of the room: no light, no draw call */}
         {!offShelf && !selected && fireGlow !== 'off' && <div className={`cosy-fire-glow${fireGlow === 'cold' ? ' cold-day' : ''}`} aria-hidden />}
@@ -1786,7 +1786,9 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         )}
         {/* her Sinterklaas weeks (Hanna, 5 Dec 2026): the shoe, its surprise, the present and the pepernoten */}
         {!offShelf && !selected && loaded && (
-          <SintCorner books={books} rec={treatExtras.sint} now={sintClock} settings={sintSettings} onChange={sintChange} onShowBook={showBook} onAddUpNext={addUpNext} />
+          <Suspense fallback={null}>
+            <SintCorner books={books} rec={treatExtras.sint} now={sintClock} settings={sintSettings} onChange={sintChange} onShowBook={showBook} onAddUpNext={addUpNext} />
+          </Suspense>
         )}
         {/* Someday, round 2 (T-0192): the dream sky, the ☁️ Let go cloud, Tidy Someday and this week's dream */}
         {!offShelf && !selected && loaded && toReadCase && <SomedayCorner books={books} guest={sdGuest} onUpdate={updateBook} onShowBook={showBook} />}
@@ -1828,6 +1830,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           }
         />
         {roomOpen && !offShelf && (
+          <Suspense fallback={null}>
           <RoomPanel
             books={books}
             treasures={{
@@ -1887,9 +1890,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 : undefined
             }
           />
+          </Suspense>
         )}
         {/* her panel also opens over the dashboard, from the dog line in Reading today (T-0155) */}
-        <DogSheet />
+        <DogSheetWhenOpen />
         {dartsTrophy !== undefined && (
           <TrophyCard
             trophy={dartsTrophy}
@@ -2061,22 +2065,44 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 renderBracket={
                   bracketWindow
                     ? ({ mode }) =>
-                        bracketWindow.code === PC ? (
+                        <Suspense fallback={<p className="page-loading">One moment…</p>}>
+                        {bracketWindow.code === PC ? (
                           <TourPcPage key={bracketWindow.id} window={bracketWindow} today={dartsState.today} others={bracketsToday.filter((w) => w.id !== bracketWindow.id)} onSwitch={setBracketPick} />
                         ) : (
                           <BracketPage key={bracketWindow.id} window={bracketWindow} nick={dartsNick} today={dartsState.today} others={bracketsToday.filter((w) => w.id !== bracketWindow.id)} onSwitch={setBracketPick} startMode={mode} />
-                        )
+                        )}
+                        </Suspense>
                     : undefined
                 }
               />
             </PageWhileLoading>
           </ClientOnly>
         )}
-        {/* the Pop-up book: a paper page per season, a tab of My books (T-0237) */}
+        {/* the Pop-up book: a paper page per season (T-0237), a page of My year › Look back (T-0273) */}
         {view === 'popup' && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
-              <PopupBookPage books={books} onShowBook={showBook} volume={room.calmSounds ? room.soundVolume : 0} />
+              <PopupBookPage books={books} onShowBook={showBook} volume={room.calmSounds ? room.soundVolume : 0} onBack={() => showView('lookback')} />
+            </PageWhileLoading>
+          </ClientOnly>
+        )}
+        {/* 🎞️ Look back, a tab of My year (T-0273): the year so far, stories, wrap-ups and the Pop-up book */}
+        {view === 'lookback' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <LookBackPage
+                books={books}
+                accountId={account?.id ?? null}
+                onShowBook={showBook}
+                onOpenPopup={() => showView('popup')}
+                focusPopup={fromPopup}
+                replay={{ books: replayBooksFrom, today: replayToday, arrangement, wood: room.wood }}
+                darts={dartsState.darts}
+                dog={treatExtras.dog}
+                podcast={dartsState.podcast}
+                awards={treatExtras.awards}
+                sint={treatExtras.sint}
+              />
             </PageWhileLoading>
           </ClientOnly>
         )}
@@ -2238,7 +2264,9 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         )}
       </main>
 
-      <BadgeToasts books={books} accountId={account?.id ?? null} ready={loaded} extras={badgeExtras} />
+      <Suspense fallback={null}>
+        <BadgeToasts books={books} accountId={account?.id ?? null} ready={loaded} extras={badgeExtras} />
+      </Suspense>
       <SparkleLayer />
       <ConfettiLayer />
       {/* the finishing party before the rating question (T-0134, D-0102) */}
@@ -2360,6 +2388,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       )}
 
       {selected && (
+        <Suspense fallback={null}>
         <BookPanel
           key={selected.id}
           accountId={account?.id ?? null}
@@ -2464,6 +2493,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           onSheet={onSheet}
           headerPx={headerPx}
         />
+        </Suspense>
       )}
 
       {upNextSwap && (
@@ -2501,6 +2531,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       )}
 
       {adding && (
+        <Suspense fallback={null}>
         <AddBookDialog
           existing={allBooks}
           onAdd={(b) => {
@@ -2537,6 +2568,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           onStorytelLogin={storytel.setLogin}
           initialTab={adding}
         />
+        </Suspense>
       )}
 
       {/* the swap question when the pile is full (D-0138): its own modal, over the add dialog too */}

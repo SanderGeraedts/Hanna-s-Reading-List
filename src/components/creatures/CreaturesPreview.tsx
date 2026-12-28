@@ -7,6 +7,7 @@ import { useRoom } from '#/components/RoomPanel'
 import type { Wallpaper } from '#/lib/room'
 import { disposeCreature, makeCreature, modelFor } from './index'
 import type { CreatureQuality } from './model'
+import { PHONE_OR_TOUCH_QUERY } from '#/lib/phoneLayout'
 
 /**
  * The Creatures section of /style (T-0027 Design §9): all 20 in species order,
@@ -40,7 +41,7 @@ function usePageVisible() {
 function usePhone() {
   const [phone, setPhone] = useState(false)
   useEffect(() => {
-    const m = window.matchMedia('(max-width: 720px), (pointer: coarse)')
+    const m = window.matchMedia(PHONE_OR_TOUCH_QUERY)
     const on = () => setPhone(m.matches)
     on()
     m.addEventListener('change', on)

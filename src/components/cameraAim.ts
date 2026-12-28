@@ -83,7 +83,11 @@ export function frameCase(
   const xMax = Math.max(0, caseWidth / 2 - viewW / 2 + 0.05)
   // the whole room in view: the camera stands a little left of the case's middle, as little as
   // her basket and in December the lemon tree need (worked out at this distance); zoomed in, the pan decides
-  const x = fit && zoom <= 1 ? roomShift(fit.points, toCase, aspect, fit.left) : 0
+  const shift = fit && zoom <= 1 ? roomShift(fit.points, toCase, aspect, fit.left) : 0
+  // a square or tall window that cannot show the whole room (T-0270): the books come first, so the
+  // case's right end stays in view, with a strip of wall; her basket may be cut off on the left
+  const capped = fit && aspect < SQUARE_ASPECT && roomFit < fit.toCase
+  const x = capped && zoom <= 1 ? Math.max(shift, Math.min(0, caseWidth / 2 + 0.05 - viewW / 2)) : shift
   if (!fit || !room) return { toCase, viewH, viewW, xMax, fitsH: distH <= toCase, x }
   // the tall case (D-0134): from the floor strip (every floor piece in view) up to the case's top
   // under the header; one height when it all fits

@@ -27,7 +27,8 @@ import { StarRating } from './StarRating'
 import { ReactionStickers } from './ReactionStickers'
 import { AwardNominate } from './Awards'
 import { NO_SPICE, ratingText, spiceText } from '#/lib/ratings'
-import { backText } from './textures'
+import { backText } from '#/lib/sceneMath'
+import { openNextBookOn, peekWantedTab, takeWantedTab } from './bookPanelTab'
 import { MergeSection } from './MergeSection'
 import { EdgesField } from './EdgesField'
 import { SpineColourField } from './SpineColourField'
@@ -42,12 +43,13 @@ import { ebookHref } from '#/lib/ebookLink'
 import { findBackText } from '#/lib/findBackText'
 import { stoppedAtText } from '#/lib/didNotFinish'
 import { bookCheckout } from '#/lib/darts/bookmark'
-import { SHEET_MAX, SHEET_MAX_WIDTH, SHEET_MIN_PX, clampSheetPx, headerShareOf, openingSheetPx, sheetCap } from './inspectPlacement'
+import { SHEET_MAX, SHEET_MIN_PX, clampSheetPx, headerShareOf, openingSheetPx, sheetCap } from './inspectPlacement'
 import { Suggestions } from './Suggestions'
 import { CharactersField, TropesField } from './TropesField'
 import { NextOfferView } from './NextOffer'
 import { SomedayMove } from './Someday'
 import type { NextOffer } from '#/lib/nextInSeries'
+import { PHONE_QUERY } from '#/lib/phoneLayout'
 
 export type Face = 'front' | 'spine' | 'back'
 
@@ -68,15 +70,8 @@ export type TabId = (typeof TABS)[number][0]
  * detail is filled in. The next panel to open takes it once; otherwise it opens on Reading.
  * The old Details and Looks tabs are now More.
  */
-let wantedTab: TabId | null = null
-export function openNextBookOn(tab: TabId | 'details' | 'looks') {
-  wantedTab = tab === 'details' || tab === 'looks' ? 'more' : tab
-}
-function takeWantedTab(): TabId | null {
-  const t = wantedTab
-  wantedTab = null
-  return t
-}
+// in bookPanelTab.ts, so pages can ask for a tab without loading the panel (T-0271)
+export { openNextBookOn }
 
 interface Props {
   /** her account, for the year awards' nominations (2 Dec 2026); left out = this device only */
@@ -139,7 +134,8 @@ interface Props {
   focusStart?: boolean
 }
 
-const SHEET_QUERY = `(max-width: ${SHEET_MAX_WIDTH}px)`
+/** a phone, upright or held sideways (T-0270) */
+const SHEET_QUERY = PHONE_QUERY
 const SHEET_KEY = 'hannas-reading-list:sheet'
 const SHEET_DEFAULT = 0.45
 // SHEET_MIN_PX: enough for the handle and the title
@@ -470,7 +466,7 @@ export function BookPanel({
   // the wanted tab (T-0129) is read on mount and taken once per opened book (T-0147): reading
   // it in the initializer without taking it survives StrictMode's double call, and the
   // effect only takes it again when another book is shown in the same panel
-  const [tab, setTab] = useState<TabId>(() => wantedTab ?? 'reading')
+  const [tab, setTab] = useState<TabId>(() => peekWantedTab() ?? 'reading')
   const tabFor = useRef<string | null>(null)
   useEffect(() => {
     if (tabFor.current === book.id) return

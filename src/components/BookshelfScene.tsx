@@ -1,3 +1,4 @@
+import { ZOOM_MAX, clampZoom } from '#/lib/sceneMath'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import * as THREE from 'three'
@@ -17,7 +18,6 @@ import { LADDER, ladderShows, ladderTarget, trayOrder } from '#/lib/libraryLadde
 import type { PointerInput } from './cameraAim'
 import {
   DEFAULT_INSPECT,
-  SHEET_MAX_WIDTH,
   headerShareOf,
   inspectPlacement,
   landscapeInspect,
@@ -100,6 +100,7 @@ import { CassetteContext } from './podcasts/CassetteCorner'
 import type { CassetteShows } from './podcasts/CassetteCorner'
 import type { ToReadPart } from '#/lib/toRead'
 import { rowAt } from '#/lib/shelfDrop'
+import { PHONE_OR_TOUCH_QUERY, isPhoneLayout } from '#/lib/phoneLayout'
 
 export interface SceneDarts {
   /** the darts look is on (dartsLookOn): her flights and the nook trophies */
@@ -231,8 +232,8 @@ export interface FloorState {
   atFloor: boolean
 }
 
-export const ZOOM_MAX = 3
-export const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(1, z))
+// in sceneMath.ts, without three.js, for the page around the shelf (T-0271)
+export { ZOOM_MAX, clampZoom }
 
 /** whether she asked her device for less motion; the camera then jumps instead of gliding (T-0026) */
 /** The phone's page bar height in px (0 where there is none), kept up to date on resize. */
@@ -274,7 +275,7 @@ function useReducedMotion() {
 function useLite() {
   const [lite, setLite] = useState(false)
   useEffect(() => {
-    const m = window.matchMedia('(max-width: 720px), (pointer: coarse)')
+    const m = window.matchMedia(PHONE_OR_TOUCH_QUERY)
     const on = () => setLite(m.matches)
     on()
     m.addEventListener('change', on)
@@ -467,6 +468,8 @@ function Scene({
   // one object, updated in place every frame as the sheet is dragged
   const inspectFrame = useMemo<InspectFrame>(() => ({ ...DEFAULT_INSPECT }), [])
   const headerShare = headerShareOf(topInset, size.height)
+  // a phone held sideways keeps the sheet (T-0270)
+  const touch = useMemo(() => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches, [])
   useFrame(() => {
     // the open book's paper clip, as a share of its height: the framing makes room for it (T-0037)
     const openBook = selectedId ? byId.get(selectedId) : undefined
@@ -478,7 +481,7 @@ function Scene({
     }
     // not portrait: clear of the panel at the side, or of the sheet on a small screen (T-0037)
     const { width, height } = size
-    const isSheet = width <= SHEET_MAX_WIDTH
+    const isSheet = isPhoneLayout(width, height, touch)
     landscapeInspect(
       inspectFrame,
       {
