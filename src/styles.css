@@ -472,6 +472,27 @@ h2 {
 .sort .input {
   width: auto;
 }
+/* T-0269: every toolbar button and label on one line (Year so far made '+ Add book' wrap at 1280) */
+.toolbar > .btn,
+.sort > span {
+  white-space: nowrap;
+}
+@media (min-width: 721px) {
+  /* if it still does not fit (the account menu, Move to Sleep…), whole buttons go to a second row */
+  .toolbar {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+}
+@media (min-width: 721px) and (max-width: 1439px) {
+  .toolbar {
+    column-gap: 0.6rem;
+  }
+  .topbar .toolbar .btn.read-next,
+  .topbar .toolbar .btn.header-pill {
+    padding-inline: var(--space-3);
+  }
+}
 
 /* ---- stage ---------------------------------------------------------- */
 .stage {
@@ -20231,6 +20252,15 @@ button.past-bracket-btn {
   border: 1px solid var(--border);
   color: var(--text);
 }
+/* T-0269: the month title stays on one line; on a phone Hint goes to the next row instead */
+.pk-play > .tidy-play-head h2 {
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .pk-play > .tidy-play-head h2 {
+    font-size: 1rem;
+  }
+}
 /* helper text straight on the wallpaper takes the wallpaper's dark ink, not the cards' pale grey */
 .pk > p.muted,
 .pk-play > p.muted,
@@ -27854,6 +27884,11 @@ html[data-wallpaper='midnight'] {
   .nook-daybed {
     grid-column: 1;
   }
+  /* T-0269: Pick a piece / Basket beside the picture, not beside the quilt */
+  .nook-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
   .nook-basket-list {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -28573,11 +28608,20 @@ html[data-wallpaper='midnight'] {
 .tcards-page {
   padding: var(--space-3);
   border-radius: 12px;
-  background: var(--felt-fibre), color-mix(in srgb, var(--tc-cream) 16%, var(--surface-sunken));
+  /* T-0269: cream felt, as designed, so the faint missing players stay visible */
+  background: var(--felt-fibre), var(--tc-cream);
+  color: var(--tc-ink);
   min-width: 0;
 }
 .tcards-page h4 {
   margin: 0 0 var(--space-2);
+  color: var(--tc-ink);
+}
+.tcards-page .tcard-empty-face {
+  border-color: color-mix(in srgb, var(--tc-ink) 40%, transparent);
+}
+.tcards-page .tcard-empty-face .tcard-no {
+  background: var(--tc-oat);
 }
 .tcards-grid {
   display: grid;

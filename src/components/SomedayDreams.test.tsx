@@ -141,6 +141,36 @@ describe('the Someday corner (T-0192)', () => {
   })
 })
 
+describe('the Someday corner on a phone (T-0269)', () => {
+  const real = window.matchMedia
+  const screenWidth = (narrow: boolean) => {
+    window.matchMedia = ((q: string) => ({ matches: narrow && q === '(max-width: 720px)', media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia
+  }
+  afterEach(() => {
+    window.matchMedia = real
+  })
+  const corner = () => render(<SomedayCorner books={someday(3)} onUpdate={() => {}} onShowBook={() => {}} today="2026-12-10" />)
+
+  it('starts folded on a narrow screen', () => {
+    screenWidth(true)
+    corner()
+    expect(screen.getByRole('button', { name: 'Show the dream sky' }).getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('starts open on a wide screen', () => {
+    screenWidth(false)
+    corner()
+    expect(screen.getByRole('button', { name: 'Fold the dream sky away' }).getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('her remembered choice wins over the screen width', () => {
+    screenWidth(true)
+    localStorage.setItem('hannas-reading-list:someday-sky-folded', '0')
+    corner()
+    expect(screen.getByRole('button', { name: 'Fold the dream sky away' })).toBeTruthy()
+  })
+})
+
 describe('the dashboard’s dream line (T-0192)', () => {
   it('"☁️ This week’s dream: <title>", a tap goes to the Someday bookcase', () => {
     const books = someday(4)

@@ -84,7 +84,14 @@ export function useWeekDream(books: readonly Book[], today = localDay()): Book |
 const FOLD_KEY = 'hannas-reading-list:someday-sky-folded'
 function readFolded(): boolean {
   try {
-    return localStorage.getItem(FOLD_KEY) === '1'
+    const kept = localStorage.getItem(FOLD_KEY)
+    if (kept !== null) return kept === '1'
+  } catch {
+    // storage blocked: fall through to the screen width
+  }
+  // T-0269: on a phone it starts folded, so it does not cover the top of the bookcase
+  try {
+    return window.matchMedia('(max-width: 720px)').matches
   } catch {
     return false
   }
