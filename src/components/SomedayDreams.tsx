@@ -32,6 +32,7 @@ import {
 import type { DreamMemory, DreamStar, SomedayOrder, TidyChoice, TidyState } from '#/lib/somedayDreams'
 import { usePileJoin } from './PileSwap'
 import { Cover } from './common'
+import { PHONE_QUERY } from '#/lib/phoneLayout'
 
 type Update = (id: string, patch: Partial<Book>) => void
 
@@ -91,7 +92,7 @@ function readFolded(): boolean {
   }
   // T-0269: on a phone it starts folded, so it does not cover the top of the bookcase
   try {
-    return window.matchMedia('(max-width: 720px)').matches
+    return window.matchMedia(PHONE_QUERY).matches
   } catch {
     return false
   }

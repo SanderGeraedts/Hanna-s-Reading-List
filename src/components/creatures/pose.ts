@@ -5,6 +5,7 @@ import type { SpeciesId } from '#/lib/creatures/species'
 import type { Mood } from '#/lib/creatures/creature'
 import { makeCreature } from './models'
 import type { CreatureQuality, CreatureStage } from './model'
+import { PHONE_OR_TOUCH_QUERY } from '#/lib/phoneLayout'
 
 /**
  * What the den, the choose step and the dashboard block share (T-0029
@@ -104,8 +105,8 @@ function useMedia(query: string) {
   return on
 }
 
-/** A phone (Design §12): 720 px or narrower, or a finger for a pointer. */
-export const usePhone = () => useMedia('(max-width: 720px), (pointer: coarse)')
+/** A phone (Design §12): narrower than 600 px, or a finger for a pointer. */
+export const usePhone = () => useMedia(PHONE_OR_TOUCH_QUERY)
 
 /** Reduce motion is on: nothing idles, hops or bobs; the crack is a fade. */
 export const useReducedMotion = () => useMedia('(prefers-reduced-motion: reduce)')

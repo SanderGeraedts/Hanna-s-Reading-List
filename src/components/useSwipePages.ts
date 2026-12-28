@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { isClearSwipe, swipeMayStart, swipeTarget } from '#/lib/pageTabs'
 import type { SwipePage } from '#/lib/pageTabs'
+import { PHONE_QUERY } from '#/lib/phoneLayout'
 
 /** Only a phone swipes between pages: the same width the page bar shows at. */
-const PHONE = '(max-width: 720px)'
+const PHONE = PHONE_QUERY
 
 /**
  * Swiping left or right on a phone (Hanna, 3 Dec 2026) moves between only the Dashboard, the

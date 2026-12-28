@@ -144,7 +144,7 @@ describe('the Someday corner (T-0192)', () => {
 describe('the Someday corner on a phone (T-0269)', () => {
   const real = window.matchMedia
   const screenWidth = (narrow: boolean) => {
-    window.matchMedia = ((q: string) => ({ matches: narrow && q === '(max-width: 720px)', media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: narrow && q === '(max-width: 599px)', media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia
   }
   afterEach(() => {
     window.matchMedia = real

@@ -11,6 +11,7 @@ import type { Ornament } from '#/lib/bookLooks'
 import type { SpineEmblem, SpineParts } from '#/lib/bookLooks'
 import { spineTitleRun, wearTier } from '#/lib/bookLooks'
 import type { WearTier } from '#/lib/bookLooks'
+import { PHONE_OR_TOUCH_QUERY } from '#/lib/phoneLayout'
 
 /**
  * Procedural textures. No public API provides spine or back-cover images,
@@ -195,7 +196,7 @@ const PHONE_COVER_SCALE = 0.6
 
 /** A phone (or anything with a small screen or a touch screen): the lighter shelf. */
 export function onPhone() {
-  return typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 720px), (pointer: coarse)').matches
+  return typeof window !== 'undefined' && !!window.matchMedia?.(PHONE_OR_TOUCH_QUERY).matches
 }
 
 /**

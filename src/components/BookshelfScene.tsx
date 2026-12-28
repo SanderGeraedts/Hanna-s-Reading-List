@@ -100,6 +100,7 @@ import { CassetteContext } from './podcasts/CassetteCorner'
 import type { CassetteShows } from './podcasts/CassetteCorner'
 import type { ToReadPart } from '#/lib/toRead'
 import { rowAt } from '#/lib/shelfDrop'
+import { PHONE_OR_TOUCH_QUERY } from '#/lib/phoneLayout'
 
 export interface SceneDarts {
   /** the darts look is on (dartsLookOn): her flights and the nook trophies */
@@ -274,7 +275,7 @@ function useReducedMotion() {
 function useLite() {
   const [lite, setLite] = useState(false)
   useEffect(() => {
-    const m = window.matchMedia('(max-width: 720px), (pointer: coarse)')
+    const m = window.matchMedia(PHONE_OR_TOUCH_QUERY)
     const on = () => setLite(m.matches)
     on()
     m.addEventListener('change', on)

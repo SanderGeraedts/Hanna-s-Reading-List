@@ -30,6 +30,7 @@ import { useReducedMotion } from './creatures/pose'
 import type { Drop } from '#/lib/shelfLife'
 import type { Flight } from '#/lib/darts/rewards'
 import { DartsLookContext, FlightBookmark, dartsMedalMaterial } from './darts/DartsLook'
+import { PHONE_OR_TOUCH_QUERY } from '#/lib/phoneLayout'
 
 export interface InspectTarget {
   rotY: number
@@ -321,7 +322,7 @@ function useCoverTexture(url: string | undefined, bookAspect: number, max = COVE
 }
 
 /** The small-screen query `onPhone` reads, so the spines repaint when the window crosses it. */
-const SMALL_SCREEN = '(max-width: 720px), (pointer: coarse)'
+const SMALL_SCREEN = PHONE_OR_TOUCH_QUERY
 function subscribeSmallScreen(change: () => void) {
   const m = window.matchMedia?.(SMALL_SCREEN)
   m?.addEventListener?.('change', change)
