@@ -42,12 +42,13 @@ import { ebookHref } from '#/lib/ebookLink'
 import { findBackText } from '#/lib/findBackText'
 import { stoppedAtText } from '#/lib/didNotFinish'
 import { bookCheckout } from '#/lib/darts/bookmark'
-import { SHEET_MAX, SHEET_MAX_WIDTH, SHEET_MIN_PX, clampSheetPx, headerShareOf, openingSheetPx, sheetCap } from './inspectPlacement'
+import { SHEET_MAX, SHEET_MIN_PX, clampSheetPx, headerShareOf, openingSheetPx, sheetCap } from './inspectPlacement'
 import { Suggestions } from './Suggestions'
 import { CharactersField, TropesField } from './TropesField'
 import { NextOfferView } from './NextOffer'
 import { SomedayMove } from './Someday'
 import type { NextOffer } from '#/lib/nextInSeries'
+import { PHONE_QUERY } from '#/lib/phoneLayout'
 
 export type Face = 'front' | 'spine' | 'back'
 
@@ -139,7 +140,8 @@ interface Props {
   focusStart?: boolean
 }
 
-const SHEET_QUERY = `(max-width: ${SHEET_MAX_WIDTH}px)`
+/** a phone, upright or held sideways (T-0270) */
+const SHEET_QUERY = PHONE_QUERY
 const SHEET_KEY = 'hannas-reading-list:sheet'
 const SHEET_DEFAULT = 0.45
 // SHEET_MIN_PX: enough for the handle and the title

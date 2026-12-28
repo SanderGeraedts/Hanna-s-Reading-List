@@ -17,7 +17,6 @@ import { LADDER, ladderShows, ladderTarget, trayOrder } from '#/lib/libraryLadde
 import type { PointerInput } from './cameraAim'
 import {
   DEFAULT_INSPECT,
-  SHEET_MAX_WIDTH,
   headerShareOf,
   inspectPlacement,
   landscapeInspect,
@@ -100,7 +99,7 @@ import { CassetteContext } from './podcasts/CassetteCorner'
 import type { CassetteShows } from './podcasts/CassetteCorner'
 import type { ToReadPart } from '#/lib/toRead'
 import { rowAt } from '#/lib/shelfDrop'
-import { PHONE_OR_TOUCH_QUERY } from '#/lib/phoneLayout'
+import { PHONE_OR_TOUCH_QUERY, isPhoneLayout } from '#/lib/phoneLayout'
 
 export interface SceneDarts {
   /** the darts look is on (dartsLookOn): her flights and the nook trophies */
@@ -468,6 +467,8 @@ function Scene({
   // one object, updated in place every frame as the sheet is dragged
   const inspectFrame = useMemo<InspectFrame>(() => ({ ...DEFAULT_INSPECT }), [])
   const headerShare = headerShareOf(topInset, size.height)
+  // a phone held sideways keeps the sheet (T-0270)
+  const touch = useMemo(() => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches, [])
   useFrame(() => {
     // the open book's paper clip, as a share of its height: the framing makes room for it (T-0037)
     const openBook = selectedId ? byId.get(selectedId) : undefined
@@ -479,7 +480,7 @@ function Scene({
     }
     // not portrait: clear of the panel at the side, or of the sheet on a small screen (T-0037)
     const { width, height } = size
-    const isSheet = width <= SHEET_MAX_WIDTH
+    const isSheet = isPhoneLayout(width, height, touch)
     landscapeInspect(
       inspectFrame,
       {

@@ -1362,7 +1362,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       // on the To read bookcase the pile order she picked shows in the box
       value={toReadCase && pileOrder !== null ? `pile:${pileOrder}` : toReadCase && somedayOrder !== null ? `someday:${somedayOrder}` : ''}
       disabled={books.length < 2}
-      aria-label="Sort"
+      aria-label="Arrange by"
       onChange={(e) => {
         const v = e.target.value
         if (v === 'pile:off') setPileOrder(null)
@@ -1531,7 +1531,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 {sortSelect()}
               </label>
               <button
-                className="btn read-next desktop-only"
+                className="btn read-next tool-icon desktop-only"
                 aria-label="What to read next"
                 disabled={wishChoices.length === 0}
                 // pressing again shows another one
@@ -1542,18 +1542,20 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                     : 'No wishes left: no unread books waiting on the shelf'
                 }
               >
-                <span aria-hidden>⭐</span> Make a wish
+                <span aria-hidden>⭐</span> <span className="tool-word">Make a wish</span>
               </button>
               <button
-                className="btn header-pill desktop-only"
+                className="btn header-pill tool-icon desktop-only"
+                aria-label="Blind date"
                 disabled={wishChoices.length === 0}
                 onClick={() => setBlindDating(true)}
                 title={wishChoices.length ? 'Blind date: a wrapped book from your pile, with only its length as a clue' : 'No unread books waiting on the shelf'}
               >
-                <span aria-hidden>📦</span> Blind date
+                <span aria-hidden>📦</span> <span className="tool-word">Blind date</span>
               </button>
               <button
-                className="btn header-pill desktop-only"
+                className="btn header-pill tool-icon desktop-only"
+                aria-label="Pile tournament"
                 disabled={!tourReady}
                 onClick={startTour}
                 title={
@@ -1568,11 +1570,16 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                         : 'Two books at a time: pick the one you want more, until one wins'
                 }
               >
-                <span aria-hidden>🏆</span> Pile tournament
+                <span aria-hidden>🏆</span> <span className="tool-word">Pile tournament</span>
               </button>
               {/* the books missing a back text, genres, tropes, characters or a country (T-0129) */}
-              <button className="btn header-pill desktop-only" onClick={() => setMissingOpen(true)}>
-                <span aria-hidden>🔎</span> Missing details
+              <button
+                className="btn header-pill tool-icon desktop-only"
+                aria-label="Missing details"
+                title="Missing details: books without a back text, genres, tropes, characters or a country"
+                onClick={() => setMissingOpen(true)}
+              >
+                <span aria-hidden>🔎</span> <span className="tool-word">Missing details</span>
               </button>
               {toReadCase && (
                 <button className="btn header-pill desktop-only" onClick={() => setSleepPicking(true)} title="Pick Someday books to move to the Sleep bookcase">

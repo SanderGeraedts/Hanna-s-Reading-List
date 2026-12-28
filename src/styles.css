@@ -477,14 +477,14 @@ h2 {
 .sort > span {
   white-space: nowrap;
 }
-@media (min-width: 600px) {
+@media (min-width: 600px) and (pointer: fine), (min-width: 600px) and (pointer: none), (min-width: 600px) and (min-height: 501px) {
   /* if it still does not fit (the account menu, Move to Sleep…), whole buttons go to a second row */
   .toolbar {
     flex-wrap: wrap;
     row-gap: var(--space-2);
   }
 }
-@media (min-width: 600px) and (max-width: 1439px) {
+@media (min-width: 600px) and (max-width: 1439px) and (pointer: fine), (min-width: 600px) and (max-width: 1439px) and (pointer: none), (min-width: 600px) and (max-width: 1439px) and (min-height: 501px) {
   .toolbar {
     column-gap: 0.6rem;
   }
@@ -765,7 +765,7 @@ textarea.input {
   justify-content: space-between;
 }
 
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .topbar {
     padding: 0.6rem 0.75rem;
     gap: 0.5rem;
@@ -1123,15 +1123,35 @@ textarea.input {
 /* a narrow laptop window or a small tablet (600–860 px): her five tabs and More show their icons
    and only the current page keeps its word; the word is the tab's tooltip (T-0153; since
    Pick my tabs, 3 Dec 2026, six tabs fit with their words from 861 px) */
-@media (min-width: 600px) and (max-width: 860px) {
+@media (min-width: 600px) and (max-width: 860px) and (pointer: fine), (min-width: 600px) and (max-width: 860px) and (pointer: none), (min-width: 600px) and (max-width: 860px) and (min-height: 501px) {
   .page-tab:not(.active) .page-tab-label {
     display: none;
   }
   .page-tab:not(.active) {
     padding: var(--space-1) var(--space-2);
   }
+  /* T-0270: the shelf's tools fit one row; Make a wish, Blind date, Pile tournament and Missing
+     details are round icons (their name is the tooltip and the label), and the sort box has no
+     visible 'Arrange by' (it is the box's label) */
+  .topbar .toolbar .btn.tool-icon {
+    width: 2.6rem;
+    min-width: 2.6rem;
+    padding-inline: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .toolbar .tool-word,
+  .toolbar .sort > span {
+    display: none;
+  }
+  .toolbar {
+    column-gap: 0.4rem;
+  }
+  .toolbar .sort .input {
+    max-width: 7.5rem;
+  }
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   /* phones: the icons only, each big enough for a finger */
   .page-tab-label {
     display: none;
@@ -1273,7 +1293,7 @@ textarea.input {
 .toast .icon-btn {
   font-size: 1.3rem;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .topbar .btn.refresh {
     width: 2.1rem;
     height: 2.1rem;
@@ -1412,7 +1432,7 @@ textarea.input {
   font-weight: 600;
   font-size: var(--fs-body);
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .topbar .search-btn {
     width: 2.1rem;
     height: 2.1rem;
@@ -1439,7 +1459,7 @@ textarea.input {
   aspect-ratio: auto;
   border-radius: 3px;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   /* under the header and never under the bottom bar; it scrolls inside */
   .search-results {
     max-height: min(50vh, 22rem);
@@ -1635,7 +1655,7 @@ textarea.input {
 .topbar .account-menu .sync-text.too-big {
   color: var(--danger);
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .topbar .account-btn {
     width: 2.1rem;
     height: 2.1rem;
@@ -1921,7 +1941,7 @@ html[data-wallpaper='midnight'] .shelf-none {
 .bottom-more-backdrop {
   display: none;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   :root {
     --bottom-bar-h: calc(3.6rem + env(safe-area-inset-bottom, 0px));
   }
@@ -2126,7 +2146,7 @@ html[data-wallpaper='midnight'] .shelf-none {
   color: var(--accent);
   font-weight: 600;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .topbar .view-menu > summary {
     width: 2.1rem;
     height: 2.1rem;
@@ -2141,7 +2161,7 @@ html[data-wallpaper='midnight'] .shelf-none {
 .phone-menu {
   display: none;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .phone-menu {
     display: block;
   }
@@ -2169,7 +2189,7 @@ html[data-wallpaper='midnight'] .shelf-none {
   opacity: 0.5;
   cursor: default;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .desktop-only {
     display: none !important;
   }
@@ -2940,7 +2960,7 @@ html[data-wallpaper='midnight'] .shelf-none {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .dashboard {
     padding: max(5.25rem, calc(var(--header-h, 0px) + var(--space-2))) 0.75rem calc(var(--tap) + 2.5rem);
   }
@@ -3563,7 +3583,7 @@ li:nth-child(6n) .progress-bar span {
   min-width: 0;
 }
 
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .records div {
     grid-template-columns: 1fr;
     gap: 0.1rem;
@@ -4036,7 +4056,7 @@ button.alphabet-letter:focus-visible {
   }
 }
 
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .bingo {
     gap: 0.3rem;
   }
@@ -5112,7 +5132,7 @@ button.alphabet-letter:focus-visible {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   /* phones: one small cover a day, "+2" for more; the details go under the grid */
   .calendar-big .day-cell {
     height: 4rem;
@@ -5173,7 +5193,7 @@ button.alphabet-letter:focus-visible {
   color: var(--text);
   box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.35);
 }
-@media (min-width: 600px) {
+@media (min-width: 600px) and (pointer: fine), (min-width: 600px) and (pointer: none), (min-width: 600px) and (min-height: 501px) {
   /* on a computer: a card in the bottom left corner instead of a sheet */
   .quick-backdrop {
     align-items: flex-end;
@@ -6087,7 +6107,7 @@ button.alphabet-letter:focus-visible {
   display: grid;
   gap: var(--space-3);
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .room-sheet {
     left: 0;
     right: 0;
@@ -6654,7 +6674,7 @@ button.today-item:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .dashboard:has(> .creatures-page) {
     padding-left: 16px;
     padding-right: 16px;
@@ -6672,7 +6692,7 @@ button.today-item:hover {
   /* the den's own colour while the 3D loads: no spinner */
   background: #3a2c24;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .den-stage {
     aspect-ratio: auto;
     height: 300px;
@@ -6772,7 +6792,7 @@ button.today-item:hover {
   font-size: var(--fs-small);
   line-height: 1.25;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   /* three on the first row, two centred on the second */
   .choose-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -6943,7 +6963,7 @@ button.today-item:hover {
   background: var(--surface-sunken);
   overflow: hidden;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .still-tile {
     width: 96px;
     height: 96px;
@@ -7271,7 +7291,7 @@ button.today-item:hover {
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: var(--space-3);
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .album-grid {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   }
@@ -7579,7 +7599,7 @@ button.today-item:hover {
   grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
   gap: var(--space-3);
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .shop-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -8368,7 +8388,7 @@ button.today-item:hover {
     animation: none !important;
   }
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .dashboard:has(> .garden-page) {
     padding-left: 16px;
     padding-right: 16px;
@@ -10137,7 +10157,7 @@ button.today-item:hover {
     opacity: 1;
   }
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .shop-shelf-list {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -10594,13 +10614,13 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
   }
 }
 /* with the book panel open beside it: over the part of the window left of the panel */
-@media (min-width: 600px) {
+@media (min-width: 600px) and (pointer: fine), (min-width: 600px) and (pointer: none), (min-width: 600px) and (min-height: 501px) {
   .finish-party.beside-panel {
     right: calc(340px + 2.5rem);
   }
 }
 /* on a phone: covers a little smaller */
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .party-fan {
     height: 60px;
   }
@@ -10950,7 +10970,7 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
     transform: none;
   }
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .party-hatch {
     width: 48px;
     height: 60px;
@@ -11977,7 +11997,7 @@ button.advent-door.open[aria-pressed='true'] {
   /* the bottom bar never covers the last row */
   padding-bottom: calc(var(--space-4) + 5rem + env(safe-area-inset-bottom));
 }
-@media (min-width: 600px) {
+@media (min-width: 600px) and (pointer: fine), (min-width: 600px) and (pointer: none), (min-width: 600px) and (min-height: 501px) {
   .xmas-backdrop {
     align-items: center;
   }
@@ -12007,7 +12027,7 @@ button.advent-door.open[aria-pressed='true'] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.4rem;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .xmas-tiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -12233,7 +12253,7 @@ button.xmas-tile[aria-pressed='true'] {
   color: var(--darts-lilac);
   font-weight: 600;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   /* a phone shows one round at a time, chosen above */
   .darts-bracket-round {
     display: none;
@@ -12244,7 +12264,7 @@ button.xmas-tile[aria-pressed='true'] {
     display: grid;
   }
 }
-@media (min-width: 600px) {
+@media (min-width: 600px) and (pointer: fine), (min-width: 600px) and (pointer: none), (min-width: 600px) and (min-height: 501px) {
   .darts-bracket-tabs {
     display: none;
   }
@@ -13412,7 +13432,7 @@ button.dog-tile:hover {
   padding-left: 1rem;
 }
 /* UX review: the leaflet uses its full height on the computer; only a small phone scrolls inside it */
-@media (min-width: 600px) {
+@media (min-width: 600px) and (pointer: fine), (min-width: 600px) and (pointer: none), (min-width: 600px) and (min-height: 501px) {
   .programme-card {
     max-height: none;
     overflow: visible;
@@ -16215,7 +16235,7 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   border-radius: 0.9rem;
   background: #0e1640;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .night-scene {
     max-height: 68vh;
   }
@@ -17512,7 +17532,7 @@ html[data-season='winter'] {
   color: var(--text);
   border: 1px solid var(--border);
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   /* on a phone: a sheet along the bottom, the shelf above it */
   .arrange-tray {
     left: 0;
@@ -17756,7 +17776,7 @@ html[data-season='winter'] {
 
 /* the shelf switch on a phone (Hanna, 5 December 2026): seven shelves since 🌙 Sleep, still one
    row. Tighter on a phone; on the very narrowest it slides sideways rather than wrapping. */
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .segmented.shelf-cases {
     flex-wrap: nowrap;
     max-width: 100%;
@@ -18048,7 +18068,7 @@ html[data-season='winter'] {
   gap: var(--space-3);
   align-items: start;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .wg-play {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -20256,7 +20276,7 @@ button.past-bracket-btn {
 .pk-play > .tidy-play-head h2 {
   white-space: nowrap;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .pk-play > .tidy-play-head h2 {
     font-size: 1rem;
   }
@@ -22470,7 +22490,7 @@ button.past-bracket-btn {
   width: 100%;
   height: 5.5rem;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   /* on a phone the corner stays small over the top shelf */
   .dream-sky-art {
     height: 3.2rem;
@@ -25342,7 +25362,7 @@ button.past-bracket-btn {
   grid-template-columns: repeat(4, 1fr);
   gap: var(--space-2);
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .bb-tree {
     grid-template-columns: 1fr 1fr;
   }
@@ -25558,7 +25578,7 @@ html[data-wallpaper='midnight'] {
   display: grid;
   gap: var(--space-4);
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .stats-head .stats-tabs {
     width: 100%;
   }
@@ -27410,7 +27430,7 @@ html[data-wallpaper='midnight'] {
 .calendar-dot.level-4 {
   background: var(--yarn-heat);
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   /* the month's name keeps its own width, so Today and Wrap-up wrap under it instead of the
      name running over the › arrow */
   .calendar-page > .calendar-nav h2 {
@@ -27460,7 +27480,7 @@ html[data-wallpaper='midnight'] {
   flex-direction: column;
   overflow: hidden;
 }
-@media (min-width: 600px) {
+@media (min-width: 600px) and (pointer: fine), (min-width: 600px) and (pointer: none), (min-width: 600px) and (min-height: 501px) {
   .quick-backdrop.replay-backdrop {
     align-items: center;
     justify-content: center;

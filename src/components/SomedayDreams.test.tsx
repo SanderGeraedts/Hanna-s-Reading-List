@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '#/lib/library'
+import { PHONE_QUERY } from '#/lib/phoneLayout'
 
 vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async () => ({ updated: 't' }), loadGoals: async () => null, saveGoal: async () => null }))
 
@@ -144,7 +145,7 @@ describe('the Someday corner (T-0192)', () => {
 describe('the Someday corner on a phone (T-0269)', () => {
   const real = window.matchMedia
   const screenWidth = (narrow: boolean) => {
-    window.matchMedia = ((q: string) => ({ matches: narrow && q === '(max-width: 599px)', media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: narrow && q === PHONE_QUERY, media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia
   }
   afterEach(() => {
     window.matchMedia = real
