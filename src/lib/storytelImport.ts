@@ -10,6 +10,7 @@ import { genresFromSubjects } from './genres'
 import { guessLanguage } from './languages'
 import { tidyTitle } from './titles'
 import { listenOnly } from './listening'
+import { nightDay, sleepReadIds } from './sleepSeries'
 
 export interface ImportCallbacks {
   addBook: (book: NewBook) => void
@@ -125,10 +126,11 @@ function keepPaused(match: Book, item: StorytelBook): StorytelBook {
   return { ...item, status: listenedOn ? 'reading' : match.status }
 }
 
-/** The day she was last listening or reading on Storytel, else today. */
-function readDay(item: StorytelBook, timeZone?: string) {
+/** The day she was last listening or reading on Storytel, else today; a sleep read before 6am counts for the night before (Hanna, 28 December 2026). */
+function readDay(item: StorytelBook, timeZone?: string, sleep = false) {
   const at = item.progressAt ? new Date(item.progressAt) : null
-  return localDay(at && !Number.isNaN(at.getTime()) && at.getTime() <= Date.now() ? at : undefined, timeZone)
+  const when = at && !Number.isNaN(at.getTime()) && at.getTime() <= Date.now() ? at : undefined
+  return sleep ? nightDay(when, timeZone) : localDay(when, timeZone)
 }
 
 export interface ImportOptions {
@@ -148,6 +150,7 @@ export async function importStorytelBooks(
   const today = localDay(undefined, timeZone)
   const summary: ImportSummary = { added: 0, updated: 0, unchanged: 0 }
   const toAdd: StorytelBook[] = []
+  const sleepIds = sleepReadIds(existing)
 
   for (const fromStorytel of items) {
     const match =
@@ -156,6 +159,10 @@ export async function importStorytelBooks(
       existing.find((e) => e.storytelIds?.includes(fromStorytel.storytelId)) ??
       existing.find((e) => !e.storytelId && sameBook(e, fromStorytel))
     const item = match ? keepPaused(match, fromStorytel) : fromStorytel
+    // a sleep read listened to or finished before 6am counts for the night before
+    const sleep = !!match && (match.sleepRead || sleepIds.has(match.id))
+    const day = readDay(item, timeZone, sleep)
+    const doneDay = sleep ? day : today
     // the listening time comes from Storytel (#48, #51); for a book she only
     // listens to the pages follow it. Quietly: not a change she made.
     if (match && item.durationMs) {
@@ -174,8 +181,8 @@ export async function importStorytelBooks(
       const further = item.progress !== undefined && item.progress > (match.progress ?? 0) + 0.005
       if (ahead || further) {
         cb.updateBook(match.id, {
-          ...(further && progressPatch(match, item.progress!, readDay(item, timeZone))),
-          ...(ahead && statusPatch(match, item.status, today)),
+          ...(further && progressPatch(match, item.progress!, day)),
+          ...(ahead && statusPatch(match, item.status, doneDay)),
         })
         summary.updated++
       } else summary.unchanged++
@@ -186,11 +193,11 @@ export async function importStorytelBooks(
     ) {
       cb.updateBook(match.id, {
         // what she listened on goes in the reading log (#76)
-        ...(item.progress !== undefined && progressPatch(match, item.progress, readDay(item, timeZone))),
+        ...(item.progress !== undefined && progressPatch(match, item.progress, day)),
         // relistening to a finished book and finishing it again counts once more (#53);
         // after the progress, so Storytel's status wins over picking up a paused book (#91)
         status: item.status,
-        ...statusPatch(match, item.status, today),
+        ...statusPatch(match, item.status, doneDay),
         storytelId: item.storytelId,
         // first time this book is matched to Storytel: she has it there too, to listen to,
         // unless she already said she reads it there (Storytel 📖, Hanna 30 November)

@@ -19,7 +19,7 @@ import { BookPanel, openNextBookOn } from '#/components/BookPanel'
 import { useBookFromLink } from '#/components/useBookFromLink'
 import { CoverPicker } from '#/components/CoverPicker'
 import type { SeriesChoice } from '#/lib/sleepSeries'
-import { joinSeries, markSleepSeries, notInSeries, seriesQuestions, sleepSeriesKeys } from '#/lib/sleepSeries'
+import { joinSeries, markSleepSeries, notInSeries, readingDay, seriesQuestions, sleepSeriesKeys } from '#/lib/sleepSeries'
 import type { Face } from '#/components/BookPanel'
 import { nearestTurn } from '#/components/BookMesh'
 import type { InspectTarget } from '#/components/BookMesh'
@@ -2406,7 +2406,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           // finishing a book counts as a read, finishing it again as one more (#53)
           onStatus={(status) => {
             // no pop-up: a finished book waits under "Waiting for you" on the dashboard
-            updateBook(selected.id, statusPatch(selected, status))
+            updateBook(selected.id, statusPatch(selected, status, readingDay(selected, books)))
             // a little magic when she finishes it, and the party and the next book (T-0134)
             if (status === 'read' && selected.status !== 'read') {
               sparkle()
@@ -2414,7 +2414,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             }
           }}
           // what she read today goes in the reading log (#76)
-          onProgress={(progress) => updateBook(selected.id, (b) => progressPatch(b, progress))}
+          onProgress={(progress) => updateBook(selected.id, (b) => progressPatch(b, progress, readingDay(b, books)))}
           onUpdate={(patch) => {
             // what she fills in here is no longer asked on its finish card in Waiting for you;
             // with stars, stickers and spice all filled in, the card goes (finishCard.ts)

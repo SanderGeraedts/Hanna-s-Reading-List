@@ -44,16 +44,16 @@ export function parsePosition(book: Book, text: string): number | null {
 }
 
 /** Moving on (or back) by `steps` steps from where the book is: the change for it. */
-export function stepPatch(book: Book, steps: number): Partial<Book> {
+export function stepPatch(book: Book, steps: number, day?: string): Partial<Book> {
   // from the whole page (minute, percent) she's on, so many taps never drift
   const total = Math.round(1 / stepOf(book).one)
   const at = Math.round((book.progress ?? 0) * total)
   const next = Math.min(total, Math.max(0, at + steps)) / total
-  return progressPatch(book, next)
+  return progressPatch(book, next, day)
 }
 
-/** Finished: the rest of the book goes in today's log, then it's marked read (a rating waits on the dashboard). */
-export function finishPatch(book: Book): Partial<Book> {
-  const moved = progressPatch(book, 1)
-  return { ...moved, ...statusPatch({ ...book, ...moved }, 'read') }
+/** Finished: the rest of the book goes in the day's log (today, or the night before for a sleep read), then it's marked read (a rating waits on the dashboard). */
+export function finishPatch(book: Book, day?: string): Partial<Book> {
+  const moved = progressPatch(book, 1, day)
+  return { ...moved, ...statusPatch({ ...book, ...moved }, 'read', day) }
 }

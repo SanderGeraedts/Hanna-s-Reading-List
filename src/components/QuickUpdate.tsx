@@ -1,3 +1,4 @@
+import { readingDay } from '#/lib/sleepSeries'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { finishPatch, parsePosition, position, quickBooks, stepOf, stepPatch } from '#/lib/quickUpdate'
@@ -131,11 +132,11 @@ function QuickCard({
   const word = unit === 'pages' ? 'page' : unit === 'time' ? 'minute' : 'percent'
   const [typing, setTyping] = useState<string | null>(null)
   const [refused, setRefused] = useState(false)
-  const step = (n: number) => onUpdate(book.id, (b) => stepPatch(b, n))
+  const step = (n: number) => onUpdate(book.id, (b) => stepPatch(b, n, readingDay(b, books)))
   // "+32 pages, like usual" (T-0263): learned from her logs, hidden without any
   const usual = useMemo(() => usualOffer(book, books), [book, books])
   const finish = () => {
-    onUpdate(book.id, (b) => finishPatch(b))
+    onUpdate(book.id, (b) => finishPatch(b, readingDay(b, books)))
     onFinished()
     sparkle()
   }
@@ -147,7 +148,7 @@ function QuickCard({
       setRefused(true)
       return
     }
-    onUpdate(book.id, (b) => progressTo(b, p))
+    onUpdate(book.id, (b) => progressTo(b, p, readingDay(b, books)))
     setTyping(null)
     setRefused(false)
   }
@@ -227,9 +228,9 @@ function QuickCard({
 }
 
 /** The change to move straight to `progress` (typed), through stepPatch's log keeping. */
-function progressTo(book: Book, progress: number): Partial<Book> {
+function progressTo(book: Book, progress: number, day?: string): Partial<Book> {
   const total = Math.round(1 / stepOf(book).one)
-  return stepPatch(book, Math.round(progress * total) - Math.round((book.progress ?? 0) * total))
+  return stepPatch(book, Math.round(progress * total) - Math.round((book.progress ?? 0) * total), day)
 }
 
 /** A button that steps once per tap, and keeps stepping, faster and faster, while held. */
