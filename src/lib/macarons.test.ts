@@ -50,6 +50,11 @@ describe('the macarons of a year', () => {
     expect(mix('#000000', '#ffffff', 0.5)).toBe('#808080')
   })
 
+  it('a book in a series marked as a sleep read sparkles too (Hanna, 28 Dec)', () => {
+    const books = [fin('s1', ['2026-03-01'], { series: 'Moon', seriesIndex: 1, sleepSeries: 'moon' }), fin('s2', ['2026-04-01'], { series: 'Moon', seriesIndex: 2 }), fin('d', ['2026-05-01'])]
+    expect(macaronsIn(books, 2026).map((m) => [m.book.id, m.sleep])).toEqual([['s1', true], ['s2', true], ['d', false]])
+  })
+
   it('flags a sleep read', () => {
     expect(macaronOf(fin('s', ['2026-01-01'], { sleepRead: true }), '2026-01-01').sleep).toBe(true)
     expect(macaronOf(fin('d', ['2026-01-01']), '2026-01-01').sleep).toBe(false)

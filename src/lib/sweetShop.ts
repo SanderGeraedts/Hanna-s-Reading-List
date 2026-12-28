@@ -1,6 +1,7 @@
 import type { Book } from './library'
 import { listenOnly, pagesFromMinutes } from './listening'
 import { feltOf } from './nookQuilt'
+import { sleepReadIds } from './sleepSeries'
 
 /**
  * 🍬 The Sweet shop (Hanna, 25 December 2026, T-0265): one shop per year, a felt sweet jar on its
@@ -129,9 +130,8 @@ const ACROSS: Record<JarSize, number> = { S: 3, M: 4, L: 4, XL: 5 }
  * of the jar. Day reads mix drops, humbugs, hearts, gems and twists in shades of the cover colour;
  * a sleep read gets only stars and crescent moons in pale gold and lavender, a few twinkling.
  */
-export function sweetsOf(book: Book, size: JarSize = jarSize(book)): Sweet[] {
+export function sweetsOf(book: Book, size: JarSize = jarSize(book), sleep = !!book.sleepRead): Sweet[] {
   const rand = seeded(seedOf(book.id))
-  const sleep = !!book.sleepRead
   const base = sweetColour(book)
   const across = ACROSS[size]
   const r = 0.5 / across
@@ -162,11 +162,10 @@ export function sweetsOf(book: Book, size: JarSize = jarSize(book)): Sweet[] {
   return out
 }
 
-/** A book's jar for the year she finished it in. */
-export function jarOf(book: Book, day: string): Jar {
+/** A book's jar for the year she finished it in; `sleep` also covers a book whose whole series is a sleep read. */
+export function jarOf(book: Book, day: string, sleep = !!book.sleepRead): Jar {
   const size = jarSize(book)
-  const sleep = !!book.sleepRead
-  return { book, day, size, sleep, lid: sleep ? SLEEP_LID : sweetColour(book), sweets: sweetsOf(book, size) }
+  return { book, day, size, sleep, lid: sleep ? SLEEP_LID : sweetColour(book), sweets: sweetsOf(book, size, sleep) }
 }
 
 /** The books she finished in `year`, once each (a re-read counts once), in finish order then by title. */
@@ -181,7 +180,8 @@ export function finishesIn(books: readonly Book[], year: number): { book: Book; 
 
 /** The year's jars, in finish order (then by title): one per book she finished that year. */
 export function jarsIn(books: readonly Book[], year: number): Jar[] {
-  return finishesIn(books, year).map(({ book, day }) => jarOf(book, day))
+  const sleep = sleepReadIds(books as Book[])
+  return finishesIn(books, year).map(({ book, day }) => jarOf(book, day, sleep.has(book.id)))
 }
 
 /** The shop's shelves: `perShelf` jars each, a new shelf when one is full, at least `min` shelves. */
