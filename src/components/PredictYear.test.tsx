@@ -19,7 +19,7 @@ describe('🔮 Predict your year (T-0253)', () => {
     render(<Waiting today="2027-01-03" />)
     expect(screen.getByText('Predict your 2027')).toBeTruthy()
     expect(screen.getByText(/step 1 of 4/)).toBeTruthy()
-    expect(screen.getByText('Four guesses, sealed until 31 December. Just for fun.')).toBeTruthy()
+    expect(screen.getByText('Four guesses, just for fun. Sneak peek in July, answers on 31 December.')).toBeTruthy()
     const field = screen.getByLabelText('How many sleep reads will you finish?')
     expect(screen.getByRole('button', { name: 'Guess' })).toHaveProperty('disabled', true)
     fireEvent.change(field, { target: { value: '25' } })

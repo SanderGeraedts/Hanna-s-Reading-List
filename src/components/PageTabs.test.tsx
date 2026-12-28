@@ -112,7 +112,23 @@ describe('pages with tabs at the top (15 Dec 2026)', () => {
     expect(onView).toHaveBeenCalledWith('challenges')
   })
 
-  it('My books is current on Series, Stats and Albums, with its tabs at the top (and the Pop-up book, T-0237)', () => {
+  it('My year has Calendar, Challenges and Look back; the Pop-up book page shows Look back selected (T-0273)', () => {
+    const onView = vi.fn()
+    render(
+      <>
+        <PageTabs view="popup" onView={() => {}} onBookshop={() => {}} />
+        <HubTabs view="popup" onView={onView} />
+      </>,
+    )
+    expect(pages().getByRole('button', { name: 'My year' }).className).toContain('active')
+    const tabs = within(screen.getByRole('tablist', { name: 'My year' }))
+    expect(tabs.getAllByRole('tab').map((t) => t.textContent)).toEqual(['📅 Calendar', '🏆 Challenges', '🎞️ Look back'])
+    expect(tabs.getByRole('tab', { name: '🎞️ Look back' }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(tabs.getByRole('tab', { name: '🎞️ Look back' }))
+    expect(onView).toHaveBeenCalledWith('lookback')
+  })
+
+  it('My books is current on Series, Stats and Albums, with its tabs at the top (the Pop-up book moved to Look back, T-0273)', () => {
     localStorage.setItem(TABS_KEY, JSON.stringify(['shelf', 'books', 'darts']))
     const onView = vi.fn()
     render(
@@ -123,7 +139,7 @@ describe('pages with tabs at the top (15 Dec 2026)', () => {
     )
     expect(pages().getByRole('button', { name: 'My books' }).className).toContain('active')
     const tabs = within(screen.getByRole('tablist', { name: 'My books' }))
-    expect(tabs.getAllByRole('tab').map((t) => t.textContent)).toEqual(['🗂️ Series', '📈 Stats', '📚 Albums', '📖 Pop-up book', '✍️ Authors'])
+    expect(tabs.getAllByRole('tab').map((t) => t.textContent)).toEqual(['🗂️ Series', '📈 Stats', '📚 Albums', '✍️ Authors'])
     fireEvent.click(tabs.getByRole('tab', { name: '📚 Albums' }))
     expect(onView).toHaveBeenCalledWith('albums')
   })

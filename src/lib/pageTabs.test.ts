@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_TABS,
   EDGE_PX,
+  HUBS,
   HUB_KEY,
   TABS_KEY,
   TAB_IDS,
@@ -13,6 +14,7 @@ import {
   readTabs,
   rememberSub,
   removeTab,
+  subOf,
   swipeMayStart,
   swipeTarget,
   tabOf,
@@ -210,6 +212,20 @@ describe('pages with tabs at the top (15 Dec 2026)', () => {
     expect(tabOf('stats')).toBe('books')
     expect(openHub('books')).toBe('series')
     expect(cleanTabs(['shelf', 'albums', 'series', 'stats', 'darts'])).toEqual(['shelf', 'books', 'darts'])
+  })
+  it('🎞️ Look back is My year’s third tab, remembered like the others; the Pop-up book is its page (T-0273)', () => {
+    expect(tabOf('lookback')).toBe('year')
+    rememberSub('lookback')
+    expect(openHub('year')).toBe('lookback')
+    // the Pop-up book (an old ?view=popup link) sits under My year and counts as Look back
+    rememberSub('calendar')
+    expect(tabOf('popup')).toBe('year')
+    expect(subOf('popup')).toBe('lookback')
+    rememberSub('popup')
+    expect(openHub('year')).toBe('lookback')
+    // and it is no tab of My books any more
+    expect(HUBS.find((h) => h.id === 'books')!.subs.map((s) => s.view)).not.toContain('popup')
+    expect(HUBS.find((h) => h.id === 'year')!.subs.map((s) => s.view)).toEqual(['calendar', 'challenges', 'lookback'])
   })
   it('the bracket is a tab of Darts, which always opens on playing', () => {
     expect(tabOf('bracket')).toBe('darts')

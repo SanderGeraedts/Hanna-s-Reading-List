@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { requestBookshop } from './bookshop/bookshopRequest'
-import { DEFAULT_TABS, HUBS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subscribeTabs, tabOf, underMore, writeTabs } from '#/lib/pageTabs'
+import { DEFAULT_TABS, HUBS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subOf, subscribeTabs, tabOf, underMore, writeTabs } from '#/lib/pageTabs'
 import type { TabId } from '#/lib/pageTabs'
 
-export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'year' | 'books' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons' | 'worlds' | 'treats'
+export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'lookback' | 'year' | 'books' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons' | 'worlds' | 'treats'
 
 export const VIEWS = [
   { view: 'shelf', icon: '📚', label: 'Bookshelf' },
@@ -102,7 +102,9 @@ function DotIcon({ icon, dot }: { icon: string; dot: boolean }) {
  * The tabs at the top of a page that holds several (Hanna, 15 Dec 2026): My year, Darts and so
  * on. Nothing for any other page. The same look as the tabs in the add-a-book sheet.
  */
-export function HubTabs({ view, onView, dartsDue = 0 }: { view: string; onView: (view: View) => void; dartsDue?: number }) {
+export function HubTabs({ view: page, onView, dartsDue = 0 }: { view: string; onView: (view: View) => void; dartsDue?: number }) {
+  // a page of a tab (the Pop-up book in Look back) shows that tab as selected
+  const view = subOf(page)
   const hub = HUBS.find((h) => h.subs.some((x) => x.view === view))
   // Darts has its own tab row inside the page (Bracket / Season / Players / More, T-0245)
   if (!hub || hub.id === 'darts') return null

@@ -29277,3 +29277,105 @@ html[data-wallpaper='midnight'] {
     transition: none;
   }
 }
+
+/* ---- 🎞️ Look back (T-0273, 28 Dec 2026): a tab of My year, one card per way to look back ---- */
+.lookback-page {
+  max-width: 68rem;
+  margin: 0 auto;
+  display: grid;
+  gap: var(--space-3);
+}
+.lookback-head p {
+  margin: 0.15rem 0 0;
+}
+/* one column on a phone, two from a tablet up (six cards make three rows at 1280) */
+.lookback-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+@media (min-width: 760px) {
+  .lookback-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.lookback-card {
+  gap: var(--space-2);
+}
+.lookback-card h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+}
+.lookback-emoji {
+  font-size: 1.6em;
+  line-height: 1;
+  margin-right: 0.3rem;
+}
+.lookback-preview {
+  font-weight: 600;
+}
+.lookback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.lookback-card .btn {
+  min-height: 44px;
+}
+.lookback-card .btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.lookback-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lookback-chip {
+  position: relative;
+}
+/* the pink "something waits" dot */
+.lookback-dot {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-left: 0.3rem;
+  border-radius: 50%;
+  background: #e0457b;
+  box-shadow: 0 0 0 1.5px #fff;
+  vertical-align: middle;
+}
+.lookback-predict-sheet .waiting-list {
+  margin: 0;
+}
+.popup-back {
+  margin: 0 0 var(--space-2);
+}
+/* My year's three tabs (Calendar, Challenges, Look back) stay on one row at 390 px, so the page's
+   head never slides under them (T-0273) */
+@media (max-width: 480px) {
+  .hub-tabs .tab {
+    padding-inline: 0.45rem;
+    font-size: 0.95rem;
+  }
+}
+/* the Predict steps from Look back: centred on a computer, like the replay (T-0273) */
+@media (min-width: 600px) and (pointer: fine), (min-width: 600px) and (pointer: none), (min-width: 600px) and (min-height: 501px) {
+  .quick-backdrop.lookback-predict-backdrop {
+    align-items: center;
+    justify-content: center;
+  }
+}
+/* and My year's three tabs on one row at 360 px too */
+@media (max-width: 374px) {
+  .hub-tabs .tab {
+    padding-inline: 0.3rem;
+    font-size: 0.88rem;
+  }
+}

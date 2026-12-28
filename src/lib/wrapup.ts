@@ -81,3 +81,6 @@ export function wrapUpDue(today = localDay()): { year: number; month: number } |
 }
 
 export const wrapKey = (year: number, month: number) => `${year}-${pad(month)}`
+
+/** the month whose wrap-up was opened or put away under Waiting for you, or opened in Look back (yyyy-mm; this device only) */
+export const WRAP_SEEN = 'hannas-reading-list:wrapup-seen'
