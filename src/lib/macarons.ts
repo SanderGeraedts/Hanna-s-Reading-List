@@ -1,6 +1,7 @@
 import type { Book } from './library'
 import { JAR_SIZES as JAR_ORDER, finishesIn, jarSize, seedOf, seeded, shade, sweetColour } from './sweetShop'
 import type { JarSize } from './sweetShop'
+import { sleepReadIds } from './sleepSeries'
 
 /**
  * 🧁 The Macarons page (Hanna, 25 December 2026, T-0266): one tiered vintage cake stand per year, a
@@ -50,15 +51,16 @@ export function mix(a: string, b: string, t: number): string {
 /** The middle ring's colour: the shell colour, paler and creamier. */
 export const fillingOf = (shell: string) => mix(shell, CREAM, 0.6)
 
-/** A book's macaron for the day she finished it in the year. */
-export function macaronOf(book: Book, day: string): Macaron {
+/** A book's macaron for the day she finished it in the year; `sleep` also covers a book whose whole series is a sleep read. */
+export function macaronOf(book: Book, day: string, sleep = !!book.sleepRead): Macaron {
   const shell = sweetColour(book)
-  return { book, day, size: jarSize(book), sleep: !!book.sleepRead, shell, filling: fillingOf(shell), edge: shade(shell, -0.22) }
+  return { book, day, size: jarSize(book), sleep, shell, filling: fillingOf(shell), edge: shade(shell, -0.22) }
 }
 
 /** The year's macarons, oldest first: one per book she finished that year (a re-read is one). */
 export function macaronsIn(books: readonly Book[], year: number): Macaron[] {
-  return finishesIn(books, year).map(({ book, day }) => macaronOf(book, day))
+  const sleep = sleepReadIds(books as Book[])
+  return finishesIn(books, year).map(({ book, day }) => macaronOf(book, day, sleep.has(book.id)))
 }
 
 /* ---------- the cake stand and where each macaron sits on it ---------- */

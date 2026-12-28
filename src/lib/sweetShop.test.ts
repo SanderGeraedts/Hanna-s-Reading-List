@@ -83,6 +83,15 @@ describe('sweet mix', () => {
     }
   })
 
+  it('a book in a series marked as a sleep read gets a sleep jar too (Hanna, 28 Dec)', () => {
+    const fin = (id: string, extra: Partial<Book>) => b(id, { pages: 300, finished: ['2026-03-01'], ...extra })
+    const books = [fin('s1', { series: 'Moon', seriesIndex: 1, sleepSeries: 'moon' }), fin('s2', { series: 'Moon', seriesIndex: 2 }), fin('d', {})]
+    const jars = jarsIn(books, 2026)
+    expect(Object.fromEntries(jars.map((j) => [j.book.id, j.sleep]))).toEqual({ s1: true, s2: true, d: false })
+    expect(jars.find((j) => j.book.id === 's2')).toMatchObject({ lid: SLEEP_LID })
+    expect(jars.find((j) => j.book.id === 's2')!.sweets.every((s) => SLEEP_FILLS.includes(s.fill))).toBe(true)
+  })
+
   it('a sleep read gets only stars and moons in gold and lavender, a few twinkling, and a midnight lid', () => {
     const sleep = b('sleepy', { sleepRead: true, pages: 300 })
     const sweets = sweetsOf(sleep)
