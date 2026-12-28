@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { render } from '@testing-library/react'
+import { ShelfWhileLoading } from '#/components/PageWhileLoading'
 
 /**
  * Load only what the opened page needs (T-0271): the page around the shelf and the dashboard
@@ -34,6 +36,16 @@ describe('the first load (T-0271)', () => {
       expect(page, heavy).not.toContain(heavy)
       expect(src('routes/index.tsx'), heavy).toContain("import('" + heavy + "')")
     }
+  })
+
+  it('shows "Building the shelf…" only while the shelf is the page on screen', () => {
+    expect(render(<ShelfWhileLoading covered={false} />).container.textContent).toBe('Building the shelf…')
+    const covered = render(<ShelfWhileLoading covered />).container
+    expect(covered.textContent).toBe('')
+    // it still holds the canvas's place, so what comes after it doesn't jump when the shelf arrives
+    expect(covered.querySelector<HTMLElement>('.shelf-hold')?.style.height).toBe('100%')
+    // the lazy shelf's fallback under another page is this, told whether a page covers it
+    expect(src('routes/index.tsx')).toContain('<Suspense fallback={<ShelfWhileLoading covered={offShelf} />}>')
   })
 
   it('reaches the 3D scene only through the lazy shelf', () => {

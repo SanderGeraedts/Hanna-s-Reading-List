@@ -118,7 +118,7 @@ const AlbumsPage = lazy(() => import('#/components/albums/AlbumsPage').then((m) 
 const OrchestraPage = lazy(() => import('#/components/music/OrchestraPage').then((m) => ({ default: m.OrchestraPage })))
 import { CreaturesProvider, useCreaturesValue } from '#/components/creatures/CreaturesContext'
 import { useFactMark } from '#/components/useFactMark'
-import { PageWhileLoading, usePrefetchPages } from '#/components/PageWhileLoading'
+import { PageWhileLoading, ShelfWhileLoading, usePrefetchPages } from '#/components/PageWhileLoading'
 import { useCookieMark } from '#/components/useCookieMark'
 import { canKeepApp, keepAppOnThisDevice } from '#/lib/offline'
 import { troubleFromSync, troubleSentence } from '#/lib/trouble'
@@ -1670,7 +1670,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           </div>
         )}
         <ClientOnly fallback={<div className="stage-loading">Building the shelf…</div>}>
-          <Suspense fallback={<div className="stage-loading">Building the shelf…</div>}>
+          <Suspense fallback={<ShelfWhileLoading covered={offShelf} />}>
           <SafeBookshelf
             books={shown}
             // bedtime's pillow book (T-0226) comes from her whole shelf, whatever the filter
