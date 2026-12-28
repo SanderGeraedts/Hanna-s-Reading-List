@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '#/lib/library'
+import { PHONE_QUERY } from '#/lib/phoneLayout'
 
 vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async () => ({ updated: 't' }), loadGoals: async () => null, saveGoal: async () => null }))
 
@@ -138,6 +139,36 @@ describe('the Someday corner (T-0192)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lovely' }))
     expect(readDreams().seen).toEqual([dream.id])
     expect(screen.queryByRole('button', { name: 'Lovely' })).toBeNull()
+  })
+})
+
+describe('the Someday corner on a phone (T-0269)', () => {
+  const real = window.matchMedia
+  const screenWidth = (narrow: boolean) => {
+    window.matchMedia = ((q: string) => ({ matches: narrow && q === PHONE_QUERY, media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia
+  }
+  afterEach(() => {
+    window.matchMedia = real
+  })
+  const corner = () => render(<SomedayCorner books={someday(3)} onUpdate={() => {}} onShowBook={() => {}} today="2026-12-10" />)
+
+  it('starts folded on a narrow screen', () => {
+    screenWidth(true)
+    corner()
+    expect(screen.getByRole('button', { name: 'Show the dream sky' }).getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('starts open on a wide screen', () => {
+    screenWidth(false)
+    corner()
+    expect(screen.getByRole('button', { name: 'Fold the dream sky away' }).getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('her remembered choice wins over the screen width', () => {
+    screenWidth(true)
+    localStorage.setItem('hannas-reading-list:someday-sky-folded', '0')
+    corner()
+    expect(screen.getByRole('button', { name: 'Fold the dream sky away' })).toBeTruthy()
   })
 })
 

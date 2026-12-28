@@ -73,11 +73,11 @@ describe('the Stats tabs', () => {
     expect(tab('This year').tabIndex).toBe(-1)
   })
 
-  it('This year has its blocks, the new cards and ▶ Play; not the all-years blocks', () => {
+  it('This year has its blocks and the new cards; not the all-years blocks, nor ▶ Play (in Look back now, T-0273)', () => {
     show()
     for (const name of ['2026 in numbers', 'Books per month · 2026', 'Pages per month', 'Genre flower', 'When I read most', 'What I read', 'Book lengths', 'Pace', 'Highlights'])
       expect(heading(name), name).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Play your 2026 in books' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Play your/ })).toBeNull()
     expect(heading('Your books, all the years')).toBeNull()
     expect(heading('Personal bests')).toBeNull()
   })

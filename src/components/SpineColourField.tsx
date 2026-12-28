@@ -3,7 +3,7 @@ import type { Book } from '#/lib/library'
 import { analyzeCover, automaticColour, sameColour } from '#/lib/cover'
 import type { CoverAnalysis } from '#/lib/cover'
 import { swatchNames } from '#/lib/colourName'
-import { inkFor } from './textures'
+import { inkFor } from '#/lib/ink'
 import type { Face } from './BookPanel'
 
 interface Props {

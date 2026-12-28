@@ -1,7 +1,9 @@
 /**
- * Dashboard blocks fold away by themselves (Hanna, 3 Dec 2026, "fewer blocks"): a block she
- * hasn't tapped for two weeks moves into a small "More" row at the bottom of the dashboard.
- * Tapping it there (or tapping the block itself) starts its two weeks again.
+ * Dashboard blocks fold away by themselves (Hanna, 3 Dec 2026, "fewer blocks"): a daily block she
+ * hasn't tapped for two weeks moves into Fun & extras, shown whole after the fun blocks (T-0272;
+ * the separate "More" row is gone). Tapping it there starts its two weeks again, and it is back
+ * among the daily blocks the next time the dashboard opens: where blocks go is settled when the
+ * dashboard opens, never while she looks at it. Fun & extras blocks never fold by the clock.
  *
  * Kept per device in localStorage, like the rest of the dashboard's small marks: for each block
  * the day its clock started (`from`: the last tap, or the first day it was shown) and the last
@@ -62,7 +64,7 @@ export function noteShown(uses: BlockUses, ids: readonly BlockId[], today: strin
   return next ?? uses
 }
 
-/** She tapped the block (or brought it back from More): its two weeks start again today. */
+/** She tapped the block: its two weeks start again today. */
 export function noteUsed(uses: BlockUses, id: BlockId, today: string): BlockUses {
   const u = uses[id]
   if (u && u.from === today && u.seen === today) return uses
@@ -70,7 +72,7 @@ export function noteUsed(uses: BlockUses, id: BlockId, today: string): BlockUses
 }
 
 /**
- * The blocks, of those shown today, that fold into the More row: untapped for 14 days or more.
+ * The blocks, of those shown today, that fold into Fun & extras: untapped for 14 days or more.
  * `keep` are blocks that never fold here (her favourites). Same order as `ids`.
  */
 export function foldedAway(uses: BlockUses, ids: readonly BlockId[], today: string, keep: readonly BlockId[] = []): BlockId[] {

@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '#/lib/library'
-import { DEFAULT_LAYOUT } from '#/lib/dashboardLayout'
+import { DEFAULT_ROOM } from '#/lib/room'
 
 // no server: signed out, every server function mocked like the other dashboard tests
 vi.mock('#/server/shelf', () => ({
@@ -23,7 +23,7 @@ vi.mock('#/server/openLibrary', () => ({
 vi.mock('#/server/favourites', () => ({ loadFavourites: async () => ({ kept: false }), saveFavourites: async () => ({ kept: false }) }))
 
 const { YearStory } = await import('./YearStory')
-const { StatsPage } = await import('./StatsPage')
+const { LookBackPage } = await import('./LookBackPage')
 
 /**
  * The year wrap-up story (T-0081): ▶ Play opens it and nothing else does
@@ -159,16 +159,11 @@ describe('the story on its own', () => {
   })
 })
 
-// Year in review left the dashboard for the Stats page (T-0121)
-describe('▶ Play on the Stats page', () => {
-  const show = (books = BOOKS) => {
-    localStorage.setItem(
-      'hannas-reading-list:dashboard:local',
-      JSON.stringify({ ...DEFAULT_LAYOUT, favourites: [] }),
-    )
-    return render(<StatsPage books={books} onShowBook={() => {}} accountId={null} />)
-  }
-  const play = () => screen.getByRole('button', { name: 'Play your 2026 in books' })
+// Year in review left the dashboard for the Stats page (T-0121), and Stats for My year › Look back (T-0273)
+describe('▶ Play in Look back', () => {
+  const show = (books = BOOKS) =>
+    render(<LookBackPage books={books} onShowBook={() => {}} onOpenPopup={() => {}} replay={{ books, today: '2026-11-23', arrangement: null, wood: DEFAULT_ROOM.wood }} today="2026-11-23" />)
+  const play = () => within(screen.getByRole('region', { name: '2026 in books' })).getByRole('button', { name: 'Play' })
 
   it('nothing opens until she presses Play, and Escape gives the focus back to it', () => {
     show()
@@ -181,9 +176,11 @@ describe('▶ Play on the Stats page', () => {
     expect(document.activeElement).toBe(play())
   })
 
-  it('a year with no books has no Play button at all', () => {
+  it('a year with no books keeps Play, disabled, and says why', () => {
     show([])
-    expect(screen.queryByRole('button', { name: /^Play your/ })).toBeNull()
+    expect(play().getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(play())
+    expect(screen.queryByRole('dialog', { name: '2026 in books' })).toBeNull()
     expect(screen.getByText(/No books finished in 2026 yet/)).toBeTruthy()
   })
 })

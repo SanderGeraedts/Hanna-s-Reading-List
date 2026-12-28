@@ -47,7 +47,7 @@ import { BATCH_TIME_LINE, adventSeason, batchLine } from '#/lib/christmas'
 import type { OfferRow } from './WaitingCard'
 import { BooksWorldMapCard } from './PictureBlocks'
 import { WrapUpCard } from './WrapUpCard'
-import { wrapKey, wrapUpDue } from '#/lib/wrapup'
+import { WRAP_SEEN, wrapKey, wrapUpDue } from '#/lib/wrapup'
 import { UpNextCard } from './UpNext'
 import { PodcastsCard } from './podcasts/PodcastsCard'
 import { TreehouseCard } from './podcasts/TreehouseCard'
@@ -93,10 +93,9 @@ import {
   moveFavouriteTo,
   stepFavourite,
 } from '#/lib/dashboardLayout'
-import type { ArrowKey, BlockId, SectionId } from '#/lib/dashboardLayout'
+import type { ArrowKey, BlockId, Columns, SectionId } from '#/lib/dashboardLayout'
 import { ReadingTodayCard } from './ReadingTodayCard'
 import { DayStrip, useDayPart } from './DayStrip'
-import { timeOfDayColumns } from '#/lib/dayPart'
 import { foldedAway, loadUses, noteShown, noteUsed, saveUses } from '#/lib/blockFold'
 import { useDartsFrom } from './darts/useDarts'
 import { TodaysGamesCard, useTodaysGames } from './darts/predict/TodaysGames'
@@ -159,8 +158,6 @@ function writeRecordsSeen(marks: RecordMarks) {
 }
 /** the missed day whose repair she put away with Not now (skip days), on this device */
 const REPAIR_NOT_NOW = 'hannas-reading-list:repair-not-now'
-/** the month whose wrap-up was opened or put away under Waiting for you (yyyy-mm) */
-const WRAP_SEEN = 'hannas-reading-list:wrapup-seen'
 /** the year the November batch line was put away with Not now, on this device (T-0146) */
 const XMAS_BATCH_SEEN = 'hannas-reading-list:xmas-batch-seen'
 /** the celebration whose "ask for new keepsakes" line she put away, and its year (this device only) */
@@ -326,9 +323,10 @@ export function Dashboard({
   const [storyYear, setStoryYear] = useState<number | null>(null)
   const [layout, setLayout] = useDashboardLayout(accountId)
   const [arranging, setArranging] = useState(false)
-  // blocks untapped for two weeks fold into the More row at the bottom (Hanna, 3 Dec 2026)
+  // daily blocks untapped for two weeks fold into Fun & extras (Hanna, 3 Dec 2026; T-0272)
   const [uses, setUses] = useState(loadUses)
-  const [moreOpen, setMoreOpen] = useState(false)
+  // where blocks go is settled when the dashboard opens: a tap doesn't move a block away under her finger (T-0272)
+  const [usesAtOpen] = useState(() => uses)
   const arrangeBar = useArrangeBarHeight()
   // the monthly challenge's editor is open (#144)
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -948,8 +946,8 @@ export function Dashboard({
     (id === 'todaysgames' && gamesToday === 0)
   /** shown: always while arranging, else unless quiet */
   const showing = (id: BlockId) => arranging || !quiet(id)
-  // folding away by itself (Hanna, 3 Dec 2026): the blocks with something to say today, on the
-  // dashboard or in the More row, are noted as shown; never in Arrange, never her favourites
+  // folding away by itself (Hanna, 3 Dec 2026): the blocks with something to say today are noted
+  // as shown; only daily blocks fold (into Fun & extras, T-0272), never in Arrange, never her favourites
   const onDash = SECTION_IDS.flatMap((s) => layout.sections[s].flat()).filter((id) => !quiet(id))
   const onDashKey = onDash.join(' ')
   useEffect(() => {
@@ -960,22 +958,29 @@ export function Dashboard({
     })
     // onDash is a new list every render: its key says when it really changed
   }, [onDashKey, today])
-  const foldedIds = arranging ? [] : foldedAway(uses, onDash, today, layout.favourites)
-  /** on the dashboard itself: shown, and not folded into More */
-  const visible = (id: BlockId) => showing(id) && !foldedIds.includes(id)
-  /** she tapped a block (or picked it under More): its two weeks start again */
+  const foldedIds = arranging
+    ? []
+    : foldedAway(usesAtOpen, layout.sections.today.flat().filter((id) => !quiet(id)), today, layout.favourites)
+  /** shown in this section: a daily block folded away shows in Fun & extras instead of Today */
+  const visibleIn = (section: SectionId) => (id: BlockId) => showing(id) && (section === 'fun' || !foldedIds.includes(id))
+  /** she tapped a block: its two weeks start again (it comes back to Today the next time the dashboard opens) */
   const used = (id: BlockId) =>
     setUses((u) => {
       const next = noteUsed(u, id, today)
       if (next !== u) saveUses(next)
       return next
     })
-  // morning or evening (Hanna, 29 Nov 2026): only the default order changes, never one she
-  // arranged herself, and Arrange always shows her real order
+  // morning or evening (Hanna, 29 Nov 2026): the day strip's words; the blocks keep their order (T-0272)
   const part = useDayPart()
-  const sectionCols = (section: SectionId) =>
-    arranging || section !== 'today' ? layout.sections[section] : timeOfDayColumns(layout.sections[section], part)
-  const columnsOf = (section: SectionId): BlockId[][] => (narrow ? [singleColumn(sectionCols(section))] : sectionCols(section))
+  /** the daily blocks folded away, each in the column it has in Today: shown after the fun blocks */
+  const foldedCols = layout.sections.today.map((col) => col.filter((id) => foldedIds.includes(id))) as Columns
+  const columnsOf = (section: SectionId): BlockId[][] => {
+    const cols = layout.sections[section]
+    if (section === 'today') return narrow ? [singleColumn(cols)] : cols
+    return narrow ? [[...singleColumn(cols), ...singleColumn(foldedCols)]] : [[...cols[0], ...foldedCols[0]], [...cols[1], ...foldedCols[1]]]
+  }
+  /** what Fun & extras holds today: its blocks with something to say, and the daily blocks folded into it */
+  const funCount = layout.sections.fun.flat().filter(showing).length + foldedIds.length
   const scroller = () => root.current
 
   /** The drop place under the pointer: the section it is over, then before the first block whose middle is below it. */
@@ -1223,7 +1228,7 @@ export function Dashboard({
           concerts={treatExtras.concerts}
         />
       )}
-      {!shown && foldedIds.length === 0 && <p className="muted dashboard-empty">Every block is hidden. Press Arrange to add some back.</p>}
+      {!shown && <p className="muted dashboard-empty">Every block is hidden. Press Arrange to add some back.</p>}
       {(layout.favourites.length > 0 || arranging) && (
         <section className="dash-section dash-favourites" aria-labelledby="section-favourites">
           <button
@@ -1289,15 +1294,12 @@ export function Dashboard({
         </section>
       )}
       {SECTION_IDS.map((section) => {
-        const ids = layout.sections[section].flat().filter(visible)
-        // an empty section stays out of the way; while arranging only Today stays open to drop
-        // blocks into, the others are emptied now their blocks live on their own pages (T-0121)
-        if (ids.length === 0 && (!arranging || section !== 'today')) return null
-        // while arranging every section is open, so blocks can be dropped in
-        const folded = layout.folded.includes(section) && !arranging
-        // Today on its own needs no heading: the whole dashboard is about today (T-0122)
-        const alone = !arranging && SECTION_IDS.every((s) => s === section || layout.sections[s].flat().filter(visible).length === 0)
-        if (alone)
+        const visible = visibleIn(section)
+        const ids = columnsOf(section).flat().filter(visible)
+        // outside Arrange an empty section stays out of the way; while arranging both stay open to drop blocks into
+        if (ids.length === 0 && !arranging) return null
+        // the daily blocks need no heading: the whole dashboard is about today (T-0122)
+        if (section === 'today' && !arranging)
           return (
             <section key={section} className="dash-section" aria-label={SECTIONS[section]}>
               <div className={`dashboard-grid dash-section-grid${drag ? ' dragging' : ''}`} data-section={section}>
@@ -1313,16 +1315,29 @@ export function Dashboard({
               </div>
             </section>
           )
+        // Fun & extras starts folded and remembers (T-0272); while arranging every section is open
+        const folded = section === 'fun' && layout.folded.includes('fun') && !arranging
         return (
           <section key={section} className="dash-section" aria-labelledby={`section-${section}`}>
             <button
               type="button"
-              className="dash-section-head"
+              className={`dash-section-head${section === 'fun' ? ' dash-fun-head' : ''}`}
               aria-expanded={!folded}
-              onClick={() => setLayout(toggleFold(layout, section))}
+              onClick={() => section === 'fun' && setLayout(toggleFold(layout, 'fun'))}
               disabled={arranging}
             >
-              <h2 id={`section-${section}`}>{SECTIONS[section]}</h2>
+              <h2 id={`section-${section}`}>
+                {/* the count shows folded and open, so the pill keeps its width; no count while arranging.
+                    A screen reader hears "Fun & extras, 8 blocks" */}
+                {arranging ? (
+                  SECTIONS[section]
+                ) : (
+                  <>
+                    <span className="visually-hidden">{`${SECTIONS[section]}, ${funCount} ${funCount === 1 ? 'block' : 'blocks'}`}</span>
+                    <span aria-hidden>{`${SECTIONS[section]} (${funCount})`}</span>
+                  </>
+                )}
+              </h2>
               <span className="dash-section-fold" aria-hidden>
                 {folded ? '▸' : '▾'}
               </span>
@@ -1404,28 +1419,6 @@ export function Dashboard({
               </li>
             ))}
           </ul>
-        </section>
-      )}
-      {/* untapped for two weeks: folded into one small row at the bottom; a name brings it back up */}
-      {foldedIds.length > 0 && (
-        <section className="dash-more" aria-label="More blocks">
-          <button type="button" className="dash-more-head" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
-            <span>More ({foldedIds.length})</span>
-            <span className="dash-section-fold" aria-hidden>
-              {moreOpen ? '▾' : '▸'}
-            </span>
-          </button>
-          {moreOpen && (
-            <ul className="dash-more-list">
-              {foldedIds.map((id) => (
-                <li key={id}>
-                  <button type="button" className="btn small" data-more={id} onClick={() => used(id)}>
-                    {BLOCKS[id]}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
         </section>
       )}
     </div>

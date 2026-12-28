@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   BLOCKS,
   DEFAULT_LAYOUT,
+  FUN_BLOCKS,
+  LAYOUT_VERSION,
   OFF_DASHBOARD,
   SECTION_IDS,
   cleanLayout,
@@ -11,6 +13,7 @@ import {
   resetLayout,
   showBlock,
   singleColumn,
+  toggleFavourite,
   toggleFold,
 } from './dashboardLayout'
 import type { BlockId, DashboardLayout } from './dashboardLayout'
@@ -38,9 +41,10 @@ describe('dashboard layout with sections', () => {
     // moved off the dashboard (T-0121): My year, ratings and bingo live on their own pages now
     const all = everyBlock(old)
     for (const id of ['streak', 'myyear', 'top', 'bingo']) expect(all).not.toContain(id)
-    // what stays is all in Today now; Reading today and Waiting for you come first (T-0124)
+    // what stays was all in Today; Reading today and Waiting for you come first (T-0124); the
+    // fact, a fun extra, moves on into Fun & extras, on her side (T-0272)
     const today = old.sections.today[0]
-    expect(today).toContain('fact')
+    expect(old.sections.fun[0]).toContain('fact')
     expect(today[0]).toBe('readingtoday')
     expect(old.sections.today.flat()).toContain('waiting')
     expect(old.hidden).toEqual(['lent'])
@@ -62,18 +66,21 @@ describe('dashboard layout with sections', () => {
     const hidden = hideBlock(moved, 'fact')
     expect(placeOf(hidden, 'fact')).toBeNull()
     expect(hidden.hidden).toEqual(['fact'])
-    // every block's own section is Today now (T-0121)
-    const back = showBlock(toggleFold(hidden, 'today'), 'fact')
-    expect(placeOf(back, 'fact')?.section).toBe('today')
+    // the fact's own section is Fun & extras (T-0272); a daily block's is Today
+    const back = showBlock(hidden, 'fact')
+    expect(placeOf(back, 'fact')?.section).toBe('fun')
     // showing a block opens its section
     expect(back.folded).toEqual([])
+    expect(placeOf(showBlock(hideBlock(DEFAULT_LAYOUT, 'night'), 'night'), 'night')?.section).toBe('today')
   })
 
   it('folds sections, remembered with the layout', () => {
-    const l = toggleFold(DEFAULT_LAYOUT, 'stats')
-    expect(l.folded).toEqual(['stats'])
-    expect(cleanLayout(JSON.parse(JSON.stringify(l))).folded).toEqual(['stats'])
-    expect(toggleFold(l, 'stats').folded).toEqual([])
+    // Fun & extras starts folded (T-0272); opened, it stays open when loaded again
+    expect(DEFAULT_LAYOUT.folded).toEqual(['fun'])
+    const l = toggleFold(DEFAULT_LAYOUT, 'fun')
+    expect(l.folded).toEqual([])
+    expect(cleanLayout(JSON.parse(JSON.stringify(l))).folded).toEqual([])
+    expect(toggleFold(l, 'fun').folded).toEqual(['fun'])
   })
 
   it('takes turns between the columns on a narrow screen', () => {
@@ -97,7 +104,7 @@ describe('favourites on top', async () => {
     expect(l.favourites).toEqual(['lent', 'again', 'fact'])
     expect(favouriteColumns(l)).toEqual([['lent', 'fact'], ['again']])
     // still in their own sections too
-    expect(placeOf(l, 'lent')?.section).toBe('today')
+    expect(placeOf(l, 'lent')?.section).toBe('fun')
     expect(toggleFavourite(l, 'again').favourites).toEqual(['lent', 'fact'])
   })
 
@@ -106,7 +113,7 @@ describe('favourites on top', async () => {
     expect(l.favourites).toEqual([])
     const saved = cleanLayout(JSON.parse(JSON.stringify(toggleFold(toggleFavourite(DEFAULT_LAYOUT, 'lent'), 'favourites'))))
     expect(saved.favourites).toEqual(['lent'])
-    expect(saved.folded).toEqual(['favourites'])
+    expect(saved.folded).toEqual(['fun', 'favourites'])
     expect(cleanLayout({ ...saved, favourites: ['lent', 'nonsense', 'lent'] }).favourites).toEqual(['lent'])
     // a star on a block that moved off the dashboard is dropped (T-0121)
     expect(cleanLayout({ ...saved, favourites: ['alphabet', 'lent'] }).favourites).toEqual(['lent'])
@@ -114,7 +121,7 @@ describe('favourites on top', async () => {
 
   it('Reset puts the default layout back but leaves the favourites alone (#182)', () => {
     let l = toggleFavourite(toggleFavourite(DEFAULT_LAYOUT, 'lent'), 'calendar')
-    l = toggleFold(hideBlock(moveBlock(l, 'pace', 'fun', 1, 0), 'fact'), 'stats')
+    l = toggleFold(hideBlock(moveBlock(l, 'pace', 'fun', 1, 0), 'fact'), 'favourites')
     const reset = resetLayout(l)
     expect(reset).toEqual({ ...DEFAULT_LAYOUT, favourites: ['lent', 'calendar'] })
     // a copy: changing it later can't change the default
@@ -194,7 +201,7 @@ describe('moving within Favourites (T-0020, D-0028)', async () => {
   })
 
   it('a favourites move changes only their order; a section move never changes it', () => {
-    const arranged = toggleFold(hideBlock(moveBlock(five, 'again', 'today', 1, 0), 'recent'), 'stats')
+    const arranged = toggleFold(hideBlock(moveBlock(five, 'again', 'today', 1, 0), 'recent'), 'favourites')
     const moved = [
       moveFavourite(arranged, e, 0, 0),
       moveFavourite(arranged, a, 0, 2, 1),
@@ -298,8 +305,7 @@ describe('the Wishlist block is gone (D-0074 §6)', () => {
     const saved = structuredClone(DEFAULT_LAYOUT) as unknown as { sections: Record<string, string[][]>; hidden: string[]; favourites: string[] }
     saved.sections.today[1] = ['onthisday', 'wishlist', 'challenge']
     // hidden means out of its section too, as hideBlock leaves it (T-0080)
-    saved.sections.today = saved.sections.today.map((col) => col.filter((id) => id !== 'fact'))
-    saved.sections.today[1] = ['onthisday', 'wishlist', 'challenge']
+    saved.sections.fun = saved.sections.fun.map((col) => col.filter((id) => id !== 'fact' && id !== 'onthisday'))
     saved.hidden = ['fact', 'wishlist']
     saved.favourites = ['wishlist', 'lent']
     const loaded = cleanLayout(JSON.parse(JSON.stringify(saved)))
@@ -309,21 +315,34 @@ describe('the Wishlist block is gone (D-0074 §6)', () => {
     expect(loaded.favourites).toEqual(['lent'])
     expect(loaded.hidden).toContain('fact')
     // both still on the dashboard, once each (Today's columns changed in T-0124)
-    expect(loaded.sections.today.flat().filter((id) => ['onthisday', 'challenge'].includes(id)).sort()).toEqual(['challenge', 'onthisday'])
+    expect(all.filter((id) => ['onthisday', 'challenge'].includes(id)).sort()).toEqual(['challenge', 'onthisday'])
   })
 })
 
 describe('a layout saved before the dashboard was about today (T-0121)', () => {
-  it('moves what is left in the other sections into Today, same column, so no lone headings remain', () => {
-    const saved = structuredClone(DEFAULT_LAYOUT)
-    saved.sections.today = [['waiting', 'lent'], ['challenge']]
-    saved.sections.stats = [['myyear'], ['onthisday', 'pile']]
-    saved.sections.fun = [['fact', 'badges'], []]
+  it('moves what is left in the other sections into Today, same column, and the fun extras on into Fun & extras (T-0272)', () => {
+    const saved = {
+      sections: {
+        today: [['waiting', 'lent'], ['challenge']],
+        challenges: [[], []],
+        stats: [['myyear'], ['onthisday', 'pile']],
+        fun: [['fact', 'badges'], []],
+      },
+      hidden: [],
+      folded: ['stats', 'fun', 'today'],
+      favourites: [],
+    }
     const l = cleanLayout(JSON.parse(JSON.stringify(saved)))
-    for (const s of SECTION_IDS) if (s !== 'today') expect(l.sections[s]).toEqual([[], []])
+    expect(SECTION_IDS).toEqual(['today', 'fun'])
     const [left, right] = l.sections.today
-    expect(left.indexOf('fact')).toBeGreaterThan(left.indexOf('lent'))
-    expect(right.indexOf('onthisday')).toBeGreaterThan(right.indexOf('challenge'))
+    expect(left[0]).toBe('readingtoday')
+    expect(left).toContain('waiting')
+    expect(right.indexOf('pile')).toBeGreaterThan(right.indexOf('challenge'))
+    const [funLeft, funRight] = l.sections.fun
+    expect(funLeft.indexOf('fact')).toBeGreaterThan(funLeft.indexOf('lent'))
+    expect(funRight[0]).toBe('onthisday')
+    // the old sections' folds are dropped; Fun & extras starts folded
+    expect(l.folded).toEqual(['fun'])
   })
 })
 
@@ -357,14 +376,102 @@ describe('a calmer dashboard (T-0141, D-0109)', () => {
     const everywhere = [...everyBlock(loaded), ...loaded.favourites]
     for (const id of GONE) expect(everywhere).not.toContain(id)
     // Your week (T-0137) joins an old layout straight after Reading today, after Up next (1 Dec 2026)
-    // Podcasts (5 Dec 2026) joins after Up next, Night (6 Dec 2026) after the treehouse
+    // Podcasts (5 Dec 2026) joins after Up next, Night (6 Dec 2026) after the treehouse; then
+    // the fun extras are lifted out into Fun & extras, each in its column and order (T-0272)
     expect(loaded.sections.today).toEqual([
-      ['readingtoday', 'todaysgames', 'upnext', 'podcasts', 'treehouse', 'night', 'yourweek', 'challenge', 'onthisday'],
+      ['readingtoday', 'todaysgames', 'upnext', 'night', 'yourweek', 'challenge'],
       // the Advent calendar (T-0146) joins a saved layout after Waiting for you
       // …and the celebration days card too, and the pile block (back on 2 December 2026)
-      ['waiting', 'monthgoal', 'pile', 'village', 'celebration', 'advent', 'fact'],
+      ['waiting', 'monthgoal', 'pile'],
+    ])
+    expect(loaded.sections.fun).toEqual([
+      ['podcasts', 'treehouse', 'onthisday'],
+      ['village', 'celebration', 'advent', 'fact'],
     ])
     expect(loaded.hidden).toEqual(['lent'])
     expect(loaded.favourites).toEqual(['fact', 'challenge'])
+  })
+})
+
+describe('daily blocks first, the fun extras in one folded section (T-0272)', () => {
+  /** the default Today before T-0272: every block in Today */
+  const OLD_DEFAULT = [
+    ['readingtoday', 'todaysgames', 'upnext', 'podcasts', 'treehouse', 'night', 'yourweek', 'challenge', 'onthisday'],
+    ['waiting', 'monthgoal', 'pile', 'village', 'celebration', 'advent', 'fact', 'lent'],
+  ]
+  const old = (today: string[][], extra: Record<string, unknown> = {}) =>
+    JSON.parse(
+      JSON.stringify({
+        sections: { today, challenges: [[], []], stats: [[], []], fun: [[], []] },
+        hidden: [],
+        folded: [],
+        favourites: [],
+        ...extra,
+      }),
+    )
+  const reload = (l: DashboardLayout) => cleanLayout(JSON.parse(JSON.stringify(l)))
+
+  it('two sections; on a phone the daily blocks and the fun extras run in her order', () => {
+    expect(SECTION_IDS).toEqual(['today', 'fun'])
+    expect(singleColumn(DEFAULT_LAYOUT.sections.today)).toEqual([
+      'readingtoday', 'upnext', 'monthgoal', 'waiting', 'yourweek', 'todaysgames', 'pile', 'challenge', 'night',
+    ])
+    expect(singleColumn(DEFAULT_LAYOUT.sections.fun)).toEqual([
+      'village', 'podcasts', 'treehouse', 'celebration', 'advent', 'fact', 'onthisday', 'lent',
+    ])
+    expect([...DEFAULT_LAYOUT.sections.fun.flat()].sort()).toEqual([...FUN_BLOCKS].sort())
+  })
+
+  it('an untouched old layout becomes the new default, folded', () => {
+    const l = cleanLayout(old(OLD_DEFAULT))
+    expect(l).toEqual(DEFAULT_LAYOUT)
+    // also one saved before Village, Night and Podcasts existed
+    const older = OLD_DEFAULT.map((col) => col.filter((id) => !['village', 'night', 'podcasts'].includes(id)))
+    expect(cleanLayout(old(older)).sections).toEqual(DEFAULT_LAYOUT.sections)
+  })
+
+  it('an arranged old layout keeps her order, the eight fun blocks lifted out in their column; favourites and hidden unchanged', () => {
+    const hers = [
+      ['fact', 'readingtoday', 'village', 'upnext', 'night', 'yourweek', 'challenge', 'onthisday', 'todaysgames'],
+      ['lent', 'waiting', 'pile', 'treehouse', 'monthgoal', 'celebration', 'advent', 'podcasts'],
+    ]
+    const l = cleanLayout(old(hers, { favourites: ['lent', 'night'], hidden: [], folded: ['favourites', 'stats', 'today'] }))
+    expect(l.sections.today).toEqual([
+      ['readingtoday', 'upnext', 'night', 'yourweek', 'challenge', 'todaysgames'],
+      ['waiting', 'pile', 'monthgoal'],
+    ])
+    expect(l.sections.fun).toEqual([
+      ['fact', 'village', 'onthisday'],
+      ['lent', 'treehouse', 'celebration', 'advent', 'podcasts'],
+    ])
+    expect(l.favourites).toEqual(['lent', 'night'])
+    expect(l.folded).toEqual(['favourites', 'fun'])
+    expect(l.v).toBe(LAYOUT_VERSION)
+  })
+
+  it('a hidden block stays hidden through the mapping, a hidden fun block too', () => {
+    const hers = OLD_DEFAULT.map((col) => col.filter((id) => id !== 'advent' && id !== 'night'))
+    const l = cleanLayout(old(hers, { hidden: ['advent', 'night'], favourites: ['fact'] }))
+    expect(l.hidden).toEqual(['advent', 'night'])
+    expect(everyBlock(l).filter((id) => id === 'advent' || id === 'night')).toEqual(['advent', 'night'])
+    expect(l.favourites).toEqual(['fact'])
+    expect(reload(l).hidden).toEqual(['advent', 'night'])
+  })
+
+  it('the mapping happens once: opened stays open, and a fun block moved into Today stays there', () => {
+    const mapped = cleanLayout(old(OLD_DEFAULT))
+    const opened = toggleFold(mapped, 'fun')
+    expect(reload(opened).folded).toEqual([])
+    const moved = moveBlock(opened, 'fact', 'today', 0, 1)
+    const again = reload(reload(moved))
+    expect(placeOf(again, 'fact')).toEqual({ section: 'today', column: 0, index: 1 })
+    expect(again.sections.fun.flat()).not.toContain('fact')
+    // and a daily block moved into Fun & extras stays there
+    expect(placeOf(reload(moveBlock(mapped, 'night', 'fun', 1, 0)), 'night')).toEqual({ section: 'fun', column: 1, index: 0 })
+  })
+
+  it('Reset: the default order, Fun & extras folded, nothing hidden, favourites kept', () => {
+    const l = hideBlock(toggleFold(toggleFavourite(moveBlock(DEFAULT_LAYOUT, 'fact', 'today', 0, 0), 'night'), 'fun'), 'lent')
+    expect(resetLayout(l)).toEqual({ ...DEFAULT_LAYOUT, favourites: ['night'] })
   })
 })

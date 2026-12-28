@@ -1,3 +1,4 @@
+import { nearestTurn } from '#/lib/sceneMath'
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { RefObject } from 'react'
 import * as THREE from 'three'
@@ -30,6 +31,7 @@ import { useReducedMotion } from './creatures/pose'
 import type { Drop } from '#/lib/shelfLife'
 import type { Flight } from '#/lib/darts/rewards'
 import { DartsLookContext, FlightBookmark, dartsMedalMaterial } from './darts/DartsLook'
+import { PHONE_OR_TOUCH_QUERY } from '#/lib/phoneLayout'
 
 export interface InspectTarget {
   rotY: number
@@ -248,9 +250,8 @@ function signedMaterial() {
 /** The colour the pages' top edges take under dust. */
 const DUST_GREY = new THREE.Color('#9e988c')
 
-export function nearestTurn(angle: number, ref: number) {
-  return angle + Math.round((ref - angle) / TAU) * TAU
-}
+// in sceneMath.ts, without three.js (T-0271)
+export { nearestTurn }
 
 /**
  * `fill`: for a CD case or box set (Hanna, 1 Dec: no stretched covers), a cover narrower than the
@@ -321,7 +322,7 @@ function useCoverTexture(url: string | undefined, bookAspect: number, max = COVE
 }
 
 /** The small-screen query `onPhone` reads, so the spines repaint when the window crosses it. */
-const SMALL_SCREEN = '(max-width: 720px), (pointer: coarse)'
+const SMALL_SCREEN = PHONE_OR_TOUCH_QUERY
 function subscribeSmallScreen(change: () => void) {
   const m = window.matchMedia?.(SMALL_SCREEN)
   m?.addEventListener?.('change', change)

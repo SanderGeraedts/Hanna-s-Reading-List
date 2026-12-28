@@ -376,7 +376,8 @@ describe('Missing details in the header reads like the other header buttons (BOO
     expect(rule![1]).toContain('var(--pill-ink)')
     expect(rule![1]).toContain('var(--pill-bg-soft)')
     const tsx = readFileSync(join(process.cwd(), 'src', 'routes', 'index.tsx'), 'utf8')
-    expect(tsx).toMatch(/className="btn header-pill desktop-only" onClick=\{\(\) => setMissingOpen\(true\)\}/)
+    // T-0270: also a round icon from 600 to 860 px (tool-icon); still a header pill
+    expect(tsx).toMatch(/className="btn header-pill tool-icon desktop-only"\s+aria-label="Missing details"\s+title="[^"]*"\s+onClick=\{\(\) => setMissingOpen\(true\)\}/)
   })
 })
 

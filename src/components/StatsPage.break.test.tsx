@@ -107,7 +107,7 @@ describe('a layout and a star saved before the blocks moved', () => {
       favourites: ['goal', 'goal', 'flower', 7],
     })
     // My year itself left the dashboard for the Stats page (T-0121): the old ids load as nothing
-    const all = [...l.sections.stats.flat(), ...l.hidden]
+    const all = [...l.sections.today.flat(), ...l.sections.fun.flat(), ...l.hidden]
     expect(all).not.toContain('myyear')
     expect(l.favourites).toEqual([])
   })

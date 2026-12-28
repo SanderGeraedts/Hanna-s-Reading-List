@@ -1,7 +1,7 @@
 /**
- * The dashboard layout (#85, #87): four sections (Today, Challenges, My stats,
- * Fun & memories), each with two columns of blocks stacked tightly, in the
- * order Hanna dragged them into. She can drag a block within its section and
+ * The dashboard layout (#85, #87): two sections since T-0272 (Today, the daily
+ * blocks, and Fun & extras, folded at first), each with two columns of blocks
+ * stacked tightly, in the order Hanna dragged them into. She can drag a block within its section and
  * to another one, fold a section shut, and hide blocks; what a block shows
  * comes from the shelf, so nothing is lost while one is hidden.
  *
@@ -66,11 +66,14 @@ export const BLOCKS = {
 
 export type BlockId = keyof typeof BLOCKS
 
+/**
+ * Two sections (T-0272, Hanna 28 Dec 2026): the daily blocks, and the fun extras in one
+ * section that starts folded. Challenges, My stats and Fun & memories are gone; a layout
+ * saved with them still loads (cleanLayout).
+ */
 export const SECTIONS = {
   today: 'Today',
-  challenges: 'Challenges',
-  stats: 'My stats',
-  fun: 'Fun & memories',
+  fun: 'Fun & extras',
 } as const
 
 export type SectionId = keyof typeof SECTIONS
@@ -78,8 +81,11 @@ export const SECTION_IDS = Object.keys(SECTIONS) as SectionId[]
 
 export type Columns = [BlockId[], BlockId[]]
 
-/** What can be folded shut: a section, or the Favourites on top. */
-export type FoldId = SectionId | 'favourites'
+/** What can be folded shut: Fun & extras, or the Favourites on top. */
+export type FoldId = 'fun' | 'favourites'
+
+/** The layout's shape: 2 since the two sections (T-0272); a layout without it is older. */
+export const LAYOUT_VERSION = 2
 
 export interface DashboardLayout {
   sections: Record<SectionId, Columns>
@@ -88,7 +94,12 @@ export interface DashboardLayout {
   folded: FoldId[]
   /** blocks starred as favourites, in the order she starred them: shown on top as well */
   favourites: BlockId[]
+  /** LAYOUT_VERSION: an older layout is mapped onto the two sections once (cleanLayout) */
+  v: number
 }
+
+/** The eight fun extras: they live in Fun & extras (and come back there when shown again). */
+export const FUN_BLOCKS: readonly BlockId[] = ['village', 'podcasts', 'treehouse', 'celebration', 'advent', 'fact', 'onthisday', 'lent']
 
 /**
  * The dashboard is about today (T-0121): what is waiting, what she is reading, this week,
@@ -128,24 +139,38 @@ const isOff = (id: BlockId) => OFF_DASHBOARD.includes(id)
 
 export const DEFAULT_LAYOUT: DashboardLayout = {
   sections: {
-    // on a phone the two columns take turns: Reading today, Waiting, this month's challenge,
-    // the fact, On this day, Lent out (T-0124; calmer since T-0141, D-0109); on a Sunday
-    // Your week straight after Reading today, so on a phone it comes under Waiting for you (T-0137)
+    // on a phone the two columns take turns (T-0272): Reading today, Up next, Goal this month,
+    // Waiting for you, Your week, Today's games, Want-to-read pile, Monthly challenge, Night
     today: [
-      ['readingtoday', 'todaysgames', 'upnext', 'podcasts', 'treehouse', 'night', 'yourweek', 'challenge', 'onthisday'],
-      ['waiting', 'monthgoal', 'pile', 'village', 'celebration', 'advent', 'fact', 'lent'],
+      ['readingtoday', 'monthgoal', 'yourweek', 'pile', 'night'],
+      ['upnext', 'waiting', 'todaysgames', 'challenge'],
     ],
-    challenges: [[], []],
-    stats: [[], []],
-    fun: [[], []],
+    // and below, folded: Village, Podcasts, Treehouse, Celebration days, Advent calendar,
+    // Fact of the day, On this day, Lent out
+    fun: [
+      ['village', 'treehouse', 'advent', 'onthisday'],
+      ['podcasts', 'celebration', 'fact', 'lent'],
+    ],
   },
   hidden: [],
-  folded: [],
+  folded: ['fun'],
   favourites: [],
+  v: LAYOUT_VERSION,
 }
 
-/** The section each block starts in (and comes back to when shown again): today, for all of them now. */
-const HOME = Object.fromEntries((Object.keys(BLOCKS) as BlockId[]).map((id) => [id, 'today'])) as Record<BlockId, SectionId>
+/**
+ * The default Today before the two sections (T-0272): every block in Today. A layout still
+ * in this order was never arranged, and becomes the new default.
+ */
+const OLD_DEFAULT_TODAY: Columns = [
+  ['readingtoday', 'todaysgames', 'upnext', 'podcasts', 'treehouse', 'night', 'yourweek', 'challenge', 'onthisday'],
+  ['waiting', 'monthgoal', 'pile', 'village', 'celebration', 'advent', 'fact', 'lent'],
+]
+
+/** The section each block starts in (and comes back to when shown again): the fun extras in Fun & extras, the rest in Today. */
+const HOME = Object.fromEntries(
+  (Object.keys(BLOCKS) as BlockId[]).map((id) => [id, FUN_BLOCKS.includes(id) ? 'fun' : 'today']),
+) as Record<BlockId, SectionId>
 
 /**
  * Blocks that became another block (T-0080, D-0060). A saved layout or a
@@ -177,17 +202,41 @@ export const oldNamesOf = (id: BlockId): string[] =>
     .map(([from]) => from)
 
 const isBlock = (id: unknown): id is BlockId => typeof id === 'string' && Object.hasOwn(BLOCKS, id)
-const isSection = (id: unknown): id is SectionId => typeof id === 'string' && Object.hasOwn(SECTIONS, id)
-const isFold = (id: unknown): id is FoldId => id === 'favourites' || isSection(id)
+const isFold = (id: unknown): id is FoldId => id === 'favourites' || id === 'fun'
 const emptySections = (): Record<SectionId, Columns> =>
   Object.fromEntries(SECTION_IDS.map((s) => [s, [[], []]])) as unknown as Record<SectionId, Columns>
+const sameColumns = (a: Columns, b: Columns) => [0, 1].every((c) => a[c].length === b[c].length && a[c].every((id, i) => id === b[c][i]))
+
+/**
+ * Blocks added to the app later go where they are in `defaults`: after the block they follow
+ * there when she has it in that column, else at the end. Blocks in `seen` stay where they are.
+ */
+function addMissing(cols: Columns, defaults: Columns, seen: Set<BlockId>) {
+  for (const [c, list] of defaults.entries())
+    list.forEach((id, i) => {
+      if (seen.has(id)) return
+      const col = cols[c]
+      const after = list.slice(0, i).reverse().find((prev) => col.includes(prev))
+      col.splice(after ? col.indexOf(after) + 1 : col.length, 0, id)
+      seen.add(id)
+    })
+}
+
+/** The sections of a layout saved before T-0272, in the order they were shown. */
+const OLD_SECTIONS = ['today', 'challenges', 'stats', 'fun'] as const
 
 /**
  * A saved layout made safe: unknown blocks dropped, blocks that became another
  * block read as that one (`MERGED_INTO`, so her arrangement and her stars
- * survive a move), each block once, new blocks added in their section. A
- * layout saved before the sections had two long columns: each block goes to
- * its section, in her order and on her side.
+ * survive a move), each block once, new blocks added in their section.
+ *
+ * A layout saved before the two sections (no `v`, T-0272) is mapped once: everything on the
+ * dashboard was in Today then (Challenges, My stats and Fun & memories were emptied, T-0121).
+ * The untouched old default becomes the new default; one she arranged keeps her order, with
+ * the eight fun blocks lifted out into Fun & extras, each keeping its column and order. It
+ * opens with Fun & extras folded; old folds of the gone sections are dropped. After that it is
+ * saved with `v`, so a fun block she drags into Today stays there. A layout saved before the
+ * sections had two long columns reads the same way.
  */
 export function cleanLayout(raw: unknown): DashboardLayout {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
@@ -197,62 +246,58 @@ export function cleanLayout(raw: unknown): DashboardLayout {
       .map(asBlock)
       // a block that moved off the dashboard (T-0121) is dropped, wherever it was saved
       .filter((id): id is BlockId => isBlock(id) && !isOff(id) && !seen.has(id) && !!seen.add(id))
-  const sections = emptySections()
   const hasSections = !!r.sections && typeof r.sections === 'object'
   if (!hasSections && !Array.isArray(r.columns)) return structuredClone(DEFAULT_LAYOUT)
+  const saved = (hasSections ? r.sections : {}) as Record<string, unknown>
+  const colsOf = (s: string) => (Array.isArray(saved[s]) ? (saved[s] as unknown[]) : [])
+  const current = hasSections && r.v === LAYOUT_VERSION
+  const savedFolds = Array.isArray(r.folded) ? r.folded : []
+  let sections = emptySections()
+  let hidden: BlockId[]
+  let folded: FoldId[]
 
   // the sections come first, so a block that is both somewhere and "hidden"
   // (two merged blocks, one of each) stays where she can see it
-  if (hasSections) {
-    const saved = r.sections as Record<string, unknown>
-    for (const s of SECTION_IDS) {
-      const cols = Array.isArray(saved[s]) ? (saved[s] as unknown[]) : []
-      sections[s] = [take(cols[0]), take(cols[1])]
-    }
+  if (current) {
+    for (const s of SECTION_IDS) sections[s] = [take(colsOf(s)[0]), take(colsOf(s)[1])]
+    hidden = take(r.hidden)
+    folded = savedFolds.filter(isFold)
   } else {
-    // before the sections: two long columns
-    for (const c of [0, 1] as const) for (const id of take((r.columns as unknown[])[c])) sections[HOME[id]][c].push(id)
-  }
-  const hidden = take(r.hidden)
-  // the other sections were emptied (T-0121): what is still on the dashboard joins Today, same column
-  for (const s of SECTION_IDS)
-    if (s !== 'today')
-      for (const c of [0, 1] as const) {
-        sections.today[c].push(...sections[s][c])
-        sections[s][c] = []
+    // before the two sections: what is still on the dashboard was all in Today, same column
+    const today: Columns = [[], []]
+    if (hasSections)
+      for (const s of OLD_SECTIONS) for (const c of [0, 1] as const) today[c].push(...take(colsOf(s)[c]))
+    else for (const c of [0, 1] as const) today[c].push(...take((r.columns as unknown[])[c]))
+    hidden = take(r.hidden)
+    // "Waiting for you" goes first, also on a dashboard arranged before it existed
+    if (!seen.has('waiting')) today[0].unshift('waiting'), seen.add('waiting')
+    // and Reading today before everything, on a dashboard arranged before the today dashboard (T-0124)
+    if (!seen.has('readingtoday')) today[0].unshift('readingtoday'), seen.add('readingtoday')
+    addMissing(today, OLD_DEFAULT_TODAY, seen)
+    if (sameColumns(today, OLD_DEFAULT_TODAY)) sections = structuredClone(DEFAULT_LAYOUT.sections)
+    else
+      sections = {
+        today: [today[0].filter((id) => !FUN_BLOCKS.includes(id)), today[1].filter((id) => !FUN_BLOCKS.includes(id))],
+        fun: [today[0].filter((id) => FUN_BLOCKS.includes(id)), today[1].filter((id) => FUN_BLOCKS.includes(id))],
       }
+    // her folded Favourites stay folded; Fun & extras starts folded, once
+    folded = [...savedFolds.filter((f): f is FoldId => f === 'favourites'), 'fun']
+  }
+  for (const s of SECTION_IDS) addMissing(sections[s], DEFAULT_LAYOUT.sections[s], seen)
 
-  // "Waiting for you" goes first, also on a dashboard arranged before it existed
-  if (!seen.has('waiting')) sections.today[0].unshift('waiting'), seen.add('waiting')
-  // and Reading today before everything, on a dashboard arranged before the today dashboard (T-0124)
-  if (!seen.has('readingtoday')) sections.today[0].unshift('readingtoday'), seen.add('readingtoday')
-  // blocks added to the app later go where they are by default: after the
-  // block they follow there when she has it in that column, else at the end
-  for (const s of SECTION_IDS)
-    for (const [c, list] of DEFAULT_LAYOUT.sections[s].entries())
-      list.forEach((id, i) => {
-        if (seen.has(id)) return
-        const col = sections[s][c]
-        const after = list.slice(0, i).reverse().find((prev) => col.includes(prev))
-        col.splice(after ? col.indexOf(after) + 1 : col.length, 0, id)
-        seen.add(id)
-      })
-
-  const folded = (Array.isArray(r.folded) ? r.folded : []).filter(isFold)
   // favourites: known blocks, each once, not hidden
   const favourites = [
     ...new Set((Array.isArray(r.favourites) ? r.favourites : []).map(asBlock).filter(isBlock)),
   ].filter((id) => !hidden.includes(id) && !isOff(id))
-  return { sections, hidden, folded: [...new Set(folded)], favourites }
+  return { sections, hidden, folded: [...new Set(folded)], favourites, v: LAYOUT_VERSION }
 }
 
 const without = (layout: DashboardLayout, id: BlockId): DashboardLayout => ({
+  ...layout,
   sections: Object.fromEntries(
     SECTION_IDS.map((s) => [s, layout.sections[s].map((col) => col.filter((x) => x !== id))]),
   ) as unknown as Record<SectionId, Columns>,
   hidden: layout.hidden.filter((x) => x !== id),
-  folded: layout.folded,
-  favourites: layout.favourites,
 })
 
 /** Moves a block to `index` in a section's column (an index among the other blocks there). */
@@ -376,7 +421,7 @@ export function showBlock(layout: DashboardLayout, id: BlockId): DashboardLayout
 }
 
 /**
- * "Reset" while arranging: the default order, nothing hidden or folded. The
+ * "Reset" while arranging: the default order, nothing hidden, only Fun & extras folded. The
  * favourites stay as they are: they follow the account, on every device (#182).
  */
 export function resetLayout(layout: DashboardLayout): DashboardLayout {

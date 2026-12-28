@@ -5,7 +5,7 @@ import { AVG_SPINE, READABLE_SPINE_PX, ROOM_BESIDE, rowsToFill } from '#/lib/tal
 import { demoShelf } from '#/lib/devDemo'
 import { CABINET, cabinetTop } from './darts/DartsRoom'
 import { TREE_REACH, treeSpot } from './ChristmasRoom'
-import { BOOK_BUTTON_CLEAR_PX, ROOM_REACH, cameraZ, frameCase, topShareFor } from './cameraAim'
+import { BOOK_BUTTON_CLEAR_PX, ROOM_REACH, SQUARE_ASPECT, cameraZ, frameCase, topShareFor } from './cameraAim'
 import { LEMON_DECEMBER_FLOOR, LEMON_DECEMBER_FLOOR_SCALE } from './RoomExtras'
 import { lemonTreeGeometry } from './LemonTree'
 import { buildBasket, buildBowl, buildToys } from './dog/dogProps'
@@ -221,6 +221,28 @@ describe('the room in view on a computer (Hanna, 30 November)', () => {
         const f = frameCase(caseWidth, caseHeight, w / h, false, 1, 0.12, { stack: 0, widthPx: w, lemonLeft: true })
         expect(f.x).toBeLessThanOrEqual(0)
         expect(f.x).toBeGreaterThan(-caseWidth / 2)
+      }
+  })
+
+  it('a tall window (700×800, 750×800, 800×900) shows the whole case width: the books come first, before her basket (T-0270)', () => {
+    for (const [caseWidth, caseHeight] of CASES)
+      for (const [w, h] of [[700, 800], [750, 800], [800, 900]] as const)
+        for (const headerShare of HEADERS) {
+          const f = frameCase(caseWidth, caseHeight, w / h, false, 1, headerShare, { stack: 0, widthPx: w, lemonLeft: true })
+          const at = `case ${caseWidth}×${caseHeight}, ${w}×${h}, header ${headerShare}`
+          // the case's front, from its left end to its right end, inside the view
+          expect(f.x + f.viewW / 2, `right end, ${at}`).toBeGreaterThanOrEqual(caseWidth / 2 - 1e-9)
+          expect(f.x - f.viewW / 2, `left end, ${at}`).toBeLessThanOrEqual(-caseWidth / 2 + 1e-9)
+          expect(f.x).toBeLessThanOrEqual(0)
+        }
+  })
+
+  it('a wide window keeps the room framing as before (T-0270 changes only tall windows)', () => {
+    for (const [caseWidth, caseHeight] of CASES)
+      for (const [w, h] of [[1000, 700], [1280, 800]] as const) {
+        const f = frameCase(caseWidth, caseHeight, w / h, false, 1, 0.12, { stack: 0, widthPx: w, lemonLeft: true })
+        expect(w / h).toBeGreaterThanOrEqual(SQUARE_ASPECT)
+        expect(f.x).toBeLessThanOrEqual(0)
       }
   })
 

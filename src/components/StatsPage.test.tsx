@@ -123,7 +123,7 @@ describe('the Stats page', () => {
     expect(numbers().textContent).toContain('Nothing finished in 2026 yet.')
   })
 
-  it('has the charts that moved off the dashboard, and the ▶ Play block', () => {
+  it('has the charts that moved off the dashboard', () => {
     show()
     for (const name of [
       '2026: a year of reading',
@@ -135,16 +135,17 @@ describe('the Stats page', () => {
       'Highlights',
     ])
       expect(screen.getByRole('heading', { name })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Play your 2026 in books' })).toBeTruthy()
     // the page's picker says the year, so the flower has no switch of its own
     const flower = screen.getByRole('heading', { name: 'Genre flower' }).closest('section')!
     expect(flower.querySelector('[role="group"][aria-label="Period"]')).toBeNull()
   })
 
-  it('the Year in review block follows the page’s year', () => {
+  it('has no Year in review block: the year story is in My year › Look back now (T-0273)', () => {
     show()
+    expect(screen.queryByRole('heading', { name: /in books$/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Play your \d{4} in books$/ })).toBeNull()
     fireEvent.change(yearPicker(), { target: { value: '2025' } })
-    expect(screen.getByRole('button', { name: 'Play your 2025 in books' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Play your \d{4} in books$/ })).toBeNull()
   })
 })
 

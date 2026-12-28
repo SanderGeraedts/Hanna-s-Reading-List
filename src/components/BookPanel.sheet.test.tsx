@@ -80,7 +80,7 @@ describe('T-0037 F1: the sheet remembers what she last saw, under the cap (teste
     const { rerender } = render(panel(book('a'), 162, onSheet))
     const upright = last(onSheet)
     const kept = saved()
-    // a small phone held sideways keeps the sheet (narrower than 720 px): header 43 % → cap 0.32
+    // a small phone held sideways keeps the sheet (a short touch screen, T-0270): header 43 % → cap 0.32
     setScreen(667, 375)
     rerender(panel(book('a'), 161, onSheet))
     act(() => void window.dispatchEvent(new Event('resize')))
@@ -110,7 +110,7 @@ describe('T-0037 F1: the sheet remembers what she last saw, under the cap (teste
   })
 
   it('opening a book on a small phone held sideways does not save the sideways cap as the preference (T-0044, F8)', () => {
-    // 667 × 375, header 162 px: the sheet matches (< 720), the cap is small (~0.32)
+    // 667 × 375, header 162 px: the sheet matches (a short touch screen), the cap is small (~0.32)
     setScreen(667, 375)
     localStorage.setItem(KEY, '0.880')
     const onSheet = vi.fn()

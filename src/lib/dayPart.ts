@@ -4,16 +4,15 @@ import { seriesGroups } from './series'
 import { amountUnit } from './readingLog'
 import { sleepReadIds } from './sleepSeries'
 import { upNextList } from './upNext'
-import type { Columns } from './dashboardLayout'
-import { DEFAULT_LAYOUT } from './dashboardLayout'
 import { concertLines } from './concerts'
 import type { Concert } from './concerts'
 
 /**
- * The dashboard's morning and evening view (Hanna, 29 November 2026): in the morning today's plan,
- * the fact of the day and the checkout puzzle come first; from 17:00 what she read today, her
- * streak and a "read a bit more?" nudge. Only the default order changes: a dashboard she arranged
- * herself keeps her order. Worked out from the clock and her books; nothing is saved.
+ * The dashboard's morning and evening view (Hanna, 29 November 2026): in the morning today's plan
+ * comes first; from 17:00 what she read today, her
+ * streak and a "read a bit more?" nudge. The strip's words change; the blocks' order no longer
+ * does (T-0272: the fact of the day it mostly moved lives in Fun & extras now). Worked out from
+ * the clock and her books; nothing is saved.
  */
 
 export type DayPart = 'morning' | 'evening'
@@ -22,31 +21,6 @@ export type DayPart = 'morning' | 'evening'
 export const EVENING_HOUR = 17
 
 export const dayPart = (now: Date = new Date()): DayPart => (now.getHours() >= EVENING_HOUR ? 'evening' : 'morning')
-
-const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i])
-
-/** Whether the Today blocks are still in the app's own order (she never arranged them). */
-export const isDefaultToday = (cols: Columns) => same(cols[0], DEFAULT_LAYOUT.sections.today[0]) && same(cols[1], DEFAULT_LAYOUT.sections.today[1])
-
-/** `id` moved to straight after `after` (to the top when `after` isn't there). */
-const moveAfter = <T extends string>(list: readonly T[], id: T, after: T): T[] => {
-  if (!list.includes(id)) return [...list]
-  const rest = list.filter((x) => x !== id)
-  rest.splice(rest.indexOf(after) + 1, 0, id)
-  return rest
-}
-
-/**
- * The Today blocks for this part of the day. Her own arrangement comes back untouched; the
- * default gets the fact of the day (with the checkout puzzle) up in the morning and down in the
- * evening, and Your week straight under Reading today in the evening.
- */
-export function timeOfDayColumns(cols: Columns, part: DayPart): Columns {
-  if (!isDefaultToday(cols)) return cols
-  if (part === 'morning') return [[...cols[0]], moveAfter(cols[1], 'fact', 'waiting')] as Columns
-  const right = cols[1].filter((x) => x !== 'fact')
-  return [moveAfter(cols[0], 'yourweek', 'readingtoday'), cols[1].includes('fact') ? [...right, 'fact'] : right] as Columns
-}
 
 export interface ReadToday {
   /** any reading logged today, a sleep read too */

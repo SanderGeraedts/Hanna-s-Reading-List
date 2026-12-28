@@ -478,7 +478,7 @@ describe('T-0037 F3: a screen that is not portrait frames the book in the free s
     }
   }
 
-  it('667 × 375 really has the sheet at the bottom (narrower than 720 px): the book stays above it, at the cap', () => {
+  it('667 × 375 really has the sheet at the bottom (a short touch screen, T-0270): the book stays above it, at the cap', () => {
     const [width, height, header] = [667, 375, 162]
     const sheet = sheetCap(header / height)
     for (const zoom of [1, 3]) {

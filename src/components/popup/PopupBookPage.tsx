@@ -11,7 +11,7 @@ import { Burst, FarHills, NearHills, NightPieceArt, NightPieceGlow, OpenBook, PA
 import type { Palette } from './PopupArt'
 
 /**
- * 📖 My books › Pop-up book (T-0237; made a real pop-up book with Hanna, 17 December 2026): the
+ * 📖 My year › Look back › Pop-up book (in My books until T-0273; T-0237; made a real pop-up book with Hanna, 17 December 2026): the
  * open book lies tilted on the desk, and every paper piece is its own layer that stands up from
  * the page on a fold line, back rows first, casting a shadow on the page. Turning a season turns
  * the page over and the new pieces fold up (with a paper sound when her sounds are on). Pull-tabs
@@ -26,6 +26,8 @@ interface Props {
   today?: string
   /** her sounds' volume, 0 when sounds are off */
   volume?: number
+  /** `← Look back` before the title: the Pop-up book is a page of My year › Look back (T-0273) */
+  onBack?: () => void
 }
 
 interface Picked {
@@ -330,7 +332,7 @@ function PullTabButton({ tab, on, onPull }: { tab: PullTab; on: boolean; onPull:
   )
 }
 
-export function PopupBookPage({ books, onShowBook, today = localDay(), volume = 0 }: Props) {
+export function PopupBookPage({ books, onShowBook, today = localDay(), volume = 0, onBack }: Props) {
   const raw = useId().replace(/[^a-zA-Z0-9]/g, '')
   const f = `pop${raw}`
   const pages = useMemo(() => popupPages(books, today, startFor(today)), [books, today])
@@ -436,6 +438,14 @@ export function PopupBookPage({ books, onShowBook, today = localDay(), volume = 
 
   return (
     <div className="dashboard popup-page">
+      {onBack && (
+        <div className="popup-back">
+          {/* the look of the page's own round ‹ › buttons: light paper, dark words, 44 px tall */}
+          <button type="button" className="btn popup-turn-btn" onClick={onBack}>
+            ← Look back
+          </button>
+        </div>
+      )}
       <header className="popup-head">
         {phone ? (
           <button type="button" className="btn popup-turn-btn" disabled={!phoneStep({ at: i, side: shownSide }, -1, pages.length, sides)} onClick={() => step(-1)} aria-label={stepLabel(-1)}>

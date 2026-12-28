@@ -140,8 +140,9 @@ describe('the dashboard layout', () => {
     const all = Object.values(layout.sections).flat(2)
     expect(all).not.toContain('tropes')
     expect(all).not.toContain('badges')
-    // what is still on the dashboard joins Today, in the same column
-    expect(layout.sections.fun).toEqual([[], []])
-    expect(layout.sections.today[0]).toContain('fact')
+    // what is still on the dashboard joins Today, in the same column, and a fun extra moves on
+    // into Fun & extras, on the same side (T-0272)
+    expect(layout.sections.fun[0]).toContain('fact')
+    expect(layout.sections.today.flat()).not.toContain('fact')
   })
 })
