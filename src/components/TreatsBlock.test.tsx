@@ -35,7 +35,7 @@ const { ChallengesPage } = await import('./ChallengesPage')
 const { Dashboard } = await import('./Dashboard')
 const { WishRow } = await import('./WishRow')
 
-/** Treat yourself (T-0139, D-0107): the block, the hidden extras entry, Waiting for you and the wishlist. */
+/** Little rewards (T-0139, D-0107): the block, the hidden extras entry, Waiting for you and the wishlist. */
 
 const at = (day: string) => new Date(`${day}T12:00:00`).getTime()
 const made = (day: string) => `t${at(day).toString(36)}abcd`
@@ -92,15 +92,15 @@ function Harness({ start = {}, challenges = [fantasy], goals = {}, wishCount = 2
   )
 }
 
-const block = () => screen.getByRole('region', { name: 'Treat yourself' })
+const block = () => screen.getByRole('region', { name: 'Little rewards' })
 
-describe('the Treat yourself block', () => {
+describe('the Little rewards block', () => {
   it('starts with the wishlist book off, Add a treat and one muted line', () => {
     render(<Harness />)
     const b = block()
-    expect(within(b).getByRole('heading', { name: /Treat yourself/ })).toBeTruthy()
+    expect(within(b).getByRole('heading', { name: /Little rewards/ })).toBeTruthy()
     expect(within(b).getByText('Wishlist book: off', { exact: false, selector: 'p' })).toBeTruthy()
-    expect(within(b).getByText('Little rewards for your reading.')).toBeTruthy()
+    expect(within(b).getByText('Something nice for your reading.')).toBeTruthy()
     expect(within(b).getByRole('button', { name: '＋ Add a treat' })).toBeTruthy()
   })
 
@@ -290,11 +290,11 @@ describe('the extras entry is never a challenge', () => {
     expect(screen.getAllByRole('heading', { name: 'Mine' })).toHaveLength(1)
   })
 
-  it('looking back at an earlier year has no Treat yourself', () => {
+  it('looking back at an earlier year has no Little rewards', () => {
     render(<ChallengesPage books={[...shelf, book('old', { finished: ['2025-03-01'] })]} accountId={null} onShowBook={() => {}} onUpdate={() => {}} />)
     expect(block()).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Previous year' }))
-    expect(screen.queryByRole('region', { name: 'Treat yourself' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Little rewards' })).toBeNull()
   })
 
   it('the dashboard: no challenge row for it; the earned things wait once each, and Nice puts them away', async () => {

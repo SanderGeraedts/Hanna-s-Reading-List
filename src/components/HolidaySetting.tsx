@@ -20,7 +20,7 @@ import {
 } from '#/lib/holiday'
 
 /**
- * Holiday mode in 🎨 (Hanna, 29 November 2026): the holiday's dates, which switch it on and off
+ * Holiday mode, on the ⚙️ Settings page since T-0274 (Hanna, 29 November 2026): the holiday's dates, which switch it on and off
  * by themselves; ending it early; the goal suggested from her pace (hers to change); and "Pack
  * your books" from her pile, ticked books becoming her holiday reads. Nothing pauses.
  */
@@ -38,8 +38,13 @@ export function HolidaySetting({
 }) {
   const phase = holidayPhase(holiday, today)
   const active = phase === 'upcoming' || phase === 'on'
-  const [from, setFrom] = useState(() => (active && holiday?.f) || addDays(today, 1))
-  const [to, setTo] = useState(() => (active && holiday?.t) || addDays(today, 10))
+  // what she picked, until it is saved; before that the dates follow the saved holiday, which may
+  // come in after the page opens (T-0274)
+  const [picked, setPicked] = useState<{ from?: string; to?: string }>({})
+  const from = picked.from ?? ((active && holiday?.f) || addDays(today, 1))
+  const to = picked.to ?? ((active && holiday?.t) || addDays(today, 10))
+  const setFrom = (v: string) => setPicked((p) => ({ ...p, from: v }))
+  const setTo = (v: string) => setPicked((p) => ({ ...p, to: v }))
   const [editing, setEditing] = useState(false)
   /** the goal box while she types: kept until it is a valid number, the saved goal again on leaving it */
   const [goalDraft, setGoalDraft] = useState<string | null>(null)
@@ -57,6 +62,7 @@ export function HolidaySetting({
   const save = () => {
     if (!valid) return
     onChange((now) => setHolidayDates(now, from, to) ?? now)
+    setPicked({})
     setEditing(false)
   }
 
@@ -151,7 +157,14 @@ export function HolidaySetting({
               {editing ? 'Save dates' : 'Set holiday'}
             </button>
             {editing && (
-              <button type="button" className="btn small" onClick={() => setEditing(false)}>
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => {
+                  setPicked({})
+                  setEditing(false)
+                }}
+              >
                 Cancel
               </button>
             )}

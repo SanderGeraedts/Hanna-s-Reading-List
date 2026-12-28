@@ -143,7 +143,7 @@ export function WorldsReplayCard({ wf, nick, onReplay }: { wf: WorldsFinal; nick
       </p>
       {herWin && (
         <p className="small-text darts-walkon-nick">
-          <Flights size={28} colours={GOLD} /> Worlds gold flight earned: choose it in Darts settings
+          <Flights size={28} colours={GOLD} /> Worlds gold flight earned: choose it in ⚙️ Settings
         </p>
       )}
       <button type="button" className="btn small" onClick={onReplay}>

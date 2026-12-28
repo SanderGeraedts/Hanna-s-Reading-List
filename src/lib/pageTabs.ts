@@ -268,7 +268,7 @@ export const HUBS: readonly Hub[] = [
     subs: [
       { view: 'series', label: '🗂️ Series' },
       { view: 'stats', label: '📈 Stats' },
-      { view: 'albums', label: '📚 Albums' },
+      { view: 'albums', label: '🖼️ Albums' },
       // ✍️ Authors (T-0260; a tab here since Hanna, 27 Dec 2026)
       { view: 'authors', label: '✍️ Authors' },
     ],
@@ -293,15 +293,6 @@ export const HUBS: readonly Hub[] = [
       { view: 'macarons', label: '🧁 Macarons' },
     ],
   },
-  // playing The Bookworm and the prediction bracket (T-0235)
-  {
-    id: 'darts',
-    remember: false,
-    subs: [
-      { view: 'darts', label: '🎯 The Bookworm' },
-      { view: 'bracket', label: '🔮 Bracket' },
-    ],
-  },
 ]
 
 /**
@@ -319,6 +310,8 @@ export function tabOf(view: string): string {
   if (isValleyPart(view)) return 'worlds'
   // the title A–Z plan (T-0248) is a page of Challenges, under My year
   if (view === 'azplan') return 'year'
+  // the 🔮 bracket is a tab inside the Darts page (T-0245)
+  if (view === 'bracket') return 'darts'
   const sub = subOf(view)
   return HUBS.find((h) => h.subs.some((s) => s.view === sub))?.id ?? view
 }

@@ -94,13 +94,13 @@ export function TreatsBlock({ books, challenges, extras, onExtras, goals, thisYe
   const nothingSet = !wish.on && treats.length === 0
 
   return (
-    <section className="dash-card treats-card" aria-label="Treat yourself" ref={root}>
+    <section className="dash-card treats-card" aria-label="Little rewards" ref={root}>
       <div className="dash-card-head">
         <h2>
-          <span aria-hidden>🎁</span> Treat yourself
+          <span aria-hidden>🎁</span> Little rewards
         </h2>
       </div>
-      {nothingSet && <p className="muted small-text">Little rewards for your reading.</p>}
+      {nothingSet && <p className="muted small-text">Something nice for your reading.</p>}
 
       {settingOpen ? (
         <WishlistSettingForm

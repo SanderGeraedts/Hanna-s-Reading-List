@@ -1,70 +1,88 @@
 import { useEffect, useRef, useState } from 'react'
-import { DEFAULT_OPPONENT } from '#/lib/darts/store'
+import type { Book } from '#/lib/library'
+import { DEFAULT_OPPONENT, cleanName, nickOf, opponentOf } from '#/lib/darts/store'
 import type { Darts } from '#/lib/darts/store'
+import { Fold, Kept } from '../settings/parts'
 import { NameField } from './Kickoff'
 import { LookSetting } from './LookSetting'
 import { CalendarSetting } from './CalendarSetting'
 import { PredictSettings } from './predict/PredictSettings'
-import type { DartsSlotProps } from './slots'
+import type { DartsState } from './useDarts'
 
 /**
- * Darts settings (T-0150 Design §3.6): folded under "Darts settings". Nickname, opponent's name and
- * flights, the kick-off's rules; saved when she leaves a field, with a quiet "Saved" for 2 s. Part 2's
- * look switch and part 3's calendar link come after.
+ * The darts settings on ⚙️ Settings (T-0274; Darts › More before, T-0150 Design §3.6): her nickname,
+ * the opponent's name, the Darts look, flights and barrels, the darts calendar and the prediction
+ * brackets. Saved when she leaves a field, with one quiet line for every control here: "Saved" for
+ * 2 s, or that it couldn't be saved.
  */
-export function Settings(props: DartsSlotProps) {
-  const { state } = props
-  const [open, setOpen] = useState(false)
-  const [nick, setNick] = useState(state.darts.n ?? '')
-  const [worm, setWorm] = useState(state.darts.o ?? DEFAULT_OPPONENT)
+export function DartsSettings({ books, state, look, signedIn }: { books: Book[]; state: DartsState; look: { note: string | null } | null; signedIn: boolean }) {
+  // only what she typed: until then the names follow the saved ones, which may come in later
+  const [nick, setNick] = useState<string | null>(null)
+  const [worm, setWorm] = useState<string | null>(null)
   const [note, setNote] = useState<'' | 'saved' | 'failed'>('')
+  /** something was changed here this visit (the server may still not have it) */
+  const [changed, setChanged] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
-  const save = (next: Darts) => {
-    if (JSON.stringify(next) === JSON.stringify(state.darts)) return
+
+  const save = (next: Darts): boolean => {
     const ok = state.save(next)
     setNote(ok ? 'saved' : 'failed')
+    if (ok) setChanged(true)
     clearTimeout(timer.current)
     if (ok) timer.current = setTimeout(() => setNote(''), 2000)
+    return ok
   }
+  /** Leaving a name field: nothing typed or nothing different saves nothing; a failed save keeps the text. */
+  const leave = (key: 'n' | 'o', typed: string | null, clear: () => void) => {
+    if (typed === null) return
+    const name = cleanName(typed)
+    const next = key === 'o' && name === DEFAULT_OPPONENT ? undefined : name
+    if (next === state.darts[key] || save({ ...state.darts, [key]: next })) clear()
+  }
+  const slot = { books, state: { ...state, save }, nick: nickOf(state.darts), worm: opponentOf(state.darts) }
+  const failed = note === 'failed' || (changed && state.notSent)
   return (
-    <section className="dash-card darts-wide" aria-labelledby="darts-settings-title">
-      <h2 id="darts-settings-title">Settings</h2>
-      <button type="button" className="btn darts-settings-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        Darts settings
-      </button>
-      {open && (
-        <div className="darts-settings">
-          <NameField
-            id="darts-settings-nick"
-            label="Nickname"
-            value={nick}
-            placeholder="The Reading Queen"
-            helper="The caller says this."
-            onChange={setNick}
-            onBlur={() => save({ ...state.darts, n: nick })}
-          />
-          <NameField
-            id="darts-settings-opponent"
-            label="Opponent's name"
-            value={worm}
-            onChange={setWorm}
-            onBlur={() => {
-              const o = worm.trim() || DEFAULT_OPPONENT
-              setWorm(o)
-              save({ ...state.darts, o })
-            }}
-          />
-          {/* Flights and barrels: part 2 (T-0151) in LookSetting, with every earned flight */}
-          <LookSetting {...props} />
-          <CalendarSetting {...props} />
-          {/* prediction brackets around real tournaments (T-0170) */}
-          <PredictSettings today={state.today} />
+    <div className="darts-settings">
+      <NameField
+        id="darts-settings-nick"
+        label="Nickname"
+        value={nick ?? state.darts.n ?? ''}
+        placeholder="The Reading Queen"
+        helper="The caller says this."
+        onChange={setNick}
+        onBlur={() => leave('n', nick, () => setNick(null))}
+      />
+      <NameField
+        id="darts-settings-opponent"
+        label="Opponent's name"
+        value={worm ?? state.darts.o ?? DEFAULT_OPPONENT}
+        onChange={setWorm}
+        onBlur={() => leave('o', worm, () => setWorm(null))}
+      />
+      {/* the darts look outside tournaments (D-0119): only after the kick-off */}
+      {look && (
+        <div className="room-row" role="group" aria-label="Darts look">
+          <label className="room-toggle">
+            <input type="checkbox" checked={state.darts.l === 1} onChange={() => save({ ...state.darts, l: state.darts.l === 1 ? undefined : 1 })} />
+            <span>Darts look</span>
+          </label>
+          {look.note && <span className="muted small-text">{look.note}</span>}
         </div>
       )}
+      {/* built only while open: it takes the "New" dot off her flights and works out the season */}
+      <Fold title="Flights and barrels">
+        <LookSetting {...slot} />
+      </Fold>
+      <CalendarSetting {...slot} />
+      {/* prediction brackets around real tournaments (T-0170) */}
+      <Fold title="Prediction brackets">
+        <PredictSettings today={state.today} />
+      </Fold>
+      <Kept everywhere={signedIn} />
       <p role="status" className="small-text muted darts-saved">
-        {note === 'saved' ? 'Saved' : note === 'failed' ? "Couldn't save. Try again when you're online." : ''}
+        {failed ? "Couldn't save. Try again when you're online." : note === 'saved' ? 'Saved' : ''}
       </p>
-    </section>
+    </div>
   )
 }

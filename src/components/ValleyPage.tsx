@@ -230,7 +230,7 @@ export function ValleyPage({ books, accountId = null, treehouse, tree, today = l
           </Hit>
 
           {/* the garden plot, with its stepping stones to the lane */}
-          <Hit label={`Garden, ${shown}${blooms ? `, ${blooms} ${blooms === 1 ? 'plant' : 'plants'}` : ', bare soil'}`} onPress={() => open('garden')} className="valley-garden">
+          <Hit label={`Valley garden, ${shown}${blooms ? `, ${blooms} ${blooms === 1 ? 'plant' : 'plants'}` : ', bare soil'}`} onPress={() => open('garden')} className="valley-garden">
             <Felt f={lifted(felt)}>
               <GardenPlot />
             </Felt>
@@ -246,7 +246,7 @@ export function ValleyPage({ books, accountId = null, treehouse, tree, today = l
               })}
               {blooms === 0 && [0, 1, 2].map((k) => <Knot key={k} x={720 + k * 50} y={478 + (k % 2) * 4} colour="#b39878" r={2.4} />)}
             </Felt>
-            <Tag x={770} y={556} text="Garden" />
+            <Tag x={770} y={556} text="Valley garden" />
           </Hit>
 
           {/* the Choice tree on the right hill */}

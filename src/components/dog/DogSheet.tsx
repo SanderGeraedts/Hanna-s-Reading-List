@@ -472,7 +472,7 @@ function Outfits({ dog }: { dog: DogApi }) {
 /**
  * About her (Hanna, 29 November 2026, built 3 December): favourite toy, treat and sleeping spot,
  * habits, age and a few quirks. Saved with her dog in her small settings, never anywhere else.
- * Her birthday is set with the celebrations in 🎨.
+ * Her birthday is set with the celebrations in ⚙️ Settings.
  */
 function AboutHer({ dog }: { dog: DogApi }) {
   const [open, setOpen] = useState(false)
@@ -551,7 +551,7 @@ function AboutHer({ dog }: { dog: DogApi }) {
               />
             </label>
           ))}
-          <p className="muted small-text">Her birthday is set with the celebrations in 🎨. Her favourite toy lies by her basket.</p>
+          <p className="muted small-text">Her birthday is set with the celebrations in ⚙️ Settings. Her favourite toy lies by her basket.</p>
         </>
       )}
     </div>

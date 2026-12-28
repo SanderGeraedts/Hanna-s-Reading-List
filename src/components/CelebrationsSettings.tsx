@@ -71,19 +71,19 @@ function DayMonth({ label, value, onChange }: { label: string; value: string | u
 }
 
 /**
- * The Celebrations group in 🎨 (Hanna, 29 November 2026): a switch for each celebration, all on
+ * Birthdays and celebrations, on the ⚙️ Settings page since T-0274 (Hanna, 29 November 2026): a switch for each celebration, all on
  * by default; her birthday (the same one the Birthday book badge uses) and her dog's birthday;
  * and the way into the Celebrations collection. Everything here stays on this device.
  */
-export function CelebrationsSettings({ books, onLeave }: { books?: Book[]; onLeave?: () => void }) {
+export function CelebrationsSettings({ books }: { books?: Book[] }) {
   const birthday = useBirthday()
   const stored = useStoredCelebrations()
   const settings = useCelebrationSettings()
   return (
     <div className="room-row" role="group" aria-label="Celebrations">
-      <span className="muted small-text">Celebrations</span>
+      <span className="muted small-text">Birthdays and celebrations</span>
       {/* the collection is in 📚 Albums now (Hanna, 5 Dec 2026) */}
-      {books && <AlbumLink id="celebrations" label="Celebrations collection" before={onLeave} />}
+      {books && <AlbumLink id="celebrations" label="Celebrations collection" />}
       <DayMonth label="Your birthday" value={birthday} onChange={(v) => writeBirthday(v)} />
       <DayMonth label="Your dog's birthday" value={stored.dog} onChange={(v) => writeCelebrations({ ...stored, dog: v })} />
       <details className="celebration-switches" aria-label="Celebration switches">

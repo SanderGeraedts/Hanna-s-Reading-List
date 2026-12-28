@@ -1,14 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { RoomPanel } from '../RoomPanel'
-import { DEFAULT_ROOM } from '#/lib/room'
+import { cleanup, fireEvent, render, within } from '@testing-library/react'
+import { CompanionSetting } from '../settings/CompanionSetting'
+import type { CompanionChoice } from '../settings/CompanionSetting'
 
-/** The companion row in 🎨 (T-0154 Design §6, Done when 9). Made-up names only. */
+/** The companion row, on ⚙️ Settings since T-0274 (T-0154 Design §6, Done when 9). Made-up names only. */
 afterEach(cleanup)
 
-const row = (companion: Parameters<typeof RoomPanel>[0]['companion']) => {
-  render(<RoomPanel room={DEFAULT_ROOM} onRoom={() => {}} onClose={() => {}} companion={companion} />)
-  return screen.getByRole('group', { name: 'Your companion' })
+const row = (companion: CompanionChoice) => {
+  return render(<CompanionSetting companion={companion} />).container
 }
 
 describe('Your companion', () => {

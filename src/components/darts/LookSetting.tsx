@@ -20,9 +20,8 @@ function readSeen(): Set<string> | undefined {
 }
 
 /**
- * Slot in Darts settings (T-0151 Design §3): flights to choose and the barrels earned. A newly
- * earned flight has a "New" dot until the settings are opened on this device. (The Darts look
- * switch lives in 🎨 Make the room yours.)
+ * Flights and barrels in the darts settings (T-0151 Design §3): flights to choose and the barrels earned. A newly
+ * earned flight has a "New" dot until this fold is opened on this device (T-0274).
  */
 export function LookSetting({ state, books }: DartsSlotProps) {
   const [entries] = useEntries()
