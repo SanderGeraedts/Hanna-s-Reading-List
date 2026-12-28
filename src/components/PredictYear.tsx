@@ -234,7 +234,7 @@ export function PredictYearCard({
         </span>
         <div className="waiting-info">
           {head}
-          {step === 0 && !done && <p className="muted small-text">Four guesses, sealed until 31 December. Just for fun.</p>}
+          {step === 0 && !done && <p className="muted small-text">Four guesses, just for fun. Sneak peek in July, answers on 31 December.</p>}
           {body}
           {soFar && <p className="muted small-text">{soFar}</p>}
         </div>

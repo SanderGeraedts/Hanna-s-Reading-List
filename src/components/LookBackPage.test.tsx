@@ -182,7 +182,7 @@ describe('▶ Year so far and 🔮 Predict in 2027', () => {
     expect(titles()[0]).toMatch(/^🔮 Predict your 2027/)
     const predict = card(/Predict your 2027/)
     expect(within(predict).getByRole('img', { name: 'new' })).toBeTruthy()
-    expect(predict.textContent).toContain('Guess four things about your 2027. Sealed until 1 July.')
+    expect(predict.textContent).toContain('Guess four things about your 2027. Sneak peek in July, answers on 31 December.')
     const open = within(predict).getByRole('button', { name: 'Make your guesses' })
     open.focus()
     fireEvent.click(open)

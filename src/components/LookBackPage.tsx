@@ -228,7 +228,7 @@ export function LookBackPage({
     <Card id="predict" emoji="🔮" title={`Predict your ${predict.year}`} dot>
       {predict.kind === 'guess' && (
         <>
-          <p className="muted">Guess four things about your {predict.year}. Sealed until 1 July.</p>
+          <p className="muted">Guess four things about your {predict.year}. Sneak peek in July, answers on 31 December.</p>
           <div className="lookback-actions">
             <button type="button" className="btn primary" onClick={(e) => show({ kind: 'predict', predict }, e.currentTarget)}>
               {predict.started ? 'Carry on guessing' : 'Make your guesses'}
