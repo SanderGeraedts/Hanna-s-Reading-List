@@ -1,5 +1,5 @@
 import type { Book } from './library'
-import { timesRead } from './library'
+import { localDay, timesRead } from './library'
 import { seriesGroups } from './series'
 
 /**
@@ -183,3 +183,34 @@ export const joinSeries = (choice: SeriesChoice): Partial<Book> => ({
 
 /** The answer "not in a series", remembered so it isn't asked again. */
 export const notInSeries: Partial<Book> = { seriesAsked: true }
+
+/**
+ * Sleep reads count for the night before (Hanna, 28 December 2026): what she reads or finishes in
+ * a sleep read before this hour goes on the day before, the evening she went to bed. Other books
+ * keep the day she updates them. Only new updates: days already in the log never move.
+ */
+export const NIGHT_ENDS = 6
+
+/** The day a sleep read updated at `at` counts for: before NIGHT_ENDS o'clock, the day before. */
+export function nightDay(at: Date = new Date(), timeZone?: string): string {
+  return localDay(new Date(at.getTime() - NIGHT_ENDS * 3_600_000), timeZone)
+}
+
+/**
+ * Only in the app on her computer (never live): `localStorage['dev-clock'] = '02:30'` makes "now"
+ * today at that time, so the night rule can be tried without waiting for 2am.
+ */
+function devNow(): Date {
+  if (!import.meta.env?.DEV || typeof localStorage === 'undefined') return new Date()
+  const m = /^(\d{1,2}):(\d{2})$/.exec(localStorage.getItem('dev-clock') ?? '')
+  if (!m) return new Date()
+  const d = new Date()
+  d.setHours(Number(m[1]), Number(m[2]), 0, 0)
+  return d
+}
+
+/** The day an update of `book` made at `at` counts for: the night rule for a sleep read, else that day. */
+export function readingDay(book: Book, books: Book[], at: Date = devNow(), timeZone?: string): string {
+  const sleep = book.sleepRead || sleepReadIds(books).has(book.id)
+  return sleep ? nightDay(at, timeZone) : localDay(at, timeZone)
+}
