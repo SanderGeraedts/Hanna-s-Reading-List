@@ -14,7 +14,6 @@ import {
   challengeBooks,
   challengeDone,
   MAX_CHALLENGES,
-  cleanChallenges,
   doneParts,
   maxTarget,
   needsValue,
@@ -34,342 +33,88 @@ import {
   badgeColourHex,
 } from '#/lib/ownChallenges'
 import type { GoalUnit, OwnChallenge, RuleKind } from '#/lib/ownChallenges'
-import { cleanExtras, extrasEmpty, extrasFrom, extrasOf, extrasOnDeviceOnly, listToSave, withoutExtras } from '#/lib/extras'
+import { extrasEmpty, extrasFrom, extrasOnDeviceOnly, listToSave, withoutExtras } from '#/lib/extras'
 import type { Extras } from '#/lib/extras'
-import { addKeptDays, keptToSaveBack, mergeKeptDays } from '#/lib/keptDays'
-import { dogToSaveBack, mergeDog } from '#/lib/dog/store'
-import { cleanPending, practiceChange, practiceToSaveBack } from '#/lib/practice'
-import { checkoutToSaveBack, mergeCheckout } from '#/lib/darts/checkoutStore'
-import { mergeSint, sintToSaveBack } from '#/lib/sintStore'
-import { concertsToSaveBack, mergeConcerts } from '#/lib/concerts'
-import { arrangementToSaveBack, mergeArrangement } from '#/lib/arrangeStore'
-import { mergeRepaired, repairedToSaveBack } from '#/lib/repair'
-import { gardenToSaveBack, mergeGarden } from '#/lib/walledGarden'
-import { mergePack, packToSaveBack } from '#/lib/packing'
-import { bindToSaveBack, mergeBind } from '#/lib/bookbinding'
-import { mergeGamesExtras } from '#/lib/games'
-import { mergePost, postToSaveBack } from '#/lib/bookPost/store'
-import { mergeVeg, vegToSaveBack } from '#/lib/veg/store'
-import { mergeTree, treeToSaveBack } from '#/lib/tree/store'
-import { mergeSdMonth, sdMonthToSaveBack } from '#/lib/somedayMonth/store'
-import type { PendingPractice } from '#/lib/practice'
-import { loadChallenges, saveChallenges } from '#/server/shelf'
+import { addKeptDays } from '#/lib/keptDays'
+import { mergeChallenges, mergeExtras } from '#/lib/ownMerge'
+import type { Ctx } from '#/lib/ownMerge'
+import { ownSync } from './ownChallengesSync'
 
-const localKey = (accountId: string | null) => `hannas-reading-list:own-challenges:${accountId ?? 'local'}`
-
-function readLocal(key: string): OwnChallenge[] {
-  try {
-    return cleanChallenges(JSON.parse(localStorage.getItem(key) ?? '[]'))
-  } catch {
-    return []
-  }
-}
+export type { AccountData } from './ownChallengesSync'
 
 /**
- * Another view of the same page saved her challenges or extras (T-0152 review): every other view
- * that holds them reads them again, so the room sees darts days the dashboard just saved.
- */
-const CHANGED = 'hannas-reading-list:own-challenges-changed'
-const announce = (key: string, from: object) => {
-  try {
-    window.dispatchEvent(new CustomEvent(CHANGED, { detail: { key, from } }))
-  } catch {
-    /* no window (server render): nothing else to tell */
-  }
-}
-
-function writeLocal(key: string, list: OwnChallenge[]) {
-  try {
-    localStorage.setItem(key, JSON.stringify(list))
-  } catch {
-    /* storage blocked: it still holds for this visit */
-  }
-}
-
-const synced = (key: string) => {
-  try {
-    return localStorage.getItem(`${key}:synced`) === '1'
-  } catch {
-    return false
-  }
-}
-const markSynced = (key: string) => {
-  try {
-    localStorage.setItem(`${key}:synced`, '1')
-  } catch {
-    /* storage blocked */
-  }
-}
-
-/**
- * Whether her account's saved list is in this view (T-0274): `waiting` while it is being read, `yes`
- * when it is (or this device has a copy, or there is no account), `no` when it couldn't be read and
- * this device never had it, so a save from here could wipe what she has.
- */
-export type AccountData = 'waiting' | 'yes' | 'no'
-
-/**
- * Her own challenges: the server's list wins (so every device shows the same);
- * a list only this browser knows is sent up. Offline, the copy here will do.
+ * Her own challenges and extras, for one view. What is kept, read and sent is in one place for the
+ * whole page (`ownChallengesSync.ts`): this device's copy, with the account's newest list under it.
+ * Every other view that shows them follows at once.
  */
 export function useOwnChallenges(accountId: string | null) {
-  const key = localKey(accountId)
-  const [list, setList] = useState<OwnChallenge[]>(() => readLocal(key))
-  /** her treats as kept on this device, for when 50 challenges leave no room for them (T-0139) */
-  const [device, setDevice] = useState<Extras>(() => readDevice(key))
-  /** her challenge is kept here but hasn't reached the server at Sander's home (D-0088) */
-  const [notSent, setNotSent] = useState(false)
-  const [me] = useState(() => ({}))
-  /** the server's list has been read this visit (or there is no account): safe for a save nobody tapped */
-  const [heard, setHeard] = useState(false)
-  /** what this view knows of her account's saved list (T-0274): still asking, known, or never seen on this device */
-  const [known, setKnown] = useState<AccountData>(accountId ? 'waiting' : 'yes')
+  const read = () => {
+    const s = ownSync(accountId)
+    return { list: s.list(), device: s.device(), notSent: s.notSent, trouble: s.trouble, heard: s.heard, known: s.known }
+  }
+  const [{ list, device, notSent, trouble, heard, known }, setSeen] = useState(read)
   useEffect(() => {
-    const onChange = (e: Event) => {
-      const d = (e as CustomEvent<{ key: string; from: object }>).detail
-      if (!d || d.key !== key || d.from === me) return
-      setList(readLocal(key))
-      setDevice(readDevice(key))
-    }
-    window.addEventListener(CHANGED, onChange)
-    return () => window.removeEventListener(CHANGED, onChange)
-  }, [key, me])
-
-  useEffect(() => {
-    setList(readLocal(key))
-    setDevice(readDevice(key))
-    setHeard(!accountId)
-    setKnown(accountId ? 'waiting' : 'yes')
-    if (!accountId) return
-    let live = true
-    loadChallenges()
-      .then((remote) => {
-        if (!live) return
-        // no shelf record on the server yet: there is nothing a save could overwrite
-        setKnown('yes')
-        if (remote === null) return
-        const local = readLocal(key)
-        // once this browser has seen the server's list, the server always wins
-        // (so a challenge deleted on another device stays deleted)
-        if (remote.length > 0 || local.length === 0 || synced(key)) {
-          markSynced(key)
-          // kept days are only ever added (D-0110 §3): one kept here while offline, or while the
-          // save failed, is ORed into the server's list and saved back, never dropped
-          const device = readDevice(key)
-          const fromServer = extrasFrom(remote, device, MAX_CHALLENGES)
-          const back = keptToSaveBack(fromServer.keptDays, mergeKeptDays(extrasOf(local).keptDays, device.keptDays))
-          // her dog's progress only grows (D-0120 §3): care done here that the server lacks goes back up
-          const dogBack = dogToSaveBack(fromServer.dog, mergeDog(device.dog, extrasOf(local).dog))
-          // a tick or untick that never reached the server (T-0156): laid on the server's practice, saved back
-          const tick = practiceToSaveBack(fromServer.practice, readPending(key))
-          // repaired days are only ever added too (skip days): one repaired here goes back up
-          const repairBack = repairedToSaveBack(fromServer.repaired, mergeRepaired(extrasOf(local).repaired, device.repaired))
-          // the checkout puzzle only grows too (3 Dec 2026): a day played here that the server lacks goes back up
-          const checkoutBack = checkoutToSaveBack(fromServer.checkout, mergeCheckout(extrasOf(local).checkout, device.checkout))
-          // her shoe evenings and pepernoten only grow too (5 Dec 2026)
-          const sintBack = sintToSaveBack(fromServer.sint, mergeSint(extrasOf(local).sint, device.sint))
-          // her concerts merge concert by concert, the newest change winning (5 Dec 2026): one added,
-          // changed or deleted here that never reached the server goes back up
-          const concertsBack = concertsToSaveBack(fromServer.concerts, mergeConcerts(extrasOf(local).concerts, device.concerts))
-          // her arrangement of the shelf treasures (5 Dec 2026): the newest change wins, as a whole
-          const arrangeBack = arrangementToSaveBack(fromServer.arrange, mergeArrangement(extrasOf(local).arrange, device.arrange))
-          // her games (5 Dec 2026): the newest garden, and packed months from either device, go back up
-          const gardenBack = gardenToSaveBack(fromServer.garden, mergeGarden(extrasOf(local).garden, device.garden))
-          const packBack = packToSaveBack(fromServer.pack, mergePack(extrasOf(local).pack, device.pack))
-          // her bindery (T-0167): the newest, as a whole
-          const bindBack = bindToSaveBack(fromServer.bind, mergeBind(extrasOf(local).bind, device.bind))
-          // Book post (T-0168): parcels posted, names and Got its from either device go back up
-          const postBack = postToSaveBack(fromServer.post, mergePost(extrasOf(local).post, device.post))
-          // the Veg patch (T-0189): picks and recipes from either device go back up
-          const vegBack = vegToSaveBack(fromServer.veg, mergeVeg(extrasOf(local).veg, device.veg))
-          // the Choice tree (T-0190): picks from either device go back up
-          const treeBack = treeToSaveBack(fromServer.tree, mergeTree(extrasOf(local).tree, device.tree))
-          // the Someday book of the month (T-0198): a pick or a re-pick from either device, the newest winning
-          const sdBack = sdMonthToSaveBack(fromServer.sdMonth, mergeSdMonth(extrasOf(local).sdMonth, device.sdMonth))
-          writeLocal(key, remote)
-          setList(remote)
-          if (!tick) writePending(key, null)
-          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack || gardenBack || packBack || bindBack || postBack || vegBack || treeBack || sdBack) {
-            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }), ...(gardenBack && { garden: gardenBack }), ...(packBack && { pack: packBack }), ...(postBack && { post: postBack }), ...(bindBack && { bind: bindBack }), ...(vegBack && { veg: vegBack }), ...(treeBack && { tree: treeBack }), ...(sdBack && { sdMonth: sdBack }) }
-            if (tick) {
-              if (tick.practice) x.practice = tick.practice
-              else delete x.practice
-            }
-            keepDevice(x)
-            if (withoutExtras(remote).length < MAX_CHALLENGES) store(listToSave(remote, x, year(), MAX_CHALLENGES))
-          }
-        } else {
-          saveChallenges({ data: { challenges: local } })
-            .then((ok) => ok && markSynced(key))
-            .catch(() => {})
-        }
-        setHeard(true)
+    const show = () =>
+      setSeen((was) => {
+        const now = read()
+        return (Object.keys(now) as Array<keyof typeof now>).every((k) => was[k] === now[k]) ? was : now
       })
-      // offline, or the server doesn't keep challenges yet: this device's copy, if it ever had one
-      .catch(() => live && setKnown(synced(key) ? 'yes' : 'no'))
-    return () => {
-      live = false
-    }
-  }, [accountId, key])
+    const close = ownSync(accountId).open(show)
+    show()
+    return close
+    // `read` only depends on the account
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountId])
 
-  /** the whole saved list as it is now: this browser's copy (another view may have saved since), else this view's */
-  const latest = (): OwnChallenge[] => {
-    try {
-      const raw = localStorage.getItem(key)
-      if (raw !== null) return cleanChallenges(JSON.parse(raw))
-    } catch {
-      /* storage blocked: this view's copy */
-    }
-    return list
-  }
-
-  const store = (next: OwnChallenge[]) => {
-    const clean = cleanChallenges(next)
-    setList(clean)
-    writeLocal(key, clean)
-    announce(key, me)
-    if (accountId) {
-      setNotSent(false)
-      saveChallenges({ data: { challenges: clean } })
-        .then((ok) => {
-          if (ok) {
-            markSynced(key)
-            // the practice change is on the server now (T-0156)
-            writePending(key, null)
-          }
-          setNotSent(false)
-        })
-        .catch(() => setNotSent(true))
-    }
-  }
   const year = () => new Date().getFullYear()
-  /**
-   * Her challenges saved; the extras entry (D-0107) stays, first in the list, while it fits.
-   * Her challenges are never cut off for it: with 50 of her own it stays on this device.
-   */
-  const save = (next: OwnChallenge[]) => {
-    const x = extrasFrom(latest(), readDevice(key), MAX_CHALLENGES)
-    if (!extrasEmpty(x)) keepDevice(x)
-    store(listToSave(next, x, year(), MAX_CHALLENGES))
-  }
-  /** the treats and small settings: kept on this device, and saved with her challenges when they fit */
-  /** `drop`: game keys moved to the `games` field on the server (T-0171), taken out after the merge */
-  const saveExtras = (next: Extras, drop?: readonly ('bind' | 'post')[]) => {
-    const base = latest()
-    // kept days are only ever added (D-0110 §3): another view may have kept a day since this one loaded
-    const before = extrasFrom(base, readDevice(key), MAX_CHALLENGES)
-    const keptDays = mergeKeptDays(before.keptDays, next.keptDays)
-    const x: Extras = { ...next }
-    if (keptDays) x.keptDays = keptDays
-    else delete x.keptDays
-    // her dog's progress only grows (D-0120 §3), also against another view's save
-    const dog = mergeDog(before.dog, next.dog)
-    if (dog) x.dog = dog
-    else delete x.dog
-    // repaired days are only ever added (skip days), also against another view's save
-    const repaired = mergeRepaired(before.repaired, next.repaired)
-    if (repaired) x.repaired = repaired
-    else delete x.repaired
-    // the checkout puzzle's days and routes are only ever added (3 Dec 2026); the view of `next` wins
-    const checkout = mergeCheckout(before.checkout, next.checkout)
-    if (checkout) x.checkout = checkout
-    else delete x.checkout
-    // her shoe evenings and pepernoten only grow, her concerts and her arrangement keep their newest
-    // change (5 Dec 2026), also against a save from a view (or another tab) that hadn't seen it yet
-    const sint = mergeSint(before.sint, next.sint)
-    if (sint) x.sint = sint
-    else delete x.sint
-    const concerts = mergeConcerts(before.concerts, next.concerts)
-    if (concerts) x.concerts = concerts
-    else delete x.concerts
-    const arrange = mergeArrangement(before.arrange, next.arrange)
-    if (arrange) x.arrange = arrange
-    else delete x.arrange
-    // the Veg patch only grows (T-0189): a pick or a recipe from another view is never undone
-    const veg = mergeVeg(next.veg, before.veg)
-    if (veg) x.veg = veg
-    else delete x.veg
-    // the Choice tree only grows (T-0190): a pick from another view is never undone
-    const tree = mergeTree(next.tree, before.tree)
-    if (tree) x.tree = tree
-    else delete x.tree
-    // the Someday book of the month (T-0198): a re-pick wins, then the newest change
-    const sdMonth = mergeSdMonth(next.sdMonth, before.sdMonth)
-    if (sdMonth) x.sdMonth = sdMonth
-    else delete x.sdMonth
-    // her games (5 Dec 2026): the newest garden and packed months only grow
-    const games = mergeGamesExtras(before, next)
-    delete x.garden
-    delete x.pack
-    delete x.bind
-    delete x.post
-    Object.assign(x, games)
-    for (const k of drop ?? []) delete x[k]
-    keepDevice(x)
-    if (withoutExtras(base).length < MAX_CHALLENGES) store(listToSave(base, x, year(), MAX_CHALLENGES))
-  }
-  /** a removed book's days that no other book covers, kept as reading days (T-0143, D-0110) */
-  const keepDays = (days: readonly string[]) => {
-    if (!days.length) return
-    const now = extrasFrom(latest(), readDevice(key), MAX_CHALLENGES)
-    saveExtras({ ...now, keptDays: addKeptDays(now.keptDays, days) })
-  }
-  /**
-   * One small change to the extras, made on them as they are at this moment (the latest saved
-   * list, then the device copy, D-0110 §3), so a tick from another device is never undone
-   * (T-0156, D-0125 §3). `drop`: game keys moved to the `games` field (T-0171), taken out.
-   */
-  const updateExtras = (change: (now: Extras) => Extras, drop?: readonly ('bind' | 'post')[]) => {
-    const now = extrasFrom(latest(), readDevice(key), MAX_CHALLENGES)
-    const next = change(now)
-    // remember a practice tick or untick until it reaches the server (T-0156 tester send-back)
-    const moved = practiceChange(now.practice, next.practice)
-    if (moved && accountId) writePending(key, moved)
-    saveExtras(next, drop)
-  }
-  const keepDevice = (x: Extras) => {
-    setDevice(x)
-    try {
-      localStorage.setItem(`${key}:extras`, JSON.stringify(x))
-    } catch {
-      /* storage blocked: it still holds for this visit */
-    }
-    announce(key, me)
-  }
+  /** her extras as they are now: another view may have saved since this one drew */
+  const extrasNow = () => extrasFrom(ownSync(accountId).list(), ownSync(accountId).device(), MAX_CHALLENGES)
   // every challenge view gets the list without the extras entry (T-0139)
   const challenges = useMemo(() => withoutExtras(list), [list])
   const extras = useMemo(() => extrasFrom(list, device, MAX_CHALLENGES), [list, device])
+  /**
+   * Her challenges saved: what changed since this view drew, on the list as it is now. The extras
+   * entry (D-0107) stays, first in the list, while it fits. Her challenges are never cut off for it:
+   * with 50 of her own it stays on this device.
+   */
+  const save = (next: OwnChallenge[]) => {
+    const sync = ownSync(accountId)
+    const x = extrasNow()
+    if (!extrasEmpty(x)) sync.keepDevice(x)
+    sync.store(listToSave(mergeChallenges(challenges, next, withoutExtras(sync.list()), VIEW), x, year(), MAX_CHALLENGES))
+  }
+  /** `drop`: game keys moved to the `games` field on the server (T-0171), taken out after the merge */
+  const put = (was: Extras, next: Extras, drop?: readonly ('bind' | 'post')[]) => {
+    const sync = ownSync(accountId)
+    const x = mergeExtras(was, next, extrasNow(), VIEW)
+    for (const k of drop ?? []) delete x[k]
+    sync.keepDevice(x)
+    const own = withoutExtras(sync.list())
+    if (own.length < MAX_CHALLENGES) sync.store(listToSave(own, x, year(), MAX_CHALLENGES))
+  }
+  /**
+   * The treats and small settings: kept on this device, and saved with her challenges when they fit.
+   * Only what differs from what this view drew is changed.
+   */
+  const saveExtras = (next: Extras, drop?: readonly ('bind' | 'post')[]) => put(extras, next, drop)
+  /**
+   * One small change to the extras, made on them as they are at this moment, so a tick from another
+   * device is never undone (T-0156, D-0125 §3). `drop`: game keys moved to the `games` field (T-0171).
+   */
+  const updateExtras = (change: (now: Extras) => Extras, drop?: readonly ('bind' | 'post')[]) => {
+    const now = extrasNow()
+    put(now, change(now), drop)
+  }
+  /** a removed book's days that no other book covers, kept as reading days (T-0143, D-0110) */
+  const keepDays = (days: readonly string[]) => {
+    if (days.length) updateExtras((now) => ({ ...now, keptDays: addKeptDays(now.keptDays, days) }))
+  }
   const deviceOnly = extrasOnDeviceOnly(list, device, MAX_CHALLENGES)
-  return [challenges, save, notSent, extras, saveExtras, deviceOnly, keepDays, updateExtras, heard, known] as const
+  return [challenges, save, notSent, extras, saveExtras, deviceOnly, keepDays, updateExtras, heard, known, trouble] as const
 }
 
-/** This device's practice change that may not have reached the server yet (T-0156). */
-function readPending(key: string): PendingPractice | null {
-  try {
-    return cleanPending(JSON.parse(localStorage.getItem(`${key}:practice-pending`) ?? 'null'))
-  } catch {
-    return null
-  }
-}
-
-function writePending(key: string, p: PendingPractice | null) {
-  try {
-    if (p) localStorage.setItem(`${key}:practice-pending`, JSON.stringify(p))
-    else localStorage.removeItem(`${key}:practice-pending`)
-  } catch {
-    /* storage blocked */
-  }
-}
-
-/** The treats kept on this device (T-0139), cleaned like the saved ones. */
-function readDevice(key: string): Extras {
-  try {
-    const raw = JSON.parse(localStorage.getItem(`${key}:extras`) ?? 'null')
-    return raw && typeof raw === 'object' ? cleanExtras(raw as Record<string, unknown>, new Date().getFullYear()) : {}
-  } catch {
-    return {}
-  }
-}
+/** Two views of one page: the change just made wins, and there is nothing to tell her. */
+const VIEW: Ctx = { prefer: 'here', clash: () => {} }
 
 /** Making (or changing) a challenge: a name, how many books, pages or hours, and what counts. */
 export function NewChallengeForm({

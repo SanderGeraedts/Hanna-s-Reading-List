@@ -102,3 +102,28 @@ export function takeListen(l: Listening | undefined, mark: string): Listening | 
   const u = l.u.filter((_, j) => j !== i)
   return cleanListening({ s: l.s, d: encode(list), ...(u.length && { u }) })
 }
+
+/**
+ * Two devices' listening together (T-0297): what each added or took back since `base` (what both
+ * had) counts, day by day, and the latest marks of both stay, so an un-tick still finds its minutes.
+ */
+export function mergeListening(base: Listening | undefined, here: Listening | undefined, there: Listening | undefined): Listening | undefined {
+  if (!here || !there) return here ?? there
+  const [b, h, t] = [base, here, there].map(minutesByDay)
+  const s = here.s < there.s ? here.s : there.s
+  const days = [...new Set([...Object.keys(h), ...Object.keys(t)])].sort()
+  const list: number[] = Array.from({ length: Math.min(MAX_DAYS, dayNumber(days.at(-1) ?? s) - dayNumber(s) + 1) }, () => 0)
+  for (const d of days) {
+    const at = dayNumber(d) - dayNumber(s)
+    if (at < list.length) list[at] = Math.max(0, (t[d] ?? 0) + (h[d] ?? 0) - (b[d] ?? 0))
+  }
+  // a mark says which day after `s` it counted on: both lists told from the same first day
+  const marks = (l: Listening | undefined) =>
+    (l?.u ?? []).map((x) => {
+      const [mark, off, min] = x.split('.')
+      return `${mark}.${(parseInt(off, 36) + dayNumber(l!.s) - dayNumber(s)).toString(36)}.${min}`
+    })
+  const [mb, mh, mt] = [marks(base), marks(here), marks(there)]
+  const u = [...mt.filter((x) => mh.includes(x) || !mb.includes(x)), ...mh.filter((x) => !mt.includes(x) && !mb.includes(x))].slice(-MAX_UNDO)
+  return cleanListening({ s, d: encode(list), ...(u.length && { u }) })
+}

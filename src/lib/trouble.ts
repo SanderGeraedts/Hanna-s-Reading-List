@@ -33,8 +33,12 @@ export type TroubleKind =
   | 'storytel-signed-out'
   /** her reading goal is on this device but has not reached the server */
   | 'goal-not-sent'
-  /** one of her own challenges is on this device but has not reached the server */
+  /** her own challenges or small settings are on this device but have not reached the server */
   | 'challenge-not-sent'
+  /** two devices together have more challenges, treats or podcasts than one saved list holds (T-0297) */
+  | 'list-full'
+  /** the same challenge or setting was changed on two devices, or deleted on one and changed on the other (T-0297) */
+  | 'changed-twice'
   /** books or reading look wrong or missing: Sander's, never ours to repair */
   | 'books-look-wrong'
 
@@ -116,9 +120,23 @@ const LINES: Record<TroubleKind, TroubleLine> = {
     sander: false,
   },
   'challenge-not-sent': {
-    what: 'Your challenge hasn’t reached the server at Sander’s home.',
-    safe: 'It’s saved on this device, and your books are safe.',
-    fix: 'It will go up by itself next time the server answers. Until then your other devices don’t show it.',
+    what: 'Your latest changes aren’t on your other devices yet.',
+    safe: 'They’re saved on this device, and your books are safe.',
+    fix: 'They go there by themselves when you’re online.',
+    retry: null,
+    sander: false,
+  },
+  'list-full': {
+    what: 'Your devices together have too many challenges, treats or podcasts to save.',
+    safe: 'Nothing is lost: what you made here is saved on this device.',
+    fix: 'Remove one here, and the rest is sent by itself.',
+    retry: null,
+    sander: false,
+  },
+  'changed-twice': {
+    what: 'You changed the same thing here and on another device.',
+    safe: 'Your other changes and your books are safe.',
+    fix: 'Have a look if it’s how you want it.',
     retry: null,
     sander: false,
   },

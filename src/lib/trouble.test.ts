@@ -19,6 +19,8 @@ const ALL: TroubleKind[] = [
   'storytel-signed-out',
   'goal-not-sent',
   'challenge-not-sent',
+  'list-full',
+  'changed-twice',
   'books-look-wrong',
 ]
 

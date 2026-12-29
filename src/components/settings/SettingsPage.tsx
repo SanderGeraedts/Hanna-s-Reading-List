@@ -18,7 +18,8 @@ import { ColoursCard } from './ColoursCard'
 import { CompanionSetting } from './CompanionSetting'
 import type { CompanionChoice } from './CompanionSetting'
 import { SoundSettings } from './SoundSettings'
-import { Kept, SettingsCard, SettingsGroup, WhenKnown, headingId } from './parts'
+import type { ListTrouble } from '../ownChallengesSync'
+import { Kept, SettingsCard, SettingsGroup, WhenKnown, headingId, savedLine } from './parts'
 
 export interface SettingsPageProps {
   books: Book[]
@@ -33,6 +34,8 @@ export interface SettingsPageProps {
   companion?: CompanionChoice
   /** whether her account's saved settings are in */
   known: AccountData
+  /** what she changed here isn't in her account yet, or was changed on another device too */
+  listTrouble?: ListTrouble | null
   /** her account; none: signed out, everything is kept in this browser */
   account?: { email: string; sync: SyncStatus; onSignOut: () => Promise<void> }
   /** the card to open at (`&section=`) */
@@ -62,9 +65,16 @@ function goTo(id: string) {
  * ☰ menu, 🎨 Your room and Darts › More as they were, and are stored where they always were (this
  * device or her account); 🎨 keeps the decorating (D-0148).
  */
-export function SettingsPage({ books, room, onRoom, darts, dartsLook, holiday, onHoliday, companion, known, account, section, asked = 0, onStorytel, onDecorate }: SettingsPageProps) {
+export function SettingsPage({ books, room, onRoom, darts, dartsLook, holiday, onHoliday, companion, known, listTrouble, account, section, asked = 0, onStorytel, onDecorate }: SettingsPageProps) {
   const [picking, setPicking] = useState(false)
   const everywhere = !!account
+  /** what she changed on this page: the line about it stands there, and nowhere else */
+  const [changed, setChanged] = useState<{ holiday?: boolean; companion?: boolean }>({})
+  const line = (what: 'holiday' | 'companion') => (
+    <p className="muted small-text" role="status">
+      {listTrouble && changed[what] && savedLine(listTrouble)}
+    </p>
+  )
   // the page moved: taps and clicks do nothing for a moment (the keyboard always works)
   const [resting, setResting] = useState(0)
   const jump = useCallback((id: string) => {
@@ -150,7 +160,15 @@ export function SettingsPage({ books, room, onRoom, darts, dartsLook, holiday, o
         <CelebrationsSettings books={books} />
         {known === 'yes' ? (
           <div className="settings-holiday">
-            <HolidaySetting books={books} holiday={holiday} onChange={onHoliday} />
+            <HolidaySetting
+              books={books}
+              holiday={holiday}
+              onChange={(change) => {
+                setChanged((now) => ({ ...now, holiday: true }))
+                onHoliday(change)
+              }}
+            />
+            {line('holiday')}
             <Kept everywhere={everywhere} />
           </div>
         ) : (
@@ -172,7 +190,19 @@ export function SettingsPage({ books, room, onRoom, darts, dartsLook, holiday, o
         {(companion || known !== 'yes') && (
           <SettingsGroup label="Your companion">
             <WhenKnown known={known}>
-              {companion && <CompanionSetting companion={companion} />}
+              {companion && (
+                <CompanionSetting
+                  companion={{
+                    ...companion,
+                    onChoose: (dog) => {
+                      const ok = companion.onChoose(dog)
+                      if (ok) setChanged((now) => ({ ...now, companion: true }))
+                      return ok
+                    },
+                  }}
+                />
+              )}
+              {line('companion')}
               <Kept everywhere={everywhere} />
             </WhenKnown>
           </SettingsGroup>

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AccountData } from '../OwnChallenges'
+import type { ListTrouble } from '../ownChallengesSync'
+import { deviceKeepsBooks, troubleSentence } from '#/lib/trouble'
 import type { SettingsSection } from '#/lib/settingsSections'
 
 /** Small pieces of the ⚙️ Settings page (T-0274). */
@@ -42,6 +44,17 @@ export function WhenKnown({ known, children }: { known: AccountData; children: R
   if (known === 'no') return <p className="muted small-text">Couldn't load this. Reload the app when you're online.</p>
   return children
 }
+
+/** Nothing was saved, and she can do it again: the words of her dog's panel. */
+export const OFFLINE_LINE = "You're offline: try again in a moment."
+
+/** What is said of a change that is kept here and not in her account yet (T-0297). */
+export const savedLine = (trouble: ListTrouble, deviceKeeps = deviceKeepsBooks()) =>
+  trouble !== 'challenge-not-sent'
+    ? troubleSentence(trouble, { deviceKeeps })
+    : deviceKeeps
+      ? "Saved on this device. It goes to your other devices when you're online."
+      : "Not saved yet. Keep this page open until you're online."
 
 /** A fold, closed on every visit; what is in it is only built while it is open. */
 export function Fold({ title, children }: { title: string; children: ReactNode }) {

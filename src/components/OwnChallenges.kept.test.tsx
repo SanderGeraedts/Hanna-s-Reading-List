@@ -75,6 +75,8 @@ describe('kept days and the server', () => {
     )
     // the stale view saves its own change on what it had
     act(() => b.result.current[4]({ ...stale, treatEvery: 4, treatsFrom: Date.UTC(2026, 11, 3) }))
+    // one save at a time: the second goes up as soon as the first has been answered (T-0297)
+    await waitFor(() => expect(server.saves).toHaveLength(2))
     const saved = server.list.find((c) => c.kind === 'extras')
     expect(saved?.treatEvery).toBe(4)
     expect(saved?.concerts?.map((c) => c.n)).toEqual(['Winter concert'])

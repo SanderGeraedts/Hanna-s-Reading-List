@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { OwnChallenge } from '#/lib/ownChallenges'
 import type { Extras } from '#/lib/extras'
+import type { CompanionChoice } from './CompanionSetting'
 
 /** ⚙️ Settings (T-0274), with her account's list on a pretend server that can be slow or away. */
 
@@ -37,12 +38,13 @@ const { useOpenSettingsRequests } = await import('./openSettings')
 const ME = 'account1'
 const SAVED: Extras = { darts: { n: 'Queen', o: 'Wormy', k: '2026-12-01' }, holiday: { f: '2099-07-01', t: '2099-07-09' } }
 const ROOM = 'hannas-reading-list:room'
+const KEPT = "Saved on this device. It goes to your other devices when you're online."
 const online = (on: boolean) => Object.defineProperty(navigator, 'onLine', { configurable: true, value: on })
 
 /** The page as the app gives it its state: one useRoom and one set of extras. */
-function App({ accountId = ME as string | null, section }: { accountId?: string | null; section?: 'darts' | 'room' }) {
+function App({ accountId = ME as string | null, section, companion }: { accountId?: string | null; section?: 'darts' | 'room'; companion?: CompanionChoice }) {
   const [room, setRoom] = useRoom()
-  const [, , notSent, extras, saveExtras, , , updateExtras, , known] = useOwnChallenges(accountId)
+  const [, , notSent, extras, saveExtras, , , updateExtras, , known, listTrouble] = useOwnChallenges(accountId)
   const darts = useDartsFrom({ accountId, signedIn: !!accountId, notSent, extras, saveExtras }, [], '2026-12-28')
   const [asked, setAsked] = useState(0)
   return (
@@ -57,6 +59,8 @@ function App({ accountId = ME as string | null, section }: { accountId?: string 
         holiday={extras.holiday}
         onHoliday={(change) => updateExtras((now) => ({ ...now, holiday: change(now.holiday) }))}
         known={known}
+        listTrouble={listTrouble}
+        companion={companion}
         account={accountId ? { email: 'reader@example.com', sync: 'saved', onSignOut: async () => {} } : undefined}
         section={section}
         asked={asked}
@@ -279,14 +283,36 @@ describe('offline', () => {
     expect(line()).toMatch(/Couldn't save/)
   })
 
-  it('a save the server never got says so too', async () => {
+  it('a save the server never got: kept here, and that is said', async () => {
     render(<App />)
     await waitFor(nick)
     server.failSave = true
     fireEvent.change(nick(), { target: { value: 'Lost' } })
     fireEvent.blur(nick())
-    await waitFor(() => expect(line()).toMatch(/Couldn't save/))
+    await waitFor(() => expect(line()).toBe(KEPT))
     expect(nick().value).toBe('Lost')
+  })
+
+  it('holiday dates and the companion: kept here with a line in their own card, gone once they are sent (T-0297)', async () => {
+    let refuse = false
+    const onChoose = vi.fn(() => !refuse)
+    render(<App companion={{ met: true, name: 'Biscuit', dog: true, onChoose, onOpen: () => {} }} />)
+    await waitFor(nick)
+    expect(screen.queryByText(KEPT)).toBeNull()
+    server.failSave = true
+    fireEvent.click(screen.getByRole('button', { name: 'No holiday after all' }))
+    await waitFor(() => expect(within(screen.getByRole('heading', { name: /Reminders/ }).closest('section')!).getByText(KEPT)).toBeTruthy())
+    expect(screen.getAllByText(KEPT)).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Shelf pet' }))
+    expect(within(screen.getByRole('group', { name: 'Your companion' })).getByText(KEPT)).toBeTruthy()
+    // refused offline: not a word before, now it says so
+    refuse = true
+    fireEvent.click(screen.getByRole('button', { name: 'Shelf pet' }))
+    expect(within(screen.getByRole('group', { name: 'Your companion' })).getByText("You're offline: try again in a moment.")).toBeTruthy()
+    server.failSave = false
+    act(() => void window.dispatchEvent(new Event('online')))
+    await waitFor(() => expect(screen.queryByText(KEPT)).toBeNull())
+    expect(onServer().holiday).toBeUndefined()
   })
 })
 

@@ -403,7 +403,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   /** her own challenges, bingo swaps and goals, for the challenges-N medals (D-0064 §6) */
   const badgeExtras = useChallengeExtras(account?.id ?? null)
   // Little rewards (T-0139): the wishlist books her reading has earned and she hasn't bought yet
-  const [, , dartsNotSent, treatExtras, saveExtras, , keepDays, updateExtras, extrasHeard, extrasKnown] = useOwnChallenges(account?.id ?? null)
+  const [, , dartsNotSent, treatExtras, saveExtras, , keepDays, updateExtras, extrasHeard, extrasKnown, listTrouble] = useOwnChallenges(account?.id ?? null)
   // the Someday book of the month (T-0198): drawn the first time the app runs in a month, once her
   // books and her saved extras are in (so it is the same book on every device); older months fold
   // into their star
@@ -1467,7 +1467,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   // a book or a sheet is open; it goes through showView like a tab, so Back keeps working
   useSwipePages(view, showView, !selected && adding === null && !wishing && !blindDating && !touring && !missingOpen && !walking && !replayOpen)
 
-  const shownSync: SyncStatus = offline && sync === 'loading' ? 'offline' : sync
+  // "All changes saved" only when her challenges and small settings are in her account too (T-0297)
+  const shownSync: SyncStatus = (offline && sync === 'loading') || (dartsNotSent && sync === 'saved') ? 'offline' : sync
   const shelfBar = <ShelfBar view={shelfView} options={filterChoices} onView={setShelfView} empty={shown.length === 0} books={allBooks} />
   return (
     <CreaturesProvider value={creatures}>
@@ -1955,7 +1956,9 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             trouble={
               troubleFromSync(sync)
                 ? { kind: troubleFromSync(sync)!, onRetry: refreshAll, busy: syncing }
-                : undefined
+                : listTrouble
+                  ? { kind: listTrouble }
+                  : undefined
             }
           />
           </PageWhileLoading>
@@ -2274,6 +2277,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                     : undefined
                 }
                 known={extrasKnown}
+                listTrouble={listTrouble}
                 account={account && onSignOut ? { email: account.email, sync: shownSync, onSignOut } : undefined}
                 // the router leaves an unknown &section= in place: it is ignored here
                 section={isSettingsSection(search.section) ? search.section : undefined}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { DEFAULT_OPPONENT, cleanName, nickOf, opponentOf } from '#/lib/darts/store'
 import type { Darts } from '#/lib/darts/store'
-import { Fold, Kept } from '../settings/parts'
+import { Fold, Kept, savedLine } from '../settings/parts'
 import { NameField } from './Kickoff'
 import { LookSetting } from './LookSetting'
 import { CalendarSetting } from './CalendarSetting'
@@ -41,7 +41,8 @@ export function DartsSettings({ books, state, look, signedIn }: { books: Book[];
     if (next === state.darts[key] || save({ ...state.darts, [key]: next })) clear()
   }
   const slot = { books, state: { ...state, save }, nick: nickOf(state.darts), worm: opponentOf(state.darts) }
-  const failed = note === 'failed' || (changed && state.notSent)
+  // refused, so nothing was saved; or kept on this device until it can go to her account (T-0297)
+  const status = note === 'failed' ? "Couldn't save. Try again when you're online." : changed && state.notSent ? savedLine('challenge-not-sent') : note === 'saved' ? 'Saved' : ''
   return (
     <div className="darts-settings">
       <NameField
@@ -81,7 +82,7 @@ export function DartsSettings({ books, state, look, signedIn }: { books: Book[];
       </Fold>
       <Kept everywhere={signedIn} />
       <p role="status" className="small-text muted darts-saved">
-        {failed ? "Couldn't save. Try again when you're online." : note === 'saved' ? 'Saved' : ''}
+        {status}
       </p>
     </div>
   )

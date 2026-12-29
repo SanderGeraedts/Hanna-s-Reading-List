@@ -32,7 +32,7 @@ import { sleepReadIds } from '#/lib/sleepSeries'
 import { MAX_CHALLENGES, PILE_CHALLENGE, isMonthly, showsIn } from '#/lib/ownChallenges'
 import { challengesFullLine } from '#/lib/extras'
 import { challengeFor, ownMonthPicks } from '#/lib/monthChallenge'
-import { troubleLine } from '#/lib/trouble'
+import { deviceKeepsBooks, troubleSentence } from '#/lib/trouble'
 import { useCreatureChoices } from './useCreatureChoices'
 import { TreatsBlock } from './TreatsBlock'
 import { useAllGoals } from './useYearGoal'
@@ -130,7 +130,7 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
   // the order of the challenges, which she arranges like the dashboard (per device)
   const [savedLayout, setLayout] = useChallengeLayout(accountId)
   // her challenges without the extras entry; the extras are Treat yourself's (T-0139, D-0107)
-  const [own, setOwn, ownNotSent, extras, setExtras, extrasDeviceOnly, , updateExtras, extrasHeard] = useOwnChallenges(accountId)
+  const [own, setOwn, ownNotSent, extras, setExtras, extrasDeviceOnly, , updateExtras, extrasHeard, , ownTrouble] = useOwnChallenges(accountId)
   // never more than the server keeps: with treats, one place is theirs (T-0139)
   const fullLine = challengesFullLine(own.length, extras, MAX_CHALLENGES)
   const allGoals = useAllGoals(accountId)
@@ -344,10 +344,9 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
           onCancel={() => setAdding(false)}
         />
       )}
-      {ownNotSent && (
+      {ownTrouble && (
         <p className="muted small-text" role="status">
-          {troubleLine('challenge-not-sent').what} {troubleLine('challenge-not-sent').safe}{' '}
-          {troubleLine('challenge-not-sent').fix}
+          {troubleSentence(ownTrouble, { deviceKeeps: deviceKeepsBooks() })}
         </p>
       )}
       <ArrangeGrid
