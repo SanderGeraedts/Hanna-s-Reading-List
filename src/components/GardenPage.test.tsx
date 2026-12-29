@@ -257,6 +257,99 @@ describe('the card behind a plant (D-0071 §3, T-0288 Design §8)', () => {
   })
 })
 
+describe('the card comes into view (T-0288, sent back by the tester)', () => {
+  // happy-dom lays nothing out: the header, the bar and the card get the places they have on a phone
+  // browser with its bars, 390 x 664, and `card` is where the card opens
+  const place = { card: [0, 0], bar: 58, button: false, reduce: false }
+  const moved: ScrollToOptions[] = []
+  const box = (top: number, bottom: number) => ({ left: 0, right: 390, width: 390, top, bottom, height: bottom - top, x: 0, y: top, toJSON: () => ({}) })
+  beforeEach(() => {
+    Object.assign(place, { card: [0, 0], bar: 58, button: false, reduce: false })
+    moved.length = 0
+    const own = HTMLElement.prototype.getBoundingClientRect
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.matches('.garden-peek')) return box(place.card[0], place.card[1])
+      if (this.matches('.dashboard')) return box(0, 664)
+      if (this.matches('.topbar')) return box(0, 94)
+      if (this.matches('.bottom-bar')) return box(664 - place.bar, 664)
+      if (this.matches('.quick-fab')) return { ...box(538, 590), left: place.button ? 16 : 400, right: place.button ? 68 : 452 }
+      return own.call(this)
+    })
+    vi.spyOn(HTMLElement.prototype, 'scrollBy').mockImplementation((o) => void moved.push(o as ScrollToOptions))
+    vi.spyOn(window, 'matchMedia').mockImplementation((q) => ({ matches: place.reduce && q.includes('reduce'), media: q, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList)
+  })
+  afterEach(() => void vi.restoreAllMocks())
+  const garden = () =>
+    page(
+      <>
+        <header className="topbar" />
+        <GardenPage books={[finished('2026-04-01', { title: 'One' }), finished('2026-04-03', { title: 'Two' })]} />
+        <nav className="bottom-bar" />
+        <button className="quick-fab" />
+      </>,
+    )
+
+  it('from above the screen and from behind the bar, just as far as it takes', async () => {
+    await garden()
+    // the tester's own number: the card lay at -124 to 89 while the header ends at 94
+    place.card = [-124, 89]
+    fireEvent.click(plantButton('One'))
+    expect(moved).toEqual([{ top: -124 - 94 - 12, behavior: 'smooth' }])
+    // the next one is behind the bar
+    place.card = [460, 673]
+    fireEvent.click(screen.getByRole('button', { name: 'Next plant' }))
+    expect(moved.slice(1)).toEqual([{ top: 673 - 606 + 12, behavior: 'smooth' }])
+    // in view: nothing moves, and closing moves nothing either
+    place.card = [94, 606]
+    fireEvent.click(screen.getByRole('button', { name: 'Next plant' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(moved).toHaveLength(2)
+    expect(document.activeElement).toBe(plantButton('One'))
+  })
+
+  it('again for the same plant when she has scrolled its card away', async () => {
+    await garden()
+    place.card = [200, 413]
+    fireEvent.click(plantButton('One'))
+    expect(moved).toHaveLength(0)
+    place.card = [-124, 89]
+    fireEvent.click(plantButton('One'))
+    expect(moved).toHaveLength(1)
+  })
+
+  it('for a gold stone too, and at once with reduced motion', async () => {
+    place.reduce = true
+    place.card = [-60, 131]
+    await garden()
+    fireEvent.click(screen.getByRole('button', { name: 'Gold stone, 1 April: One' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next gold stone' }))
+    expect(moved).toEqual([1, 2].map(() => ({ top: -60 - 94 - 12, behavior: 'instant' })))
+  })
+
+  it('with its title first where it is taller than the room there is', async () => {
+    await garden()
+    place.card = [300, 900]
+    fireEvent.click(plantButton('One'))
+    expect(moved).toEqual([{ top: 300 - 94, behavior: 'smooth' }])
+  })
+
+  it('clear of the round Quick update button where that lies over its corner', async () => {
+    place.button = true
+    place.card = [380, 593]
+    await garden()
+    fireEvent.click(plantButton('One'))
+    expect(moved).toEqual([{ top: 593 - 538 + 12, behavior: 'smooth' }])
+  })
+
+  it('down to the edge of the screen where no bar is shown', async () => {
+    place.bar = 0
+    place.card = [451, 664]
+    await garden()
+    fireEvent.click(plantButton('One'))
+    expect(moved).toHaveLength(0)
+  })
+})
+
 describe('sixty plants in one corner', () => {
   const sixty = () => Array.from({ length: 60 }, (_, i) => finished(`2026-0${6 + (i % 3)}-${String((i % 28) + 1).padStart(2, '0')}`, { title: `T${i}`, genres: [['Fantasy', 'Romance', 'Poetry'][i % 3]], pages: 90 + (i % 5) * 150 }))
   const list = () => within(screen.getByRole('list', { name: 'Summer corner, 60 plants' })).getAllByRole('button')
@@ -554,6 +647,15 @@ describe('the stepping-stone path (T-0135)', () => {
     expect(drawnDays()).toEqual(['2026-01-05', '2026-01-06'])
     expect(document.querySelector('.garden-line')!.textContent).toMatch(/^Finish a book and the first plant appears\./)
     expect(screen.getByText(/A path of 2 stones\./)).toBeTruthy()
+  })
+
+  it('says as many benches as stand by the path, not one for every seven days', async () => {
+    await tab([read(everyDay('2026-01-01', 240))])
+    // the bigger one is her own by the reading tree
+    const units = standing('bench').map((t) => t.unit)
+    const benches = units.filter((u) => u < Math.max(...units)).length
+    expect(benches).toBe(8)
+    expect(screen.getByText(/A path of 240 stones, 8 benches\./)).toBeTruthy()
   })
 
 

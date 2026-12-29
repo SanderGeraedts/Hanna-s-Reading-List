@@ -102,6 +102,7 @@ export function GardenStage({ layout, year, map, scene, path, season, night, wea
       </div>
       {plant && map && (
         <PlantCard
+          asked={open}
           byKey={byKey}
           at={plant}
           list={map.corners[plant.corner].plants}
@@ -113,7 +114,7 @@ export function GardenStage({ layout, year, map, scene, path, season, night, wea
           onShowBook={onShowBook}
         />
       )}
-      {stoneAt >= 0 && <StoneCard byKey={byKey} stones={gold} at={stoneAt} onGo={(i) => setOpen({ day: gold[i].day })} onClose={close} onOpenDay={onOpenDay} />}
+      {stoneAt >= 0 && <StoneCard asked={open} byKey={byKey} stones={gold} at={stoneAt} onGo={(i) => setOpen({ day: gold[i].day })} onClose={close} onOpenDay={onOpenDay} />}
       {over}
     </div>
   )
@@ -234,6 +235,8 @@ function StoneButtons({ label, stones, at, m, open, onOpen }: { label: string; s
 
 interface CardProps {
   name: string
+  /** what was opened: a new one for every tap, Enter or step, and each time the card comes into view */
+  asked: Open
   byKey: boolean
   className?: string
   /** "12 of 33 in Summer" */
@@ -247,12 +250,45 @@ interface CardProps {
   children: ReactNode
 }
 
+/** px between the card and what lies over the page, when the page had to move for it */
+const AIR = 12
+
+/**
+ * Brings the whole card between the header and what lies over the page's foot (a phone's bar, the round
+ * Quick update button), with as little scrolling as it takes, and none when it is there already. Where the card is taller than what is
+ * left, its title and × come first.
+ */
+function bringIntoView(card: HTMLElement) {
+  const page = card.closest('.dashboard')
+  if (!page) return
+  // a step while the page still glides for the card before: go on from here
+  page.scrollTo({ top: page.scrollTop, behavior: 'instant' })
+  const box = page.getBoundingClientRect()
+  const top = Math.max(box.top, document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0)
+  const r = card.getBoundingClientRect()
+  let bottom = box.bottom
+  for (const el of document.querySelectorAll('.bottom-bar, .quick-fab')) {
+    const b = el.getBoundingClientRect()
+    // on a wide screen the bar is not shown and has no height, and the button lies beside the card
+    if (b.height > 0 && b.left < r.right && b.right > r.left) bottom = Math.min(bottom, b.top)
+  }
+  if (r.top >= top && r.bottom <= bottom) return
+  const spare = bottom - top - r.height
+  const air = Math.max(0, Math.min(AIR, spare / 2))
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  page.scrollBy({ top: spare < 0 || r.top < top ? r.top - top - air : r.bottom - bottom + air, behavior: reduce ? 'instant' : 'smooth' })
+}
+
 /** The card over the lawn: paper, ×, and at its foot ‹ and › to the next one. Escape closes it. */
-function Card({ name, byKey, className = '', where, many, before, after, onStep, onClose, children }: CardProps) {
+function Card({ name, asked, byKey, className = '', where, many, before, after, onStep, onClose, children }: CardProps) {
   const card = useRef<HTMLDivElement>(null)
   const [ring, setRing] = useState(byKey)
   // opened by a tap or by Enter, the card is where she goes on; closing gives her place back
   useEffect(() => card.current?.focus({ preventScroll: true }), [])
+  // it stands at a fixed place in a garden taller than a phone, so it can lie outside the screen
+  useEffect(() => {
+    if (card.current) bringIntoView(card.current)
+  }, [asked])
   return (
     <div
       ref={card}
@@ -302,6 +338,7 @@ const Cover = ({ book, small }: { book: Plant['book']; small?: boolean }) =>
   )
 
 function PlantCard({
+  asked,
   byKey,
   at,
   list,
@@ -312,6 +349,7 @@ function PlantCard({
   onClose,
   onShowBook,
 }: {
+  asked: Open
   byKey: boolean
   at: PlacedPlant<Plant>
   list: readonly PlacedPlant<Plant>[]
@@ -327,6 +365,7 @@ function PlantCard({
   return (
     <Card
       name={plant.book.title}
+      asked={asked}
       byKey={byKey}
       className={lower ? ' lower' : upper ? ' upper' : ''}
       where={`${i + 1} of ${list.length} ${cornerPlace(at.corner, earlier)}`}
@@ -351,13 +390,14 @@ function PlantCard({
   )
 }
 
-function StoneCard({ byKey, stones, at, onGo, onClose, onOpenDay }: { byKey: boolean; stones: readonly PathStone[]; at: number; onGo: (i: number) => void; onClose: () => void; onOpenDay?: (day: string) => void }) {
+function StoneCard({ asked, byKey, stones, at, onGo, onClose, onOpenDay }: { asked: Open; byKey: boolean; stones: readonly PathStone[]; at: number; onGo: (i: number) => void; onClose: () => void; onOpenDay?: (day: string) => void }) {
   const s = stones[at]
   const books = markOf(s, 'gold')?.books ?? []
   const series = markOf(s, 'lantern')?.series ?? []
   return (
     <Card
       name={goldLabel([s])}
+      asked={asked}
       byKey={byKey}
       where={`${at + 1} of ${stones.length} gold stones`}
       many={stones.length > 1}

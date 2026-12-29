@@ -52,7 +52,10 @@ describe('the counts line and the sentence', () => {
   })
 
   it('says the path for a screen reader, leaving out parts with none', () => {
-    expect(pathSentence(path(212, 31, 2, 9))).toBe('A path of 212 stones, 31 gold, 2 lanterns and 9 benches.')
+    expect(pathSentence(path(212, 31, 2), 9)).toBe('A path of 212 stones, 31 gold, 2 lanterns and 9 benches.')
+    // the benches standing on the map, not one for every seven days in a row (T-0288)
+    expect(pathSentence(path(344, 0, 0, 42), 1)).toBe('A path of 344 stones, 1 bench.')
+    expect(pathSentence(path(344, 0, 0, 42))).toBe('A path of 344 stones.')
     expect(pathSentence(path(5, 1))).toBe('A path of 5 stones, 1 gold.')
     expect(pathSentence(path(1))).toBe('A path of 1 stone.')
     expect(pathSentence(undefined)).toBe('')

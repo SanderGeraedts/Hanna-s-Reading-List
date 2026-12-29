@@ -69,14 +69,17 @@ export function countLine(year: YearGarden, stones = true, season?: Season): str
   return [`${n} plant${n === 1 ? '' : 's'}`, season === 'winter' ? '' : `${year.blooming} in bloom`, path].filter(Boolean).join(' · ')
 }
 
-/** "A path of 212 stones, 31 gold, 2 lanterns and 9 benches." — parts with none are left out. */
-export function pathSentence(path: GardenPath | null | undefined): string {
+/**
+ * "A path of 212 stones, 31 gold, 2 lanterns and 9 benches." — parts with none are left out.
+ * `benches` are the ones standing on the map (D-0155 §6): at most one a month.
+ */
+export function pathSentence(path: GardenPath | null | undefined, benches = 0): string {
   const n = path?.stones.length ?? 0
   if (!path || n === 0) return ''
   const parts: string[] = []
   if (path.gold) parts.push(`${path.gold} gold`)
   if (path.lanterns) parts.push(`${path.lanterns} lantern${path.lanterns === 1 ? '' : 's'}`)
-  if (path.benches) parts.push(`${path.benches} bench${path.benches === 1 ? '' : 'es'}`)
+  if (benches) parts.push(`${benches} bench${benches === 1 ? '' : 'es'}`)
   return `A path of ${n} stone${n === 1 ? '' : 's'}${parts.length ? `, ${list(parts)}` : ''}.`
 }
 

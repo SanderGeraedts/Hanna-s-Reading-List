@@ -333,7 +333,7 @@ export function GardenPage({ books, paused, onShowBook, onOpenDay, hour, townSky
             )}
           </div>
           <p className="visually-hidden">
-            {[gardenSentence(current, garden.season, garden.weather, garden.scenery, garden.available), pathSentence(path), cornerSentence(corner, !!dog), todayLine, visiting?.line ?? '', hill?.line ?? ''].filter(Boolean).join(' ')}
+            {[gardenSentence(current, garden.season, garden.weather, garden.scenery, garden.available), pathSentence(path, map?.benches.length), cornerSentence(corner, !!dog), todayLine, visiting?.line ?? '', hill?.line ?? ''].filter(Boolean).join(' ')}
           </p>
           <p className="garden-line">{line}</p>
           <div className="garden-tools">
