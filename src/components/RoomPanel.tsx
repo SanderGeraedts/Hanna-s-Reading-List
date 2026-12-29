@@ -1,5 +1,6 @@
 import { AlbumLink } from './albums/openAlbum'
 import { useEffect, useRef, useState } from 'react'
+import { DialogFoot, SidePanel } from './Dialog'
 import { RecolourBooks } from './RecolourBooks'
 import type { RecolourPatch } from './RecolourBooks'
 import {
@@ -44,12 +45,9 @@ export function RoomPanel({
   treasures,
   onRecolour,
   onSettings,
-  focusTitle = false,
 }: {
   /** "⚙️ Settings ›" under the title: the Settings page (T-0274) */
   onSettings?: () => void
-  /** opened from the Settings page ("Decorate your room"): the focus goes to the title */
-  focusTitle?: boolean
   /** "Redo colours from covers" (BOOKS A): her press gives these patches to save; without it, no button */
   onRecolour?: (patches: RecolourPatch[]) => void
   /** her books, for the Christmas collection link (T-0146) */
@@ -63,27 +61,10 @@ export function RoomPanel({
   weather?: Weather | null
   weatherFailed?: boolean
 }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
   const [xmasOpen, setXmasOpen] = useState(false)
-  const title = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    if (focusTitle) title.current?.focus()
-  }, [focusTitle])
   return (
     // no dark backdrop: she sees the shelf change behind the panel
-    <section className="quick-sheet room-sheet" role="dialog" aria-label="Make the room yours">
-      <div className="quick-head">
-        <h2 ref={title} tabIndex={-1}>
-          <span aria-hidden>🎨</span> Your room
-        </h2>
-        <button className="btn icon small" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
-      </div>
+    <SidePanel title="Your room" emoji="🎨" onClose={onClose} className="room-sheet">
       {onSettings && (
         <button type="button" className="link-btn room-to-settings" onClick={onSettings}>
           Font, night mode, sounds and more: <span aria-hidden>⚙️</span> Settings ›
@@ -203,15 +184,15 @@ export function RoomPanel({
       </div>
 
       {xmasOpen && books && <ChristmasCollection books={books} onClose={() => setXmasOpen(false)} />}
-      <div className="dashboard-bar-actions">
-        <button className="btn small" onClick={() => onRoom(resetDecorating(room))}>
+      <DialogFoot>
+        <button className="btn" onClick={() => onRoom(resetDecorating(room))}>
           Reset
         </button>
-        <button className="btn small primary" onClick={onClose}>
+        <button className="btn primary" onClick={onClose}>
           Done
         </button>
-      </div>
-    </section>
+      </DialogFoot>
+    </SidePanel>
   )
 }
 

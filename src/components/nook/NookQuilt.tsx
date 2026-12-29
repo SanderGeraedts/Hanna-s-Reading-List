@@ -1,7 +1,8 @@
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import type { Book } from '#/lib/library'
 import { QUILT_COLS, QUILT_ROWS, cellOf, coverColours, dayAt, dayDetails, dayLabel, quiltOf, quiltPaths, quiltSummary, readQuiltLook, writeQuiltLook } from '#/lib/nookQuilt'
 import type { Quilt, QuiltLook } from '#/lib/nookQuilt'
+import { Dialog } from '../Dialog'
 
 /** plain fabric, then paler → richer rose felt */
 const FILLS = ['#efe3d0', '#f2cbc3', '#e39b93', '#c96a6c', '#9c3f4d']
@@ -76,24 +77,11 @@ const LOOKS: [QuiltLook, string][] = [
 
 /** The quilt big: tap a square (or step with the arrows) for the date and what she read. */
 export function QuiltDialog({ books, year, kept, felt, today, onClose }: { books: Book[]; year: number; kept?: ReadonlySet<string>; felt: string; today: string; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
   const quilt = useMemo(() => quiltOf(books, year, kept), [books, year, kept])
   const [look, setLook] = useQuiltLook()
   const covers = useCovers(books, year, look)
   const lastRead = [...quilt.days].reverse().find((d) => d.level > 0 && d.day <= today)?.day
   const [day, setDay] = useState<string>(lastRead ?? (today.startsWith(`${year}-`) ? today : `${year}-01-01`))
-  const title = `${useId().replace(/[^a-zA-Z0-9_-]/g, '')}-quilt`
-  useEffect(() => {
-    const d = ref.current
-    if (!d) return
-    if (typeof d.showModal === 'function') d.showModal()
-    else d.setAttribute('open', '')
-  }, [])
-  const close = () => {
-    const d = ref.current
-    if (d && typeof d.close === 'function' && d.open) d.close()
-    else onClose()
-  }
   const index = quilt.days.findIndex((d) => d.day === day)
   const step = (n: number) => setDay(quilt.days[Math.min(quilt.days.length - 1, Math.max(0, index + n))].day)
   const pick = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -108,52 +96,44 @@ export function QuiltDialog({ books, year, kept, felt, today, onClose }: { books
   }
   const lines = dayDetails(books, day, kept)
   return (
-    <dialog ref={ref} className="dialog nook-dialog nook-quilt-dialog" aria-labelledby={title} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
-      <div className="dialog-body">
-        <header className="dialog-header">
-          <h2 id={title}>🛏️ Your {year} quilt</h2>
-          <button type="button" className="icon-btn" onClick={close} aria-label="Close">
-            ×
+    <Dialog title={`Your ${year} quilt`} emoji="🛏️" size="wide" walnut onClose={onClose} className="nook-dialog">
+      <p className="nook-more">{quiltSummary(quilt)}</p>
+      <div className="segmented nook-quilt-looks" role="group" aria-label="How the quilt is coloured">
+        {LOOKS.map(([l, name]) => (
+          <button key={l} type="button" className={look === l ? 'active' : undefined} aria-pressed={look === l} onClick={() => setLook(l)}>
+            {name}
           </button>
-        </header>
-        <p className="nook-more">{quiltSummary(quilt)}</p>
-        <div className="segmented nook-quilt-looks" role="group" aria-label="How the quilt is coloured">
-          {LOOKS.map(([l, name]) => (
-            <button key={l} type="button" className={look === l ? 'active' : undefined} aria-pressed={look === l} onClick={() => setLook(l)}>
-              {name}
-            </button>
-          ))}
-        </div>
-        <svg className="nook-quilt-big" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={quiltSummary(quilt)} onClick={pick}>
-          {Array.from(MONTH_LETTERS, (m, i) => (
-            <text key={i} x={PAD_L / 2 - 1} y={PAD_T + i * STEP + 8} fontSize={9} fontWeight={700} textAnchor="middle" fill="currentColor">
-              {m}
-            </text>
-          ))}
-          <QuiltSquares quilt={quilt} covers={covers} felt={felt} x={PAD_L} y={PAD_T} selected={day} />
-        </svg>
-        <div className="nook-quilt-day" aria-live="polite">
-          <div className="nook-quilt-nav">
-            <button type="button" className="btn" onClick={() => step(-1)} disabled={index <= 0} aria-label="Day before">
-              ‹
-            </button>
-            <strong>{dayLabel(day)}</strong>
-            <button type="button" className="btn" onClick={() => step(1)} disabled={index >= quilt.days.length - 1} aria-label="Day after">
-              ›
-            </button>
-          </div>
-          {lines.length ? (
-            <ul>
-              {lines.map((l) => (
-                <li key={l}>{l}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="nook-next">No reading this day</p>
-          )}
-        </div>
+        ))}
       </div>
-    </dialog>
+      <svg className="nook-quilt-big" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={quiltSummary(quilt)} onClick={pick}>
+        {Array.from(MONTH_LETTERS, (m, i) => (
+          <text key={i} x={PAD_L / 2 - 1} y={PAD_T + i * STEP + 8} fontSize={9} fontWeight={700} textAnchor="middle" fill="currentColor">
+            {m}
+          </text>
+        ))}
+        <QuiltSquares quilt={quilt} covers={covers} felt={felt} x={PAD_L} y={PAD_T} selected={day} />
+      </svg>
+      <div className="nook-quilt-day" aria-live="polite">
+        <div className="nook-quilt-nav">
+          <button type="button" className="btn" onClick={() => step(-1)} disabled={index <= 0} aria-label="Day before">
+            ‹
+          </button>
+          <strong>{dayLabel(day)}</strong>
+          <button type="button" className="btn" onClick={() => step(1)} disabled={index >= quilt.days.length - 1} aria-label="Day after">
+            ›
+          </button>
+        </div>
+        {lines.length ? (
+          <ul>
+            {lines.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="nook-next">No reading this day</p>
+        )}
+      </div>
+    </Dialog>
   )
 }
 

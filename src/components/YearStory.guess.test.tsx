@@ -43,7 +43,7 @@ describe('the year guesses slide', () => {
     const seen: string[] = []
     for (let i = 0; i < 30; i++) {
       seen.push(heading()!)
-      fireEvent.keyDown(window, { key: 'ArrowRight' })
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
     }
     return [...new Set(seen)]
   }
@@ -55,7 +55,7 @@ describe('the year guesses slide', () => {
     const at = seen.indexOf('Your 2027 guesses')
     expect(at).toBeGreaterThan(0)
     expect(seen[at + 1]).toBe('2027 in books')
-    for (let i = 0; i < 30 && heading() !== 'Your 2027 guesses'; i++) fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    for (let i = 0; i < 30 && heading() !== 'Your 2027 guesses'; i++) fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowLeft' })
     expect(screen.getByText('Made on 3 January')).toBeTruthy()
     expect(screen.getAllByRole('listitem').filter((li) => li.closest('.predict-reveal'))).toHaveLength(3)
     expect(screen.getByText('Best month: you guessed May, it was May. Spot on.')).toBeTruthy()

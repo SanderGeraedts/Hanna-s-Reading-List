@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Book } from '#/lib/library'
@@ -13,6 +12,7 @@ import type { PlannedHighlight, ReplayPlan } from '#/lib/replayPlan'
 import { woodColour } from './textures'
 import { useReducedMotion } from './creatures/pose'
 import { useNarrow } from './common'
+import { Dialog, DialogFoot } from './Dialog'
 
 /**
  * The shelf replay (T-0250, "Watch your shelf grow"): her year on a little bookcase, books she
@@ -64,7 +64,6 @@ export function ReplayPlayer({
   endLine,
   skip,
   closeButton,
-  focusPause = false,
   playing: playingFromOutside = true,
 }: {
   props: ReplayProps
@@ -76,8 +75,6 @@ export function ReplayPlayer({
   skip?: boolean
   /** the end state's Close button (the pop-up) */
   closeButton?: React.ReactNode
-  /** focus Pause when it opens (the pop-up) */
-  focusPause?: boolean
   /** false holds it (the story's slide before it is reached) */
   playing?: boolean
 }) {
@@ -131,13 +128,6 @@ export function ReplayPlayer({
     return () => cancelAnimationFrame(raf)
   }, [playing, plan])
 
-  // Focus on open (the pop-up) is its own mount effect, so StrictMode's second run focuses Pause
-  // again after the pop-up's simulated cleanup has sent the focus back to the pill (T-0250).
-  useEffect(() => {
-    if (focusPause) pauseBtn.current?.focus()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on open
-  }, [])
-
   useEffect(() => {
     if (focusNext.current === 'pause' && pauseBtn.current) pauseBtn.current.focus()
     else if (focusNext.current === 'again' && againBtn.current) againBtn.current.focus()
@@ -159,6 +149,27 @@ export function ReplayPlayer({
     focusNext.current = 'pause'
     show(0)
   }
+
+  const size = skip ? '' : ' small'
+  const controls = ended ? (
+    <>
+      {closeButton}
+      <button type="button" className={`btn primary${size}`} ref={againBtn} onClick={again}>
+        Play again
+      </button>
+    </>
+  ) : (
+    <>
+      {skip && (
+        <button type="button" className="btn" onClick={skipToEnd}>
+          Skip to today
+        </button>
+      )}
+      <button type="button" className={`btn primary${size}`} ref={pauseBtn} data-autofocus onClick={() => setPlaying((p) => !p)}>
+        {playing ? 'Pause' : 'Play'}
+      </button>
+    </>
+  )
 
   return (
     <div className="replay">
@@ -182,27 +193,8 @@ export function ReplayPlayer({
         ) : null}
       </p>
       <ReplayCanvas plan={plan} props={props} time={time} reduced={reduced} drawRef={draw} />
-      <div className="replay-controls" onClick={(e) => e.stopPropagation()}>
-        {ended ? (
-          <>
-            <button type="button" className="btn primary small" ref={againBtn} onClick={again}>
-              Play again
-            </button>
-            {closeButton}
-          </>
-        ) : (
-          <>
-            <button type="button" className="btn primary small" ref={pauseBtn} onClick={() => setPlaying((p) => !p)}>
-              {playing ? 'Pause' : 'Play'}
-            </button>
-            {skip && (
-              <button type="button" className="btn small" onClick={skipToEnd}>
-                Skip to today
-              </button>
-            )}
-          </>
-        )}
-      </div>
+      {/* in the pop-up its buttons stand in the foot; in the story a tap on them is not a tap on the page */}
+      {skip ? <DialogFoot>{controls}</DialogFoot> : <div className="replay-controls" onClick={(e) => e.stopPropagation()}>{controls}</div>}
     </div>
   )
 }
@@ -210,7 +202,8 @@ export function ReplayPlayer({
 function ReplayCanvas({ plan, props, time, reduced, drawRef }: { plan: ReplayPlan; props: ReplayProps; time: React.RefObject<number>; reduced: boolean; drawRef: React.RefObject<() => void> }) {
   const narrow = useNarrow()
   return (
-    <div className="replay-canvas" aria-hidden="true">
+    // the room it stands in stays dark, also on paper
+    <div className="replay-canvas" data-look="walnut" aria-hidden="true">
       <Canvas frameloop="demand" dpr={narrow ? [1, 1.5] : [1, 1.5]} camera={{ fov: 30, position: [0, -0.5, 4], near: 0.1, far: 30 }} gl={{ antialias: true, alpha: true }} tabIndex={-1}>
         <ambientLight intensity={1.1} />
         <directionalLight position={[1.5, 2.5, 4]} intensity={1.6} />
@@ -349,70 +342,23 @@ function ReplayScene({ plan, props, time, reduced, drawRef }: { plan: ReplayPlan
 }
 
 /**
- * The pop-up (T-0250 Design 2): "Your 2027 so far", playing at once, focus on Pause; Escape, ×
- * or a tap outside closes it and the focus goes back to where it came from (`returnFocus`).
+ * The pop-up (T-0250 Design 2): "Your 2027 so far", playing at once, with the focus on Pause.
  */
 export function ShelfReplayDialog({ props, onClose, returnFocus }: { props: ReplayProps; onClose: () => void; returnFocus?: () => HTMLElement | null | undefined }) {
-  const sheet = useRef<HTMLElement>(null)
-  const keys = useRef({ onClose, returnFocus })
-  keys.current = { onClose, returnFocus }
-  useEffect(() => {
-    const came = document.activeElement
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        keys.current.onClose()
-        return
-      }
-      if (e.key !== 'Tab' || !sheet.current) return
-      // Tab stays inside the pop-up
-      const all = [...sheet.current.querySelectorAll<HTMLElement>('button:not([disabled])')]
-      if (!all.length) return
-      const first = all[0]
-      const last = all[all.length - 1]
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault()
-        last.focus()
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault()
-        first.focus()
-      } else if (!sheet.current.contains(document.activeElement)) {
-        e.preventDefault()
-        first.focus()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      const back = keys.current.returnFocus?.() ?? (came instanceof HTMLElement && came !== document.body ? came : null)
-      if (back && document.contains(back)) back.focus()
-    }
-  }, [])
   const end = `Today, ${tickerDay(props.to)}`
-  // over the whole app, never under the bottom bar (T-0273)
-  return createPortal(
-    <div className="quick-backdrop replay-backdrop" data-look="walnut" onClick={onClose}>
-      <section className="quick-sheet replay-sheet" role="dialog" aria-modal="true" aria-labelledby="replay-heading" ref={sheet} onClick={(e) => e.stopPropagation()}>
-        <div className="quick-head">
-          <h2 id="replay-heading">Your {props.year} so far</h2>
-          <button type="button" className="btn icon small" aria-label="Close" onClick={onClose}>
-            ×
+  return (
+    <Dialog title={`Your ${props.year} so far`} size="wide" tall onClose={onClose} returnFocus={returnFocus && (() => returnFocus() ?? null)}>
+      <ReplayPlayer
+        props={props}
+        endDay={end}
+        endLine="Your year so far"
+        skip
+        closeButton={
+          <button type="button" className="btn" onClick={onClose}>
+            Close
           </button>
-        </div>
-        <ReplayPlayer
-          props={props}
-          endDay={end}
-          endLine="Your year so far"
-          skip
-          focusPause
-          closeButton={
-            <button type="button" className="btn small" onClick={onClose}>
-              Close
-            </button>
-          }
-        />
-      </section>
-    </div>,
-    document.body,
+        }
+      />
+    </Dialog>
   )
 }

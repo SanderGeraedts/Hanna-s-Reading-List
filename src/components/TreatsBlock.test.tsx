@@ -210,7 +210,7 @@ describe('the Little rewards block', () => {
     expect(document.activeElement).toBe(within(row).getByRole('button', { name: 'I had it: Nail polish' }))
   })
 
-  it('changes and removes a treat, asking first, with named buttons', () => {
+  it('changes and removes a treat, asking first, with named buttons', async () => {
     const a: Treat = { id: made('2026-11-15'), text: 'Spa day', on: 'series' }
     const b: Treat = { id: made('2026-11-16'), text: 'Cake', on: 'streak', value: 7 }
     render(<Harness start={{ treats: [a, b] }} />)
@@ -219,10 +219,11 @@ describe('the Little rewards block', () => {
     fireEvent.change(within(form).getByLabelText('Treat'), { target: { value: 'Spa weekend' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change Spa weekend' }))
-    const confirm = vi.fn(() => true)
-    vi.stubGlobal('confirm', confirm)
     fireEvent.click(screen.getByRole('button', { name: 'Remove Spa weekend' }))
-    expect(confirm).toHaveBeenCalledWith('Remove the treat "Spa weekend"?')
+    const question = screen.getByRole('dialog', { name: 'Remove the treat “Spa weekend”?' })
+    // the first half second it takes no press (a double tap)
+    await new Promise((r) => setTimeout(r, 520))
+    fireEvent.click(within(question).getByRole('button', { name: 'Remove' }))
     expect(screen.queryByText('Spa weekend')).toBeNull()
     // focus: the next row's first button
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change Cake' }))

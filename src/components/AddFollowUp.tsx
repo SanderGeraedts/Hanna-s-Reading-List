@@ -10,6 +10,7 @@ import { cleanBuyLink } from '#/lib/wishlist'
 import { guessPatch, typedSeriesPatch } from '#/lib/seriesGuess'
 import type { SeriesGuess } from '#/lib/seriesGuess'
 import { EBOOK_REFUSED } from './EbookLink'
+import { DialogFoot } from './Dialog'
 import { PriceInput } from './PriceField'
 
 /** What the dialog calls as it closes early: saves a valid price or link still in its field. */
@@ -213,14 +214,14 @@ export function AddFollowUp({
               }}
             />
           )}
-          <div className="follow-up-actions">
+          <DialogFoot>
             <button type="button" className="btn" onClick={skipPrice}>
               Skip
             </button>
             <button type="button" className="btn primary" onClick={doneOrNext}>
               {afterHave() ? 'Next' : 'Done'}
             </button>
-          </div>
+          </DialogFoot>
         </>
       )}
       {step === 'series' && (
@@ -270,14 +271,14 @@ export function AddFollowUp({
               }}
             />
           </div>
-          <div className="follow-up-actions">
+          <DialogFoot>
             <button type="button" className="btn" onClick={skipSeries}>
               Skip
             </button>
             <button type="button" className="btn primary" onClick={doneSeries}>
               {afterSeries() ? 'Next' : 'Done'}
             </button>
-          </div>
+          </DialogFoot>
         </>
       )}
       {step === 'link' && (
@@ -312,14 +313,14 @@ export function AddFollowUp({
               </small>
             )}
           </div>
-          <div className="follow-up-actions">
+          <DialogFoot>
             <button type="button" className="btn" onClick={onDone}>
               Skip
             </button>
             <button type="button" className="btn primary" onClick={doneLink}>
               Done
             </button>
-          </div>
+          </DialogFoot>
         </>
       )}
     </div>
@@ -445,7 +446,7 @@ export function WishFollowUp({
           </small>
         )}
       </div>
-      <div className="follow-up-actions">
+      <DialogFoot>
         <button type="button" className="btn" onClick={onDone}>
           Skip
         </button>
@@ -458,7 +459,7 @@ export function WishFollowUp({
         >
           Done
         </button>
-      </div>
+      </DialogFoot>
     </div>
   )
 }

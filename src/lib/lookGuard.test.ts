@@ -17,26 +17,6 @@ const decls = declarations(css)
 
 /** Sections of styles.css (by the start of their heading) that are not converted yet, with their task. Only gets shorter. */
 const NOT_YET: Record<string, string> = {
-  'make a wish': 'T-0291, pop-ups',
-  'the monthly wrap-up': 'T-0291, pop-ups',
-  'the finishing party': 'T-0291, pop-ups',
-  'missing details': 'T-0291, pop-ups',
-  'the pile tournament': 'T-0291, pop-ups',
-  'her dog (T-0154)': 'T-0291, pop-ups',
-  "her dog's walks": 'T-0291, pop-ups',
-  'the 🐾 button': 'T-0291, pop-ups',
-  'her dog: About her': 'T-0291, pop-ups',
-  'the year poster': 'T-0291, pop-ups',
-  'podcasts': 'T-0291, pop-ups',
-  'the podcast treehouse': 'T-0291, pop-ups',
-  'The Advent calendar': 'T-0291, pop-ups',
-  'Sinterklaas': 'T-0291, pop-ups',
-  'her concerts': 'T-0291, pop-ups',
-  '📦 Blind date': 'T-0291, pop-ups',
-  '📔 Reading journal': 'T-0291, pop-ups',
-  'the shelf replay': 'T-0291, pop-ups',
-  'scan a barcode': 'T-0291, pop-ups',
-  'little magic moments': 'T-0291, pop-ups',
   'the book creatures': 'T-0292, worlds',
   'eggs, the album': 'T-0292, worlds',
   'the creature shop': 'T-0292, worlds',
@@ -82,12 +62,17 @@ const ALLOWED: Array<[RegExp, string]> = [
   [/^\.(?:album-(?:nook|spine|book|page|turn)|nook-|spine-|story-album)|^html\[data-night='on'\] \.album-page|^\.pattern-(?:gingham|dots|stripes|paper|linen|flowers)$/, 'the shelf with her albums, and an open album, are a scrapbook of their own'],
   [/^\.azscarf/, 'the knitted scarf is the A–Z plan page’s one picture'],
   [/^\.room-swatch|^\.wood-|^\.paper-(?:lavender|midnight)|^\.pattern-(?:swatch|\w+\.on-)/, 'samples of the room’s own woods and wallpapers'],
-  [/^\.evening-|^\.sparkle-burst/, 'light and dust over the 3D room'],
+  [/^\.evening-|^\.sparkle-/, 'light and dust over the 3D room'],
   [/^\.medal/, 'a felt medal (D-0038)'],
   [/^\.felt-patch|^\.album-inline/, 'the felt stickers of the albums and the month stamps'],
   [/^\.dash-cover\.blank|^\.series-s(?:helf|pine)/, 'a book’s own colour, and the little wooden shelf'],
   [/^\.btn\.storytel-link/, 'Storytel’s own orange'],
   [/^\.spice-fill/, 'hot peppers'],
+  [/^\.journal-/, 'the reading journal is a felt book with drawn pages'],
+  [/^\.(?:concert-gala|gala-|concert-ticket)/, 'the gala on its stage, and the paper ticket'],
+  [/^\.(?:th-|walk-(?:map|land))/, 'the drawn treehouse, and the map in the postcard book'],
+  [/^\.(?:advent-|blind-parcel|sint-present)|^button\.advent-door/, 'little doors and wrapped presents'],
+  [/^\.scanner/, 'the lines and words over the camera’s picture'],
 ]
 
 /** What still stood loose on the normal pages when this test came in (T-0290, step 2). Only goes down. */
@@ -130,8 +115,8 @@ describe('the shared set (D-0149)', () => {
   })
 
   it('the lists only get shorter, and name what is there', () => {
-    expect(Object.keys(NOT_YET).length).toBeLessThanOrEqual(58)
-    expect(ALLOWED.length).toBeLessThanOrEqual(9)
+    expect(Object.keys(NOT_YET).length).toBeLessThanOrEqual(38)
+    expect(ALLOWED.length).toBeLessThanOrEqual(14)
     expect(OLD_LOOK_VIEWS.length).toBeLessThanOrEqual(16)
     const sections = [...new Set(decls.map((d) => d.section))]
     for (const s of Object.keys(NOT_YET)) expect(sections.some((x) => x.startsWith(s)), s).toBe(true)

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useState } from 'react'
+import { Dialog, DialogFoot } from '../Dialog'
 import type { Episode, Podcast } from '#/lib/podcasts/store'
 import {
   MAX_PODCASTS,
@@ -52,42 +52,17 @@ export function PodcastSheet({ podcasts, onChange }: { podcasts: Podcast[] | und
   const open = usePodcastSheet()
   const list = podcasts ?? []
   const feeds = useFeeds(list)
-  const heading = useRef<HTMLHeadingElement>(null)
   const close = () => openPodcasts(null)
   const shown: SheetOpen = open && typeof open === 'object' && !list.some((p) => p.i === open.id) ? 'list' : open
-  useEffect(() => {
-    if (!shown) return
-    heading.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [shown && (typeof shown === 'object' ? shown.id : shown)])
-  if (!shown || typeof document === 'undefined') return null
+  if (!shown) return null
   const one = typeof shown === 'object' ? list.find((p) => p.i === shown.id)! : null
   const title = one ? one.n : shown === 'add' ? 'Add a podcast' : 'Podcasts'
-  return createPortal(
-    <div className="quick-backdrop" data-look="walnut" onClick={close}>
-      <section className="quick-sheet podcast-sheet" role="dialog" aria-modal="true" aria-labelledby="podcast-sheet-title" onClick={(e) => e.stopPropagation()}>
-        <div className="quick-head">
-          {shown !== 'list' && (
-            <button type="button" className="btn icon small" aria-label="Back to your podcasts" onClick={() => openPodcasts('list')}>
-              ‹
-            </button>
-          )}
-          <h2 id="podcast-sheet-title" ref={heading} tabIndex={-1}>
-            {shown === 'list' && <span aria-hidden>📼 </span>}
-            {title}
-          </h2>
-          <button type="button" className="btn icon small" aria-label="Close" onClick={close}>
-            ×
-          </button>
-        </div>
-        {shown === 'list' && <PodcastList list={list} feeds={feeds} />}
-        {shown === 'add' && <AddPodcast count={list.length} onAdd={(p) => (onChange((l) => [...l, p].slice(0, MAX_PODCASTS)), openPodcasts({ id: p.i }))} />}
-        {one && <OnePodcast key={one.i} podcast={one} feed={feeds.get(one.i)} onChange={(f, earn) => onChange((l) => changeOne(l, one.i, f), earn)} onRemove={() => (onChange((l) => l.filter((p) => p.i !== one.i)), openPodcasts('list'))} />}
-      </section>
-    </div>,
-    document.body,
+  return (
+    <Dialog title={title} emoji={shown === 'list' ? '📼' : undefined} onBack={shown === 'list' ? undefined : () => openPodcasts('list')} backLabel="Back to your podcasts" onClose={close}>
+      {shown === 'list' && <PodcastList list={list} feeds={feeds} />}
+      {shown === 'add' && <AddPodcast count={list.length} onAdd={(p) => (onChange((l) => [...l, p].slice(0, MAX_PODCASTS)), openPodcasts({ id: p.i }))} />}
+      {one && <OnePodcast key={one.i} podcast={one} feed={feeds.get(one.i)} onChange={(f, earn) => onChange((l) => changeOne(l, one.i, f), earn)} onRemove={() => (onChange((l) => l.filter((p) => p.i !== one.i)), openPodcasts('list'))} />}
+    </Dialog>
   )
 }
 
@@ -117,9 +92,11 @@ function PodcastList({ list, feeds }: { list: Podcast[]; feeds: Map<string, Feed
         })}
       </ul>
       {list.length < MAX_PODCASTS ? (
-        <button type="button" className="btn" onClick={() => openPodcasts('add')}>
-          + Add a podcast
-        </button>
+        <DialogFoot>
+          <button type="button" className="btn" onClick={() => openPodcasts('add')}>
+            + Add a podcast
+          </button>
+        </DialogFoot>
       ) : (
         <p className="muted small-text">The tape stack is full ({MAX_PODCASTS} podcasts). Remove one to add another.</p>
       )}

@@ -50,7 +50,7 @@ const open = (books: Book[], year = 2026, onClose = () => {}) =>
   render(<YearStory books={books} year={year} onShowBook={() => {}} onClose={onClose} />)
 const heading = () => document.querySelector<HTMLElement>('.story-heading')!.textContent
 const toEnd = () => {
-  for (let i = 0; i < 25; i++) fireEvent.keyDown(window, { key: 'ArrowRight' })
+  for (let i = 0; i < 25; i++) fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
 }
 
 describe('the story under pressure', () => {
@@ -64,15 +64,15 @@ describe('the story under pressure', () => {
 
   it('a very long title does not break the slide', () => {
     open([book({ id: 'a', title: LONG, authors: ['Someone'], pages: 400, rating: 5, finished: ['2026-05-05'] })])
-    fireEvent.keyDown(window, { key: 'ArrowRight' })
-    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
     expect(heading()).toBe('Book of the year')
     expect(document.querySelector('.story-title')!.textContent).toBe(LONG)
   })
 
   it('holding the key down stops at the last slide and never past it', () => {
     open([book({ id: 'a', title: 'A', pages: 100, finished: ['2026-05-05'] })])
-    for (let i = 0; i < 200; i++) fireEvent.keyDown(window, { key: 'ArrowRight' })
+    for (let i = 0; i < 200; i++) fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
     expect(heading()).toBe('Your 2026 poster')
     expect(document.querySelectorAll('.story-slide')).toHaveLength(1)
   })
@@ -84,7 +84,7 @@ describe('the story under pressure', () => {
     ])
     toEnd()
     // the summary, one before the poster, keeps its share picture
-    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowLeft' })
     fireEvent.click(screen.getByRole('button', { name: 'Share a picture of your 2026 in books' }))
     await vi.waitFor(() => expect(shared).toHaveBeenCalled())
     const spec = shared.mock.calls[0]![0] as { title: string; subtitle: string; tiles: unknown[] }
@@ -96,7 +96,7 @@ describe('the story under pressure', () => {
 
   it('a tap on Share or Back does not also move the story on', () => {
     open([book({ id: 'a', title: 'A', pages: 100, finished: ['2026-05-05'] })])
-    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
     const was = heading()
     fireEvent.click(screen.getByRole('button', { name: '‹ Back' }))
     expect(heading()).not.toBe(was)
@@ -109,7 +109,7 @@ describe('the story under pressure', () => {
   it('Escape, × and the backdrop all close it', () => {
     const closed = vi.fn()
     open([book({ id: 'a', title: 'A', pages: 100, finished: ['2026-05-05'] })], 2026, closed)
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(closed).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: 'Close the story' }))
     expect(closed).toHaveBeenCalledTimes(2)
@@ -121,7 +121,7 @@ describe('the story under pressure', () => {
   it('a year in the future is simply an empty story', () => {
     open([book({ id: 'a', title: 'A', pages: 100, finished: ['2026-05-05'] })], 2030)
     expect(heading()).toBe('2030')
-    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
     expect(heading()).toBe('2030 in books')
     expect(screen.queryByRole('button', { name: /^Share a picture/ })).toBeNull()
   })

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import type { Darts } from '#/lib/darts/store'
@@ -19,6 +19,7 @@ import { SEASON_STORY_SEEN, seasonStory, seasonStoryDue, seasonStoryLine } from 
 import type { SeasonSlide } from '#/lib/seasonStory'
 import { seasonStoryPreviewOf } from '#/lib/devPreview'
 import { Cover } from './common'
+import { FullScreen, ROUND } from './Dialog'
 import { StarRating } from './StarRating'
 import { SkyPicture } from './StarSky'
 import { useEntries } from './darts/useEntries'
@@ -95,153 +96,139 @@ export function SeasonStory({ books, span, onShowBook, onClose, darts, dog, gard
   const [at, setAt] = useState(0)
   const slide: SeasonSlide = story.slides[Math.min(at, story.slides.length - 1)]
   const last = at >= story.slides.length - 1
-  const stage = useRef<HTMLDivElement>(null)
   const next = useCallback(() => setAt((i) => Math.min(i + 1, story.slides.length - 1)), [story.slides.length])
   const back = useCallback(() => setAt((i) => Math.max(0, i - 1)), [])
 
-  // the story takes the keyboard while it is open; focus goes back to where it was on close. Once,
-  // on opening: the parent hands a new onClose on every render, and running this again would pull
-  // the focus back to the stage and forget where it came from (bug hunt, 5 December 2026)
-  const keys = useRef({ onClose, next, back })
-  keys.current = { onClose, next, back }
-  useEffect(() => {
-    const came = document.activeElement
-    stage.current?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return keys.current.onClose()
-      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter' || e.key === 'Spacebar') {
-        if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement) return
-        e.preventDefault()
-        keys.current.next()
-      }
-      if (e.key === 'ArrowLeft' || e.key === 'Backspace') {
-        e.preventDefault()
-        keys.current.back()
-      }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter' || e.key === 'Spacebar') {
+      // a button in the story handles its own Enter and Space
+      if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement) return
+      e.preventDefault()
+      next()
     }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      if (came instanceof HTMLElement && document.contains(came)) came.focus()
+    if (e.key === 'ArrowLeft' || e.key === 'Backspace') {
+      e.preventDefault()
+      back()
     }
-  }, [])
+  }
 
-  return createPortal(
-    <div className="story-backdrop" data-look="walnut" onClick={last ? undefined : next}>
-      <div className="story season-story" role="dialog" aria-modal="true" aria-label={`${story.label}: your season story`} tabIndex={-1} ref={stage}>
-        <div className="story-top">
-          <ol className="story-progress" aria-label={`Slide ${at + 1} of ${story.slides.length}`}>
-            {story.slides.map((s, i) => (
-              <li key={s.id} className={i <= at ? 'done' : undefined} aria-hidden />
-            ))}
-          </ol>
-          <button
-            type="button"
-            className="btn icon small story-close"
-            aria-label="Close the story"
-            onClick={(e) => {
-              e.stopPropagation()
-              onClose()
-            }}
-          >
-            ×
-          </button>
-        </div>
-
-        <div className="story-slide" aria-live="polite">
-          <h2 className={slide.kind === 'darts' ? 'story-heading big' : 'story-heading'}>{slide.title}</h2>
-          {slide.kind === 'book' && slide.book ? (
-            <div className="story-book">
-              <button
-                className="cover-btn"
-                aria-label={slide.book.title}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onShowBook(slide.book!.id)
-                }}
-              >
-                <Cover book={slide.book} />
-              </button>
-              <p className="story-title">{slide.book.title}</p>
-              {slide.stars !== undefined && <StarRating value={slide.stars} size="small" />}
-              {slide.label && <p className="muted">{slide.label}</p>}
-            </div>
-          ) : slide.kind === 'sky' ? (
-            <div className="season-sky">
-              <SkyPicture list={sky.constellations} bonus={sky.bonus} label={slide.title} width={300} height={200} />
-              {slide.value && <p className="story-value">{slide.value}</p>}
-              {slide.label && <p className="story-label">{slide.label}</p>}
-            </div>
-          ) : slide.kind === 'garden' && page ? (
-            <div className="season-garden">
-              <GardenPicture page={page} />
-              {slide.label && <p className="story-label">{slide.label}</p>}
-            </div>
-          ) : slide.kind === 'darts' && slide.rows ? (
-            <div className="story-summary">
-              <dl className="records">
-                {slide.rows.map(([k, v]) => (
-                  <div key={k}>
-                    <dt>{k}</dt>
-                    <dd>{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          ) : slide.kind === 'holiday' && slide.holidays ? (
-            <ul className="season-holidays">
-              {slide.holidays.map((h) => (
-                <li key={h.id}>
-                  <span className="season-holiday-emoji" aria-hidden>
-                    {h.emoji}
-                  </span>
-                  <strong>{h.name}</strong>
-                  {h.lines.map((l) => (
-                    <span key={l} className="muted small-text">
-                      {l}
-                    </span>
-                  ))}
-                </li>
+  return (
+    <FullScreen label={`${story.label}: your season story`} onClose={onClose} onKeyDown={onKey}>
+      <div className="story-backdrop" data-look="walnut" onClick={last ? undefined : next}>
+        <div className="story season-story">
+          <div className="story-top">
+            <ol className="story-progress" aria-label={`Slide ${at + 1} of ${story.slides.length}`}>
+              {story.slides.map((s, i) => (
+                <li key={s.id} className={i <= at ? 'done' : undefined} aria-hidden />
               ))}
-            </ul>
-          ) : slide.kind === 'welcome' ? (
-            <div className="season-sky season-welcome">
-              {slide.value && <p className="story-value">{slide.value}</p>}
-              <SkyPicture list={welcomeSky} label={`The ${story.next} sky`} width={300} height={170} outline />
-              {slide.label && <p className="story-label">{slide.label}</p>}
-              {slide.names && (
-                <ul className="story-places">
-                  {slide.names.map((n) => (
-                    <li key={n}>{n}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ) : (
-            <>
-              {slide.value && <p className="story-value">{slide.value}</p>}
-              {slide.label && <p className="story-label">{slide.label}</p>}
-            </>
-          )}
-        </div>
+            </ol>
+            <button
+              type="button"
+              className={`${ROUND} story-close`}
+              aria-label="Close the story"
+              onClick={(e) => {
+                e.stopPropagation()
+                onClose()
+              }}
+            >
+              ×
+            </button>
+          </div>
 
-        <div className="story-actions" onClick={(e) => e.stopPropagation()}>
-          <button type="button" className="btn small" disabled={at === 0} onClick={back}>
-            ‹ Back
-          </button>
-          {last ? (
-            <button type="button" className="btn primary small" onClick={onClose}>
-              Close
+          <div className="story-slide" aria-live="polite">
+            <h2 className={slide.kind === 'darts' ? 'story-heading big' : 'story-heading'}>{slide.title}</h2>
+            {slide.kind === 'book' && slide.book ? (
+              <div className="story-book">
+                <button
+                  className="cover-btn"
+                  aria-label={slide.book.title}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onShowBook(slide.book!.id)
+                  }}
+                >
+                  <Cover book={slide.book} />
+                </button>
+                <p className="story-title">{slide.book.title}</p>
+                {slide.stars !== undefined && <StarRating value={slide.stars} size="small" />}
+                {slide.label && <p className="muted">{slide.label}</p>}
+              </div>
+            ) : slide.kind === 'sky' ? (
+              <div className="season-sky">
+                <SkyPicture list={sky.constellations} bonus={sky.bonus} label={slide.title} width={300} height={200} />
+                {slide.value && <p className="story-value">{slide.value}</p>}
+                {slide.label && <p className="story-label">{slide.label}</p>}
+              </div>
+            ) : slide.kind === 'garden' && page ? (
+              <div className="season-garden">
+                <GardenPicture page={page} />
+                {slide.label && <p className="story-label">{slide.label}</p>}
+              </div>
+            ) : slide.kind === 'darts' && slide.rows ? (
+              <div className="story-summary">
+                <dl className="records">
+                  {slide.rows.map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ) : slide.kind === 'holiday' && slide.holidays ? (
+              <ul className="season-holidays">
+                {slide.holidays.map((h) => (
+                  <li key={h.id}>
+                    <span className="season-holiday-emoji" aria-hidden>
+                      {h.emoji}
+                    </span>
+                    <strong>{h.name}</strong>
+                    {h.lines.map((l) => (
+                      <span key={l} className="muted small-text">
+                        {l}
+                      </span>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            ) : slide.kind === 'welcome' ? (
+              <div className="season-sky season-welcome">
+                {slide.value && <p className="story-value">{slide.value}</p>}
+                <SkyPicture list={welcomeSky} label={`The ${story.next} sky`} width={300} height={170} outline />
+                {slide.label && <p className="story-label">{slide.label}</p>}
+                {slide.names && (
+                  <ul className="story-places">
+                    {slide.names.map((n) => (
+                      <li key={n}>{n}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              <>
+                {slide.value && <p className="story-value">{slide.value}</p>}
+                {slide.label && <p className="story-label">{slide.label}</p>}
+              </>
+            )}
+          </div>
+
+          <div className="story-actions" onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="btn small" disabled={at === 0} onClick={back}>
+              ‹ Back
             </button>
-          ) : (
-            <button type="button" className="btn primary small" onClick={next}>
-              Next ›
-            </button>
-          )}
+            {last ? (
+              <button type="button" className="btn primary small" onClick={onClose}>
+                Close
+              </button>
+            ) : (
+              <button type="button" className="btn primary small" onClick={next}>
+                Next ›
+              </button>
+            )}
+          </div>
         </div>
       </div>
-    </div>,
-    document.body,
+    </FullScreen>
   )
 }
 

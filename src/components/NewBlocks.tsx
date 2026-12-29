@@ -543,7 +543,20 @@ export function BadgeToasts({ books, accountId, ready, extras }: { books: Book[]
     if (now.show.length) setQueue((q) => [...q, ...now.show.filter((b) => !q.some((o) => o.id === b.id))].slice(0, 3))
   }, [earned, key])
 
-  const b = queue[0]
+  // while a pop-up is open the message would lie under it: it waits, and its seconds start then
+  const [covered, setCovered] = useState(false)
+  const waiting = queue.length > 0
+  useEffect(() => {
+    if (!waiting) return
+    const look = () => setCovered(!!document.querySelector('dialog[open]'))
+    look()
+    const t = window.setInterval(look, 300)
+    return () => window.clearInterval(t)
+  }, [waiting])
+  // one that is showing already stays
+  const showing = useRef<string | null>(null)
+  const b = queue[0] && (!covered || showing.current === queue[0].id) && (showing.current !== null || !document.querySelector('dialog[open]')) ? queue[0] : undefined
+  showing.current = b?.id ?? null
   // a new medal: confetti, bigger for silver and gold (Confetti draws nothing with reduced motion)
   useEffect(() => {
     if (!b) return

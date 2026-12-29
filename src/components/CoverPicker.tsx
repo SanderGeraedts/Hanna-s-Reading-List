@@ -4,7 +4,7 @@ import type { Book } from '#/lib/library'
 import { analyzeCover, coverUrlForId, spineFromCover } from '#/lib/cover'
 import { getCoverChoices } from '#/server/openLibrary'
 import { shrinkImage } from '#/lib/coverPhoto'
-import { useLookAttr } from './OldLook'
+import { Dialog, DialogFoot } from './Dialog'
 
 interface Props {
   book: Book
@@ -17,15 +17,10 @@ interface Props {
  * or a photo / image file of your own.
  */
 export function CoverPicker({ book, onChange, onClose }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const look = useLookAttr()
+  const file = useRef<HTMLInputElement>(null)
   const [choices, setChoices] = useState<number[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-
-  useEffect(() => {
-    dialog.current?.showModal()
-  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -49,7 +44,7 @@ export function CoverPicker({ book, onChange, onClose }: Props) {
     }
     // her new cover gives its main colour and its second colour (D-0027: her own action)
     onChange({ coverUrl: url, coverAspect: analysis.aspect, ...spineFromCover(analysis), accent: analysis.accent })
-    dialog.current?.close()
+    onClose()
   }
 
   const upload = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -71,60 +66,46 @@ export function CoverPicker({ book, onChange, onClose }: Props) {
   }
 
   return (
-    <dialog
-      ref={dialog}
-      className="dialog"
-      {...look}
-      onClose={onClose}
-      onClick={(e) => {
-        if (e.target === dialog.current) dialog.current?.close()
-      }}
-    >
-      <div className="dialog-body">
-        <header className="dialog-header">
-          <h2>Change cover</h2>
-          <button className="icon-btn" onClick={() => dialog.current?.close()} aria-label="Close">
-            ×
-          </button>
-        </header>
-        <p className="muted">
-          Pick another edition's cover for <em>{book.title}</em>, or use your own picture.
-        </p>
+    <Dialog title="Change cover" onClose={onClose}>
+      <p className="muted">
+        Pick another edition's cover for <em>{book.title}</em>, or use your own picture.
+      </p>
 
-        <label className="btn upload-btn">
+      <input ref={file} type="file" accept="image/*" onChange={upload} hidden />
+      <DialogFoot>
+        <button type="button" className="btn" disabled={!!busy} onClick={() => file.current?.click()}>
           {busy === 'upload' ? 'Loading…' : 'Upload a picture…'}
-          <input type="file" accept="image/*" onChange={upload} hidden />
-        </label>
+        </button>
+      </DialogFoot>
 
-        {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
 
-        {choices === null ? (
-          <p className="muted">Looking for covers…</p>
-        ) : choices.length === 0 ? (
-          <p className="muted">Open Library has no other covers for this book.</p>
-        ) : (
-          <ul className="cover-grid">
-            {choices.map((id) => {
-              const url = coverUrlForId(id)
-              const current = book.coverUrl === url
-              return (
-                <li key={id}>
-                  <button
-                    className={`cover-choice${current ? ' current' : ''}`}
-                    disabled={!!busy}
-                    aria-label={current ? 'Current cover' : 'Use this cover'}
-                    aria-pressed={current}
-                    onClick={() => apply(url, String(id))}
-                  >
-                    <img src={coverUrlForId(id, 'M')} alt="" loading="lazy" />
-                    {busy === String(id) && <span className="cover-busy">…</span>}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </div>
-    </dialog>
+      {choices === null ? (
+        <p className="muted dialog-waits">Looking for covers…</p>
+      ) : choices.length === 0 ? (
+        <p className="muted">Open Library has no other covers for this book.</p>
+      ) : (
+        <ul className="cover-grid">
+          {choices.map((id) => {
+            const url = coverUrlForId(id)
+            const current = book.coverUrl === url
+            return (
+              <li key={id}>
+                <button
+                  className={`cover-choice${current ? ' current' : ''}`}
+                  disabled={!!busy}
+                  aria-label={current ? 'Current cover' : 'Use this cover'}
+                  aria-pressed={current}
+                  onClick={() => apply(url, String(id))}
+                >
+                  <img src={coverUrlForId(id, 'M')} alt="" loading="lazy" />
+                  {busy === String(id) && <span className="cover-busy">…</span>}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Dialog>
   )
 }

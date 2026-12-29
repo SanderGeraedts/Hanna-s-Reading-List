@@ -152,17 +152,22 @@ describe('read the series', () => {
     expect(screen.queryByRole('button', { name: '＋ Add a series' })).toBeNull()
   })
 
-  it('removes a pick after a confirm, and does nothing when she says no', () => {
+  it('removes a pick after a confirm, and does nothing when she says no', async () => {
     const onRemove = vi.fn()
-    render(<SeriesChallengeCard books={shelf} year={2026} own={picks} editable onAdd={() => {}} onRemove={onRemove} />)
+    const shown = render(<SeriesChallengeCard books={shelf} year={2026} own={picks} editable onAdd={() => {}} onRemove={onRemove} />)
     const remove = screen.getByRole('button', { name: 'Remove Throne of Glass from the challenge' })
-    const ask = vi.fn().mockReturnValue(false)
-    vi.stubGlobal('confirm', ask)
     fireEvent.click(remove)
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove “Throne of Glass” from the challenge?' })).getByRole('button', { name: 'Keep it' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(onRemove).not.toHaveBeenCalled()
-    ask.mockReturnValue(true)
     fireEvent.click(remove)
-    expect(onRemove).toHaveBeenCalledWith('p1')
+    // her list changed while the question was open: yes works on what there is now
+    const later = vi.fn()
+    shown.rerender(<SeriesChallengeCard books={shelf} year={2026} own={picks} editable onAdd={() => {}} onRemove={later} />)
+    await new Promise((r) => setTimeout(r, 520))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+    expect(later).toHaveBeenCalledWith('p1')
+    expect(onRemove).not.toHaveBeenCalled()
   })
 
   it('a past year shows the rows but no way to change them', () => {

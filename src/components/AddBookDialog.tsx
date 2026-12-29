@@ -1,7 +1,7 @@
 import { pileFill } from '#/lib/someday'
 import { PileMeter } from './Someday'
 import { guessLanguage } from '#/lib/languages'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { getWorkDetails, lookupIsbn, searchBooks } from '#/server/openLibrary'
 import type { SearchResult } from '#/server/openLibrary'
@@ -23,6 +23,7 @@ import { CoverStep } from './CoverStep'
 import { AddFollowUp, WishFollowUp } from './AddFollowUp'
 import type { FollowUpHandle } from './AddFollowUp'
 import { PriceInput } from './PriceField'
+import { Dialog, DialogFoot, HiddenPart } from './Dialog'
 
 export type Tab = 'search' | 'scan' | 'isbn' | 'manual' | 'storytel' | 'wish' | 'sleep'
 
@@ -66,15 +67,11 @@ export function AddBookDialog({
   const tabsArea = useRef<HTMLDivElement>(null)
   /** after the follow-up, focus goes back into the tab she was on */
   const refocus = useRef(false)
-  const dialog = useRef<HTMLDialogElement>(null)
-
-  useEffect(() => {
-    const d = dialog.current
-    if (!d) return
-    d.showModal()
-    // showModal() focuses the first focusable element (the close button); move focus to the input
-    d.querySelector<HTMLInputElement>('.tab-panel input')?.focus()
-  }, [])
+  const close = () => {
+    // closing early keeps what was valid in the follow-up
+    followUpHandle.current?.flush()
+    onClose()
+  }
 
   useEffect(() => {
     if (followUp || !refocus.current) return
@@ -92,139 +89,122 @@ export function AddBookDialog({
   const followUpBook = followUp && (existing.find((b) => b.id === followUp.book.id) ?? followUp.book)
 
   return (
-    <dialog
-      ref={dialog}
-      className="dialog"
-      onClose={() => {
-        // closing early keeps what was valid in the follow-up
-        followUpHandle.current?.flush()
-        onClose()
-      }}
-      onClick={(e) => {
-        if (e.target === dialog.current) dialog.current?.close()
-      }}
-    >
-      <div className="dialog-body">
-        <header className="dialog-header">
-          <h2>Add a book</h2>
-          <button className="icon-btn" onClick={() => dialog.current?.close()} aria-label="Close">
-            ×
-          </button>
-        </header>
-        {/* the pile cap (D-0138): a book added to read goes on the pile; when it is full she picks which book makes room */}
-        <p className="muted small-text add-pile">
-          {pileFill(existing).room ? 'A book you still want to read goes on your pile' : 'Your pile is full: a new book asks which one makes room'} · <PileMeter books={existing} />
-        </p>
-        {followUp &&
-          followUpBook &&
-          (followUp.from === 'wish' ? (
-            <WishFollowUp
-              key={followUp.book.id}
-              book={followUpBook}
-              onUpdate={onUpdate}
-              handle={followUpHandle}
-              onDone={() => {
-                refocus.current = true
-                setFollowUp(null)
-              }}
-            />
-          ) : (
-            <AddFollowUp
-              key={followUp.book.id}
-              book={followUpBook}
-              from={followUp.from}
-              onUpdate={onUpdate}
-              handle={followUpHandle}
-              askSeries={
-                ASKS_SERIES.includes(followUp.from) && !followUpBook.series?.trim() && !followUpBook.seriesAsked
-              }
-              seriesGuesses={seriesGuesses(followUpBook, shelf.filter((b) => b.id !== followUpBook.id))}
-              onDone={() => {
-                refocus.current = true
-                setFollowUp(null)
-              }}
-            />
-          ))}
-        {/* the tabs stay as she left them (her search, the scanner) while the follow-up shows */}
-        <div className="add-tabs" ref={tabsArea} hidden={!!followUp}>
-        <div className="tabs" role="tablist">
-          {(
-            [
-              ['search', 'Search'],
-              ['scan', 'Scan'],
-              ['isbn', 'ISBN'],
-              ['manual', 'Manual'],
-              ['storytel', 'Storytel'],
-              ['wish', 'Wishlist'],
-              ['sleep', '🌙 Sleep read'],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              role="tab"
-              aria-selected={tab === key}
-              className={tab === key ? 'tab active' : 'tab'}
-              onClick={() => setTab(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {tab === 'search' && <SearchTab existing={existing} onAdd={addFrom('search')} />}
-        {tab === 'scan' && (
-          <BatchScan
-            existing={existing}
-            onAdd={onAdd}
-            onClose={() => dialog.current?.close()}
-            paused={!!followUp}
-            onManual={(isbn) => {
-              setManualIsbn(isbn)
-              setTab('manual')
-            }}
-          />
-        )}
-        {tab === 'isbn' && <IsbnTab onAdd={addFrom('isbn')} />}
-        {tab === 'manual' && <ManualTab onAdd={addFrom('manual')} isbn={manualIsbn} existing={existing} />}
-        {/* a sleep read straight onto the Sleep shelf, like the wishlist (Hanna, 3 Dec): it doesn't count on the pile */}
-        {tab === 'sleep' && (
-          <>
-            <p className="muted small-text">A sleep read goes straight onto your 🌙 Sleep shelf · it doesn’t count on your pile</p>
-            <SearchTab existing={existing} onAdd={onAdd} mode="sleep" />
-          </>
-        )}
-        {tab === 'wish' && (
-          <WishTab
-            existing={existing}
-            onAdd={addFrom('wish')}
-            onAddScanned={onAdd}
-            initialQuery={initialQuery}
-            paused={!!followUp}
-            onClose={() => dialog.current?.close()}
-            onManual={(isbn) => {
-              setManualIsbn(isbn)
-              setTab('manual')
-            }}
-          />
-        )}
-        {tab === 'storytel' && (
-          <StorytelTab
-            existing={existing}
-            onAdd={onAdd}
+    <Dialog title="Add a book" tall onClose={close}>
+      {/* the pile cap (D-0138): a book added to read goes on the pile; when it is full she picks which book makes room */}
+      <p className="muted small-text add-pile">
+        {pileFill(existing).room ? 'A book you still want to read goes on your pile' : 'Your pile is full: a new book asks which one makes room'} · <PileMeter books={existing} />
+      </p>
+      {followUp &&
+        followUpBook &&
+        (followUp.from === 'wish' ? (
+          <WishFollowUp
+            key={followUp.book.id}
+            book={followUpBook}
             onUpdate={onUpdate}
-            login={storytelLogin}
-            onLogin={onStorytelLogin}
+            handle={followUpHandle}
+            onDone={() => {
+              refocus.current = true
+              setFollowUp(null)
+            }}
           />
-        )}
-        </div>
-        <p className="attribution">
-          Book data and covers from{' '}
-          <a href="https://openlibrary.org" target="_blank" rel="noreferrer">
-            Open Library
-          </a>
-          .
-        </p>
+        ) : (
+          <AddFollowUp
+            key={followUp.book.id}
+            book={followUpBook}
+            from={followUp.from}
+            onUpdate={onUpdate}
+            handle={followUpHandle}
+            askSeries={
+              ASKS_SERIES.includes(followUp.from) && !followUpBook.series?.trim() && !followUpBook.seriesAsked
+            }
+            seriesGuesses={seriesGuesses(followUpBook, shelf.filter((b) => b.id !== followUpBook.id))}
+            onDone={() => {
+              refocus.current = true
+              setFollowUp(null)
+            }}
+          />
+        ))}
+      {/* the tabs stay as she left them (her search, the scanner) while the follow-up shows */}
+      <HiddenPart hidden={!!followUp}>
+      <div className="add-tabs" ref={tabsArea} hidden={!!followUp}>
+      <div className="tabs" role="tablist">
+        {(
+          [
+            ['search', 'Search'],
+            ['scan', 'Scan'],
+            ['isbn', 'ISBN'],
+            ['manual', 'Manual'],
+            ['storytel', 'Storytel'],
+            ['wish', 'Wishlist'],
+            ['sleep', '🌙 Sleep read'],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            role="tab"
+            aria-selected={tab === key}
+            className={tab === key ? 'tab active' : 'tab'}
+            onClick={() => setTab(key)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-    </dialog>
+      {tab === 'search' && <SearchTab existing={existing} onAdd={addFrom('search')} />}
+      {tab === 'scan' && (
+        <BatchScan
+          existing={existing}
+          onAdd={onAdd}
+          onClose={close}
+          paused={!!followUp}
+          onManual={(isbn) => {
+            setManualIsbn(isbn)
+            setTab('manual')
+          }}
+        />
+      )}
+      {tab === 'isbn' && <IsbnTab onAdd={addFrom('isbn')} />}
+      {tab === 'manual' && <ManualTab onAdd={addFrom('manual')} isbn={manualIsbn} existing={existing} />}
+      {/* a sleep read straight onto the Sleep shelf, like the wishlist (Hanna, 3 Dec): it doesn't count on the pile */}
+      {tab === 'sleep' && (
+        <>
+          <p className="muted small-text">A sleep read goes straight onto your 🌙 Sleep shelf · it doesn’t count on your pile</p>
+          <SearchTab existing={existing} onAdd={onAdd} mode="sleep" />
+        </>
+      )}
+      {tab === 'wish' && (
+        <WishTab
+          existing={existing}
+          onAdd={addFrom('wish')}
+          onAddScanned={onAdd}
+          initialQuery={initialQuery}
+          paused={!!followUp}
+          onClose={close}
+          onManual={(isbn) => {
+            setManualIsbn(isbn)
+            setTab('manual')
+          }}
+        />
+      )}
+      {tab === 'storytel' && (
+        <StorytelTab
+          existing={existing}
+          onAdd={onAdd}
+          onUpdate={onUpdate}
+          login={storytelLogin}
+          onLogin={onStorytelLogin}
+        />
+      )}
+      </div>
+      </HiddenPart>
+      <p className="attribution">
+        Book data and covers from{' '}
+        <a href="https://openlibrary.org" target="_blank" rel="noreferrer">
+          Open Library
+        </a>
+        .
+      </p>
+    </Dialog>
   )
 }
 
@@ -246,7 +226,10 @@ function SearchTab({
   onAdd,
   mode = 'shelf',
   initialQuery = '',
+  onChoosing,
 }: {
+  /** told when the cover step opens and closes */
+  onChoosing?: (choosing: boolean) => void
   existing: Book[]
   onAdd: (b: NewBook) => void
   mode?: 'shelf' | 'wish' | 'sleep'
@@ -259,6 +242,7 @@ function SearchTab({
   const [added, setAdded] = useState<Set<string>>(new Set())
   /** the result she tapped, while the cover step is open; nothing is added yet */
   const [choosing, setChoosing] = useState<SearchResult | null>(null)
+  useEffect(() => onChoosing?.(!!choosing), [choosing, onChoosing])
 
   useEffect(() => {
     const q = query.trim()
@@ -316,6 +300,7 @@ function SearchTab({
         className="input"
         type="search"
         autoFocus
+        data-autofocus
         placeholder="Title, author or both…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -384,6 +369,10 @@ function WishTab({
   paused: boolean
 }) {
   const [scanning, setScanning] = useState(false)
+  /** her button in the foot only while the form is open, and not beside the cover step's own */
+  const [byHand, setByHand] = useState(false)
+  const [choosing, setChoosing] = useState(false)
+  const formId = useId()
   const empty = { title: '', author: '', price: '', buy: '' }
   const [form, setForm] = useState(empty)
   const [problem, setProblem] = useState<string | null>(null)
@@ -432,10 +421,10 @@ function WishTab({
       <button type="button" className="btn wish-scan" onClick={() => setScanning(true)}>
         <span aria-hidden>📷</span> Scan a book in a shop
       </button>
-      <SearchTab existing={existing} onAdd={onAdd} mode="wish" initialQuery={initialQuery} />
-      <details className="tab-panel wish-by-hand">
+      <SearchTab existing={existing} onAdd={onAdd} mode="wish" initialQuery={initialQuery} onChoosing={setChoosing} />
+      <details className="tab-panel wish-by-hand" onToggle={(e) => setByHand(e.currentTarget.open)}>
         <summary>By hand</summary>
-        <form onSubmit={submit}>
+        <form id={formId} onSubmit={submit}>
           <label className="field">
             <span>Title *</span>
             <input className="input" required value={form.title} onChange={set('title')} />
@@ -458,9 +447,13 @@ function WishTab({
             <input className="input" type="text" inputMode="url" placeholder="https://…" value={form.buy} onChange={set('buy')} />
           </label>
           {problem && <p className="error">{problem}</p>}
-          <button className="btn" disabled={!form.title.trim()}>
-            Add to wishlist
-          </button>
+          {byHand && !choosing && (
+            <DialogFoot>
+              <button className="btn primary" form={formId} disabled={!form.title.trim()}>
+                Add to wishlist
+              </button>
+            </DialogFoot>
+          )}
         </form>
       </details>
     </>
@@ -499,6 +492,7 @@ function IsbnTab({ onAdd }: { onAdd: (b: NewBook) => void }) {
         <input
           className="input"
           autoFocus
+          data-autofocus
           inputMode="numeric"
           placeholder="9780141439518"
           value={isbn}
@@ -528,6 +522,8 @@ function ManualTab({ onAdd, isbn, existing }: { onAdd: (b: NewBook) => void; isb
     setProblem(null)
   }
 
+  const formId = useId()
+
   function submit(e: FormEvent) {
     e.preventDefault()
     const title = form.title.trim()
@@ -556,11 +552,11 @@ function ManualTab({ onAdd, isbn, existing }: { onAdd: (b: NewBook) => void; isb
   }
 
   return (
-    <form className="tab-panel" onSubmit={submit}>
+    <form className="tab-panel" id={formId} onSubmit={submit}>
       {isbn && <p className="muted">Scanned ISBN {isbn}. Open Library doesn't know it, so fill in the rest by hand.</p>}
       <label className="field">
         <span>Title *</span>
-        <input className="input" autoFocus required value={form.title} onChange={set('title')} />
+        <input className="input" autoFocus data-autofocus required value={form.title} onChange={set('title')} />
       </label>
       <AuthorField
         value={form.author}
@@ -591,9 +587,11 @@ function ManualTab({ onAdd, isbn, existing }: { onAdd: (b: NewBook) => void; isb
       </label>
       {problem && <p className="error">{problem}</p>}
       {done && <p className="success">Added to the shelf.</p>}
-      <button className="btn" disabled={!form.title.trim()}>
-        Add book
-      </button>
+      <DialogFoot>
+        <button className="btn primary" form={formId} disabled={!form.title.trim()}>
+          Add book
+        </button>
+      </DialogFoot>
     </form>
   )
 }
@@ -689,6 +687,7 @@ function StorytelTab({
         <input
           className="input"
           type="email"
+          data-autofocus
           autoComplete="username"
           required
           disabled={busy}

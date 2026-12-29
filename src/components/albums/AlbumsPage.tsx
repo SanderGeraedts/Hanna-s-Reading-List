@@ -205,7 +205,7 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
           ? [{ key: 'shelf', title: '', node: <Trophies matches={darts.matches} nick={darts.nick} worm={darts.worm} books={new Map(books.map((b) => [b.id, b]))} onShowBook={onShowBook} /> }]
           : empty('Win a darts match against The Bookworm for your first trophy.')
       case 'souvenirs':
-        return [{ key: 'all', title: 'Shelf treasures', node: <ShelfTreasuresCollection treasures={treasures?.all ?? []} shelf={treasures?.shelf} dogPoints={treasures?.dogPoints} inline /> }]
+        return [{ key: 'all', title: 'Shelf treasures', node: <ShelfTreasuresCollection treasures={treasures?.all ?? []} shelf={treasures?.shelf} dogPoints={treasures?.dogPoints} /> }]
       case 'finds': {
         const pages: Page[] = []
         if (more.treasures.found.size > 0) pages.push({ key: 'box', title: '', node: <CollectionBox more={more} /> })
@@ -214,7 +214,7 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
       }
       case 'celebrations':
         return [
-          { key: 'all', title: 'Keepsakes', node: <CelebrationsCollection books={books} settings={celebrations} inline /> },
+          { key: 'all', title: 'Keepsakes', node: <CelebrationsCollection books={books} settings={celebrations} /> },
           // her concert tickets (Hanna, 5 December 2026): a page of their own once the first is kept
           ...(tickets.length ? [{ key: 'concerts', title: '🎼 Concerts', node: <ConcertTickets tickets={tickets} /> }] : []),
           ...(blindDates.length ? [{ key: 'blind-dates', title: '💝 Blind dates', node: <BlindDateStickers books={blindDates} onShowBook={onShowBook} /> }] : []),
@@ -368,7 +368,7 @@ function AlbumBook({ album, pages, onClose }: { album: ShelfAlbum; pages: Page[]
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-      if (document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]')) return
+      if (document.querySelector('dialog[open]')) return
       if (e.key === 'ArrowRight') setAt((i) => turnPage(i, 1, pages.length))
       if (e.key === 'ArrowLeft') setAt((i) => turnPage(i, -1, pages.length))
       if (e.key === 'Escape') onClose()

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { DETAILS, DETAIL_LABEL, DETAIL_TAB, LOOKABLE, foundPatch, missingByDetail, misses } from '#/lib/missingDetails'
 import type { Detail, Found } from '#/lib/missingDetails'
 import { findBackText } from '#/lib/findBackText'
 import { lookUpGenres, lookUpPlaces } from '#/lib/useBookDetails'
 import { openNextBookOn } from './bookPanelTab'
+import { Dialog, DialogFoot } from './Dialog'
 import { walkList } from './MissingWalk'
 
 /**
@@ -51,10 +52,6 @@ export function MissingDetails({
   /** go through the books one at a time, starting with this one */
   onWalk?: (first: Book) => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    dialog.current?.showModal()
-  }, [])
   const missing = useMemo(() => missingByDetail(books), [books])
   const [notFound, setNotFound] = useState(readNotFound)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
@@ -138,102 +135,96 @@ export function MissingDetails({
 
   const open = (b: Book, d: Detail) => {
     openNextBookOn(DETAIL_TAB[d])
-    dialog.current?.close()
+    onClose()
     onShowBook(b.id)
   }
   const title = (id: string) => books.find((b) => b.id === id)?.title ?? ''
 
-  return (
-    <dialog className="dialog missing-dialog" ref={dialog} onClose={onClose} aria-labelledby="missing-title">
-      <div className="dialog-body">
-        <div className="dialog-header">
-          <h2 id="missing-title">Missing details</h2>
-          <button type="button" className="btn icon small" aria-label="Close" onClick={() => dialog.current?.close()}>
-            ×
-          </button>
-        </div>
+  const walk = onWalk && walkList(books).length > 0 && (
+    <button
+      type="button"
+      className="btn"
+      onClick={() => {
+        const first = walkList(books)[0]
+        onClose()
+        onWalk(first)
+      }}
+    >
+      Go through them one by one ({walkList(books).length} {walkList(books).length === 1 ? 'book' : 'books'})
+    </button>
+  )
 
-        {found === null ? (
-          <div className="missing-lookup">
-            <p className="small-text">
-              Back texts, genres and countries can be looked up on Open Library. You see what it finds before anything is saved, and it only fills
-              empty fields.
-            </p>
-            <button type="button" className="btn primary small" disabled={progress !== null || toLookUp.length === 0} onClick={() => void lookUp()}>
+  return (
+    <Dialog title="Missing details" onClose={onClose} className="missing-dialog">
+      {found === null ? (
+        <div className="missing-lookup">
+          <p className="small-text">
+            Back texts, genres and countries can be looked up on Open Library. You see what it finds before anything is saved, and it only fills
+            empty fields.
+          </p>
+          <DialogFoot>
+            {walk}
+            <button type="button" className="btn primary" disabled={progress !== null || toLookUp.length === 0} onClick={() => void lookUp()}>
               {progress ? `Looking up ${progress.done} of ${progress.total}…` : toLookUp.length ? `Look them up (${toLookUp.length} ${toLookUp.length === 1 ? 'book' : 'books'})` : 'Nothing left to look up'}
             </button>
-          </div>
-        ) : (
-          <section className="missing-found" aria-label="Found on Open Library">
-            <ul>
-              {found.map((f) => (
-                <li key={f.id}>
-                  <strong>{title(f.id)}</strong>
-                  {(['back', 'genres', 'places'] as const).map(
-                    (d) =>
-                      f[d] !== undefined && (
-                        <label key={d} className="missing-pick">
-                          <input type="checkbox" checked={keep[f.id]?.has(d) ?? false} onChange={() => toggle(f.id, d)} />
-                          <span>
-                            <span className="muted small-text">{DETAIL_LABEL[d]}: </span>
-                            {d === 'back' ? (f.back!.length > 220 ? `${f.back!.slice(0, 220)}…` : f.back) : (f[d] as string[]).join(', ')}
-                          </span>
-                        </label>
-                      ),
-                  )}
+          </DialogFoot>
+        </div>
+      ) : (
+        <section className="missing-found" aria-label="Found on Open Library">
+          <ul>
+            {found.map((f) => (
+              <li key={f.id}>
+                <strong>{title(f.id)}</strong>
+                {(['back', 'genres', 'places'] as const).map(
+                  (d) =>
+                    f[d] !== undefined && (
+                      <label key={d} className="missing-pick">
+                        <input type="checkbox" checked={keep[f.id]?.has(d) ?? false} onChange={() => toggle(f.id, d)} />
+                        <span>
+                          <span className="muted small-text">{DETAIL_LABEL[d]}: </span>
+                          {d === 'back' ? (f.back!.length > 220 ? `${f.back!.slice(0, 220)}…` : f.back) : (f[d] as string[]).join(', ')}
+                        </span>
+                      </label>
+                    ),
+                )}
+              </li>
+            ))}
+          </ul>
+          <DialogFoot>
+            <button type="button" className="btn" onClick={() => setFound(null)}>
+              Skip all
+            </button>
+            <button type="button" className="btn primary" onClick={save}>
+              Save
+            </button>
+          </DialogFoot>
+        </section>
+      )}
+
+      {DETAILS.map((d) => (
+        <details key={d} className="missing-detail">
+          <summary>
+            {DETAIL_LABEL[d]} <span className="muted small-text">· {missing[d].length ? `${missing[d].length} missing` : 'all filled in ✓'}</span>
+          </summary>
+          {missing[d].length > 0 && (
+            <ul className="missing-books">
+              {missing[d].map((b) => (
+                <li key={b.id}>
+                  <button type="button" className="link-btn" onClick={() => open(b, d)}>
+                    {b.title}
+                  </button>
+                  {notFound.has(`${b.id}:${d}`) && <span className="muted small-text"> · not found online</span>}
                 </li>
               ))}
             </ul>
-            <div className="challenge-actions">
-              <button type="button" className="btn primary small" onClick={save}>
-                Save
-              </button>
-              <button type="button" className="btn small" onClick={() => setFound(null)}>
-                Skip all
-              </button>
-            </div>
-          </section>
-        )}
+          )}
+        </details>
+      ))}
 
-        {onWalk && walkList(books).length > 0 && (
-          <button
-            type="button"
-            className="btn small"
-            onClick={() => {
-              const first = walkList(books)[0]
-              dialog.current?.close()
-              onWalk(first)
-            }}
-          >
-            Go through them one by one ({walkList(books).length} {walkList(books).length === 1 ? 'book' : 'books'})
-          </button>
-        )}
-
-        {DETAILS.map((d) => (
-          <details key={d} className="missing-detail">
-            <summary>
-              {DETAIL_LABEL[d]} <span className="muted small-text">· {missing[d].length ? `${missing[d].length} missing` : 'all filled in ✓'}</span>
-            </summary>
-            {missing[d].length > 0 && (
-              <ul className="missing-books">
-                {missing[d].map((b) => (
-                  <li key={b.id}>
-                    <button type="button" className="link-btn" onClick={() => open(b, d)}>
-                      {b.title}
-                    </button>
-                    {notFound.has(`${b.id}:${d}`) && <span className="muted small-text"> · not found online</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </details>
-        ))}
-
-        <p className="visually-hidden" role="status" aria-live="polite">
-          {said}
-        </p>
-        {said && <p className="small-text">{said}</p>}
-      </div>
-    </dialog>
+      <p className="visually-hidden" role="status" aria-live="polite">
+        {said}
+      </p>
+      {said && <p className="small-text">{said}</p>}
+    </Dialog>
   )
 }

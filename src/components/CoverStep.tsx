@@ -5,6 +5,7 @@ import { shrinkImage } from '#/lib/coverPhoto'
 import { getCoverChoices } from '#/server/openLibrary'
 import type { SearchResult } from '#/server/openLibrary'
 import type { PickedCover } from '#/lib/buildBook'
+import { DialogFoot } from './Dialog'
 
 export type { PickedCover }
 
@@ -184,14 +185,14 @@ export function CoverStep({ result, addLabel = 'Add this one', onAdd, onBack }: 
         <input type="file" accept="image/*" capture="environment" onChange={takePhoto} hidden />
       </label>
 
-      <div className="follow-up-actions">
+      <DialogFoot>
         <button type="button" className="btn" disabled={busy} onClick={onBack}>
           Back
         </button>
         <button type="button" className="btn primary" disabled={busy || loading} onClick={add}>
           {choices.length === 0 ? 'Add without a cover' : addLabel}
         </button>
-      </div>
+      </DialogFoot>
     </div>
   )
 }

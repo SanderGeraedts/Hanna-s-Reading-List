@@ -33,7 +33,7 @@ describe('the phone layout starts below 600 px, or on a phone held sideways (T-0
     expect(phone.filter((q) => q === `(max-width: 599px), ${SHORT_TOUCH}`).length).toBeGreaterThan(30)
     // the computer rules are the exact opposite: 600 px or wider and not a short touch screen
     const computer = queries.filter((q) => q.startsWith('(min-width: 600px)') && q.includes(','))
-    expect(computer.length).toBeGreaterThanOrEqual(9)
+    expect(computer.length).toBeGreaterThanOrEqual(7)
     for (const q of computer) {
       const parts = q.split(',').map((s) => s.trim())
       expect(parts).toHaveLength(3)

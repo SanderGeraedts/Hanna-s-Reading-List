@@ -76,8 +76,10 @@ function setup(existing: Book[] = [], initialTab: 'wish' | 'sleep' = 'wish') {
 const tab = (name: string) => screen.getByRole('tab', { name })
 /** the wish follow-up, so its fields are not confused with the By-hand form's */
 const fu = () => within(document.querySelector('.add-follow-up') as HTMLElement)
-/** the cover step's own primary button, not the By-hand form's */
-const coverAdd = () => within(document.querySelector('.cover-step') as HTMLElement).getByRole('button', { name: 'Add to wishlist' })
+/** the pop-up's own buttons, not those of the search results (T-0291) */
+const foot = () => within(document.querySelector('.dialog-foot') as HTMLElement)
+/** the cover step's own primary button */
+const coverAdd = () => foot().getByRole('button', { name: 'Add to wishlist' })
 async function search(query = 'babel') {
   fireEvent.change(screen.getAllByPlaceholderText('Title, author or both…')[0], { target: { value: query } })
   await act(async () => {
@@ -142,7 +144,7 @@ describe('Add to wishlist, in + Add (T-0072)', () => {
     expect(screen.getByRole('status').textContent).toBe('Added “Babel” to your wishlist.')
     fireEvent.change(fu().getByLabelText('What will it cost? (euros)'), { target: { value: '22,49' } })
     fireEvent.change(fu().getByLabelText('Where to buy it'), { target: { value: 'https://example.com/babel' } })
-    fireEvent.click(fu().getByRole('button', { name: 'Done' }))
+    fireEvent.click(foot().getByRole('button', { name: 'Done' }))
     const wish = state.library.at(-1)!
     expect(wish.price).toBe(22.49)
     expect(wish.buyUrl).toBe('https://example.com/babel')
@@ -157,7 +159,7 @@ describe('Add to wishlist, in + Add (T-0072)', () => {
       fireEvent.click(coverAdd())
     })
     fireEvent.change(fu().getByLabelText('Where to buy it'), { target: { value: 'javascript:alert(1)' } })
-    fireEvent.click(fu().getByRole('button', { name: 'Done' }))
+    fireEvent.click(foot().getByRole('button', { name: 'Done' }))
     expect(fu().getByText('Only links that start with https:// or http:// can be opened here.')).toBeTruthy()
     expect(state.library.at(-1)!.buyUrl).toBeUndefined()
   })
@@ -171,7 +173,7 @@ describe('Add to wishlist, in + Add (T-0072)', () => {
       fireEvent.click(coverAdd())
     })
     fireEvent.change(fu().getByLabelText('What will it cost? (euros)'), { target: { value: '22,49' } })
-    fireEvent.click(fu().getByRole('button', { name: 'Skip' }))
+    fireEvent.click(foot().getByRole('button', { name: 'Skip' }))
     expect(state.library.at(-1)!.price).toBeUndefined()
   })
 
@@ -190,8 +192,9 @@ describe('Add to wishlist, in + Add (T-0072)', () => {
     const state = setup()
     const byHand = screen.getByText('By hand').parentElement as HTMLDetailsElement
     byHand.open = true
+    fireEvent(byHand, new Event('toggle'))
     fireEvent.change(within(byHand).getByLabelText('Title *'), { target: { value: 'An Unpublished Thing' } })
-    fireEvent.click(within(byHand).getByRole('button', { name: 'Add to wishlist' }))
+    fireEvent.click(foot().getByRole('button', { name: 'Add to wishlist' }))
     await act(async () => {})
     expect(state.added.at(-1)).toMatchObject({ title: 'An Unpublished Thing', wish: true })
   })
@@ -200,16 +203,17 @@ describe('Add to wishlist, in + Add (T-0072)', () => {
     const state = setup()
     const byHand = screen.getByText('By hand').parentElement as HTMLDetailsElement
     byHand.open = true
+    fireEvent(byHand, new Event('toggle'))
     const title = within(byHand).getByLabelText('Title *')
     fireEvent.change(title, { target: { value: 'A Pre-order' } })
     fireEvent.change(within(byHand).getByLabelText('What will it cost? (euros)'), { target: { value: '19,99' } })
     fireEvent.change(within(byHand).getByLabelText('Where to buy it'), { target: { value: 'not a link' } })
-    fireEvent.click(within(byHand).getByRole('button', { name: 'Add to wishlist' }))
+    fireEvent.click(foot().getByRole('button', { name: 'Add to wishlist' }))
     await act(async () => {})
     expect(state.added).toEqual([])
     expect(within(byHand).getByText('Only links that start with https:// or http:// can be opened here.')).toBeTruthy()
     fireEvent.change(within(byHand).getByLabelText('Where to buy it'), { target: { value: 'https://shop.example/x' } })
-    fireEvent.click(within(byHand).getByRole('button', { name: 'Add to wishlist' }))
+    fireEvent.click(foot().getByRole('button', { name: 'Add to wishlist' }))
     await act(async () => {})
     expect(state.added.at(-1)).toMatchObject({ title: 'A Pre-order', wish: true, price: 19.99, buyUrl: 'https://shop.example/x' })
   })
@@ -223,7 +227,7 @@ describe('Add a sleep read, like the wishlist (Hanna, 3 Dec)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Add as sleep read' })[0])
     await act(async () => {})
     await act(async () => {
-      fireEvent.click(within(document.querySelector('.cover-step') as HTMLElement).getByRole('button', { name: 'Add as sleep read' }))
+      fireEvent.click(foot().getByRole('button', { name: 'Add as sleep read' }))
     })
     expect(state.added).toHaveLength(1)
     expect(state.added[0]).toMatchObject({ title: 'Babel', status: 'want', sleepRead: true })

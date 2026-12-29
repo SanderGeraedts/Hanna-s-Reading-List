@@ -26,6 +26,7 @@ import {
 } from '#/lib/batchScan'
 import type { ScanRow } from '#/lib/batchScan'
 import { BarcodeScanner } from './BarcodeScanner'
+import { DialogFoot } from './Dialog'
 import { PriceInput } from './PriceField'
 
 interface Props {
@@ -147,14 +148,14 @@ export function BatchScan({ existing, onAdd, onManual, onClose, paused = false, 
         <p className="success" role="status" tabIndex={-1} ref={summary}>
           {addedText(added, mode)}
         </p>
-        <div className="follow-up-actions">
+        <DialogFoot>
           <button type="button" className="btn" onClick={() => setAdded(null)}>
             Scan more
           </button>
           <button type="button" className="btn primary" onClick={onClose}>
             Done
           </button>
-        </div>
+        </DialogFoot>
       </div>
     )
   }
@@ -300,14 +301,16 @@ export function BatchScan({ existing, onAdd, onManual, onClose, paused = false, 
         })}
       </ul>
 
-      <button
-        type="button"
-        className="btn primary batch-add-all"
-        disabled={adding || addable === 0 || anyLooking(rows)}
-        onClick={addAll}
-      >
-        {adding ? 'Adding…' : addAllLabel(rows, mode)}
-      </button>
+      <DialogFoot>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={adding || addable === 0 || anyLooking(rows)}
+          onClick={addAll}
+        >
+          {adding ? 'Adding…' : addAllLabel(rows, mode)}
+        </button>
+      </DialogFoot>
     </div>
   )
 }

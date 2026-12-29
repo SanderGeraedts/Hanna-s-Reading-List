@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Book } from '#/lib/library'
@@ -158,13 +158,13 @@ describe('"I bought it ›" moves a wish to the shelf (T-0072, D-0053, D-0074 §
     expect(state.library[0].price).toBe(9.5)
   })
 
-  it('closing the follow-up puts focus back on the open book, not nowhere', () => {
+  it('closing the follow-up puts focus back on the open book, not nowhere', async () => {
     setup()
     fireEvent.click(buy())
     act(() => {
       ;(document.querySelector('dialog') as HTMLDialogElement).close()
     })
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Babel' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Babel' })))
   })
 
   it('the follow-up it opens is a dialog, headed like the add dialog (D-0013)', () => {

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
@@ -18,6 +17,7 @@ import type { SintRecord } from '#/lib/sintStore'
 import type { Wood } from '#/lib/room'
 import type { SortKey } from '#/lib/sortKeys'
 import { useKeptDays } from './KeptDaysContext'
+import { Dialog } from './Dialog'
 import { YearSelect } from './DashboardMore'
 import { YearStory } from './YearStory'
 import { ShelfReplayDialog } from './ShelfReplay'
@@ -87,34 +87,6 @@ function Card({ id, emoji, title, dot, head, children }: { id: string; emoji: st
 function SeasonStoryOpen(props: { books: Book[]; span: SeasonSpan; today: string; onShowBook: (id: string) => void; onClose: () => void; darts?: Darts; dog?: Dog; sint?: SintRecord; podcast?: Record<string, number> }) {
   const garden = useGarden(props.books)
   return <SeasonStory {...props} garden={garden.garden} />
-}
-
-/** A plain pop-up around the Predict steps (the same steps as in Waiting for you). */
-function PredictSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const sheet = useRef<HTMLElement>(null)
-  const close = useRef(onClose)
-  close.current = onClose
-  useEffect(() => {
-    sheet.current?.querySelector<HTMLElement>('input, button:not(.lookback-sheet-close)')?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-  // over the whole app, never under the bottom bar or the round 📖 button
-  return createPortal(
-    <div className="quick-backdrop lookback-predict-backdrop" onClick={onClose}>
-      <section className="quick-sheet lookback-predict-sheet" role="dialog" aria-modal="true" aria-labelledby="lookback-predict-title" ref={sheet} onClick={(e) => e.stopPropagation()}>
-        <div className="quick-head">
-          <h2 id="lookback-predict-title">{title}</h2>
-          <button type="button" className="btn icon small lookback-sheet-close" aria-label="Close" onClick={onClose}>
-            ×
-          </button>
-        </div>
-        {children}
-      </section>
-    </div>,
-    document.body,
-  )
 }
 
 type Open =
@@ -434,7 +406,7 @@ export function LookBackPage({
         />
       )}
       {open?.kind === 'predict' && open.predict.kind === 'guess' && (
-        <PredictSheet title={`Predict your ${open.predict.year}`} onClose={close}>
+        <Dialog title={`Predict your ${open.predict.year}`} onClose={close}>
           <PredictYearCard
             books={books}
             year={open.predict.year}
@@ -452,10 +424,10 @@ export function LookBackPage({
               if (!keep) close()
             }}
           />
-        </PredictSheet>
+        </Dialog>
       )}
       {open?.kind === 'predict' && open.predict.kind === 'peek' && guesses?.[open.predict.year] && (
-        <PredictSheet title={`Sneak peek: halfway through ${open.predict.year}`} onClose={close}>
+        <Dialog title={`Sneak peek: halfway through ${open.predict.year}`} onClose={close}>
           <PredictPeekCard
             books={books}
             year={open.predict.year}
@@ -467,7 +439,7 @@ export function LookBackPage({
               close()
             }}
           />
-        </PredictSheet>
+        </Dialog>
       )}
     </div>
   )

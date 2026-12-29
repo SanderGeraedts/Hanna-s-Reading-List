@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
+import { ROUND } from './Dialog'
 import { markNewYearSeen, msToMidnight, newYearDue, readNewYearSeen, yearTotals } from '#/lib/newYear'
 
 /**
@@ -124,9 +125,9 @@ export function NewYearCard({ year, books, onStory, onClose }: { year: number; b
   const last = year - 1
   const t = yearTotals(books, last)
   return (
-    <section className="ny-card" role="dialog" aria-labelledby="ny-card-title">
-      <button type="button" className="btn icon small ny-card-close" aria-label="Close" onClick={onClose}>
-        ✕
+    <section className="ny-card" aria-labelledby="ny-card-title">
+      <button type="button" className={`${ROUND} ny-card-close`} aria-label="Close" onClick={onClose}>
+        ×
       </button>
       <h2 id="ny-card-title">{year}!</h2>
       <p>Happy New Year! 🎆</p>

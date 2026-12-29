@@ -15,6 +15,7 @@ import {
 import type { Extras, Treat, TreatOn } from '#/lib/extras'
 import { repeats, treatState, treatWhat, wishlistTreats } from '#/lib/treats'
 import type { TreatState } from '#/lib/treats'
+import { useAsk } from './Dialog'
 import { sparkle } from './Sparkles'
 
 /**
@@ -81,6 +82,10 @@ export function TreatsBlock({ books, challenges, extras, onExtras, goals, thisYe
   const root = useRef<HTMLElement>(null)
   /** where focus goes after the next render: a `data-focus` value */
   const focusNext = useRef<string | null>(null)
+  const [ask, question] = useAsk()
+  // what there is when she says yes: a sync may have come in while the question was open
+  const latest = useRef(treats)
+  latest.current = treats
   useEffect(() => {
     const f = focusNext.current
     if (!f) return
@@ -182,7 +187,7 @@ export function TreatsBlock({ books, challenges, extras, onExtras, goals, thisYe
 
       {treats.length > 0 && (
         <ul className="treat-list">
-          {states.map((s, i) => {
+          {states.map((s) => {
             const t = s.treat
             if (form === t.id)
               return (
@@ -268,13 +273,19 @@ export function TreatsBlock({ books, challenges, extras, onExtras, goals, thisYe
                     className="btn icon small"
                     aria-label={`Remove ${t.text}`}
                     title="Remove"
-                    onClick={() => {
-                      if (!window.confirm(`Remove the treat "${t.text}"?`)) return
-                      const next = treats[i + 1]
-                      setTreats(treats.filter((x) => x.id !== t.id))
-                      setSaid('Treat removed.')
-                      focusNext.current = next ? `row:${next.id}` : 'add'
-                    }}
+                    onClick={() =>
+                      ask({
+                        title: `Remove the treat “${t.text}”?`,
+                        yes: 'Remove',
+                        onYes: () => {
+                          const all = latest.current
+                          const next = all[all.findIndex((x) => x.id === t.id) + 1]
+                          setTreats(all.filter((x) => x.id !== t.id))
+                          setSaid('Treat removed.')
+                          focusNext.current = next ? `row:${next.id}` : 'add'
+                        },
+                      })
+                    }
                   >
                     ×
                   </button>
@@ -318,6 +329,7 @@ export function TreatsBlock({ books, challenges, extras, onExtras, goals, thisYe
       <p className="visually-hidden" role="status" aria-live="polite">
         {said}
       </p>
+      {question}
     </section>
   )
 }

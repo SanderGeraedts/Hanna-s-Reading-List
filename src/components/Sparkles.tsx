@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 /**
  * Little magic moments: a burst of golden sparkles when Hanna finishes a book
@@ -59,9 +59,18 @@ export function SparkleLayer() {
     window.addEventListener(EVENT, on)
     return () => window.removeEventListener(EVENT, on)
   }, [])
+  // an open pop-up lies over everything, whatever its z-index: each burst goes on top of it again
+  const layer = useRef<HTMLDivElement>(null)
+  const last = bursts[bursts.length - 1]?.id
+  useEffect(() => {
+    const el = layer.current
+    if (last === undefined || !el || typeof el.showPopover !== 'function') return
+    if (el.matches(':popover-open')) el.hidePopover()
+    el.showPopover()
+  }, [last])
   if (!bursts.length) return null
   return (
-    <div className="sparkle-layer" aria-hidden>
+    <div className="sparkle-layer" ref={layer} popover="manual" aria-hidden>
       {bursts.map((b) => (
         <div key={b.id} className={b.dust ? 'sparkle-burst dust' : 'sparkle-burst'} style={{ left: b.x, top: b.y }}>
           {!b.dust && <span className="sparkle-glow" />}

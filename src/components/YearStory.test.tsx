@@ -60,14 +60,14 @@ describe('the story on its own', () => {
     opener.focus()
     const closed: string[] = []
     const { rerender } = render(<YearStory books={BOOKS} year={2026} onShowBook={() => {}} onClose={() => closed.push('first')} />)
-    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
     const back = screen.getByRole('button', { name: '‹ Back' })
     back.focus()
     // the parent draws again (a save, the clock): a new onClose comes in
     rerender(<YearStory books={BOOKS} year={2026} onShowBook={() => {}} onClose={() => closed.push('second')} />)
     expect(document.activeElement).toBe(back)
     expect(heading()).toBe('Books')
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     // the newest onClose, once
     expect(closed).toEqual(['second'])
     cleanup()
@@ -92,29 +92,29 @@ describe('the story on its own', () => {
 
   it('the arrow keys, Space and Enter walk through it', () => {
     open()
-    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
     expect(heading()).toBe('Books')
-    fireEvent.keyDown(window, { key: ' ' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: ' ' })
     expect(heading()).toBe('Book of the year')
-    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowLeft' })
     expect(heading()).toBe('Books')
-    fireEvent.keyDown(window, { key: 'Backspace' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Backspace' })
     expect(heading()).toBe('2026')
     // and never before the first slide
-    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowLeft' })
     expect(heading()).toBe('2026')
   })
 
   it('ends on the year poster, after the summary with its Share; a tap on the last slide does nothing', () => {
     open()
-    for (let i = 0; i < 20; i++) fireEvent.keyDown(window, { key: 'ArrowRight' })
+    for (let i = 0; i < 20; i++) fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
     expect(heading()).toBe('Your 2026 poster')
     expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Save picture' })).toBeTruthy()
     // a tap on the last slide must not take her out of the story
     fireEvent.click(document.querySelector('.story-backdrop')!)
     expect(heading()).toBe('Your 2026 poster')
-    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowLeft' })
     expect(heading()).toBe('2026 in books')
     expect(screen.getByText('…and the story continues.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Share a picture of your 2026 in books' })).toBeTruthy()
@@ -134,27 +134,27 @@ describe('the story on its own', () => {
       [book({ id: 'p', title: 'Past', pages: 100, finished: ['2024-02-02'] })],
       2024,
     )
-    for (let i = 0; i < 20; i++) fireEvent.keyDown(window, { key: 'ArrowRight' })
-    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    for (let i = 0; i < 20; i++) fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowLeft' })
     expect(screen.getByText('…and she read happily ever after.')).toBeTruthy()
   })
 
   it('a year with nothing finished is two slides and offers no picture', () => {
     open([], 2026)
     expect(heading()).toBe('2026')
-    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
     expect(heading()).toBe('2026 in books')
     expect(screen.getByText("No books finished yet. The year's story starts with the first one.")).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Share a picture/ })).toBeNull()
     // and it goes no further
-    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
     expect(heading()).toBe('2026 in books')
   })
 
   it('says where she is for a screen reader', () => {
     open()
     expect(screen.getByLabelText(/^Slide 1 of /)).toBeTruthy()
-    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
     expect(screen.getByLabelText(/^Slide 2 of /)).toBeTruthy()
   })
 })
@@ -171,7 +171,7 @@ describe('▶ Play in Look back', () => {
     play().focus()
     fireEvent.click(play())
     expect(story()).toBeTruthy()
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: '2026 in books' })).toBeNull()
     expect(document.activeElement).toBe(play())
   })

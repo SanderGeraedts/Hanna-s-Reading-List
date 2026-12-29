@@ -65,7 +65,6 @@ import { cleanDustOff, dustOffDismiss, dustOffPick, dustOffSeen, waitedText, wee
 import type { DustOffState } from '#/lib/pile'
 import { AgainCard } from './AgainCard'
 import { ChallengeRingCard } from './ChallengeRingCard'
-import { OldLook } from './OldLook'
 import { BLOCK_TINT } from '#/lib/paperLook'
 import { creatureStill } from './creatures/stillPaths'
 import { NewForYouCard } from './NewForYouCard'
@@ -1203,9 +1202,7 @@ export function Dashboard({
         <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} accountId={accountId} darts={darts.darts} dog={treatExtras.dog} podcast={darts.podcast} awards={treatExtras.awards} />
       )}
       {/* the shop over the dashboard, for More › Bookshop and the bookshop line (T-0124) */}
-      <OldLook>
-        <BookshopHost books={books} log={creatures.api.choices.log} record={creatures.api.choices.record} accountId={accountId} />
-      </OldLook>
+      <BookshopHost books={books} log={creatures.api.choices.log} record={creatures.api.choices.record} accountId={accountId} />
       {/* the full welcome back, above everything: not a block, so not in arrange mode (T-0137) */}
       {welcome === 'full' && !arranging && <WelcomeCard way={welcomeWay} onShowBook={onShowBook} />}
       <div className={`dashboard-bar${arranging ? ' arranging' : toy ? ' with-toy' : ''}`} ref={arrangeBar}>

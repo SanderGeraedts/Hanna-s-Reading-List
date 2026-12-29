@@ -26,6 +26,7 @@ import {
 import type { Corner, NookLook } from '#/lib/nook'
 import { nookDemoBooks } from '#/lib/nookDemo'
 import { useKeptDays } from '../KeptDaysContext'
+import { Dialog, DialogFoot } from '../Dialog'
 import { PlushFelt } from '../PlushFelt'
 import { useNook, nookPreview } from '../useNook'
 import { NookScene, PieceArt, pieceLower } from './NookArt'
@@ -284,116 +285,82 @@ function Basket({ corner, felt, onPiece }: { corner: Corner; felt: string; onPie
   )
 }
 
-/** A native modal dialog that opens on mount; Escape or a tap outside closes it. */
-function useModal(onClose: () => void) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = ref.current
-    if (!d) return
-    if (typeof d.showModal === 'function') d.showModal()
-    else d.setAttribute('open', '')
-  }, [])
-  const close = () => {
-    const d = ref.current
-    if (d && typeof d.close === 'function' && d.open) d.close()
-    else onClose()
-  }
-  return { ref, close }
-}
-
 function PickDialog({ year, corner, waiting, felt, onKeep, onClose }: { year: number; corner: Corner; waiting: number; felt: string; onKeep: (p: number) => void; onClose: () => void }) {
-  const { ref, close } = useModal(onClose)
   const offer = offerFor(year, corner)
   const first = useRef<HTMLButtonElement>(null)
   const [picked, setPicked] = useState(0)
   useEffect(() => {
-    if (waiting <= 0 || offer.length === 0) close()
+    if (waiting <= 0 || offer.length === 0) onClose()
     else first.current?.focus()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, offer.length, corner.kept.length])
-  const title = `${useId().replace(/[^a-zA-Z0-9_-]/g, '')}-pick`
   return (
-    <dialog ref={ref} className="dialog nook-dialog" aria-labelledby={title} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
-      <div className="dialog-body">
-        <header className="dialog-header">
-          <h2 id={title}>Pick a piece</h2>
-        </header>
-        {picked > 0 && waiting > 0 && <p className="nook-more">{waiting} more to pick</p>}
-        <ul className="nook-offer">
-          {offer.map((p, i) => (
-            <li key={p}>
-              <button
-                ref={i === 0 ? first : undefined}
-                type="button"
-                className="nook-offer-card"
-                aria-label={`Keep ${pieceLower(p)}, ${forSpot(spotOf(p))}`}
-                onClick={() => {
-                  setPicked((n) => n + 1)
-                  onKeep(p)
-                }}
-              >
-                <PieceArt piece={p} felt={felt} />
-                <span className="nook-offer-name">
-                  {PIECES[p]} · {forSpot(spotOf(p))}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <div className="nook-dialog-actions">
-          <button type="button" className="btn" onClick={close}>
-            {picked > 0 ? 'Done for now' : 'Later'}
-          </button>
-        </div>
-      </div>
-    </dialog>
+    <Dialog title="Pick a piece" walnut onClose={onClose} className="nook-dialog">
+      {picked > 0 && waiting > 0 && <p className="nook-more">{waiting} more to pick</p>}
+      <ul className="nook-offer">
+        {offer.map((p, i) => (
+          <li key={p}>
+            <button
+              ref={i === 0 ? first : undefined}
+              type="button"
+              className="nook-offer-card"
+              aria-label={`Keep ${pieceLower(p)}, ${forSpot(spotOf(p))}`}
+              onClick={() => {
+                setPicked((n) => n + 1)
+                onKeep(p)
+              }}
+            >
+              <PieceArt piece={p} felt={felt} />
+              <span className="nook-offer-name">
+                {PIECES[p]} · {forSpot(spotOf(p))}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <DialogFoot>
+        <button type="button" className="btn" onClick={onClose}>
+          {picked > 0 ? 'Done for now' : 'Later'}
+        </button>
+      </DialogFoot>
+    </Dialog>
   )
 }
 
 function SpotSheet({ spot, corner, felt, onPlace, onClose }: { spot: number; corner: Corner; felt: string; onPlace: (p: number | null) => void; onClose: () => void }) {
-  const { ref, close } = useModal(onClose)
   const now = corner.spots[spot]
   const options = basketOf(corner).filter((p) => spotOf(p) === spot)
-  const title = `${useId().replace(/[^a-zA-Z0-9_-]/g, '')}-spot`
   return (
-    <dialog ref={ref} className="dialog nook-dialog nook-sheet" aria-labelledby={title} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
-      <div className="dialog-body">
-        <header className="dialog-header">
-          <h2 id={title}>{SPOTS[spot].name}</h2>
-          <button type="button" className="icon-btn" onClick={close} aria-label="Close">
-            ×
-          </button>
-        </header>
-        {now !== null ? (
-          <div className="nook-sheet-now">
-            <PieceArt piece={now} felt={felt} />
-            <span>{PIECES[now]} is here now</span>
-          </div>
-        ) : (
-          <p className="nook-sheet-now">Nothing here yet</p>
-        )}
-        {options.length > 0 ? (
-          <ul className="nook-offer">
-            {options.map((p) => (
-              <li key={p}>
-                <button type="button" className="nook-offer-card" onClick={() => onPlace(p)} aria-label={`Put in ${pieceLower(p)}`}>
-                  <PieceArt piece={p} felt={felt} />
-                  <span className="nook-offer-name">{PIECES[p]}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="nook-sheet-none">{sentence(`no pieces ${forSpot(spot)} in your basket`)}</p>
-        )}
-        <div className="nook-dialog-actions">
-          {now !== null && (
-            <button type="button" className="btn" onClick={() => onPlace(null)}>
-              Leave empty
-            </button>
-          )}
+    <Dialog title={SPOTS[spot].name} walnut onClose={onClose} className="nook-dialog">
+      {now !== null ? (
+        <div className="nook-sheet-now">
+          <PieceArt piece={now} felt={felt} />
+          <span>{PIECES[now]} is here now</span>
         </div>
-      </div>
-    </dialog>
+      ) : (
+        <p className="nook-sheet-now">Nothing here yet</p>
+      )}
+      {options.length > 0 ? (
+        <ul className="nook-offer">
+          {options.map((p) => (
+            <li key={p}>
+              <button type="button" className="nook-offer-card" onClick={() => onPlace(p)} aria-label={`Put in ${pieceLower(p)}`}>
+                <PieceArt piece={p} felt={felt} />
+                <span className="nook-offer-name">{PIECES[p]}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="nook-sheet-none">{sentence(`no pieces ${forSpot(spot)} in your basket`)}</p>
+      )}
+      {now !== null && (
+        <DialogFoot>
+          <button type="button" className="btn" onClick={() => onPlace(null)}>
+            Leave empty
+          </button>
+        </DialogFoot>
+      )}
+    </Dialog>
   )
 }
