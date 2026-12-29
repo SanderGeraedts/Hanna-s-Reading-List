@@ -210,7 +210,7 @@ describe('the goodnight line (item 17)', () => {
     expect(textPart(at(9))).toBe('morning')
   })
 
-  it("tonight's sleep read, today in one line, the dog asleep (name from her data), and tomorrow", () => {
+  it("tonight's sleep read, the dog asleep (name from her data), and tomorrow", () => {
     const shelf = [
       sleepy('Moon', 1, 1),
       sleepy('Moon', 3, 1, { status: 'reading', started: ['2026-12-01'] }),
@@ -220,7 +220,7 @@ describe('the goodnight line (item 17)', () => {
     const lines = goodnightLines({ books: shelf, today: TODAY, dogName: 'Pup', dartsDays: new Set(['2026-12-04']) })
     expect(lines).toEqual([
       'Tonight: Moon, book 3 🌙',
-      'Today you read 40 pages of Dune.',
+      // no "Today you read 40 pages": the big number says it (T-0275)
       'Pup is fast asleep in the basket. 💤',
       'Tomorrow: darts night 🎯 · start Emma 📅',
     ])

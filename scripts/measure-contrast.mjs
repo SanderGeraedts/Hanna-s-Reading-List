@@ -6,9 +6,20 @@
 //   pnpm run dev                                    (another terminal)
 //   URL=http://localhost:3000 pnpm run measure:contrast
 //
-// Options: --looks=lavender,midnight,night  --views=phone,desktop
-//          --pages=shelf,dashboard,stats,challenges,calendar,creatures,garden
+// Options: --looks=lavender,candle,midnight,midcandle,night  --views=phone,desktop
+//          --pages=shelf,dashboard,… (every normal page unless you say otherwise; add -empty for the page
+//          with no books on the shelf, -search for a search without a match, or another of STATES below),
+//          --pages=states for all of those, or --pages=worlds for the pages that still have the
+//          walnut cards (OLD_LOOK_VIEWS in src/lib/look.ts)
+//          --pages=signin,signup  needs a dev server started with a POCKETBASE_URL of a throwaway
+//          server, or of nothing at all (http://127.0.0.1:9): never the real one
+//          --shots=<folder>  (a picture of each)
 //          --json=out.json  --all   (--all prints every element, not only the faint ones)
+//
+// Every page first proves that it stands in the look asked for (its night, candlelight and wallpaper,
+// and a page that is dark or light as it should be). When it doesn't, its numbers are left out, it is
+// named at the end and the script ends with an error: a night that is really a day measures nothing.
+// Letters inside a drawing (svg) and switched-off buttons are counted apart, not as too faint.
 //
 // It seeds a demo shelf in the browser's own storage and never signs in, so it
 // never touches a real shelf (G-0019). `pnpm run preview` does NOT serve this
@@ -28,7 +39,7 @@
 // Then it reports the WCAG contrast and flags anything under 4.5:1 — 3:1 for
 // text of 24px or more, for bold text of 19px or more, and for icons.
 import { chromium } from 'playwright'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { demoBooks } from './measure-shelf.mjs'
 
 const args = Object.fromEntries(
@@ -38,9 +49,16 @@ const args = Object.fromEntries(
   }),
 )
 const URL = process.env.URL ?? args.url ?? 'http://localhost:3000'
-const LOOKS = (args.looks ?? 'lavender,midnight,night').split(',')
+const LOOKS = (args.looks ?? 'lavender,candle,midnight,midcandle,night').split(',')
 const VIEWS = (args.views ?? 'phone,desktop').split(',')
-const PAGES = (args.pages ?? 'shelf,dashboard,stats,challenges,calendar,creatures,garden').split(',')
+const NORMAL = 'shelf,dashboard,series,authors,stats,albums,calendar,challenges,azplan,lookback,settings'
+/** what still has the walnut cards, read from the list itself so the two never drift apart */
+const oldViews = () => {
+  const look = readFileSync(new globalThis.URL('../src/lib/look.ts', import.meta.url), 'utf8')
+  return [...look.split('OLD_LOOK_VIEWS = [')[1].split(']')[0].matchAll(/'(\w+)'/g)].map((m) => m[1])
+}
+const WITH_STATES = [...NORMAL.split(',').map((p) => `${p}-empty`), 'series-search', 'authors-search', 'authors-one', 'calendar-week', 'calendar-year', 'dashboard-extras', 'dashboard-arrange'].join(',')
+const PAGES = args.pages === 'worlds' ? oldViews() : (args.pages === 'states' ? WITH_STATES : (args.pages ?? NORMAL)).split(',')
 const SHOW_ALL = args.all === 'true'
 
 const VIEWPORTS = {
@@ -48,19 +66,78 @@ const VIEWPORTS = {
   desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false },
 }
 
-/** The three looks: the two wallpapers by day, and night mode (D-0085). */
+/**
+ * The looks (D-0149): the two wallpapers by day and after sunset, and night mode (D-0085). `preview`
+ * holds the light still, whatever the hour is; not for night mode, which `cream` would switch off and
+ * which has its candlelight all day. `dark`: whether the page itself is.
+ */
 const ROOMS = {
-  lavender: { wood: 'walnut', wallpaper: 'lavender', night: 'off' },
-  midnight: { wood: 'walnut', wallpaper: 'midnight', night: 'off' },
-  night: { wood: 'walnut', wallpaper: 'lavender', night: 'on' },
+  lavender: { wallpaper: 'lavender', night: 'off', preview: 'cream', dark: false },
+  candle: { wallpaper: 'lavender', night: 'off', preview: 'candle', dark: false },
+  midnight: { wallpaper: 'midnight', night: 'off', preview: 'cream', dark: true },
+  midcandle: { wallpaper: 'midnight', night: 'off', preview: 'candle', dark: true },
+  night: { wallpaper: 'lavender', night: 'on', preview: 'off', dark: true },
+}
+for (const l of LOOKS) if (!ROOMS[l]) throw new Error(`No look "${l}"; there are ${Object.keys(ROOMS).join(', ')}`)
+
+/** "series-empty" → the Series page, without books */
+const parts = (name) => {
+  const [view, state = ''] = name.split('-')
+  return { view, state }
+}
+/** what to do on the page before it is measured */
+const STATES = {
+  search: (page) => page.locator('.dashboard input[type=search]').first().fill('zzzz'),
+  week: (page) => page.getByRole('button', { name: 'Week', exact: true }).click(),
+  year: (page) => page.getByRole('button', { name: 'Year', exact: true }).click(),
+  one: (page) => page.locator('.authors-row-btn').first().click(),
+  extras: (page) => page.getByRole('button', { name: /Fun & extras/ }).first().click(),
+  arrange: (page) => page.getByRole('button', { name: /Arrange/ }).first().click(),
+}
+const ADDRESS = (name, look) => {
+  const { view } = parts(name)
+  return `${URL}/?${['shelf', 'signin', 'signup'].includes(view) ? '' : `view=${view}&`}preview=${ROOMS[look].preview}`
 }
 
-const ADDRESS = (page) => (page === 'shelf' ? `${URL}/` : `${URL}/?view=${page}`)
+/** What is wrong with the page's look, or null; with the colour it really has. */
+async function lookOf(page, look) {
+  const want = ROOMS[look]
+  const is = await page.evaluate(() => ({ ...document.documentElement.dataset, colour: getComputedStyle(document.body).backgroundColor }))
+  const [r, g, b] = is.colour.match(/[\d.]+/g).map(Number)
+  const dark = (r + g + b) / 3 < 110
+  const candle = want.preview === 'cream' ? 'off' : 'on'
+  const wrong = [
+    is.night !== want.night && `night mode is ${is.night}`,
+    is.wallpaper !== want.wallpaper && `the wallpaper is ${is.wallpaper}`,
+    is.candle !== candle && `candlelight is ${is.candle}`,
+    dark !== want.dark && `the page is ${dark ? 'dark' : 'light'}`,
+  ].filter(Boolean)
+  return { colour: is.colour, wrong: wrong.length ? wrong.join(', ') : null }
+}
+
+/** a day so many days from today, yyyy-mm-dd */
+const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+/** series that make the Series page say everything it can: left hanging, just out, coming out soon */
+const seriesBooks = () => {
+  const b = (id, series, index, more) => ({ id, title: `${series} ${index}`, authors: ['Series Writer'], series, seriesIndex: index, color: '#5b3a6e', pages: 320, status: 'want', addedAt: 1_700_000_000_000, ...more })
+  const read = (n) => ({ status: 'read', readCount: 1, finished: [day(n)] })
+  return [
+    b('s1', 'Moon Saga', 1, read(-400)),
+    b('s2', 'Moon Saga', 2, {}),
+    b('s3', 'Tide Tales', 1, read(-30)),
+    b('s4', 'Tide Tales', 2, { releaseDate: day(20) }),
+    b('s5', 'Ember Road', 1, read(-20)),
+    b('s6', 'Ember Road', 2, { releaseDate: day(-1), published: day(-1) }),
+    b('s7', 'Small Set', 1, read(-60)),
+    b('s8', 'Small Set', 2, read(-50)),
+  ]
+}
 
 /** measure-shelf's demo books, with finishing dates, ratings and genres so Stats,
  *  Challenges and the Calendar have something to draw. Never a real shelf (G-0019). */
-const books = () =>
-  demoBooks(60).map((b, i) => ({
+const books = () => [
+  ...seriesBooks(),
+  ...demoBooks(60).map((b, i) => ({
     ...b,
     genres: [['Fantasy'], ['Romance'], ['Horror'], ['Classic'], ['Thriller']][i % 5],
     rating: (i % 5) + 1,
@@ -68,7 +145,8 @@ const books = () =>
       finished: [`2026-${String((i % 11) + 1).padStart(2, '0')}-${String((i % 27) + 1).padStart(2, '0')}`],
       readCount: 1,
     }),
-  }))
+  })),
+]
 
 // ---------------------------------------------------------------- in the page
 // Everything below runs in the browser: it may not use anything from this file.
@@ -84,6 +162,12 @@ function measure(darkestWood) {
     if (m) {
       const p = m[1].split(/[,/]/).map((x) => parseFloat(x))
       return [p[0], p[1], p[2], p.length > 3 && !Number.isNaN(p[3]) ? p[3] : 1]
+    }
+    // what a color-mix() comes out as: color(srgb 0.64 0.59 0.54 / 0.5)
+    m = s.match(/^color\(srgb ([^)]+)\)/)
+    if (m) {
+      const p = m[1].split(/[\s/]+/).map(parseFloat)
+      return [p[0] * 255, p[1] * 255, p[2] * 255, p.length > 3 && !Number.isNaN(p[3]) ? p[3] : 1]
     }
     m = s.match(/^#([0-9a-f]{3,8})$/i)
     if (m) {
@@ -148,7 +232,13 @@ function measure(darkestWood) {
     const kind = open < 0 ? '' : layer.slice(0, open).replace(/^-\w+-/, '')
     const inside = open < 0 ? '' : layer.slice(open + 1, layer.lastIndexOf(')'))
     if (/^url/.test(layer)) return { colour: CLEAR, guessed: true }
-    if (kind === 'radial-gradient' || kind === 'conic-gradient') return { colour: CLEAR } // stars and dots: too small to sit under a word
+    if (kind === 'radial-gradient' || kind === 'conic-gradient') {
+      // a card lit from above has only solid stops: its darkest counts. Stars and dots have clear
+      // ones, and are too small to sit under a word
+      const stops = pieces(inside).map((p) => parse(p.match(/^((?:rgba?|color)\([^)]*\)|#[0-9a-fA-F]{3,8})/)?.[1] ?? '')).filter(Boolean)
+      if (stops.length < 2 || stops.some((s) => s[3] < 0.99)) return { colour: CLEAR }
+      return { colour: stops.reduce((worst, s) => (luminance(s) < luminance(worst) ? s : worst)) }
+    }
     if (kind !== 'linear-gradient' && kind !== 'repeating-linear-gradient') return { colour: parse(layer) ?? CLEAR }
 
     const parts = pieces(inside)
@@ -156,7 +246,7 @@ function measure(darkestWood) {
     const hasDirection = /^(to\b|-?[\d.]+(deg|turn|rad|grad)|in\b)/.test(head)
     const direction = hasDirection ? head : 'to bottom'
     const stops = (hasDirection ? parts.slice(1) : parts).map((p) => {
-      const colour = parse(p.match(/^(rgba?\([^)]*\)|#[0-9a-fA-F]{3,8}|[a-z]+)/)?.[1] ?? '') ?? CLEAR
+      const colour = parse(p.match(/^((?:rgba?|color)\([^)]*\)|#[0-9a-fA-F]{3,8}|[a-z]+)/)?.[1] ?? '') ?? CLEAR
       const at = [...p.matchAll(/(-?[\d.]+)(%|px)/g)].map((m) => (m[2] === '%' ? Number(m[1]) / 100 : Number(m[1]) / (boxHeight || 1)))
       return { colour, at: at.length ? at[0] : null }
     })
@@ -243,7 +333,9 @@ function measure(darkestWood) {
   const results = []
   for (const { el, text, pseudo } of readable) {
     const s = getComputedStyle(el, pseudo ?? undefined)
-    const colour = parse(s.color) ?? [0, 0, 0, 1]
+    // an outlined letter (an empty star) is drawn by its stroke
+    const own = parse(s.color) ?? [0, 0, 0, 1]
+    const colour = own[3] === 0 && parseFloat(s.webkitTextStrokeWidth) > 0 ? (parse(s.webkitTextStrokeColor) ?? own) : own
     const size = parseFloat(s.fontSize)
     const weight = Number(s.fontWeight) || 400
     const icon = ICON_ONLY.test(text)
@@ -294,6 +386,7 @@ function measure(darkestWood) {
       where,
       selector: el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).join('.') : ''),
       // a control that is deliberately dimmed to say "you can't do this" is judged apart
+      drawing: !!el.closest('svg'), // its colour is the fill, and what is behind it another shape
       disabled: !!el.closest('[aria-disabled="true"], button:disabled, input:disabled, select:disabled, textarea:disabled, fieldset:disabled'),
       size: Math.round(size),
       weight,
@@ -313,24 +406,49 @@ function measure(darkestWood) {
 // ------------------------------------------------------------ back on the node
 
 async function sweep(browser, { look, view, page: name }) {
+  const { state } = parts(name)
+  const signingIn = name === 'signin' || name === 'signup'
   const context = await browser.newContext(VIEWPORTS[view])
   await context.addInitScript(
     ({ books, room }) => {
       localStorage.setItem('hannas-reading-list:v1', JSON.stringify(books))
       localStorage.setItem('hannas-reading-list:room', JSON.stringify(room))
     },
-    { books: books(), room: ROOMS[look] },
+    { books: state === 'empty' ? [] : books(), room: { wood: 'walnut', wallpaper: ROOMS[look].wallpaper, night: ROOMS[look].night } },
   )
-  const page = await context.newPage()
-  await page.goto(ADDRESS(name), { waitUntil: 'domcontentloaded' })
-  // the dev server builds the app on the first visit, so give it room
-  await page.waitForSelector('canvas', { timeout: 120_000 }).catch(() => {})
-  await page.waitForFunction(() => !document.querySelector('.stage-loading'), null, { timeout: 120_000 }).catch(() => {})
-  await page.waitForTimeout(6000)
-  const found = await page.evaluate(measure, [43, 29, 18, 1])
-  await context.close()
-  return found.map((r) => ({ look, view, page: name, ...r }))
+  try {
+    const page = await context.newPage()
+    // before signing in no preview holds the light still, so there the clock does: noon or 23:00
+    if (signingIn) await page.clock.setFixedTime(new Date(`2026-12-29T${ROOMS[look].preview === 'candle' ? 23 : 12}:00:00+01:00`))
+    await page.goto(ADDRESS(name, look), { waitUntil: 'domcontentloaded' })
+    // the dev server builds the app on the first visit, so give it room
+    if (signingIn) {
+      const there = await page.waitForSelector('.signin-card form', { timeout: 60_000 }).catch(() => null)
+      if (!there) return { found: [], colour: '', wrong: 'no sign-in form: start the dev server with a throwaway POCKETBASE_URL' }
+      if (name === 'signup') await page.getByRole('button', { name: /Create an account/ }).click()
+      await page.waitForTimeout(500)
+    } else {
+      await page.waitForSelector('canvas', { timeout: 120_000 }).catch(() => {})
+      await page.waitForFunction(() => !document.querySelector('.stage-loading'), null, { timeout: 120_000 }).catch(() => {})
+      await page.waitForTimeout(6000)
+      if (state && state !== 'empty') {
+        if (!STATES[state]) throw new Error(`No state "${state}"; there are empty, ${Object.keys(STATES).join(', ')}`)
+        await STATES[state](page)
+        await page.waitForTimeout(1000)
+      }
+    }
+    const is = await lookOf(page, look)
+    if (args.shots) await page.screenshot({ path: `${args.shots}/${look}-${view}-${name}.png` })
+    if (is.wrong) return { found: [], ...is }
+    const found = await page.evaluate(measure, [43, 29, 18, 1])
+    return { found: found.map((r) => ({ look, view, page: name, ...r })), ...is }
+  } finally {
+    await context.close()
+  }
 }
+
+/** too faint to read; a drawing's letters and a switched-off button are looked at by eye */
+const isFaint = (r) => r.ratio < r.need && !r.drawing && !r.disabled
 
 async function main() {
   const browser = await chromium.launch({
@@ -338,21 +456,26 @@ async function main() {
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   })
   const all = []
+  const wrongLook = []
   try {
     for (const look of LOOKS)
       for (const view of VIEWS)
         for (const name of PAGES) {
-          const found = await sweep(browser, { look, view, page: name })
-          const faint = found.filter((r) => r.ratio < r.need)
+          const { found, colour, wrong } = await sweep(browser, { look, view, page: name })
+          const label = `${look.padEnd(9)} ${view.padEnd(8)} ${name.padEnd(16)}`
+          if (wrong) {
+            wrongLook.push(`${label} ${wrong}`)
+            console.log(`${label} NOT MEASURED: ${wrong}`)
+            continue
+          }
           all.push(...found)
-          console.log(
-            `${look.padEnd(9)} ${view.padEnd(8)} ${name.padEnd(11)} ${String(found.length).padStart(4)} pieces of text, ${faint.length} too faint`,
-          )
+          console.log(`${label} page ${colour.padEnd(18)} ${String(found.length).padStart(4)} pieces of text, ${found.filter(isFaint).length} too faint`)
         }
   } finally {
     await browser.close()
   }
-  const faint = all.filter((r) => r.ratio < r.need)
+  const faint = all.filter(isFaint)
+  const apart = all.filter((r) => r.ratio < r.need && !isFaint(r))
   // one line per thing that is too faint, worst first; the same thing in two looks is two lines
   const seen = new Map()
   for (const r of SHOW_ALL ? all : faint) {
@@ -360,15 +483,18 @@ async function main() {
     if (!seen.has(key)) seen.set(key, r)
   }
   const rows = [...seen.values()].sort((a, b) => a.ratio - b.ratio)
-  console.log(`\n${faint.length} of ${all.length} measurements are under the bar:\n`)
+  console.log(`\n${faint.length} of ${all.length} measurements are under the bar (and ${apart.length} in drawings and switched-off buttons, not counted):\n`)
   for (const r of rows) {
     console.log(
-      `${String(r.ratio).padStart(5)}:1 (needs ${r.need}) ${r.look.padEnd(9)} ${r.page.padEnd(11)} ${r.view.padEnd(8)}` +
-        `${r.disabled ? ' [disabled]' : ''}${r.halo ? ' [halo]' : ''}${r.guessed ? ' [picture]' : ''} ${r.fg} on ${r.bg}  ${r.where}  "${r.text}"`,
+      `${String(r.ratio).padStart(5)}:1 (needs ${r.need}) ${r.look.padEnd(9)} ${r.page.padEnd(16)} ${r.view.padEnd(8)}` +
+        `${r.disabled ? ' [disabled]' : ''}${r.drawing ? ' [drawing]' : ''}${r.halo ? ' [halo]' : ''}${r.guessed ? ' [picture]' : ''} ${r.fg} on ${r.bg}  ${r.where}  "${r.text}"`,
     )
   }
   if (args.json) writeFileSync(args.json, JSON.stringify(all, null, 2))
-  return faint.length
+  if (wrongLook.length) {
+    console.error(`\n${wrongLook.length} not measured, because the page was not what was asked for:\n${wrongLook.join('\n')}`)
+    process.exitCode = 1
+  }
 }
 
 await main()

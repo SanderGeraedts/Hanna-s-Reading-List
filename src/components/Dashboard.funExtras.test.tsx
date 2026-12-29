@@ -80,7 +80,8 @@ describe('the fold row', () => {
     const n = count()
     fireEvent.click(p)
     expect(p.getAttribute('aria-expanded')).toBe('true')
-    expect(p.textContent).toContain('▾')
+    // open: the same arrow, turned (T-0275)
+    expect(p.querySelector('.dash-section-fold')!.className).toContain('open')
     expect(funBlocks()).toBe(n)
     // the count stays when open
     expect(count()).toBe(n)
@@ -184,8 +185,9 @@ describe('an old stored layout', () => {
       ['waiting', 'pile', 'monthgoal'],
     ])
     expect(order('fun')).toEqual([
-      ['fact', 'village', 'onthisday'],
-      ['treehouse', 'celebration', 'podcasts'],
+      // bingo and A–Z joined on 28 December (T-0275)
+      ['fact', 'village', 'onthisday', 'bingo'],
+      ['treehouse', 'celebration', 'alphabet', 'podcasts'],
     ])
     fireEvent.keyDown(screen.getByRole('button', { name: /^Move Fact of the day: drag it/ }), { key: 'ArrowUp', shiftKey: true })
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))

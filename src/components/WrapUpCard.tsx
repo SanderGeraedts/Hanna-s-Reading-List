@@ -58,7 +58,7 @@ export function WrapUpCard({
 
   // over the whole app, never under the bottom bar or the round 📖 button (T-0273)
   return createPortal(
-    <div className="quick-backdrop" onClick={onClose}>
+    <div className="quick-backdrop" data-look="walnut" onClick={onClose}>
       <section className="quick-sheet wrapup-sheet" role="dialog" aria-modal="true" aria-labelledby="wrapup-title" tabIndex={-1} ref={sheet} onClick={(e) => e.stopPropagation()}>
         <div className="quick-head">
           <h2 id="wrapup-title">

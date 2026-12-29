@@ -7,6 +7,7 @@ import { addDaysIso } from './darts/ical'
 import { HER, WORLD_CUP, decodeWindows, encodeWindows } from './darts/tournaments'
 import type { WorldsFinal } from './darts/worldsFinal'
 import { WORLDS_SEEN_KEYS } from './darts/worldsFinal'
+import type { CandlePreview } from './paperLook'
 import type { Constellation } from './stars/constellations'
 import type { LitConstellation } from './stars/starSky'
 
@@ -19,6 +20,18 @@ import type { LitConstellation } from './stars/starSky'
 
 /** This browser's preview, kept until `?preview=off`. */
 export const PREVIEW_KEY = 'hrl-dev-preview'
+/** `?preview=candle` / `?preview=cream` (T-0275): the paper look by candlelight or by day, whatever the clock says. */
+export const CANDLE_PREVIEW_KEY = 'hrl-dev-candle'
+
+/** The candlelight preview kept in this browser; only read behind `import.meta.env.DEV`. */
+export function candlePreview(): CandlePreview {
+  try {
+    const v = localStorage.getItem(CANDLE_PREVIEW_KEY)
+    return v === 'candle' || v === 'cream' ? v : null
+  } catch {
+    return null
+  }
+}
 /** The darts settings from before the preview, given back by `?preview=off`. */
 export const PREVIEW_BACKUP_KEY = 'hrl-dev-preview:darts-backup'
 /** A Thursday darts evening outside the Christmas season. */
@@ -116,8 +129,8 @@ export const CELEBRATION_PREVIEWS: Record<
  * and, while the darts-night preview is on, sets the page's clock to that evening (time still runs).
  * A function, so a production build, which never calls it, drops it.
  */
-export const previewClockScript = () => `(function(){try{var V=new URLSearchParams(location.search).get('village');if(V==='off')localStorage.removeItem('hrl-dev-village');else if(V)localStorage.setItem('hrl-dev-village',V)}catch(e){}})();(function(){try{var D=new URLSearchParams(location.search).get('villageDay');if(D==='off')localStorage.removeItem('hrl-dev-village-day');else if(D)localStorage.setItem('hrl-dev-village-day',D)}catch(e){}})();(function(){try{var G=new URLSearchParams(location.search).get('garden');if(G==='off')localStorage.removeItem(${JSON.stringify(GARDEN_PREVIEW_KEY)});else if(G)localStorage.setItem(${JSON.stringify(GARDEN_PREVIEW_KEY)},G)}catch(e){}})();(function(){try{var W=new URLSearchParams(location.search).get('worlds');if(!W)return;${JSON.stringify(WORLDS_SEEN_KEYS)}.forEach(function(k){localStorage.removeItem(k)});if(W==='off')localStorage.removeItem(${JSON.stringify(WORLDS_PREVIEW_KEY)});else localStorage.setItem(${JSON.stringify(WORLDS_PREVIEW_KEY)},W)}catch(e){}})();(function(){try{var K=${JSON.stringify(PREVIEW_KEY)};var M=${JSON.stringify(CELEBRATION_PREVIEWS)};var q=new URLSearchParams(location.search).get('preview');
-if(q==='darts-night'||(q&&M[q]))localStorage.setItem(K,q);if(q==='off')localStorage.removeItem(K);
+export const previewClockScript = () => `(function(){try{var V=new URLSearchParams(location.search).get('village');if(V==='off')localStorage.removeItem('hrl-dev-village');else if(V)localStorage.setItem('hrl-dev-village',V)}catch(e){}})();(function(){try{var D=new URLSearchParams(location.search).get('villageDay');if(D==='off')localStorage.removeItem('hrl-dev-village-day');else if(D)localStorage.setItem('hrl-dev-village-day',D)}catch(e){}})();(function(){try{var G=new URLSearchParams(location.search).get('garden');if(G==='off')localStorage.removeItem(${JSON.stringify(GARDEN_PREVIEW_KEY)});else if(G)localStorage.setItem(${JSON.stringify(GARDEN_PREVIEW_KEY)},G)}catch(e){}})();(function(){try{var W=new URLSearchParams(location.search).get('worlds');if(!W)return;${JSON.stringify(WORLDS_SEEN_KEYS)}.forEach(function(k){localStorage.removeItem(k)});if(W==='off')localStorage.removeItem(${JSON.stringify(WORLDS_PREVIEW_KEY)});else localStorage.setItem(${JSON.stringify(WORLDS_PREVIEW_KEY)},W)}catch(e){}})();(function(){try{var K=${JSON.stringify(PREVIEW_KEY)},C=${JSON.stringify(CANDLE_PREVIEW_KEY)};var M=${JSON.stringify(CELEBRATION_PREVIEWS)};var q=new URLSearchParams(location.search).get('preview');
+if(q==='darts-night'||(q&&M[q]))localStorage.setItem(K,q);if(q==='off'){localStorage.removeItem(K);localStorage.removeItem(C)}if(q==='candle'||q==='cream')localStorage.setItem(C,q);
 var p=localStorage.getItem(K),R=Date,t;
 if(p==='darts-night')t=[${+DARTS_NIGHT_DAY.slice(0, 4)},${+DARTS_NIGHT_DAY.slice(5, 7)},${+DARTS_NIGHT_DAY.slice(8, 10)},${DARTS_NIGHT_HOUR},${DARTS_NIGHT_MINUTE}];
 else if(p&&M[p]){var m=M[p];if(m.todayAt){var d0=new R();t=[d0.getFullYear(),d0.getMonth()+1,d0.getDate(),m.todayAt[0],m.todayAt[1]]}else if(!m.at){var n=m.birthdayIn!=null?m.birthdayIn:m.dogIn,d=new R(R.now()+n*864e5),s=('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);

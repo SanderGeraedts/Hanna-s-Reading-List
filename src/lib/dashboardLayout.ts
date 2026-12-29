@@ -98,14 +98,21 @@ export interface DashboardLayout {
   v: number
 }
 
-/** The eight fun extras: they live in Fun & extras (and come back there when shown again). */
-export const FUN_BLOCKS: readonly BlockId[] = ['village', 'podcasts', 'treehouse', 'celebration', 'advent', 'fact', 'onthisday', 'lent']
+/** The fun extras: they live in Fun & extras (and come back there when shown again). */
+export const FUN_BLOCKS: readonly BlockId[] = ['village', 'podcasts', 'treehouse', 'celebration', 'advent', 'fact', 'onthisday', 'lent', 'bingo', 'alphabet']
+
+/**
+ * Back on the dashboard since T-0275 (Hanna, 28 Dec 2026): their rings left the greeting card, and
+ * they are two small blocks in Fun & extras. A layout from when they were off it may still name them
+ * from before T-0121: that old place is dropped, so nobody's dashboard counts as arranged by it.
+ */
+const RETURNED: readonly BlockId[] = ['bingo', 'alphabet']
 
 /**
  * The dashboard is about today (T-0121): what is waiting, what she is reading, this week,
  * the month's challenge, the fact of the day and a peek at the creatures, the garden and the
  * bookshop. Everything else lives in one place only: the stats and memories on the Stats
- * page, bingo and A–Z on the Challenges page.
+ * page, the full bingo card and A–Z on the Challenges page.
  */
 export const OFF_DASHBOARD: readonly BlockId[] = [
   // left the dashboard for good, to make it calmer (T-0141, D-0109)
@@ -132,8 +139,6 @@ export const OFF_DASHBOARD: readonly BlockId[] = [
   'covers',
   'world',
   'wrapped',
-  'alphabet',
-  'bingo',
 ]
 const isOff = (id: BlockId) => OFF_DASHBOARD.includes(id)
 
@@ -146,10 +151,10 @@ export const DEFAULT_LAYOUT: DashboardLayout = {
       ['upnext', 'waiting', 'todaysgames', 'challenge'],
     ],
     // and below, folded: Village, Podcasts, Treehouse, Celebration days, Advent calendar,
-    // Fact of the day, On this day, Lent out
+    // Fact of the day, On this day, Lent out, Book bingo, A–Z challenge
     fun: [
-      ['village', 'treehouse', 'advent', 'onthisday'],
-      ['podcasts', 'celebration', 'fact', 'lent'],
+      ['village', 'treehouse', 'advent', 'onthisday', 'bingo'],
+      ['podcasts', 'celebration', 'fact', 'lent', 'alphabet'],
     ],
   },
   hidden: [],
@@ -233,7 +238,7 @@ const OLD_SECTIONS = ['today', 'challenges', 'stats', 'fun'] as const
  * A layout saved before the two sections (no `v`, T-0272) is mapped once: everything on the
  * dashboard was in Today then (Challenges, My stats and Fun & memories were emptied, T-0121).
  * The untouched old default becomes the new default; one she arranged keeps her order, with
- * the eight fun blocks lifted out into Fun & extras, each keeping its column and order. It
+ * the fun blocks lifted out into Fun & extras, each keeping its column and order. It
  * opens with Fun & extras folded; old folds of the gone sections are dropped. After that it is
  * saved with `v`, so a fun block she drags into Today stays there. A layout saved before the
  * sections had two long columns reads the same way.
@@ -241,16 +246,17 @@ const OLD_SECTIONS = ['today', 'challenges', 'stats', 'fun'] as const
 export function cleanLayout(raw: unknown): DashboardLayout {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const seen = new Set<BlockId>()
+  const current = !!r.sections && typeof r.sections === 'object' && r.v === LAYOUT_VERSION
+  const gone = (id: BlockId) => isOff(id) || (!current && RETURNED.includes(id))
   const take = (list: unknown): BlockId[] =>
     (Array.isArray(list) ? list : [])
       .map(asBlock)
       // a block that moved off the dashboard (T-0121) is dropped, wherever it was saved
-      .filter((id): id is BlockId => isBlock(id) && !isOff(id) && !seen.has(id) && !!seen.add(id))
+      .filter((id): id is BlockId => isBlock(id) && !gone(id) && !seen.has(id) && !!seen.add(id))
   const hasSections = !!r.sections && typeof r.sections === 'object'
   if (!hasSections && !Array.isArray(r.columns)) return structuredClone(DEFAULT_LAYOUT)
   const saved = (hasSections ? r.sections : {}) as Record<string, unknown>
   const colsOf = (s: string) => (Array.isArray(saved[s]) ? (saved[s] as unknown[]) : [])
-  const current = hasSections && r.v === LAYOUT_VERSION
   const savedFolds = Array.isArray(r.folded) ? r.folded : []
   let sections = emptySections()
   let hidden: BlockId[]
@@ -274,8 +280,10 @@ export function cleanLayout(raw: unknown): DashboardLayout {
     // and Reading today before everything, on a dashboard arranged before the today dashboard (T-0124)
     if (!seen.has('readingtoday')) today[0].unshift('readingtoday'), seen.add('readingtoday')
     addMissing(today, OLD_DEFAULT_TODAY, seen)
-    if (sameColumns(today, OLD_DEFAULT_TODAY)) sections = structuredClone(DEFAULT_LAYOUT.sections)
-    else
+    if (sameColumns(today, OLD_DEFAULT_TODAY)) {
+      sections = structuredClone(DEFAULT_LAYOUT.sections)
+      for (const id of RETURNED) seen.add(id)
+    } else
       sections = {
         today: [today[0].filter((id) => !FUN_BLOCKS.includes(id)), today[1].filter((id) => !FUN_BLOCKS.includes(id))],
         fun: [today[0].filter((id) => FUN_BLOCKS.includes(id)), today[1].filter((id) => FUN_BLOCKS.includes(id))],
@@ -288,7 +296,7 @@ export function cleanLayout(raw: unknown): DashboardLayout {
   // favourites: known blocks, each once, not hidden
   const favourites = [
     ...new Set((Array.isArray(r.favourites) ? r.favourites : []).map(asBlock).filter(isBlock)),
-  ].filter((id) => !hidden.includes(id) && !isOff(id))
+  ].filter((id) => !hidden.includes(id) && !gone(id))
   return { sections, hidden, folded: [...new Set(folded)], favourites, v: LAYOUT_VERSION }
 }
 

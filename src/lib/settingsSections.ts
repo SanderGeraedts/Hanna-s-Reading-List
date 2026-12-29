@@ -4,7 +4,6 @@
  */
 export const SETTINGS_SECTIONS = [
   { id: 'app', label: 'App' },
-  { id: 'colours', label: 'Colours' },
   { id: 'reminders', label: 'Reminders' },
   { id: 'darts', label: 'Darts' },
   { id: 'room', label: 'Room' },

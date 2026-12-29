@@ -61,7 +61,7 @@ export const FAMILY_TINT: Record<Family, string> = {
   percussion: '#a9cdea',
 }
 
-/** Her own seat is lilac, whatever she plays in it (D-0150 §1, D-0112 lilac first). */
+/** Her own seat is lilac, whatever she plays in it (D-0150 §1, D-0149 lilac first). */
 export const HER_TINT = '#b9a3d8'
 
 /** D-0127 §3, chosen by the team; Hanna checks them on the preview. */

@@ -127,7 +127,7 @@ export function SeasonStory({ books, span, onShowBook, onClose, darts, dog, gard
   }, [])
 
   return createPortal(
-    <div className="story-backdrop" onClick={last ? undefined : next}>
+    <div className="story-backdrop" data-look="walnut" onClick={last ? undefined : next}>
       <div className="story season-story" role="dialog" aria-modal="true" aria-label={`${story.label}: your season story`} tabIndex={-1} ref={stage}>
         <div className="story-top">
           <ol className="story-progress" aria-label={`Slide ${at + 1} of ${story.slides.length}`}>

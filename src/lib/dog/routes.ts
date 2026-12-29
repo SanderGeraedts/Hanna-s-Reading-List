@@ -18,7 +18,7 @@ export interface Route {
   name: string
   line: string
   badge: { id: string; icon: string; name: string }
-  /** the pastel of her scarf and the postcards (D-0112) */
+  /** the pastel of her scarf and the postcards (D-0149) */
   pastel: 'blue' | 'butter' | 'mint' | 'pink'
   towns: Town[]
 }

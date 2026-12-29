@@ -84,8 +84,8 @@ describe('the Detailed books switch in the room panel (T-0034, D-0035)', () => {
 })
 
 describe('Reset and the settings that moved to ⚙️ Settings (T-0274)', () => {
-  it('Reset puts the decorating back and keeps colours, font, night mode and the sounds', () => {
-    const kept = { theme: 'library', font: 'bookish', night: 'off', calmSounds: true, soundMix: 'nature', soundVolume: 0.7 } as const
+  it('Reset puts the decorating back and keeps font, night mode and the sounds', () => {
+    const kept = { font: 'bookish', night: 'off', calmSounds: true, soundMix: 'nature', soundVolume: 0.7 } as const
     const onRoom = panel({ ...DEFAULT_ROOM, ...kept, wood: 'cherry', wallpaper: 'midnight', plant: false, seriesGaps: false, detailedBooks: false })
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
     expect(onRoom).toHaveBeenCalledWith({ ...DEFAULT_ROOM, ...kept })
@@ -95,7 +95,8 @@ describe('Reset and the settings that moved to ⚙️ Settings (T-0274)', () => 
     const onSettings = vi.fn()
     render(<RoomPanel room={DEFAULT_ROOM} onRoom={() => {}} onClose={() => {}} onSettings={onSettings} focusTitle />)
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Your room' }))
-    fireEvent.click(screen.getByRole('button', { name: /Settings ›/ }))
+    // the colour themes are gone (T-0290): the link no longer promises them
+    fireEvent.click(screen.getByRole('button', { name: 'Font, night mode, sounds and more: Settings ›' }))
     expect(onSettings).toHaveBeenCalledTimes(1)
   })
 })
@@ -150,7 +151,7 @@ describe('the wallpaper colour and pattern rows (T-0239 Design §1)', () => {
   it('offers Lavender and Midnight blue, then Stars, Flowers and Stripes; a fresh device has stars', () => {
     panel(DEFAULT_ROOM)
     const colour = screen.getByRole('group', { name: 'Wallpaper colour' })
-    expect(within(colour).getByText('Wallpaper colour (every page)')).toBeTruthy()
+    expect(within(colour).getByText('Wallpaper colour: on the wall of your room; the pages take its colour')).toBeTruthy()
     expect(within(colour).getAllByRole('button').map((b) => b.textContent)).toEqual(['Lavender', 'Midnight blue'])
     const pattern = screen.getByRole('group', { name: 'Wallpaper pattern' })
     expect(within(pattern).getByText('Wallpaper pattern (the room)')).toBeTruthy()

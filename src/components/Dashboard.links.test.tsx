@@ -51,7 +51,7 @@ afterEach(() => {
 })
 
 describe('links from the dashboard', () => {
-  it("Reading today: the book's title opens its panel, the streak the calendar, 🎻 the Orchestra", () => {
+  it("the book's title opens its panel, the greeting card's streak the calendar, 🎻 the Orchestra", () => {
     const onShowBook = vi.fn()
     const onOpenCalendar = vi.fn()
     const onOpenOrchestra = vi.fn()
@@ -70,7 +70,7 @@ describe('links from the dashboard', () => {
     expect(title.tagName).toBe('BUTTON')
     fireEvent.click(title)
     expect(onShowBook).toHaveBeenCalledWith('hobbit')
-    const streak = document.querySelector('.reading-streak button') as HTMLButtonElement
+    const streak = document.querySelector('.day-strip button.day-streak') as HTMLButtonElement
     expect(streak).not.toBeNull()
     fireEvent.click(streak)
     expect(onOpenCalendar).toHaveBeenCalledWith('2026-11')

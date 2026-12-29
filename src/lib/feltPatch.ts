@@ -1,6 +1,6 @@
 /**
- * Sewn-on felt patches and stitched yarn (T-0230, Hanna 17 Dec 2026): the shapes of the albums'
- * stickers and the month stamps, and the dashed thread on a challenge ring's yarn. Pictures only.
+ * Sewn-on felt patches (T-0230, Hanna 17 Dec 2026): the shapes of the albums'
+ * stickers and the month stamps. Pictures only.
  */
 
 export type PatchShape = 'circle' | 'star' | 'heart' | 'scallop' | 'square'
@@ -62,22 +62,4 @@ export function patchPath(shape: PatchShape, scale = 1): string {
     }
   }
   return `M${points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`
-}
-
-/**
- * A running stitch along the first `length` of a circle `total` long: stitches `dash` long with
- * `gap` between them, then nothing for the rest of the way round. For the dashed thread on the
- * filled part of a challenge ring's yarn.
- */
-export function threadDashes(length: number, total: number, dash = 2.2, gap = 2.2): string {
-  const parts: string[] = []
-  let at = 0
-  while (at + dash <= length) {
-    parts.push(dash.toFixed(2), gap.toFixed(2))
-    at += dash + gap
-  }
-  if (parts.length === 0) return `0 ${total.toFixed(2)}`
-  // the last gap runs on round the rest of the circle
-  parts[parts.length - 1] = (gap + Math.max(0, total - at)).toFixed(2)
-  return parts.join(' ')
 }

@@ -149,7 +149,7 @@ export function AdventCard({
               <p className="advent-outfit">
                 <span aria-hidden>🎅 </span>A Christmas outfit for your creatures{' '}
                 {onDressUp && (
-                  <button type="button" className="btn small primary advent-dress" onClick={onDressUp}>
+                  <button type="button" className="btn small primary" onClick={onDressUp}>
                     Dress up ›
                   </button>
                 )}

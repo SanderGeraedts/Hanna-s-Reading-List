@@ -66,7 +66,7 @@ export function PodcastSheet({ podcasts, onChange }: { podcasts: Podcast[] | und
   const one = typeof shown === 'object' ? list.find((p) => p.i === shown.id)! : null
   const title = one ? one.n : shown === 'add' ? 'Add a podcast' : 'Podcasts'
   return createPortal(
-    <div className="quick-backdrop" onClick={close}>
+    <div className="quick-backdrop" data-look="walnut" onClick={close}>
       <section className="quick-sheet podcast-sheet" role="dialog" aria-modal="true" aria-labelledby="podcast-sheet-title" onClick={(e) => e.stopPropagation()}>
         <div className="quick-head">
           {shown !== 'list' && (

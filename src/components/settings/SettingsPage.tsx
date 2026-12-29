@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Book, SyncStatus } from '#/lib/library'
+import { FONTS } from '#/lib/look'
 import { NIGHT_MODES } from '#/lib/room'
 import type { Room } from '#/lib/room'
 import type { Holiday } from '#/lib/holidayStore'
@@ -14,7 +15,6 @@ import { CelebrationsSettings } from '../CelebrationsSettings'
 import { HolidaySetting } from '../HolidaySetting'
 import { PickTabs } from '../PageTabs'
 import { ReminderToggle } from '../ReminderToggle'
-import { ColoursCard } from './ColoursCard'
 import { CompanionSetting } from './CompanionSetting'
 import type { CompanionChoice } from './CompanionSetting'
 import { SoundSettings } from './SoundSettings'
@@ -122,6 +122,18 @@ export function SettingsPage({ books, room, onRoom, darts, dartsLook, holiday, o
               </button>
             ))}
           </div>
+          <p className="muted small-text">Night mode makes the page dark all day. After sunset the pages turn warmer by themselves.</p>
+          <Kept />
+        </SettingsGroup>
+        {/* the pages' font (look.ts); a colour theme could be picked here too, until D-0149 */}
+        <SettingsGroup label="Font">
+          <div className="room-choices">
+            {FONTS.map(({ id, label, sample }) => (
+              <button key={id} type="button" className={`room-choice look-font-choice${room.font === id ? ' active' : ''}`} aria-pressed={room.font === id} onClick={() => onRoom({ ...room, font: id })}>
+                <span style={{ fontFamily: sample }}>{label}</span>
+              </button>
+            ))}
+          </div>
           <Kept />
         </SettingsGroup>
         <SettingsGroup label="Storytel">
@@ -141,7 +153,6 @@ export function SettingsPage({ books, room, onRoom, darts, dartsLook, holiday, o
         )}
       </SettingsCard>
     ),
-    colours: <ColoursCard room={room} onRoom={onRoom} />,
     reminders: (
       <SettingsCard id="reminders" emoji="🔔" title="Reminders">
         <SettingsGroup label="Reading reminder">
@@ -208,7 +219,6 @@ export function SettingsPage({ books, room, onRoom, darts, dartsLook, holiday, o
         <div className="settings-stacks">
           <div className="settings-stack">
             {card.app}
-            {card.colours}
             {card.reminders}
           </div>
           <div className="settings-stack">

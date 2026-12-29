@@ -57,7 +57,7 @@ export function ReadingJournalDialog({ books, onClose, onOpen }: { books: Book[]
         <p className="muted small-text">Your year as a felt journal: the year in numbers, a page for every book you finished, a night page for sleep reads, your series and a wall of covers. Leaf through it here, and download it as a PDF from inside.</p>
         <label className="pdf-case">
           <span>Year</span>
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Year">
+          <select className="input" value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Year">
             {years.map((y) => (
               <option key={y} value={y}>
                 {y}

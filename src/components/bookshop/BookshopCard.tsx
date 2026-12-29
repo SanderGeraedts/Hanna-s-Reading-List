@@ -105,6 +105,8 @@ export function OrderRow({
     if (noteBrought(order)) return
     markNoteBrought(order)
     setSaid(orderBroughtSay(order.book.title, dog ? dog.name : pet?.name))
+    // in one line nothing slides in or glows: the pages move only in answer to her (T-0275)
+    if (line) return
     if (reduce) setStill(true)
     else setBring(true)
     // once per order: a new pet or name doesn't bring it again
@@ -120,7 +122,8 @@ export function OrderRow({
       <p className="visually-hidden" role="status" aria-live="polite">
         {said}
       </p>
-      {dog ? <span className="order-pet"><DogPortrait colours={dog.colours} heart={dog.bestFriend} size={line ? 24 : 40} /></span> : pet && <img className="order-pet" src={creatureStill(pet.species, pet.stage, pet.shiny)} alt="" width={line ? 24 : 40} height={line ? 24 : 40} />}
+      {/* one line shows only 📦: her creature already sits on the greeting card */}
+      {line ? null : dog ? <span className="order-pet"><DogPortrait colours={dog.colours} heart={dog.bestFriend} size={40} /></span> : pet && <img className="order-pet" src={creatureStill(pet.species, pet.stage, pet.shiny)} alt="" width={40} height={40} />}
       <p className="order-text">
         <span className="visually-hidden">{orderSaid(order, today)}</span>
         <span className="order-first" aria-hidden="true">

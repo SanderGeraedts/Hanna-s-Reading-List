@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Book } from '#/lib/library'
 import { AddFollowUp } from './AddFollowUp'
+import { useLookAttr } from './OldLook'
 import type { FollowUpHandle } from './AddFollowUp'
 
 /**
@@ -24,6 +25,7 @@ export function FollowUpDialog({
   returnFocusId?: string
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const look = useLookAttr()
   const handle = useRef<FollowUpHandle>(null)
 
   useEffect(() => {
@@ -35,6 +37,7 @@ export function FollowUpDialog({
     <dialog
       ref={dialog}
       className="dialog"
+      {...look}
       onClose={() => {
         // closing early keeps what was valid in the price field
         handle.current?.flush()

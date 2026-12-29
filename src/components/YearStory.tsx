@@ -208,6 +208,7 @@ export function YearStory({
   return createPortal(
     <div
       className="story-backdrop"
+      data-look="walnut"
       // a tap anywhere moves on, except on the last slide, where only the buttons do
       onClick={last ? undefined : next}
     >

@@ -24,7 +24,7 @@ const rule = (selector: string) => {
   return css.slice(at, css.indexOf('}', at))
 }
 
-/** The knitted month (T-0244): wool shades, one mark a day, the month card. */
+/** The month (T-0244): four steps of lilac, one mark a day, the month card. */
 
 const read: Book = {
   id: 'r',
@@ -51,7 +51,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('the knitted month', () => {
+describe('the month', () => {
   it('shades each day by how much she read and says it in the day’s name', () => {
     render(<CalendarPage books={[read]} onShowBook={() => {}} onUpdate={() => {}} startMonth="2026-12" />)
     expect(day(13).closest('td')!.className).toContain('level-4')
@@ -82,8 +82,8 @@ describe('the knitted month', () => {
 
   it('makes the best day a big link, beating the dashboard’s plain link style', () => {
     const r = rule('.calendar-month-facts .link-btn.calendar-best-day')
-    expect(r).toContain('font-family: var(--serif)')
-    expect(r).toContain('font-size: 1.6rem')
+    expect(r).toContain('font-family: var(--title-font)')
+    expect(r).toContain('font-size: var(--fs-title)')
     expect(r).toContain('color: var(--accent)')
     expect(r).toContain('text-decoration: underline')
   })
@@ -93,10 +93,10 @@ describe('the knitted month', () => {
     expect(css).toMatch(/\.calendar-page > \.challenges-head,\s*\.calendar-page > \.calendar-nav,\s*\.calendar-page \.segmented \{\s*flex-wrap: wrap;/)
   })
 
-  it('shows a clear focus ring on a day, today too, without dropping today’s stitches', () => {
+  it('shows a clear focus ring on a day, today too, without dropping today’s edge', () => {
     const focus = rule('.calendar-big .day-cell:focus-visible')
     expect(focus).toContain('outline: 3px solid var(--text)')
-    expect(rule('.calendar-big td.today .day-cell::after')).toContain('border: 2px dashed var(--yarn-deep)')
+    expect(rule('.calendar-big td.today .day-cell::after')).toContain('border: 2px solid var(--accent)')
     expect(css).not.toMatch(/\.calendar-big td\.today \.day-cell \{[^}]*outline/)
   })
 

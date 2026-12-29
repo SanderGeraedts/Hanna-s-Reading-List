@@ -2,12 +2,12 @@
 id: D-0112
 title: "The look is one design system: cosy library, warm gold for actions, Hanna's pastels (lilac first) as accents, checked for contrast by a test"
 description: "Replaces D-0020: the same tokens at the top of styles.css, but beside the gold there are six pastel accent tokens (lilac, pink, mint, baby blue, peach, butter yellow) for selection, progress and highlights; every pastel pair is in colours.test.ts, in light and night mode."
-status: Accepted
+status: Replaced
 date: 2026-11-29
 decided_by: requester
 overrules: []
 replaces: [D-0020]
-replaced_by: []
+replaced_by: [D-0149]
 resolves: []
 tags: [look, design-system]
 ---

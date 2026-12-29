@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
 import type { Book } from '#/lib/library'
 import { jarsIn, shade, shelvesOf } from '#/lib/sweetShop'
 import { LabelCard, YearSign, besideOf, useOpenLabel, useYearFlip } from './yearShop'
@@ -161,7 +162,7 @@ export function SweetShopPage({ books: realBooks, onShowBook, now }: Props) {
       <div className="sweet-shelves" role="group" aria-label={`Sweet jars of ${shown}`}>
         {shelves.map((row, i) => (
           <div key={i} className="sweet-shelf-wrap">
-            <div className="sweet-shelf">
+            <div className="sweet-shelf" style={{ '--per-shelf': perShelf } as CSSProperties}>
               {row.map((jar) => (
                 <button
                   key={jar.book.id}

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Book } from '#/lib/library'
+import { inkOn } from '#/lib/ink'
 import { SeriesPage } from './SeriesPage'
 
 /** The Series page (T-0132, D-0100), knitted in T-0242. */
@@ -143,5 +144,19 @@ describe('the knitted Series page (T-0242)', () => {
     expect(screen.getByRole('status').textContent).toContain('Out since Tuesday: Rain 2')
     rerender(<SeriesPage books={books('2026-12-12')} onShowBook={() => {}} today={TODAY} />)
     expect(screen.queryByRole('status')).toBeNull()
+  })
+})
+
+describe('the words on a spine', () => {
+  it('read on every spine colour (4.5:1), dark or light, whichever stands out most', () => {
+    const lum = (c: string) => {
+      const n = parseInt(c.length === 4 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1), 16)
+      const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((x) => (x / 255 <= 0.03928 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    for (const c of ['#b07aa1', '#9b7b2f', '#76b7b2', '#2d4a7c', '#777777', '#e8dcc0', '#000000', '#ffffff', '#c0504d']) {
+      const [hi, lo] = [lum(c), lum(inkOn(c))].sort((x, y) => y - x)
+      expect((hi + 0.05) / (lo + 0.05), c).toBeGreaterThanOrEqual(4.45)
+    }
   })
 })

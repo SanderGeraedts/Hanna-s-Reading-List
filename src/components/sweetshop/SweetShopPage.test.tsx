@@ -104,6 +104,11 @@ describe('the Sweet shop page', () => {
     expect(Number(m![1])).toBeGreaterThan(4)
   })
 
+  it('gives a shelf as many equal places as jars fit on it, so they fill its width (T-0298)', () => {
+    const { container } = render(<SweetShopPage books={[]} now={new Date(2026, 11, 29)} />)
+    const per = window.innerWidth < 640 ? '5' : '9'
+    for (const s of container.querySelectorAll<HTMLElement>('.sweet-shelf')) expect(s.style.getPropertyValue('--per-shelf')).toBe(per)
+  })
   it('the empty-year sign hangs on the middle shelf', () => {
     const { container } = render(<SweetShopPage books={[]} now={NOW} />)
     const shelves = container.querySelectorAll('.sweet-shelf')

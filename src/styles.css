@@ -1,80 +1,104 @@
 /* ---- design system ---------------------------------------------------
-   The cosy library, refreshed: calm walnut browns, cream text, warm gold for
-   actions and Hanna's pastels as accents (D-0112). Every colour, text size, gap and corner in the app comes from
-   these; /style shows them all side by side. */
-:root {
-  /* colours */
-  --bg: #231a15; /* deep walnut, behind everything */
-  /* cards and panels, over the shelf. Dense enough that a pale wallpaper behind a page
-     hardly lightens them: at 0.88 the lavender came through and the quieter text on a
-     card (a calendar day, a chip) dropped under 4.5:1 there (T-0115, D-0087). */
-  --surface: rgba(38, 29, 23, 0.96);
-  --surface-solid: #261d17; /* dialogs and sheets */
-  --surface-sunken: rgba(0, 0, 0, 0.22); /* inputs, wells, empty squares */
-  --surface-raised: rgba(255, 240, 215, 0.06); /* secondary buttons: readable over the shelf too */
-  --surface-hover: rgba(255, 240, 215, 0.12);
-  --border: rgba(240, 220, 190, 0.14);
-  --border-strong: rgba(240, 220, 190, 0.26);
-  --text: #f4ead9; /* cream */
-  --muted: #bca98f; /* helper text: about 7:1 on the cards */
-  --accent: #d9a85b; /* warm gold: the colour of actions */
-  --accent-hover: #e7b96c;
-  --accent-soft: rgba(217, 168, 91, 0.18); /* gold wash: ticked, chosen */
-  --accent-line: rgba(217, 168, 91, 0.6); /* gold outline */
-  --accent-ink: #2a1a08; /* text on gold */
-  /* Hanna's pastels (D-0112): accents beside the gold, never on a spine, the wood or the
-     wallpaper. Gold stays on actions; the pastels mark what is chosen (lilac), progress
-     (lilac first, the others rotating) and highlights (peach and butter). Light colours, so
-     on the dark walnut cards they read as rings, bars and text; a pastel fill carries
-     the ink token. Each has a -soft wash for backgrounds on a card. colours.test.ts checks
-     every pair used, on both wallpapers and at night. */
-  --pastel-lilac: #c8b1ee; /* her favourite: the main one */
-  --pastel-pink: #f4b6cf;
-  --pastel-mint: #a6dfc4;
-  --pastel-blue: #a8cbf2;
-  --pastel-peach: #f7c09c;
-  --pastel-butter: #f2dc8e;
-  --pastel-lilac-soft: rgba(200, 177, 238, 0.14);
-  --pastel-pink-soft: rgba(244, 182, 207, 0.14);
-  --pastel-mint-soft: rgba(166, 223, 196, 0.14);
-  --pastel-blue-soft: rgba(168, 203, 242, 0.14);
-  --pastel-peach-soft: rgba(247, 192, 156, 0.14);
-  --pastel-butter-soft: rgba(242, 220, 142, 0.14);
-  --pastel-ink: #2d2038; /* text on a pastel fill: deep plum */
-  --warning: #e0a35f; /* behind, a reminder */
-  --danger: #ea8670; /* remove, wrong: 4.5:1 on a card (colours.test.ts) */
-  /* the badge medals' rims (T-0042, D-0038): 3:1 on a card on both wallpapers (colours.test.ts) */
-  --medal-gold: var(--accent);
-  --medal-silver: #c3c9d4;
-  --medal-bronze: #c8814f;
-  --medal-hidden: rgba(0, 0, 0, 0.45); /* a hidden medal's dark face, under a --muted "?" */
-  /* darts (T-0150): pastels only inside the darts parts, lilac first; 4.5:1 on a card and on the plum board (colours.test.ts) */
-  --darts-lilac: #c9b3f0;
-  --darts-pink: #f2b8d4;
-  --darts-peach: #f5c7a9;
-  --darts-butter: #f3e3a1;
-  --darts-mint: #a8e6c9;
-  --darts-sky: #a9d4f2;
-  --darts-plum: #3a2346; /* the TV score bug, the walk-on and the bookmark tag */
-  --darts-walkon: #5a3d80; /* the walk-on fades from plum to this lilac-plum */
-  --header-ink: #2d2038; /* text straight on the wallpaper: deep plum */
-  --header-muted: #54456a;
-  /* text on the white round buttons in the header: always dark, whatever the wallpaper */
-  --pill-ink: #2d2038;
-  /* the quieter ink on those buttons (an unchosen bookcase): still ~9:1 on the white pill,
-     and never redefined for the dark theme, because the pills stay white there (T-0096) */
-  --pill-muted: #54456a;
-  /* the pills themselves: one token, so night mode darkens them all at once (D-0085) */
-  --pill-bg: rgba(255, 255, 255, 0.92);
-  --pill-bg-soft: rgba(255, 255, 255, 0.78);
-  --pill-border: rgba(40, 50, 90, 0.3);
-  --pill-hover: #fff;
-  /* the haze behind the header, as r, g, b: pale on the lavender, dark on the midnight wallpaper */
-  --header-fade: 246, 248, 255;
+   Light paper (D-0149, Hanna 28 December 2026): smooth cream cards on one plain lavender page, dark
+   plum text, round lilac titles, one pastel per kind of card, gold only for what is special, and
+   candlelight from sunset to sunrise. Every colour, text size, gap, corner and shadow of a normal
+   page comes from here (lookGuard.test.ts); /style shows them side by side.
 
-  /* the wallpaper: soft lavender stripes, behind the shelf and every page.
-     The 3D wall (wallTexture in textures.ts) uses the same colours, down to
-     --wall-floor; the pages stop at --wall-page-bottom, so text stays readable. */
+   The worlds, the games and Darts still ask for the older walnut cards with data-look="walnut"
+   (look.ts, OLD_LOOK_VIEWS): the block below holds those, and goes when the last one is converted. */
+:root {
+  color-scheme: light;
+  /* the page behind everything: one plain colour, also behind the worlds */
+  --page: #e6dcf2;
+  --page-title: #5e3f95;
+  --header-ink: #2d2038; /* text straight on the page: deep plum */
+  --header-muted: #54456a;
+  /* the band behind the header, as r, g, b (a haze over the shelf, solid on a page) */
+  --header-fade: 246, 248, 255;
+  /* the round buttons on the page and in the header */
+  --pill-ink: #2d2038;
+  --pill-muted: #54456a;
+  --pill-bg: #fdfbff;
+  --pill-border: rgba(40, 50, 90, 0.3);
+  --pill-hover: #f0e6fa;
+
+  /* cards: cream, with dark plum text and lilac titles */
+  --surface: #fbf4e6;
+  --surface-solid: #fbf4e6;
+  --surface-sunken: #f3e8d3;
+  --surface-raised: #fffaf0;
+  --surface-hover: #f1e3c9;
+  --border: #e2d2b6;
+  --border-strong: #957a5c;
+  --text: #2d2038;
+  --muted: #54456a;
+  --title: #5e3f95;
+  --accent: #5e3f95;
+  --accent-hover: #4b3079;
+  --accent-ink: #fffaf0;
+  --accent-soft: #e9ddf6;
+  --accent-line: #8467b8;
+  --button-fill: #cdb8ec;
+  --button-hover: #bda3e2;
+  --button-ink: #2d2038;
+  --button-line: #8467b8;
+  --gold: #96660f;
+  --gold-fill: #e6b45c;
+  --gold-soft: #f8e8c0;
+  --gold-ink: #3a2410;
+  --warning: #874708;
+  --danger: #a5301f;
+  --success: #2c653a;
+  --pastel-lilac: #5e3f95;
+  --pastel-lilac-soft: #e9ddf6;
+  --fill-lilac: #cdb8ec;
+  --line-lilac: #8467b8;
+  --pastel-pink: #8e3459;
+  --pastel-pink-soft: #fbe0e6;
+  --fill-pink: #f0b9c9;
+  --line-pink: #b0607f;
+  --pastel-mint: #236246;
+  --pastel-mint-soft: #dceede;
+  --fill-mint: #b3dbc3;
+  --line-mint: #4c8a68;
+  --pastel-blue: #2a5285;
+  --pastel-blue-soft: #dde8f5;
+  --fill-blue: #b3cdec;
+  --line-blue: #4f7fb5;
+  --pastel-peach: #86451c;
+  --pastel-peach-soft: #fbe3cf;
+  --fill-peach: #f5c4a1;
+  --line-peach: #b06a35;
+  --pastel-butter: #66510b;
+  --pastel-butter-soft: #f8ebbd;
+  --fill-butter: #f0d98c;
+  --line-butter: #957620;
+  --pastel-ink: #fffaf0;
+  --fill-ink: #2d2038;
+  --medal-gold: var(--gold);
+  --medal-hidden: var(--surface-sunken);
+  --darts-lilac: var(--pastel-lilac);
+  --darts-pink: var(--pastel-pink);
+  --darts-peach: var(--pastel-peach);
+  --darts-butter: var(--pastel-butter);
+  --darts-mint: var(--pastel-mint);
+  --darts-sky: var(--pastel-blue);
+  --glow: var(--surface);
+  /* the badge medals' silver and bronze rims (D-0038) */
+  --medal-silver: #6f7787;
+  --medal-bronze: #96542a;
+  --darts-plum: #3a2346; /* the TV score bug, the walk-on and the bookmark tag */
+  --darts-walkon: #5a3d80;
+  --cover-line: rgba(45, 32, 56, 0.18);
+  /* how a card is filled: flat by day, lit from above by candlelight */
+  --paper: var(--surface);
+  /* a card's own pastel; data-tint changes it */
+  --tint: var(--pastel-lilac);
+  --tint-soft: var(--pastel-lilac-soft);
+  --tint-fill: var(--fill-lilac);
+  --tint-line: var(--line-lilac);
+
+  /* the 3D room's wall (wallTexture in textures.ts uses the same colours, down to --wall-floor) */
   --wall-top: #ece4f5; /* pale lavender */
   --wall-2: #d9cbec;
   --wall-mid: #c3afe0; /* lilac */
@@ -85,20 +109,20 @@
   /* one stripe's width on screen: the 3D room sets it to match its own stripes
      (useCameraRig in BookshelfScene.tsx); 44px until it has */
   --wall-stripe-px: 44px;
-  --wallpaper: repeating-linear-gradient(
-      90deg,
-      transparent 0 var(--wall-stripe-px),
-      var(--wall-stripe) var(--wall-stripe-px) calc(var(--wall-stripe-px) * 2)
-    ),
-    linear-gradient(to bottom, var(--wall-top), var(--wall-page-bottom));
 
-  /* text sizes: five, and nothing in between */
-  --fs-tiny: 0.7rem; /* only inside dense grids: calendar days, bingo squares, A–Z letters */
-  --fs-small: 0.8rem; /* helper text, chips, small buttons */
+  /* letters: these sizes, and nothing in between */
+  --fs-tiny: 0.7rem; /* only in dense grids: calendar days, bingo, A–Z, chart axes, the phone's bar */
+  --fs-small: 0.8rem; /* helper text, chips, small buttons, page tabs */
   --fs-body: 0.95rem; /* everything else */
-  --fs-large: 1.1rem; /* emphasis, facts */
-  --fs-heading: 1.25rem; /* block titles */
-  --fs-number: 3rem; /* the big numbers */
+  --fs-large: 1.1rem; /* book titles in lists, the greeting, small headings */
+  --fs-section: 1.25rem; /* headings between cards */
+  --fs-title: 1.5rem; /* card titles, the numbers in a row of numbers */
+  --fs-page: 2rem; /* the page's own title */
+  --fs-number: 3rem; /* a card's one leading number */
+  --fs-number-big: 4.5rem; /* the greeting card's number only */
+  --title-font: ui-rounded, 'Nunito Round', system-ui, sans-serif;
+  --title-weight: 800;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* spacing steps */
   --space-1: 0.25rem;
@@ -106,25 +130,45 @@
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-5: 1.5rem;
+  --space-6: 2rem; /* before a new group on a page */
+  --gap-cards: 1.25rem; /* between cards, both ways */
+  --card-pad: 1.5rem; /* inside a card, all four sides */
+  --page-w: 68rem; /* the widest a normal page gets */
 
-  /* corners: three kinds */
-  --radius-card: 12px; /* blocks, panels, dialogs */
-  --radius-small: 6px; /* inputs, squares, covers */
-  --radius-pill: 999px; /* buttons, chips */
+  /* corners */
+  --radius-card: 18px; /* cards, dialogs, menus */
+  --radius-small: 6px; /* inputs, squares, days */
+  --radius-cover: 4px;
+  --radius-sheet: 22px; /* a bottom sheet, its top only */
+  --radius-pill: 999px; /* buttons, chips, bars */
   --radius: var(--radius-card);
+
+  /* shadows: a card on the page, and what floats over the page (menus, pop-ups, messages, 📖) */
+  --shadow-card: 0 1px 2px rgba(74, 48, 24, 0.1), 0 4px 14px rgba(74, 48, 24, 0.12);
+  --shadow-float: 0 2px 6px rgba(74, 48, 24, 0.14), 0 12px 32px rgba(74, 48, 24, 0.22);
+  /* over the page behind a pop-up, and over a cover that waits */
+  --veil: rgba(24, 12, 20, 0.55);
 
   /* a finger needs this much room on a phone */
   --tap: 44px;
-
-  --serif: 'Fraunces', Georgia, 'Times New Roman', serif;
-  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  color-scheme: dark;
+}
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
+  :root {
+    --fs-page: 1.6rem;
+    --fs-number-big: 3.75rem;
+    --gap-cards: 0.75rem;
+    --card-pad: 1rem;
+  }
 }
 
-/* Make the room yours: midnight blue with little gold stars instead of the
-   lavender (D-0022). Only the wallpaper tokens change; the text straight on
-   it turns light. colours.test.ts checks this block as well. */
+/* Make the room yours: midnight blue instead of lavender (D-0022): the page, the text straight on it
+   and the room's own wall. */
 html[data-wallpaper='midnight'] {
+  --page: #232e63;
+  --page-title: #d9c8f5;
+  --header-ink: #f4ecdc;
+  --header-muted: #c9c3e3;
+  --header-fade: 30, 40, 88;
   --wall-top: #2a3670;
   --wall-2: #222d62;
   --wall-mid: #1b2552;
@@ -132,72 +176,224 @@ html[data-wallpaper='midnight'] {
   --wall-floor: #0f1536;
   --wall-page-bottom: #1c2654;
   --wall-stripe: rgba(255, 255, 255, 0.025);
-  --header-ink: #f4ecdc;
-  --header-muted: #c9c3e3;
-  --header-fade: 30, 40, 88;
-  --wallpaper: radial-gradient(circle at 18% 22%, rgba(244, 214, 140, 0.9) 0 1.2px, transparent 2px),
-    radial-gradient(circle at 63% 48%, rgba(244, 214, 140, 0.7) 0 1px, transparent 1.8px),
-    radial-gradient(circle at 82% 12%, rgba(244, 214, 140, 0.8) 0 1.4px, transparent 2.2px),
-    radial-gradient(circle at 38% 78%, rgba(244, 214, 140, 0.6) 0 1px, transparent 1.6px),
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 var(--wall-stripe-px),
-      var(--wall-stripe) var(--wall-stripe-px) calc(var(--wall-stripe-px) * 2)
-    ),
-    linear-gradient(to bottom, var(--wall-top), var(--wall-page-bottom));
-  background-size:
-    140px 140px,
-    140px 140px,
-    140px 140px,
-    140px 140px,
-    auto,
-    auto;
+}
+
+/* ---- candlelight, from sunset to sunrise (data-candle on <html>, useRoom.ts) ----
+   The same pages, a little warmer and dimmer. */
+html[data-candle='on'] {
+  --pill-bg: #f6ead3;
+  --pill-border: rgba(74, 52, 84, 0.35);
+  --pill-hover: #faf0dc;
+  --pill-ink: #2a1e33;
+  --pill-muted: #4d3c5e;
+  --surface: #f1e3ca;
+  --surface-solid: #f1e3ca;
+  --glow: #f6ecd7;
+  --surface-sunken: #e7d6b8;
+  --surface-raised: #f7ecd8;
+  --surface-hover: #e8d6b5;
+  --border: #d6bf98;
+  --border-strong: #846745;
+  --text: #2a1e33;
+  --muted: #4d3c5e;
+  --title: #54378a;
+  --accent: #54378a;
+  --accent-hover: #43296f;
+  --accent-ink: #fff5e2;
+  --accent-soft: #e0cddf;
+  --accent-line: #7757aa;
+  --button-fill: #c5afdc;
+  --button-hover: #b59dd0;
+  --button-ink: #2a1e33;
+  --button-line: #7757aa;
+  --gold: #855608;
+  --gold-fill: #e3ac4f;
+  --gold-soft: #f1dba6;
+  --gold-ink: #341f0c;
+  --warning: #793c04;
+  --danger: #932717;
+  --success: #245632;
+  --pastel-lilac: #54378a;
+  --pastel-lilac-soft: #e0cddf;
+  --fill-lilac: #c5afdc;
+  --line-lilac: #7757aa;
+  --pastel-pink: #7f2b4e;
+  --pastel-pink-soft: #efcfc8;
+  --fill-pink: #e6aeb8;
+  --line-pink: #a05271;
+  --pastel-mint: #1c553b;
+  --pastel-mint-soft: #d3dcc0;
+  --fill-mint: #a9ccb0;
+  --line-mint: #3f7957;
+  --pastel-blue: #224774;
+  --pastel-blue-soft: #d2d7d5;
+  --fill-blue: #a9c0da;
+  --line-blue: #4270a3;
+  --pastel-peach: #783b14;
+  --pastel-peach-soft: #f1d2b0;
+  --fill-peach: #ebb68b;
+  --line-peach: #9f5a25;
+  --pastel-butter: #594607;
+  --pastel-butter-soft: #eedb9f;
+  --fill-butter: #e6cb76;
+  --line-butter: #826515;
+  --pastel-ink: #fff5e2;
+  --fill-ink: #2a1e33;
+  --medal-silver: #626a79;
+  --medal-bronze: #874a22;
+  --cover-line: rgba(45, 32, 56, 0.18);
+  /* lit from above */
+  --paper: radial-gradient(120% 22rem at 50% 0, var(--glow), var(--surface));
+  --shadow-card: 0 1px 2px rgba(60, 35, 30, 0.16), 0 4px 16px rgba(60, 35, 30, 0.2);
+  --shadow-float: 0 2px 6px rgba(60, 35, 30, 0.2), 0 12px 32px rgba(60, 35, 30, 0.3);
+  --veil: rgba(16, 8, 8, 0.62);
+}
+html[data-candle='on']:not([data-wallpaper='midnight']) {
+  --page: #d6c7d6;
+  --page-title: #54378a;
+  --header-ink: #2a1e33;
+  --header-muted: #4d3c5e;
+  --header-fade: 227, 214, 223;
+}
+html[data-candle='on'][data-wallpaper='midnight'] {
+  --page: #2f3257;
+  --page-title: #d9c8f5;
+  --header-ink: #f7ecda;
+  --header-muted: #d8c9b0;
+  --header-fade: 42, 45, 80;
 }
 
 /* ---- night mode (D-0085) -----------------------------------------------
-   She reads in bed, and every page was bright whatever the hour. After dark
-   (or always, or never — her choice in the 🎨 room panel) the wallpaper behind
-   the pages goes to a deep warm brown and the white round buttons in the
-   header go dark with light ink, so nothing on the screen glares at her.
-
-   The cards were already dark walnut with cream text, so they are left alone:
-   only the things that were light change. The 3D room has had its own evening
-   since D-0045 (Day & night), and keeps it.
-
-   colours.test.ts checks this block, like the midnight one. */
-html[data-night='on'] {
-  color-scheme: dark;
-  --wall-top: #241c17;
-  --wall-2: #1f1813;
-  --wall-mid: #1a1410;
-  --wall-4: #15100d;
-  --wall-floor: #100c0a;
-  --wall-page-bottom: #17120e;
-  --wall-stripe: rgba(255, 240, 215, 0.02);
-  --header-ink: #f0e5d2;
-  --header-muted: #cbbba1;
-  --header-fade: 26, 20, 16;
-  /* the round buttons: dark with light ink, instead of white with dark ink */
-  --pill-bg: rgba(58, 46, 38, 0.95);
-  --pill-bg-soft: rgba(58, 46, 38, 0.85);
+   She reads in bed: a plain dark page and dark round buttons with light ink, all day while it is on
+   (Always, or a dark phone on Follow my phone), with candlelit cards. The 3D room has its own
+   evening (D-0045). Written with html twice, to win from the candlelight and the wallpaper. */
+html[data-night='on'][data-night='on'] {
+  --page: #2a2230;
+  --page-title: #d9c8f5;
+  --header-ink: #f7ecda;
+  --header-muted: #d8c9b0;
+  --header-fade: 42, 34, 48;
+  --pill-bg: #3d3345;
   --pill-border: rgba(240, 220, 190, 0.28);
-  --pill-hover: rgba(72, 58, 48, 0.98);
-  --pill-ink: #f4ead9;
-  --pill-muted: #cbbba1;
-  /* the halo that keeps the filter names readable is dark here, as on the midnight paper */
-  --wallpaper: repeating-linear-gradient(
-      90deg,
-      transparent 0 var(--wall-stripe-px),
-      var(--wall-stripe) var(--wall-stripe-px) calc(var(--wall-stripe-px) * 2)
-    ),
-    linear-gradient(to bottom, var(--wall-top), var(--wall-page-bottom));
+  --pill-hover: #4b4054;
+  --pill-ink: #f7ecda;
+  --pill-muted: #d8c9b0;
 }
-html[data-night='on'] .shelf-filters .muted,
-html[data-night='on'] .shelf-none {
-  text-shadow:
-    0 1px 2px rgba(10, 7, 5, 0.9),
-    0 0 6px rgba(10, 7, 5, 0.7);
+[data-tint='pink'] {
+  --tint: var(--pastel-pink);
+  --tint-soft: var(--pastel-pink-soft);
+  --tint-fill: var(--fill-pink);
+  --tint-line: var(--line-pink);
 }
+[data-tint='mint'] {
+  --tint: var(--pastel-mint);
+  --tint-soft: var(--pastel-mint-soft);
+  --tint-fill: var(--fill-mint);
+  --tint-line: var(--line-mint);
+}
+[data-tint='blue'] {
+  --tint: var(--pastel-blue);
+  --tint-soft: var(--pastel-blue-soft);
+  --tint-fill: var(--fill-blue);
+  --tint-line: var(--line-blue);
+}
+[data-tint='peach'] {
+  --tint: var(--pastel-peach);
+  --tint-soft: var(--pastel-peach-soft);
+  --tint-fill: var(--fill-peach);
+  --tint-line: var(--line-peach);
+}
+[data-tint='butter'] {
+  --tint: var(--pastel-butter);
+  --tint-soft: var(--pastel-butter-soft);
+  --tint-fill: var(--fill-butter);
+  --tint-line: var(--line-butter);
+}
+
+
+/* ---- walnut: the cards of the worlds, the games and Darts, until T-0291, T-0292 and T-0296 ----
+   The look of before D-0149, for whole views, pop-ups and stories only: cream text never stands on
+   paper, dark text never on walnut. It names no page, header or pill colour: those are everyone's. */
+[data-look='walnut'] {
+  color-scheme: dark;
+  color: var(--text);
+  --bg: #231a15;
+  --surface: rgba(38, 29, 23, 0.96);
+  --surface-solid: #261d17;
+  --surface-sunken: rgba(0, 0, 0, 0.22);
+  --surface-raised: rgba(255, 240, 215, 0.06);
+  --surface-hover: rgba(255, 240, 215, 0.12);
+  --border: rgba(240, 220, 190, 0.14);
+  --border-strong: rgba(240, 220, 190, 0.26);
+  --text: #f4ead9;
+  --muted: #bca98f;
+  --title: var(--text);
+  --accent: #d9a85b;
+  --accent-hover: #e7b96c;
+  --accent-ink: #2a1a08;
+  --accent-soft: rgba(217, 168, 91, 0.18);
+  --accent-line: rgba(217, 168, 91, 0.6);
+  --button-fill: var(--accent);
+  --button-hover: var(--accent-hover);
+  --button-ink: var(--accent-ink);
+  --button-line: transparent;
+  --gold: var(--accent);
+  --gold-fill: var(--accent);
+  --gold-soft: var(--accent-soft);
+  --gold-ink: var(--accent-ink);
+  --warning: #e0a35f;
+  --danger: #ea8670;
+  --success: #9fd39a;
+  --pastel-lilac: #c8b1ee;
+  --pastel-lilac-soft: rgba(200, 177, 238, 0.14);
+  --fill-lilac: var(--pastel-lilac);
+  --line-lilac: var(--pastel-lilac);
+  --pastel-pink: #f4b6cf;
+  --pastel-pink-soft: rgba(244, 182, 207, 0.14);
+  --fill-pink: var(--pastel-pink);
+  --line-pink: var(--pastel-pink);
+  --pastel-mint: #a6dfc4;
+  --pastel-mint-soft: rgba(166, 223, 196, 0.14);
+  --fill-mint: var(--pastel-mint);
+  --line-mint: var(--pastel-mint);
+  --pastel-blue: #a8cbf2;
+  --pastel-blue-soft: rgba(168, 203, 242, 0.14);
+  --fill-blue: var(--pastel-blue);
+  --line-blue: var(--pastel-blue);
+  --pastel-peach: #f7c09c;
+  --pastel-peach-soft: rgba(247, 192, 156, 0.14);
+  --fill-peach: var(--pastel-peach);
+  --line-peach: var(--pastel-peach);
+  --pastel-butter: #f2dc8e;
+  --pastel-butter-soft: rgba(242, 220, 142, 0.14);
+  --fill-butter: var(--pastel-butter);
+  --line-butter: var(--pastel-butter);
+  --pastel-ink: #2d2038;
+  --fill-ink: var(--pastel-ink);
+  --medal-gold: var(--accent);
+  --medal-hidden: rgba(0, 0, 0, 0.45);
+  --darts-lilac: #c9b3f0;
+  --darts-pink: #f2b8d4;
+  --darts-peach: #f5c7a9;
+  --darts-butter: #f3e3a1;
+  --darts-mint: #a8e6c9;
+  --darts-sky: #a9d4f2;
+  --medal-silver: #c3c9d4;
+  --medal-bronze: #c8814f;
+  --darts-plum: #3a2346;
+  --darts-walkon: #5a3d80;
+  --glow: var(--surface);
+  --paper: var(--surface);
+  --shadow-card: none;
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.4);
+  --veil: rgba(10, 6, 3, 0.6);
+  --tint: var(--pastel-lilac);
+  --tint-soft: var(--pastel-lilac-soft);
+  --tint-fill: var(--fill-lilac);
+  --tint-line: var(--line-lilac);
+}
+
+
 /* a white hover would flash at night */
 html[data-night='on'] .topbar .btn.shelf-clear:hover,
 html[data-night='on'] .zoom-controls .btn:hover:not(:disabled),
@@ -207,145 +403,33 @@ html[data-night='on'] .topbar .btn.search-clear:hover:not(:disabled) {
   background: var(--pill-hover);
 }
 
-/* ---- themes and fonts (2 Dec 2026, look.ts) ---------------------------
-   Hanna's colour themes for the pages, picked under "Colours" in the 🎨 panel and kept
-   on this device. Each one is only a set of the design tokens above, on
-   <html data-theme>: the cards, text, accents, buttons and chips follow; the wallpaper,
-   night mode (which changes only the wallpaper and the round header buttons), the 3D room
-   and the book spines (D-0027) keep their own colours. Classic is :root itself.
-   Seasonal puts one of winter / spring / summer / autumn here by the date.
-   Every block stays dark-carded with light text, so night mode reads the same with any of
-   them. look.test.ts checks every text pair in every block (WCAG AA). */
-html[data-theme='lilac'] {
-  --bg: #231a2e;
-  --surface: rgba(46, 35, 64, 0.96);
-  --surface-solid: #2e2340;
-  --surface-raised: rgba(240, 225, 255, 0.07);
-  --surface-hover: rgba(240, 225, 255, 0.13);
-  --border: rgba(220, 200, 245, 0.16);
-  --border-strong: rgba(220, 200, 245, 0.3);
-  --text: #f7f0fd;
-  --muted: #cdc0e2;
-  --accent: #c8b1ee;
-  --accent-hover: #d7c5f4;
-  --accent-soft: rgba(244, 182, 207, 0.2);
-  --accent-line: rgba(244, 182, 207, 0.65);
-  --accent-ink: #2d2038;
-}
-html[data-theme='wood'] {
-  --bg: #2b1c11;
-  --surface: rgba(58, 38, 24, 0.96);
-  --surface-solid: #3a2618;
-  --surface-raised: rgba(255, 235, 205, 0.07);
-  --surface-hover: rgba(255, 235, 205, 0.13);
-  --border: rgba(245, 220, 185, 0.16);
-  --border-strong: rgba(245, 220, 185, 0.3);
-  --text: #f9eed9;
-  --muted: #d4bc9a;
-  --accent: #e3a476;
-  --accent-hover: #ecb68d;
-  --accent-soft: rgba(227, 164, 118, 0.2);
-  --accent-line: rgba(227, 164, 118, 0.6);
-  --accent-ink: #2a1608;
-}
-html[data-theme='library'] {
-  --bg: #0f211b;
-  --surface: rgba(22, 48, 42, 0.96);
-  --surface-solid: #16302a;
-  --surface-raised: rgba(235, 225, 190, 0.07);
-  --surface-hover: rgba(235, 225, 190, 0.13);
-  --border: rgba(220, 200, 140, 0.18);
-  --border-strong: rgba(220, 200, 140, 0.32);
-  --text: #f1ead6;
-  --muted: #bcc6ad;
-  --accent: #dcb75e;
-  --accent-hover: #e8c672;
-  --accent-soft: rgba(220, 183, 94, 0.2);
-  --accent-line: rgba(220, 183, 94, 0.6);
-  --accent-ink: #1d1606;
-}
-/* Seasonal: winter (December to February) */
-html[data-theme='winter'] {
-  --bg: #141b2a;
-  --surface: rgba(30, 40, 60, 0.96);
-  --surface-solid: #1e283c;
-  --surface-raised: rgba(225, 235, 255, 0.07);
-  --surface-hover: rgba(225, 235, 255, 0.13);
-  --border: rgba(200, 215, 245, 0.16);
-  --border-strong: rgba(200, 215, 245, 0.3);
-  --text: #eef3fb;
-  --muted: #b6c3d9;
-  --accent: #a8cbf2;
-  --accent-hover: #bcd8f6;
-  --accent-soft: rgba(168, 203, 242, 0.2);
-  --accent-line: rgba(168, 203, 242, 0.6);
-  --accent-ink: #14233a;
-}
-/* Seasonal: spring (March to May) */
-html[data-theme='spring'] {
-  --bg: #1b2520;
-  --surface: rgba(34, 50, 44, 0.96);
-  --surface-solid: #22322c;
-  --surface-raised: rgba(230, 250, 238, 0.07);
-  --surface-hover: rgba(230, 250, 238, 0.13);
-  --border: rgba(200, 235, 215, 0.16);
-  --border-strong: rgba(200, 235, 215, 0.3);
-  --text: #f4f8f1;
-  --muted: #bfd0c3;
-  --accent: #f4b6cf;
-  --accent-hover: #f8c8db;
-  --accent-soft: rgba(244, 182, 207, 0.2);
-  --accent-line: rgba(244, 182, 207, 0.6);
-  --accent-ink: #3a1828;
-}
-/* Seasonal: summer (June to August) */
-html[data-theme='summer'] {
-  --bg: #2a1d1a;
-  --surface: rgba(56, 38, 33, 0.96);
-  --surface-solid: #382621;
-  --surface-raised: rgba(255, 238, 225, 0.07);
-  --surface-hover: rgba(255, 238, 225, 0.13);
-  --border: rgba(250, 220, 200, 0.16);
-  --border-strong: rgba(250, 220, 200, 0.3);
-  --text: #fff4ea;
-  --muted: #dbc0ad;
-  --accent: #f7c09c;
-  --accent-hover: #f9cfb2;
-  --accent-soft: rgba(247, 192, 156, 0.2);
-  --accent-line: rgba(247, 192, 156, 0.6);
-  --accent-ink: #3a1e0c;
-}
-/* Seasonal: autumn (September to November) */
-html[data-theme='autumn'] {
-  --bg: #29190f;
-  --surface: rgba(54, 33, 18, 0.96);
-  --surface-solid: #362112;
-  --surface-raised: rgba(255, 232, 205, 0.07);
-  --surface-hover: rgba(255, 232, 205, 0.13);
-  --border: rgba(245, 210, 170, 0.16);
-  --border-strong: rgba(245, 210, 170, 0.3);
-  --text: #fbefdd;
-  --muted: #d7b892;
-  --accent: #e3925a;
-  --accent-hover: #eba373;
-  --accent-soft: rgba(227, 146, 90, 0.2);
-  --accent-line: rgba(227, 146, 90, 0.68);
-  --accent-ink: #2a1406;
+/* ---- fonts (look.ts), on <html data-font> --------------------------------
+   Round titles (id clean) is the face above. Only the chosen font's stylesheet is fetched
+   (useRoom); the fallbacks carry it until it lands. */
+/* Nunito 800, Latin (SIL Open Font License 1.1: public/fonts/OFL.txt). Only for devices
+   without round letters of their own, and only fetched once a title is drawn in it. */
+@font-face {
+  font-family: 'Nunito Round';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/nunito-800-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Fonts, on <html data-font>: Clean & simple is :root's Fraunces and Inter. Only the
-   chosen font's stylesheet is fetched (useRoom); the fallbacks carry it until it lands. */
 html[data-font='bookish'] {
-  --serif: 'Literata', Georgia, 'Times New Roman', serif;
+  --title-font: 'Literata', Georgia, 'Times New Roman', serif;
   --sans: 'Literata', Georgia, 'Times New Roman', serif;
 }
 html[data-font='round'] {
-  --serif: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --title-font: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --sans: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 /* handwritten titles and headings only: the body stays in Inter, so longer text stays easy to read */
 html[data-font='handwritten'] {
-  --serif: 'Patrick Hand', 'Segoe Print', 'Comic Sans MS', cursive;
+  --title-font: 'Patrick Hand', 'Segoe Print', 'Comic Sans MS', cursive;
+  --title-weight: 400;
 }
 html[data-font='handwritten'] :is(h1, h2, h3) {
   font-weight: 400;
@@ -377,18 +461,40 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--bg);
+  background: var(--page);
   color: var(--text);
   font-family: var(--sans);
   overflow: hidden;
 }
 
 h1,
+h2,
+h3 {
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: var(--title);
+}
+h1,
 h2 {
-  font-family: var(--serif);
-  font-weight: 600;
   margin: 0;
-  letter-spacing: -0.01em;
+}
+/* a page's own title, and the helper text beside it, straight on the page */
+:is(.challenges-head, .series-head, .azplan-head, .authors-head) .muted:not(.segmented *, [data-look='walnut'] *) {
+  color: var(--header-muted);
+}
+h1 {
+  font-size: var(--fs-page);
+  color: var(--page-title);
+}
+[data-look='walnut'] .challenges-head h1 {
+  font-size: var(--fs-section);
+  color: var(--title);
+}
+/* a world's titles take the ink of what they stand on, as they always did */
+:where([data-look='walnut']) :is(h1, h2, h3) {
+  color: inherit;
 }
 
 .muted {
@@ -397,9 +503,15 @@ h2 {
   font-size: var(--fs-small);
 }
 
+/* the wrapper of a view or pop-up on walnut (OldLook.tsx): only its colours, no box of its own */
+.old-look {
+  display: contents;
+}
+
 .app {
   position: fixed;
   inset: 0;
+  background: var(--page);
 }
 
 /* ---- top bar -------------------------------------------------------- */
@@ -437,7 +549,7 @@ h2 {
   background: linear-gradient(to bottom, rgb(var(--header-fade)), rgba(var(--header-fade), 0));
   pointer-events: none;
 }
-.topbar .muted {
+.topbar .muted:not(:is(dialog, .search-pop, .account-menu, .view-menu-list) *) {
   color: var(--header-muted);
 }
 /* the ☰ menu hangs from the header but is a dark card, not the light band: its helper
@@ -447,8 +559,8 @@ h2 {
   color: var(--muted);
 }
 /* the sort menu sits on the light band, so give it light styling too */
-.topbar .input {
-  background: var(--pill-bg-soft);
+.topbar .input:not(:is(dialog, .search-pop) *) {
+  background: var(--pill-bg);
   color: var(--pill-ink);
   border-color: var(--pill-border);
   color-scheme: light;
@@ -457,7 +569,8 @@ h2 {
   pointer-events: auto;
 }
 .brand h1 {
-  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-size: var(--fs-page);
+  color: var(--header-ink);
 }
 .toolbar {
   display: flex;
@@ -534,8 +647,8 @@ h2 {
   place-content: center;
   justify-items: center;
   gap: 1rem;
-  color: var(--muted);
-  font-family: var(--serif);
+  background: none;
+  color: var(--header-ink);
   font-size: var(--fs-large);
   pointer-events: none;
 }
@@ -544,7 +657,10 @@ h2 {
 }
 .empty p {
   margin: 0;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   background: var(--surface);
+  color: var(--text);
   padding: 0.5rem 1rem;
   border-radius: var(--radius-pill);
 }
@@ -570,8 +686,8 @@ h2 {
 }
 
 /* ---- controls ------------------------------------------------------- */
-/* buttons: .btn.primary is the main (gold) one, .btn the secondary (outlined),
-   .btn.quiet text only; .small for inside blocks */
+/* buttons: .btn.primary is the main (lilac) one, one per card; .btn the plain one; .btn.quiet text
+   only; .small for inside blocks */
 .btn {
   font: inherit;
   font-size: var(--fs-body);
@@ -591,18 +707,14 @@ h2 {
 .btn:active:not(:disabled) {
   transform: translateY(1px);
 }
-.btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 .btn.primary {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: transparent;
+  background: var(--button-fill);
+  color: var(--button-ink);
+  border-color: var(--button-line);
   font-weight: 600;
 }
 .btn.primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--button-hover);
 }
 .btn.quiet {
   border-color: transparent;
@@ -612,6 +724,24 @@ h2 {
 .btn.quiet:hover:not(:disabled) {
   color: var(--text);
   border-color: transparent;
+}
+.btn:is(.active, [aria-pressed='true']):not(.primary) {
+  background: var(--pastel-lilac-soft);
+  border-color: var(--accent-line);
+  color: var(--text);
+}
+.btn:disabled {
+  cursor: default;
+}
+[data-look='walnut'] .btn:disabled {
+  opacity: 0.72;
+}
+/* not to be used now: flat and quiet, but not faded, so it still reads */
+:is(.btn, .input, .segmented button, .format-chip):disabled:not([data-look='walnut'] *) {
+  background: var(--surface-sunken);
+  border-color: var(--border);
+  color: var(--muted);
+  cursor: default;
 }
 .btn:focus-visible,
 .format-chip:focus-visible,
@@ -631,7 +761,7 @@ h2 {
   border: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 1.6rem;
+  font-size: var(--fs-title);
   line-height: 1;
   cursor: pointer;
   padding: 0 0.25rem;
@@ -646,8 +776,9 @@ h2 {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-small);
   border: 1px solid var(--border);
-  background: var(--surface-sunken);
+  background: var(--surface-raised);
   color: var(--text);
+  border-color: var(--border-strong);
 }
 .input:focus {
   outline: 2px solid var(--accent);
@@ -680,7 +811,7 @@ textarea.input {
   font-size: var(--fs-body);
 }
 .success {
-  color: #9fd39a;
+  color: var(--success);
   margin: 0;
   font-size: var(--fs-body);
 }
@@ -699,10 +830,14 @@ textarea.input {
   gap: 1rem;
   padding: 1.25rem;
   background: var(--surface);
-  backdrop-filter: blur(10px);
+  backdrop-filter: none;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   animation: slide-in 0.35s ease-out;
+  --paper: var(--surface);
+  border-color: var(--border);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
 }
 @keyframes slide-in {
   from {
@@ -716,11 +851,11 @@ textarea.input {
   gap: 0.5rem;
 }
 .panel h2 {
-  font-size: var(--fs-heading);
+  font-size: var(--fs-section);
 }
 .byline {
   margin: 0.25rem 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-style: italic;
 }
 /* Front / Spine / Back in the book panel: three equal parts. Its own class,
@@ -745,7 +880,7 @@ textarea.input {
   border-left: 1px solid var(--border);
 }
 .side-pick button:hover {
-  background: var(--surface-raised);
+  background: var(--surface-hover);
 }
 .hint {
   margin: -0.5rem 0 0;
@@ -757,7 +892,7 @@ textarea.input {
   font-family: inherit;
   font-size: var(--fs-body);
   line-height: 1.5;
-  color: #e3d6c1;
+  color: var(--text);
   min-height: 6rem;
 }
 .panel-actions {
@@ -775,7 +910,7 @@ textarea.input {
     min-width: 0;
   }
   .brand h1 {
-    font-size: var(--fs-heading);
+    font-size: var(--fs-section);
     white-space: nowrap;
   }
   .brand .muted {
@@ -815,7 +950,7 @@ textarea.input {
     /* rows keep their natural height; the sheet scrolls instead of squashing them */
     grid-auto-rows: max-content;
     padding: 0 1rem 1rem;
-    border-radius: 18px 18px 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     border-bottom: 0;
     background: var(--surface-solid);
     overscroll-behavior: contain;
@@ -834,7 +969,7 @@ textarea.input {
   color: var(--text);
 }
 .dialog::backdrop {
-  background: rgba(10, 6, 3, 0.6);
+  background: var(--veil);
   backdrop-filter: blur(3px);
 }
 .dialog-body {
@@ -938,12 +1073,12 @@ textarea.input {
 .thumb {
   width: 44px;
   height: 64px;
-  border-radius: 3px;
+  border-radius: var(--radius-cover);
   overflow: hidden;
   background: var(--surface-raised);
   display: grid;
   place-items: center;
-  font-size: 0.55rem;
+  font-size: var(--fs-tiny);
   color: var(--muted);
   text-align: center;
 }
@@ -959,7 +1094,7 @@ textarea.input {
   min-width: 0;
 }
 .result-text strong {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-body);
 }
 .attribution {
@@ -980,9 +1115,66 @@ textarea.input {
   accent-color: var(--pastel-lilac);
 }
 
+/* our own tick box and radio button: 22px, ticked in the accent (T-0290 [2]) */
+:where(input:is([type='checkbox'], [type='radio'])) {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  vertical-align: middle;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--surface-raised);
+  cursor: pointer;
+}
+:where(input[type='radio']) {
+  border-radius: 50%;
+}
+:where(input:is([type='checkbox'], [type='radio']))::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: var(--accent-ink);
+  clip-path: polygon(14% 47%, 0 62%, 38% 100%, 100% 18%, 84% 4%, 37% 69%);
+  transform: scale(0);
+}
+:where(input[type='radio'])::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  clip-path: none;
+}
+:where(input:is([type='checkbox'], [type='radio']):checked) {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+:where(input:is([type='checkbox'], [type='radio']):checked)::before {
+  transform: none;
+}
+:where(input:is([type='checkbox'], [type='radio']):disabled) {
+  opacity: 0.6;
+  cursor: default;
+}
+/* with the computer's own high-contrast colours on: its own boxes, so the tick shows */
+@media (forced-colors: active) {
+  :where(input:is([type='checkbox'], [type='radio'])) {
+    -webkit-appearance: auto;
+    appearance: auto;
+  }
+}
 .range {
   width: 100%;
   accent-color: var(--accent);
+  -webkit-appearance: none;
+  appearance: none;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 .stepper {
@@ -1057,16 +1249,16 @@ textarea.input {
 }
 .cover-choice.current {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 0 2px var(--accent);
 }
 .cover-busy {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(0, 0, 0, 0.5);
-  color: #fff;
-  font-size: 1.4rem;
+  background: var(--surface-raised);
+  color: var(--accent);
+  font-size: var(--fs-title);
 }
 
 /* ---- What to read next (#58) ----------------------------------------- */
@@ -1074,7 +1266,7 @@ textarea.input {
 .topbar .btn.read-next,
 .topbar .btn.header-pill {
   height: 2.4rem;
-  background: var(--pill-bg-soft);
+  background: var(--pill-bg);
   color: var(--pill-ink);
   border-color: var(--pill-border);
   white-space: nowrap;
@@ -1091,8 +1283,7 @@ textarea.input {
   gap: var(--space-1);
   margin-top: var(--space-2);
 }
-/* on the lavender wall: light pills with dark plum text; the current page lilac, with a plum
-   rim so it stands out from the pale wallpaper too (D-0112) */
+
 .page-tab {
   display: inline-flex;
   align-items: center;
@@ -1101,7 +1292,7 @@ textarea.input {
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--pill-border);
   border-radius: var(--radius-pill);
-  background: var(--pill-bg-soft);
+  background: var(--pill-bg);
   color: var(--pill-ink);
   font: inherit;
   font-size: var(--fs-small);
@@ -1111,13 +1302,13 @@ textarea.input {
   background: var(--pill-hover);
 }
 .page-tab.active {
-  background: var(--pastel-lilac);
-  border-color: var(--pastel-ink);
-  color: var(--pastel-ink);
+  background: var(--fill-lilac);
+  border-color: var(--line-lilac);
+  color: var(--fill-ink);
   font-weight: 600;
 }
 .page-tab:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--header-ink);
   outline-offset: 2px;
 }
 /* a narrow laptop window or a small tablet (600–860 px): her five tabs and More show their icons
@@ -1171,7 +1362,7 @@ textarea.input {
 .world-zoom .btn,
 .shelf-pan .btn,
 .topbar .btn.search-clear {
-  background: var(--pill-bg-soft);
+  background: var(--pill-bg);
   color: var(--pill-ink);
   border-color: var(--pill-border);
 }
@@ -1231,8 +1422,16 @@ textarea.input {
 }
 /* dimmed means no hover change: keep the zoom buttons' fill and border (beats .btn:hover) */
 .shelf-pan .btn[aria-disabled='true']:hover {
-  background: var(--pill-bg-soft);
+  background: var(--pill-bg);
   border-color: var(--pill-border);
+}
+/* off at night: a shade darker than the ones that work, not the cream of a switched-off button on a card */
+html[data-night='on'] .zoom-controls .btn:disabled,
+html[data-night='on'] .toolbar > .btn:disabled,
+html[data-night='on'] .toolbar > .sort > .input:disabled {
+  background: var(--page);
+  border-color: var(--pill-border);
+  color: color-mix(in srgb, var(--pill-muted) 70%, var(--page));
 }
 .search-clear {
   white-space: nowrap;
@@ -1248,9 +1447,9 @@ textarea.input {
   padding: 0;
   display: grid;
   place-items: center;
-  font-size: var(--fs-heading);
+  font-size: var(--fs-section);
   line-height: 1;
-  background: var(--pill-bg-soft);
+  background: var(--pill-bg);
   color: var(--pill-ink);
   border-color: var(--pill-border);
 }
@@ -1281,7 +1480,7 @@ textarea.input {
   border: 1px solid var(--border);
   color: var(--text);
   font-size: var(--fs-body);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-float);
 }
 .toast.busy {
   padding-right: 1rem;
@@ -1291,7 +1490,7 @@ textarea.input {
   border-radius: var(--radius);
 }
 .toast .icon-btn {
-  font-size: 1.3rem;
+  font-size: var(--fs-section);
 }
 @media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .topbar .btn.refresh {
@@ -1331,7 +1530,7 @@ textarea.input {
   height: 5px;
   margin: 0.6rem 0 0.35rem;
   border-radius: var(--radius-pill);
-  background: rgba(240, 220, 190, 0.35);
+  background: var(--border-strong);
 }
 
 /* ---- search --------------------------------------------------------- */
@@ -1348,7 +1547,7 @@ textarea.input {
   padding: 0;
   display: grid;
   place-items: center;
-  background: var(--pill-bg-soft);
+  background: var(--pill-bg);
   color: var(--pill-ink);
   border-color: var(--pill-border);
 }
@@ -1371,16 +1570,13 @@ textarea.input {
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-float);
 }
-.topbar .search-pop .input {
-  background: var(--surface-sunken);
-  color: var(--text);
-  border-color: var(--border);
-  color-scheme: dark;
-}
-.topbar .search-pop .muted {
-  color: var(--muted);
+/* on every page but the Bookshelf the search is at the header's right end: there it opens to the
+   left, or it hangs off the screen (T-0290 review). :where, so the phone's rule below still wins */
+:where(.topbar.on-page) .search-pop {
+  left: auto;
+  right: 0;
 }
 .search-count {
   padding: 0 0.25rem;
@@ -1414,8 +1610,8 @@ textarea.input {
   flex: none;
   width: 0.55rem;
   height: 2.2rem;
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-cover);
+  box-shadow: inset 0 0 0 1px var(--cover-line);
 }
 .search-text {
   display: grid;
@@ -1428,7 +1624,7 @@ textarea.input {
   white-space: nowrap;
 }
 .search-text strong {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-weight: 600;
   font-size: var(--fs-body);
 }
@@ -1457,7 +1653,7 @@ textarea.input {
   width: 32px;
   height: 48px;
   aspect-ratio: auto;
-  border-radius: 3px;
+  border-radius: var(--radius-cover);
 }
 @media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   /* under the header and never under the bottom bar; it scrolls inside */
@@ -1480,7 +1676,7 @@ textarea.input {
   opacity: 1;
 }
 .title-input {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-large);
   font-weight: 600;
 }
@@ -1549,9 +1745,7 @@ textarea.input {
   cursor: pointer;
 }
 .check input {
-  width: 1rem;
-  height: 1rem;
-  accent-color: var(--accent);
+  flex: none;
 }
 
 /* ---- sign in -------------------------------------------------------- */
@@ -1562,20 +1756,21 @@ textarea.input {
   place-items: center;
   padding: 16px;
   overflow: auto;
-  background: radial-gradient(ellipse at top, #3d2c20, var(--bg) 70%);
+  background: var(--page);
 }
 .signin-card {
   width: min(100%, 22rem);
   display: grid;
   gap: 1rem;
-  padding: 2rem 1.5rem;
+  padding: var(--card-pad);
   background: var(--surface-solid);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-card);
 }
 .signin-card h1 {
-  font-size: 1.6rem;
+  font-size: var(--fs-page);
+  color: var(--title); /* on the card, not on the page */
 }
 .signin-card form {
   display: grid;
@@ -1599,10 +1794,10 @@ textarea.input {
   padding: 0;
   display: grid;
   place-items: center;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-large);
   font-weight: 600;
-  background: var(--pill-bg-soft);
+  background: var(--pill-bg);
   color: var(--pill-ink);
   border-color: var(--pill-border);
 }
@@ -1616,8 +1811,8 @@ textarea.input {
   width: 0.7rem;
   height: 0.7rem;
   border-radius: 50%;
-  border: 2px solid #fff;
-  background: #5fae68;
+  border: 2px solid var(--pill-bg);
+  background: var(--line-mint);
 }
 .sync-dot.saving,
 .sync-dot.loading {
@@ -1626,6 +1821,16 @@ textarea.input {
 .sync-dot.offline,
 .sync-dot.too-big {
   background: var(--danger);
+}
+/* on the dark round button of the night: the light side of the same colours */
+html[data-night='on'] .sync-dot {
+  background: var(--fill-mint);
+}
+html[data-night='on'] .sync-dot:is(.saving, .loading) {
+  background: var(--fill-lilac);
+}
+html[data-night='on'] .sync-dot:is(.offline, .too-big) {
+  background: color-mix(in srgb, var(--danger) 45%, var(--fill-peach));
 }
 .account-menu {
   position: absolute;
@@ -1644,15 +1849,12 @@ textarea.input {
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-float);
   font-size: var(--fs-body);
 }
 .account-menu p {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.topbar .account-menu .sync-text {
-  color: var(--muted);
 }
 .topbar .account-menu .sync-text.offline,
 .topbar .account-menu .sync-text.too-big {
@@ -1662,6 +1864,13 @@ textarea.input {
   .topbar .account-btn {
     width: 2.1rem;
     height: 2.1rem;
+  }
+}
+/* by finger as wide as it is high, round like the buttons beside it */
+@media (pointer: coarse) {
+  .topbar .account-btn {
+    width: var(--tap);
+    height: var(--tap);
   }
 }
 
@@ -1797,8 +2006,8 @@ textarea.input {
 /* ---- genre filter (#41) --------------------------------------------- */
 .genre-filter.active .input,
 .shelf-filter.active .input {
-  border-color: var(--accent, #c8963e);
-  box-shadow: 0 0 0 1px var(--accent, #c8963e);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 /* ---- the bar above the shelf: bookcases and filters (T-0051, D-0046) ----
@@ -1839,8 +2048,8 @@ textarea.input {
   color: var(--pill-ink);
 }
 .topbar .shelf-cases button.active {
-  background: var(--pastel-lilac);
-  color: var(--pastel-ink);
+  background: var(--fill-lilac);
+  color: var(--fill-ink);
   opacity: 1;
 }
 .shelf-filters {
@@ -1857,29 +2066,17 @@ textarea.input {
 .shelf-filters .muted {
   white-space: nowrap;
 }
-/* the bar's bottom row sits where the header's haze has almost faded out, so the text that
-   stands straight on the room (the filter names, the empty line) gets a soft light halo and
-   stays readable over dark wood as well as over the wallpaper */
-.shelf-filters .muted,
-.shelf-none {
-  text-shadow:
-    0 1px 2px rgba(255, 255, 255, 0.9),
-    0 0 6px rgba(255, 255, 255, 0.7);
-}
-/* on the midnight wallpaper that text is light, and a white halo around light letters only
-   blurs them: give it a dark halo there instead, which does the same job (T-0096) */
-html[data-wallpaper='midnight'] .shelf-filters .muted,
-html[data-wallpaper='midnight'] .shelf-none {
-  text-shadow:
-    0 1px 2px rgba(10, 14, 40, 0.9),
-    0 0 6px rgba(10, 14, 40, 0.7);
-}
 .shelf-filters .input {
   max-width: 11rem;
 }
+/* the empty line stands over the room: on a pill of its own */
 .shelf-none {
   margin: 0;
-  color: var(--header-muted);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--pill-border);
+  border-radius: var(--radius-pill);
+  background: var(--pill-bg);
+  color: var(--pill-ink);
   font-size: var(--fs-small);
 }
 /* Clear sits on the haze over the shelf, so it gets the header's light button styling */
@@ -1892,38 +2089,7 @@ html[data-wallpaper='midnight'] .shelf-none {
 .topbar .btn.shelf-clear:hover {
   background: var(--pill-hover);
 }
-/* a phone: one sideways-scrolling row instead of four stacked lines eating the shelf */
 @media (max-width: 700px) {
-  .shelf-filters {
-    /* the grid lays its items out at their own width, so say "the whole row" before it can scroll */
-    width: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    /* on a solid pill like the bookcase switch, so the names never sit straight on the
-       bookcase, and the right edge fades out so it shows there is more to slide to (T-0120) */
-    background: var(--pill-bg);
-    border: 1px solid var(--pill-border);
-    border-radius: 999px;
-    padding: 0.25rem 2.5rem 0.25rem 0.75rem;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
-  }
-  .shelf-filters .muted {
-    color: var(--pill-ink);
-    text-shadow: none;
-  }
-  html[data-night='on'] .shelf-filters .muted,
-  html[data-wallpaper='midnight'] .shelf-filters .muted {
-    text-shadow: none;
-  }
-  .shelf-filters::-webkit-scrollbar {
-    display: none;
-  }
-  .shelf-filters > * {
-    flex: 0 0 auto;
-  }
   .shelf-filters .input {
     max-width: 9rem;
   }
@@ -1962,12 +2128,11 @@ html[data-wallpaper='midnight'] .shelf-none {
     padding: 0 0.25rem env(safe-area-inset-bottom, 0px);
     background: var(--pill-bg);
     border-top: 1px solid var(--pill-border);
-    box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.12);
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
   }
   .bottom-tab {
-    flex: 1;
+    flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1976,21 +2141,31 @@ html[data-wallpaper='midnight'] .shelf-none {
     min-width: 0;
     border: 0;
     background: none;
-    color: var(--pill-ink);
+    color: var(--pill-muted);
     font: inherit;
-    font-size: 1.25rem;
-    opacity: 0.7;
+    font-size: var(--fs-section);
     cursor: pointer;
   }
   .bottom-tab.active {
-    opacity: 1;
+    color: var(--pill-ink);
+    font-weight: 600;
   }
-  .bottom-bar .bottom-tab.active .bottom-tab-label {
-    font-weight: 700;
+  /* the current page: a lilac pill behind its icon, and its name bold */
+  .bottom-tab > span:first-child {
+    display: grid;
+    place-items: center;
+    min-width: 2.75rem;
+    height: 1.75rem;
+    border-radius: var(--radius-pill);
+    line-height: 1;
+  }
+  .bottom-tab.active > span:first-child {
+    background: var(--fill-lilac);
+    color: var(--fill-ink);
   }
   .bottom-tab-label {
-    font-size: 0.72rem;
-    font-weight: 400;
+    font-size: var(--fs-tiny);
+    font-weight: inherit;
   }
   .bottom-more-backdrop {
     display: block;
@@ -2005,9 +2180,9 @@ html[data-wallpaper='midnight'] .shelf-none {
     display: grid;
     min-width: 11rem;
     padding: 0.35rem;
-    border-radius: 14px;
+    border-radius: var(--radius-card);
     background: var(--surface-solid);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    box-shadow: var(--shadow-float);
   }
   .bottom-more button {
     display: flex;
@@ -2016,7 +2191,7 @@ html[data-wallpaper='midnight'] .shelf-none {
     min-height: var(--tap);
     padding: 0 0.75rem;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius-card);
     background: none;
     color: var(--text);
     font: inherit;
@@ -2024,8 +2199,8 @@ html[data-wallpaper='midnight'] .shelf-none {
     cursor: pointer;
   }
   .bottom-more button[aria-current='page'] {
-    background: var(--surface-hover);
-    font-weight: 700;
+    background: var(--pastel-lilac-soft);
+    font-weight: 600;
   }
   /* out of the bar's way (with html in front: these rules come before the buttons' own) */
   html .quick-fab {
@@ -2063,15 +2238,15 @@ html[data-wallpaper='midnight'] .shelf-none {
   flex: 1;
   text-align: center;
   padding: 0.3rem 0;
-  border: 1px dashed var(--border, rgba(255, 255, 255, 0.18));
-  border-radius: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
   font-size: var(--fs-small);
-  opacity: 0.7;
+  background: var(--surface-sunken);
+  color: var(--muted);
 }
 .challenge-months-row span.current {
-  border-style: solid;
   border-color: var(--accent);
-  opacity: 1;
+  color: var(--text);
 }
 
 /* ---- ISBN and publication date (#43, #44) --------------------------- */
@@ -2111,7 +2286,7 @@ html[data-wallpaper='midnight'] .shelf-none {
 }
 .topbar .view-menu > summary {
   font-size: var(--fs-large);
-  background: var(--pill-bg-soft);
+  background: var(--pill-bg);
   color: var(--pill-ink);
   border-color: var(--pill-border);
 }
@@ -2129,7 +2304,7 @@ html[data-wallpaper='midnight'] .shelf-none {
   background: var(--surface-solid);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-float);
 }
 .view-menu-list button {
   font: inherit;
@@ -2141,13 +2316,14 @@ html[data-wallpaper='midnight'] .shelf-none {
   background: transparent;
   color: var(--text);
   cursor: pointer;
+  min-height: var(--tap);
 }
 .view-menu-list button:hover {
   background: var(--surface-raised);
 }
 .view-menu-list button.active {
-  color: var(--accent);
   font-weight: 600;
+  background: var(--pastel-lilac-soft);
 }
 @media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .topbar .view-menu > summary {
@@ -2186,11 +2362,10 @@ html[data-wallpaper='midnight'] .shelf-none {
   background: var(--surface-raised);
   color: var(--text);
   border-color: var(--border);
-  color-scheme: dark;
 }
 .view-menu-list button:disabled {
-  opacity: 0.5;
   cursor: default;
+  color: var(--muted);
 }
 @media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .desktop-only {
@@ -2256,19 +2431,19 @@ html[data-wallpaper='midnight'] .shelf-none {
   /* and whatever is scrolled to or focused (Tab, scrollIntoView, a search result) lands below the
      header too, never under it (T-0035, WCAG 2.4.11) */
   scroll-padding-top: max(6.5rem, calc(var(--header-h, 0px) + var(--space-3)));
-  /* the same lavender wallpaper as behind the shelf */
-  background: var(--wallpaper);
+  /* one plain colour; the wallpaper's pattern is only on the 3D room's wall */
+  background: var(--page);
   color: var(--header-ink);
 }
-/* what sits straight on the wallpaper: dark plum, not cream */
+/* what sits straight on the page */
 .dashboard .dashboard-empty,
 .challenges-page > p,
+.series-page > p,
 .calendar-summary {
   color: var(--header-muted);
 }
 /* titles and navigation above the blocks sit on a card, like the blocks */
-.challenges-head,
-.calendar-nav,
+[data-look='walnut'] .challenges-head,
 .calendar-big {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-card);
@@ -2288,21 +2463,21 @@ html[data-wallpaper='midnight'] .shelf-none {
 }
 /* a button straight on the wallpaper (Arrange) gets the solid walnut of a card */
 .dashboard-bar:not(.arranging) .btn {
-  background: var(--surface-solid);
+  background: var(--surface);
 }
 .dashboard-grid {
-  max-width: 68rem;
+  max-width: var(--page-w);
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem;
+  gap: var(--gap-cards);
   align-items: start;
 }
 /* each column stacks its blocks tightly: the same small gap everywhere (#87) */
 .dash-column {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: var(--gap-cards);
   min-width: 0;
 }
 .dash-block {
@@ -2312,27 +2487,26 @@ html[data-wallpaper='midnight'] .shelf-none {
 .dash-block > .dash-card {
   height: auto;
 }
+.dash-block > .dash-card + .dash-card {
+  margin-top: var(--gap-cards);
+}
 
 /* arranging the blocks (#85) */
 /* the top of the dashboard: morning or evening line, and the challenge rings (Hanna, 29 Nov) */
 .day-strip {
-  max-width: 68rem;
-  margin: 0 auto 0.75rem;
+  position: relative;
+  max-width: var(--page-w);
+  margin: 0 auto var(--space-3);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem 1rem;
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  gap: 0.35rem 1.1rem;
+  padding: var(--space-4);
   border: 1px solid var(--border);
-}
-.day-strip.morning {
-  border-left: 4px solid var(--pastel-butter);
-}
-.day-strip.evening {
-  border-left: 4px solid var(--pastel-lilac);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
 }
 .day-strip-text {
   display: grid;
@@ -2342,9 +2516,6 @@ html[data-wallpaper='midnight'] .shelf-none {
 }
 .day-strip-text p {
   margin: 0;
-}
-.day-strip-hello {
-  font-weight: 600;
 }
 /* the rings sit inside the strip: no second card round them */
 .day-strip .challenge-rings {
@@ -2364,15 +2535,17 @@ html[data-wallpaper='midnight'] .shelf-none {
 .dashboard-bar.arranging {
   justify-content: space-between;
   padding: 0.75rem 1rem;
-  background: var(--surface-solid);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
   position: sticky;
   /* .dashboard (the scroll container) already starts under the header with its padding-top, and
      sticky offsets count from inside that padding: so just a small gap, or the header counts twice
      and the bar covers what is under it (T-0020) */
   top: var(--space-2);
   z-index: 3;
+  box-shadow: var(--shadow-card);
+  color: var(--text);
 }
 /* while arranging the sticky bar sits under the header too: keep what is focused below the bar as
    well (its height is measured into --arrange-h by useArrangeBarHeight, T-0035) */
@@ -2410,7 +2583,7 @@ html[data-wallpaper='midnight'] .shelf-none {
 }
 @media (pointer: coarse) {
   .hidden-blocks {
-    --chip-row: 36px; /* .btn.small's min-height on a touch screen */
+    --chip-row: var(--tap);
   }
 }
 /* a short screen (a phone held sideways): the arranging bar stays where it is on the page instead
@@ -2428,7 +2601,7 @@ html[data-wallpaper='midnight'] .shelf-none {
 }
 .dashboard-grid.arranging .dash-block > .dash-card {
   pointer-events: none;
-  outline: 1px dashed var(--accent-line);
+  outline: 1px solid var(--accent-line);
   outline-offset: -1px;
 }
 .block-tools {
@@ -2439,8 +2612,12 @@ html[data-wallpaper='midnight'] .shelf-none {
   display: flex;
   gap: 0.3rem;
 }
+/* while she arranges, the card's own way out makes room for them */
+.block-tools ~ * .open-link {
+  visibility: hidden;
+}
 .block-tools .btn {
-  background: var(--surface-solid);
+  background: var(--surface-raised);
 }
 .block-handle {
   cursor: grab;
@@ -2449,7 +2626,7 @@ html[data-wallpaper='midnight'] .shelf-none {
 .dash-block.moving {
   z-index: 10;
   opacity: 0.9;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-float);
   border-radius: var(--radius);
 }
 .dash-block.moving .block-handle {
@@ -2460,7 +2637,7 @@ html[data-wallpaper='midnight'] .shelf-none {
   content: '';
   display: block;
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   background: var(--accent);
 }
 .dash-block.drop-before::before {
@@ -2471,11 +2648,13 @@ html[data-wallpaper='midnight'] .shelf-none {
 }
 .dash-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
-  padding: var(--space-5);
-  background: var(--surface);
+  padding: var(--card-pad);
+  background: var(--paper);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
   min-width: 0;
 }
 .dash-card p {
@@ -2490,9 +2669,7 @@ html[data-wallpaper='midnight'] .shelf-none {
 }
 .dash-card h2 {
   margin: 0;
-  font-family: var(--serif);
-  font-size: var(--fs-heading);
-  font-weight: 600;
+  font-size: var(--fs-title);
 }
 .dash-card .hint {
   font-size: var(--fs-small);
@@ -2503,7 +2680,8 @@ html[data-wallpaper='midnight'] .shelf-none {
   padding: 3px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
-  background: var(--surface-sunken);
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
 }
 .segmented button {
   font: inherit;
@@ -2516,8 +2694,9 @@ html[data-wallpaper='midnight'] .shelf-none {
   cursor: pointer;
 }
 .segmented button.active {
-  background: var(--pastel-lilac);
-  color: var(--pastel-ink);
+  background: var(--fill-lilac);
+  box-shadow: inset 0 0 0 1px var(--line-lilac);
+  color: var(--fill-ink);
   font-weight: 600;
 }
 /* The pile's All · Paper · E-book · Audiobook switch (T-0023): a grid child, so
@@ -2528,7 +2707,7 @@ html[data-wallpaper='midnight'] .shelf-none {
   flex-wrap: wrap;
   row-gap: 3px;
   /* half a touch button plus padding and border: a pill on one row, a rounded box on two */
-  border-radius: calc(var(--tap) / 2 + 4px);
+  border-radius: var(--radius-sheet);
 }
 /* The pile's height and pace lines, one live region while the switch shows
    (T-0024): repeat the card's gap so nothing moves. Not display: contents,
@@ -2547,14 +2726,16 @@ html[data-wallpaper='midnight'] .shelf-none {
 }
 
 .big-number {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-large);
 }
 .big-number strong {
   font-size: var(--fs-number);
   line-height: 1;
-  color: var(--accent);
+  color: var(--title);
   margin-right: 0.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 .count-details {
   font-size: var(--fs-small);
@@ -2565,15 +2746,15 @@ html[data-wallpaper='midnight'] .shelf-none {
   width: 5.5rem;
   aspect-ratio: 2 / 3;
   object-fit: cover;
-  border-radius: 3px 6px 6px 3px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  border-radius: var(--radius-cover) var(--radius-small) var(--radius-small) var(--radius-cover);
+  box-shadow: var(--shadow-card);
   flex-shrink: 0;
 }
 .dash-cover.blank {
   display: grid;
   place-items: center;
   padding: 0.4rem;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-tiny);
   text-align: center;
   color: #fff;
@@ -2582,16 +2763,18 @@ html[data-wallpaper='midnight'] .shelf-none {
 }
 .dash-cover.small {
   width: 2.2rem;
-  border-radius: 2px 3px 3px 2px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+  border-radius: var(--radius-cover) var(--radius-cover) var(--radius-cover) var(--radius-cover);
+  box-shadow: var(--shadow-card);
 }
 .cover-btn {
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
-  border-radius: 3px;
+  border-radius: var(--radius-cover);
   transition: transform 0.15s;
+  display: grid;
+  place-items: center;
 }
 .cover-btn:hover,
 .cover-btn:focus-visible {
@@ -2617,7 +2800,7 @@ html[data-wallpaper='midnight'] .shelf-none {
   align-items: start;
 }
 .next-title {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-large);
   font-weight: 600;
 }
@@ -2752,10 +2935,10 @@ html[data-wallpaper='midnight'] .shelf-none {
   position: absolute;
   right: -3px;
   bottom: -3px;
-  font-size: 0.55rem;
+  font-size: var(--fs-tiny);
   line-height: 1;
   padding: 1px 2px;
-  border-radius: 3px;
+  border-radius: var(--radius-cover);
   background: var(--accent);
   color: var(--accent-ink);
 }
@@ -2770,10 +2953,10 @@ html[data-wallpaper='midnight'] .shelf-none {
   position: absolute;
   right: -3px;
   bottom: -3px;
-  font-size: 0.55rem;
+  font-size: var(--fs-tiny);
   line-height: 1;
   padding: 1px 2px;
-  border-radius: 3px;
+  border-radius: var(--radius-cover);
   background: var(--accent);
   color: var(--accent-ink);
   content: '…';
@@ -2799,7 +2982,7 @@ html[data-wallpaper='midnight'] .shelf-none {
   transform: translateX(calc(var(--layer) * 1.5px)) rotate(calc(var(--layer) * 4deg));
 }
 .calendar .pile-sheet .dash-cover {
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-float);
 }
 .calendar .pile-top {
   position: relative;
@@ -2808,12 +2991,12 @@ html[data-wallpaper='midnight'] .shelf-none {
   position: absolute;
   left: -4px;
   top: -4px;
-  font-size: 0.5rem;
+  font-size: var(--fs-tiny);
   line-height: 1;
   padding: 1px 3px;
   border-radius: var(--radius-pill);
-  background: rgba(0, 0, 0, 0.7);
-  color: var(--text);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 .day-facts {
   display: flex;
@@ -2970,9 +3153,6 @@ html[data-wallpaper='midnight'] .shelf-none {
   .dashboard-bar.arranging {
     top: var(--space-1);
   }
-  .dash-card {
-    padding: 1rem;
-  }
   .calendar .day-cell {
     height: 3.4rem;
     padding: 0.15rem;
@@ -2993,7 +3173,7 @@ html[data-wallpaper='midnight'] .shelf-none {
   font-size: var(--fs-small);
 }
 .stars.large {
-  font-size: 1.9rem;
+  font-size: var(--fs-page);
 }
 .stars.editable {
   cursor: pointer;
@@ -3014,13 +3194,17 @@ html[data-wallpaper='midnight'] .shelf-none {
 /* an empty star still says "out of five", so it is an outline that has to be seen:
    at 0.18 it was about 1.8:1 on a card, under the 3:1 an icon needs (T-0115) */
 .star-empty {
-  color: rgba(255, 255, 255, 0.42);
+  color: transparent;
+  -webkit-text-stroke: 1px var(--border-strong);
+}
+[data-look='walnut'] .star-empty {
+  -webkit-text-stroke-color: var(--muted);
 }
 .star-full {
   position: absolute;
   inset: 0 auto 0 0;
   overflow: hidden;
-  color: var(--accent);
+  color: var(--gold);
 }
 /* the spice level: peppers in colour when on, faded grey when off */
 /* the same for an unlit pepper: grey, but grey you can see (3:1 on a card, T-0115) */
@@ -3060,7 +3244,7 @@ html[data-wallpaper='midnight'] .shelf-none {
 }
 .top-place {
   width: 1.2rem;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-weight: 700;
   font-size: var(--fs-large);
   color: var(--accent);
@@ -3075,7 +3259,7 @@ html[data-wallpaper='midnight'] .shelf-none {
 
 /* the book fact (#101) */
 .fact-text {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-large);
   line-height: 1.5;
   margin: 0.25rem 0 0.5rem;
@@ -3134,7 +3318,7 @@ html[data-wallpaper='midnight'] .shelf-none {
   gap: var(--space-3);
 }
 .style-page h2 {
-  font-size: var(--fs-heading);
+  font-size: var(--fs-section);
 }
 .style-swatches {
   display: grid;
@@ -3175,7 +3359,7 @@ html[data-wallpaper='midnight'] .shelf-none {
 }
 /* the creatures on the wallpaper (T-0027 Design §9): 3 per row on a phone (≈120 px), 5 on a computer (160 px) */
 .style-creatures {
-  background: var(--wallpaper);
+  background: var(--page);
   color: var(--header-ink);
   border-radius: var(--radius-card);
   padding: var(--space-4);
@@ -3242,16 +3426,36 @@ html[data-wallpaper='midnight'] .shelf-none {
 /* on a phone, everything you tap is big enough for a finger */
 @media (pointer: coarse) {
   .btn,
+  .btn.small,
+  .format-chip,
   .segmented button {
     min-height: var(--tap);
   }
-  .btn.small,
-  .format-chip {
-    min-height: 36px;
-  }
-  .icon-btn {
+  .icon-btn,
+  .btn.icon,
+  .topbar .search-btn,
+  .reading-row-steps .btn,
+  .segmented button {
     min-width: var(--tap);
     min-height: var(--tap);
+  }
+  .input:not(textarea) {
+    min-height: var(--tap);
+  }
+  /* a line that is a button keeps its look; the part you can tap is a finger high */
+  :is(.day-strip, .reading-row-text, .series-page, .dash-card) > .link-btn,
+  .darts-line,
+  .week-dots,
+  .calendar-best-day {
+    position: relative;
+  }
+  :is(.day-strip, .reading-row-text, .series-page, .dash-card) > .link-btn::after,
+  .darts-line::after,
+  .week-dots::after,
+  .calendar-best-day::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - var(--tap)) / 2)) 0;
   }
 }
 /* book titles on the dashboard; the book panel's own .link-btn stays as it is */
@@ -3350,32 +3554,23 @@ html[data-wallpaper='midnight'] .shelf-none {
   font-size: var(--fs-body);
 }
 .progress-bar {
-  height: 6px;
+  height: 8px;
   border-radius: var(--radius-pill);
-  background: var(--surface-hover);
+  background: var(--surface-sunken);
   overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 .progress-bar span {
   display: block;
   height: 100%;
   border-radius: var(--radius-pill);
-  background: var(--pastel-lilac);
+  background: var(--tint-fill);
+  box-shadow: inset 0 0 0 1px var(--tint-line);
 }
 /* several bars in a list (Currently reading, her own challenges): the pastels take turns */
-li:nth-child(6n + 2) .progress-bar span {
-  background: var(--pastel-pink);
-}
-li:nth-child(6n + 3) .progress-bar span {
-  background: var(--pastel-mint);
-}
-li:nth-child(6n + 4) .progress-bar span {
-  background: var(--pastel-blue);
-}
-li:nth-child(6n + 5) .progress-bar span {
-  background: var(--pastel-peach);
-}
-li:nth-child(6n) .progress-bar span {
-  background: var(--pastel-butter);
+.progress-bar span.full {
+  background: var(--gold-fill);
+  box-shadow: inset 0 0 0 1px var(--gold);
 }
 
 /* reading goal */
@@ -3387,6 +3582,14 @@ li:nth-child(6n) .progress-bar span {
 .goal-ring {
   width: 7.5rem;
   flex-shrink: 0;
+  background: radial-gradient(
+    closest-side,
+    transparent 73%,
+    var(--border-strong) 74% 75.5%,
+    transparent 76% 92%,
+    var(--border-strong) 92.5% 94%,
+    transparent 95%
+  );
 }
 .goal-track,
 .goal-fill {
@@ -3394,25 +3597,25 @@ li:nth-child(6n) .progress-bar span {
   stroke-width: 9;
 }
 .goal-track {
-  stroke: rgba(255, 255, 255, 0.1);
+  stroke: var(--surface-sunken);
 }
 .goal-fill {
-  stroke: var(--pastel-lilac);
+  stroke: var(--tint-line);
   stroke-linecap: round;
   transition: stroke-dasharray 0.6s ease-out;
 }
 .goal-number {
   fill: var(--text);
-  font-family: var(--serif);
-  font-size: 26px;
+  font-family: var(--title-font);
+  font-size: var(--fs-title);
   font-weight: 600;
 }
 .goal-of {
   fill: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-tiny);
 }
 .goal-pace {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-large);
   margin-bottom: 0.3rem !important;
 }
@@ -3460,7 +3663,7 @@ li:nth-child(6n) .progress-bar span {
   height: 8px;
   padding: 0;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   background: var(--surface-hover);
   cursor: pointer;
 }
@@ -3482,23 +3685,25 @@ li:nth-child(6n) .progress-bar span {
   overflow: visible;
 }
 .bar-chart .grid {
-  stroke: rgba(240, 220, 190, 0.1);
+  stroke: var(--border);
   stroke-width: 1;
 }
 .bar-chart .axis {
   fill: var(--muted);
-  font-size: 9px;
+  font-size: var(--fs-tiny);
 }
 .bar-chart .bar {
-  fill: var(--accent);
+  fill: var(--tint-fill);
   transition: opacity 0.15s;
+  stroke: var(--tint-line);
+  stroke-width: 1;
 }
 .bar-chart:has(.bar.active) .bar:not(.active) {
   opacity: 0.45;
 }
 .bar-chart .bar-label {
   fill: var(--text);
-  font-size: 10px;
+  font-size: var(--fs-tiny);
   font-weight: 600;
 }
 .chart-tip {
@@ -3511,7 +3716,7 @@ li:nth-child(6n) .progress-bar span {
   border-radius: var(--radius-small);
   background: var(--surface-solid);
   border: 1px solid var(--border);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-float);
   font-size: var(--fs-small);
   white-space: nowrap;
   pointer-events: none;
@@ -3553,13 +3758,18 @@ li:nth-child(6n) .progress-bar span {
 }
 .hbar-track {
   height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden;
 }
 .hbar {
   display: block;
   height: 100%;
   min-width: 4px;
-  border-radius: 0 4px 4px 0;
-  background: var(--accent);
+  border-radius: var(--radius-pill);
+  background: var(--tint-fill);
+  box-shadow: inset 0 0 0 1px var(--tint-line);
 }
 .hbar-value {
   text-align: right;
@@ -3695,7 +3905,7 @@ li:nth-child(6n) .progress-bar span {
   margin-bottom: 0.2rem !important;
 }
 .pace-when {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-body);
   color: var(--accent);
 }
@@ -3717,23 +3927,25 @@ li:nth-child(6n) .progress-bar span {
 }
 .heatmap .axis {
   fill: var(--muted);
-  font-size: 9px;
+  font-size: var(--fs-tiny);
 }
 .heat {
-  fill: rgba(255, 255, 255, 0.06);
+  fill: var(--surface-sunken);
+  stroke: var(--border);
+  stroke-width: 0.5;
 }
-/* heatmap levels: data colours, three distinct shades of the gold on purpose */
+/* four steps of lilac: more pages, a deeper day */
 .heat.l1 {
-  fill: rgba(217, 168, 91, 0.3);
+  fill: color-mix(in srgb, var(--fill-lilac) 45%, var(--surface-sunken));
 }
 .heat.l2 {
-  fill: rgba(217, 168, 91, 0.52);
+  fill: var(--fill-lilac);
 }
 .heat.l3 {
-  fill: rgba(217, 168, 91, 0.76);
+  fill: color-mix(in srgb, var(--line-lilac) 55%, var(--fill-lilac));
 }
 .heat.l4 {
-  fill: var(--accent);
+  fill: var(--line-lilac);
 }
 .heatmap rect.heat:hover {
   stroke: var(--text);
@@ -3775,10 +3987,7 @@ li:nth-child(6n) .progress-bar span {
 
 /* year in review */
 .wrapped-card {
-  background:
-    radial-gradient(ellipse at top right, var(--accent-soft), transparent 60%),
-    radial-gradient(ellipse at bottom left, rgba(201, 66, 58, 0.14), transparent 55%),
-    var(--surface);
+  background: var(--paper);
   border-color: var(--accent-line);
 }
 .wrapped-numbers {
@@ -3790,8 +3999,8 @@ li:nth-child(6n) .progress-bar span {
   display: grid;
 }
 .wrapped-numbers strong {
-  font-family: var(--serif);
-  font-size: 2rem;
+  font-family: var(--title-font);
+  font-size: var(--fs-page);
   line-height: 1.1;
   color: var(--accent);
 }
@@ -3825,7 +4034,7 @@ li:nth-child(6n) .progress-bar span {
   background: var(--surface-sunken);
   color: var(--muted);
   font: inherit;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-body);
   padding: 0;
 }
@@ -3871,8 +4080,8 @@ button.alphabet-letter:focus-visible {
   min-width: 1.1rem;
   padding: 0 0.15rem;
   border-radius: var(--radius-small);
-  background: rgba(20, 15, 12, 0.82);
-  color: var(--text);
+  background: var(--accent);
+  color: var(--accent-ink);
   font-size: var(--fs-small);
   line-height: 1.25;
   text-align: center;
@@ -3980,7 +4189,7 @@ button.alphabet-letter:focus-visible {
   color: var(--accent);
 }
 .bingo-cover .dash-cover.small {
-  width: 1.4rem;
+  --cover-h: 34px;
 }
 /* an empty square of the card being played suggests a book (T-0017) */
 .bingo-square.tappable {
@@ -4033,7 +4242,7 @@ button.alphabet-letter:focus-visible {
 }
 .bingo-suggest h3 {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-body);
   font-weight: 600;
   color: var(--text);
@@ -4065,10 +4274,15 @@ button.alphabet-letter:focus-visible {
   }
   .bingo-square {
     font-size: var(--fs-tiny);
+    gap: 2px;
     padding: 0.2rem;
   }
+  /* low enough that the words under it are whole at 360 px (T-0290 review) */
+  .bingo-cover .dash-cover.small {
+    --cover-h: 22px;
+  }
   .wrapped-numbers strong {
-    font-size: 1.6rem;
+    font-size: var(--fs-title);
   }
 }
 
@@ -4185,12 +4399,13 @@ button.alphabet-letter:focus-visible {
 .challenge-month-tile .dash-cover.small,
 .challenge-empty {
   width: 100%;
-  border-radius: 3px 5px 5px 3px;
+  border-radius: var(--radius-cover) var(--radius-cover) var(--radius-cover) var(--radius-cover);
 }
 .challenge-empty {
   display: block;
   aspect-ratio: 2 / 3;
-  border: 1px dashed var(--border);
+  border: 0;
+  background: var(--surface-sunken);
 }
 .challenge-month-tile.past .dash-cover.small {
   opacity: 0.55;
@@ -4276,7 +4491,7 @@ button.alphabet-letter:focus-visible {
   cursor: pointer;
 }
 .medal-icon {
-  font-size: var(--fs-heading);
+  font-size: var(--fs-section);
   line-height: 1;
 }
 /* embroidered patches (T-0230, Hanna 17 Dec 2026): a felt-and-twill face with fine fibres, a
@@ -4306,7 +4521,7 @@ button.alphabet-letter:focus-visible {
   border-radius: inherit;
   pointer-events: none;
 }
-/* each tier on its own muted felt (D-0112) */
+/* each tier on its own muted felt */
 .medal.earned.silver {
   --satin: var(--medal-silver);
   --fabric: #87a07d;
@@ -4332,7 +4547,7 @@ button.alphabet-letter:focus-visible {
 }
 .medal.hidden .medal-icon,
 .medal-card-q {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-weight: 700;
   font-size: var(--fs-large);
   color: var(--muted);
@@ -4466,14 +4681,14 @@ button.alphabet-letter:focus-visible {
   padding: var(--space-3);
   border-radius: var(--radius-card);
   background: var(--surface-solid);
-  border: 1px solid var(--accent-line);
+  border: 1px solid var(--gold);
   color: var(--text);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-float);
   cursor: pointer;
   animation: badge-in 5s ease both;
 }
 .badge-toast-icon {
-  font-size: 2.2rem;
+  font-size: var(--fs-page);
   line-height: 1;
 }
 .badge-toast-text {
@@ -4481,7 +4696,7 @@ button.alphabet-letter:focus-visible {
   min-width: 0;
 }
 .badge-toast-text > .small-text:first-child {
-  color: var(--accent);
+  color: var(--title);
   font-weight: 600;
 }
 @keyframes badge-in {
@@ -4521,16 +4736,15 @@ button.alphabet-letter:focus-visible {
   padding: var(--space-4) var(--space-3);
   border-radius: var(--radius-card);
   background: var(--surface-solid);
-  border: 1px solid var(--accent-line);
+  border: 1px solid var(--gold);
   color: var(--text);
   text-align: center;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-float);
   cursor: pointer;
   transform: translate(-50%, -50%);
   animation: badge-fly-in 0.7s cubic-bezier(0.2, 1.3, 0.4, 1) both;
 }
 .badge-party.big {
-  border-color: var(--medal-gold);
   animation-duration: 0.9s;
 }
 .badge-party .badge-party-medal {
@@ -4539,7 +4753,7 @@ button.alphabet-letter:focus-visible {
   cursor: inherit;
 }
 .badge-party .badge-party-medal .medal-icon {
-  font-size: calc(var(--fs-heading) * 1.6);
+  font-size: var(--fs-page);
 }
 .badge-party.big .badge-party-medal {
   animation: badge-shine 1.2s ease-in-out 0.6s 2;
@@ -4549,7 +4763,7 @@ button.alphabet-letter:focus-visible {
   min-width: 0;
 }
 .badge-party-text > .small-text:first-child {
-  color: var(--accent);
+  color: var(--title);
   font-weight: 600;
 }
 /* settling: shrinks away towards the Badges block (its centre as --to-x/--to-y from the middle) */
@@ -4577,7 +4791,7 @@ button.alphabet-letter:focus-visible {
 @keyframes badge-shine {
   50% {
     transform: scale(1.12);
-    box-shadow: 0 0 18px var(--medal-gold);
+    box-shadow: 0 0 0 3px var(--medal-gold);
   }
 }
 /* where it lands: the medal in the grid glows a moment */
@@ -4587,7 +4801,7 @@ button.alphabet-letter:focus-visible {
 @keyframes badge-landed {
   50% {
     transform: scale(1.18);
-    box-shadow: 0 0 14px var(--accent);
+    box-shadow: 0 0 0 3px var(--accent);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -4647,7 +4861,7 @@ button.alphabet-letter:focus-visible {
   white-space: nowrap;
 }
 .badge-icon {
-  font-size: var(--fs-heading);
+  font-size: var(--fs-section);
   line-height: 1;
 }
 .badge-text {
@@ -4685,7 +4899,8 @@ button.alphabet-letter:focus-visible {
   width: 100%;
   min-height: 2px;
   border-radius: var(--radius-small) var(--radius-small) 0 0;
-  background: var(--accent);
+  background: var(--tint-fill);
+  box-shadow: inset 0 0 0 1px var(--tint-line);
 }
 .rhythm-label {
   font-size: var(--fs-tiny);
@@ -4696,24 +4911,27 @@ button.alphabet-letter:focus-visible {
   margin-left: auto;
 }
 .challenges-page {
-  max-width: 68rem;
+  max-width: var(--page-w);
   margin: 0 auto;
   display: grid;
   gap: var(--space-4);
 }
-.challenges-head {
+.challenges-head,
+.series-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
+  flex-wrap: wrap;
+  min-height: var(--tap);
+  color: var(--header-ink);
 }
 .challenges-head h1 {
   margin: 0;
-  font-family: var(--serif);
-  font-size: var(--fs-heading);
+  font-family: var(--title-font);
 }
 .challenges-year {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-large);
   min-width: 3.5rem;
   text-align: center;
@@ -4853,7 +5071,7 @@ button.alphabet-letter:focus-visible {
   justify-content: space-between;
   gap: var(--space-2);
   padding: var(--space-2);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
 }
 .treat-row.earned {
   background: var(--accent-soft);
@@ -4925,7 +5143,7 @@ button.alphabet-letter:focus-visible {
   display: block;
   width: 2.2rem;
   height: 3.3rem;
-  border-radius: 3px;
+  border-radius: var(--radius-cover);
   object-fit: cover;
 }
 
@@ -4967,7 +5185,7 @@ button.alphabet-letter:focus-visible {
 
 /* ---- the Calendar page ----------------------------------------------- */
 .calendar-page {
-  max-width: 72rem;
+  max-width: var(--page-w);
   margin: 0 auto;
   display: grid;
   gap: var(--space-3);
@@ -4978,11 +5196,12 @@ button.alphabet-letter:focus-visible {
   gap: var(--space-2);
 }
 .calendar-nav h2 {
+  color: var(--page-title);
   margin: 0;
   min-width: 10rem;
   text-align: center;
-  font-family: var(--serif);
-  font-size: var(--fs-heading);
+  font-family: var(--title-font);
+  font-size: var(--fs-section);
 }
 .calendar-summary {
   margin: 0;
@@ -4994,7 +5213,7 @@ button.alphabet-letter:focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
-  border: 1px dashed var(--accent-line);
+  border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--surface);
 }
@@ -5040,9 +5259,8 @@ button.alphabet-letter:focus-visible {
   font-size: var(--fs-tiny);
 }
 .calendar .day-cover.release .dash-cover {
-  outline: 2px dashed var(--accent-line);
+  outline: 2px solid var(--line-pink);
   outline-offset: 1px;
-  opacity: 0.85;
 }
 .day-out {
   margin-top: auto;
@@ -5090,7 +5308,7 @@ button.alphabet-letter:focus-visible {
   cursor: pointer;
 }
 .calendar-mini-name {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-large);
 }
 .calendar-dots {
@@ -5100,23 +5318,11 @@ button.alphabet-letter:focus-visible {
 }
 .calendar-dot {
   aspect-ratio: 1;
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   background: var(--surface-sunken);
 }
-.calendar-dot.level-1 {
-  background: rgba(217, 168, 91, 0.3);
-}
-.calendar-dot.level-2 {
-  background: rgba(217, 168, 91, 0.5);
-}
-.calendar-dot.level-3 {
-  background: rgba(217, 168, 91, 0.75);
-}
-.calendar-dot.level-4 {
-  background: var(--accent);
-}
 .calendar-dot.today {
-  outline: 1px solid var(--text);
+  outline: 2px solid var(--accent);
 }
 .calendar-mini-covers {
   display: flex;
@@ -5125,7 +5331,7 @@ button.alphabet-letter:focus-visible {
   gap: 3px;
 }
 .calendar-mini-covers .dash-cover.small {
-  width: 1.3rem;
+  --cover-h: 31px;
 }
 @media (max-width: 860px) {
   .calendar-month {
@@ -5165,12 +5371,12 @@ button.alphabet-letter:focus-visible {
   bottom: 1rem;
   width: calc(var(--tap) + 0.5rem);
   height: calc(var(--tap) + 0.5rem);
-  border: 0;
+  border: 1px solid var(--button-line);
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--button-fill);
+  color: var(--button-ink);
   font-size: var(--fs-large);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-float);
   cursor: pointer;
 }
 .quick-fab:focus-visible {
@@ -5184,17 +5390,17 @@ button.alphabet-letter:focus-visible {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--veil);
 }
 .quick-sheet {
   width: min(26rem, 100%);
   max-height: 85vh;
   overflow-y: auto;
   padding: var(--space-3) var(--space-3) calc(var(--space-4) + env(safe-area-inset-bottom));
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   background: var(--surface-solid);
   color: var(--text);
-  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-float);
 }
 @media (min-width: 600px) and (pointer: fine), (min-width: 600px) and (pointer: none), (min-width: 600px) and (min-height: 501px) {
   /* on a computer: a card in the bottom left corner instead of a sheet */
@@ -5202,7 +5408,7 @@ button.alphabet-letter:focus-visible {
     align-items: flex-end;
     justify-content: flex-start;
     padding: 1rem;
-    background: rgba(0, 0, 0, 0.15);
+    background: color-mix(in srgb, var(--veil) 35%, transparent);
   }
   .quick-sheet {
     border-radius: var(--radius-card);
@@ -5290,9 +5496,9 @@ button.alphabet-letter:focus-visible {
   justify-content: center;
   gap: var(--space-2);
   padding: var(--space-2);
-  border: 1px dashed var(--accent-line);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-small);
-  background: none;
+  background: var(--surface-raised);
   color: inherit;
   font: inherit;
   cursor: text;
@@ -5324,7 +5530,7 @@ button.alphabet-letter:focus-visible {
 .quick-step,
 .quick-ten {
   min-height: calc(var(--tap) + 0.75rem);
-  font-size: var(--fs-heading);
+  font-size: var(--fs-section);
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -5451,7 +5657,7 @@ button.alphabet-letter:focus-visible {
 }
 .story-line {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-style: italic;
   color: var(--accent);
 }
@@ -5564,7 +5770,7 @@ button.alphabet-letter:focus-visible {
 }
 .wrapup-numbers {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-large);
   color: var(--accent);
 }
@@ -5609,10 +5815,10 @@ button.alphabet-letter:focus-visible {
   justify-self: center;
 }
 .flower-count {
-  font-family: var(--serif);
-  font-size: 20px;
+  font-family: var(--title-font);
+  font-size: var(--fs-section);
   font-weight: 700;
-  fill: #3a2614;
+  fill: var(--fill-ink);
 }
 .flower-legend {
   list-style: none;
@@ -5646,13 +5852,17 @@ button.alphabet-letter:focus-visible {
 .months-scale,
 .months-label {
   fill: var(--muted);
-  font-size: 9px;
+  font-size: var(--fs-tiny);
 }
 .months-now {
-  fill: var(--accent);
+  fill: var(--tint-fill);
+  stroke: var(--tint-line);
+  stroke-width: 1;
 }
 .months-last {
-  fill: rgba(217, 168, 91, 0.32);
+  fill: var(--fill-blue);
+  stroke: var(--line-blue);
+  stroke-width: 1;
 }
 .months-key {
   display: flex;
@@ -5665,14 +5875,16 @@ button.alphabet-letter:focus-visible {
   display: inline-block;
   width: 0.7rem;
   height: 0.7rem;
-  border-radius: 2px;
+  border-radius: var(--radius-cover);
   margin-left: var(--space-2);
 }
 .months-swatch.now {
-  background: var(--accent);
+  background: var(--tint-fill);
+  box-shadow: inset 0 0 0 1px var(--tint-line);
 }
 .months-swatch.last {
-  background: rgba(217, 168, 91, 0.32);
+  background: var(--fill-blue);
+  box-shadow: inset 0 0 0 1px var(--line-blue);
 }
 
 /* ---- reading in pictures: where your books are set -------------------- */
@@ -5680,7 +5892,7 @@ button.alphabet-letter:focus-visible {
 .world-map-frame {
   margin: var(--space-2) 0;
   border-radius: var(--radius-small);
-  background: rgba(120, 160, 200, 0.12);
+  background: var(--pastel-blue-soft);
 }
 .world-map {
   display: block;
@@ -5713,8 +5925,8 @@ button.alphabet-letter:focus-visible {
   padding: var(--space-1) var(--space-2) var(--space-2);
 }
 .world-country {
-  fill: rgba(255, 255, 255, 0.1);
-  stroke: rgba(0, 0, 0, 0.35);
+  fill: var(--surface);
+  stroke: var(--border-strong);
   /* as thin at 8× as at zoom one */
   stroke-width: 0.3px;
   vector-effect: non-scaling-stroke;
@@ -5747,7 +5959,7 @@ button.alphabet-letter:focus-visible {
   pointer-events: none;
 }
 .world-mark-edge {
-  stroke: var(--bg);
+  stroke: var(--surface);
   stroke-width: 5px;
 }
 .world-marks .world-mark-edge.plain {
@@ -5817,7 +6029,7 @@ button.alphabet-letter:focus-visible {
   pointer-events: none;
 }
 .world-outline-edge {
-  stroke: var(--bg);
+  stroke: var(--surface);
   stroke-width: 2.5px;
 }
 .world-outline {
@@ -5830,19 +6042,19 @@ button.alphabet-letter:focus-visible {
   pointer-events: none;
 }
 .world-year {
-  fill: rgba(246, 184, 209, 0.28);
-  stroke: #f6b8d1;
+  fill: color-mix(in srgb, var(--fill-pink) 45%, transparent);
+  stroke: var(--line-pink);
   stroke-width: 2.5px;
   vector-effect: non-scaling-stroke;
   stroke-linejoin: round;
 }
 .world-pin {
-  fill: #b8a6e6;
-  stroke: #fff;
+  fill: var(--fill-lilac);
+  stroke: var(--line-lilac);
   stroke-width: 0.6;
 }
 .world-pin-dot {
-  fill: #fff;
+  fill: var(--fill-ink);
 }
 .world-count {
   margin: 0 0 0.2rem;
@@ -5856,7 +6068,7 @@ button.alphabet-letter:focus-visible {
   width: 0.8em;
   height: 0.8em;
   border-radius: 50%;
-  background: #f6b8d1;
+  background: var(--fill-pink);
   margin-right: 0.35em;
   vertical-align: -0.05em;
 }
@@ -5896,18 +6108,15 @@ button.alphabet-letter:focus-visible {
 }
 .month-stamp-icon {
   width: min(48px, 100%);
-  font-size: 1.25rem;
+  font-size: var(--fs-section);
 }
 .month-stamp:not(.stamped) .felt-patch-pic {
-  opacity: 0.45;
   filter: grayscale(0.8);
 }
 .month-stamp.current .felt-stitch {
-  stroke: var(--text);
-  opacity: 0.8;
-}
-.month-stamp.current:not(.stamped) .felt-patch-pic {
-  opacity: 0.85;
+  stroke: var(--accent);
+  opacity: 1;
+  stroke-width: 2;
 }
 .month-stamp.stamped .month-stamp-icon {
   transform: rotate(-6deg);
@@ -5919,7 +6128,7 @@ button.alphabet-letter:focus-visible {
   transform: rotate(-2deg);
 }
 .month-stamp-name {
-  font-size: 0.75rem;
+  font-size: var(--fs-tiny);
 }
 .month-stamp:not(.stamped):not(.current) .month-stamp-name {
   color: var(--muted);
@@ -5949,28 +6158,20 @@ button.alphabet-letter:focus-visible {
   line-height: 1.1;
 }
 .someday-star-icon {
-  font-size: 1.35rem;
-  color: var(--muted, #8a8a8a);
+  font-size: var(--fs-section);
+  color: var(--muted);
 }
 .someday-star-name {
-  font-size: 0.75rem;
+  font-size: var(--fs-tiny);
 }
 .someday-star.star .someday-star-icon {
-  color: #e9b730;
-  text-shadow: 0 0 6px rgba(233, 183, 48, 0.45);
-}
-.someday-star.missed .someday-star-icon {
-  opacity: 0.35;
+  color: var(--gold);
 }
 .someday-star.now .someday-star-icon {
-  color: #e9b730;
+  color: var(--gold);
 }
 .someday-star.now .someday-star-name {
   font-weight: 700;
-}
-.someday-star.future,
-.someday-star.off {
-  opacity: 0.45;
 }
 .world-top {
   list-style: none;
@@ -6080,7 +6281,7 @@ button.alphabet-letter:focus-visible {
 }
 .setin-list li.active {
   background: var(--accent-soft);
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 /* on a phone: Set in's chips, × and rows are big enough for a finger (Genres keeps its look) */
 @media (pointer: coarse) {
@@ -6117,7 +6318,7 @@ button.alphabet-letter:focus-visible {
     bottom: 0;
     width: 100%;
     max-height: 60vh;
-    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   }
 }
 .room-row {
@@ -6133,19 +6334,20 @@ button.alphabet-letter:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: 2.2rem;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border);
+  min-height: var(--tap);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
-  background: var(--surface);
+  background: var(--surface-raised);
   color: var(--text);
   font: inherit;
   font-size: var(--fs-small);
   cursor: pointer;
 }
 .room-choice.active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  font-weight: 600;
 }
 .room-swatch {
   width: 1rem;
@@ -6222,9 +6424,6 @@ button.alphabet-letter:focus-visible {
   min-height: var(--tap);
   cursor: pointer;
 }
-.room-toggle input {
-  accent-color: var(--accent);
-}
 .room-toggle input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -6270,10 +6469,12 @@ button.alphabet-letter:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: var(--tap);
   padding: var(--space-1) var(--space-4);
   border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
   color: var(--text);
   font: inherit;
   cursor: pointer;
@@ -6283,11 +6484,11 @@ button.alphabet-letter:focus-visible {
 }
 .dash-section-head h2 {
   margin: 0;
-  font-family: var(--serif);
-  font-size: var(--fs-large);
+  font-size: var(--fs-title);
 }
 .dash-section-fold {
   color: var(--accent);
+  display: inline-block;
 }
 .dash-section .dashboard-grid {
   margin: 0;
@@ -6324,8 +6525,9 @@ button.alphabet-letter:focus-visible {
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
-  border: 1px dashed var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
 }
 .count-monthly {
   display: grid;
@@ -6393,7 +6595,7 @@ button.today-item:hover {
   background: var(--accent);
 }
 .today-icon {
-  font-size: var(--fs-heading);
+  font-size: var(--fs-section);
 }
 .today-ring {
   width: 2.2rem;
@@ -6508,12 +6710,12 @@ button.today-item:hover {
 }
 .pile-spark .value {
   fill: var(--text);
-  font-size: 10px;
+  font-size: var(--fs-tiny);
   font-weight: 600;
 }
 .pile-spark .axis {
   fill: var(--muted);
-  font-size: 9px;
+  font-size: var(--fs-tiny);
 }
 .pile-spark .axis.now {
   fill: var(--text);
@@ -6557,7 +6759,7 @@ button.today-item:hover {
   display: inline-block;
   width: 1.1em;
   height: 1.1em;
-  border: 1.5px dashed var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   border-radius: var(--radius-pill);
 }
 .jar-status {
@@ -6582,12 +6784,11 @@ button.today-item:hover {
   align-items: center;
   justify-content: center;
 }
-/* Waiting for you: a peach band on top, a peach title, the row icons on a peach wash (D-0112) */
+/* Waiting for you: peach (D-0149) */
 .waiting-card {
-  border-top: 3px solid var(--pastel-peach);
 }
 .waiting-card h2 {
-  color: var(--pastel-peach);
+  color: var(--title);
 }
 .waiting-list .badge-icon {
   display: grid;
@@ -6596,7 +6797,7 @@ button.today-item:hover {
   width: 2.2rem;
   height: 2.2rem;
   border-radius: var(--radius-pill);
-  background: var(--pastel-peach-soft);
+  background: var(--tint-soft);
 }
 .waiting-card h2:focus {
   outline: none;
@@ -6716,7 +6917,7 @@ button.today-item:hover {
   font-size: var(--fs-small);
 }
 
-/* the cookie pill: a butter outline on a butter wash, cream number (D-0112) */
+/* the cookie pill: a butter outline on a butter wash */
 .cookie-pill {
   display: inline-flex;
   align-items: center;
@@ -6994,7 +7195,7 @@ button.today-item:hover {
   place-items: center;
   max-width: 100%;
   aspect-ratio: 1;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   color: var(--muted);
   font-size: 1.4rem;
 }
@@ -7374,7 +7575,7 @@ button.today-item:hover {
   padding: var(--space-1) var(--space-4);
   border: 1px solid var(--pill-border);
   border-radius: var(--radius-pill);
-  background: var(--pill-bg-soft);
+  background: var(--pill-bg);
   color: var(--pill-ink);
   font-weight: 600;
   text-decoration: none;
@@ -7776,7 +7977,7 @@ button.today-item:hover {
 /* the More tab's parts, Details and Looks (to-do item 7) */
 .panel-section-title {
   margin: var(--space-2) 0 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-body);
   font-weight: 600;
   color: var(--muted);
@@ -8501,7 +8702,7 @@ button.today-item:hover {
   width: 40px;
   height: 58px;
   object-fit: cover;
-  border-radius: 3px;
+  border-radius: var(--radius-cover);
   display: block;
 }
 .challenge-fits-why {
@@ -8561,7 +8762,7 @@ button.today-item:hover {
   overflow-wrap: anywhere;
 }
 .garden-peek-title {
-  font-family: var(--serif);
+  font-family: var(--title-font);
 }
 .garden-peek-close {
   position: absolute;
@@ -8601,7 +8802,7 @@ button.today-item:hover {
 }
 .cover-step-title {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-body);
   overflow-wrap: anywhere;
 }
@@ -8620,9 +8821,9 @@ button.today-item:hover {
   width: 1.1rem;
   height: 1.1rem;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
-  font-size: 0.75rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--fs-tiny);
   line-height: 1;
 }
 .cover-tick {
@@ -8651,7 +8852,7 @@ button.today-item:hover {
 }
 .batch-heading {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-body);
 }
 .batch-list {
@@ -8678,13 +8879,13 @@ button.today-item:hover {
   justify-self: start;
 }
 .batch-row .format-chip {
-  font-size: 0.72rem;
+  font-size: var(--fs-tiny);
   padding: 2px var(--space-2);
 }
 .batch-cover {
   width: 48px;
   height: 72px;
-  border-radius: 3px;
+  border-radius: var(--radius-cover);
   overflow: hidden;
   background: var(--surface-raised);
   display: grid;
@@ -8703,7 +8904,7 @@ button.today-item:hover {
   font-size: var(--fs-small);
 }
 .batch-text strong {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-body);
   overflow-wrap: anywhere;
 }
@@ -8787,6 +8988,7 @@ button.today-item:hover {
      translucent well leaves the names and the ring tracks too faint to read */
   background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
 }
 .challenge-ring {
   display: grid;
@@ -8805,63 +9007,34 @@ button.today-item:hover {
   height: var(--tap);
   display: block;
 }
-/* stitched yarn (T-0230, Hanna 17 Dec 2026): a thick oat yarn track, the filled part a muted yarn
-   with a dashed cream thread on top, a finished ring a sewn-on felt disc */
 .challenge-ring .ring-track,
 .challenge-ring .ring-fill {
   fill: none;
   stroke-width: 5;
+  stroke: var(--tint-fill);
+  transition: none;
 }
 .challenge-ring .ring-track {
-  stroke: #e2d5bd;
-}
-.challenge-ring {
-  --ring-colour: #a493b8;
-}
-/* the rings side by side: muted lilac first, then the felt colours in turn (D-0112, T-0230) */
-.challenge-ring:nth-of-type(6n + 2) {
-  --ring-colour: #c98f8c;
-}
-.challenge-ring:nth-of-type(6n + 3) {
-  --ring-colour: #87a07d;
-}
-.challenge-ring:nth-of-type(6n + 4) {
-  --ring-colour: #7d93ab;
-}
-.challenge-ring:nth-of-type(6n + 5) {
-  --ring-colour: #c9a253;
-}
-.challenge-ring:nth-of-type(6n) {
-  --ring-colour: #b88a7a;
+  stroke: var(--surface-sunken);
 }
 .challenge-ring .ring-fill {
-  stroke: var(--ring-colour);
   stroke-linecap: round;
   transition: stroke-dasharray 0.6s ease-out;
 }
-.challenge-ring .ring-thread,
-.challenge-ring .ring-stitch {
-  fill: none;
-  stroke: #f6efe1;
-  stroke-width: 0.8;
-  opacity: 0.9;
-}
-.challenge-ring .ring-stitch {
-  stroke-dasharray: 2 1.8;
-}
 .challenge-ring .ring-disc {
-  fill: var(--ring-colour);
-  stroke: none;
+  fill: var(--gold-fill);
+  stroke: var(--gold);
+  stroke-width: 1.6;
 }
 .challenge-ring .ring-number {
   fill: var(--text);
-  font-family: var(--serif);
-  font-size: 13px;
-  font-weight: 600;
+  font-family: var(--title-font);
+  font-size: var(--fs-small);
+  font-weight: 800;
 }
 .challenge-ring.done .ring-number {
-  fill: var(--pastel-ink);
-  font-size: 15px;
+  fill: var(--gold-ink);
+  font-size: var(--fs-body);
 }
 .challenge-ring.done {
   color: var(--text);
@@ -8919,9 +9092,10 @@ button.today-item:hover {
   opacity: 0.75;
 }
 .felt-patch.to-sew .felt-stitch {
-  stroke: var(--muted);
+  stroke: var(--border-strong);
   stroke-width: 1.1;
-  opacity: 0.55;
+  opacity: 1;
+  stroke-dasharray: none;
 }
 .felt-patch-pic {
   position: relative;
@@ -8972,7 +9146,7 @@ button.today-item:hover {
   top: -20px;
   width: var(--w);
   height: var(--h);
-  border-radius: 1px;
+  border-radius: var(--radius-small);
   animation: confetti-fall 1600ms cubic-bezier(0.25, 0.6, 0.4, 1) forwards;
 }
 @keyframes confetti-fall {
@@ -9081,7 +9255,7 @@ button.today-item:hover {
   outline-offset: 1px;
 }
 .minutes-month {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-body);
   min-width: 5.5rem;
   text-align: center;
@@ -9142,18 +9316,17 @@ button.today-item:hover {
 
 /* ---- the Stats page, My year and the year story (T-0080, T-0081) ------ */
 .stats-page {
-  max-width: 68rem;
+  max-width: var(--page-w);
   margin: 0 auto;
   display: grid;
-  gap: var(--space-4);
+  gap: var(--gap-cards);
 }
 .stats-head {
   flex-wrap: wrap;
 }
 .stats-head h1 {
   margin: 0;
-  font-family: var(--serif);
-  font-size: var(--fs-heading);
+  font-family: var(--title-font);
 }
 .stats-pickers {
   display: flex;
@@ -9187,8 +9360,8 @@ button.today-item:hover {
   min-width: 6rem;
 }
 .stats-number strong {
-  font-family: var(--serif);
-  font-size: var(--fs-heading);
+  font-family: var(--title-font);
+  font-size: var(--fs-section);
   line-height: 1.1;
 }
 /* the compare year's value next to a number: the arrow is decoration, the words are for readers */
@@ -9211,7 +9384,9 @@ button.today-item:hover {
 }
 /* the compare year's bars behind this year's, in the quiet gold the months chart uses */
 .bar-chart .bar-was {
-  fill: rgba(217, 168, 91, 0.32);
+  fill: var(--fill-blue);
+  stroke: var(--line-blue);
+  stroke-width: 1;
 }
 
 /* My year: the one reading block left on the dashboard */
@@ -9263,14 +9438,14 @@ button.today-item:hover {
   width: 100%;
   min-height: 3px;
   height: calc(0.25rem + var(--share, 0) * 2.1rem);
-  border-radius: 3px 3px 0 0;
+  border-radius: var(--radius-small) var(--radius-small) 0 0;
   background: var(--accent);
 }
 .myyear-bar.none {
   background: var(--surface-raised);
 }
 .myyear-month {
-  font-size: 0.65rem;
+  font-size: var(--fs-tiny);
   color: var(--muted);
   line-height: 1;
 }
@@ -9344,7 +9519,7 @@ button.today-item:hover {
 .story-progress li {
   flex: 1;
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   background: var(--surface-sunken);
 }
 .story-progress li.done {
@@ -9363,15 +9538,15 @@ button.today-item:hover {
 }
 .story-heading {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-large);
   color: var(--muted);
   font-weight: 400;
 }
 .story-value {
   margin: 0;
-  font-family: var(--serif);
-  font-size: clamp(2.5rem, 14vw, 4.5rem);
+  font-family: var(--title-font);
+  font-size: var(--fs-number-big);
   line-height: 1.05;
   color: var(--accent);
   overflow-wrap: anywhere;
@@ -9404,7 +9579,7 @@ button.today-item:hover {
 }
 .story-title {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-large);
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -9682,7 +9857,7 @@ button.today-item:hover {
 }
 .bookshop-away {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
 }
 .bookshop-counts {
   margin: 0;
@@ -10083,7 +10258,7 @@ button.today-item:hover {
   color: #2d2420;
   border-radius: 2px;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
-  font-family: var(--serif);
+  font-family: var(--title-font);
 }
 .shop-magnet p {
   margin: 0;
@@ -10134,7 +10309,7 @@ button.today-item:hover {
 }
 .bookshop-note {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
 }
 @media (prefers-reduced-motion: reduce) {
   .shop-svg * {
@@ -10178,20 +10353,22 @@ button.today-item:hover {
   height: 1.1rem;
   border-radius: 50%;
   border: 2px solid var(--border-strong);
+  border-color: var(--border-strong);
 }
 .week-dot.read .week-dot-mark {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--fill-lilac);
+  border-color: var(--line-lilac);
 }
 .week-dot.today .week-dot-mark {
-  box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 4px var(--accent-line);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .week-dot.future .week-dot-mark {
   /* only the dot fades: a faded day letter was too faint to read on a phone (3 Dec) */
   opacity: 0.45;
 }
 .week-dot-label {
-  font-size: 0.7rem;
+  font-size: var(--fs-tiny);
   color: var(--muted);
 }
 .week-dot.today .week-dot-label {
@@ -10245,8 +10422,6 @@ button.today-item:hover {
   /* as wide as the dashboard's columns, not the whole window */
   max-width: 68rem;
   margin: 0 auto 1rem;
-  /* a highlight, so her lilac (D-0112; T-0153) */
-  border-left: 3px solid var(--pastel-lilac);
 }
 .welcome-card h2 {
   margin: 0 0 0.2rem;
@@ -10302,6 +10477,7 @@ button.today-item:hover {
   gap: 0.2rem;
 }
 .reading-row-text strong {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -10430,21 +10606,10 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
 
 /* ---- the Series page (T-0132, D-0100) ---------------------------------------------------- */
 .series-page {
-  max-width: 72rem;
+  max-width: var(--page-w);
   margin: 0 auto;
   display: grid;
-  gap: var(--space-3, 1rem);
-}
-.series-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  color: var(--header-ink);
-}
-.series-head h1 {
-  margin: 0;
+  gap: var(--gap-cards);
 }
 .series-tools {
   display: flex;
@@ -10479,12 +10644,9 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
 }
 /* on the wallpaper, like the filters above the shelf: solid and readable */
 .series-tools .input {
-  background: var(--pill-bg);
-  color: var(--pill-ink);
-  border-color: var(--pill-border);
-}
-.series-tools .input::placeholder {
-  color: var(--pill-muted);
+  background: var(--surface-raised);
+  color: var(--text);
+  border-color: var(--border-strong);
 }
 .series-next {
   margin: 0;
@@ -10658,7 +10820,7 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
 }
 @keyframes rating-glow {
   from {
-    /* a highlight, so a pastel (D-0112; T-0153) */
+    /* a highlight, so lilac */
     box-shadow: 0 0 0 3px var(--pastel-lilac), 0 0 18px var(--pastel-lilac);
   }
   to {
@@ -11352,7 +11514,7 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
   min-width: 0;
 }
 .darts-tile-value {
-  font-size: var(--fs-heading);
+  font-size: var(--fs-section);
   font-weight: 700;
   color: var(--darts-lilac);
   font-variant-numeric: tabular-nums;
@@ -11583,7 +11745,7 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
   max-width: 100%;
 }
 .darts-walkon-name {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: 2rem;
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -11651,7 +11813,7 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
   font-size: var(--fs-small, 0.85rem);
 }
 .darts-worlds-title {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: clamp(1.4rem, 5vw, 2rem);
   font-weight: 700;
   color: var(--darts-butter);
@@ -11993,11 +12155,6 @@ button.advent-door.open[aria-pressed='true'] {
     border-radius: var(--radius-card);
     padding-bottom: var(--space-4);
   }
-}
-/* gold, dark text: readable on the cream panel by day and night (T-0146 review) */
-.btn.primary.advent-dress {
-  background: #d9b45a;
-  color: #3a2e4f;
 }
 .xmas-intro {
   margin-top: 0;
@@ -12403,7 +12560,7 @@ button.xmas-tile[aria-pressed='true'] {
 }
 .dart-sheet-head h3 {
   margin: 0;
-  font-size: var(--fs-heading);
+  font-size: var(--fs-section);
 }
 .dart-sheet-backdrop {
   display: none;
@@ -12578,7 +12735,7 @@ button.xmas-tile[aria-pressed='true'] {
 .dart-flight.chosen {
   border-color: #c8b6e2;
 }
-.dart-flight.faint {
+.dart-flight.faint > svg {
   opacity: 0.5;
 }
 .dart-new-dot {
@@ -12635,7 +12792,7 @@ button.xmas-tile[aria-pressed='true'] {
   white-space: pre;
 }
 
-/* ---- her dog (T-0154): panels in the 🎨 panel's place and style; lilac first (D-0112) ---- */
+/* ---- her dog (T-0154): panels in the 🎨 panel's place and style; lilac first (D-0149) ---- */
 .dog-sheet .quick-head h2:focus {
   outline: none;
 }
@@ -12885,7 +13042,7 @@ button.dog-tile:hover {
   background: var(--pastel-lilac-soft);
 }
 .walk-card.muted {
-  opacity: 0.6;
+  opacity: 0.85;
   cursor: default;
 }
 .walk-card:focus-visible {
@@ -12973,7 +13130,7 @@ button.dog-tile:hover {
   border-radius: 10px;
 }
 .postcard-town {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-weight: 700;
 }
 .album-group {
@@ -13110,10 +13267,12 @@ button.dog-tile:hover {
   color: #fff;
   font-size: 0.8rem;
   line-height: 1;
+  border-color: var(--line-lilac);
 }
 .practice-line.on .practice-tick {
-  background: #9d84c6;
-  border-color: #9d84c6;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 .practice-note {
   display: inline-block;
@@ -13391,7 +13550,7 @@ button.dog-tile:hover {
 }
 .programme-title {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: 1.25rem;
   text-align: center;
 }
@@ -13434,7 +13593,7 @@ button.dog-tile:hover {
   color: var(--header-ink);
 }
 .legend-tick {
-  color: var(--darts-plum);
+  color: inherit; /* straight on the page, which can be dark */
   font-weight: 700;
 }
 .legend-band {
@@ -13683,8 +13842,8 @@ button.dog-tile:hover {
 .celebration-switches > .room-toggle {
   display: flex;
   width: 100%;
-  gap: 8px;
-  min-height: 40px;
+  gap: var(--space-2);
+  min-height: var(--tap);
 }
 .celebration-poem {
   margin: var(--space-2) 0;
@@ -13704,7 +13863,6 @@ button.dog-tile:hover {
   gap: 2px;
 }
 .holiday-dates input[type='date'] {
-  min-height: 2.2rem;
   max-width: 100%;
 }
 .holiday-goal input[type='number'] {
@@ -13842,8 +14000,8 @@ button.dog-tile:hover {
   background: var(--pill-hover);
 }
 .topbar .btn.shelf-filter-toggle.active {
-  background: var(--pastel-lilac);
-  color: var(--pastel-ink);
+  background: var(--fill-lilac);
+  color: var(--fill-ink);
 }
 .shelf-bar > .shelf-filters {
   position: absolute;
@@ -13859,16 +14017,11 @@ button.dog-tile:hover {
   overflow: visible;
   background: var(--pill-bg);
   border: 1px solid var(--pill-border);
-  border-radius: 14px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
-  -webkit-mask-image: none;
-  mask-image: none;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-float);
 }
-.shelf-bar > .shelf-filters .muted,
-html[data-night='on'] .shelf-bar > .shelf-filters .muted,
-html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
+.shelf-bar > .shelf-filters .muted {
   color: var(--pill-ink);
-  text-shadow: none;
 }
 
 /* a puff of dust blown off a book that waited long on her pile (dust.ts): soft grey-beige
@@ -13886,9 +14039,10 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
+  display: flex;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: 0.75rem;
+  flex-wrap: wrap;
 }
 .up-next-row li {
   position: relative;
@@ -13901,7 +14055,7 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   opacity: 0.45;
 }
 .up-next-row .cover-btn {
-  width: 100%;
+  width: auto;
   padding: 0;
   border: 0;
   background: none;
@@ -13912,8 +14066,8 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   height: auto;
   aspect-ratio: 2 / 3;
   object-fit: cover;
-  border-radius: 4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  border-radius: var(--radius-cover);
+  box-shadow: var(--shadow-card);
 }
 /* her place number on a little lilac ribbon tag */
 .up-next-place {
@@ -13923,24 +14077,26 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   z-index: 1;
   min-width: 1.3rem;
   padding: 0 0.3rem;
-  border-radius: 999px;
-  background: var(--pastel-lilac);
-  color: var(--pastel-ink);
+  border-radius: var(--radius-pill);
+  background: var(--fill-lilac);
+  color: var(--fill-ink);
   font-size: var(--fs-small);
   font-weight: 700;
   text-align: center;
+  box-shadow: 0 0 0 1px var(--line-lilac);
 }
 .up-next-moves {
   display: flex;
   gap: 0.6rem;
 }
 .up-next-moves .link-btn {
-  font-size: 1.1rem;
+  font-size: var(--fs-large);
   line-height: 1;
   padding: 0.1rem 0.3rem;
 }
 .up-next-moves .link-btn:disabled {
-  opacity: 0.25;
+  opacity: 1;
+  color: var(--muted);
 }
 .btn.up-next-toggle {
   justify-self: start;
@@ -13963,40 +14119,38 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   gap: var(--space-2) var(--space-4);
 }
 .pile-balance-numbers strong {
-  font-size: 1.4em;
+  font-size: var(--fs-section);
 }
 /* the pile meter, "Pile 12 / 15" with a little fill bar (D-0138): the dashboard, the pile bookcase, Add a book */
 .pile-meter {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: 0.85rem;
+  font-size: var(--fs-small);
   white-space: nowrap;
 }
 .pile-meter-bar {
   display: inline-block;
   width: 4.5rem;
-  height: 0.45rem;
-  border-radius: 999px;
-  background: var(--pastel-blue-soft);
-  box-shadow: inset 0 0 0 1px var(--pastel-blue);
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
   overflow: hidden;
 }
 .pile-meter-bar > span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--pastel-mint);
+  background: var(--tint-fill);
+  box-shadow: inset 0 0 0 1px var(--tint-line);
   transition: width 0.3s ease;
 }
-.pile-meter.full .pile-meter-bar > span {
-  background: var(--pastel-lilac);
-}
 .pile-meter.over .pile-meter-bar > span {
-  background: var(--danger, #b4415a);
+  background: var(--danger);
 }
 .pile-meter.over .pile-meter-text {
-  color: var(--danger, #b4415a);
+  color: var(--danger);
 }
 .header-pile-meter {
   margin-top: 0.1rem;
@@ -14023,7 +14177,7 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   min-height: 44px;
   padding: 0.25rem 0.5rem;
   border: 1px solid transparent;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-small);
   background: none;
   color: inherit;
   font: inherit;
@@ -14141,12 +14295,12 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
 }
 /* a new personal record: a short gold line in Waiting for you */
 .waiting-list.new-record li {
-  border-radius: 10px;
-  background: linear-gradient(90deg, rgba(243, 207, 114, 0.35), rgba(255, 243, 196, 0.15));
+  border-radius: var(--radius-card);
+  background: var(--gold-soft);
   padding: 0.4rem 0.6rem;
 }
 .new-record-medal {
-  font-size: 1.6rem;
+  font-size: var(--fs-title);
 }
 
 /* ---- the year poster slide (1 Dec 2026) ------------------------------------------------ */
@@ -15338,7 +15492,7 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   font-weight: 600;
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
-  background: var(--pastel-lilac, #d9ccf2);
+  background: #d9ccf2;
   color: #3d2f52;
 }
 .village-built-by {
@@ -15483,7 +15637,7 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   min-height: var(--tap, 44px);
 }
 .orchestra-news {
-  color: #6f5a99;
+  color: var(--accent);
   font-weight: 600;
 }
 .orchestra-cards {
@@ -15601,7 +15755,7 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   outline-offset: -2px;
 }
 .orchestra-month td.future {
-  opacity: 0.45;
+  opacity: 0.6;
 }
 .orchestra-month-note {
   display: block;
@@ -15633,10 +15787,16 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
 }
 
 /* the Format filter: tick several formats at once (Hanna, 2 December) */
+.shelf-formats {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
 .shelf-formats .chips {
   display: flex;
+  flex: 1 1 100%;
   flex-wrap: wrap;
   gap: var(--space-1);
+  min-width: 0;
 }
 .shelf-formats .format-chip[aria-pressed='true'] {
   color: var(--text);
@@ -15709,39 +15869,39 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   display: grid;
   min-width: 12rem;
   padding: 0.35rem;
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   background: var(--surface-solid);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-float);
 }
 .page-more button {
   display: flex;
   gap: 0.6rem;
   align-items: center;
-  min-height: 2.4rem;
+  min-height: var(--tap);
   padding: 0 0.75rem;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: none;
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.page-more button:hover,
-.page-more button[aria-current='page'] {
+.page-more button:hover {
   background: var(--surface-hover);
 }
 .page-more button[aria-current='page'] {
-  font-weight: 700;
+  background: var(--pastel-lilac-soft);
+  font-weight: 600;
 }
 .page-more .pick-tabs-item,
 .bottom-more .pick-tabs-item {
-  border-top: 1px solid var(--pill-border);
-  border-radius: 0 0 10px 10px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
 }
 .pick-tabs-h {
   margin: var(--space-3) 0 var(--space-1);
-  font-size: var(--fs-body, 1rem);
+  font-size: var(--fs-body);
 }
 .pick-tabs-list {
   display: grid;
@@ -15777,11 +15937,8 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
     opacity: 1;
   }
 }
-/* six in the phone's bar now (five tabs and More): a long name shortens instead of pushing */
+/* six in the phone's bar (five tabs and More): each as wide as its name needs, so every name is whole */
 .bottom-tab-label {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 /* a dashboard line that links through but keeps its own quiet colour (Hanna, 3 Dec 2026) */
@@ -15837,6 +15994,8 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
 }
 .calendar-week-day.today {
   border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .calendar-week-day.picked {
   outline: 2px solid var(--accent);
@@ -15872,7 +16031,7 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   color: var(--muted);
 }
 .week-day-number {
-  font-size: 1.4rem;
+  font-size: var(--fs-title);
   font-weight: 600;
 }
 .calendar-week-day.today .week-day-number {
@@ -16112,7 +16271,6 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   background: rgba(157, 132, 198, 0.12);
 }
 .garden-sheep-tile.missing {
-  opacity: 0.65;
   background: transparent;
   border: 1px dashed rgba(157, 132, 198, 0.4);
 }
@@ -16681,7 +16839,7 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   margin: 0.25rem 0;
 }
 .album-link {
-  font-size: 0.92rem;
+  font-size: var(--fs-body);
   text-align: left;
 }
 /* a link straight on the wallpaper (the garden page): the wallpaper's dark ink, and tall enough to tap (T-0196) */
@@ -16701,7 +16859,7 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
 .albums-page {
   display: grid;
   gap: var(--space-3);
-  max-width: 1040px;
+  max-width: var(--page-w);
   margin: 0 auto;
 }
 /* the pastel book nook: fairy lights, two shelves, a window seat with cushions */
@@ -16998,7 +17156,7 @@ html[data-night='on'] .album-page {
 }
 .album-page-title {
   margin: 0 0 0.6rem;
-  font-family: var(--serif, Georgia, serif);
+  font-family: Georgia, serif;
   font-size: 1.1rem;
   font-weight: 700;
   color: var(--text);
@@ -17180,8 +17338,8 @@ html[data-night='on'] .album-page {
 
 /* ---- the season's look (Hanna, 5 December 2026: SEASON STARTS AND ENDS) ----
    A soft pastel accent per season on <html data-season> (seasonLook.ts SEASON_ACCENT): mint spring,
-   butter summer, peach autumn, ice-blue winter. Only a thin line along the top of each dashboard
-   card and a faint glow: never text, so every theme stays as readable as it was. */
+   butter summer, peach autumn, ice-blue winter, for the season story; never text. The greeting card
+   on the dashboard has the season's pastel by its data-tint. */
 :root {
   --season-accent: transparent;
 }
@@ -17196,11 +17354,6 @@ html[data-season='autumn'] {
 }
 html[data-season='winter'] {
   --season-accent: #c6e2f7;
-}
-.dashboard .dash-card {
-  box-shadow:
-    inset 0 3px 0 -1px var(--season-accent),
-    0 0 18px -10px var(--season-accent);
 }
 
 /* the season story (seasonStory.ts): the year story's stage, with the season's own pictures */
@@ -17217,14 +17370,14 @@ html[data-season='winter'] {
   width: min(100%, 15rem);
   aspect-ratio: 1080 / 1350;
   border-radius: var(--radius-card);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--surface-sunken);
 }
 .season-garden img {
   width: min(100%, 15rem);
   aspect-ratio: 1080 / 1350;
   border-radius: var(--radius-card);
   object-fit: cover;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--surface-sunken);
 }
 .season-holidays {
   list-style: none;
@@ -17242,11 +17395,11 @@ html[data-season='winter'] {
   align-items: start;
 }
 .season-holidays .season-holiday-emoji {
-  font-size: 1.5rem;
+  font-size: var(--fs-title);
   grid-row: span 3;
 }
 .season-holidays strong {
-  font-family: var(--serif);
+  font-family: var(--title-font);
 }
 .season-welcome .story-places li {
   border-color: var(--season-accent);
@@ -17265,7 +17418,7 @@ html[data-season='winter'] {
   font: inherit;
   font-size: var(--fs-small);
   color: var(--pill-ink);
-  background: var(--pill-bg-soft);
+  background: var(--pill-bg);
   border: 1px solid var(--pill-border);
   border-radius: 999px;
   padding: var(--space-2) var(--space-3);
@@ -17575,7 +17728,8 @@ html[data-season='winter'] {
   border-radius: var(--radius-card);
   background: var(--surface-solid);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 0;
+  box-shadow: var(--shadow-float);
 }
 @media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   /* on a phone: a sheet along the bottom, the shelf above it */
@@ -17584,7 +17738,7 @@ html[data-season='winter'] {
     bottom: 0;
     width: 100%;
     max-height: 38vh;
-    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   }
 }
 .arrange-head {
@@ -17595,7 +17749,7 @@ html[data-season='winter'] {
 }
 .arrange-head h2 {
   margin: 0;
-  font-size: var(--fs-body);
+  font-size: var(--fs-title);
 }
 .arrange-hint {
   margin: 0;
@@ -17611,29 +17765,29 @@ html[data-season='winter'] {
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: var(--space-2);
 }
 .arrange-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
   max-width: 12rem;
-  min-height: var(--tap, 44px);
-  padding: 0 0.6rem;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
   font: inherit;
   font-size: var(--fs-small);
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-sunken);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
   color: var(--text);
   cursor: grab;
   touch-action: none;
   user-select: none;
 }
 .arrange-chip.picked {
-  border-color: var(--accent);
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  font-weight: 600;
 }
 .arrange-chip-name {
   overflow: hidden;
@@ -17819,7 +17973,8 @@ html[data-season='winter'] {
   line-height: 0;
 }
 
-/* the shelf switch on a phone (Hanna, 5 December 2026): seven shelves since 🌙 Sleep, still one
+/* ---- the shelf switch on a phone ---- */
+/* (Hanna, 5 December 2026): seven shelves since 🌙 Sleep, still one
    row. Tighter on a phone; on the very narrowest it slides sideways rather than wrapping. */
 @media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   .segmented.shelf-cases {
@@ -17840,14 +17995,15 @@ html[data-season='winter'] {
 @media (max-width: 420px) {
   .topbar .shelf-cases button {
     padding-inline: 0.28rem;
-    font-size: 0.75rem;
+    font-size: var(--fs-tiny);
   }
 }
 .podcast-ep-more {
   text-decoration: none;
 }
 
-/* the podcast treehouse (Hanna, 5 Dec 2026): the cottage's storybook style, in a tree */
+/* ---- the podcast treehouse ---- */
+/* (Hanna, 5 Dec 2026): the cottage's storybook style, in a tree */
 .treehouse {
   display: grid;
   justify-items: center;
@@ -18027,6 +18183,7 @@ html[data-season='winter'] {
   margin: 0;
 }
 
+/* ---- the Games page, the walled garden and Packing ---- */
 /* 🎲 Games (Hanna, 5 Dec 2026): the playroom, the walled garden and Packing */
 .games-page {
   display: grid;
@@ -18434,7 +18591,8 @@ html[data-season='winter'] {
   }
 }
 
-/* the book list PDF (Hanna, 5 December 2026): tick bookcases, download */
+/* ---- the book list PDF ---- */
+/* (Hanna, 5 December 2026): tick bookcases, download */
 .book-list-pdf .pdf-cases {
   border: 0;
   margin: var(--space-3) 0;
@@ -18461,6 +18619,10 @@ html[data-season='winter'] {
   height: 20px;
   margin: 0;
 }
+/* the Reading journal's year: as wide as its number, so "44 books" stays on one line */
+.book-list-pdf .pdf-case .input {
+  width: auto;
+}
 .book-list-pdf .pdf-case .muted {
   margin-left: auto;
 }
@@ -18468,10 +18630,8 @@ html[data-season='winter'] {
   display: flex;
   justify-content: flex-end;
 }
-.book-list-pdf .muted {
-  color: rgba(245, 236, 222, 0.72);
-}
 
+/* ---- Bookbinding and Book post ---- */
 /* Bookbinding (T-0167): the bindery, the steps, the parcels and her special shelf */
 .bb {
   display: grid;
@@ -19172,7 +19332,7 @@ html[data-season='winter'] {
   display: grid;
   align-content: start;
   gap: 0.3rem;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: 0.85rem;
   line-height: 1.3;
   overflow: hidden;
@@ -19365,6 +19525,7 @@ html[data-season='winter'] {
   color: #3d2a1e;
 }
 
+/* ---- the prediction brackets ---- */
 /* 🔮 Darts prediction brackets (T-0170): the page's own bits; cards, buttons and colours are the darts ones */
 .bracket-page {
   display: grid;
@@ -21308,7 +21469,7 @@ button.past-bracket-btn {
 }
 .aq-year {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: 1.3rem;
 }
 .aq-line {
@@ -21979,7 +22140,7 @@ button.past-bracket-btn {
   margin: 0 0 0.4rem;
 }
 .mu-welcome-title {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-large, 1.2rem);
   font-weight: 700;
 }
@@ -21998,7 +22159,7 @@ button.past-bracket-btn {
 }
 .mu-hall-sign h2 {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-large, 1.2rem);
 }
 .mu-floor {
@@ -22151,7 +22312,7 @@ button.past-bracket-btn {
   margin: 0;
 }
 .mu-plaque-title {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-large, 1.2rem);
   font-weight: 700;
 }
@@ -22545,6 +22706,7 @@ button.past-bracket-btn {
   }
   .dream-card .muted {
     display: none;
+    color: #e8dff5;
   }
 }
 .dream-sky-line {
@@ -22816,7 +22978,7 @@ button.past-bracket-btn {
 }
 .veg-title {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: 1.3rem;
 }
 .veg-line {
@@ -23096,7 +23258,7 @@ button.past-bracket-btn {
 }
 .veg-recipe-name {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: 1rem;
 }
 .veg-recipe-times {
@@ -23246,7 +23408,7 @@ button.past-bracket-btn {
   gap: 0.05rem;
 }
 .tree-option-words .muted {
-  color: #5d4b66;
+  color: #4f3e58;
 }
 .tree-offer-done {
   margin: 0;
@@ -24142,7 +24304,7 @@ button.past-bracket-btn {
 }
 .globe-room-title {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: 1.25rem;
   color: #3b2a20;
   background: rgba(255, 250, 240, 0.85);
@@ -24209,7 +24371,7 @@ button.past-bracket-btn {
   border-radius: 10px;
   background: #fff8e8;
   color: #3b2a20;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: 1.15rem;
   pointer-events: none;
 }
@@ -24223,10 +24385,13 @@ button.past-bracket-btn {
 /* ← All games above the Veg patch, now opened from Games (Hanna, 15 Dec 2026) */
 .games-back {
   margin: 0.5rem 0.75rem 0;
+  background: var(--pill-bg);
+  border-color: var(--pill-border);
+  color: var(--pill-ink);
 }
 
-/* the tabs at the top of My year, My books and Darts (Hanna, 15 Dec 2026): the add-a-book sheet's tabs, wrapping at 390 px */
-/* the hub tabs float just under the header, over the page (the pages are their own scroll layers);
+/* ---- the tabs at the top of My year, My books and Darts (Hanna, 15 Dec 2026) ---- */
+/* one "choose one" strip; the hub tabs float just under the header, over the page (the pages are their own scroll layers);
    the page under them starts lower so nothing hides behind the tabs (17 Dec 2026) */
 .hub-tabs {
   position: absolute;
@@ -24238,16 +24403,36 @@ button.past-bracket-btn {
   max-width: calc(100% - 2rem);
   justify-content: center;
   margin: 0;
-  padding: 0.3rem;
-  border-radius: 999px;
-  background: var(--surface-solid);
-  border: 1px solid var(--border);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: none;
+  flex-wrap: nowrap;
+}
+.hub-tabs .tab {
+  min-height: 2.2rem;
+  padding: var(--space-1) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.hub-tabs .tab.active {
+  background: var(--fill-lilac);
+  box-shadow: inset 0 0 0 1px var(--line-lilac);
+  color: var(--fill-ink);
+  font-weight: 600;
+}
+@media (pointer: coarse) {
+  .hub-tabs .tab {
+    min-height: var(--tap);
+  }
 }
 .hub-tabs ~ .dashboard {
   z-index: 0;
-  padding-top: calc(max(6.5rem, calc(var(--header-h, 0px) + var(--space-3))) + 2.75rem);
-  scroll-padding-top: calc(max(6.5rem, calc(var(--header-h, 0px) + var(--space-3))) + 2.75rem);
+  padding-top: calc(max(6.5rem, calc(var(--header-h, 0px) + var(--space-3))) + 3.25rem);
+  scroll-padding-top: calc(max(6.5rem, calc(var(--header-h, 0px) + var(--space-3))) + 3.25rem);
 }
 
 /* ---- 🏞️ Valley (T-0231, 17 Dec 2026): one flat felt scene joining the village, pond, creatures, garden and tree ---- */
@@ -24285,7 +24470,7 @@ button.past-bracket-btn {
   font-size: 1.2rem;
 }
 .valley-year .btn:disabled {
-  opacity: 0.4;
+  opacity: 0.65;
 }
 .valley-year-now {
   min-width: 3.5rem;
@@ -24439,12 +24624,12 @@ button.past-bracket-btn {
   margin: 0;
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 1.45rem;
-  color: #4b3f36;
+  color: var(--header-ink);
 }
 .popup-line {
   margin: 0.15rem 0 0;
   font-size: 0.92rem;
-  color: #6f5f52;
+  color: var(--header-muted);
 }
 .popup-sides {
   display: flex;
@@ -24452,10 +24637,10 @@ button.past-bracket-btn {
   gap: 0.4rem;
   margin: 0.2rem 0 0;
   font-size: 0.8rem;
-  color: #a08e7c;
+  color: var(--header-muted);
 }
 .popup-sides .is-on {
-  color: #4b3f36;
+  color: var(--header-ink);
   font-style: italic;
 }
 .popup-turn-btn {
@@ -24720,7 +24905,7 @@ button.past-bracket-btn {
   gap: 0.2em;
   padding-bottom: 8%;
   border-radius: 0 0 12px 12px;
-  background: linear-gradient(180deg, #b95e3d, #c9744f 30%, #c46b47);
+  background: linear-gradient(180deg, #a34f31, #ad5a38 30%, #a65435);
   color: #fff6e6;
   font: italic 600 0.95rem Georgia, 'Times New Roman', serif;
   box-shadow: 0 4px 5px rgba(60, 44, 30, 0.35);
@@ -24839,6 +25024,7 @@ button.past-bracket-btn {
 .popup-hint {
   margin: 0;
   font-size: 0.9rem;
+  color: var(--header-muted);
 }
 @media (max-width: 700px) {
   .popup-turn-name {
@@ -25475,89 +25661,45 @@ button.past-bracket-btn {
 }
 
 /* the evening concert at the end of the Night page (T-0234): in the night's own scroll, not a layer over it */
+/* on the Night page these lines stand on the dark sky, in every light */
+.night-concert .orchestra-page > p {
+  color: #f6ecd6;
+}
 .night-concert {
   margin-top: var(--space-4);
 }
 
-/* ---- Knitted Stats (T-0241, shared with Series in T-0242) --------------
-   Yarn follows her wallpaper colour (lavender or midnight), with cream and soft pink. One SVG
-   knit-stitch tile (two slanted loops forming a V, light left leg, dark right leg) works over
-   any yarn colour. Text never sits on knitting: every value stands beside its bar. */
-:root {
-  --yarn-main: #c3afe0;
-  --yarn-deep: #8e74bb;
-  --yarn-cream: #f5efe6;
-  --yarn-pink: #efc3cc;
-  --knit-stitch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='12'%3E%3Cellipse cx='3' cy='6' rx='1.8' ry='4.6' transform='rotate(-28 3 6)' fill='none' stroke='rgba(255,255,255,.28)' stroke-width='1.4'/%3E%3Cellipse cx='7' cy='6' rx='1.8' ry='4.6' transform='rotate(28 7 6)' fill='none' stroke='rgba(0,0,0,.12)' stroke-width='1.4'/%3E%3C/svg%3E");
-}
-html[data-wallpaper='midnight'] {
-  --yarn-main: #4a5a96;
-  --yarn-deep: #8da7d8;
-}
-.knit {
-  background: var(--knit-stitch) 0 0 / 10px 12px, var(--yarn, var(--yarn-main));
-  border-radius: 6px;
-}
-.knit-best {
-  --yarn: var(--yarn-pink);
-}
-.knit-compare {
-  --yarn: var(--yarn-cream);
-}
-/* knitted bars: the Stats page's own bars, and the new cards */
+/* ---- Stats, All years and Records (T-0241, plain bars since T-0290) ---- */
 .stats-page .hbar-track {
-  height: 14px;
-  border-radius: 7px;
-  background: var(--knit-stitch) 0 0 / 10px 12px, var(--yarn-cream);
-  background-blend-mode: normal;
-  position: relative;
-  overflow: hidden;
-}
-.stats-page .hbar-track::before {
-  /* the empty track's stitches at half strength */
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: rgba(245, 239, 230, 0.5);
-}
-.stats-page .hbar {
-  position: relative;
-  height: 14px;
-  border-radius: 7px;
-  background: var(--knit-stitch) 0 0 / 10px 12px, var(--yarn, var(--yarn-main));
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12);
-}
-.stats-page .hbar.knit-best {
-  --yarn: var(--yarn-pink);
-}
-.stats-page .hbar.knit-compare {
-  --yarn: var(--yarn-cream);
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12), inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  height: 12px;
 }
 .stats-page .hbars li {
   grid-template-columns: minmax(5rem, 11rem) 1fr 2.5rem;
 }
-/* knitted columns: weekdays, months, pace per year (stitches standing upright) */
+/* columns: weekdays, months, pace per year */
 .stats-page .rhythm-fill,
-.knit-col {
+.year-col {
   width: 70%;
-  border-radius: 6px 6px 3px 3px;
-  background: var(--knit-stitch) 0 0 / 12px 10px, var(--yarn, var(--yarn-main));
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12);
+  border-radius: var(--radius-small) var(--radius-small) 0 0;
+  background: var(--tint-fill);
+  box-shadow: inset 0 0 0 1px var(--tint-line);
 }
-.stats-page .rhythm-fill.top {
-  --yarn: var(--yarn-pink);
+/* the best one, and the year she compares with; the words beside them say it too */
+:is(.hbar, .rhythm-fill, .year-col).best {
+  background: var(--fill-pink);
+  box-shadow: inset 0 0 0 1px var(--line-pink);
 }
-.stats-page .bar-chart .bar {
-  fill: var(--yarn-main);
+.hbar.compare {
+  background: var(--fill-blue);
+  box-shadow: inset 0 0 0 1px var(--line-blue);
 }
-.knit-columns {
+.year-columns {
   display: flex;
   align-items: flex-end;
   gap: var(--space-2);
   height: 7rem;
 }
-.knit-column {
+.year-column {
   flex: 1;
   max-width: 4rem;
   height: 100%;
@@ -25567,53 +25709,28 @@ html[data-wallpaper='midnight'] {
   align-items: center;
   gap: 2px;
 }
-.knit-column .knit-col {
+.year-column .year-col {
   min-height: 4px;
 }
-.knit-column-value {
+.year-column-value {
   font-size: var(--fs-tiny);
 }
-/* each card reads as knitted: a ribbed band along its top, never behind its text */
-.stats-page .dash-card,
-.series-page .dash-card {
-  position: relative;
-  overflow: hidden;
-  padding-top: calc(var(--space-5) + 4px);
-}
-.stats-page .dash-card::before,
-.series-page .dash-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 6px;
-  background: repeating-linear-gradient(90deg, var(--yarn-main) 0 3px, color-mix(in srgb, var(--yarn-main), #000 12%) 3px 6px);
-  pointer-events: none;
-}
-/* a knitted tag: cream pill with stitching inside (labels, "New this year") */
-.knit-tag {
+/* a word on its own small pill: labels, "New this year"; not a button */
+.tag {
   display: inline-block;
   margin-left: var(--space-2);
   padding: 0.1rem 0.6rem;
   border-radius: var(--radius-pill);
-  background: var(--yarn-cream);
-  color: #4a3b5c;
-  font-size: var(--fs-tiny);
+  background: var(--tint-soft);
+  color: var(--text);
+  font-size: var(--fs-small);
   font-weight: 600;
-  outline: 1.5px dashed var(--yarn-deep);
-  outline-offset: -4px;
   white-space: nowrap;
+  border: 1px solid var(--tint-line);
 }
-.knit-tag-new {
-  background: var(--yarn-pink);
-}
-/* the tabs: the app's segmented row, the chosen one a knitted tag */
-.stats-tabs button[aria-selected='true'] {
-  background: var(--yarn-cream);
-  color: #4a3b5c;
-  outline: 1.5px dashed var(--yarn-deep);
-  outline-offset: -4px;
+.tag-new {
+  background: var(--pastel-pink-soft);
+  border-color: var(--line-pink);
 }
 .stats-tabs button:focus-visible {
   outline: 2px solid var(--accent);
@@ -25662,34 +25779,12 @@ html[data-wallpaper='midnight'] {
     display: contents;
   }
 }
-/* the two month charts (SVG) in yarn colours: this year main, the compare year cream */
-.stats-page .months-chart .months-now,
-.stats-page .bar-chart .bar {
-  fill: var(--yarn-main);
-}
-.stats-page .months-chart .months-last,
-.stats-page .bar-chart .bar-was {
-  fill: var(--yarn-cream);
-  opacity: 0.6;
-}
-.stats-page .months-swatch.now {
-  background: var(--yarn-main);
-}
-.stats-page .months-swatch.last {
-  background: var(--yarn-cream);
-}
 
-/* ---- Knitted Series (T-0242): spines on a little wooden shelf, knitted tags and progress ---- */
-.series-name-tag {
+/* ---- Series and Authors: spines on a little wooden shelf (T-0242) ---- */
+.series-name-title {
   justify-self: start;
   max-width: 100%;
-  padding: 0.15rem 0.75rem;
-  border-radius: 10px;
-  background: var(--yarn-cream);
-  color: #4a3b5c;
-  font-size: var(--fs-body, 1rem);
-  outline: 1.5px dashed var(--yarn-deep);
-  outline-offset: -4px;
+  font-size: var(--fs-large);
   /* a long name wraps, two lines at most */
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -25733,7 +25828,7 @@ html[data-wallpaper='midnight'] {
 }
 .series-spine.unread {
   background: color-mix(in srgb, var(--c) 45%, transparent);
-  outline: 1px dashed color-mix(in srgb, var(--c), #000 25%);
+  outline: 1px solid color-mix(in srgb, var(--c) 70%, var(--text));
   outline-offset: -1px;
 }
 .series-spine.reading {
@@ -25754,12 +25849,13 @@ html[data-wallpaper='midnight'] {
   left: 0;
   right: 0;
   writing-mode: vertical-rl;
-  font-size: 11px;
+  font-size: var(--fs-tiny);
   line-height: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   margin: 0 auto;
+  font-weight: 600;
 }
 .series-spine.unread .series-spine-title {
   color: var(--text);
@@ -25772,42 +25868,27 @@ html[data-wallpaper='midnight'] {
   min-width: 14px;
   height: 14px;
   padding: 0 2px;
-  border-radius: 7px;
-  background: var(--yarn-cream);
-  color: #4a3b5c;
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--text);
   font-size: 9px;
   font-weight: 700;
   line-height: 14px;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-/* a number the series skips: a dashed empty slot */
+/* a number the series skips: an empty slot */
 .series-spine.gap {
   width: 20px;
   height: 80px;
-  background: transparent;
-  outline: 1.5px dashed var(--border-strong);
-  outline-offset: -1.5px;
+  background: var(--surface-sunken);
+  outline: 1px solid var(--border-strong);
+  outline-offset: -1px;
   box-shadow: none;
 }
 .series-spine.gap .series-spine-no {
   background: transparent;
   color: var(--muted);
-}
-.series-knit-progress {
-  height: 12px;
-  border-radius: 6px;
-  background: var(--knit-stitch) 0 0 / 10px 12px, var(--yarn-cream);
-  overflow: hidden;
-}
-.series-knit-progress > .knit {
-  display: block;
-  height: 100%;
-  border-radius: 6px;
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12);
-}
-.series-knit-progress.done > .knit {
-  --yarn: var(--yarn-pink);
 }
 .series-typed,
 .series-typed-form {
@@ -25834,12 +25915,12 @@ html[data-wallpaper='midnight'] {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
-.series-summary-tags .knit-tag {
+.series-summary-tags .tag {
   margin: 0;
-  font-size: var(--fs-small, 0.9rem);
+  font-size: var(--fs-small);
   padding: 0.25rem 0.8rem;
 }
-.series-summary-tags a.knit-tag {
+.series-summary-tags a.tag {
   text-decoration: underline;
 }
 .series-summary-rest {
@@ -25847,15 +25928,13 @@ html[data-wallpaper='midnight'] {
   color: var(--header-muted);
 }
 .series-release {
-  padding: 0.7rem 1rem;
+  padding: var(--card-pad);
   border-radius: var(--radius-card);
-  color: #4a3b5c;
-  /* plain pink with the knitted tag's stitched edge: no stitches behind its text (UX review) */
-  background: var(--yarn-pink);
-  outline: 1.5px dashed var(--yarn-deep);
-  outline-offset: -4px;
+  color: var(--text);
+  background: var(--pastel-pink-soft);
   display: grid;
   gap: 0.4rem;
+  border: 1px solid var(--line-pink);
 }
 .series-release-line {
   margin: 0;
@@ -25869,12 +25948,15 @@ html[data-wallpaper='midnight'] {
   color: inherit;
   text-decoration: underline;
 }
-.series-soon h2,
+.series-hanging > .link-btn {
+  color: var(--header-ink);
+}
 .series-hanging > h2 {
   margin: 0;
 }
 .series-hanging > h2 {
-  color: var(--header-ink);
+  color: var(--page-title);
+  font-size: var(--fs-section);
 }
 .series-hanging {
   display: grid;
@@ -25925,7 +26007,7 @@ html[data-wallpaper='midnight'] {
   content: none;
 }
 .bracket-columns-empty {
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   font-style: italic;
   opacity: 0.7;
   padding: 0.15rem 0.3rem;
@@ -25939,7 +26021,7 @@ html[data-wallpaper='midnight'] {
 .bracket-round-draw summary h3 {
   display: inline;
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 .bracket-round-draw-list {
   display: grid;
@@ -25977,7 +26059,7 @@ html[data-wallpaper='midnight'] {
 }
 .bracket-group h3 {
   margin: 0 0 0.25rem;
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 .bracket-group-players {
   display: grid;
@@ -25990,6 +26072,7 @@ html[data-wallpaper='midnight'] {
   font-weight: 700;
 }
 
+/* ---- the Darts page: tonight, its tabs and the players ---- */
 /* Darts (T-0245): the Tonight card on top, then the tab row Bracket / Season / Players / More */
 .darts-tonight {
   display: grid;
@@ -26400,7 +26483,7 @@ html[data-wallpaper='midnight'] {
 }
 .home-h {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: 1.2rem;
 }
 .home-count,
@@ -26660,9 +26743,8 @@ html[data-wallpaper='midnight'] {
   overflow-wrap: anywhere;
 }
 
-/* ---- 📝 The title A–Z plan page (T-0248, 19 Dec 2026): knitted like Stats and Series (T-0241) ----
-   Cream letter tiles stitched inside, a ribbed band along the top of every card, knitted tags.
-   Tile text is #4a3b5c ink on cream (about 9:1), never on the knitting. */
+/* ---- 📝 The title A–Z plan page (T-0248, 19 Dec 2026) ----
+   Letters as wells with a solid edge; a picked one shows its cover. Only the scarf is knitted. */
 .azplan-page {
   max-width: 72rem;
   margin: 0 auto;
@@ -26671,15 +26753,13 @@ html[data-wallpaper='midnight'] {
   min-width: 0;
 }
 .azplan-head {
+  min-height: var(--tap);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
   color: var(--header-ink);
-}
-.azplan-head h1 {
-  margin: 0;
 }
 .azplan-head h1:focus {
   outline: none;
@@ -26688,17 +26768,13 @@ html[data-wallpaper='midnight'] {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-/* on the wallpaper: the solid pills of the shelf's filters, so they read on any wallpaper */
 .azplan-back {
-  background: var(--pill-bg);
-  color: var(--pill-ink);
-  border-color: var(--pill-border);
 }
 .azplan-years {
   order: 3;
   max-width: 100%;
-  background: var(--pill-bg);
-  border-color: var(--pill-border);
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
 }
 /* the year switch on a line of its own, under the heading */
 .azplan-head:has(.azplan-years)::after {
@@ -26706,35 +26782,12 @@ html[data-wallpaper='midnight'] {
   order: 2;
   flex-basis: 100%;
 }
-.azplan-years button {
-  color: var(--pill-muted);
-}
-.azplan-years button[aria-pressed='true'] {
-  background: var(--yarn-cream);
-  color: #4a3b5c;
-  outline: 1.5px dashed var(--yarn-deep);
-  outline-offset: -4px;
-}
 .azplan-years button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-/* each card reads as knitted: the ribbed band of T-0241 along its top, never behind its text */
 .azplan-page .dash-card {
-  position: relative;
-  overflow: hidden;
-  padding-top: calc(var(--space-5) + 4px);
   min-width: 0;
-}
-.azplan-page .dash-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 6px;
-  background: repeating-linear-gradient(90deg, var(--yarn-main) 0 3px, color-mix(in srgb, var(--yarn-main), #000 12%) 3px 6px);
-  pointer-events: none;
 }
 .azplan-page h2 {
   margin: 0 0 var(--space-3);
@@ -26745,7 +26798,7 @@ html[data-wallpaper='midnight'] {
   gap: var(--space-2);
   margin: 0;
 }
-.azplan-tags .knit-tag {
+.azplan-tags .tag {
   margin-left: 0;
 }
 .azplan-status {
@@ -26765,6 +26818,7 @@ html[data-wallpaper='midnight'] {
 .azplan-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: var(--space-2);
 }
 @media (min-width: 480px) {
@@ -26783,18 +26837,16 @@ html[data-wallpaper='midnight'] {
   gap: 0.25rem;
   min-width: 0;
   padding: 0.35rem 0.35rem 0.3rem;
-  border: 0;
-  border-radius: 8px;
-  background: var(--yarn-cream);
-  color: #4a3b5c;
-  outline: 1.5px dashed var(--yarn-deep);
-  outline-offset: -4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--surface-sunken);
+  color: var(--text);
   font: inherit;
   cursor: pointer;
   text-align: center;
 }
 .azplan-tile.open {
-  box-shadow: 0 0 0 3px var(--yarn-pink);
+  box-shadow: 0 0 0 2px var(--accent);
 }
 .azplan-tile:focus-visible {
   outline: 2px solid var(--accent);
@@ -26805,13 +26857,13 @@ html[data-wallpaper='midnight'] {
   place-items: center;
   aspect-ratio: 2 / 3;
   overflow: hidden;
-  border-radius: 3px;
+  border-radius: var(--radius-cover);
 }
 .azplan-cover .dash-cover {
   width: 100%;
   height: 100%;
   box-shadow: none;
-  font-size: 0.55rem;
+  font-size: var(--fs-tiny);
   overflow: hidden;
   padding: 0.2rem;
 }
@@ -26819,13 +26871,12 @@ html[data-wallpaper='midnight'] {
   padding: 0;
 }
 .azplan-letter {
-  font-family: var(--serif);
-  font-size: 1.8rem;
+  font-family: var(--title-font);
+  font-size: var(--fs-page);
   line-height: 1;
 }
 .azplan-tile.nothing .azplan-letter {
-  /* faded, yet 4.0:1 on the cream tile, which stays cream in every wallpaper and night mode */
-  color: #7d7185;
+  color: var(--muted);
 }
 .azplan-badge {
   position: absolute;
@@ -26834,17 +26885,17 @@ html[data-wallpaper='midnight'] {
   min-width: 1.2rem;
   padding: 0 0.2rem;
   border-radius: var(--radius-small);
-  background: #4a3b5c;
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-ink);
   font-size: var(--fs-tiny);
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
 }
 .azplan-tile.done .azplan-badge {
-  background: var(--yarn-pink);
-  color: #4a3b5c;
-  outline: 1px solid #4a3b5c;
+  background: var(--fill-mint);
+  color: var(--fill-ink);
+  outline: 1px solid var(--line-mint);
 }
 .azplan-small {
   font-size: var(--fs-tiny);
@@ -26867,7 +26918,7 @@ html[data-wallpaper='midnight'] {
   min-width: 0;
 }
 .azplan-title {
-  font-family: var(--serif);
+  font-family: var(--title-font);
   overflow-wrap: anywhere;
 }
 .azplan-actions {
@@ -26901,9 +26952,10 @@ html[data-wallpaper='midnight'] {
   cursor: pointer;
 }
 .azplan-choice.on {
-  border-color: var(--yarn-pink);
-  box-shadow: 0 0 0 2px var(--yarn-pink);
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 1px var(--accent-line);
   cursor: default;
+  background: var(--pastel-lilac-soft);
 }
 .azplan-choice:focus-visible,
 .azplan-row:focus-visible {
@@ -26943,7 +26995,7 @@ html[data-wallpaper='midnight'] {
 }
 .azplan-month h3 {
   margin: 0 0 var(--space-1);
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: var(--fs-body);
 }
 .azplan-month p {
@@ -26975,7 +27027,7 @@ html[data-wallpaper='midnight'] {
 .azplan-row:hover {
   background: var(--surface-sunken);
 }
-.azplan-row .knit-tag {
+.azplan-row .tag {
   margin-left: 0;
 }
 .azplan-row-day {
@@ -26994,7 +27046,7 @@ html[data-wallpaper='midnight'] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.azplan-row-text .knit-tag {
+.azplan-row-text .tag {
   margin-left: var(--space-2);
 }
 @media (min-width: 720px) {
@@ -27025,6 +27077,10 @@ html[data-wallpaper='midnight'] {
    colour softened with cream (azScarf.ts); its letter is stitched in ink or cream, whichever is 3:1
    or more: the one place text sits on knitting. */
 .azscarf {
+  --yarn-deep: #8e74bb;
+  --yarn-cream: #f5efe6;
+  --yarn-pink: #efc3cc;
+  --knit-stitch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='12'%3E%3Cellipse cx='3' cy='6' rx='1.8' ry='4.6' transform='rotate(-28 3 6)' fill='none' stroke='rgba(255,255,255,.28)' stroke-width='1.4'/%3E%3Cellipse cx='7' cy='6' rx='1.8' ry='4.6' transform='rotate(28 7 6)' fill='none' stroke='rgba(0,0,0,.12)' stroke-width='1.4'/%3E%3C/svg%3E");
   container-type: inline-size;
   display: grid;
   gap: var(--space-2);
@@ -27063,7 +27119,7 @@ html[data-wallpaper='midnight'] {
   padding: 0 0.2rem;
   border-radius: 3px;
   color: var(--stitch-ink);
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: 1.1rem;
   font-weight: 700;
   line-height: 1.2;
@@ -27136,7 +27192,7 @@ html[data-wallpaper='midnight'] {
   gap: var(--space-2);
   margin: 0;
 }
-.azscarf-foot .knit-tag {
+.azscarf-foot .tag {
   margin-left: 0;
 }
 /* a new stripe knits in once; the tassels swing once */
@@ -27227,55 +27283,53 @@ html[data-wallpaper='midnight'] {
   }
 }
 
-/* ---- The knitted Calendar (T-0244): wool-shade days, one mark a day, a month card ----------
-   Each day of the month is a knitted patch whose wool is darker the more she read (yearLevels'
-   levels); level 0 stays plain. The number and the one mark sit in cream chips, never on
-   knitting. Today is stitched round inside its square; the picked day has a ring outside it. */
-:root {
-  --yarn-heat: var(--yarn-main);
-}
-html[data-wallpaper='midnight'] {
-  --yarn-heat: var(--yarn-deep);
-}
+/* ---- the Calendar's days, one mark a day, a month card (T-0244, plain lilac since T-0290) ----
+   Four steps of lilac: the more she read, the deeper the day (yearLevels' levels); level 0 stays
+   plain. The number and the one mark sit in chips. Today has an edge inside its square, the picked
+   day a ring outside it. */
 .calendar-big td,
 .calendar-swatch {
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   background: var(--surface-raised);
 }
 .calendar-big td.outside {
   background: none;
 }
 .calendar-big td.level-1,
-.calendar-swatch.level-1 {
-  background: var(--knit-stitch) 0 0 / 10px 12px, color-mix(in srgb, var(--yarn-heat) 30%, var(--surface-raised));
+.calendar-swatch.level-1,
+.calendar-dot.level-1 {
+  background: color-mix(in srgb, var(--fill-lilac) 45%, var(--surface-sunken));
 }
 .calendar-big td.level-2,
-.calendar-swatch.level-2 {
-  background: var(--knit-stitch) 0 0 / 10px 12px, color-mix(in srgb, var(--yarn-heat) 55%, var(--surface-raised));
+.calendar-swatch.level-2,
+.calendar-dot.level-2 {
+  background: var(--fill-lilac);
 }
 .calendar-big td.level-3,
-.calendar-swatch.level-3 {
-  background: var(--knit-stitch) 0 0 / 10px 12px, color-mix(in srgb, var(--yarn-heat) 80%, var(--surface-raised));
+.calendar-swatch.level-3,
+.calendar-dot.level-3 {
+  background: color-mix(in srgb, var(--line-lilac) 45%, var(--fill-lilac));
 }
 .calendar-big td.level-4,
-.calendar-swatch.level-4 {
-  background: var(--knit-stitch) 0 0 / 10px 12px, var(--yarn-heat);
+.calendar-swatch.level-4,
+.calendar-dot.level-4 {
+  background: color-mix(in srgb, var(--line-lilac) 85%, var(--fill-lilac));
 }
 .calendar-big td.today {
   outline: none;
 }
-/* today's stitches are a drawn border, not the outline, so the focus ring below still shows on
+/* today's edge is a drawn border, not the outline, so the focus ring below still shows on
    today (UX review of T-0244) */
 .calendar-big td.today .day-cell::after {
   content: '';
   position: absolute;
-  inset: 1px;
-  border: 2px dashed var(--yarn-deep);
-  border-radius: 5px;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-small);
   pointer-events: none;
 }
 /* keyboard focus on a day: a thick ring in the text colour with a gap of card colour round it,
-   so it reads on every wool shade and on today (3:1 or more against the card) */
+   so it reads on every lilac step and on today (3:1 or more against the card) */
 .calendar-big .day-cell:focus-visible {
   z-index: 2;
   outline: 3px solid var(--text);
@@ -27287,7 +27341,7 @@ html[data-wallpaper='midnight'] {
   box-shadow: 0 0 0 2px var(--accent);
 }
 .calendar-big .day-cell {
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   padding-top: 1.45rem;
 }
 .calendar-big .day-cell:hover:not(:disabled) {
@@ -27303,8 +27357,8 @@ html[data-wallpaper='midnight'] {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-pill);
-  background: var(--yarn-cream);
-  color: #4a3b5c;
+  background: var(--surface-raised);
+  color: var(--text);
   font-size: var(--fs-tiny);
   font-weight: 600;
   line-height: 1;
@@ -27314,7 +27368,8 @@ html[data-wallpaper='midnight'] {
   left: 0.2rem;
 }
 .calendar-big td.today .day-chip-number {
-  background: var(--yarn-pink);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 .day-chip-mark {
   right: 0.2rem;
@@ -27343,7 +27398,7 @@ html[data-wallpaper='midnight'] {
   color: var(--text);
   line-height: 1.7;
 }
-.calendar-key-wool {
+.calendar-key-steps {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -27356,37 +27411,24 @@ html[data-wallpaper='midnight'] {
   display: inline-block;
   width: 0.8rem;
   height: 0.8rem;
-  border-radius: 3px;
+  border-radius: var(--radius-cover);
   border: 1px solid var(--border);
 }
 .calendar-key-text {
   display: inline-block;
   padding: 0 0.3rem;
   border-radius: var(--radius-pill);
-  background: var(--yarn-cream);
-  color: #4a3b5c;
+  background: var(--surface-raised);
+  color: var(--text);
   font-weight: 600;
+  border: 1px solid var(--border);
 }
 .calendar-mark-line {
   margin: 0;
 }
-/* the month card, with the knitted cards' ribbed band */
+/* the month card */
 .calendar-month-card {
-  position: relative;
-  overflow: hidden;
   gap: var(--space-2);
-  padding-top: calc(var(--space-4) + 4px);
-  padding-bottom: var(--space-4);
-}
-.calendar-month-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 6px;
-  background: repeating-linear-gradient(90deg, var(--yarn-main) 0 3px, color-mix(in srgb, var(--yarn-main), #000 12%) 3px 6px);
-  pointer-events: none;
 }
 .calendar-month-card-title {
   margin: 0;
@@ -27413,8 +27455,8 @@ html[data-wallpaper='midnight'] {
 }
 .calendar-month-facts strong,
 .calendar-best-day {
-  font-family: var(--serif);
-  font-size: 1.6rem;
+  font-family: var(--title-font);
+  font-size: var(--fs-title);
   font-weight: 600;
   line-height: 1.15;
   justify-self: start;
@@ -27423,8 +27465,8 @@ html[data-wallpaper='midnight'] {
    otherwise make it plain small text */
 .calendar-month-facts .link-btn.calendar-best-day {
   margin: 0;
-  font-family: var(--serif);
-  font-size: 1.6rem;
+  font-family: var(--title-font);
+  font-size: var(--fs-title);
   font-weight: 600;
   line-height: 1.15;
   color: var(--accent);
@@ -27449,31 +27491,18 @@ html[data-wallpaper='midnight'] {
 .calendar-week-day {
   color: var(--text);
 }
-/* the Week: today stitched round; the picked day's ring outside it, so both can show */
+/* the Week: today's edge inside; the picked day's ring outside it, so both can show */
 .calendar-week-day.today {
   border-color: var(--border);
-  outline: 2px dashed var(--yarn-deep);
-  outline-offset: -3px;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .calendar-week-day.picked {
   outline: none;
   box-shadow: 0 0 0 2px var(--accent);
 }
 .calendar-week-day.today.picked {
-  outline: 2px dashed var(--yarn-deep);
-}
-/* the Year: the dots in the wool shades (no stitch at that size) */
-.calendar-dot.level-1 {
-  background: color-mix(in srgb, var(--yarn-heat) 30%, var(--surface-sunken));
-}
-.calendar-dot.level-2 {
-  background: color-mix(in srgb, var(--yarn-heat) 55%, var(--surface-sunken));
-}
-.calendar-dot.level-3 {
-  background: color-mix(in srgb, var(--yarn-heat) 80%, var(--surface-sunken));
-}
-.calendar-dot.level-4 {
-  background: var(--yarn-heat);
+  outline: 2px solid var(--accent);
 }
 @media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
   /* the month's name keeps its own width, so Today and Wrap-up wrap under it instead of the
@@ -27493,7 +27522,7 @@ html[data-wallpaper='midnight'] {
     min-width: 16px;
     height: 16px;
     padding: 0 2px;
-    font-size: 0.62rem;
+    font-size: var(--fs-tiny);
   }
   .day-chip-number {
     left: 2px;
@@ -27502,6 +27531,7 @@ html[data-wallpaper='midnight'] {
     right: 2px;
   }
 }
+/* ---- the Darts tab row stays at the top ---- */
 /* the Darts tab row stays at the top while scrolling (Hanna, 23 Dec 2026: deep in the Worlds bracket
    on her phone there was no way to Season, Players or More); the bracket's bar sticks just below it */
 .darts-tabs-wrap .darts-tabs {
@@ -27516,6 +27546,7 @@ html[data-wallpaper='midnight'] {
   top: var(--darts-tabs-h, 3.5rem);
 }
 
+/* ---- the shelf replay ---- */
 /* the shelf replay (T-0250): a bottom sheet on a phone, a centred card on a computer */
 .quick-sheet.replay-sheet {
   width: 100%;
@@ -27570,6 +27601,7 @@ html[data-wallpaper='midnight'] {
   height: min(55vh, 30rem);
   width: 100%;
 }
+/* ---- 🔮 Predict your year ---- */
 /* 🔮 Predict your year (T-0253): the January card, the July peek and the year story's reveal */
 .predict-months-row {
   display: flex;
@@ -27613,23 +27645,23 @@ html[data-wallpaper='midnight'] {
   font-weight: 600;
 }
 .predict-pill {
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 2px 10px;
-  font-size: 0.9rem;
+  font-size: var(--fs-body);
   border: 1px solid currentColor;
   white-space: nowrap;
 }
 .predict-pill.spot {
-  background: #e3f3dc;
-  color: #2f5a1f;
+  background: var(--pastel-mint-soft);
+  color: var(--pastel-mint);
 }
 .predict-pill.close {
-  background: #fdf1d6;
-  color: #6b4a0c;
+  background: var(--pastel-butter-soft);
+  color: var(--pastel-butter);
 }
 .predict-pill.far {
-  background: #f3e3ec;
-  color: #6a2a4a;
+  background: var(--pastel-pink-soft);
+  color: var(--pastel-pink);
 }
 /* From 720 px each row is one line (T-0253 Design C): label, guess and pill in three columns
    shared by every row (subgrid), the pill in its own column so it never wraps under the label,
@@ -27653,7 +27685,7 @@ html[data-wallpaper='midnight'] {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.95rem;
+    font-size: var(--fs-body);
   }
 }
 @keyframes predict-row-in {
@@ -27724,7 +27756,7 @@ html[data-wallpaper='midnight'] {
 .nook-side h2,
 .nook-past h2 {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-size: 1.1rem;
 }
 .nook-pick {
@@ -27982,7 +28014,7 @@ html[data-wallpaper='midnight'] {
 }
 .passport-title {
   margin: 0;
-  font-size: var(--fs-heading);
+  font-size: var(--fs-section);
 }
 .passport-shelf {
   position: relative;
@@ -28137,7 +28169,7 @@ html[data-wallpaper='midnight'] {
 .passport-cover-year {
   font-weight: 700;
   letter-spacing: 0.15em;
-  font-size: var(--fs-heading);
+  font-size: var(--fs-section);
 }
 .passport-open-btn {
   position: absolute;
@@ -28164,7 +28196,7 @@ html[data-wallpaper='midnight'] {
 }
 .passport-leaf.paper h2 {
   margin: 0;
-  font-size: var(--fs-heading);
+  font-size: var(--fs-section);
   text-align: center;
 }
 .passport-leaf.first {
@@ -28335,7 +28367,7 @@ html[data-wallpaper='midnight'] {
 }
 .passport-where h2 {
   margin: 0 0 var(--space-2);
-  font-size: var(--fs-heading);
+  font-size: var(--fs-section);
 }
 .passport-where ul {
   list-style: none;
@@ -28879,8 +28911,8 @@ html[data-wallpaper='midnight'] {
   text-align: left;
   cursor: pointer;
 }
-.authors-row-btn:hover .authors-name-tag,
-.authors-row-btn:focus-visible .authors-name-tag {
+.authors-row-btn:hover .authors-name-title,
+.authors-row-btn:focus-visible .authors-name-title {
   text-decoration: underline;
 }
 .authors-row-btn:focus-visible,
@@ -28888,7 +28920,7 @@ html[data-wallpaper='midnight'] {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.authors-name-tag {
+.authors-name-title {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -28899,7 +28931,7 @@ html[data-wallpaper='midnight'] {
   margin: 0;
   min-height: 44px;
   color: var(--header-ink);
-  font-size: var(--fs-body, 1rem);
+  font-size: var(--fs-body);
 }
 .authors-head {
   display: grid;
@@ -28908,7 +28940,6 @@ html[data-wallpaper='midnight'] {
 }
 .authors-name {
   margin: 0;
-  color: var(--header-ink);
   overflow-wrap: anywhere;
 }
 .authors-name:focus {
@@ -28922,7 +28953,7 @@ html[data-wallpaper='midnight'] {
   font-weight: 400;
   opacity: 0.8;
 }
-.authors-numbers .knit-tag {
+.authors-numbers .tag {
   white-space: normal;
 }
 .authors-group h2 {
@@ -28940,7 +28971,7 @@ html[data-wallpaper='midnight'] {
   color: inherit;
   background: none;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   padding: 0.2rem;
   width: 100%;
   min-height: 44px;
@@ -28957,13 +28988,13 @@ html[data-wallpaper='midnight'] {
   flex: none;
   width: 40px;
   height: 60px;
-  border-radius: 3px;
+  border-radius: var(--radius-cover);
   object-fit: cover;
   display: grid;
   place-items: center;
-  color: #fff;
+  color: var(--ink);
   font-weight: 700;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-card);
 }
 .authors-book-text {
   min-width: 0;
@@ -28991,6 +29022,7 @@ html[data-wallpaper='midnight'] {
     grid-template-columns: 1fr 1fr;
   }
 }
+/* ---- the byline in a book’s panel ---- */
 /* the byline in a book's panel: each author a link to their page */
 .byline-author {
   font: inherit;
@@ -29004,6 +29036,7 @@ html[data-wallpaper='midnight'] {
   text-decoration: underline;
 }
 
+/* ---- 🍭 the Sweet shop ---- */
 /* 🍭 the Sweet shop (T-0265): a felt shop front, wooden shelves of sweet jars, a label card */
 .sweet-shop {
   --jar-scale: 1;
@@ -29048,7 +29081,7 @@ html[data-wallpaper='midnight'] {
   background: #fdf6ec;
   box-shadow: 0 2px 4px rgba(90, 60, 40, 0.15);
   border: 2px dashed #e3b9a6;
-  font-family: 'Patrick Hand', 'Segoe Print', var(--serif);
+  font-family: 'Patrick Hand', 'Segoe Print', var(--title-font);
   /* one line at 375 px (UX review): shrinks with the screen, never wraps */
   font-size: clamp(1rem, 5vw, 1.35rem);
   font-weight: 400;
@@ -29095,12 +29128,13 @@ html[data-wallpaper='midnight'] {
 .sweet-shelf-wrap {
   display: grid;
 }
+/* as many equal places as jars fit on a shelf, so they stand over its whole width (T-0298) */
 .sweet-shelf {
   position: relative;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-start;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(var(--per-shelf, 5), minmax(0, 1fr));
+  align-items: end;
+  justify-items: center;
   min-height: calc(84px * var(--jar-scale));
   padding: 0 6px;
 }
@@ -29143,6 +29177,7 @@ html[data-wallpaper='midnight'] {
 }
 /* hangs on the middle shelf, in the shelf's own space, so it never covers the plank above (UX review) */
 .sweet-empty-sign {
+  grid-column: 1 / -1;
   align-self: center;
   margin: 8px auto;
   transform: rotate(-2deg);
@@ -29151,7 +29186,7 @@ html[data-wallpaper='midnight'] {
   border-radius: 8px;
   background: #fdf6ec;
   box-shadow: 0 2px 4px rgba(90, 60, 40, 0.15);
-  font-family: 'Patrick Hand', 'Segoe Print', var(--serif);
+  font-family: 'Patrick Hand', 'Segoe Print', var(--title-font);
   font-size: 1.1rem;
   text-align: center;
 }
@@ -29184,7 +29219,7 @@ html[data-wallpaper='midnight'] {
 .sweet-label-title {
   margin: 0;
   padding-right: 28px;
-  font-family: 'Patrick Hand', 'Segoe Print', var(--serif);
+  font-family: 'Patrick Hand', 'Segoe Print', var(--title-font);
   font-size: 1.3rem;
   font-weight: 400;
 }
@@ -29242,6 +29277,7 @@ html[data-wallpaper='midnight'] {
   }
 }
 
+/* ---- 🧁 the Macarons page ---- */
 /* 🧁 the Macarons page (T-0266): a vintage cake stand of crocheted macarons on a gingham cloth */
 .macaron-page {
   position: relative;
@@ -29317,7 +29353,7 @@ html[data-wallpaper='midnight'] {
   border-radius: 4px 10px 10px 4px;
   background: #fdf6e3;
   box-shadow: 0 2px 4px rgba(90, 60, 40, 0.18);
-  font-family: 'Patrick Hand', 'Segoe Print', var(--serif);
+  font-family: 'Patrick Hand', 'Segoe Print', var(--title-font);
   font-size: 0.95rem;
   line-height: 1.2;
   transform: rotate(4deg);
@@ -29334,10 +29370,10 @@ html[data-wallpaper='midnight'] {
 
 /* ---- 🎞️ Look back (T-0273, 28 Dec 2026): a tab of My year, one card per way to look back ---- */
 .lookback-page {
-  max-width: 68rem;
+  max-width: var(--page-w);
   margin: 0 auto;
   display: grid;
-  gap: var(--space-3);
+  gap: var(--gap-cards);
 }
 .lookback-head p {
   margin: 0.15rem 0 0;
@@ -29346,7 +29382,7 @@ html[data-wallpaper='midnight'] {
 .lookback-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--gap-cards);
   align-items: start;
 }
 @media (min-width: 760px) {
@@ -29364,7 +29400,7 @@ html[data-wallpaper='midnight'] {
   gap: 0.15rem;
 }
 .lookback-emoji {
-  font-size: 1.6em;
+  font-size: var(--fs-title);
   line-height: 1;
   margin-right: 0.3rem;
 }
@@ -29380,8 +29416,9 @@ html[data-wallpaper='midnight'] {
   min-height: 44px;
 }
 .lookback-card .btn[aria-disabled='true'] {
-  opacity: 0.55;
   cursor: not-allowed;
+  background: var(--surface-sunken);
+  color: var(--muted);
 }
 .lookback-chips {
   display: flex;
@@ -29401,8 +29438,8 @@ html[data-wallpaper='midnight'] {
   height: 0.55rem;
   margin-left: 0.3rem;
   border-radius: 50%;
-  background: #e0457b;
-  box-shadow: 0 0 0 1.5px #fff;
+  background: var(--line-pink);
+  box-shadow: 0 0 0 2px var(--surface);
   vertical-align: middle;
 }
 .lookback-predict-sheet .waiting-list {
@@ -29411,12 +29448,10 @@ html[data-wallpaper='midnight'] {
 .popup-back {
   margin: 0 0 var(--space-2);
 }
-/* My year's three tabs (Calendar, Challenges, Look back) stay on one row at 390 px, so the page's
-   head never slides under them (T-0273) */
+/* four tabs stay on one row at 360 px, so the page's head never slides under them (T-0273) */
 @media (max-width: 480px) {
   .hub-tabs .tab {
     padding-inline: 0.45rem;
-    font-size: 0.95rem;
   }
 }
 /* the Predict steps from Look back: centred on a computer, like the replay (T-0273) */
@@ -29426,13 +29461,7 @@ html[data-wallpaper='midnight'] {
     justify-content: center;
   }
 }
-/* and My year's three tabs on one row at 360 px too */
-@media (max-width: 374px) {
-  .hub-tabs .tab {
-    padding-inline: 0.3rem;
-    font-size: 0.88rem;
-  }
-}
+
 
 /* ---- ⚙️ Settings (T-0274, 28 Dec 2026): every setting on one page, in today's cards ---- */
 .settings-page {
@@ -29520,4 +29549,443 @@ html[data-wallpaper='midnight'] {
 /* 🎨: the way to the settings that aren't decorating */
 .room-to-settings {
   min-height: var(--tap);
+}
+
+/* ==== The look's own parts (T-0275): the greeting card, the book panel, covers, bars ==== */
+/* a long title gets shorter instead of pushing the card wide */
+.reading-row-text {
+  grid-template-columns: minmax(0, 1fr);
+}
+.reading-row-text > .link-btn {
+  max-width: 100%;
+  justify-self: start;
+}
+/* one pastel touch per kind of card; decoration, the title says what the card is */
+.dash-card:not([data-look='walnut'] *, .dash-card *, .album-page *)::before,
+.day-strip::before {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--tint-fill);
+}
+/* what lies straight on the page (Arrange, Fun & extras): its own ink round it when focused */
+:is(.dashboard-bar:not(.arranging) .btn, .dash-section-head, .dash-hidden .btn):focus-visible {
+  outline: 2px solid var(--header-ink);
+  outline-offset: 2px;
+}
+.dash-hidden > ul {
+  color: var(--text);
+}
+.waiting-card .btn.primary {
+  background: var(--pastel-lilac-soft);
+}
+.link-btn:is(:hover, :focus-visible) {
+  color: var(--accent-hover);
+}
+/* a book's title is a link too, but reads as the text it is */
+:is(.reading-row-text, .book-line-text, .waiting-list) .link-btn:not(:hover, :focus-visible),
+.link-btn.ink-inherit {
+  color: var(--text);
+}
+/* a bar that slides to its new length moves by transform only (BarFill) */
+.progress-bar span[style*='--share'] {
+  width: 100% !important;
+  transform: translateX(calc(var(--share) - 100%));
+}
+.challenge-ring .ring-edge {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 6.6;
+}
+.challenge-ring .ring-fill-edge {
+  fill: none;
+  stroke: var(--tint-line);
+  stroke-width: 6.6;
+  stroke-linecap: round;
+}
+.stars.spice .star-full,
+.stars.spice .star-empty {
+  color: inherit;
+  -webkit-text-stroke: 0;
+}
+/* ---- covers: just the picture, one height per place ---- */
+.paper-cover {
+  --cover-h: 136px;
+  height: var(--cover-h);
+  width: auto;
+  max-width: var(--cover-h);
+  /* the picture's own shape; until it has loaded, the shape we know (nothing jumps) */
+  aspect-ratio: auto var(--cover-shape, 0.6667);
+  object-fit: contain;
+  border-radius: var(--radius-cover);
+  box-shadow: 0 0 0 1px var(--cover-line);
+}
+.paper-cover.small {
+  --cover-h: 54px;
+  /* .dash-cover.small has a width: with it the picture stands in a pale box (T-0290 review) */
+  width: auto;
+}
+.paper-cover.blank {
+  aspect-ratio: 2 / 3;
+  padding: 0.4rem;
+  font-size: var(--fs-small);
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+/* in a list the covers stand centred in a column, so the titles line up */
+:is(.reading-row, .book-line, .waiting-list li) > .cover-btn {
+  flex: none;
+  width: 54px;
+}
+.up-next-row .paper-cover {
+  --cover-h: 136px;
+  width: auto;
+  height: var(--cover-h);
+}
+/* ---- the greeting card: the one big number, and the one toy on its edge ---- */
+.day-strip::before,
+.day-strip-hello,
+.day-strip-goal,
+.day-strip-lines {
+  flex: 0 0 100%;
+}
+.day-strip::before {
+  flex-basis: auto;
+  margin-right: calc(100% - 36px - 1.1rem);
+}
+.day-strip :is(.day-strip-hello, .day-number-label, .day-strip-lines p) {
+  margin: 0;
+}
+.day-strip-hello {
+  font-family: var(--title-font);
+  font-size: var(--fs-large);
+  font-weight: var(--title-weight);
+}
+.day-strip-lines {
+  display: grid;
+  gap: 0.2rem;
+}
+.day-number-label {
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+.day-number-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.day-number {
+  font-family: var(--title-font);
+  font-size: var(--fs-number-big);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--title);
+  font-variant-numeric: tabular-nums;
+}
+.day-number.soft {
+  color: var(--line-lilac);
+}
+.day-number-side {
+  display: grid;
+  justify-items: start;
+  gap: 0.1rem;
+  line-height: 1.3;
+}
+.day-number-side strong {
+  font-family: var(--title-font);
+  font-size: var(--fs-large);
+  font-weight: 800;
+}
+.day-streak {
+  color: var(--text);
+}
+.day-covers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.day-covers .paper-cover {
+  --cover-h: 66px;
+}
+.day-strip .challenge-rings {
+  margin-left: auto;
+}
+.day-strip-goal {
+  display: grid;
+  gap: 4px;
+  max-width: 22rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: left;
+  cursor: pointer;
+}
+.day-strip-goal .progress-bar {
+  display: block;
+}
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
+  .day-number {
+    font-size: var(--fs-number);
+  }
+  .day-covers + .challenge-rings {
+    gap: var(--space-2);
+  }
+}
+@media (min-width: 700px) {
+  .day-strip {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    padding: 1.1rem var(--space-5);
+  }
+  .day-strip::before {
+    margin: 0;
+  }
+  .day-strip :is(.day-strip-hello, .day-strip-goal, .day-strip-lines),
+  .day-strip::before {
+    grid-column: 1 / 3;
+  }
+  .day-strip .day-figure {
+    grid-column: 1;
+  }
+  .day-strip .day-covers {
+    grid-column: 2;
+    align-self: end;
+    margin-bottom: 0.2rem;
+  }
+  .day-strip .challenge-rings {
+    grid-column: 3;
+    grid-row: 1 / span 5;
+    align-self: center;
+  }
+}
+/* bingo and A–Z as two small blocks in Fun & extras */
+.ring-card-body {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.ring-card-body p {
+  margin: 0;
+}
+.ring-card .challenge-ring-name {
+  display: none;
+}
+/* her creature sits on the card's top left edge, beside Arrange, and never moves */
+.day-toy {
+  position: absolute;
+  left: 1rem;
+  bottom: calc(100% - 9px);
+  width: 76px;
+  height: 76px;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+@media (min-width: 900px) {
+  .day-toy {
+    width: 88px;
+    height: 88px;
+  }
+}
+[data-candle='on'] .day-toy {
+  filter: brightness(0.95) sepia(0.07);
+}
+.dashboard-bar.with-toy {
+  min-height: 58px;
+  align-items: flex-end;
+}
+.panel.sheet {
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+}
+.panel h2 {
+  font-size: var(--fs-title);
+  line-height: 1.2;
+}
+.panel .panel-section-title {
+  font-size: var(--fs-large);
+}
+.panel .byline {
+  font-family: var(--sans);
+  font-style: normal;
+}
+.panel-book {
+  display: grid;
+  /* the cover, the words, and × on a wide screen (a sheet has it in its handle row) */
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.4rem 1rem;
+  align-items: start;
+}
+.panel-book > .paper-cover {
+  --cover-h: 168px;
+}
+.panel-book .panel-title {
+  overflow-wrap: anywhere;
+}
+/* the pencil is a finger high on a phone, without pushing the title's lines apart */
+.panel-book .rename.rename {
+  margin-block: -0.75rem;
+  color: var(--muted);
+  opacity: 1;
+}
+.panel.sheet .panel-book {
+  margin-top: -0.5rem;
+}
+/* the pencil stays on the line of the title's last word */
+.title-end {
+  white-space: nowrap;
+}
+.panel-number {
+  margin: 0.5rem 0 0;
+}
+.panel-number-big {
+  display: block;
+  font-family: var(--title-font);
+  font-size: var(--fs-number);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--title);
+  font-variant-numeric: tabular-nums;
+}
+.panel-number-big.soft {
+  color: var(--line-lilac);
+}
+.panel-number-big .panel-star {
+  color: var(--gold);
+}
+.panel-number-under {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+.panel-facts {
+  grid-column: 1 / -1;
+}
+.panel-book-links {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-2);
+}
+.panel-book-links .btn {
+  width: 100%;
+  margin-top: 0;
+  justify-content: center;
+}
+.panel.sheet .sheet-grab {
+  /* the handle and × stay on top; the cover block scrolls away under them, then the tabs stick */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--tap);
+  padding: 0 0.5rem;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+}
+.panel.sheet .sheet-handle {
+  margin: 0;
+}
+.panel.sheet .sheet-grab .icon-btn {
+  position: absolute;
+  right: 0.25rem;
+  top: 0;
+}
+.panel.sheet .panel-tabs {
+  top: var(--tap);
+}
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
+  .panel-book > .paper-cover {
+    --cover-h: 132px;
+  }
+  .panel-number-big {
+    font-size: var(--fs-number);
+  }
+}
+.range::-webkit-slider-runnable-track {
+  height: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(to right, var(--fill-lilac) var(--share, 0%), var(--surface-sunken) var(--share, 0%));
+}
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -8px;
+  border: 2px solid var(--surface-raised);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.range::-moz-range-track {
+  height: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+}
+.range::-moz-range-progress {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-lilac);
+}
+.range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--surface-raised);
+  border-radius: 50%;
+  background: var(--accent);
+}
+.range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-small);
+}
+/* ---- pale parts with colours of their own, dimmed to the paper ---- */
+:is(button.advent-door.open, .advent-open) {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+[data-candle='on'] .dash-card :is(.ck-svg, .ck-mini, .th-mini),
+[data-candle='on'] button.advent-door.open::before {
+  filter: brightness(0.94) sepia(0.08);
+}
+/* ---- movement: only in answer to her, only transform and opacity ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .progress-bar span[style*='--share'] {
+    transition: transform 0.4s ease-out;
+  }
+  :is(.dash-card, .day-strip) {
+    transition: transform 0.12s ease-out;
+  }
+  /* a card gives a little on a tap; not while she types or drags, in a dialog, or while arranging */
+  .dashboard-grid:not(.arranging) .dash-card:active:not(:has(:is(input, select, textarea, [role='slider'], [draggable='true'], [role='dialog'], dialog):active)),
+  .day-strip:active {
+    transform: scale(0.99);
+  }
+  .dash-section-fold {
+    transition: transform 0.2s ease-out;
+  }
+  .dash-just-opened {
+    animation: paper-fade 0.2s ease-out;
+  }
+}
+.dash-section-fold.open {
+  transform: rotate(90deg);
+}
+@keyframes paper-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.dashboard, .panel, .topbar, .bottom-bar) :not([data-look='walnut'], [data-look='walnut'] *),
+  :is(.dashboard, .panel, .topbar, .bottom-bar) :not([data-look='walnut'], [data-look='walnut'] *)::before,
+  :is(.dashboard, .panel, .topbar, .bottom-bar) :not([data-look='walnut'], [data-look='walnut'] *)::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

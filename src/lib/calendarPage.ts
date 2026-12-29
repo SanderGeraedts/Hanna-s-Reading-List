@@ -212,10 +212,10 @@ export function weekReleases(books: readonly Book[], days: readonly string[], to
   return out
 }
 
-// ---- the knitted month (T-0244, Hanna's grill of 18 December 2026) ----------------------------------
+// ---- the month at a glance (T-0244, Hanna's grill of 18 December 2026) ----------------------------------
 
 /**
- * The wool shade of each day of a month: the year view's levels (1 a little … 4 a lot; a kept day 1),
+ * The step of lilac of each day of a month: the year view's levels (1 a little … 4 a lot; a kept day 1),
  * for the days of `month` only. A day not in the map is level 0: nothing read.
  */
 export function monthLevels(books: Book[], year: number, month: number, kept?: ReadonlySet<string>): Map<string, number> {

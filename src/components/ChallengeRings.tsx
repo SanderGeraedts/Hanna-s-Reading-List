@@ -1,17 +1,11 @@
 import type { ChallengeRing } from '#/lib/challengeRings'
 import { ringLabel } from '#/lib/challengeRings'
-import { threadDashes } from '#/lib/feltPatch'
-import { FELT_FILTER, FeltDefs, YARN_FILTER } from './FeltPatch'
 
 /**
  * The ring row at the top of the Challenges page (D-0064): one small progress
  * ring per challenge of the chosen year, each a button that scrolls to that
  * challenge and puts the focus on its heading. It changes nothing and opens
  * nothing.
- *
- * Stitched yarn (T-0230, Hanna 17 Dec 2026): a thick oat yarn for the track, the filled part in
- * a muted yarn with a dashed thread on top, and a finished one a sewn-on felt disc. The row has
- * one shared block of felt filters.
  */
 
 const R = 15.5
@@ -30,28 +24,9 @@ function Ring({ ring, onGo }: { ring: ChallengeRing; onGo: (id: string) => void 
       onClick={() => onGo(ring.id)}
     >
       <svg viewBox="0 0 40 40" aria-hidden>
-        <circle className="ring-track" cx="20" cy="20" r={R} filter={`url(#${YARN_FILTER})`} />
-        {ring.complete ? (
-          <>
-            <circle className="ring-disc" cx="20" cy="20" r={R + 2} filter={`url(#${FELT_FILTER})`} />
-            <circle className="ring-stitch" cx="20" cy="20" r={R - 1.2} />
-          </>
-        ) : (
-          share > 0 && (
-            <>
-              <circle
-                className="ring-fill"
-                cx="20"
-                cy="20"
-                r={R}
-                strokeDasharray={`${(share * C).toFixed(2)} ${C.toFixed(2)}`}
-                transform="rotate(-90 20 20)"
-                filter={`url(#${YARN_FILTER})`}
-              />
-              <circle className="ring-thread" cx="20" cy="20" r={R} strokeDasharray={threadDashes(share * C, C)} transform="rotate(-90 20 20)" />
-            </>
-          )
-        )}
+        <circle className="ring-edge" cx="20" cy="20" r={R} />
+        <circle className="ring-track" cx="20" cy="20" r={R} />
+        <RingFill share={share} complete={ring.complete} />
         <text className="ring-number" x="20" y="20" textAnchor="middle" dominantBaseline="central">
           {ring.complete ? '✓' : ring.done.toLocaleString('en')}
         </text>
@@ -60,6 +35,19 @@ function Ring({ ring, onGo }: { ring: ChallengeRing; onGo: (id: string) => void 
         {ring.short}
       </span>
     </button>
+  )
+}
+
+/** Plain (T-0275): a darker edge round the filled part, gold when it is full. */
+function RingFill({ share, complete }: { share: number; complete: boolean }) {
+  if (complete) return <circle className="ring-disc" cx="20" cy="20" r={R + 1.5} />
+  if (share <= 0) return null
+  const line = { cx: 20, cy: 20, r: R, strokeDasharray: `${(share * C).toFixed(2)} ${C.toFixed(2)}`, transform: 'rotate(-90 20 20)' }
+  return (
+    <>
+      <circle className="ring-fill-edge" {...line} />
+      <circle className="ring-fill" {...line} />
+    </>
   )
 }
 
@@ -74,11 +62,10 @@ export function goToChallenge(id: string) {
   heading.focus({ preventScroll: true })
 }
 
-export function ChallengeRings({ rings, year, onGo = goToChallenge, defs = true }: { rings: ChallengeRing[]; year: number; onGo?: (id: string) => void; /** false when the page has its own FeltDefs */ defs?: boolean }) {
+export function ChallengeRings({ rings, year, onGo = goToChallenge }: { rings: ChallengeRing[]; year: number; onGo?: (id: string) => void }) {
   if (rings.length === 0) return null
   return (
     <div className="challenge-rings" role="group" aria-label={`Your challenges in ${year}`}>
-      {defs && <FeltDefs />}
       {rings.map((r) => (
         <Ring key={r.id} ring={r} onGo={onGo} />
       ))}
