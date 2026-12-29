@@ -11,20 +11,20 @@ const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString
 
 /**
  * The new Stats cards (T-0241): Book lengths and Pace, on This year and All years each for its own
- * span, and the all-time Records tab. Knitted bars per the Design: yarn is decoration only, every
+ * span, and the all-time Records tab. Plain bars per the Design: colour is decoration only, every
  * value stands beside its bar in text.
  */
 
 const fmt = (n: number) => n.toLocaleString('en-GB')
 const plural = (n: number, one: string, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`
 
-/** One knitted bar with its label and count beside it. */
+/** One bar with its label and count beside it. */
 function KnitBar({ label, value, max, best }: { label: string; value: number; max: number; best?: boolean }) {
   return (
     <li>
       <span className="hbar-label">{label}</span>
-      <span className="hbar-track knit-track">
-        <span className={best ? 'hbar knit knit-best' : 'hbar knit'} style={{ width: `${max ? (value / max) * 100 : 0}%` }} />
+      <span className="hbar-track">
+        <span className={best ? 'hbar best' : 'hbar'} style={{ width: `${max ? (value / max) * 100 : 0}%` }} />
       </span>
       <span className="hbar-value">{fmt(value)}</span>
     </li>
@@ -47,7 +47,7 @@ export function BookLengthsCard({ books, span, onShowBook }: { books: Book[]; sp
         <p className="muted">No finished books with a page count yet.</p>
       ) : (
         <>
-          <ul className="hbars knit-bars">
+          <ul className="hbars">
             {groups.map((g) => (
               <KnitBar key={g.label} label={`${g.label} (${g.hint})`} value={g.value} max={max} best={g.value === max && max > 0} />
             ))}
@@ -97,12 +97,12 @@ export function PaceCard({ books, span, today = localDay() }: { books: Book[]; s
               <p className="small-text">
                 This month: {plural(p.month.now, 'page')} a day ({p.month.lastName}: {fmt(p.month.last)})
               </p>
-              <ul className="hbars knit-bars" aria-hidden>
+              <ul className="hbars" aria-hidden>
                 <KnitBar label="This month" value={p.month.now} max={Math.max(p.month.now, p.month.last)} />
                 <li>
                   <span className="hbar-label">{p.month.lastName}</span>
-                  <span className="hbar-track knit-track">
-                    <span className="hbar knit knit-compare" style={{ width: `${Math.max(p.month.now, p.month.last) ? (p.month.last / Math.max(p.month.now, p.month.last)) * 100 : 0}%` }} />
+                  <span className="hbar-track">
+                    <span className="hbar compare" style={{ width: `${Math.max(p.month.now, p.month.last) ? (p.month.last / Math.max(p.month.now, p.month.last)) * 100 : 0}%` }} />
                   </span>
                   <span className="hbar-value">{fmt(p.month.last)}</span>
                 </li>
@@ -110,12 +110,12 @@ export function PaceCard({ books, span, today = localDay() }: { books: Book[]; s
             </>
           )}
           {p.years && p.years.length > 0 && (
-            <div className="knit-columns" role="img" aria-label={`Pages on a reading day: ${p.years.map((y) => `${y.year}: ${y.perReadingDay}`).join(', ')}`}>
+            <div className="year-columns" role="img" aria-label={`Pages on a reading day: ${p.years.map((y) => `${y.year}: ${y.perReadingDay}`).join(', ')}`}>
               {[...p.years].reverse().map((y) => (
-                <span key={y.year} className="knit-column">
-                  <span className="knit-column-value muted">{fmt(y.perReadingDay)}</span>
+                <span key={y.year} className="year-column">
+                  <span className="year-column-value muted">{fmt(y.perReadingDay)}</span>
                   <span
-                    className={y.perReadingDay === bestYear ? 'knit knit-col knit-best' : 'knit knit-col'}
+                    className={y.perReadingDay === bestYear ? 'year-col best' : 'year-col'}
                     style={{ height: `${bestYear ? (y.perReadingDay / bestYear) * 100 : 0}%` }}
                   />
                   <span className="rhythm-label muted">{y.year}</span>
@@ -188,7 +188,7 @@ export function AllTimeRecordsCard({
               <dt>{row.label}</dt>
               <dd>
                 {row.value}
-                {r.newThisYear.has(row.key) && <span className="knit-tag knit-tag-new">New this year</span>}
+                {r.newThisYear.has(row.key) && <span className="tag tag-new">New this year</span>}
               </dd>
             </div>
           ))}

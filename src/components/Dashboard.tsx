@@ -14,7 +14,7 @@ import {
   SeriesCard,
   dayStory,
 } from './DashboardExtras'
-import { AuthorsCard, BingoCard, PaceCard, SpiceCard, WrappedCard } from './DashboardMore'
+import { AuthorsCard, PaceCard, SpiceCard, WrappedCard } from './DashboardMore'
 import { MyYearCard } from './MyYearCard'
 import { YearStory } from './YearStory'
 import { nextChances, pickReadNextSmart, readNextChoices } from '#/lib/readNext'
@@ -64,7 +64,10 @@ import type { RecordMarks } from '#/lib/personalRecords'
 import { cleanDustOff, dustOffDismiss, dustOffPick, dustOffSeen, waitedText, weekOf } from '#/lib/pile'
 import type { DustOffState } from '#/lib/pile'
 import { AgainCard } from './AgainCard'
-import { AlphabetCard } from './AlphabetCard'
+import { ChallengeRingCard } from './ChallengeRingCard'
+import { OldLook } from './OldLook'
+import { BLOCK_TINT } from '#/lib/paperLook'
+import { creatureStill } from './creatures/stillPaths'
 import { NewForYouCard } from './NewForYouCard'
 import { storytelLink } from '#/lib/storytelLink'
 import { OpenLink } from './OpenLink'
@@ -731,6 +734,11 @@ export function Dashboard({
   // welcome back after days without reading (T-0137, D-0105 §6–10); nothing while loading
   const welcome = loaded ? welcomeKind(books, today, kept) : 'none'
   const welcomeWay = useMemo(() => (welcome === 'full' ? welcomeBook(books, today) : null), [welcome, books, today])
+  // the page's one toy: her shelf pet, or else her current pet, still, on the greeting card (T-0275)
+  const pet = creatures.c.pets.find((p) => p.id === creatures.c.shelfPetId) ?? creatures.c.pet
+  const [toyFailed, setToyFailed] = useState<string | null>(null)
+  const toySrc = pet && creatureStill(pet.species, pet.stage, pet.shiny)
+  const toy = toySrc && toySrc !== toyFailed ? { src: toySrc, onFail: () => setToyFailed(toySrc) } : null
   const shelfPet = !!creatures.c.shelfPetId && creatures.c.pets.some((p) => p.id === creatures.c.shelfPetId)
   // Your week on a Sunday (D-0105 §1–5), and this week's goal in Reading today the other days
   const sunday = isYourWeekDay(today)
@@ -740,6 +748,7 @@ export function Dashboard({
   const weekTrade = weekShown && shop.open ? tradeSince(shop, mondayOf(today)) : null
   const thisGoal = useMemo(() => (welcome === 'none' ? goalLine(books, today, kept) : null), [welcome, books, today, kept])
 
+  const calendarNow = onOpenCalendar && (() => onOpenCalendar(localDay().slice(0, 7)))
   const blocks: Record<BlockId, React.ReactNode> = {
     monthgoal: <MonthGoalCard books={books} goals={treatExtras.goals} onOpen={open('goal')} />,
     upnext: <UpNextCard books={books} onShowBook={onShowBook} onUpdate={onUpdate} />,
@@ -842,11 +851,10 @@ export function Dashboard({
         books={books}
         onShowBook={onShowBook}
         onUpdate={onUpdate}
-        onOpenCalendar={onOpenCalendar && (() => onOpenCalendar(localDay().slice(0, 7)))}
+        onOpenCalendar={calendarNow}
         onOpenMap={onOpenMap ?? onOpenStats}
         welcomeLine={welcome === 'short' && !shelfPet ? WELCOME_LINE : null}
         goalLine={thisGoal}
-        pet={creatures.c.pets.find((p) => p.id === creatures.c.shelfPetId) ?? creatures.c.pet}
         darts={darts}
         onOpenDarts={onOpenDarts}
         onOpenBracket={onOpenBracket}
@@ -930,13 +938,15 @@ export function Dashboard({
     pace: <PaceCard books={books} onShowBook={onShowBook} />,
     authors: <AuthorsCard books={books} />,
     wrapped: <WrappedCard books={books} onShowBook={onShowBook} onPlay={setStoryYear} />,
-    alphabet: <AlphabetCard books={books} onShowBook={onShowBook} onUpdate={onUpdate} compact onOpen={open('alphabet')} />,
-    bingo: <BingoCard books={books} onUpdate={onUpdate} compact onOpen={open('bingo')} onShowBook={onShowBook} />,
+    bingo: <ChallengeRingCard id="bingo" books={books} swaps={badgeExtras.swaps} onOpen={onOpenChallenges} />,
+    alphabet: <ChallengeRingCard id="alphabet" books={books} onOpen={onOpenChallenges} />,
   }
 
   /** a block with nothing to say today (T-0124): it simply hides, and nothing names it (D-0109) */
   const quiet = (id: BlockId) =>
     (id === 'waiting' && nothingWaiting) ||
+    // a set month goal stands on the greeting card (T-0275)
+    (id === 'monthgoal' && !!treatExtras.goals?.m) ||
     (id === 'yourweek' && !weekShown) ||
     (id === 'onthisday' && onThisDay(books).length === 0) ||
     (id === 'lent' && longLent(books).length === 0) ||
@@ -1163,6 +1173,12 @@ export function Dashboard({
 
   const shown = SECTION_IDS.some((s) => layout.sections[s].flat().some(showing))
   const favFolded = layout.folded.includes('favourites') && !arranging
+  /** the section she just opened: its blocks fade in, only then (T-0275) */
+  const [justOpened, setJustOpened] = useState<'fun' | 'favourites' | null>(null)
+  const fold = (id: 'fun' | 'favourites') => {
+    setJustOpened(layout.folded.includes(id) ? id : null)
+    setLayout(toggleFold(layout, id))
+  }
   /** ☆ / ★ in the block tools while arranging: a favourite also shows on top */
   const star = (id: BlockId) => {
     const on = layout.favourites.includes(id)
@@ -1187,10 +1203,12 @@ export function Dashboard({
         <YearStory books={books} year={storyYear} onShowBook={onShowBook} onClose={() => setStoryYear(null)} accountId={accountId} darts={darts.darts} dog={treatExtras.dog} podcast={darts.podcast} awards={treatExtras.awards} />
       )}
       {/* the shop over the dashboard, for More › Bookshop and the bookshop line (T-0124) */}
-      <BookshopHost books={books} log={creatures.api.choices.log} record={creatures.api.choices.record} accountId={accountId} />
+      <OldLook>
+        <BookshopHost books={books} log={creatures.api.choices.log} record={creatures.api.choices.record} accountId={accountId} />
+      </OldLook>
       {/* the full welcome back, above everything: not a block, so not in arrange mode (T-0137) */}
       {welcome === 'full' && !arranging && <WelcomeCard way={welcomeWay} onShowBook={onShowBook} />}
-      <div className={`dashboard-bar${arranging ? ' arranging' : ''}`} ref={arrangeBar}>
+      <div className={`dashboard-bar${arranging ? ' arranging' : toy ? ' with-toy' : ''}`} ref={arrangeBar}>
         {arranging ? (
           <>
             <div className="dashboard-bar-actions">
@@ -1221,6 +1239,11 @@ export function Dashboard({
           books={books}
           own={ownChallenges}
           swaps={badgeExtras.swaps}
+          goal={treatExtras.goals?.m}
+          toy={toy}
+          loaded={loaded}
+          onShowBook={onShowBook}
+          onOpenCalendar={calendarNow}
           onOpenChallenges={onOpenChallenges}
           dogName={treatExtras.dog?.n}
           onOpenNight={onOpenNight}
@@ -1235,12 +1258,12 @@ export function Dashboard({
             type="button"
             className="dash-section-head"
             aria-expanded={!favFolded}
-            onClick={() => setLayout(toggleFold(layout, 'favourites'))}
+            onClick={() => fold('favourites')}
             disabled={arranging}
           >
             <h2 id="section-favourites">★ Favourites</h2>
-            <span className="dash-section-fold" aria-hidden>
-              {favFolded ? '▸' : '▾'}
+            <span className={`dash-section-fold${favFolded ? '' : ' open'}`} aria-hidden>
+              ▸
             </span>
           </button>
           {!favFolded &&
@@ -1248,7 +1271,7 @@ export function Dashboard({
               <p className="muted small-text dash-favourites-empty">Star blocks with ☆ to see them here, on top.</p>
             ) : (
               // the favourites also stay in their own section; these copies move only within Favourites (T-0020)
-              <div className={`dashboard-grid dash-favourites-grid${arranging ? ' arranging' : ''}`}>
+              <div className={`dashboard-grid dash-favourites-grid${arranging ? ' arranging' : ''}${justOpened === 'favourites' ? ' dash-just-opened' : ''}`}>
                 {(narrow ? [singleColumn(favouriteColumns(layout))] : favouriteColumns(layout)).map((col, visual) => (
                   <div className="dash-column" key={visual}>
                     {col.filter(showing).map((id) => {
@@ -1258,6 +1281,7 @@ export function Dashboard({
                         <div
                           key={id}
                           data-favourite={id}
+                          data-tint={BLOCK_TINT[id]}
                           className={`dash-block${moving ? ' moving' : ''}${marked ? ' drop-before' : ''}`}
                           style={moving ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
                           onClickCapture={arranging ? undefined : () => used(id)}
@@ -1306,7 +1330,7 @@ export function Dashboard({
                 {columnsOf(section).map((col, visual) => (
                   <div className="dash-column" key={visual}>
                     {col.filter(visible).map((id) => (
-                      <div key={id} data-block={id} className="dash-block" onClickCapture={() => used(id)}>
+                      <div key={id} data-block={id} data-tint={BLOCK_TINT[id]} className="dash-block" onClickCapture={() => used(id)}>
                         {blocks[id]}
                       </div>
                     ))}
@@ -1323,7 +1347,7 @@ export function Dashboard({
               type="button"
               className={`dash-section-head${section === 'fun' ? ' dash-fun-head' : ''}`}
               aria-expanded={!folded}
-              onClick={() => section === 'fun' && setLayout(toggleFold(layout, 'fun'))}
+              onClick={() => section === 'fun' && fold('fun')}
               disabled={arranging}
             >
               <h2 id={`section-${section}`}>
@@ -1338,13 +1362,13 @@ export function Dashboard({
                   </>
                 )}
               </h2>
-              <span className="dash-section-fold" aria-hidden>
-                {folded ? '▸' : '▾'}
+              <span className={`dash-section-fold${folded ? '' : ' open'}`} aria-hidden>
+                ▸
               </span>
             </button>
             {!folded && (
               <div
-                className={`dashboard-grid dash-section-grid${arranging ? ' arranging' : ''}${drag ? ' dragging' : ''}`}
+                className={`dashboard-grid dash-section-grid${arranging ? ' arranging' : ''}${drag ? ' dragging' : ''}${justOpened === section ? ' dash-just-opened' : ''}`}
                 data-section={section}
               >
                 {columnsOf(section).map((col, visual) => (
@@ -1356,6 +1380,7 @@ export function Dashboard({
                         <div
                           key={id}
                           data-block={id}
+                          data-tint={BLOCK_TINT[id]}
                           className={`dash-block${moving ? ' moving' : ''}${marked ? ' drop-before' : ''}`}
                           style={moving ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
                           onClickCapture={arranging ? undefined : () => used(id)}

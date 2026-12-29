@@ -38,9 +38,11 @@ describe('dashboard layout with sections', () => {
       hidden: ['lent'],
     })
     // merged blocks (streak, monthly, spice, alphabetAuthors) are gone, and so is everything that
-    // moved off the dashboard (T-0121): My year, ratings and bingo live on their own pages now
+    // moved off the dashboard (T-0121): My year and ratings live on their own pages now
     const all = everyBlock(old)
-    for (const id of ['streak', 'myyear', 'top', 'bingo']) expect(all).not.toContain(id)
+    for (const id of ['streak', 'myyear', 'top']) expect(all).not.toContain(id)
+    // bingo is back as a small fun extra (T-0275), in its own place and not where it stood then
+    expect(placeOf(old, 'bingo')?.section).toBe('fun')
     // what stays was all in Today; Reading today and Waiting for you come first (T-0124); the
     // fact, a fun extra, moves on into Fun & extras, on her side (T-0272)
     const today = old.sections.today[0]
@@ -116,7 +118,7 @@ describe('favourites on top', async () => {
     expect(saved.folded).toEqual(['fun', 'favourites'])
     expect(cleanLayout({ ...saved, favourites: ['lent', 'nonsense', 'lent'] }).favourites).toEqual(['lent'])
     // a star on a block that moved off the dashboard is dropped (T-0121)
-    expect(cleanLayout({ ...saved, favourites: ['alphabet', 'lent'] }).favourites).toEqual(['lent'])
+    expect(cleanLayout({ ...saved, favourites: ['wrapped', 'lent'] }).favourites).toEqual(['lent'])
   })
 
   it('Reset puts the default layout back but leaves the favourites alone (#182)', () => {
@@ -385,8 +387,9 @@ describe('a calmer dashboard (T-0141, D-0109)', () => {
       ['waiting', 'monthgoal', 'pile'],
     ])
     expect(loaded.sections.fun).toEqual([
-      ['podcasts', 'treehouse', 'onthisday'],
-      ['village', 'celebration', 'advent', 'fact'],
+      // bingo and A–Z joined on 28 December 2026 (T-0275)
+      ['podcasts', 'treehouse', 'onthisday', 'bingo'],
+      ['village', 'celebration', 'advent', 'fact', 'alphabet'],
     ])
     expect(loaded.hidden).toEqual(['lent'])
     expect(loaded.favourites).toEqual(['fact', 'challenge'])
@@ -417,7 +420,7 @@ describe('daily blocks first, the fun extras in one folded section (T-0272)', ()
       'readingtoday', 'upnext', 'monthgoal', 'waiting', 'yourweek', 'todaysgames', 'pile', 'challenge', 'night',
     ])
     expect(singleColumn(DEFAULT_LAYOUT.sections.fun)).toEqual([
-      'village', 'podcasts', 'treehouse', 'celebration', 'advent', 'fact', 'onthisday', 'lent',
+      'village', 'podcasts', 'treehouse', 'celebration', 'advent', 'fact', 'onthisday', 'lent', 'bingo', 'alphabet',
     ])
     expect([...DEFAULT_LAYOUT.sections.fun.flat()].sort()).toEqual([...FUN_BLOCKS].sort())
   })
@@ -430,7 +433,7 @@ describe('daily blocks first, the fun extras in one folded section (T-0272)', ()
     expect(cleanLayout(old(older)).sections).toEqual(DEFAULT_LAYOUT.sections)
   })
 
-  it('an arranged old layout keeps her order, the eight fun blocks lifted out in their column; favourites and hidden unchanged', () => {
+  it('an arranged old layout keeps her order, the fun blocks lifted out in their column; favourites and hidden unchanged', () => {
     const hers = [
       ['fact', 'readingtoday', 'village', 'upnext', 'night', 'yourweek', 'challenge', 'onthisday', 'todaysgames'],
       ['lent', 'waiting', 'pile', 'treehouse', 'monthgoal', 'celebration', 'advent', 'podcasts'],
@@ -441,12 +444,29 @@ describe('daily blocks first, the fun extras in one folded section (T-0272)', ()
       ['waiting', 'pile', 'monthgoal'],
     ])
     expect(l.sections.fun).toEqual([
-      ['fact', 'village', 'onthisday'],
-      ['lent', 'treehouse', 'celebration', 'advent', 'podcasts'],
+      ['fact', 'village', 'onthisday', 'bingo'],
+      ['lent', 'alphabet', 'treehouse', 'celebration', 'advent', 'podcasts'],
     ])
     expect(l.favourites).toEqual(['lent', 'night'])
     expect(l.folded).toEqual(['favourites', 'fun'])
     expect(l.v).toBe(LAYOUT_VERSION)
+  })
+
+  it('bingo and A–Z join a layout she arranged since T-0272, and nothing else moves (T-0275)', () => {
+    const without = (l: DashboardLayout) => ({ ...l, sections: { today: l.sections.today, fun: l.sections.fun.map((c) => c.filter((id) => id !== 'bingo' && id !== 'alphabet')) } })
+    const hers = without({ ...hideBlock(moveBlock(DEFAULT_LAYOUT, 'fact', 'today', 0, 1), 'advent'), folded: [], favourites: ['night'] })
+    const l = cleanLayout(JSON.parse(JSON.stringify(hers)))
+    expect(without(l)).toEqual(hers)
+    expect(l.sections.fun.flat()).toEqual(expect.arrayContaining(['bingo', 'alphabet']))
+    // hers to hide, star and move from then on
+    const starred = toggleFavourite(hideBlock(l, 'bingo'), 'alphabet')
+    expect(reload(starred)).toEqual(starred)
+  })
+
+  it('an old place, star or hiding of bingo from before T-0121 does not make a dashboard arranged', () => {
+    const raw = old(OLD_DEFAULT, { hidden: ['alphabet'], favourites: ['bingo'] })
+    raw.sections.challenges = [['bingo'], []]
+    expect(cleanLayout(raw)).toEqual(DEFAULT_LAYOUT)
   })
 
   it('a hidden block stays hidden through the mapping, a hidden fun block too', () => {

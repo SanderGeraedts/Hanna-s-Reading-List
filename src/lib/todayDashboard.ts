@@ -1,6 +1,5 @@
 import type { Book } from './library'
 import { localDay } from './library'
-import type { Streak } from './insights'
 import { readingDays } from './keptDays'
 
 /**
@@ -37,12 +36,8 @@ export function weekDots(books: readonly Book[], today = localDay(), kept?: Read
   })
 }
 
-/** "✓ Read today · 8 days in a row", or what keeps the streak going. */
-export function streakLine(s: Streak): string {
-  if (s.today) return s.current > 1 ? `✓ Read today · ${s.current} days in a row` : '✓ Read today'
-  if (s.current > 0) return `🔥 ${s.current} ${s.current === 1 ? 'day' : 'days'} in a row, read today to make it ${s.current + 1}`
-  return 'Read a little today to start a streak.'
-}
+/** The greeting card's line without a streak; with one it says "🔥 8 days in a row" (bigNumber.ts). */
+export const NO_STREAK_LINE = 'Read a little today to start a streak.'
 
 /** Books lent at least a month ago: the only ones Lent out mentions on the dashboard. */
 export function longLent(books: readonly Book[], today = localDay()): Book[] {

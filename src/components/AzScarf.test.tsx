@@ -73,7 +73,7 @@ describe('AzScarf', () => {
     const { container } = render(<AzScarf books={books} year={2026} today={TODAY} />)
     expect(container.querySelectorAll('.azscarf-tassels')).toHaveLength(2)
     expect(container.querySelector('.azscarf-needle')).toBeNull()
-    expect(screen.getByText('Finished!').className).toContain('knit-tag-new')
+    expect(screen.getByText('Finished!').className).toContain('tag-new')
     // the 26th letter, Z, was done on 12 July
     expect(screen.getByText('12 Jul')).toBeTruthy()
     expect(screen.queryByText(/of 26 letters/)).toBeNull()

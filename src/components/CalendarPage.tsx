@@ -296,7 +296,7 @@ function MonthView({
   const dayKey = (d: number) => `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 
   const prefix = `${year}-${String(month).padStart(2, '0')}-`
-  // the knitted month (T-0244): each day's wool shade, one mark a day, a card at the top
+  // the month (T-0244): each day's lilac step, one mark a day, a card at the top
   const levels = useMemo(() => monthLevels(books, year, month, kept), [books, year, month, kept])
   const concertsByDay = useMemo(() => concertMarks(concerts, prefix), [concerts, prefix])
   const completed = useMemo(() => completedSeriesDays(books), [books])
@@ -428,16 +428,16 @@ function MonthView({
             ))}
           </tbody>
         </table>
-        {/* one key line (T-0244): the wool shades, then only the marks that show this month */}
+        {/* one key line (T-0244): the four lilac steps, then only the marks that show this month */}
         <p className="small-text calendar-legend calendar-key">
-          <span className="calendar-key-wool">
+          <span className="calendar-key-steps">
             Less
             <span className="calendar-key-swatches" aria-hidden>
               {[0, 1, 2, 3, 4].map((l) => (
                 <span key={l} className={`calendar-swatch level-${l}`} />
               ))}
             </span>
-            More<span className="visually-hidden"> wool: how much you read</span>
+            More<span className="visually-hidden">. Darker: you read more</span>
           </span>
           {shown.length > 0 && ' · '}
           {shown.length > 0 && (

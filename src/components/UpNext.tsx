@@ -4,6 +4,7 @@ import type { Book } from '#/lib/library'
 import { UP_NEXT_MAX, moveInUpNext, orderPatches, upNextList } from '#/lib/upNext'
 import type { AddResult } from '#/lib/upNext'
 import { Cover } from './common'
+import { useLookAttr } from './OldLook'
 import { BLIND_DATE_BOW, isBlindDate } from '#/lib/blindDate'
 
 type Update = (id: string, patch: Partial<Book>) => void
@@ -54,7 +55,7 @@ export function UpNextCard({ books, onShowBook, onUpdate }: { books: Book[]; onS
                 {i + 1}
               </span>
               <button className="cover-btn" title={b.title} aria-label={`${i + 1}. ${b.title}${isBlindDate(b) ? ' (a blind date)' : ''}`} onClick={() => onShowBook(b.id)}>
-                <Cover book={b} small />
+                <Cover book={b} small titled />
               </button>
               {/* a blind date she said yes to wears a little bow (T-0179) */}
               {isBlindDate(b) && (
@@ -82,6 +83,7 @@ export function UpNextCard({ books, onShowBook, onUpdate }: { books: Book[]; onS
 export function UpNextSwap({ add, onPick, onCancel }: { add: AddResult; onPick: (outId: string) => void; onCancel: () => void }) {
   const choices = add.order.filter((b) => !add.added.some((a) => a.id === b.id))
   const heading = useRef<HTMLHeadingElement>(null)
+  const look = useLookAttr()
   useEffect(() => {
     heading.current?.focus()
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel()
@@ -90,7 +92,7 @@ export function UpNextSwap({ add, onPick, onCancel }: { add: AddResult; onPick: 
   }, [onCancel])
   const names = add.added.map((b) => b.title).join(' and ')
   return createPortal(
-    <div className="quick-backdrop" onClick={onCancel}>
+    <div className="quick-backdrop" {...look} onClick={onCancel}>
       <section className="quick-sheet up-next-swap" role="dialog" aria-modal="true" aria-labelledby="upnext-swap-title" onClick={(e) => e.stopPropagation()}>
         <div className="quick-head">
           <h2 id="upnext-swap-title" ref={heading} tabIndex={-1}>

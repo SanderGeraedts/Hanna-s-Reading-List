@@ -53,11 +53,13 @@ beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
 describe('the today dashboard', () => {
-  it('has one Reading today card with this week, the streak, where the book is set and quick steps', () => {
+  it('has one Reading today card with this week, where the book is set and quick steps', () => {
     const onUpdate = vi.fn()
     render(<Dashboard books={[reading]} onShowBook={() => {}} accountId={null} onUpdate={onUpdate} />)
     const card = screen.getByRole('region', { name: 'Reading today' })
-    expect(within(card).getByText('🔥 2 days in a row, read today to make it 3')).toBeTruthy()
+    // the streak stands once, beside the big number (T-0275)
+    expect(screen.getAllByText('🔥 2 days in a row')).toHaveLength(1)
+    expect(within(card).queryByText(/in a row/)).toBeNull()
     expect(within(card).getByText('📍 Set in England')).toBeTruthy()
     expect(within(card).getByRole('button', { name: 'Read on 2 days so far this week. Open the calendar' })).toBeTruthy()
     fireEvent.click(within(card).getByRole('button', { name: 'Babel: 10 pages on' }))

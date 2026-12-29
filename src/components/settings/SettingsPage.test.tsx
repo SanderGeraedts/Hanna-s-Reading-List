@@ -87,11 +87,11 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('what the page holds', () => {
-  it('has the five cards in reading order, and every setting', async () => {
+  it('has the four cards in reading order, and every setting', async () => {
     render(<App />)
     await waitFor(nick)
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent?.trim())).toEqual(['📱 App', '🌈 Colours and font', '🔔 Reminders', '🎯 Darts', '🛋️ Room'])
-    for (const g of ['Tabs', 'Night mode', 'Storytel', 'Account', 'Colours', 'Font', 'Reading reminder', 'Celebrations', 'Holiday', 'Darts look', 'Sounds']) expect(screen.getByRole('group', { name: g }), g).toBeTruthy()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent?.trim())).toEqual(['📱 App', '🔔 Reminders', '🎯 Darts', '🛋️ Room'])
+    for (const g of ['Tabs', 'Night mode', 'Storytel', 'Account', 'Font', 'Reading reminder', 'Celebrations', 'Holiday', 'Darts look', 'Sounds']) expect(screen.getByRole('group', { name: g }), g).toBeTruthy()
     for (const c of [/Reminder at 20:00/, 'Darts look', 'Calm reading sounds']) expect(screen.getByRole('checkbox', { name: c })).toBeTruthy()
     expect(screen.getByText('Darts calendar')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
@@ -185,12 +185,13 @@ describe('nothing she saved is lost', () => {
     expect(server.saves).toEqual([])
   })
 
-  it('a device setting changes only itself and is kept after a reload', () => {
+  it('a device setting changes only itself and is kept after a reload; an old colour theme is quietly gone', () => {
     localStorage.setItem(ROOM, JSON.stringify({ wood: 'cherry', theme: 'library', calmSounds: true, soundVolume: 0.6 }))
     render(<App accountId={null} />)
     fireEvent.click(screen.getByRole('button', { name: 'Always' }))
     fireEvent.click(screen.getByRole('button', { name: 'Bookish serif' }))
-    expect(JSON.parse(localStorage.getItem(ROOM)!)).toMatchObject({ wood: 'cherry', theme: 'library', calmSounds: true, soundVolume: 0.6, night: 'on', font: 'bookish' })
+    expect(JSON.parse(localStorage.getItem(ROOM)!)).toMatchObject({ wood: 'cherry', calmSounds: true, soundVolume: 0.6, night: 'on', font: 'bookish' })
+    expect(JSON.parse(localStorage.getItem(ROOM)!)).not.toHaveProperty('theme')
     cleanup()
     render(<App accountId={null} />)
     expect(screen.getByRole('button', { name: 'Always' }).getAttribute('aria-pressed')).toBe('true')

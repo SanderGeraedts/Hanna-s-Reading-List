@@ -56,17 +56,18 @@ export function readToday(books: readonly Book[], today = localDay()): ReadToday
 const titles = (books: readonly Book[]) =>
   books.length <= 2 ? books.map((b) => b.title).join(' and ') : `${books[0].title}, ${books[1].title} and ${books.length - 2} more`
 
-/** "Today you read 34 pages of Dune." — or null when she hasn't read yet today. */
+/**
+ * Today's reading in words, only when the card's big number can't say it (T-0275): a sleep read, or
+ * a book without pages or minutes. Null when she hasn't read yet, or when the number says it.
+ */
 export function eveningLine(r: ReadToday): string | null {
-  if (!r.read) return null
-  const parts = [r.pages > 0 && `${r.pages} ${r.pages === 1 ? 'page' : 'pages'}`, r.minutes > 0 && `${r.minutes} min listened`].filter(Boolean)
-  if (r.books.length === 0) return 'Today you read before sleep. 🌙'
-  return parts.length ? `Today you read ${parts.join(' and ')} of ${titles(r.books)}.` : `Today you read in ${titles(r.books)}.`
+  if (!r.read || r.pages > 0 || r.minutes > 0) return null
+  return r.books.length === 0 ? 'Today you read before sleep. 🌙' : `Today you read in ${titles(r.books)}.`
 }
 
-/** The evening nudge: gentle, never a must. */
+/** The evening nudge: gentle, never a must. The streak's count stands beside the big number already. */
 export function nudgeLine(r: ReadToday, streak: number): string {
-  if (!r.read) return streak > 0 ? `Read a bit more? A few pages tonight keeps your ${streak}-day streak going. 🔥` : 'Read a bit more? A few pages tonight starts a streak.'
+  if (!r.read) return streak > 0 ? 'Read a bit more? A few pages tonight keeps your streak going. 🔥' : 'Read a bit more? A few pages tonight starts a streak.'
   return 'Read a bit more? One more chapter before bed? 🌙'
 }
 
@@ -142,7 +143,7 @@ export function tomorrowLine(books: readonly Book[], today = localDay(), dartsDa
 }
 
 /**
- * The goodnight lines, in order: tonight's sleep read, what she read today, her dog asleep in its
+ * The goodnight lines, in order: tonight's sleep read, today's reading when the big number can't say it, her dog asleep in its
  * basket (her dog's name comes from her own saved data; no line without a dog), and tomorrow.
  */
 export function goodnightLines(input: { books: readonly Book[]; today?: string; dogName?: string; dartsDays?: ReadonlySet<string> }): string[] {

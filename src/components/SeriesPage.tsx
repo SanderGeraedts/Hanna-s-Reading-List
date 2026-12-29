@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { inkOn } from '#/lib/ink'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { SORT_LABELS, allSeries, isRead, seriesNext, sortSeries, splitCompleted } from '#/lib/seriesPage'
@@ -22,11 +23,12 @@ import {
   weekdayName,
 } from '#/lib/seriesShelf'
 import type { ReleaseNote, SoonItem, TypedDay } from '#/lib/seriesShelf'
+import { BarFill } from './common'
 
 /**
- * The Series page (T-0132, D-0100), knitted in T-0242: every series on her shelf as a row of spines
+ * The Series page (T-0132, D-0100), spines since T-0242: every series on her shelf as a row of spines
  * on a little wooden shelf (read in colour, unread faded, the one she reads filled to its progress,
- * a dashed slot for a number the series skips), a knitted name tag and progress strip. On top: the
+ * an empty slot for a number the series skips), its name and a progress bar. On top: the
  * release-day note, the summary, Coming out soon and the series left hanging.
  */
 
@@ -169,10 +171,10 @@ function SummaryTags({ summary: s }: { summary: ReturnType<typeof seriesSummary>
     <section className="series-summary" aria-label="Your series">
       {(s.done > 0 || s.inProgress > 0 || s.hanging > 0) && (
         <p className="series-summary-tags">
-          {s.done > 0 && <span className="knit-tag">★ {s.done} done</span>}
-          {s.inProgress > 0 && <span className="knit-tag">{s.inProgress} in progress</span>}
+          {s.done > 0 && <span className="tag">★ {s.done} done</span>}
+          {s.inProgress > 0 && <span className="tag">{s.inProgress} in progress</span>}
           {s.hanging > 0 && (
-            <a className="knit-tag" href="#series-hanging">
+            <a className="tag" href="#series-hanging">
               {s.hanging} left hanging
             </a>
           )}
@@ -245,7 +247,7 @@ function ComingSoon({ items, onShowBook }: { items: SoonItem[]; onShowBook: (id:
       <ul className="series-soon-list">
         {shown.map((x) => (
           <li key={x.kind === 'book' ? x.book.id : `typed-${x.key}`}>
-            <span className="knit-tag series-date">{soonLabel(x)}</span>
+            <span className="tag series-date">{soonLabel(x)}</span>
             {x.kind === 'book' ? (
               <>
                 <button type="button" className="link-btn" onClick={() => onShowBook(x.book.id)}>
@@ -342,7 +344,7 @@ export function SeriesCard({
   return (
     <li className={done ? 'dash-card series-page-row done' : 'dash-card series-page-row'}>
       <div className="series-row-head">
-        <h2 className="series-name-tag">
+        <h2 className="series-name-title">
           {done && <span aria-label="finished">★ </span>}
           {r.name}
         </h2>
@@ -364,8 +366,8 @@ export function SeriesCard({
           ),
         )}
       </ol>
-      <div className={done ? 'series-knit-progress done' : 'series-knit-progress'} role="img" aria-label={`${r.read} of ${r.total} read`}>
-        <span className="knit" style={{ width: `${Math.round(share * 100)}%` }} />
+      <div className="progress-bar" role="img" aria-label={`${r.read} of ${r.total} read`}>
+        <BarFill pct={Math.round(share * 100)} />
       </div>
       <NextUp next={next} onShowBook={onShowBook} onAddUpNext={onAddUpNext} />
       {canType && <TypedDayRow typed={typed} today={today} onSetDay={onSetDay} />}
@@ -442,15 +444,6 @@ function spineSize(pages?: number): { h: number; w: number } {
   if (!pages || pages <= 0) return { h: 86, w: 20 }
   const t = Math.min(1, Math.max(0, (pages - 100) / 600))
   return { h: Math.round(76 + 20 * t), w: Math.round(16 + 10 * t) }
-}
-
-/** Dark or light ink for text on a spine colour. */
-function inkOn(color: string): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(color.trim())
-  if (!m) return '#fff'
-  const n = parseInt(m[1], 16)
-  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
-  return lum > 0.6 ? '#2b2233' : '#fff'
 }
 
 function Spine({ book, index, small, onShowBook }: { book: Book; index?: number; small?: boolean; onShowBook: (id: string) => void }) {

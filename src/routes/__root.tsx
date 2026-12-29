@@ -2,10 +2,11 @@ import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 
 import appCss from '../styles.css?url'
 import { previewClockScript } from '#/lib/devPreview'
+import { firstLookScript } from '#/lib/firstLook'
 
-/** The two faces the app is set in: Fraunces for headings, Inter for everything else. */
+/** Inter, for everything but titles: those are Nunito 800, a file of our own that is never preloaded (D-0149). */
 const FONTS =
-  'https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400&family=Inter:wght@400;500;600&display=swap'
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -21,7 +22,6 @@ export const Route = createRootRoute({
         title: "Hanna's Reading List",
       },
       // installable on a phone's home screen, for the reading reminder (#163)
-      { name: 'theme-color', content: '#231a15' },
       { name: 'apple-mobile-web-app-capable', content: 'yes' },
       { name: 'apple-mobile-web-app-title', content: 'Reading List' },
     ],
@@ -54,10 +54,13 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // the script below puts data-night, data-wallpaper and data-candle here before the app starts
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/* dev only (T-0153): ?preview=darts-night sets the clock before the app starts; a production build drops it */}
         {import.meta.env.DEV && <script dangerouslySetInnerHTML={{ __html: previewClockScript() }} />}
+        {/* night mode and candlelight before the first paint: no pale page first in bed (T-0290) */}
+        <script dangerouslySetInnerHTML={{ __html: firstLookScript() }} />
         <HeadContent />
       </head>
       <body>

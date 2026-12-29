@@ -31,7 +31,7 @@ export { useRoom } from './useRoom'
 
 /**
  * The 🎨 Room panel: wood, wallpaper, books and decorations; the shelf changes live behind it. Only
- * decorating (D-0148): colours, font, night mode, sounds, darts look, companion, holiday and
+ * decorating (D-0148): font, night mode, sounds, darts look, companion, holiday and
  * celebrations are on the ⚙️ Settings page.
  */
 export function RoomPanel({
@@ -86,7 +86,7 @@ export function RoomPanel({
       </div>
       {onSettings && (
         <button type="button" className="link-btn room-to-settings" onClick={onSettings}>
-          Colours, font, night mode, sounds and more: <span aria-hidden>⚙️</span> Settings ›
+          Font, night mode, sounds and more: <span aria-hidden>⚙️</span> Settings ›
         </button>
       )}
 
@@ -103,7 +103,7 @@ export function RoomPanel({
       </div>
 
       <div className="room-row" role="group" aria-label="Wallpaper colour">
-        <span className="muted small-text">Wallpaper colour (every page)</span>
+        <span className="muted small-text">Wallpaper colour: on the wall of your room; the pages take its colour</span>
         <div className="room-choices">
           {(Object.keys(WALLPAPERS) as Wallpaper[]).map((w) => (
             <button key={w} className={`room-choice${room.wallpaper === w ? ' active' : ''}`} aria-pressed={room.wallpaper === w} onClick={() => onRoom({ ...room, wallpaper: w })}>

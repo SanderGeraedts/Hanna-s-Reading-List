@@ -11,50 +11,62 @@ import { CreaturesPreview } from '#/components/creatures/CreaturesPreview'
 export const Route = createFileRoute('/style')({ component: StylePage })
 
 const COLOURS: Array<[string, string]> = [
-  ['--bg', 'Background, behind everything'],
-  ['--surface', 'Cards and panels'],
-  ['--surface-solid', 'Dialogs and sheets'],
-  ['--surface-sunken', 'Inputs and empty squares'],
-  ['--surface-raised', 'Secondary buttons'],
+  ['--page', 'The page behind everything, one plain colour'],
+  ['--page-title', 'The page’s own title'],
+  ['--header-ink', 'Text straight on the page'],
+  ['--header-muted', 'Helper text straight on the page'],
+  ['--surface', 'Cards'],
+  ['--surface-sunken', 'A well in a card'],
+  ['--surface-raised', 'Fields, plain buttons'],
   ['--border', 'Lines'],
-  ['--border-strong', 'Stronger lines, button outlines'],
-  ['--text', 'Text (cream)'],
+  ['--border-strong', 'Outlines of buttons and fields'],
+  ['--text', 'Text: dark plum'],
   ['--muted', 'Helper text'],
-  ['--accent', 'Warm gold: buttons and medals'],
-  ['--accent-soft', 'Gold wash: ticked, chosen'],
-  ['--accent-line', 'Gold outline'],
+  ['--title', 'Titles and numbers'],
+  ['--accent', 'Links, ticks, focus'],
+  ['--accent-soft', 'Wash behind what is chosen'],
+  ['--button-fill', 'The main button'],
+  ['--gold', 'Only what is special: stars, medals, done'],
   ['--warning', 'Behind, a reminder'],
   ['--danger', 'Remove, wrong'],
-  ['--wall-top', 'Wallpaper: pale lavender at the top'],
-  ['--wall-mid', 'Wallpaper: lilac'],
-  ['--wall-floor', 'Wallpaper: deeper lilac at the floor (3D room)'],
-  ['--header-ink', 'Text straight on the wallpaper'],
-  ['--header-muted', 'Helper text straight on the wallpaper'],
+  ['--pill-bg', 'Round buttons on the page and over the room'],
+  ['--veil', 'Over the page, behind a pop-up'],
 ]
 
-/** Hanna's pastels (D-0112): for what is chosen, progress and highlights; lilac first */
+/** One soft pastel per kind of card (data-tint, D-0149); lilac when in doubt. */
 const PASTELS: Array<[string, string]> = [
-  ['lilac', 'Her favourite: chosen tabs and chips, progress'],
-  ['pink', 'Progress, in turn'],
-  ['mint', 'Progress, in turn'],
-  ['blue', 'Progress, in turn; silver medals'],
-  ['peach', 'Waiting for you; bronze medals'],
-  ['butter', 'Treats (cookies); gold medals'],
+  ['lilac', 'Reading, books, whatever is chosen'],
+  ['pink', 'Goals; the best one in a chart'],
+  ['mint', 'Challenges, letters'],
+  ['blue', 'The year she compares with'],
+  ['peach', 'Waiting for you'],
+  ['butter', 'Treats'],
 ]
 
 const SIZES: Array<[string, string]> = [
+  ['--fs-tiny', 'Tiny: only in dense grids'],
   ['--fs-small', 'Small: helper text, chips, small buttons'],
   ['--fs-body', 'Normal: everything else'],
-  ['--fs-large', 'Large: emphasis, facts'],
-  ['--fs-heading', 'Heading: block titles'],
+  ['--fs-large', 'Large: book titles in lists'],
+  ['--fs-section', 'Section: headings between cards'],
+  ['--fs-title', 'Title: card titles'],
+  ['--fs-page', 'Page: the page’s own title'],
   ['--fs-number', '42'],
+  ['--fs-number-big', '343'],
 ]
+const ROUND = new Set(['--fs-section', '--fs-title', '--fs-page', '--fs-number', '--fs-number-big'])
 
-const SPACES = ['--space-1', '--space-2', '--space-3', '--space-4', '--space-5']
+const SPACES = ['--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-6', '--gap-cards', '--card-pad']
 const RADII: Array<[string, string]> = [
-  ['--radius-card', 'Cards'],
-  ['--radius-small', 'Inputs, squares'],
+  ['--radius-card', 'Cards, menus'],
+  ['--radius-small', 'Fields, squares'],
+  ['--radius-cover', 'Covers'],
+  ['--radius-sheet', 'A sheet, its top only'],
   ['--radius-pill', 'Buttons, chips'],
+]
+const SHADOWS: Array<[string, string]> = [
+  ['--shadow-card', 'Cards'],
+  ['--shadow-float', 'What lies over the page'],
 ]
 
 function StylePage() {
@@ -64,7 +76,7 @@ function StylePage() {
   return (
     <main className="style-page">
       <h1>Design system</h1>
-      <p className="muted">The cosy library, refreshed. Everything in the app is built from these.</p>
+      <p className="muted">Light paper, lilac first (D-0149). Every normal page is built from these.</p>
 
       <section>
         <h2>Colours</h2>
@@ -80,8 +92,8 @@ function StylePage() {
       </section>
 
       <section>
-        <h2>Pastel accents</h2>
-        <p className="muted">Beside the gold, never on a spine, the wood or the wallpaper. Each has a soft wash for backgrounds; text on a pastel fill is --pastel-ink.</p>
+        <h2>Pastels</h2>
+        <p className="muted">One per kind of card. Each has an ink, a soft wash, and a fill with its edge for bars and chosen things.</p>
         <div className="style-swatches">
           {PASTELS.map(([name, use]) => (
             <div key={name} className="style-swatch">
@@ -89,13 +101,15 @@ function StylePage() {
               <code>--pastel-{name}</code>
               <span style={{ background: `var(--pastel-${name}-soft)` }} />
               <code>--pastel-{name}-soft</code>
+              <span style={{ background: `var(--fill-${name})`, borderColor: `var(--line-${name})` }} />
+              <code>--fill-{name}, --line-{name}</code>
               <small className="muted">{use}</small>
             </div>
           ))}
           <div className="style-swatch">
-            <span style={{ background: 'var(--pastel-lilac)', color: 'var(--pastel-ink)', display: 'grid', placeItems: 'center', fontWeight: 600 }}>Aa</span>
-            <code>--pastel-ink</code>
-            <small className="muted">Text on a pastel fill</small>
+            <span style={{ background: 'var(--fill-lilac)', color: 'var(--fill-ink)', display: 'grid', placeItems: 'center', fontWeight: 600 }}>Aa</span>
+            <code>--fill-ink</code>
+            <small className="muted">Text on a fill</small>
           </div>
         </div>
       </section>
@@ -105,14 +119,14 @@ function StylePage() {
         {SIZES.map(([name, sample]) => (
           <p key={name} className="style-row">
             <code>{name}</code>
-            <span style={{ fontSize: `var(${name})`, fontFamily: name === '--fs-heading' || name === '--fs-number' ? 'var(--serif)' : undefined }}>
+            <span style={{ fontSize: `var(${name})`, fontFamily: ROUND.has(name) ? 'var(--title-font)' : undefined }}>
               {sample}
             </span>
           </p>
         ))}
         <p className="style-row">
-          <code>--serif</code>
-          <span style={{ fontFamily: 'var(--serif)', fontSize: 'var(--fs-large)' }}>Fraunces, for titles and facts</span>
+          <code>--title-font</code>
+          <span style={{ fontFamily: 'var(--title-font)', fontSize: 'var(--fs-large)' }}>Round letters, for titles and numbers</span>
         </p>
         <p className="style-row">
           <code>--sans</code>
@@ -121,7 +135,7 @@ function StylePage() {
       </section>
 
       <section>
-        <h2>Spacing and corners</h2>
+        <h2>Spacing, corners and shadows</h2>
         <div className="style-spaces">
           {SPACES.map((name) => (
             <div key={name} className="style-row">
@@ -133,6 +147,12 @@ function StylePage() {
         <div className="style-radii">
           {RADII.map(([name, use]) => (
             <div key={name} className="style-radius" style={{ borderRadius: `var(${name})` }}>
+              <code>{name}</code>
+              <small className="muted">{use}</small>
+            </div>
+          ))}
+          {SHADOWS.map(([name, use]) => (
+            <div key={name} className="style-radius" style={{ borderRadius: 'var(--radius-card)', boxShadow: `var(${name})` }}>
               <code>{name}</code>
               <small className="muted">{use}</small>
             </div>
@@ -215,7 +235,7 @@ function StylePage() {
       <section className="style-creatures">
         <h2>Creatures</h2>
         <p className="small-text">
-          The 20 book creatures (T-0027), turning slowly on the wallpaper. Nothing in the app links to them yet.
+          The 20 book creatures (T-0027), turning slowly.
         </p>
         <ClientOnly fallback={<p className="small-text">Building the creatures…</p>}>
           <CreaturesPreview />

@@ -4,7 +4,7 @@ import { formatPublished, normalizeIsbn, parsePublished, publishedYear } from '#
 import { seriesGroups } from '#/lib/series'
 import { suggest } from '#/lib/suggest'
 import { notesOf } from '#/lib/journal'
-import { formatDuration, hasAudio, lengthPatch, linkOnFormatChange, listenOnly, listenPages, listenText, parseDuration } from '#/lib/listening'
+import { formatDuration, hasAudio, lengthPatch, linkOnFormatChange, listenOnly, listenPages, parseDuration } from '#/lib/listening'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { Book, BookFormat, ReadingStatus } from '#/lib/library'
 import { FORMAT_LABELS, STATUS_LABELS, formatsOf, localDay, timesRead, withFormats } from '#/lib/library'
@@ -24,6 +24,9 @@ import type { BookPose } from '#/lib/pose'
 import type { SeriesInfo } from '#/lib/series'
 import type { SeriesChoice } from '#/lib/sleepSeries'
 import { StarRating } from './StarRating'
+import { Cover } from './common'
+import { useCountUp } from './useCountUp'
+import { panelNumber } from '#/lib/panelNumber'
 import { ReactionStickers } from './ReactionStickers'
 import { AwardNominate } from './Awards'
 import { NO_SPICE, ratingText, spiceText } from '#/lib/ratings'
@@ -41,7 +44,6 @@ import { PanelPriceField } from './PriceField'
 import { ownsCopy } from '#/lib/price'
 import { ebookHref } from '#/lib/ebookLink'
 import { findBackText } from '#/lib/findBackText'
-import { stoppedAtText } from '#/lib/didNotFinish'
 import { bookCheckout } from '#/lib/darts/bookmark'
 import { SHEET_MAX, SHEET_MIN_PX, clampSheetPx, headerShareOf, openingSheetPx, sheetCap } from './inspectPlacement'
 import { Suggestions } from './Suggestions'
@@ -247,6 +249,50 @@ function useSheet(onSheet?: (share: number) => void, headerPx = 0) {
     : {}
 
   return { isSheet, height, handlers, panel }
+}
+
+/** A title's words with the pencil on the line of the last one (a very long last word may still break). */
+function TitleEnd({ title, children }: { title: string; children: React.ReactNode }) {
+  const at = title.trimEnd().lastIndexOf(' ') + 1
+  const last = title.slice(at)
+  return last.length > 16 ? (
+    <>
+      {title}
+      {children}
+    </>
+  ) : (
+    <>
+      {title.slice(0, at)}
+      <span className="title-end">
+        {last}
+        {children}
+      </span>
+    </>
+  )
+}
+
+/** The one big number beside the cover, and the small line under it (T-0275): panelNumber.ts says which. */
+function PanelBig({ book }: { book: Book }) {
+  const n = panelNumber(book)
+  const shown = useCountUp(n.value ?? 0)
+  const big = n.value !== undefined || n.text || n.stars
+  if (!big && !n.under) return null
+  return (
+    <p className="panel-number">
+      {big && (
+        <span className={`panel-number-big${n.soft ? ' soft' : ''}`}>
+          {n.value !== undefined ? `${shown.toLocaleString('en-GB')}${n.after ?? ''}` : (n.text ?? n.stars)}
+          {n.stars && (
+            <span className="panel-star" aria-label="stars" role="img">
+              {' '}
+              ★
+            </span>
+          )}
+        </span>
+      )}
+      {n.under && <span className="panel-number-under">{n.under}</span>}
+    </p>
+  )
 }
 
 export function BookPanel({
@@ -497,6 +543,12 @@ export function BookPanel({
     tabRefs.current[id]?.focus()
   }
 
+  const close = (
+    <button className="icon-btn" onClick={onClose} aria-label="Put back on the shelf">
+      ×
+    </button>
+  )
+
   return (
     <aside
       ref={sheet.panel}
@@ -504,26 +556,33 @@ export function BookPanel({
       aria-label={`Details for ${book.title}`}
       style={sheet.height ? { height: sheet.height } : undefined}
     >
-      <div className="sheet-grab" {...sheet.handlers}>
-        {sheet.isSheet && <div className="sheet-handle" aria-hidden />}
-        <div className="panel-top">
+      {/* on a phone the handle and × stay on top, and the cover block scrolls away under them */}
+      {sheet.isSheet && (
+        <div className="sheet-grab" {...sheet.handlers}>
+          <div className="sheet-handle" aria-hidden />
+          {close}
+        </div>
+      )}
+      <div className="panel-book">
+        <Cover book={book} titled />
         <div className="panel-title">
           {titleDraft === null ? (
             // focusable so closing a dialog opened from the panel ("I bought it ›") can come
             // back here: the row it was pressed on is gone, the book is on the shelf (D-0074 §5)
             <h2 id="book-panel-title" tabIndex={-1}>
-              {book.title}
-              <button
-                className="icon-btn rename"
-                onClick={() => {
-                  cancelTitle.current = false
-                  setTitleDraft(book.title)
-                }}
-                aria-label="Rename"
-                title="Rename"
-              >
-                ✎
-              </button>
+              <TitleEnd title={book.title}>
+                <button
+                  className="icon-btn rename"
+                  onClick={() => {
+                    cancelTitle.current = false
+                    setTitleDraft(book.title)
+                  }}
+                  aria-label="Rename"
+                  title="Rename"
+                >
+                  ✎
+                </button>
+              </TitleEnd>
             </h2>
           ) : (
             <input
@@ -577,31 +636,25 @@ export function BookPanel({
               </span>
             )}
           </p>
-          <p className="muted">
-            {[
-              book.published ? formatPublished(book.published) : book.year,
-              book.pages && !byTime && `${book.pages} pages`,
-              audio && book.minutes && listenText(book.minutes),
-              book.isbn && `ISBN ${book.isbn}`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-          {(storytel || ebookHref(book.ebookUrl)) && (
-            <div className="open-links">
-              {storytel && (
-                <a className="btn small storytel-link" href={storytel} target="_blank" rel="noopener noreferrer">
-                  <span aria-hidden>▶</span> Open in Storytel
-                </a>
-              )}
-              <EbookButton link={book.ebookUrl} />
-            </div>
-          )}
+          {/* another book or another status shows its number at once; only a change of the number counts */}
+          <PanelBig key={`${book.id} ${book.status}`} book={book} />
         </div>
-        <button className="icon-btn" onClick={onClose} aria-label="Put back on the shelf">
-          ×
-        </button>
-      </div>
+        {!sheet.isSheet && close}
+        {(book.published || book.year || book.isbn) && (
+          <p className="muted small-text panel-facts">
+            {[book.published ? formatPublished(book.published) : book.year, book.isbn && `ISBN ${book.isbn}`].filter(Boolean).join(' · ')}
+          </p>
+        )}
+        {(storytel || ebookHref(book.ebookUrl)) && (
+          <div className="panel-book-links">
+            {storytel && (
+              <a className="btn small storytel-link" href={storytel} target="_blank" rel="noopener noreferrer">
+                <span aria-hidden>▶</span> Open in Storytel
+              </a>
+            )}
+            <EbookButton link={book.ebookUrl} />
+          </div>
+        )}
       </div>
 
       <div className="tabs panel-tabs" role="tablist" aria-label="Book details">
@@ -651,11 +704,6 @@ export function BookPanel({
       )}
       {someday && book.status === 'want' && !book.wish && <SomedayMove book={book} onSomeday={someday.on} full={someday.full} onMove={someday.onMove} onSleep={someday.onSleep} />}
 
-      {/* put aside (#187): how far she got; the progress is kept for when she tries again */}
-      {book.status === 'dnf' && stoppedAtText(book, true) && (
-        <p className="muted small-text stopped-at">{stoppedAtText(book, true)}</p>
-      )}
-
       {(book.status === 'reading' || book.status === 'paused') && (
         <div className="field" role="group" aria-labelledby="progress-label">
           <span id="progress-label">Progress</span>
@@ -667,6 +715,7 @@ export function BookPanel({
             max={100}
             step={1}
             value={pct}
+            style={{ '--share': `${pct}%` } as React.CSSProperties}
             aria-label="Progress"
             onChange={(e) => onProgress(Number(e.target.value) / 100)}
           />

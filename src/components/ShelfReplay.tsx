@@ -30,17 +30,8 @@ export interface ReplayProps {
   wood: Wood
 }
 
-function useAccent(): string {
-  return useMemo(() => {
-    if (typeof document === 'undefined') return '#e0a040'
-    const v = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()
-    try {
-      return v ? `#${new THREE.Color(v).getHexString()}` : '#e0a040'
-    } catch {
-      return '#e0a040'
-    }
-  }, [])
-}
+/** The gold of the walnut look (styles.css), which the replay has as a whole: the glow of a finished book. */
+const GLOW = '#d9a85b'
 
 /** The books' sizes, from bookLooks via the shelf's own bookDims. */
 function useDims(books: Book[]): Map<string, BookDims> {
@@ -248,14 +239,13 @@ function bookMaterial(accent: string): THREE.MeshLambertMaterial {
 
 function ReplayScene({ plan, props, time, reduced, drawRef }: { plan: ReplayPlan; props: ReplayProps; time: React.RefObject<number>; reduced: boolean; drawRef: React.RefObject<() => void> }) {
   const { invalidate, camera, size } = useThree()
-  const accent = useAccent()
   const dims = useDims(props.books)
   const byId = useMemo(() => new Map(props.books.map((b) => [b.id, b])), [props.books])
   const ids = useMemo(() => [...new Set(plan.pacing.steps.map((s) => s.event.id))], [plan])
   const slot = useMemo(() => new Map(ids.map((id, i) => [id, i])), [ids])
   const count = ids.length + 1 // one more for a reduced-motion finish's fading pale copy
   const mesh = useRef<THREE.InstancedMesh>(null)
-  const material = useMemo(() => bookMaterial(accent), [accent])
+  const material = useMemo(() => bookMaterial(GLOW), [])
   const colours = useMemo(() => {
     const real = new Map<string, THREE.Color>()
     const pale = new Map<string, THREE.Color>()
@@ -401,7 +391,7 @@ export function ShelfReplayDialog({ props, onClose, returnFocus }: { props: Repl
   const end = `Today, ${tickerDay(props.to)}`
   // over the whole app, never under the bottom bar (T-0273)
   return createPortal(
-    <div className="quick-backdrop replay-backdrop" onClick={onClose}>
+    <div className="quick-backdrop replay-backdrop" data-look="walnut" onClick={onClose}>
       <section className="quick-sheet replay-sheet" role="dialog" aria-modal="true" aria-labelledby="replay-heading" ref={sheet} onClick={(e) => e.stopPropagation()}>
         <div className="quick-head">
           <h2 id="replay-heading">Your {props.year} so far</h2>

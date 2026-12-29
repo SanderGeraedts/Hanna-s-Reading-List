@@ -37,7 +37,7 @@ import { minutesByDay as podcastMinutesByDay } from '#/lib/podcasts/listening'
  * showing. The page is not arrangeable: she stars what she wants to keep an
  * eye on over on the dashboard.
  *
- * T-0241: three tabs, This year (the pickers), All years and Records (all time); knitted bars;
+ * T-0241: three tabs, This year (the pickers), All years and Records (all time); plain bars;
  * Book lengths and Pace on the first two. The old per-period Records card is now Highlights.
  */
 

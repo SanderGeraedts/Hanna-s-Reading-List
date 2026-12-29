@@ -1,20 +1,17 @@
 import { useContext, useMemo } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
-import { readingStreak } from '#/lib/insights'
 import { position, quickBooks, stepOf, stepPatch } from '#/lib/quickUpdate'
 import { dayText, daysToFinish } from '#/lib/finishEstimate'
-import { placeLine, streakLine, weekDots } from '#/lib/todayDashboard'
-import { Cover } from './common'
+import { placeLine, weekDots } from '#/lib/todayDashboard'
+import { BarFill, Cover } from './common'
 import { OpenLink } from './OpenLink'
 import { deriveOrders, openOrder } from '#/lib/bookshop/orders'
 import { OrderRow } from './bookshop/BookshopCard'
-import type { OrderPet } from './bookshop/BookshopCard'
 import { useReducedMotion } from './creatures/pose'
 import { DartsLookOn } from './darts/lookContext'
 import { checkoutSaying, pagesLeft } from '#/lib/darts/sayings'
 import { useKeptDays } from './KeptDaysContext'
-import { useHoliday, useStreakDays } from './StreakContext'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import { DartsLine } from './darts/DartsLine'
 import { BracketLine } from './darts/predict/BracketLine'
@@ -26,8 +23,8 @@ type Update = (id: string, patch: Partial<Book> | ((book: Book) => Partial<Book>
 
 /**
  * Reading today (T-0124, D-0093): the one card about the books she is on, in place of the strip
- * at the top, Currently reading, Finish by and the week calendar. This week as seven dots, the
- * streak in a line, and per book: progress, the finish day, where it is set, and + to log today's
+ * at the top, Currently reading, Finish by and the week calendar. This week as seven dots (the
+ * streak stands beside the big number, DayStrip, T-0275), and per book: progress, the finish day, where it is set, and + to log today's
  * reading without opening the book (the same steps as the 📖 quick update).
  */
 export function ReadingTodayCard({
@@ -38,7 +35,6 @@ export function ReadingTodayCard({
   onOpenMap,
   welcomeLine,
   goalLine,
-  pet = null,
   darts,
   onOpenDarts,
   onOpenBracket,
@@ -53,9 +49,7 @@ export function ReadingTodayCard({
   welcomeLine?: string | null
   /** this week's goal, Monday to Saturday (T-0137): "This week: read on 4 days" */
   goalLine?: string | null
-  /** the pet that brings a customer order: her shelf pet, else her current pet (T-0136) */
-  pet?: OrderPet | null
-  /** darts (T-0150): one line under the streak, never a block (D-0093) */
+  /** darts (T-0150): one line under the week, never a block (D-0093) */
   darts?: DartsState
   onOpenDarts?: () => void
   /** the 🔮 bracket line while a bracket tab shows (T-0170) */
@@ -75,10 +69,6 @@ export function ReadingTodayCard({
   }, [books, today])
   const reduce = useReducedMotion()
   const dots = useMemo(() => weekDots(books, today, kept), [books, today, kept])
-  // a repaired day (skip days) keeps the streak going
-  const streakDays = useStreakDays()
-  const { holiday } = useHoliday()
-  const streak = useMemo(() => readingStreak(books, undefined, streakDays, holiday), [books, streakDays, holiday])
   const all = useMemo(() => quickBooks(books), [books])
   // a sleep read she is on is not in Reading today: it is only on the Sleep shelf (Hanna, 3 December 2026)
   const sleep = useMemo(() => sleepReadIds(books), [books])
@@ -100,18 +90,8 @@ export function ReadingTodayCard({
         ))}
       </button>
       {welcomeLine && <p className="small-text reading-welcome">{welcomeLine}</p>}
-      <p className={`small-text reading-streak${goalLine ? ' with-goal' : ''}`}>
-        {/* the streak is about her days: one tap to the calendar (Hanna, 3 Dec 2026) */}
-        {onOpenCalendar ? (
-          <button type="button" className="link-btn" onClick={onOpenCalendar}>
-            {streakLine(streak)}
-          </button>
-        ) : (
-          streakLine(streak)
-        )}
-      </p>
       {goalLine && <p className="muted small-text reading-goal">{goalLine}</p>}
-      {/* music practice (T-0156 Design A1): one toggle line under the streak, above darts */}
+      {/* music practice (T-0156 Design A1): one toggle line under the week, above darts */}
       {onOpenOrchestra ? (
         <div className="practice-row">
           <PracticeLine today={today} />
@@ -136,7 +116,7 @@ export function ReadingTodayCard({
           ))}
         </ul>
       )}
-      {order && <OrderRow order={order} today={today} pet={pet} reduce={reduce} onShowBook={onShowBook} line />}
+      {order && <OrderRow order={order} today={today} reduce={reduce} onShowBook={onShowBook} line />}
       {paused.length > 0 && (
         <p className="muted small-text">
           Paused:{' '}
@@ -173,7 +153,7 @@ function ReadingRow({ book, onShowBook, onUpdate, onOpenMap }: { book: Book; onS
           <strong>{book.title}</strong>
         </button>
         <span className="progress-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${book.title} progress`}>
-          <span style={{ width: `${pct}%` }} />
+          <BarFill pct={pct} />
         </span>
         <span className="muted small-text">
           {at.value} {at.of}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useLookAttr } from './OldLook'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { christmasCollection, christmasDays } from '#/lib/christmas'
@@ -28,6 +29,7 @@ export function ChristmasCollection({
   const [shown, setShown] = useState<string | null>(null)
   const sheet = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
+  const look = useLookAttr()
   const closeRef = useRef(onClose)
   closeRef.current = onClose
 
@@ -63,7 +65,7 @@ export function ChristmasCollection({
 
   // over the whole page, not inside the card that opened it (a card can be a containing block)
   return createPortal(
-    <div className="quick-backdrop xmas-backdrop" onClick={onClose}>
+    <div className="quick-backdrop xmas-backdrop" {...look} onClick={onClose}>
       <section
         ref={sheet}
         className="quick-sheet xmas-collection"

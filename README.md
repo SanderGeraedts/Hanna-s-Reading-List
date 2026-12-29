@@ -103,5 +103,9 @@ src/
     languages.ts               language codes, names, and a guess from the title
     titles.ts                  tidying edition notes out of titles
     useBookDetails.ts          fills in genres and language for books added before those existed
+    look.ts                    fonts, and the views that still have the older dark cards
+    firstLook.ts               the light, night or candlelight set before the first paint
+  routes/style.tsx             /style: every colour, size and building block on one page
+  styles.css                   the look (D-0149): the shared set at the top, checked by lib/lookGuard.test.ts
 deploy/nas/                    account server: Compose file, Tailscale serve config, PocketBase schema, setup guide
 ```

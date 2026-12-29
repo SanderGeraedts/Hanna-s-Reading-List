@@ -4,6 +4,7 @@ import type { Book } from '#/lib/library'
 import { analyzeCover, coverUrlForId, spineFromCover } from '#/lib/cover'
 import { getCoverChoices } from '#/server/openLibrary'
 import { shrinkImage } from '#/lib/coverPhoto'
+import { useLookAttr } from './OldLook'
 
 interface Props {
   book: Book
@@ -17,6 +18,7 @@ interface Props {
  */
 export function CoverPicker({ book, onChange, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const look = useLookAttr()
   const [choices, setChoices] = useState<number[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -72,6 +74,7 @@ export function CoverPicker({ book, onChange, onClose }: Props) {
     <dialog
       ref={dialog}
       className="dialog"
+      {...look}
       onClose={onClose}
       onClick={(e) => {
         if (e.target === dialog.current) dialog.current?.close()

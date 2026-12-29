@@ -107,7 +107,7 @@ describe('Your week (Sundays)', () => {
 })
 
 describe('welcome back', () => {
-  it('on a full-welcome day: the card on top, its button opens its book; Reading today keeps its streak line and shows no goal line', () => {
+  it('on a full-welcome day: the card on top, its button opens its book; the greeting card has the streak line and Reading today shows no goal line', () => {
     at('2026-12-02')
     const onShowBook = vi.fn()
     // last read on Wednesday 25 November: 6 days without reading; last week had reading (a goal would exist)
@@ -124,7 +124,9 @@ describe('welcome back', () => {
     expect(within(card).queryByRole('button', { name: /close/i })).toBeNull()
     expect(document.querySelector('.dashboard > section')).toBe(card)
     const reading = screen.getByRole('region', { name: 'Reading today' })
-    expect(within(reading).getByText('Read a little today to start a streak.')).toBeTruthy()
+    // the streak's line stands on the greeting card, once (T-0275)
+    expect(screen.getAllByText('Read a little today to start a streak.')).toHaveLength(1)
+    expect(within(reading).queryByText(/streak/)).toBeNull()
     expect(within(reading).queryByText(/This week:/)).toBeNull()
     expect(within(reading).queryByText('👋 Nice to see you')).toBeNull()
   })

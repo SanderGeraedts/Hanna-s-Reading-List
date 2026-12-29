@@ -29,16 +29,24 @@ describe('what she read today', () => {
     const r = readToday(books, TODAY)
     expect(r).toMatchObject({ read: true, pages: 40, minutes: 30 })
     expect(r.books.map((b) => b.title)).toEqual(['Dune', 'Audio'])
-    expect(eveningLine(r)).toBe('Today you read 40 pages and 30 min listened of Dune and Audio.')
+    // the greeting card's big number says it (T-0275)
+    expect(eveningLine(r)).toBeNull()
   })
 
-  it('says nothing yet when she has not read today, and the nudge mentions her streak', () => {
+  it('says nothing yet when she has not read today, and the nudge leaves the count to the big number', () => {
     const r = readToday([book('Dune', { pages: 300, readingLog: { '2026-12-01': 0.1 } })], TODAY)
     expect(r.read).toBe(false)
     expect(eveningLine(r)).toBeNull()
-    expect(nudgeLine(r, 5)).toContain('5-day streak')
+    expect(nudgeLine(r, 5)).toBe('Read a bit more? A few pages tonight keeps your streak going. 🔥')
     expect(nudgeLine(r, 0)).toContain('starts a streak')
     expect(nudgeLine({ ...r, read: true }, 5)).toContain('One more chapter')
+  })
+})
+
+describe('today in words, only when the big number has nothing to say (T-0275)', () => {
+  it('a sleep read only, and a book without pages or minutes', () => {
+    expect(eveningLine(readToday([book('Moon', { status: 'reading', sleepRead: true, pages: 200, readingLog: { [TODAY]: 0.1 } })], TODAY))).toBe('Today you read before sleep. 🌙')
+    expect(eveningLine(readToday([book('Zine', { status: 'reading', readingLog: { [TODAY]: 0.1 } })], TODAY))).toBe('Today you read in Zine.')
   })
 })
 

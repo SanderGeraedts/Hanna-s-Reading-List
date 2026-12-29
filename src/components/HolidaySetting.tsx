@@ -144,11 +144,11 @@ export function HolidaySetting({
           <div className="holiday-dates">
             <label>
               <span className="small-text">From</span>
-              <input type="date" value={from} min={today} onChange={(e) => setFrom(e.target.value)} />
+              <input className="input" type="date" value={from} min={today} onChange={(e) => setFrom(e.target.value)} />
             </label>
             <label>
               <span className="small-text">To</span>
-              <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+              <input className="input" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
             </label>
           </div>
           {!valid && <p className="muted small-text">{days > HOLIDAY_MAX_DAYS ? `A holiday is at most ${HOLIDAY_MAX_DAYS} days.` : 'Pick a last day on or after the first.'}</p>}

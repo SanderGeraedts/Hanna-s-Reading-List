@@ -580,7 +580,7 @@ export function CreaturesPage({ books, startChoose, onChooseOpened, startStep, o
         </div>
         )}
         {/* the album moved to 📚 Albums (Hanna, 5 Dec 2026) */}
-        {home && !shopView && <AlbumLink id="creatures" label={`Album · ${c.found.size} found`} />}
+        {home && !shopView && <AlbumLink id="creatures" label={`Album · ${c.found.size} found`} className="on-wallpaper" />}
         <p className="visually-hidden" role="status" aria-live="polite">
           {said}
         </p>

@@ -13,6 +13,7 @@ import type { Concert } from '#/lib/concerts'
 // dashboard are up before it; until it arrives the stage shows the same "Building the shelf…"
 const SafeBookshelf = lazy(() => import('#/components/SafeBookshelf').then((m) => ({ default: m.SafeBookshelf })))
 import { useNarrow } from '#/components/common'
+import { OldLook, ViewLook } from '#/components/OldLook'
 import { ShelfPanButtons } from '#/components/ShelfPanButtons'
 import type { PanDirection, PanEdges } from '#/lib/shelfPan'
 import { SHELF_CONTROLS_ATTR } from '#/lib/shelfPan'
@@ -1917,8 +1918,11 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           </Suspense>
         )}
         {/* her panel also opens over the dashboard, from the dog line in Reading today (T-0155) */}
-        <DogSheetWhenOpen />
+        <OldLook>
+          <DogSheetWhenOpen />
+        </OldLook>
         {dartsTrophy !== undefined && (
+          <OldLook>
           <TrophyCard
             trophy={dartsTrophy}
             books={books}
@@ -1929,6 +1933,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               openDarts()
             }}
           />
+          </OldLook>
         )}
 
         {loaded && books.length === 0 && (
@@ -1987,6 +1992,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             ← Valley
           </button>
         )}
+        {/* one page at a time; the worlds, the games and Darts still on their walnut cards, as a whole (look.ts) */}
+        <ViewLook view={view}>
         {/* the village, the pond, her creatures, the garden and the Choice tree on one felt page (T-0231, 17 Dec 2026) */}
         {view === 'valley' && (
           <ClientOnly fallback={null}>
@@ -2331,6 +2338,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             />
           </PageWhileLoading>
         )}
+        </ViewLook>
       </main>
 
       <Suspense fallback={null}>
@@ -2350,6 +2358,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         />
       )}
       {wishing && (
+        <OldLook>
         <WishCard
           books={books}
           choices={wishChoices}
@@ -2361,8 +2370,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           }}
           onClose={() => setWishing(false)}
         />
+        </OldLook>
       )}
       {blindDating && (
+        <OldLook>
         <BlindDateCard
           choices={wishChoices}
           onAccept={(book) => {
@@ -2373,6 +2384,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           }}
           onClose={() => setBlindDating(false)}
         />
+        </OldLook>
       )}
       {sleepPicking && (
         <SomedayToSleep
@@ -2384,6 +2396,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         />
       )}
       {touring && (
+        <OldLook>
         <PileTournament
           key={touringSomeday ? 'someday' : 'pile'}
           choices={touringSomeday ? somedayTournamentChoices : wishChoices}
@@ -2395,6 +2408,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           }}
           onClose={() => setTouring(false)}
         />
+        </OldLook>
       )}
       {tourAsking && (
         // 🏆 on To read with 4+ books on both (T-0259): which one plays

@@ -10,9 +10,8 @@ import type { FeltColour, PatchShape } from '#/lib/feltPatch'
  */
 
 export const FELT_FILTER = 'felt-patch'
-export const YARN_FILTER = 'felt-yarn'
 
-/** The page's one block of felt filters: `felt-patch` for patches, `felt-yarn` for a ring's yarn. */
+/** The page's one block of felt filters: `felt-patch` for patches. */
 export function FeltDefs() {
   return (
     <svg className="felt-defs" width="0" height="0" aria-hidden focusable="false">
@@ -38,22 +37,6 @@ export function FeltDefs() {
             <feMergeNode in="rim" />
             <feMergeNode in="darkIn" />
             <feMergeNode in="lightIn" />
-          </feMerge>
-        </filter>
-        {/* yarn: a fuzzy edge and twisted fibres along a thick stroke, with a small shadow */}
-        <filter id={YARN_FILTER} x="-15%" y="-15%" width="130%" height="135%" colorInterpolationFilters="sRGB">
-          <feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves={1} seed={5} result="fibre" />
-          <feDisplacementMap in="SourceGraphic" in2="fibre" scale={0.9} xChannelSelector="R" yChannelSelector="G" result="fuzz" />
-          <feColorMatrix in="fuzz" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="alpha" />
-          <feGaussianBlur in="alpha" stdDeviation={0.6} result="spread" />
-          <feOffset in="spread" dx={0.2} dy={0.7} result="drop" />
-          <feColorMatrix in="drop" type="matrix" values="0 0 0 0 0.1  0 0 0 0 0.07  0 0 0 0 0.05  0 0 0 0.55 0" result="shadow" />
-          <feColorMatrix in="fibre" type="matrix" values="0 0 0 0 0.3  0 0 0 0 0.24  0 0 0 0 0.18  0.4 0 0 0 -0.14" result="darkF" />
-          <feComposite in="darkF" in2="fuzz" operator="in" result="darkIn" />
-          <feMerge>
-            <feMergeNode in="shadow" />
-            <feMergeNode in="fuzz" />
-            <feMergeNode in="darkIn" />
           </feMerge>
         </filter>
       </defs>

@@ -8,7 +8,7 @@ import { isRead } from './seriesPage'
 import { cleanReleaseDate, notOutYet, releaseFromPublished } from './upcoming'
 
 /**
- * The knitted Series page (T-0242, Hanna's grill of 18 Dec 2026): the summary at the top, the
+ * The Series page (T-0242, Hanna's grill of 18 Dec 2026): the summary at the top, the
  * series left hanging, what comes out soon and the release-day note. Worked out from her books
  * each time; the one thing saved is the day she types for a series' next book
  * (`Book.seriesNextOut`, on the series' highest-numbered book on her shelf).

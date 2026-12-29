@@ -54,7 +54,7 @@ const withYear = (day: string) => `${short(day)} ${day.slice(0, 4)}`
 type TileState = 'empty' | 'nothing' | 'picked' | 'reading' | 'done'
 
 /**
- * The title A–Z plan page (T-0248, D-0144): 26 knitted letter tiles, a book picked for each
+ * The title A–Z plan page (T-0248, D-0144): 26 letter tiles, a book picked for each
  * letter, Make my plan / Re-plan, and the start days month by month. See azPlan.ts.
  */
 export function AzPlanPage({ books, year: asked, onYear, onBack, onShowBook, onUpdate, onAddBook }: Props) {
@@ -176,7 +176,7 @@ export function AzPlanPage({ books, year: asked, onYear, onBack, onShowBook, onU
 
   return (
     <div className="dashboard">
-      <div className="azplan-page">
+      <div className="azplan-page" data-tint="mint">
         <header className="azplan-head">
           <h1 ref={headingRef} tabIndex={-1}>
             <span aria-hidden>📝</span> A–Z plan {year}
@@ -197,9 +197,9 @@ export function AzPlanPage({ books, year: asked, onYear, onBack, onShowBook, onU
 
         <section className="dash-card azplan-summary" aria-label="Your plan">
           <p className="azplan-tags">
-            <span className="knit-tag">{state.picked} picked</span>
-            <span className="knit-tag">{state.read} read</span>
-            <span className="knit-tag">about {pace.perDay} pages a day</span>
+            <span className="tag">{state.picked} picked</span>
+            <span className="tag">{state.read} read</span>
+            <span className="tag">about {pace.perDay} pages a day</span>
           </p>
           {past ? (
             <p>You finished {done.size} of 26 letters.</p>
@@ -506,7 +506,7 @@ function ChoiceList({ choices, current, pace, onPick }: { choices: PlanChoice[];
                 {c.book.authors.length > 0 && <span className="muted small-text">{c.book.authors.join(', ')}</span>}
                 <span className="small-text">
                   ~{days} {days === 1 ? 'day' : 'days'}
-                  {tag && <span className="knit-tag">{tag}</span>}
+                  {tag && <span className="tag">{tag}</span>}
                 </span>
               </span>
             </button>
@@ -566,14 +566,14 @@ function StartDays({
                         <li key={b.id}>
                           <button type="button" className="azplan-row" onClick={() => onOpen(letter)}>
                             <span className={`azplan-row-day${behind ? ' behind' : ''}`}>{withWeekday(day)}</span>
-                            <span className="knit-tag">{letter}</span>
+                            <span className="tag">{letter}</span>
                             <Cover book={b} small />
                             <span className="azplan-row-text">
                               <span className="azplan-row-title">{b.title}</span>
                               <span className="small-text">
                                 {b.status === 'read' ? '✓ ' : ''}
                                 {started ? `📖 Started ${short(started)}` : behind ? 'not started yet' : `~${days} ${days === 1 ? 'day' : 'days'}`}
-                                {out && <span className="knit-tag">Out {short(out)}</span>}
+                                {out && <span className="tag">Out {short(out)}</span>}
                               </span>
                             </span>
                           </button>

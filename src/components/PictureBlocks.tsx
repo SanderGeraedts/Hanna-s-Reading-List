@@ -20,7 +20,7 @@ import type { MapView } from '#/lib/mapZoom'
 const EMPTY_MONTHS: MonthAmount[] = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, pages: 0, minutes: 0 }))
 
 /** Petal colours: soft and warm, readable on the walnut cards, one per genre. */
-export const PETAL_COLOURS = ['#e8a0b4', '#f2c46d', '#9fc9e6', '#b8d98f', '#c9a6e6', '#f2a37a', '#8fd1c4', '#d9c9a6']
+export const PETAL_COLOURS = ['pink', 'butter', 'blue', 'mint', 'lilac', 'peach'].flatMap((p) => [`var(--fill-${p})`]).concat('var(--line-mint)', 'var(--line-lilac)')
 
 /**
  * Your genres as a flower (reading in pictures, part 2). On the Stats page

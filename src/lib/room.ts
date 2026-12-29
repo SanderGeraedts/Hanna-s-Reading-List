@@ -2,8 +2,8 @@ import { DEFAULT_VOLUME, clampVolume } from './sounds'
 import type { SoundMix } from './sounds'
 import { DECOR, SHOP_DECOR } from './shelfLayout'
 import type { DecorKind, ShopDecorKind } from './shelfLayout'
-import { DEFAULT_FONT, DEFAULT_THEME, cleanFont, cleanTheme } from './look'
-import type { FontId, ThemeId } from './look'
+import { DEFAULT_FONT, cleanFont } from './look'
+import type { FontId } from './look'
 
 /**
  * Make the room yours: the wood of the bookcase, the wallpaper (on every
@@ -109,9 +109,7 @@ export interface Room {
    * device like the rest of the room (D-0022) and never sent anywhere.
    */
   night: NightMode
-  /** the pages' colour theme (look.ts): Classic, today's look, by default */
-  theme: ThemeId
-  /** the pages' font (look.ts): Clean & simple, today's, by default */
+  /** the pages' font (look.ts): Round titles by default */
   font: FontId
 }
 
@@ -240,7 +238,6 @@ export const DEFAULT_ROOM: Room = {
   eveningGlow: true,
   // follows the phone by default: she reads in bed, and the pages were bright whatever the hour
   night: 'auto',
-  theme: DEFAULT_THEME,
   font: DEFAULT_FONT,
 }
 
@@ -312,20 +309,18 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
     eveningGlow: r.eveningGlow !== false,
     // a room saved before night mode existed follows the clock, like a new one (D-0085)
     night: r.night === 'on' || r.night === 'off' ? r.night : 'auto',
-    // a room saved before themes and fonts keeps today's look
-    theme: cleanTheme(r.theme),
+    // a room saved before the fonts has the first one; a colour theme saved before D-0149 is ignored
     font: cleanFont(r.font),
   }
 }
 
 /**
  * Reset in 🎨 (T-0274): the decorating back to the defaults. The settings that live on the ⚙️
- * Settings page now (colours, font, night mode and the sounds) stay as she has them: she can't
+ * Settings page now (font, night mode and the sounds) stay as she has them: she can't
  * see them in the panel, so Reset must not wipe them.
  */
 export const resetDecorating = (room: Room): Room => ({
   ...DEFAULT_ROOM,
-  theme: room.theme,
   font: room.font,
   night: room.night,
   calmSounds: room.calmSounds,

@@ -106,7 +106,7 @@ describe('the Stats tabs', () => {
     expect(card.textContent).toContain('1 series')
     expect(card.textContent).toContain('Counting from 2 December 2026.')
     // every record is from 2026, her first records year: nothing beaten, so no tag (UX review)
-    expect(card.querySelectorAll('.knit-tag-new').length).toBe(0)
+    expect(card.querySelectorAll('.tag-new').length).toBe(0)
     fireEvent.click(screen.getByRole('button', { name: 'The Long One' }))
     expect(opened).toEqual(['long'])
     fireEvent.click(screen.getByRole('button', { name: 'Saga' }))
@@ -125,7 +125,7 @@ describe('the Stats tabs', () => {
     fireEvent.click(tab('Records'))
     const card = screen.getByRole('region', { name: 'Records' })
     expect(card.textContent).toContain('3 series')
-    expect(card.querySelectorAll('.knit-tag-new').length).toBe(0)
+    expect(card.querySelectorAll('.tag-new').length).toBe(0)
   })
 
   it('Records tags exactly the record a later year beat', () => {
@@ -134,7 +134,7 @@ describe('the Stats tabs', () => {
       book({ id: 'longer', title: 'Longer', pages: 900, started: ['2027-01-10'], readingLog: { '2027-01-10': 0.25, '2027-01-15': 0.25, '2027-01-20': 0.25, '2027-01-25': 0.25 }, finished: ['2027-01-25'] }),
     ]
     render(<AllTimeRecordsCard books={books} onShowBook={() => {}} now={new Date(2027, 1, 1, 12)} />)
-    const tags = [...document.querySelectorAll('.knit-tag-new')]
+    const tags = [...document.querySelectorAll('.tag-new')]
     expect(tags.map((t) => t.closest('div')!.querySelector('dt')!.textContent)).toEqual(['Longest book'])
   })
 

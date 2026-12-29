@@ -6,6 +6,8 @@ import type { Author, BookRowInfo, GroupId } from '#/lib/authors'
 import { allSeries } from '#/lib/seriesPage'
 import { readNextChoices } from '#/lib/readNext'
 import { sleepShelfIds } from '#/lib/someday'
+import { inkOn } from '#/lib/ink'
+import { BarFill } from './common'
 import { SeriesCard } from './SeriesPage'
 
 /**
@@ -135,15 +137,15 @@ function AuthorRow({ author: a, onOpen }: { author: Author; onOpen: () => void }
   return (
     <li className="dash-card authors-row">
       <button type="button" className="authors-row-btn" data-author={a.key} onClick={onOpen} aria-label={`${a.name}: ${a.read} read, ${onShelf}`}>
-        <span className="series-name-tag authors-name-tag">{a.name}</span>
+        <span className="series-name-title authors-name-title">{a.name}</span>
         <span className="muted small-text">
           {line}
           {a.rating !== undefined && ` · ★ ${a.rating.toFixed(1)}`}
         </span>
       </button>
       {total > 1 && (
-        <div className="series-knit-progress" role="img" aria-label={`${a.read} of ${total} read`}>
-          <span className="knit" style={{ width: `${Math.round((a.read / total) * 100)}%` }} />
+        <div className="progress-bar" role="img" aria-label={`${a.read} of ${total} read`}>
+          <BarFill pct={Math.round((a.read / total) * 100)} />
         </div>
       )}
     </li>
@@ -231,18 +233,18 @@ function AuthorView({
         {numbers.read > 0 ? (
           <p className="series-summary-tags authors-numbers">
             {tags.slice(0, 2).map((t) => (
-              <span key={t} className="knit-tag">
+              <span key={t} className="tag">
                 {t}
               </span>
             ))}
             {numbers.average !== undefined && (
-              <span className="knit-tag">
+              <span className="tag">
                 ★ {numbers.average.toFixed(1)} average
                 {numbers.rated < numbers.read && <span className="authors-from"> from {count(numbers.rated, 'rating', 'ratings')}</span>}
               </span>
             )}
             {tags.slice(2).map((t) => (
-              <span key={t} className="knit-tag">
+              <span key={t} className="tag">
                 {t}
               </span>
             ))}
@@ -296,7 +298,7 @@ function BookRow({ row, group, onOpen }: { row: BookRowInfo; group: GroupId; onO
       {b.coverUrl ? (
         <img className="authors-cover" src={b.coverUrl} alt="" width={40} height={60} loading="lazy" />
       ) : (
-        <span className="authors-cover" style={{ background: b.color || '#8a7a9a' }} aria-hidden>
+        <span className="authors-cover" style={{ background: b.color || '#8a7a9a', '--ink': inkOn(b.color || '#8a7a9a') } as React.CSSProperties} aria-hidden>
           {b.title.trim().charAt(0).toUpperCase()}
         </span>
       )}

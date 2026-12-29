@@ -8,13 +8,19 @@ import { describe, expect, it } from 'vitest'
  * sits on, by the WCAG contrast ratio (4.5 for text, 3 for big numbers and
  * outlines). The colours are read from the top of styles.css, so a change
  * there that makes something hard to read fails here.
+ *
+ * Since D-0149 every normal page is light paper, checked in look.test.ts. This file keeps the
+ * older walnut cards readable: the worlds, the games and Darts wear them until they are converted
+ * (T-0291, T-0292, T-0296). A name the walnut block leaves alone comes from :root, as on the page.
  */
 
 // line endings as on the build server, so the test reads the same on Windows (CRLF checkouts)
 const css = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8').replace(/\r\n/g, '\n')
 const root = css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {')))
+const walnutAt = css.indexOf("\n[data-look='walnut'] {")
+const walnut = css.slice(walnutAt, css.indexOf('}', walnutAt))
 const token = (name: string): string => {
-  const m = root.match(new RegExp(`--${name}:\s*([^;]+);`))
+  const m = walnut.match(new RegExp(`--${name}:\\s*([^;]+);`)) ?? root.match(new RegExp(`--${name}:\s*([^;]+);`))
   if (!m) throw new Error(`--${name} is not defined`)
   return m[1].trim()
 }
@@ -71,7 +77,7 @@ const lavFade = fadeIn(root)
 const midFade = midnight.includes('--header-fade') ? fadeIn(midnight) : lavFade
 
 // night mode (D-0085): its own tokens over the :root ones, like the midnight wallpaper's
-const nightStart = css.indexOf("html[data-night='on'] {")
+const nightStart = css.indexOf("html[data-night='on'][data-night='on'] {")
 const nightBlock = css.slice(nightStart, css.indexOf('}', nightStart))
 const night = (name: string): RGBA => {
   const m = nightBlock.match(new RegExp(`--${name}:\s*([^;]+);`))
@@ -104,8 +110,8 @@ const lavBand = blackAndWhite.map((u) => over(fade(lavFade, bandAlpha), u))
 const midBand = blackAndWhite.map((u) => over(fade(midFade, bandAlpha), u))
 const headerButton = (bg: RGBA) => over([255, 255, 255, 0.72], bg)
 
-// the backgrounds: the wallpaper from top to bottom, and a card on it
-const walls = ['wall-top', 'wall-page-bottom'].map(c)
+// the backgrounds: the plain page, and a card on it
+const walls = ['page'].map(c)
 const cardsOnWall = walls.map((w) => over(c('surface'), w))
 
 describe('colour check: everything stays readable', () => {
@@ -149,8 +155,8 @@ describe('colour check: everything stays readable', () => {
   cases.push(['darts sky on the walk-on', c('darts-sky'), [c('darts-plum'), c('darts-walkon')], 4.5])
   cases.push(['cream text on the plum board and the walk-on', c('text'), [c('darts-plum'), c('darts-walkon')], 4.5])
   // on the midnight wallpaper: the text straight on it, and the cards on it
-  const midWalls = ['wall-top', 'wall-page-bottom'].map(mid)
-  const nightWalls = ['wall-top', 'wall-page-bottom'].map(night)
+  const midWalls = ['page'].map(mid)
+  const nightWalls = ['page'].map(night)
   const nightCards = nightWalls.map((w) => over(c('surface'), w))
   const nightPill = (bg: RGBA) => over(night('pill-bg'), bg)
   const nightBand = blackAndWhite.map((u) => over(fade(nightFade, bandAlpha), u))
@@ -241,8 +247,9 @@ describe('colour check: everything stays readable', () => {
       [night('pastel-ink'), night('pastel-lilac'), [...nightWalls, ...nightBand]],
     ]
     for (const [rim, fill, behinds] of looks) for (const behind of behinds) expect(standsOut(rim, fill, behind)).toBeGreaterThanOrEqual(3)
-    expect(rule('.page-tab.active')).toContain('background: var(--pastel-lilac)')
-    expect(rule('.page-tab.active')).toContain('border-color: var(--pastel-ink)')
+    // the fill and the edge of a chosen thing, the same everywhere since D-0149
+    expect(rule('.page-tab.active')).toContain('background: var(--fill-lilac)')
+    expect(rule('.page-tab.active')).toContain('border-color: var(--line-lilac)')
   })
   it('defines the six pastels, their soft washes and the ink, and keeps gold on the buttons (T-0145, D-0112)', () => {
     for (const pastel of pastels) {
@@ -250,9 +257,10 @@ describe('colour check: everything stays readable', () => {
       expect(c(`pastel-${pastel}-soft`)[3]).toBeLessThan(1)
     }
     expect(() => c('pastel-ink')).not.toThrow()
-    expect(rule('.btn.primary')).toContain('background: var(--accent)')
+    expect(rule('.btn.primary')).toContain('background: var(--button-fill)')
+    expect(token('button-fill')).toBe('var(--accent)')
   })
-  const starEmpty = parse(rule('.star-empty').match(/color:\s*([^;]+);/)![1])
+  const starEmpty = parse(rule("[data-look='walnut'] .star-empty").match(/-webkit-text-stroke-color:\s*([^;]+);/)![1])
   for (const [look, cards] of [
     ['lavender', cardsOnWall],
     ['midnight', midCards],
@@ -288,7 +296,7 @@ describe('colour check: everything stays readable', () => {
     // it was cream var(--text) on the pale lilac page: `.dashboard .link-btn` outranked `.authors-back`
     const body = rule('.dashboard .link-btn.authors-back')
     expect(body).toContain('color: var(--header-ink)')
-    expect(body).toContain('font-size: var(--fs-body, 1rem)')
+    expect(body).toContain('font-size: var(--fs-body)')
   })
   it('puts More Packing’s text on cards with their own ink (T-0182)', () => {
     // the open box's heading and its tapes were dark on the night card
@@ -374,7 +382,7 @@ describe('Missing details in the header reads like the other header buttons (BOO
     const rule = css.match(/\.topbar \.btn\.read-next,\s*\.topbar \.btn\.header-pill \{([^}]*)\}/)
     expect(rule).not.toBeNull()
     expect(rule![1]).toContain('var(--pill-ink)')
-    expect(rule![1]).toContain('var(--pill-bg-soft)')
+    expect(rule![1]).toContain('var(--pill-bg)')
     const tsx = readFileSync(join(process.cwd(), 'src', 'routes', 'index.tsx'), 'utf8')
     // T-0270: also a round icon from 600 to 860 px (tool-icon); still a header pill
     expect(tsx).toMatch(/className="btn header-pill tool-icon desktop-only"\s+aria-label="Missing details"\s+title="[^"]*"\s+onClick=\{\(\) => setMissingOpen\(true\)\}/)

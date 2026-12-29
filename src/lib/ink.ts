@@ -45,3 +45,10 @@ export function inkFor(bg: string) {
   const mine = contrastRatio(ink, bg)
   return mine < 3 && contrastRatio(other, bg) > mine ? other : ink
 }
+
+/** The ink for small words on a book's own colour: the one, dark or light, that stands out most. */
+export function inkOn(color: string): string {
+  if (!/^#?[0-9a-f]{6}$/i.test(color.trim())) return '#fff'
+  // where white and #08050d read equally well
+  return relativeLuminance(color.trim()) > 0.183 ? '#08050d' : '#fff'
+}

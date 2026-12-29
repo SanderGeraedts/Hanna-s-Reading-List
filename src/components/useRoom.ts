@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { DEFAULT_ROOM, cleanRoom, isNightNow } from '#/lib/room'
 import type { Room } from '#/lib/room'
 import type { ShopDecorKind } from '#/lib/shelfLayout'
-import { fontHref, paletteFor } from '#/lib/look'
+import { fontHref } from '#/lib/look'
+import { ROOM_KEY as KEY, barColour, setBarColour } from '#/lib/firstLook'
 import { localDay } from '#/lib/library'
 import { lookSeason } from '#/lib/seasonLook'
+import { candleOn } from '#/lib/paperLook'
+import { candlePreview } from '#/lib/devPreview'
 
-const KEY = 'hannas-reading-list:room'
 const NONE: readonly ShopDecorKind[] = []
 
 /**
@@ -52,18 +54,32 @@ export function useRoom(owned: readonly ShopDecorKind[] = NONE) {
     m.addEventListener('change', on)
     return () => m.removeEventListener('change', on)
   }, [])
+  // the dev server's ?preview=candle and ?preview=cream (T-0275); a build has no preview
+  const [preview] = useState(() => (import.meta.env.DEV ? candlePreview() : null))
+  const night = isNightNow(room.night, deviceDark) && preview !== 'cream'
   useEffect(() => {
-    document.documentElement.dataset.night = isNightNow(room.night, deviceDark) ? 'on' : 'off'
-  }, [room.night, deviceDark])
+    document.documentElement.dataset.night = night ? 'on' : 'off'
+  }, [night])
   /**
-   * The pages' theme and font (look.ts) go on <html data-theme> and <html data-font>, so every
-   * page's CSS follows them. Seasonal is worked out from today's date when the app opens. Only
-   * the chosen font's stylesheet is fetched; Clean & simple needs none.
+   * Candlelight on the pages (T-0275): sunset to sunrise, and all day in night mode. Looked at once
+   * a minute, so a page that is open turns by itself; the first moment works it out for itself
+   * (firstLook.ts). The phone's status bar takes the header's colour.
    */
   useEffect(() => {
-    document.documentElement.dataset.theme = paletteFor(room.theme, localDay())
-  }, [room.theme])
-  // the season's soft accent on the dashboard (Hanna, 5 December 2026), from the season's first day
+    const set = () => {
+      const lit = candleOn(new Date(), night, preview)
+      document.documentElement.dataset.candle = lit ? 'on' : 'off'
+      setBarColour(barColour(night, room.wallpaper === 'midnight', lit))
+    }
+    set()
+    const t = setInterval(set, 60_000)
+    return () => clearInterval(t)
+  }, [night, preview, room.wallpaper])
+  /**
+   * The pages' font (look.ts) goes on <html data-font>, so every page's CSS follows it. Only the
+   * chosen font's stylesheet is fetched; Round titles needs none.
+   */
+  // the season's soft accent, in the season story (Hanna, 5 December 2026)
   useEffect(() => {
     document.documentElement.dataset.season = lookSeason(localDay())
   }, [])

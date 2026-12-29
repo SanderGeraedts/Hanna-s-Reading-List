@@ -92,7 +92,7 @@ export function AzScarf({ books, year, today }: { books: Book[]; year: number; t
       </div>
       {scarf.finished ? (
         <p className="azscarf-foot" aria-hidden>
-          <span className="knit-tag knit-tag-new">Finished!</span>
+          <span className="tag tag-new">Finished!</span>
           <span className="muted">{short(scarf.finishedOn!)}</span>
         </p>
       ) : (

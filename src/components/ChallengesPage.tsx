@@ -249,7 +249,7 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
   return (
     // the same scrolling layer over the shelf as the dashboard
     <div className="dashboard" ref={pageRef}>
-    <div className="challenges-page">
+    <div className="challenges-page" data-tint="mint">
       <header className="challenges-head">
         <h1>Challenges</h1>
         <div className="period-pick" role="group" aria-label="Year">
@@ -273,9 +273,9 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
         </div>
       </header>
 
-      {/* the felt filters for the yarn rings and the month stamps, once on the page (T-0230) */}
+      {/* the felt filters for the month stamps, once on the page (T-0230) */}
       <FeltDefs />
-      <ChallengeRings rings={rings} year={year} defs={false} />
+      <ChallengeRings rings={rings} year={year} />
       {rings.length === 0 && <p className="muted small-text">No challenges in {year} yet.</p>}
       {fullCards && <p className="small-text bingo-full">{fullCards} 🎉</p>}
       {/* a full bingo card or a finished alphabet: a party (29 Nov 2026) */}
