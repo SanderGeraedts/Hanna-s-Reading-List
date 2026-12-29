@@ -31,6 +31,7 @@ describe('the first load (T-0271)', () => {
       '#/components/dog/DogSheet',
       '#/components/darts/predict/BracketPage',
       '#/components/darts/predict/TourPcPage',
+      '#/components/settings/SettingsPage',
     ]) {
       expect(page, heavy).not.toContain(heavy)
       expect(src('routes/index.tsx'), heavy).toContain("import('" + heavy + "')")

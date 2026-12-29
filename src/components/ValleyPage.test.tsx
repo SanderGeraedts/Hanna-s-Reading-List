@@ -37,7 +37,7 @@ describe('the 🏞️ Valley page (T-0231)', () => {
     render(wrap([], <ValleyPage books={BOOKS} today={TODAY} goals={{}} {...props()} />))
     expect(screen.getByRole('heading', { name: '🏞️ Valley' })).toBeTruthy()
     expect(screen.getByText('2026')).toBeTruthy()
-    for (const name of [/^Pond, 2026, 3 fish$/, /^Village, 2026/, /^Garden, 2026, 3 plants$/, /^Creature den/, 'Choice tree'] as const) {
+    for (const name of [/^Pond, 2026, 3 fish$/, /^Village, 2026/, /^Valley garden, 2026, 3 plants$/, /^Creature den/, 'Choice tree'] as const) {
       expect(screen.getByRole('button', { name })).toBeTruthy()
     }
   })
@@ -47,7 +47,7 @@ describe('the 🏞️ Valley page (T-0231)', () => {
     render(wrap([], <ValleyPage books={BOOKS} today={TODAY} goals={{}} {...p} />))
     fireEvent.click(screen.getByRole('button', { name: /^Pond/ }))
     fireEvent.click(screen.getByRole('button', { name: /^Village/ }))
-    fireEvent.click(screen.getByRole('button', { name: /^Garden/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Valley garden/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Choice tree' }))
     expect(p.onOpen.mock.calls.map((c) => c[0])).toEqual(['aquarium', 'village', 'garden', 'tree'])
     expect(keptYear()).toBe(2026)
@@ -61,7 +61,7 @@ describe('the 🏞️ Valley page (T-0231)', () => {
     fireEvent.click(earlier)
     expect(screen.getByText('2025')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Pond, 2025, 1 fish' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Garden, 2025, 1 plant' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Valley garden, 2025, 1 plant' })).toBeTruthy()
     expect(screen.getByRole('group', { name: 'Valley of 2025' })).toBeTruthy()
     expect(earlier.disabled).toBe(true)
     expect(keptYear()).toBe(2025)
@@ -74,7 +74,7 @@ describe('the 🏞️ Valley page (T-0231)', () => {
   it('a year with nothing shows an empty pond and bare soil', () => {
     render(wrap([], <ValleyPage books={[book('x')]} today={TODAY} goals={{}} {...props()} />))
     expect(screen.getByRole('button', { name: 'Pond, 2026, nothing yet' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Garden, 2026, bare soil' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Valley garden, 2026, bare soil' })).toBeTruthy()
     expect(screen.getByText('Nothing yet in 2026')).toBeTruthy()
   })
 

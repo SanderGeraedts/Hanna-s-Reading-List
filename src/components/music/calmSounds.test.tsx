@@ -8,6 +8,7 @@ import type { Room } from '#/lib/room'
 import { MOOD_FILES, moodOf, nextNote, noteGap, WOODWIND_SCALE } from '#/lib/sounds'
 import { CalmSounds } from './CalmSounds'
 import { RoomPanel } from '../RoomPanel'
+import { SoundSettings } from '../settings/SoundSettings'
 
 /** Calm reading sounds (T-0156 Done when 1, 3, 8; D-0128). */
 
@@ -45,7 +46,12 @@ describe('the switch', () => {
   it('shows no Music corner under Your room (it left the room, D-0133) and Calm reading sounds (off) under Sounds, with the iPhone hint', () => {
     function Panel() {
       const [room, setRoom] = useState<Room>(DEFAULT_ROOM)
-      return <RoomPanel room={room} onRoom={setRoom} onClose={() => {}} />
+      return (
+        <>
+          <RoomPanel room={room} onRoom={setRoom} onClose={() => {}} />
+          <SoundSettings room={room} onRoom={setRoom} />
+        </>
+      )
     }
     render(<Panel />)
     const yours = screen.getByRole('group', { name: 'Your room' })

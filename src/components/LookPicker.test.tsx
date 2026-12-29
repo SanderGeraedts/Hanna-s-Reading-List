@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
-import { RoomPanel, useRoom } from './RoomPanel'
+import { useRoom } from './useRoom'
+import { ColoursCard } from './settings/ColoursCard'
 import { DEFAULT_ROOM } from '#/lib/room'
 import type { Room } from '#/lib/room'
 
-/** Themes and fonts in the 🎨 panel (2 Dec 2026, look.ts). */
+/** Themes and fonts on ⚙️ Settings (in the 🎨 panel until T-0274; 2 Dec 2026, look.ts). */
 
 afterEach(() => {
   cleanup()
@@ -16,7 +17,7 @@ afterEach(() => {
 })
 
 const panel = (room: Room, onRoom = vi.fn()) => {
-  render(<RoomPanel room={room} onRoom={onRoom} onClose={() => {}} />)
+  render(<ColoursCard room={room} onRoom={onRoom} />)
   return onRoom
 }
 

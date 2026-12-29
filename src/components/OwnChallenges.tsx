@@ -102,6 +102,13 @@ const markSynced = (key: string) => {
 }
 
 /**
+ * Whether her account's saved list is in this view (T-0274): `waiting` while it is being read, `yes`
+ * when it is (or this device has a copy, or there is no account), `no` when it couldn't be read and
+ * this device never had it, so a save from here could wipe what she has.
+ */
+export type AccountData = 'waiting' | 'yes' | 'no'
+
+/**
  * Her own challenges: the server's list wins (so every device shows the same);
  * a list only this browser knows is sent up. Offline, the copy here will do.
  */
@@ -115,6 +122,8 @@ export function useOwnChallenges(accountId: string | null) {
   const [me] = useState(() => ({}))
   /** the server's list has been read this visit (or there is no account): safe for a save nobody tapped */
   const [heard, setHeard] = useState(false)
+  /** what this view knows of her account's saved list (T-0274): still asking, known, or never seen on this device */
+  const [known, setKnown] = useState<AccountData>(accountId ? 'waiting' : 'yes')
   useEffect(() => {
     const onChange = (e: Event) => {
       const d = (e as CustomEvent<{ key: string; from: object }>).detail
@@ -130,11 +139,15 @@ export function useOwnChallenges(accountId: string | null) {
     setList(readLocal(key))
     setDevice(readDevice(key))
     setHeard(!accountId)
+    setKnown(accountId ? 'waiting' : 'yes')
     if (!accountId) return
     let live = true
     loadChallenges()
       .then((remote) => {
-        if (!live || remote === null) return
+        if (!live) return
+        // no shelf record on the server yet: there is nothing a save could overwrite
+        setKnown('yes')
+        if (remote === null) return
         const local = readLocal(key)
         // once this browser has seen the server's list, the server always wins
         // (so a challenge deleted on another device stays deleted)
@@ -192,8 +205,8 @@ export function useOwnChallenges(accountId: string | null) {
         }
         setHeard(true)
       })
-      // offline, or the server doesn't keep challenges yet
-      .catch(() => {})
+      // offline, or the server doesn't keep challenges yet: this device's copy, if it ever had one
+      .catch(() => live && setKnown(synced(key) ? 'yes' : 'no'))
     return () => {
       live = false
     }
@@ -327,7 +340,7 @@ export function useOwnChallenges(accountId: string | null) {
   const challenges = useMemo(() => withoutExtras(list), [list])
   const extras = useMemo(() => extrasFrom(list, device, MAX_CHALLENGES), [list, device])
   const deviceOnly = extrasOnDeviceOnly(list, device, MAX_CHALLENGES)
-  return [challenges, save, notSent, extras, saveExtras, deviceOnly, keepDays, updateExtras, heard] as const
+  return [challenges, save, notSent, extras, saveExtras, deviceOnly, keepDays, updateExtras, heard, known] as const
 }
 
 /** This device's practice change that may not have reached the server yet (T-0156). */

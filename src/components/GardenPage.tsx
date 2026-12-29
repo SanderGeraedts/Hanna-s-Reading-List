@@ -536,7 +536,7 @@ function Head({
 }) {
   return (
     <header className="challenges-head garden-head">
-      <h1>Garden</h1>
+      <h1>Valley garden</h1>
       <div className="garden-state">
         <span className="garden-season">
           {seasonChip(garden.season)} · {weatherChip(garden.weather)}

@@ -36,7 +36,7 @@ export const BLOCKS = {
   world: 'Where your books are set',
   again: 'Give it another try',
   creatures: 'Creatures',
-  garden: 'Garden',
+  garden: 'Valley garden',
   bookshop: 'Bookshop',
   // the today dashboard (T-0124, D-0093)
   readingtoday: 'Reading today',

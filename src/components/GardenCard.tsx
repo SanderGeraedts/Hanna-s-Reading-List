@@ -10,7 +10,7 @@ import { newsLine } from '#/lib/garden/seen'
 import { OpenLink } from './OpenLink'
 
 /**
- * The dashboard block "Garden" (T-0065): a small flat drawing of this year's
+ * The dashboard block "Valley garden" (T-0065; its name since T-0274): a small flat drawing of this year's
  * garden, how many plants it has and how many are in bloom, the season and what
  * is next to unlock. Open › goes to the Garden tab. Always the flat drawing,
  * never 3D: a block is not a scene.
@@ -28,8 +28,8 @@ export function GardenCard({ garden, onOpen }: { garden: Garden; onOpen?: () => 
   return (
     <section className="dash-card garden-block" aria-labelledby="garden-title">
       <div className="dash-card-head">
-        <h2 id="garden-title">Garden</h2>
-        <OpenLink onOpen={onOpen} label="Garden" />
+        <h2 id="garden-title">Valley garden</h2>
+        <OpenLink onOpen={onOpen} label="Valley garden" />
       </div>
       <div className="garden-block-stage" style={{ aspectRatio: `${small.width} / ${small.depth}` }}>
         {/* the block shows the day's own weather and scenery, and never follows a look (D-0071 §6, D-0083 §1) */}

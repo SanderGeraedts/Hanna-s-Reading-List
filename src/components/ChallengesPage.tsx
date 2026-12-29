@@ -162,7 +162,7 @@ export function ChallengesPage({ books, accountId, onShowBook, onUpdate, focus, 
   const layout = useMemo(() => cleanTwoColumns(savedLayout, known, defaults), [savedLayout, known, defaults])
   const nameOf = (id: ChallengeId) =>
     id === 'treats'
-      ? 'Treat yourself'
+      ? 'Little rewards'
       : id === 'someday'
         ? 'Someday book of the month'
         : id.startsWith('own:')

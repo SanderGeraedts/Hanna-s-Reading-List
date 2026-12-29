@@ -64,7 +64,6 @@ import { deriveCreatures } from '#/lib/creatures/creature'
 import { useOwnChallenges } from '#/components/OwnChallenges'
 import { KeptDaysContext } from '#/components/KeptDaysContext'
 import { HolidayContext, RepairedDaysContext } from '#/components/StreakContext'
-import { HolidaySetting } from '#/components/HolidaySetting'
 import { repairedDaySet, streakDaySet } from '#/lib/repair'
 import { streakCandle } from '#/lib/streakCandle'
 import { readingStreak } from '#/lib/insights'
@@ -96,7 +95,11 @@ const MacaronsPage = lazy(() => import('#/components/macarons/MacaronsPage').the
 const PassportPage = lazy(() => import('#/components/PassportPage').then((m) => ({ default: m.PassportPage })))
 const AzPlanPage = lazy(() => import('#/components/AzPlanPage').then((m) => ({ default: m.AzPlanPage })))
 const ChallengesPage = lazy(() => import('#/components/ChallengesPage').then((m) => ({ default: m.ChallengesPage })))
-import { ReminderToggle } from '#/components/ReminderToggle'
+const SettingsPage = lazy(() => import('#/components/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+import { useOpenSettingsRequests } from '#/components/settings/openSettings'
+import { isSettingsSection } from '#/lib/settingsSections'
+import type { SettingsSection } from '#/lib/settingsSections'
+import { SYNC_TEXT, SignOutButton, SignedInAs } from '#/components/AccountDetails'
 const StatsPage = lazy(() => import('#/components/StatsPage').then((m) => ({ default: m.StatsPage })))
 const CalendarPage = lazy(() => import('#/components/CalendarPage').then((m) => ({ default: m.CalendarPage })))
 const CreaturesPage = lazy(() => import('#/components/CreaturesPage').then((m) => ({ default: m.CreaturesPage })))
@@ -231,7 +234,8 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'lookback' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'lookback' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons' | 'settings'
+    section?: SettingsSection
     game?: GameId
     year?: number
     focus?: ChallengeSection
@@ -276,7 +280,9 @@ export const Route = createFileRoute('/')({
       // 🍭 the Sweet shop (T-0265)
       search.view === 'sweets' ||
       // 🧁 the Macarons page (T-0266)
-      search.view === 'macarons'
+      search.view === 'macarons' ||
+      // ⚙️ Settings (T-0274); &section=darts opens it at that card
+      search.view === 'settings'
         ? search.view
         : // ?view=orchestra (its own page, folded into Night on 17 Dec 2026, T-0234) opens Night
           search.view === 'orchestra'
@@ -313,6 +319,7 @@ export const Route = createFileRoute('/')({
       ...(view === 'albums' && isAlbumId(search.album) && { album: search.album }),
       // &game=garden opens that game of 🎲 Games (Hanna, 5 Dec 2026)
       ...(view === 'games' && game && { game }),
+      ...(view === 'settings' && isSettingsSection(search.section) && { section: search.section }),
     }
   },
 })
@@ -395,8 +402,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const wishes = useMemo(() => wishBooks(allBooks), [allBooks])
   /** her own challenges, bingo swaps and goals, for the challenges-N medals (D-0064 §6) */
   const badgeExtras = useChallengeExtras(account?.id ?? null)
-  // Treat yourself (T-0139): the wishlist books her reading has earned and she hasn't bought yet
-  const [, , dartsNotSent, treatExtras, saveExtras, , keepDays, updateExtras, extrasHeard] = useOwnChallenges(account?.id ?? null)
+  // Little rewards (T-0139): the wishlist books her reading has earned and she hasn't bought yet
+  const [, , dartsNotSent, treatExtras, saveExtras, , keepDays, updateExtras, extrasHeard, extrasKnown] = useOwnChallenges(account?.id ?? null)
   // the Someday book of the month (T-0198): drawn the first time the app runs in a month, once her
   // books and her saved extras are in (so it is the same book on every device); older months fold
   // into their star
@@ -1072,6 +1079,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const dartsLook =
     !!dartsGame && dartsLookOn({ switchOn: dartsState.darts.l === 1, now: dartsNow, isDartsDay: (d) => dartsDaySet.has(d), christmasOn, tournament: dartsTournament })
   const [roomOpen, setRoomOpen] = useState(false)
+  /** 🎨 was opened with "Decorate your room" on ⚙️ Settings: its title gets the focus (T-0274) */
+  const [roomFocus, setRoomFocus] = useState(false)
   // the lemon tree in the plant's pot (D-0131): it grows with every month her pile shrank, from
   // all her books (not the filtered shelf); a tap says how far it is
   const lemonDay = localDay()
@@ -1141,6 +1150,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const navigate = useNavigate({ from: '/' })
   const showView = useCallback(
     (to: View) => {
+      if (to === 'settings') setSettingsAsked((n) => n + 1)
       if (to !== 'shelf') select(null)
       // ✍️ Authors from the menu opens on the list
       setAuthorPage(null)
@@ -1155,6 +1165,26 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     select(null)
     navigate({ search: album ? { view: 'albums', album } : { view: 'albums' } })
   })
+  /** ⚙️ Settings (T-0274), at one card or at the top; `settingsAsked` also counts while it is open already */
+  const [settingsAsked, setSettingsAsked] = useState(0)
+  const openSettings = useCallback(
+    (section?: SettingsSection) => {
+      select(null)
+      setRoomOpen(false)
+      setSettingsAsked((n) => n + 1)
+      navigate({ search: section ? { view: 'settings', section } : { view: 'settings' } })
+    },
+    [navigate, select],
+  )
+  useOpenSettingsRequests(openSettings)
+  /** "Decorate your room" there: the shelf with 🎨 open */
+  const decorate = useCallback(() => {
+    setRoomFocus(true)
+    setRoomOpen(true)
+    navigate({ search: {} })
+  }, [navigate])
+  // "Open Storytel" there: the focus goes back to it when the window closes
+  const storytelFrom = useRef<HTMLElement | null>(null)
   const openCalendar = useCallback(
     (month: string) => {
       select(null)
@@ -1437,6 +1467,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   // a book or a sheet is open; it goes through showView like a tab, so Back keeps working
   useSwipePages(view, showView, !selected && adding === null && !wishing && !blindDating && !touring && !missingOpen && !walking && !replayOpen)
 
+  const shownSync: SyncStatus = offline && sync === 'loading' ? 'offline' : sync
   const shelfBar = <ShelfBar view={shelfView} options={filterChoices} onView={setShelfView} empty={shown.length === 0} books={allBooks} />
   return (
     <CreaturesProvider value={creatures}>
@@ -1505,6 +1536,15 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                         <span aria-hidden>🌙</span> Move to Sleep…
                       </button>
                     )}
+                    {/* every setting on one page; the reading reminder was here before (T-0274) */}
+                    <button
+                      onClick={() => {
+                        close()
+                        openSettings()
+                      }}
+                    >
+                      <span aria-hidden>⚙️</span> Settings
+                    </button>
                   </div>
                 ))}
               </ViewMenu>
@@ -1608,7 +1648,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             + Add<span className="hide-mobile"> book</span>
           </button>
           {account && onSignOut && (
-            <AccountMenu account={account} sync={offline && sync === 'loading' ? 'offline' : sync} onSignOut={onSignOut} />
+            <AccountMenu account={account} sync={shownSync} onSignOut={onSignOut} onSettings={() => openSettings()} />
           )}
         </div>
         {/* the bookcase switch and the filter row (D-0046): the header's own bottom row, so the
@@ -1752,7 +1792,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 {!floor.atFloor && dog.met && (dog.walk.unseen.length > 0 || !!dog.newLevel || dog.mood === 'longing') && <span className="dog-floor-dot" aria-hidden />}
               </button>
             )}
-            <button className="btn" aria-label="Your room" title="Your room: wood, wallpaper, books, room, decorations" aria-expanded={roomOpen} onClick={() => setRoomOpen(!roomOpen)}>
+            <button className="btn" aria-label="Your room" title="Your room: wood, wallpaper, books, room, decorations" aria-expanded={roomOpen} onClick={() => (setRoomFocus(false), setRoomOpen(!roomOpen))}>
               🎨
             </button>
           </div>
@@ -1849,46 +1889,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             onRecolour={(patches) => {
               for (const [id, patch] of patches) updateBook(id, patch)
             }}
-            companion={
-              dog.ready
-                ? {
-                    met: dog.met,
-                    name: dog.name,
-                    dog: dog.companion === 'dog',
-                    onChoose: (on) => dog.setCompanion(on ? 'dog' : 'pet'),
-                    onOpen: () => {
-                      setRoomOpen(false)
-                      dog.openPanel(document.querySelector<HTMLElement>('button[aria-label="Your room"]'))
-                    },
-                  }
-                : undefined
-            }
             weather={weather}
             weatherFailed={weatherFailed}
-            holiday={
-              <HolidaySetting
-                books={books}
-                holiday={treatExtras.holiday}
-                onChange={(change) =>
-                  updateExtras((now) => {
-                    const next = change(now.holiday)
-                    const x = { ...now }
-                    if (next) x.holiday = next
-                    else delete x.holiday
-                    return x
-                  })
-                }
-              />
-            }
-            darts={
-              dartsGame
-                ? {
-                    on: dartsState.darts.l === 1,
-                    note: lookNote(dartsNow, christmasOn) ?? (dartsTournament ? 'On during tournaments' : null),
-                    onToggle: () => dartsState.save({ ...dartsState.darts, l: dartsState.darts.l === 1 ? undefined : 1 }),
-                  }
-                : undefined
-            }
+            onSettings={() => openSettings()}
+            focusTitle={roomFocus}
           />
           </Suspense>
         )}
@@ -1956,7 +1960,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           />
           </PageWhileLoading>
         )}
-        <HubTabs view={view} onView={showView} dartsDue={bracketDue} />
+        <HubTabs view={view} onView={showView} />
         {/* the valley's parts: "← Valley" goes back to it, in the same year (T-0231, 17 Dec 2026) */}
         {isValleyPart(view) && (
           <button type="button" className="btn small games-back" onClick={() => showView('valley')}>
@@ -2237,6 +2241,51 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             onOpenPlan={openAzPlan}
           />
           </PageWhileLoading>
+        )}
+        {/* ⚙️ every setting on one page (T-0274): with the app's own room, darts and dog, never a second copy */}
+        {view === 'settings' && (
+          <ClientOnly fallback={null}>
+            <PageWhileLoading>
+              <SettingsPage
+                books={books}
+                room={room}
+                onRoom={setRoom}
+                darts={dartsState}
+                dartsLook={dartsGame ? { note: lookNote(dartsNow, christmasOn) ?? (dartsTournament ? 'On during tournaments' : null) } : null}
+                holiday={treatExtras.holiday}
+                onHoliday={(change) =>
+                  updateExtras((now) => {
+                    const next = change(now.holiday)
+                    const x = { ...now }
+                    if (next) x.holiday = next
+                    else delete x.holiday
+                    return x
+                  })
+                }
+                companion={
+                  dog.ready
+                    ? {
+                        met: dog.met,
+                        name: dog.name,
+                        dog: dog.companion === 'dog',
+                        onChoose: (on) => dog.setCompanion(on ? 'dog' : 'pet'),
+                        onOpen: (from) => dog.openPanel(from),
+                      }
+                    : undefined
+                }
+                known={extrasKnown}
+                account={account && onSignOut ? { email: account.email, sync: shownSync, onSignOut } : undefined}
+                // the router leaves an unknown &section= in place: it is ignored here
+                section={isSettingsSection(search.section) ? search.section : undefined}
+                asked={settingsAsked}
+                onStorytel={(from) => {
+                  storytelFrom.current = from
+                  setAdding('storytel')
+                }}
+                onDecorate={decorate}
+              />
+            </PageWhileLoading>
+          </ClientOnly>
         )}
         {/* 🛂 a felt reading passport per year (T-0255) */}
         {view === 'passport' && (
@@ -2558,6 +2607,9 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           initialQuery={adding === 'wish' ? wishQuery : undefined}
           onClose={() => {
             setAdding(null)
+            const from = storytelFrom.current
+            storytelFrom.current = null
+            if (from) setTimeout(() => document.contains(from) && from.focus(), 0)
             const plan = addForPlan.current
             addForPlan.current = null
             plan?.(null)
@@ -2640,7 +2692,7 @@ function useHeaderHeight() {
   return [setEl, px] as const
 }
 
-/** The ☰ menu: the shelf's tools on a phone (#88) and the reading reminder; the pages are tabs now. */
+/** The ☰ menu: the shelf's tools on a phone (#88) and ⚙️ Settings (T-0274); the pages are tabs now. */
 function ViewMenu({
   children,
 }: {
@@ -2663,59 +2715,43 @@ function ViewMenu({
       </summary>
       <nav className="view-menu-list" aria-label="More">
         {children && children(() => menu.current && (menu.current.open = false))}
-        <ReminderToggle />
       </nav>
     </details>
   )
-}
-
-const SYNC_TEXT: Record<SyncStatus, string> = {
-  local: 'Saved in this browser',
-  loading: 'Loading your shelf…',
-  saved: 'All changes saved',
-  saving: 'Saving…',
-  offline: troubleSentence('shelf-not-sent'),
-  'too-big': troubleSentence('shelf-too-big'),
 }
 
 function AccountMenu({
   account,
   sync,
   onSignOut,
+  onSettings,
 }: {
   account: Account
   sync: SyncStatus
   onSignOut: () => Promise<void>
+  onSettings: () => void
 }) {
-  const [busy, setBusy] = useState(false)
+  const menu = useRef<HTMLDetailsElement>(null)
   const name = account.name || account.email
   return (
-    <details className="account">
+    <details className="account" ref={menu}>
       <summary className="btn account-btn" aria-label={`Account: ${name}. ${SYNC_TEXT[sync]}`} title={SYNC_TEXT[sync]}>
         <span aria-hidden>{name.slice(0, 1).toUpperCase()}</span>
         <span className={`sync-dot ${sync}`} aria-hidden />
       </summary>
       <div className="account-menu">
-        <p>
-          Signed in as <strong>{account.email}</strong>
-        </p>
-        <p className={`muted sync-text ${sync}`} role="status">
-          {SYNC_TEXT[sync]}
-        </p>
+        <SignedInAs email={account.email} sync={sync} />
         <button
+          type="button"
           className="btn small"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true)
-            try {
-              await onSignOut()
-            } catch {
-              setBusy(false)
-            }
+          onClick={() => {
+            if (menu.current) menu.current.open = false
+            onSettings()
           }}
         >
-          {busy ? 'Signing out…' : 'Sign out'}
+          <span aria-hidden>⚙️</span> Settings
         </button>
+        <SignOutButton onSignOut={onSignOut} />
       </div>
     </details>
   )

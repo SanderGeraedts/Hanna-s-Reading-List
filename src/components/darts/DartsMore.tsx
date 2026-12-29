@@ -16,12 +16,13 @@ import { BoardSlot } from './BoardSlot'
 import { TournamentsSlot } from './TournamentsSlot'
 import { Kickoff } from './Kickoff'
 import { LuckyDart, Scoreboard, Stats, ThisMatch } from './Sections'
-import { Settings } from './Settings'
+import { SettingsLink } from './SettingsLink'
 
 /**
  * Darts › ⋯ More (T-0245): everything of the old Bookworm page in its order (T-0150 Design §3):
  * scoreboard, this match (legs), lucky dart, stats, trophies, the board, tournaments / Order of
- * Merit / ranking, then settings. Before her first Bookworm game: the kick-off, settings below it.
+ * Merit / ranking, then the way to the settings (⚙️ Settings, T-0274). Before her first Bookworm game: the
+ * kick-off, the same link below it.
  */
 export function DartsMore({ books, state, nick, worm, onShowBook }: { books: Book[]; state: DartsState; nick: string; worm: string; onShowBook?: (id: string) => void }) {
   const slot: DartsSlotProps = { books, state, nick, worm, onShowBook }
@@ -55,8 +56,8 @@ export function DartsMore({ books, state, nick, worm, onShowBook }: { books: Boo
     return (
       <div className="darts-cards">
         <Kickoff today={state.today} onGameOn={state.save} />
-        {/* settings below the kick-off (T-0245): names, look, calendar and the bracket settings */}
-        <Settings {...slot} />
+        {/* the darts settings are on ⚙️ Settings since T-0274 */}
+        <SettingsLink />
       </div>
     )
   return (
@@ -79,7 +80,7 @@ export function DartsMore({ books, state, nick, worm, onShowBook }: { books: Boo
       </section>
       <BoardSlot {...slot} />
       <TournamentsSlot {...slot} />
-      <Settings {...slot} />
+      <SettingsLink />
     </div>
   )
 }

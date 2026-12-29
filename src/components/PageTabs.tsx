@@ -4,7 +4,7 @@ import { requestBookshop } from './bookshop/bookshopRequest'
 import { DEFAULT_TABS, HUBS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subOf, subscribeTabs, tabOf, underMore, writeTabs } from '#/lib/pageTabs'
 import type { TabId } from '#/lib/pageTabs'
 
-export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'lookback' | 'year' | 'books' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons' | 'worlds' | 'treats'
+export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'lookback' | 'year' | 'books' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons' | 'worlds' | 'treats' | 'settings'
 
 export const VIEWS = [
   { view: 'shelf', icon: '📚', label: 'Bookshelf' },
@@ -17,7 +17,7 @@ export const VIEWS = [
   { view: 'challenges', icon: '🏆', label: 'Challenges' },
   { view: 'calendar', icon: '📅', label: 'Calendar' },
   { view: 'creatures', icon: '🐾', label: 'Creatures' },
-  { view: 'garden', icon: '🌱', label: 'Garden' },
+  { view: 'garden', icon: '🌱', label: 'Valley garden' },
   // the valley: the village, pond, creatures, garden and Choice tree on one felt page (T-0231, 17 Dec 2026)
   { view: 'valley', icon: '🏞️', label: 'Valley' },
   // her village of cottages, surprise buildings and treehouses on a drawn hillside (T-0173, 9 Dec 2026)
@@ -33,7 +33,7 @@ export const VIEWS = [
   // darts against The Bookworm (T-0150)
   { view: 'darts', icon: '🎯', label: 'Darts' },
   // her twelve albums on one shelf (Hanna, 5 Dec 2026): under More, unless she pins it
-  { view: 'albums', icon: '📚', label: 'Albums' },
+  { view: 'albums', icon: '🖼️', label: 'Albums' },
   // the playroom: the walled garden and Packing (Hanna, 5 Dec 2026): under More, unless she pins it
   { view: 'games', icon: '🎲', label: 'Games' },
   // a felt reading corner that fills up with the year's reading (T-0254, 24 Dec 2026): under More, unless she pins it
@@ -61,7 +61,7 @@ export function tabInfo(id: TabId): { icon: string; label: string; short: string
   // Calendar and Challenges as two tabs at the top (Hanna, 15 Dec 2026)
   // Series, Stats and Albums as three tabs at the top (Hanna, 15 Dec 2026)
   if (id === 'books') return { icon: '📖', label: 'My books', short: 'My books' }
-  if (id === 'year') return { icon: '📅', label: 'My year', short: 'My year' }
+  if (id === 'year') return { icon: '🗓️', label: 'My year', short: 'My year' }
   // pages with tabs at the top (Hanna, 27 Dec 2026)
   if (id === 'worlds') return { icon: '🌍', label: 'Worlds', short: 'Worlds' }
   if (id === 'treats') return { icon: '🍬', label: 'Treats', short: 'Treats' }
@@ -85,9 +85,6 @@ interface NavProps {
   dartsDue?: number
 }
 
-/** The 🔮 bracket page, a tab at the top of Darts (T-0235). */
-export const BRACKET_VIEW = 'bracket' as const
-
 /** A tab's icon, with the small red dot when something waits. */
 function DotIcon({ icon, dot }: { icon: string; dot: boolean }) {
   return (
@@ -99,26 +96,20 @@ function DotIcon({ icon, dot }: { icon: string; dot: boolean }) {
 }
 
 /**
- * The tabs at the top of a page that holds several (Hanna, 15 Dec 2026): My year, Darts and so
- * on. Nothing for any other page. The same look as the tabs in the add-a-book sheet.
+ * The tabs at the top of a page that holds several (Hanna, 15 Dec 2026): My year, My books and
+ * so on. Nothing for any other page. The same look as the tabs in the add-a-book sheet.
  */
-export function HubTabs({ view: page, onView, dartsDue = 0 }: { view: string; onView: (view: View) => void; dartsDue?: number }) {
+export function HubTabs({ view: page, onView }: { view: string; onView: (view: View) => void }) {
   // a page of a tab (the Pop-up book in Look back) shows that tab as selected
   const view = subOf(page)
   const hub = HUBS.find((h) => h.subs.some((x) => x.view === view))
-  // Darts has its own tab row inside the page (Bracket / Season / Players / More, T-0245)
-  if (!hub || hub.id === 'darts') return null
+  // (Darts has its own tab row inside the page: Bracket / Season / Players / More, T-0245)
+  if (!hub) return null
   return (
     <div className="tabs hub-tabs" role="tablist" aria-label={tabInfo(hub.id as TabId).label}>
       {hub.subs.map((x) => (
         <button key={x.view} type="button" role="tab" className={x.view === view ? 'tab active' : 'tab'} aria-selected={x.view === view} onClick={() => onView(x.view as View)}>
-          {x.view === BRACKET_VIEW && dartsDue > 0 ? (
-            <>
-              <DotIcon icon="🔮" dot /> Bracket<span className="visually-hidden">: something to fill in</span>
-            </>
-          ) : (
-            x.label
-          )}
+          {x.label}
         </button>
       ))}
     </div>
@@ -142,7 +133,7 @@ function useCloseOutside(open: boolean, close: () => void, inside: React.RefObje
   }, [open, close, inside])
 }
 
-/** What More holds: the pages that aren't tabs, the Bookshop in its place, and ✏️ Pick my tabs. */
+/** What More holds: the pages that aren't tabs, the Bookshop in its place, ✏️ Pick my tabs and ⚙️ Settings (T-0274). */
 function MoreMenu({ view, tabs, className, go, onBookshop, onPick }: { view: View; tabs: TabId[]; className: string; go: (to: View) => void; onBookshop: () => void; onPick: () => void }) {
   return (
     <div className={className} role="menu" aria-label="More pages">
@@ -162,6 +153,9 @@ function MoreMenu({ view, tabs, className, go, onBookshop, onPick }: { view: Vie
       })}
       <button type="button" role="menuitem" className="pick-tabs-item" onClick={onPick}>
         <span aria-hidden>✏️</span> Pick my tabs
+      </button>
+      <button type="button" role="menuitem" aria-current={view === 'settings' ? 'page' : undefined} onClick={() => go('settings')}>
+        <span aria-hidden>⚙️</span> Settings
       </button>
     </div>
   )
