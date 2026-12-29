@@ -2,7 +2,8 @@ import type { GardenLayout } from './view'
 import { MUSIC_LAWN } from './pathView'
 import { BANDSTAND_SEATS } from './music'
 import type { Musician, YearMusic } from './music'
-import type { Family } from '../music/instruments'
+import type { Family, Instrument } from '../music/instruments'
+import { OBOE_CHAIR, oboeChair } from '../music/seat'
 
 /**
  * Where the bandstand and the orchestra stand (T-0156 Design A6, B1), in garden units: on the
@@ -22,9 +23,11 @@ const SIDE = 1.35
 const BROOK = 0.55
 
 export interface Seat {
-  /** 'her' for her oboe seat, else the musician's id */
+  /** 'her' for her own seat, OBOE_CHAIR for the oboe beside her clarinet, else the musician's id */
   id: string
   musician: Musician | null
+  /** what is played in it */
+  instrument: Instrument
   x: number
   z: number
   /** seated in the bandstand (else standing on the grass) */
@@ -34,7 +37,7 @@ export interface Seat {
 export interface MusicPlaces {
   lawn: { x0: number; z0: number; x1: number; z1: number }
   bandstand: { x: number; z: number; r: number } | null
-  /** her seat first, then the musicians */
+  /** her seat first (then the oboe's chair, when she plays the clarinet), then the musicians */
   seats: Seat[]
 }
 
@@ -63,15 +66,17 @@ export function musicPlaces(layout: GardenLayout, music: YearMusic | undefined):
   const lawn = lawnBox(layout)
   const cx = (lawn.x0 + lawn.x1) / 2
   const cz = (lawn.z0 + lawn.z1) / 2
-  const her: Seat[] = music.herSeat ? [{ id: 'her', musician: null, x: cx, z: cz, inside: false }] : []
-  const all = [...her, ...music.musicians.map((m): Seat => ({ id: m.id, musician: m, x: cx, z: cz, inside: false }))]
+  const hers = music.her ?? 'oboe'
+  const her: Seat[] = music.herSeat ? [{ id: 'her', musician: null, instrument: hers, x: cx, z: cz, inside: false }] : []
+  if (music.herSeat && oboeChair(hers, music.musicians.length)) her.push({ id: OBOE_CHAIR, musician: null, instrument: 'oboe', x: cx, z: cz, inside: false })
+  const all = [...her, ...music.musicians.map((m): Seat => ({ id: m.id, musician: m, instrument: m.instrument, x: cx, z: cz, inside: false }))]
 
   if (music.bandstand !== null) {
     const r = BANDSTAND_R
     const inside = all.slice(0, BANDSTAND_SEATS)
     const around = all.slice(BANDSTAND_SEATS)
-    // her oboe front and centre; strings left, woodwinds in the middle behind her, brass and percussion at the back
-    const rest = inside.filter((s) => s.id !== 'her').sort((a, b) => FAMILY_ORDER.indexOf(a.musician!.family) - FAMILY_ORDER.indexOf(b.musician!.family))
+    // her seat front and centre; strings left, woodwinds in the middle behind her, brass and percussion at the back
+    const rest = inside.filter((s) => s.musician).sort((a, b) => FAMILY_ORDER.indexOf(a.musician!.family) - FAMILY_ORDER.indexOf(b.musician!.family))
     const front = rest.filter((s) => s.musician!.family === 'strings' || s.musician!.family === 'woodwinds')
     const back = rest.filter((s) => s.musician!.family === 'brass' || s.musician!.family === 'percussion')
     // keep both rows to at most 8, so a big string section spills to the back row
@@ -79,6 +84,8 @@ export function musicPlaces(layout: GardenLayout, music: YearMusic | undefined):
     while (back.length > 8) front.push(back.shift()!)
     const herSeat = inside.find((s) => s.id === 'her')
     if (herSeat) Object.assign(herSeat, { x: cx, z: cz + r * 0.32, inside: true })
+    const oboe = inside.find((s) => s.id === OBOE_CHAIR)
+    if (oboe) Object.assign(oboe, { x: cx + MUSICIAN_SIZE * 1.1, z: cz + r * 0.32, inside: true })
     arc(front.length, cx, cz, r * 0.54).forEach((p, i) => Object.assign(front[i], p, { inside: true }))
     arc(back.length, cx, cz, r * 0.84).forEach((p, i) => Object.assign(back[i], p, { inside: true }))
     // the rest wait on the grass either side of it
@@ -93,7 +100,7 @@ export function musicPlaces(layout: GardenLayout, music: YearMusic | undefined):
     return { lawn, bandstand: { x: cx, z: cz, r }, seats: [...inside.filter((s) => s.id === 'her'), ...inside.filter((s) => s.id !== 'her'), ...around] }
   }
 
-  // no bandstand yet: a loose row on the grass by the path, her lilac oboe first
+  // no bandstand yet: a loose row on the grass by the path, her lilac seat first
   const width = lawn.x1 - lawn.x0
   const perRow = Math.max(1, Math.floor(width / 0.42) + 1)
   const rows = Math.ceil(all.length / perRow)
@@ -108,6 +115,9 @@ export function musicPlaces(layout: GardenLayout, music: YearMusic | undefined):
   })
   return { lawn, bandstand: null, seats: all }
 }
+
+/** The oboe always gives the tuning A: hers, or the one beside her clarinet (D-0150 §3). */
+export const givesTheA = (s: Pick<Seat, 'musician' | 'instrument'>) => !s.musician && s.instrument === 'oboe'
 
 /** The seats drawn in 3D: at most the bandstand's 16 (D-0127 §5), with or without a bandstand; the flat view draws them all. */
 export const seats3d = (p: MusicPlaces) => p.seats.slice(0, BANDSTAND_SEATS + AROUND_3D)

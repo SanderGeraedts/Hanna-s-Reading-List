@@ -1,7 +1,7 @@
 /**
  * The orchestra's instruments (T-0156, D-0127 §3): which instrument a finished series plays, by
  * its genre (`seriesGenre`). The table lives here and only here; it may change on Hanna's word
- * without a new decision. Her own seat is always the oboe.
+ * without a new decision. Her own seat is hers to choose, oboe or clarinet (`seat.ts`, D-0150).
  */
 
 export type Instrument =
@@ -61,7 +61,7 @@ export const FAMILY_TINT: Record<Family, string> = {
   percussion: '#a9cdea',
 }
 
-/** Her own seat: a lilac musician with an oboe (D-0127 §2, D-0112 lilac first). */
+/** Her own seat is lilac, whatever she plays in it (D-0150 §1, D-0112 lilac first). */
 export const HER_TINT = '#b9a3d8'
 
 /** D-0127 §3, chosen by the team; Hanna checks them on the preview. */
@@ -93,7 +93,7 @@ export const NO_GENRE_INSTRUMENT: Instrument = 'violin'
 
 export const instrumentFor = (genre: string | null | undefined): Instrument => (genre && GENRE_INSTRUMENT[genre]) || NO_GENRE_INSTRUMENT
 
-/** Every instrument a series can play: all but the oboe, which is her own seat. */
+/** Every instrument a series can play: all but the oboe, which is her seat or the chair beside it (D-0150). */
 export const SERIES_POOL: Instrument[] = (Object.keys(INSTRUMENT_NAMES) as Instrument[]).filter((i) => i !== 'oboe')
 
 const hash = (s: string) => {

@@ -14,6 +14,7 @@ import { useCreaturesApi } from '../creatures/CreaturesContext'
 import { useKeptDays } from '../KeptDaysContext'
 import { useRepairedDays } from '../StreakContext'
 import { usePractice } from '../PracticeContext'
+import { useSeat } from '../SeatContext'
 
 /**
  * The garden for a page or a block (T-0060 … T-0065, D-0071): worked out from
@@ -43,12 +44,13 @@ export function useGarden(
   const weather = opts.weather
   const kept = useKeptDays()
   const practice = usePractice().days
+  const seat = useSeat().seat
   const repaired = useRepairedDays()
   // the Choice tree's garden path steps (T-0190)
   const tree = api.tree
   const garden = useMemo(
-    () => deriveGarden(books, log, { today, phone, season, weather, kept, practice, repaired, tree }),
-    [books, log, today, phone, season, weather, kept, practice, repaired, tree],
+    () => deriveGarden(books, log, { today, phone, season, weather, kept, practice, repaired, tree, seat }),
+    [books, log, today, phone, season, weather, kept, practice, repaired, tree, seat],
   )
 
   const write = useCallback(

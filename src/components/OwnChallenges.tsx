@@ -53,6 +53,8 @@ import { mergeVeg, vegToSaveBack } from '#/lib/veg/store'
 import { mergeTree, treeToSaveBack } from '#/lib/tree/store'
 import { mergeSdMonth, sdMonthToSaveBack } from '#/lib/somedayMonth/store'
 import type { PendingPractice } from '#/lib/practice'
+import { cleanPendingSeat, seatIn, seatToSaveBack } from '#/lib/music/seat'
+import type { PendingSeat } from '#/lib/music/seat'
 import { loadChallenges, saveChallenges } from '#/server/shelf'
 
 const localKey = (accountId: string | null) => `hannas-reading-list:own-challenges:${accountId ?? 'local'}`
@@ -186,14 +188,21 @@ export function useOwnChallenges(accountId: string | null) {
           const treeBack = treeToSaveBack(fromServer.tree, mergeTree(extrasOf(local).tree, device.tree))
           // the Someday book of the month (T-0198): a pick or a re-pick from either device, the newest winning
           const sdBack = sdMonthToSaveBack(fromServer.sdMonth, mergeSdMonth(extrasOf(local).sdMonth, device.sdMonth))
+          // a pick of her instrument that never reached the server (T-0281): laid on the server's seat, saved back
+          const seatBack = seatToSaveBack(fromServer.seat, readPendingSeat(key))
           writeLocal(key, remote)
           setList(remote)
           if (!tick) writePending(key, null)
-          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack || gardenBack || packBack || bindBack || postBack || vegBack || treeBack || sdBack) {
+          if (!seatBack) writePendingSeat(key, null)
+          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack || gardenBack || packBack || bindBack || postBack || vegBack || treeBack || sdBack || seatBack) {
             const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }), ...(gardenBack && { garden: gardenBack }), ...(packBack && { pack: packBack }), ...(postBack && { post: postBack }), ...(bindBack && { bind: bindBack }), ...(vegBack && { veg: vegBack }), ...(treeBack && { tree: treeBack }), ...(sdBack && { sdMonth: sdBack }) }
             if (tick) {
               if (tick.practice) x.practice = tick.practice
               else delete x.practice
+            }
+            if (seatBack) {
+              if (seatBack.seat) x.seat = seatBack.seat
+              else delete x.seat
             }
             keepDevice(x)
             if (withoutExtras(remote).length < MAX_CHALLENGES) store(listToSave(remote, x, year(), MAX_CHALLENGES))
@@ -236,6 +245,7 @@ export function useOwnChallenges(accountId: string | null) {
             markSynced(key)
             // the practice change is on the server now (T-0156)
             writePending(key, null)
+            writePendingSeat(key, null)
           }
           setNotSent(false)
         })
@@ -253,8 +263,11 @@ export function useOwnChallenges(accountId: string | null) {
     store(listToSave(next, x, year(), MAX_CHALLENGES))
   }
   /** the treats and small settings: kept on this device, and saved with her challenges when they fit */
-  /** `drop`: game keys moved to the `games` field on the server (T-0171), taken out after the merge */
-  const saveExtras = (next: Extras, drop?: readonly ('bind' | 'post')[]) => {
+  /**
+   * `drop`: game keys moved to the `games` field on the server (T-0171), taken out after the merge.
+   * `fresh`: `next` was made on the extras as they are now (`updateExtras`).
+   */
+  const saveExtras = (next: Extras, drop?: readonly ('bind' | 'post')[], fresh = false) => {
     const base = latest()
     // kept days are only ever added (D-0110 §3): another view may have kept a day since this one loaded
     const before = extrasFrom(base, readDevice(key), MAX_CHALLENGES)
@@ -297,6 +310,11 @@ export function useOwnChallenges(accountId: string | null) {
     const sdMonth = mergeSdMonth(next.sdMonth, before.sdMonth)
     if (sdMonth) x.sdMonth = sdMonth
     else delete x.sdMonth
+    // her seat (T-0281) changes only through `updateExtras`: a view that loaded before a pick never undoes it
+    if (!fresh) {
+      if (before.seat) x.seat = before.seat
+      else delete x.seat
+    }
     // her games (5 Dec 2026): the newest garden and packed months only grow
     const games = mergeGamesExtras(before, next)
     delete x.garden
@@ -325,7 +343,9 @@ export function useOwnChallenges(accountId: string | null) {
     // remember a practice tick or untick until it reaches the server (T-0156 tester send-back)
     const moved = practiceChange(now.practice, next.practice)
     if (moved && accountId) writePending(key, moved)
-    saveExtras(next, drop)
+    // the same for a pick of her instrument (T-0281)
+    if (accountId && now.seat !== next.seat) writePendingSeat(key, { year: year(), instrument: seatIn(next.seat, year()) })
+    saveExtras(next, drop, true)
   }
   const keepDevice = (x: Extras) => {
     setDevice(x)
@@ -356,6 +376,24 @@ function writePending(key: string, p: PendingPractice | null) {
   try {
     if (p) localStorage.setItem(`${key}:practice-pending`, JSON.stringify(p))
     else localStorage.removeItem(`${key}:practice-pending`)
+  } catch {
+    /* storage blocked */
+  }
+}
+
+/** This device's pick of her instrument that may not have reached the server yet (T-0281). */
+function readPendingSeat(key: string): PendingSeat | null {
+  try {
+    return cleanPendingSeat(JSON.parse(localStorage.getItem(`${key}:seat-pending`) ?? 'null'))
+  } catch {
+    return null
+  }
+}
+
+function writePendingSeat(key: string, p: PendingSeat | null) {
+  try {
+    if (p) localStorage.setItem(`${key}:seat-pending`, JSON.stringify(p))
+    else localStorage.removeItem(`${key}:seat-pending`)
   } catch {
     /* storage blocked */
   }

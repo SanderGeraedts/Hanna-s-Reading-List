@@ -1,5 +1,5 @@
 import type { MusicPlaces, Seat } from '#/lib/garden/musicView'
-import { MUSICIAN_SIZE } from '#/lib/garden/musicView'
+import { givesTheA, MUSICIAN_SIZE } from '#/lib/garden/musicView'
 import { FAMILY_OF, FAMILY_TINT, HER_TINT } from '#/lib/music/instruments'
 import type { Instrument } from '#/lib/music/instruments'
 
@@ -153,7 +153,7 @@ export function InstrumentShape({ instrument }: { instrument: Instrument }) {
 
 /** One round plush musician (Design B1), in its own units, standing on y = 0.5 (its feet). */
 export function MusicianShape({ seat, tint, cushion }: { seat: Seat; tint: string; cushion?: boolean }) {
-  const instrument: Instrument = seat.musician?.instrument ?? 'oboe'
+  const instrument: Instrument = seat.instrument
   return (
     <g>
       <ellipse cx={0} cy={0.5} rx={0.36} ry={0.1} fill="#000" opacity={0.16} />
@@ -179,7 +179,7 @@ export function MusicianShape({ seat, tint, cushion }: { seat: Seat; tint: strin
   )
 }
 
-export const seatTint = (s: Seat) => (s.musician ? FAMILY_TINT[FAMILY_OF[s.musician.instrument]] : HER_TINT)
+export const seatTint = (s: Seat) => (s.id === 'her' ? HER_TINT : FAMILY_TINT[FAMILY_OF[s.instrument]])
 
 /** The bandstand, flat (Design A6): a round pastel stand, lilac roof, cream posts, mint steps, a gold note on top. */
 export function BandstandShape({ r }: { r: number }) {
@@ -222,7 +222,7 @@ export function MusicFlat({ places, concert, rising, reduce, joined = [] }: { pl
             </g>
             {concert && !reduce && (
               <text className="garden-concert-note" x={0.3} y={-0.5} fontSize={0.4} fill={s.id === 'her' ? '#9d84c6' : seatTint(s)} style={{ animationDelay: `${0.8 + (i % 4) * 0.35}s` }}>
-                {s.id === 'her' ? 'A' : '♪'}
+                {givesTheA(s) ? 'A' : '♪'}
               </text>
             )}
           </g>

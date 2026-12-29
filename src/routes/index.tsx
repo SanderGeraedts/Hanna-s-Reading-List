@@ -73,6 +73,9 @@ const DogSheet = lazy(() => import('#/components/dog/DogSheet').then((m) => ({ d
 import { daysToKeep, keptDaySet } from '#/lib/keptDays'
 import { PracticeContext } from '#/components/PracticeContext'
 import type { PracticeState } from '#/components/PracticeContext'
+import { SeatContext } from '#/components/SeatContext'
+import type { SeatState } from '#/components/SeatContext'
+import { pickSeat } from '#/lib/music/seat'
 import { practiceDays, setPractised } from '#/lib/practice'
 import { lemonTree } from '#/lib/lemonTree'
 import { CalmSounds } from '#/components/music/CalmSounds'
@@ -403,7 +406,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   /** her own challenges, bingo swaps and goals, for the challenges-N medals (D-0064 §6) */
   const badgeExtras = useChallengeExtras(account?.id ?? null)
   // Little rewards (T-0139): the wishlist books her reading has earned and she hasn't bought yet
-  const [, , dartsNotSent, treatExtras, saveExtras, , keepDays, updateExtras, extrasHeard, extrasKnown] = useOwnChallenges(account?.id ?? null)
+  const [, , dartsNotSent, treatExtras, saveExtras, extrasDeviceOnly, keepDays, updateExtras, extrasHeard, extrasKnown] = useOwnChallenges(account?.id ?? null)
   // the Someday book of the month (T-0198): drawn the first time the app runs in a month, once her
   // books and her saved extras are in (so it is the same book on every device); older months fold
   // into their star
@@ -536,6 +539,22 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       ready: loaded,
     }),
     [practiceDaySet, loaded],
+  )
+  // Her seat in the orchestra (T-0281, D-0150): a pick changes only this year, on the extras as they are now
+  const signedIn = !!account?.id
+  const seat = useMemo<SeatState>(
+    () => ({
+      seat: treatExtras.seat,
+      pick: (instrument) =>
+        updateExtrasRef.current((now) => {
+          const { seat: was, ...rest } = now
+          const next = pickSeat(was, Number(localDay().slice(0, 4)), instrument)
+          return next ? { ...rest, seat: next } : rest
+        }),
+      ready: loaded && extrasKnown === 'yes',
+      everywhere: signedIn && !extrasDeviceOnly,
+    }),
+    [treatExtras.seat, loaded, extrasKnown, signedIn, extrasDeviceOnly],
   )
   // The checkout puzzle (3 Dec 2026): its record rides in the extras, so every device shows the same
   useEffect(() => {
@@ -1476,6 +1495,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     <HolidayContext.Provider value={holidayState}>
     <DogContextProvider value={dog}>
     <PracticeContext.Provider value={practice}>
+    <SeatContext.Provider value={seat}>
     <DartsLookOn.Provider value={dartsLook}>
     <div className="app" style={headerPx ? ({ '--header-h': `${headerPx}px` } as React.CSSProperties) : undefined}>
       <header className={offShelf ? 'topbar on-page' : 'topbar'} ref={header}>
@@ -2665,6 +2685,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
       )}
     </div>
     </DartsLookOn.Provider>
+    </SeatContext.Provider>
     </PracticeContext.Provider>
     </DogContextProvider>
     </HolidayContext.Provider>

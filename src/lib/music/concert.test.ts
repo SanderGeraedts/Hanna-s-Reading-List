@@ -3,7 +3,7 @@ import type { Musician, YearMusic } from '../garden/music'
 import { FAMILY_OF } from './instruments'
 import type { Instrument } from './instruments'
 import { concertFrom, concertName, finishWithNotes, programmeOrchestra, programmePieces, programmeShare } from './concert'
-import { BANDSTAND_LINE, bandstandIsNew, joinLine, markMusicSeen, musicianLabel, newMusicians } from '../garden/musicSeen'
+import { BANDSTAND_LINE, bandstandIsNew, joinLine, markMusicSeen, newMusicians, seatLabel } from '../garden/musicSeen'
 
 /** The year's concert, its programme, join concerts and notes at a finish (T-0156 part B). */
 
@@ -59,8 +59,8 @@ describe('join concerts and the bandstand, once per device (Design A6, B2)', () 
     expect(BANDSTAND_LINE).toBe('A bandstand for your music! 🎵')
   })
   it('labels a musician and her seat', () => {
-    expect(musicianLabel(m('Pride and Prejudice', 'violin'))).toBe('Violin · Pride and Prejudice')
-    expect(musicianLabel(null)).toBe('Oboe · your seat')
+    expect(seatLabel({ id: 'x', musician: m('Pride and Prejudice', 'violin'), instrument: 'violin' })).toBe('Violin · Pride and Prejudice')
+    expect(seatLabel({ id: 'her', musician: null, instrument: 'oboe' })).toBe('Oboe · your seat')
   })
 })
 

@@ -50,7 +50,7 @@ export function orchestraGeometry(places: MusicPlaces): THREE.BufferGeometry | n
   const lift = places.bandstand ? 0.11 : 0
   for (const s of seats) {
     const her = s.id === 'her'
-    const instrument = s.musician?.instrument ?? 'oboe'
+    const instrument = s.instrument
     const tint = her ? HER_TINT : FAMILY_TINT[FAMILY_OF[instrument]]
     // facing the camera (+z), turned a little towards the bandstand's middle
     const turn = places.bandstand ? Math.atan2(places.bandstand.x - s.x, 1.6) * 0.6 : 0

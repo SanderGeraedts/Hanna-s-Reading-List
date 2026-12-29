@@ -8,6 +8,8 @@ import { shelfBooks } from '../wishlist'
 import { FAMILY_OF, instrumentForSeries } from '../music/instruments'
 import type { Instrument as SeriesInstrument } from '../music/instruments'
 import type { Family, Instrument } from '../music/instruments'
+import { seatIn } from '../music/seat'
+import type { HerInstrument } from '../music/seat'
 import { seriesFinishes } from './path'
 
 /**
@@ -19,7 +21,7 @@ import { seriesFinishes } from './path'
 
 /** The 7th combo day in a row in a reading year earns that year's bandstand (D-0126 §3). */
 export const BANDSTAND_RUN = 7
-/** At most this many seats in the bandstand in 3D, her oboe included (D-0127 §5). */
+/** At most this many seats in the bandstand in 3D, her own included (D-0127 §5). */
 export const BANDSTAND_SEATS = 16
 
 /**
@@ -154,8 +156,10 @@ export interface YearMusic {
   /** the day the bandstand was earned, or null */
   bandstand: string | null
   musicians: Musician[]
-  /** her oboe seat: there from the year's first musician (D-0127 §2) */
+  /** her own seat: there from the year's first musician (D-0150 §1) */
   herSeat: boolean
+  /** what she plays in it that year (T-0281); left out = the oboe */
+  her?: HerInstrument
   /** practised days in the year, for the year's concert */
   practiceDays: number
   /** golden notes on the year's path */
@@ -165,13 +169,14 @@ export interface YearMusic {
 }
 
 /** Everything musical in one year's garden. */
-export function yearMusic(all: readonly Book[], year: number, practice: ReadonlySet<string>, combo: ReadonlySet<string>, today = localDay()): YearMusic {
+export function yearMusic(all: readonly Book[], year: number, practice: ReadonlySet<string>, combo: ReadonlySet<string>, today = localDay(), seat?: string): YearMusic {
   const musicians = orchestra(all, year, today)
   let practiceDays = 0
   for (const d of practice) if (d.startsWith(`${year}-`) && d <= today) practiceDays++
   let notes = 0
   for (const d of combo) if (d.startsWith(`${year}-`)) notes++
-  return { bandstand: bandstandDay(combo, year), musicians, herSeat: musicians.length > 0, practiceDays, notes, interludes: interludes(all, year, today) }
+  const her = seatIn(seat, year)
+  return { bandstand: bandstandDay(combo, year), musicians, herSeat: musicians.length > 0, ...(her !== 'oboe' && { her }), practiceDays, notes, interludes: interludes(all, year, today) }
 }
 
 /** The garden has something musical to draw: a bandstand or a musician. */

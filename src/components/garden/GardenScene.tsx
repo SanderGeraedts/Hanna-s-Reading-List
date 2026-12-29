@@ -12,7 +12,7 @@ import type { GardenPath } from '#/lib/garden/path'
 import { buildPath } from './pathModel'
 import type { YearMusic } from '#/lib/garden/music'
 import { hasMusic } from '#/lib/garden/music'
-import { musicPlaces, seats3d, MUSICIAN_SIZE } from '#/lib/garden/musicView'
+import { givesTheA, musicPlaces, seats3d, MUSICIAN_SIZE } from '#/lib/garden/musicView'
 import { buildMusic } from './musicModel'
 import type { YearCorner } from '#/lib/garden/corner'
 import { cornerPlaces } from '#/lib/garden/cornerView'
@@ -389,7 +389,7 @@ function moveDog(d: THREE.Object3D, butterfly: THREE.Object3D | null, t: number)
   } else d.scale.y = 1 + Math.sin(t * 1.4) * 0.025
 }
 
-/** A ♪ (or her "A") as a small sprite above a musician, for a concert; without a canvas, none. */
+/** A ♪ (or the oboe's "A") as a small sprite above a musician, for a concert; without a canvas, none. */
 function concertNotes(places: NonNullable<ReturnType<typeof musicPlaces>>): THREE.Sprite[] {
   if (typeof document === 'undefined') return []
   const seats = seats3d(places).slice(0, 6)
@@ -403,7 +403,7 @@ function concertNotes(places: NonNullable<ReturnType<typeof musicPlaces>>): THRE
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillStyle = s.id === 'her' ? '#9d84c6' : '#e2b53c'
-    ctx.fillText(s.id === 'her' ? 'A' : '♪', 32, 34)
+    ctx.fillText(givesTheA(s) ? 'A' : '♪', 32, 34)
     const map = new THREE.CanvasTexture(canvas)
     map.colorSpace = THREE.SRGBColorSpace
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }))

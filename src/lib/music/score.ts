@@ -1,6 +1,8 @@
 import { FAMILY_OF } from './instruments'
 import type { Instrument } from './instruments'
 import type { PieceNote } from './orchestra'
+import { oboeChair } from './seat'
+import type { HerInstrument } from './seat'
 
 /**
  * The app's own little score format (Hanna, 5 December 2026): every tune the orchestra, the night
@@ -163,7 +165,7 @@ export const scoreSeconds = (score: Score) => {
 export type Role = 'melody' | 'pad' | 'bass' | 'low' | 'arp' | 'octave' | 'third' | 'echo' | 'fifth' | 'sparkle' | 'pulse'
 
 export const ROLE_OF: Record<Instrument, Role> = {
-  oboe: 'melody', // her own seat always leads the tune
+  oboe: 'melody', // her own seat always leads the tune, whichever she plays (`arrange`)
   violin: 'pad',
   cello: 'bass',
   doubleBass: 'low',
@@ -181,24 +183,27 @@ export const ROLE_OF: Record<Instrument, Role> = {
 const up = (f: number, octaves: number) => f * Math.pow(2, octaves)
 
 /**
- * The orchestra plays a score together: her oboe the melody, and every instrument in this year's
+ * The orchestra plays a score together: her oboe (or clarinet, T-0281) the melody, and every instrument in this year's
  * orchestra its own part (each instrument once, however many musicians play it): strings hold the
  * chords and the bass, the harp breaks the chords, the flute sings the tune an octave up, the
  * clarinet and the horn hold a chord note, the trumpet answers on each bar's first note, the
- * glockenspiel sparkles on it and the timpani give a soft beat.
+ * glockenspiel sparkles on it and the timpani give a soft beat. When she plays the clarinet, the
+ * oboe beside her takes the clarinet's soft held notes, unless a series' clarinet has them.
  */
-export function arrange(parsed: Parsed, instruments: Iterable<Instrument>): PieceNote[] {
+export function arrange(parsed: Parsed, instruments: Iterable<Instrument>, her: HerInstrument = 'oboe'): PieceNote[] {
   const B = parsed.beat
   const out: PieceNote[] = []
-  const roles = new Map<Role, Instrument>([['melody', 'oboe']])
-  for (const i of instruments) if (!roles.has(ROLE_OF[i])) roles.set(ROLE_OF[i], i)
+  const roles = new Map<Role, Instrument>([['melody', her]])
+  const others = [...instruments]
+  for (const i of others) if (!roles.has(ROLE_OF[i])) roles.set(ROLE_OF[i], i)
+  if (oboeChair(her, others.length) && !roles.has('third')) roles.set('third', 'oboe')
   const atBar = (beat: number) => {
     const x = (beat - parsed.pickup) / parsed.meter
     return x > -1e-9 && Math.abs(x - Math.round(x)) < 1e-6
   }
   const lastSeg = parsed.segments[parsed.segments.length - 1]
   for (const [role, inst] of roles) {
-    const voice = inst === 'oboe' ? 'oboe' : FAMILY_OF[inst]
+    const voice = role === 'melody' ? her : FAMILY_OF[inst]
     const push = (beat: number, f: number, beats: number) => out.push({ at: beat * B, f, dur: beats * B, voice })
     switch (role) {
       case 'melody':
@@ -236,7 +241,7 @@ export function arrange(parsed: Parsed, instruments: Iterable<Instrument>): Piec
   return out.sort((a, b) => a.at - b.at)
 }
 
-/** How many parts play: the oboe and one per role the instruments bring. */
+/** How many parts play: hers and one per role the instruments bring. The oboe beside her clarinet isn't counted, so her tune is as loud either way. */
 export const partsOf = (instruments: Iterable<Instrument>) => new Set(['melody', ...[...instruments].map((i) => ROLE_OF[i])]).size
 
 /**

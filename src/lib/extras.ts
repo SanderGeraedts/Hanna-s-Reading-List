@@ -44,6 +44,7 @@ import { cleanTree } from './tree/store'
 import type { Tree } from './tree/store'
 import { cleanSdMonth } from './somedayMonth/store'
 import type { SdMonth } from './somedayMonth/store'
+import { cleanSeat } from './music/seat'
 
 /**
  * The extras entry (D-0107): small settings that ride in her own challenges, so the server at
@@ -65,6 +66,9 @@ import type { SdMonth } from './somedayMonth/store'
  *
  * And her Someday book of the month (T-0198, 11 December 2026): one `sdMonth` key, the newest
  * three months' picks and two years of stars, under 250 bytes at most (somedayMonth/store.ts, no imports).
+ *
+ * And her seat in the orchestra (T-0281, D-0150): one `seat` key, the years she changed between
+ * oboe and clarinet, 40 bytes at most (music/seat.ts, no imports).
  *
  * And her real concerts (5 December 2026): one `concerts` key, at most 16 entries (concerts.ts).
  * And her podcasts (5 December 2026): one `podcasts` key, a bookmark per podcast, at most 6 and
@@ -161,6 +165,8 @@ export interface Extras {
   tree?: Tree
   /** her Someday book of the month: the picks and stars (T-0198, 11 Dec 2026), under 250 bytes at most */
   sdMonth?: SdMonth
+  /** her seat in the orchestra: '26c27o', the years she changed instrument (T-0281, D-0150), 40 bytes at most */
+  seat?: string
 }
 
 /** at most 10 treats waiting at once (Hanna's cap, D-0120 §1; 7 from 19 to 24 Dec 2026 for 🐨 Home, D-0143, back to 10 when Home went, D-0145) */
@@ -212,6 +218,7 @@ export function extrasOf(list: readonly OwnChallenge[]): Extras {
     ...(e.veg !== undefined && { veg: e.veg }),
     ...(e.tree !== undefined && { tree: e.tree }),
     ...(e.sdMonth !== undefined && { sdMonth: e.sdMonth }),
+    ...(e.seat !== undefined && { seat: e.seat }),
   }
 }
 
@@ -219,7 +226,7 @@ export const extrasEmpty = (x: Extras) =>
   x.treatEvery === undefined && !x.treats?.length && !Object.keys(x.keptDays ?? {}).length && !Object.keys(x.darts ?? {}).length &&
   !Object.keys(x.dog ?? {}).length && !Object.keys(x.practice ?? {}).length && !Object.keys(x.repaired ?? {}).length &&
   !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length && !Object.keys(x.awards ?? {}).length &&
-  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen && !x.village?.length && !x.garden && !x.pack?.length && !x.attic && !x.bind && !x.post && !x.veg && !x.tree && !x.sdMonth
+  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen && !x.village?.length && !x.garden && !x.pack?.length && !x.attic && !x.bind && !x.post && !x.veg && !x.tree && !x.sdMonth && !x.seat
 
 /** The entry that carries the extras, with its filler fields (D-0107 §1). */
 export function extrasEntry(x: Extras, year: number): OwnChallenge {
@@ -256,6 +263,7 @@ export function extrasEntry(x: Extras, year: number): OwnChallenge {
     ...(x.veg && { veg: x.veg }),
     ...(x.tree && { tree: x.tree }),
     ...(x.sdMonth && { sdMonth: x.sdMonth }),
+    ...(x.seat && { seat: x.seat }),
   }
 }
 
@@ -319,7 +327,7 @@ export function cleanTreat(raw: unknown): Treat | null {
  */
 export function cleanExtras(raw: Record<string, unknown>, year: number): Extras {
   const out: Extras = {}
-  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen, village, garden, pack, bind, post, veg, tree, sdMonth } = raw
+  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen, village, garden, pack, bind, post, veg, tree, sdMonth, seat } = raw
   if (
     isInt(treatEvery, TREAT_EVERY_MIN, TREAT_EVERY_MAX) &&
     typeof treatsFrom === 'number' &&
@@ -400,6 +408,9 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
   // the Someday book of the month (T-0198): under 250 bytes at most, kept before the treats
   const sdClean = cleanSdMonth(sdMonth)
   if (sdClean) out.sdMonth = sdClean
+  // her seat in the orchestra (T-0281): 40 bytes at most, kept before the treats
+  const seatClean = cleanSeat(seat)
+  if (seatClean) out.seat = seatClean
   if (Array.isArray(treats)) {
     const seen = new Set<string>()
     const list: Treat[] = []

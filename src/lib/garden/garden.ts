@@ -150,6 +150,8 @@ export interface GardenOptions {
   repaired?: ReadonlySet<string>
   /** her 🌳 Choice tree picks (T-0190): its garden path steps stand by their finish's stone */
   tree?: Tree
+  /** her seat in the orchestra, for each year's instrument (T-0281) */
+  seat?: string
   /** the device's day; the season follows it */
   today?: string
   /** a phone sees fewer visitors (D-0051) */
@@ -315,7 +317,7 @@ export function deriveGarden(books: readonly Book[], log: readonly ChoiceEvent[]
   // music (T-0156): every reading year's bandstand and orchestra, worked out, never saved
   for (const y of years) {
     if (y.year === EARLIER_YEAR) continue
-    const music = yearMusic(books, y.year, opts.practice ?? new Set(), combo, today)
+    const music = yearMusic(books, y.year, opts.practice ?? new Set(), combo, today, opts.seat)
     if (music.bandstand !== null || music.musicians.length > 0 || music.practiceDays > 0) y.music = music
     // the reading corner (Garden part 1): every reading year keeps its own tree; worked out, never saved
     y.corner = yearCorner(books, y.year, season, today)
