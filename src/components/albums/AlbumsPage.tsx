@@ -243,7 +243,7 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
     <div className="dashboard">
       <div className="albums-page">
         <header className="challenges-head">
-          <h1>📚 Albums</h1>
+          <h1>🖼️ Albums</h1>
         </header>
         {open ? (
           <AlbumBook key={open} album={shelf.find((a) => a.id === open)!} pages={pagesOf(open)} onClose={() => setOpen(null)} />

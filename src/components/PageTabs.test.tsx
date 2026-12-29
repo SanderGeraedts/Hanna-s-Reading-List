@@ -29,7 +29,30 @@ describe('her tabs on a computer (Hanna, 3 Dec 2026)', () => {
     const more = within(screen.getByRole('menu', { name: 'More pages' }))
       .getAllByRole('menuitem')
       .map((b) => b.textContent?.trim())
-    expect(more).toEqual(['📖 My books', '🍬 Treats', '🎲 Games', '✏️ Pick my tabs'])
+    expect(more).toEqual(['📖 My books', '🍬 Treats', '🎲 Games', '✏️ Pick my tabs', '⚙️ Settings'])
+  })
+
+  it('⚙️ Settings opens from ⋯ More on the computer and the phone, and closes the menu; there More is current (T-0274)', () => {
+    for (const Bar of [PageTabs, BottomBar]) {
+      const onView = vi.fn()
+      render(<Bar view="settings" onView={onView} onBookshop={() => {}} />)
+      const more = screen.getByRole('button', { name: /More/ })
+      expect(more.className).toContain('active')
+      fireEvent.click(more)
+      const item = screen.getByRole('menuitem', { name: 'Settings' })
+      expect(item.getAttribute('aria-current')).toBe('page')
+      fireEvent.click(item)
+      expect(onView).toHaveBeenCalledWith('settings')
+      expect(screen.queryByRole('menu')).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('My year is 🗓️ now, and 📅 stays Calendar (T-0274)', () => {
+    render(<BottomBar view="calendar" onView={() => {}} onBookshop={() => {}} />)
+    expect(pages().getByRole('button', { name: /My year/ }).textContent).toBe('🗓️My year')
+    render(<HubTabs view="calendar" onView={() => {}} />)
+    expect(screen.getByRole('tab', { name: '📅 Calendar' })).toBeTruthy()
   })
 
   it('opening the Bookshop (now from its Games tile) asks for the shop and goes to the dashboard', () => {
@@ -139,8 +162,8 @@ describe('pages with tabs at the top (15 Dec 2026)', () => {
     )
     expect(pages().getByRole('button', { name: 'My books' }).className).toContain('active')
     const tabs = within(screen.getByRole('tablist', { name: 'My books' }))
-    expect(tabs.getAllByRole('tab').map((t) => t.textContent)).toEqual(['🗂️ Series', '📈 Stats', '📚 Albums', '✍️ Authors'])
-    fireEvent.click(tabs.getByRole('tab', { name: '📚 Albums' }))
+    expect(tabs.getAllByRole('tab').map((t) => t.textContent)).toEqual(['🗂️ Series', '📈 Stats', '🖼️ Albums', '✍️ Authors'])
+    fireEvent.click(tabs.getByRole('tab', { name: '🖼️ Albums' }))
     expect(onView).toHaveBeenCalledWith('albums')
   })
 
@@ -201,7 +224,7 @@ describe('the Darts tab and the bracket (T-0235)', () => {
     render(
       <>
         <PageTabs view="bracket" onView={() => {}} onBookshop={() => {}} />
-        <HubTabs view="bracket" onView={onView} dartsDue={1} />
+        <HubTabs view="bracket" onView={onView} />
       </>,
     )
     expect(pages().getByRole('button', { name: 'Darts' }).className).toContain('active')

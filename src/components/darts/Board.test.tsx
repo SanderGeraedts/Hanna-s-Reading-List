@@ -6,8 +6,6 @@ vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async
 
 const { DartboardCard } = await import('./Board')
 const { DartsPackCard } = await import('./BoardGames')
-const { RoomPanel } = await import('../RoomPanel')
-const { DEFAULT_ROOM } = await import('#/lib/room')
 const { BOARD_ORDER } = await import('#/lib/darts/board')
 
 const book = (id: string, extra: Partial<Book> = {}): Book => ({ id, title: id, authors: ['A'], color: '#888', status: 'read', addedAt: 0, ...extra })
@@ -55,7 +53,7 @@ describe('the Dartboard card', () => {
   })
 })
 
-describe('the pack card and the look switch', () => {
+describe('the pack card', () => {
   it('lists the six challenges with their dates', () => {
     render(
       <DartsPackCard
@@ -70,16 +68,6 @@ describe('the pack card and the look switch', () => {
     expect(screen.getByLabelText('Maximum, not yet')).toBeTruthy()
   })
 
-  it('🎨 has exactly one Darts look checkbox, only after the kick-off', () => {
-    const onToggle = vi.fn()
-    const { rerender } = render(<RoomPanel room={DEFAULT_ROOM} onRoom={() => {}} onClose={() => {}} />)
-    expect(screen.queryByLabelText('Darts look')).toBeNull()
-    rerender(<RoomPanel room={DEFAULT_ROOM} onRoom={() => {}} onClose={() => {}} darts={{ on: false, note: 'December: darts days from 14:00', onToggle }} />)
-    expect(screen.getAllByLabelText('Darts look')).toHaveLength(1)
-    expect(screen.getByText('December: darts days from 14:00')).toBeTruthy()
-    fireEvent.click(screen.getByLabelText('Darts look'))
-    expect(onToggle).toHaveBeenCalled()
-  })
 })
 
 describe('review fixes (T-0151)', () => {

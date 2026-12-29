@@ -29,7 +29,7 @@ describe('the Detailed books switch in the room panel (T-0034, D-0035)', () => {
     expect(boxes[0]).toBe('Detailed books')
     const groups = screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))
     // "Your room" holds the cosy extras, between Books and the decorations (T-0053, D-0045)
-    expect(groups).toEqual(['Wood', 'Wallpaper colour', 'Wallpaper pattern', 'Books', 'Colours', 'Font', 'Night mode', 'Your room', 'Mug colour', 'Celebrations', 'Celebration switches', 'Sounds', 'Shelf nudges'])
+    expect(groups).toEqual(['Wood', 'Wallpaper colour', 'Wallpaper pattern', 'Books', 'Your room', 'Mug colour', 'Shelf nudges'])
   })
 
   it('switches it off, leaving the rest of the room as it was', () => {
@@ -80,6 +80,23 @@ describe('the Detailed books switch in the room panel (T-0034, D-0035)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Detailed books' }))
     const saved = JSON.parse(localStorage.getItem('hannas-reading-list:room') ?? '{}')
     expect(saved).toMatchObject({ wood: 'cherry', wallpaper: 'midnight', detailedBooks: false })
+  })
+})
+
+describe('Reset and the settings that moved to ⚙️ Settings (T-0274)', () => {
+  it('Reset puts the decorating back and keeps colours, font, night mode and the sounds', () => {
+    const kept = { theme: 'library', font: 'bookish', night: 'off', calmSounds: true, soundMix: 'nature', soundVolume: 0.7 } as const
+    const onRoom = panel({ ...DEFAULT_ROOM, ...kept, wood: 'cherry', wallpaper: 'midnight', plant: false, seriesGaps: false, detailedBooks: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(onRoom).toHaveBeenCalledWith({ ...DEFAULT_ROOM, ...kept })
+  })
+
+  it('has a link to Settings, and takes the focus on its title when opened from there', () => {
+    const onSettings = vi.fn()
+    render(<RoomPanel room={DEFAULT_ROOM} onRoom={() => {}} onClose={() => {}} onSettings={onSettings} focusTitle />)
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Your room' }))
+    fireEvent.click(screen.getByRole('button', { name: /Settings ›/ }))
+    expect(onSettings).toHaveBeenCalledTimes(1)
   })
 })
 

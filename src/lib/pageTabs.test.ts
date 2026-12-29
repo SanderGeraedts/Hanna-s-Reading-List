@@ -232,6 +232,12 @@ describe('pages with tabs at the top (15 Dec 2026)', () => {
     rememberSub('bracket')
     expect(openHub('darts')).toBe('darts')
   })
+  it('⚙️ Settings is no tab: it can not be pinned, and no swipe goes to or from it (T-0274)', () => {
+    expect(tabOf('settings')).toBe('settings')
+    expect(cleanTabs(['shelf', 'settings'])).toEqual(['shelf'])
+    expect(swipeTarget('settings', -100)).toBeNull()
+    expect(swipeTarget('settings', 100)).toBeNull()
+  })
 })
 
 describe('the Veg patch and the Bookshop live in Games (Hanna, 15 Dec 2026)', () => {

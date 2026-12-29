@@ -20,9 +20,10 @@ export const WRONG = 'That doesn’t look like the secret iCal address'
 
 interface Props {
   linked: boolean
-  /** a valid address's two parts; returns false when it couldn't be saved */
+  /** a valid address's two parts; returns false when it couldn't be saved (the page says so; the address stays) */
   onLink: (c: string) => boolean | void
-  onRemove: () => void
+  /** returns false when it couldn't be saved */
+  onRemove: () => boolean | void
   /** undo a Remove within a few seconds */
   onUndo?: () => void
   /** the guide starts open (the kick-off) or closed (settings) */
@@ -35,7 +36,6 @@ export function CalendarLink({ linked, onLink, onRemove, onUndo, guideOpen = fal
   const [value, setValue] = useState('')
   const [wrong, setWrong] = useState(false)
   const [removed, setRemoved] = useState(false)
-  const [failed, setFailed] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
 
@@ -45,17 +45,13 @@ export function CalendarLink({ linked, onLink, onRemove, onUndo, guideOpen = fal
       setWrong(true)
       return
     }
-    if (onLink(c) === false) {
-      setFailed(true)
-      return
-    }
+    if (onLink(c) === false) return
     setValue('')
     setWrong(false)
-    setFailed(false)
     setReplacing(false)
   }
   const remove = () => {
-    onRemove()
+    if (onRemove() === false) return
     setRemoved(true)
     clearTimeout(timer.current)
     timer.current = setTimeout(() => setRemoved(false), 5000)
@@ -140,11 +136,6 @@ export function CalendarLink({ linked, onLink, onRemove, onUndo, guideOpen = fal
         {wrong && (
           <p id={`${id}-wrong`} className="small-text darts-note" role="alert">
             {WRONG}
-          </p>
-        )}
-        {failed && (
-          <p className="small-text darts-note" role="status">
-            Couldn't save. Try again when you're online.
           </p>
         )}
       </div>

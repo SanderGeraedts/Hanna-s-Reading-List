@@ -66,7 +66,7 @@ describe('the today dashboard', () => {
     expect(id).toBe('babel')
     expect(patch(reading).progress).toBeCloseTo(0.22, 5)
     // the old blocks are gone
-    for (const name of ['Currently reading', 'Finish by', 'This week', 'Creatures', 'Garden', 'Bookshop'])
+    for (const name of ['Currently reading', 'Finish by', 'This week', 'Creatures', 'Valley garden', 'Bookshop'])
       expect(screen.queryByRole('region', { name })).toBeNull()
   })
 

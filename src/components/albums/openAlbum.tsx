@@ -37,7 +37,7 @@ export function AlbumLink({ id, label, before, className = '' }: { id: AlbumId; 
           openAlbum(id)
         }}
       >
-        <span aria-hidden>📚</span> {label} · In your albums →
+        <span aria-hidden>🖼️</span> {label} · In your albums →
       </button>
     </p>
   )

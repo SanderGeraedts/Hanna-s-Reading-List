@@ -352,7 +352,7 @@ html[data-font='handwritten'] :is(h1, h2, h3) {
   letter-spacing: 0.01em;
 }
 
-/* the pickers in the 🎨 panel */
+/* the colour and font pickers on ⚙️ Settings */
 .look-swatch {
   display: inline-flex;
   width: 1.6rem;
@@ -1631,6 +1631,9 @@ textarea.input {
   position: absolute;
   right: 0;
   top: calc(100% + 0.5rem);
+  /* over the shelf bar and its open filters (30), which come later in the header (T-0274); the header
+     is a layer of its own (2), so this never reaches the pop-ups or the bottom bar */
+  z-index: 31;
   width: max-content;
   max-width: min(18rem, calc(100vw - 2rem));
   display: grid;
@@ -6401,17 +6404,10 @@ button.today-item:hover {
   stroke-width: 4;
 }
 
-/* ---- the reading reminder in the menu (#163) ------------------------- */
+/* ---- the reading reminder (#163), on ⚙️ Settings since T-0274 ------------------------- */
 .menu-reminder {
   display: grid;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border-top: 1px solid var(--border);
-}
-.menu-note {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-top: 1px solid var(--border);
 }
 
 /* ---- new for you (#186; "Recommended for you" before #123) ------------------- */
@@ -13672,6 +13668,17 @@ button.dog-tile:hover {
   display: flex;
   align-items: center;
   cursor: pointer;
+}
+/* ▸ closed, ▾ open, for a fold whose own marker is gone (T-0274 review) */
+.fold-mark {
+  margin-right: 0.35em;
+}
+.fold-mark::before {
+  content: '▸';
+}
+[open] > summary > .fold-mark::before,
+[aria-expanded='true'] > .fold-mark::before {
+  content: '▾';
 }
 .celebration-switches > .room-toggle {
   display: flex;
@@ -29378,4 +29385,92 @@ html[data-wallpaper='midnight'] {
     padding-inline: 0.3rem;
     font-size: 0.88rem;
   }
+}
+
+/* ---- ⚙️ Settings (T-0274, 28 Dec 2026): every setting on one page, in today's cards ---- */
+.settings-page {
+  max-width: 68rem;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.settings-head {
+  display: grid;
+  gap: var(--space-2);
+}
+.settings-head p {
+  margin: 0;
+}
+.settings-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+/* one column on a phone, two stacks from a tablet up */
+.settings-stacks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+@media (min-width: 760px) {
+  .settings-stacks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.settings-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.settings-card {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.settings-card p,
+.settings-card .room-toggle span {
+  overflow-wrap: anywhere;
+}
+/* everything she taps is at least 44 px high */
+.settings-page .btn,
+.settings-page .segmented button,
+.settings-page .room-choice,
+.settings-page .link-btn,
+.settings-page summary,
+.settings-page select,
+.settings-page input:is([type='text'], [type='date'], [type='number'], [type='range']),
+.settings-page .celebration-switches > .room-toggle,
+.settings-page .predict-ticks label {
+  min-height: 44px;
+}
+.settings-page .link-btn {
+  display: inline-flex;
+  align-items: center;
+}
+.settings-page summary {
+  align-content: center;
+  cursor: pointer;
+}
+.settings-page .night-pick {
+  justify-self: start;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.settings-page .sync-text.offline,
+.settings-page .sync-text.too-big {
+  color: var(--danger);
+}
+.settings-holiday,
+.settings-fold-body {
+  display: grid;
+  gap: var(--space-2);
+}
+/* the fold's own name says it already */
+.settings-fold .predict-settings > .darts-field-label {
+  display: none;
+}
+/* 🎨: the way to the settings that aren't decorating */
+.room-to-settings {
+  min-height: var(--tap);
 }

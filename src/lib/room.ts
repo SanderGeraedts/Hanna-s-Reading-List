@@ -318,6 +318,21 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
   }
 }
 
+/**
+ * Reset in 🎨 (T-0274): the decorating back to the defaults. The settings that live on the ⚙️
+ * Settings page now (colours, font, night mode and the sounds) stay as she has them: she can't
+ * see them in the panel, so Reset must not wipe them.
+ */
+export const resetDecorating = (room: Room): Room => ({
+  ...DEFAULT_ROOM,
+  theme: room.theme,
+  font: room.font,
+  night: room.night,
+  calmSounds: room.calmSounds,
+  soundMix: room.soundMix,
+  soundVolume: room.soundVolume,
+})
+
 /** The decorations to put on the shelves, in order. */
 export const shownDecor = (room: Room): DecorKind[] => room.decor.filter((d) => d.on).map((d) => d.kind)
 

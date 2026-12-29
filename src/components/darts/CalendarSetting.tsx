@@ -4,7 +4,7 @@ import { CalendarLink } from './CalendarLink'
 import { forgetDartsCalendar } from './useDartsCalendar'
 
 /**
- * "Darts calendar" in Darts settings (T-0152 Design §1). Remove takes the link out at once (the
+ * "Darts calendar" with the darts settings on ⚙️ Settings (T-0152 Design §1). Remove takes the link out at once (the
  * darts days already saved stay) with a short Undo; nothing asks.
  */
 export function CalendarSetting({ state }: DartsSlotProps) {
@@ -20,9 +20,11 @@ export function CalendarSetting({ state }: DartsSlotProps) {
         linked={!!state.darts.c}
         onLink={(c) => state.save({ ...state.darts, c })}
         onRemove={() => {
-          last.current = state.darts.c
+          const was = state.darts.c
+          // not saved (offline): the link is still there, and so is what the app read from it
+          if (!state.save(without())) return false
+          last.current = was
           forgetDartsCalendar()
-          state.save(without())
         }}
         onUndo={() => last.current && state.save({ ...state.darts, c: last.current })}
       />

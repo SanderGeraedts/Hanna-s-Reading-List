@@ -77,7 +77,7 @@ describe('the Garden tab', () => {
       finished('2026-03-02', { title: 'Spring book', genres: ['Romance'], pages: 300 }),
       finished('2026-04-05', { title: 'Oak book', genres: ['Fantasy'], pages: 700 }),
     ])
-    expect(screen.getByRole('heading', { level: 1, name: 'Garden' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Valley garden' })).toBeTruthy()
     expect(plantButton('Spring book').getAttribute('aria-label')).toContain('Rose')
     expect(plantButton('Oak book').getAttribute('aria-label')).toContain('Oak')
     expect(container.querySelector('.garden-total')!.textContent).toBe('2 plants')
@@ -208,7 +208,7 @@ describe('the dashboard block', () => {
         <Block books={[finished('2026-03-02', { title: 'A book' })]} />
       </CreaturesProvider>,
     )
-    expect(screen.getByRole('heading', { name: 'Garden' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Valley garden' })).toBeTruthy()
     expect(screen.getByText(/1 plant · \d+ in bloom/)).toBeTruthy()
     // the block says the season and the day's weather side by side (D-0083 §1)
     expect(screen.getByText(/🍂 Autumn · /)).toBeTruthy()

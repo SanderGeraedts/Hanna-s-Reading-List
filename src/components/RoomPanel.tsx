@@ -4,9 +4,7 @@ import { RecolourBooks } from './RecolourBooks'
 import type { RecolourPatch } from './RecolourBooks'
 import {
   DECOR_NAMES,
-  DEFAULT_ROOM,
   MUG_COLOURS,
-  NIGHT_MODES,
   ROOM_EXTRAS,
   SHELF_NUDGES,
   WALLPAPERS,
@@ -14,11 +12,10 @@ import {
   WOODS,
   decorLabel,
   moveDecor,
+  resetDecorating,
   toggleDecor,
 } from '#/lib/room'
 import type { MugColour, Room, WallPattern, Wallpaper, Wood } from '#/lib/room'
-import { SOUNDS_HINT, SOUND_MIXES } from '#/lib/sounds'
-import { SoundCredits } from './music/SoundCredits'
 import { townLabel, weatherWords, windowView } from '#/lib/weather'
 import type { Weather } from '#/lib/weather'
 import { findTown } from '#/server/weather'
@@ -27,33 +24,16 @@ import type { Book } from '#/lib/library'
 import { ChristmasCollection } from './ChristmasCollection'
 import { splitTreasures } from '#/lib/shelfTreasures'
 import type { Treasure } from '#/lib/shelfTreasures'
-import { CelebrationsSettings } from './CelebrationsSettings'
 import { lemonTree } from '#/lib/lemonTree'
-import { FONTS, SEASON_LOOK, THEMES } from '#/lib/look'
-import { localDay } from '#/lib/library'
-import { seasonOf } from '#/lib/garden/seasons'
 
 // in its own file, so the page loads it without the panel (T-0271)
 export { useRoom } from './useRoom'
 
-/** The 🎨 Room panel: wood, wallpaper, books and decorations; the shelf changes live behind it. */
-export interface DartsLookSwitch {
-  on: boolean
-  /** the muted line under it, only when it applies ("December: darts days from 14:00") */
-  note: string | null
-  onToggle: () => void
-}
-
-/** The companion row (T-0154, D-0121 §6): Dog or Shelf pet, and the link to her dog's panel. */
-export interface CompanionChoice {
-  /** she has met her dog (a name is saved) */
-  met: boolean
-  name: string
-  dog: boolean
-  onChoose: (dog: boolean) => void
-  onOpen: (from: HTMLElement) => void
-}
-
+/**
+ * The 🎨 Room panel: wood, wallpaper, books and decorations; the shelf changes live behind it. Only
+ * decorating (D-0148): colours, font, night mode, sounds, darts look, companion, holiday and
+ * celebrations are on the ⚙️ Settings page.
+ */
 export function RoomPanel({
   room,
   onRoom,
@@ -62,11 +42,14 @@ export function RoomPanel({
   weatherFailed = false,
   books,
   treasures,
-  darts,
-  companion,
-  holiday,
   onRecolour,
+  onSettings,
+  focusTitle = false,
 }: {
+  /** "⚙️ Settings ›" under the title: the Settings page (T-0274) */
+  onSettings?: () => void
+  /** opened from the Settings page ("Decorate your room"): the focus goes to the title */
+  focusTitle?: boolean
   /** "Redo colours from covers" (BOOKS A): her press gives these patches to save; without it, no button */
   onRecolour?: (patches: RecolourPatch[]) => void
   /** her books, for the Christmas collection link (T-0146) */
@@ -79,12 +62,6 @@ export function RoomPanel({
   /** her town's weather as the window has it (useWeather), for the town line */
   weather?: Weather | null
   weatherFailed?: boolean
-  /** the darts look switch (T-0151, D-0119): only after the darts kick-off */
-  darts?: DartsLookSwitch
-  /** her dog (T-0154): shown once her dog settings are known */
-  companion?: CompanionChoice
-  /** holiday mode (30 November 2026): its dates, goal and "Pack your books" */
-  holiday?: React.ReactNode
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -92,17 +69,26 @@ export function RoomPanel({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   const [xmasOpen, setXmasOpen] = useState(false)
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (focusTitle) title.current?.focus()
+  }, [focusTitle])
   return (
     // no dark backdrop: she sees the shelf change behind the panel
     <section className="quick-sheet room-sheet" role="dialog" aria-label="Make the room yours">
       <div className="quick-head">
-        <h2>
+        <h2 ref={title} tabIndex={-1}>
           <span aria-hidden>🎨</span> Your room
         </h2>
         <button className="btn icon small" aria-label="Close" onClick={onClose}>
           ×
         </button>
       </div>
+      {onSettings && (
+        <button type="button" className="link-btn room-to-settings" onClick={onSettings}>
+          Colours, font, night mode, sounds and more: <span aria-hidden>⚙️</span> Settings ›
+        </button>
+      )}
 
       <div className="room-row" role="group" aria-label="Wood">
         <span className="muted small-text">Wood</span>
@@ -151,97 +137,6 @@ export function RoomPanel({
         {books && onRecolour && <RecolourBooks books={books} onRecolour={onRecolour} />}
       </div>
 
-      {/* the pages' colours and font (look.ts, 2 Dec 2026): the 3D room keeps its own wood and wallpaper */}
-      <div className="room-row" role="group" aria-label="Colours">
-        <span className="muted small-text">Colours (every page)</span>
-        <div className="room-choices">
-          {THEMES.map(({ id, label, swatch }) => (
-            <button key={id} type="button" className={`room-choice${room.theme === id ? ' active' : ''}`} aria-pressed={room.theme === id} onClick={() => onRoom({ ...room, theme: id })}>
-              <span className="look-swatch" aria-hidden>
-                {swatch.map((c, i) => (
-                  <span key={i} style={{ background: c }} />
-                ))}
-              </span>
-              {label}
-            </button>
-          ))}
-        </div>
-        {room.theme === 'seasonal' && (
-          <span className="muted small-text">Changes by itself with the season. Now: {SEASON_LOOK[seasonOf(localDay()) ?? 'winter']}</span>
-        )}
-      </div>
-
-      <div className="room-row" role="group" aria-label="Font">
-        <span className="muted small-text">Font</span>
-        <div className="room-choices">
-          {FONTS.map(({ id, label, sample }) => (
-            <button key={id} type="button" className={`room-choice look-font-choice${room.font === id ? ' active' : ''}`} aria-pressed={room.font === id} onClick={() => onRoom({ ...room, font: id })}>
-              <span style={{ fontFamily: sample }}>{label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {companion && (
-        <div className="room-row" role="group" aria-label="Your companion">
-          <span className="muted small-text">Your companion</span>
-          <div className="room-choices">
-            <button
-              type="button"
-              className={`room-choice${companion.dog ? ' active' : ''}${companion.met ? '' : ' muted-choice'}`}
-              aria-pressed={companion.dog}
-              disabled={!companion.met}
-              aria-describedby={companion.met ? undefined : 'companion-first'}
-              onClick={() => !companion.dog && companion.onChoose(true)}
-            >
-              Dog
-            </button>
-            <button type="button" className={`room-choice${companion.dog ? '' : ' active'}`} aria-pressed={!companion.dog} onClick={() => companion.dog && companion.onChoose(false)}>
-              Shelf pet
-            </button>
-          </div>
-          {!companion.met && (
-            <span id="companion-first" className="muted small-text">
-              Meet your dog first
-            </span>
-          )}
-          <button type="button" className="link-btn dog-link" onClick={(e) => companion.onOpen(e.currentTarget)}>
-            {companion.met ? `${companion.name} and you ›` : 'Meet your dog ›'}
-          </button>
-        </div>
-      )}
-
-      {darts && (
-        <div className="room-row" role="group" aria-label="Darts">
-          <span className="muted small-text">Darts</span>
-          <label className="room-toggle">
-            <input type="checkbox" checked={darts.on} onChange={darts.onToggle} />
-            <span>Darts look</span>
-          </label>
-          {darts.note && <span className="muted small-text">{darts.note}</span>}
-        </div>
-      )}
-
-      {holiday}
-
-      {/* night mode for the pages (D-0085): after dark by default, because she reads in bed */}
-      <div className="room-row" role="group" aria-label="Night mode">
-        <span className="muted small-text">Night mode</span>
-        <div className="segmented night-pick">
-          {NIGHT_MODES.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              className={room.night === id ? 'active' : undefined}
-              aria-pressed={room.night === id}
-              onClick={() => room.night !== id && onRoom({ ...room, night: id })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* the cosy room extras (D-0045): one group, so the decorations below stay reachable on a phone */}
       <div className="room-row" role="group" aria-label="Your room">
         <span className="muted small-text">Your room</span>
@@ -268,37 +163,6 @@ export function RoomPanel({
       {/* her shelf treasures (Hanna, 29 November 2026): the 12 newest on the shelf, all of them here */}
       {/* the collection is the Souvenirs album in 📚 Albums now (Hanna, 5 Dec 2026) */}
       {treasures && <TreasuresRow all={treasures.all} shelf={treasures.shelf} onArrange={treasures.onArrange} onOpen={onClose} />}
-
-      {/* the celebration days (Hanna, 29 November 2026): a switch for each, her birthdays, the collection */}
-      <CelebrationsSettings books={books} onLeave={onClose} />
-
-      {/* calm reading sounds (T-0156 Design C1, D-0128): off on a fresh device */}
-      <div className="room-row" role="group" aria-label="Sounds">
-        <span className="muted small-text">Sounds</span>
-        <label className="room-toggle">
-          <input type="checkbox" checked={room.calmSounds} aria-describedby="calm-sounds-hint" onChange={() => onRoom({ ...room, calmSounds: !room.calmSounds })} />
-          <span>Calm reading sounds</span>
-        </label>
-        <p id="calm-sounds-hint" className="muted small-text room-hint">
-          {SOUNDS_HINT}
-        </p>
-        {room.calmSounds && (
-          <>
-            <div className="chips" role="radiogroup" aria-label="Sounds to play">
-              {SOUND_MIXES.map(({ id, label }) => (
-                <button key={id} type="button" role="radio" aria-checked={room.soundMix === id} className={room.soundMix === id ? 'btn small active' : 'btn small'} onClick={() => onRoom({ ...room, soundMix: id })}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            <label className="room-toggle room-volume">
-              <span>Volume</span>
-              <input type="range" min={0} max={1} step={0.05} value={room.soundVolume} aria-label="Volume" onChange={(e) => onRoom({ ...room, soundVolume: Number(e.target.value) })} />
-            </label>
-          </>
-        )}
-        <SoundCredits />
-      </div>
 
       {/* the shelf nudges (D-0106): their own group; a later Looks group goes after it, as its own */}
       <div className="room-row" role="group" aria-label="Shelf nudges">
@@ -340,7 +204,7 @@ export function RoomPanel({
 
       {xmasOpen && books && <ChristmasCollection books={books} onClose={() => setXmasOpen(false)} />}
       <div className="dashboard-bar-actions">
-        <button className="btn small" onClick={() => onRoom(DEFAULT_ROOM)}>
+        <button className="btn small" onClick={() => onRoom(resetDecorating(room))}>
           Reset
         </button>
         <button className="btn small primary" onClick={onClose}>
