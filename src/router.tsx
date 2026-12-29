@@ -1,4 +1,5 @@
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
+import { PageError } from './components/PageError'
 import { routeTree } from './routeTree.gen'
 import { isPlayerEntry } from './lib/darts/playerHistory'
 import { restoresScroll } from './lib/popups'
@@ -11,6 +12,7 @@ export function getRouter() {
     // would put the scroll it carries along from an earlier page over that
     // nor when a pop-up opened or closed over the page (T-0291): the page stayed where it was
     scrollRestoration: ({ location }) => restoresScroll(location.state) && !isPlayerEntry(location.state) && (location.search as { view?: unknown }).view !== 'settings',
+    defaultErrorComponent: PageError,
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
   })

@@ -5,33 +5,43 @@
  * saved room is ignored (cleanRoom).
  */
 
-/**
- * The views that still have the walnut cards of before D-0149, as a whole (OldLook.tsx; the values
- * are styles.css, [data-look='walnut']). T-0292 takes the worlds off this list and T-0296 the games
- * and Darts; it only ever gets shorter (lookGuard.test.ts).
- */
-export const OLD_LOOK_VIEWS = [
-  // the worlds (T-0292)
-  'popup',
-  'creatures',
-  'garden',
-  'valley',
-  'village',
-  'aquarium',
-  'tree',
-  'night',
-  'nook',
-  'passport',
-  'sweets',
-  'macarons',
-  // the games and Darts (T-0296); the bookshop opens over the dashboard and brings its own wrapper
-  'games',
-  'veg',
-  'darts',
-  'bracket',
-] as const
+/** The soft colours a world or a game can have (styles.css, data-accent); lilac is the app's own. */
+export const ACCENTS = ['lilac', 'peach', 'blue', 'mint', 'pink', 'leaf', 'iris', 'teal', 'sand', 'orchid', 'coral'] as const
+export type Accent = (typeof ACCENTS)[number]
 
-export const hasOldLook = (view: string | null | undefined): boolean => OLD_LOOK_VIEWS.some((v) => v === view)
+/**
+ * The one accent of every world and game (D-0152): its title, main button and chosen things. At most
+ * two pages share one, never two in the same menu, never gold or butter (accents.test.ts). A new
+ * world is one line here and no CSS of its own.
+ */
+export const ACCENT_OF = {
+  valley: 'leaf',
+  night: 'iris',
+  nook: 'peach',
+  passport: 'teal',
+  village: 'sand',
+  aquarium: 'blue',
+  creatures: 'peach',
+  garden: 'mint',
+  tree: 'orchid',
+  sweets: 'pink',
+  macarons: 'leaf',
+  popup: 'teal',
+  games: 'lilac',
+  veg: 'mint',
+  darts: 'coral',
+  // an old address of Darts, open on its bracket
+  bracket: 'coral',
+} as const satisfies Record<string, Accent>
+
+/** The games that open inside 🎲 Games, and the bookshop, which opens over the dashboard. */
+export const GAME_ACCENT = { garden: 'pink', pack: 'sand', bookshop: 'blue' } as const satisfies Record<string, Accent>
+
+const at = <T extends object>(table: T, key: string): T[keyof T] | undefined => (Object.hasOwn(table, key) ? table[key as keyof T] : undefined)
+
+/** The accent of the open page, or none on a normal one (which is lilac by itself). */
+export const accentOf = (view: string | null | undefined, game?: string | null): Accent | undefined =>
+  (view === 'games' && game && at(GAME_ACCENT, game)) || (view ? at(ACCENT_OF, view) : undefined)
 
 export type FontId = 'clean' | 'bookish' | 'round' | 'handwritten'
 

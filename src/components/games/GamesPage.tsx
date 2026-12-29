@@ -3,6 +3,7 @@ import type { Book } from '#/lib/library'
 import { GAMES, gamesWaiting, waitingText, waitsIn } from '#/lib/games'
 import type { GameId, GamesState } from '#/lib/games'
 import type { Holiday } from '#/lib/holidayStore'
+import { ACCENT_OF, GAME_ACCENT } from '#/lib/look'
 import { GardenGame } from './GardenGame'
 import { PackingGame } from './PackingGame'
 
@@ -28,8 +29,8 @@ interface Props {
 
 /** The pages that live in the playroom as tiles of their own (Hanna, 15 Dec 2026). */
 const PAGE_TILES = [
-  { page: 'bookshop', icon: '🪙', name: 'Bookshop', blurb: 'Your shop, stocked by your reading.' },
-  { page: 'veg', icon: '🥕', name: 'Veg patch', blurb: 'Grow vegetables from pages read, and cook them.' },
+  { page: 'bookshop', tint: GAME_ACCENT.bookshop, icon: '🪙', name: 'Bookshop', blurb: 'Your shop, stocked by your reading.' },
+  { page: 'veg', tint: ACCENT_OF.veg, icon: '🥕', name: 'Veg patch', blurb: 'Grow vegetables from pages read, and cook them.' },
 ] as const
 
 /**
@@ -41,19 +42,24 @@ export function GamesPage({ books, days, games, onGamesChange, today, game, onOp
   const info = GAMES.find((g) => g.id === game)
 
   if (info) {
+    const head = (
+      <>
+        <button type="button" className="btn page-back" onClick={() => onOpen(null)}>
+          ← All games
+        </button>
+        <header className="challenges-head">
+          <h1>
+            <span aria-hidden>{info.icon}</span> {info.name}
+          </h1>
+        </header>
+      </>
+    )
     return (
       <div className="dashboard">
         <div className="games-page">
-          <header className="challenges-head games-head">
-            <button type="button" className="btn small" onClick={() => onOpen(null)}>
-              ← All games
-            </button>
-            <h1>
-              <span aria-hidden>{info.icon}</span> {info.name}
-            </h1>
-          </header>
+          {game === 'garden' && head}
           {game === 'garden' && <GardenGame books={books} days={days} garden={games.garden} onChange={(f) => onGamesChange((now) => withKey(now, 'garden', f(now.garden)))} volume={volume} />}
-          {game === 'pack' && <PackingGame books={books} pack={games.pack} today={today} onChange={(f) => onGamesChange((now) => withKey(now, 'pack', f(now.pack)))} volume={volume} onShowBook={onShowBook} holiday={holiday} />}
+          {game === 'pack' && <PackingGame head={head} books={books} pack={games.pack} today={today} onChange={(f) => onGamesChange((now) => withKey(now, 'pack', f(now.pack)))} volume={volume} onShowBook={onShowBook} holiday={holiday} />}
         </div>
       </div>
     )
@@ -71,7 +77,7 @@ export function GamesPage({ books, days, games, onGamesChange, today, game, onOp
             const text = waitingText(waiting, g.id)
             return (
               <li key={g.id}>
-                <button type="button" className="games-card" onClick={() => onOpen(g.id)}>
+                <button type="button" className="games-card" data-tint={GAME_ACCENT[g.id]} onClick={() => onOpen(g.id)}>
                   <span className="games-card-icon" aria-hidden>
                     {g.icon}
                   </span>
@@ -94,7 +100,7 @@ export function GamesPage({ books, days, games, onGamesChange, today, game, onOp
           {onOpenPage &&
             PAGE_TILES.map((t) => (
               <li key={t.page}>
-                <button type="button" className="games-card" onClick={() => onOpenPage(t.page)}>
+                <button type="button" className="games-card" data-tint={t.tint} onClick={() => onOpenPage(t.page)}>
                   <span className="games-card-icon" aria-hidden>
                     {t.icon}
                   </span>

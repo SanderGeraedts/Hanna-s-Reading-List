@@ -1,12 +1,12 @@
 import { useId, useMemo, useState } from 'react'
-import type { CSSProperties } from 'react'
+import { PageBack } from '../PageBack'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { BRANCHES, branchOf, pickBranch, pickWords, treeFinishes, treeYears, yearTree } from '#/lib/tree/choiceTree'
 import { PICKS_PER_YEAR, STEPS } from '#/lib/tree/store'
 import type { BranchLetter, Tree } from '#/lib/tree/store'
 import { FeltFilter } from '../VillagerArt'
-import { ChoiceOffer, pickedLine } from './ChoiceOffer'
+import { BRANCH_TINT, ChoiceOffer, pickedLine } from './ChoiceOffer'
 import { TreeArt } from './TreeArt'
 
 interface Props {
@@ -57,6 +57,7 @@ export function ChoiceTreePage({ books, tree, onChange, canSave = true, onShowBo
             <FeltFilter id={felt} />
           </defs>
         </svg>
+        <PageBack />
         <header className="challenges-head">
           <h1>🌳 Choice tree</h1>
         </header>
@@ -75,12 +76,12 @@ export function ChoiceTreePage({ books, tree, onChange, canSave = true, onShowBo
           </div>
         )}
 
-        <section className="tree-card" aria-labelledby="tree-year-title">
-          <h2 id="tree-year-title" className="tree-title">
+        <section className="dash-card" aria-labelledby="tree-year-title">
+          <h2 id="tree-year-title">
             {year === thisYear ? `Your ${year} tree` : `${year}`}
           </h2>
           <TreeArt tree={t} felt={felt} />
-          <p className="tree-line small-text">
+          <p className="small-text">
             {t.bloomed
               ? `🌸 In full bloom! Every branch has its crown.${year === thisYear ? ' A new tree starts on 1 January.' : ''}`
               : `${t.picks.length} of ${PICKS_PER_YEAR} steps picked${t.crowns.length ? ` · ${t.crowns.length} ${t.crowns.length === 1 ? 'crown' : 'crowns'}` : ''}`}
@@ -93,7 +94,7 @@ export function ChoiceTreePage({ books, tree, onChange, canSave = true, onShowBo
           )}
           {!active && onChange && <p className="muted small-text">Loading your Choice tree…</p>}
           {other && (
-            <p className="small-text tree-other">
+            <p className="small-text">
               Your {other.year} tree still has {other.waiting === 1 ? 'a choice' : `${other.waiting} choices`} waiting.{' '}
               <button type="button" className="link-btn" onClick={() => setChosen(other.year)}>
                 Show {other.year}
@@ -103,15 +104,15 @@ export function ChoiceTreePage({ books, tree, onChange, canSave = true, onShowBo
           {t.waiting === 0 && !t.bloomed && year === thisYear && <p className="muted small-text">Finish a book and your next choice is waiting here and on its finish card.</p>}
         </section>
 
-        <section className="tree-card" aria-labelledby="tree-branches-title">
-          <h2 id="tree-branches-title" className="tree-title">
+        <section className="dash-card" aria-labelledby="tree-branches-title">
+          <h2 id="tree-branches-title">
             Branches
           </h2>
           <ul className="tree-branches">
             {BRANCHES.map((b) => {
               const n = t.steps[b.letter]
               return (
-                <li key={b.letter} className={`tree-branch-row${n >= STEPS ? ' crowned' : ''}`} style={{ '--tree-branch': b.colour } as CSSProperties}>
+                <li key={b.letter} className={`tree-branch-row${n >= STEPS ? ' crowned' : ''}`} data-tint={BRANCH_TINT[b.letter]}>
                   <span className="tree-branch-emoji" aria-hidden="true">
                     {n >= STEPS ? '👑' : b.emoji}
                   </span>
@@ -129,8 +130,8 @@ export function ChoiceTreePage({ books, tree, onChange, canSave = true, onShowBo
         </section>
 
         {t.picks.length > 0 && (
-          <section className="tree-card" aria-labelledby="tree-picks-title">
-            <h2 id="tree-picks-title" className="tree-title">
+          <section className="dash-card" aria-labelledby="tree-picks-title">
+            <h2 id="tree-picks-title">
               Your picks
             </h2>
             <ol className="tree-picks">

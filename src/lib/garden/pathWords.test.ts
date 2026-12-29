@@ -47,6 +47,8 @@ describe('the counts line and the sentence', () => {
     expect(countLine(year(0, path(1)))).toBe('1 stone')
     expect(countLine(year(3))).toBe('3 plants · 0 in bloom')
     expect(countLine(year(48, path(212)), false)).toBe('48 plants · 0 in bloom')
+    // winter flowers everywhere by itself: the number would look wrong beside the picture
+    expect(countLine(year(48, path(212)), true, 'winter')).toBe('48 plants · 212 stones')
   })
 
   it('says the path for a screen reader, leaving out parts with none', () => {

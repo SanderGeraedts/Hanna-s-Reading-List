@@ -9,14 +9,6 @@ import { declarations } from './lookGuard'
  */
 
 const HOME = 'components/Dialog.tsx'
-/** Has a frame of its own until its page gets its own task. Only gets shorter. */
-const OWN_FRAME: Record<string, string> = {
-  'components/darts/Board.tsx': 'the count of a dart, a card inside the board itself: T-0296',
-  'components/night/NightPage.tsx': 'the cards in the night sky: T-0292',
-  'components/garden/Greenhouse.tsx': 'the greenhouse, a place inside the garden: T-0292',
-  'components/sweetshop/yearShop.tsx': 'the label beside a jar: T-0292',
-}
-
 /** What opens a pop-up without the frame, found in one component's source. */
 function ownPopups(source: string): string[] {
   const code = source.replace(/\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$/gm, '')
@@ -41,13 +33,8 @@ const given = (frame: string) => [...sources.values()].flatMap((s) => [...s.matc
 
 describe('one frame for every pop-up (D-0151)', () => {
   it('nothing opens a pop-up of its own', () => {
-    const own = files.filter((f) => f !== HOME && !(f in OWN_FRAME)).flatMap((f) => ownPopups(sources.get(f)!).map((what) => `${f}: ${what} -> use Dialog, or useAsk for a question (T-0291)`))
+    const own = files.filter((f) => f !== HOME).flatMap((f) => ownPopups(sources.get(f)!).map((what) => `${f}: ${what} -> use Dialog, or useAsk for a question (T-0291)`))
     expect(own).toEqual([])
-  })
-
-  it('the exceptions only get fewer, and still are one', () => {
-    expect(Object.keys(OWN_FRAME).length).toBeLessThanOrEqual(4)
-    for (const f of Object.keys(OWN_FRAME)) expect(ownPopups(sources.get(f) ?? ''), `${f} can leave OWN_FRAME`).not.toEqual([])
   })
 
   it('finds each way, and leaves a look at an open pop-up alone', () => {

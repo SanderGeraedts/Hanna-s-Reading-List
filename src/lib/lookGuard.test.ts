@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { declarations, inlineLoose, looseIn, looseKind } from './lookGuard'
 import type { Loose } from './lookGuard'
-import { OLD_LOOK_VIEWS } from './look'
 
 /**
  * Every normal page is built from one set of letters, corners, shadows and colours: the tokens at
@@ -17,44 +16,6 @@ const decls = declarations(css)
 
 /** Sections of styles.css (by the start of their heading) that are not converted yet, with their task. Only gets shorter. */
 const NOT_YET: Record<string, string> = {
-  'the book creatures': 'T-0292, worlds',
-  'eggs, the album': 'T-0292, worlds',
-  'the creature shop': 'T-0292, worlds',
-  'the reading garden': 'T-0292, worlds',
-  "the garden's tools": 'T-0292, worlds',
-  'a closer look': 'T-0292, worlds',
-  'D-0083': 'T-0292, worlds',
-  'customer orders': 'T-0292, worlds',
-  'music (T-0156)': 'T-0292, worlds',
-  'the cottage builder': 'T-0292, worlds',
-  'the 🎻 Orchestra': 'T-0292, worlds',
-  'her star sky': 'T-0292, worlds',
-  'Counting sheep': 'T-0292, worlds',
-  'The night stage': 'T-0292, worlds',
-  '🌙 Night page': 'T-0292, worlds',
-  'the patchwork quilt': 'T-0292, worlds',
-  'the 🏛️ Village museum': 'T-0292, worlds',
-  'Someday, round 2': 'T-0292, worlds',
-  '❄️ Snow globes': 'T-0292, worlds',
-  '🏞️ Valley': 'T-0292, worlds',
-  '📖 Pop-up book': 'T-0292, worlds',
-  '🐨 Home': 'T-0292, worlds',
-  '🛋️ Reading nook': 'T-0292, worlds',
-  '🛂 the reading passport': 'T-0292, worlds',
-  '🍭 the Sweet shop': 'T-0292, worlds',
-  '🧁 the Macarons page': 'T-0292, worlds',
-  'the bookshop': 'T-0296, games and Darts',
-  'darts (T-0150)': 'T-0296, games and Darts',
-  'darts part 3': 'T-0296, games and Darts',
-  'darts part 2': 'T-0296, games and Darts',
-  'the Games page': 'T-0296, games and Darts',
-  'Bookbinding': 'T-0296, games and Darts',
-  'the prediction brackets': 'T-0296, games and Darts',
-  'Games: readable': 'T-0296, games and Darts',
-  'More Packing': 'T-0296, games and Darts',
-  '🥕 Veg patch': 'T-0296, games and Darts',
-  'the Darts page': 'T-0296, games and Darts',
-  'the Darts tab row': 'T-0296, games and Darts',
 }
 
 /** Drawings: a thing shown, not a part of the page. Only gets shorter, or a new one with its reason. */
@@ -62,7 +23,7 @@ const ALLOWED: Array<[RegExp, string]> = [
   [/^\.(?:album-(?:nook|spine|book|page|turn)|nook-|spine-|story-album)|^html\[data-night='on'\] \.album-page|^\.pattern-(?:gingham|dots|stripes|paper|linen|flowers)$/, 'the shelf with her albums, and an open album, are a scrapbook of their own'],
   [/^\.azscarf/, 'the knitted scarf is the A–Z plan page’s one picture'],
   [/^\.room-swatch|^\.wood-|^\.paper-(?:lavender|midnight)|^\.pattern-(?:swatch|\w+\.on-)/, 'samples of the room’s own woods and wallpapers'],
-  [/^\.evening-|^\.sparkle-/, 'light and dust over the 3D room'],
+  [/^\.evening-|^\.sparkle-|^\.cosy-fire-glow|^\.ny-fireworks$/, 'light and dust over the 3D room'],
   [/^\.medal/, 'a felt medal (D-0038)'],
   [/^\.felt-patch|^\.album-inline/, 'the felt stickers of the albums and the month stamps'],
   [/^\.dash-cover\.blank|^\.series-s(?:helf|pine)/, 'a book’s own colour, and the little wooden shelf'],
@@ -75,12 +36,46 @@ const ALLOWED: Array<[RegExp, string]> = [
   [/^\.scanner/, 'the lines and words over the camera’s picture'],
 ]
 
+/** The scene of a world, which keeps its own colours and letters whatever the look around it does (D-0152). */
+const SCENES: Array<[RegExp, string]> = [
+  [/^\.sweet-(?:shop|awning|sign|plank|empty-sign)$/, 'scene: the shop front with its awning, sign and planks'],
+  [/^\.macaron-(?:page|tag)$/, 'scene: the pink wallpaper behind the cake stand, and the paper tag on it'],
+  [/^\.valley-(?:scroll|hit|label|sign)/, 'scene: the felt valley and the name tags sewn on it'],
+  [/^\.aq-/, 'scene: the tanks with their water, plants and fish'],
+  [/^\.tree-(?:art|crown)/, 'scene: the tree in its light sky'],
+  [/^\.den-(?:stage|fade)/, 'scene: the den before it is drawn, and its veil'],
+  [/^\.garden-(?:stage|block-stage|plant|spot|border|sheep-more|mover|guest|job)|^\.gh-/, 'scene: the lawn with its plants, today’s small jobs in their light, the visitor and the hidden find, and the greenhouse, outside and in'],
+  [/^\.ck-|^\.fs-(?:art|note|sign|winter|harvest)|^\.shop-sign-text/, 'scene: the drawn cottages, shops and festival, with their little signs'],
+  [/^\.vp-(?!card|books|shop-books|tree-keepsake|foot|news|top|tile)/, 'scene: the hillside with its lane, houses, sky and what the residents say'],
+  [/^\.mu-(?:hall|floor|piece|spot|plate|figure|plinth|sparkle|cabinet|glare|empty|plaque|night|case)/, 'scene: the dark halls of the museum with their plinths, cabinets and plaques'],
+  [/^\.night-page$/, 'scene: Night is always its own dark: the paper tokens in navy and iris (pairs in look.test.ts)'],
+  [/^\.night-(?:scene|constellation|stage-scene|moon-name|gold)|^\.sky-picture|^\.garden-musician/, 'scene: the night sky with its stars and moon, and what is written on it'],
+  [/^\.sleep-month-(?:spots|stitch|bed|z)/, 'scene: the felt shelf with its blankets and sleeping moons'],
+  [/^\.(?:orchestra-stage|programme-(?:card|year))/, 'scene: the concert stage under its evening sky, and the printed programme'],
+  [/^\.(?:someday-|dream-)/, 'scene: the dream sky over the Someday bookcase, always a night'],
+  [/^\.popup-(?:stage|boards|cast|glue|pull-(?:slot|tab)|leaf)/, 'scene: the desk and the paper pop-up book with its tabs'],
+  [/^\.sleep-moon/, 'scene: the twelve moons on their strip of night, on Stats'],
+  [/^\.nook-(?:picture|hit)|nook-pulse/, 'scene: the room in its frame, and the rings round its spots'],
+  [/^\.nook-frame/, 'scene: a past year’s corner in its little wooden frame'],
+  [/^\.passport-(?:standing|shelf-board|cover|book|leaf|sparkles|stamp|ink)/, 'scene: her felt passports on their shelf, with their paper pages and stamps'],
+  [/^\.wg-(?:board|cell|empty|top|selected|twin|picture|planting|placed|ghost)/, 'scene: the walled garden’s board of grass, and the garden behind its wall'],
+  [/^\.pk-(?:attic|stack|crate|label|tape-swatch|bow|case|tag|svg|gridline|box|cursor|hint|table-text|piece|grab|selected|hinted|dragging|lid)/, 'scene: Packing’s attic with its boxes and suitcases, their tapes, and the box on its table'],
+  [/^\.shop-(?:stage|zoom-spine|board|magnet)/, 'scene: the drawn bookshop, a shelf of it close up, and the magnet board with her customers’ notes'],
+  [/^\.veg-(?:bed-btn|ripe|sparkles|shelf|jar|plank|moon)/, 'scene: the felt beds with their sparkles, the moonlit one at night, and the shelf of the pantry'],
+  [/^:is\(\.darts-board, \.darts-live|^\.darts-(?:walkon|worlds)/, 'scene: the plum TV scoreboard, the live score and the walk-on with its lights'],
+  [/^\.dart-(?:board-number|seg|clock-n$|preview-dart)/, 'scene: the dartboard in its real colours, the clock of numbers, and her darts'],
+  [/^:is\(\.bracket-tv \.dash-card, \.bracket-bar\)$|^\.bracket-double-count$/, 'scene: the green TV board of the bracket, the same by day and at night (pairs in look.test.ts)'],
+  [/^\.bracket-(?:xmas|lights)/, 'scene: the snow and the fairy lights of the Worlds at Christmas'],
+  [/^\.tcard(?!s)|^\.tcards, |^\.tcards-(?:turn|envelope|flap|page)|tcard-glow/, 'scene: her trading cards of felt, their pack, and the oat pages of the album'],
+  [/^\.(?:bb-|bp-|gn-)/, 'scene: the special editions and the postcards of her albums, printed on their own paper'],
+]
+
 /** What still stood loose on the normal pages when this test came in (T-0290, step 2). Only goes down. */
 const LEFT: Record<string, number> = {
 }
 
 const isNotYet = (section: string) => Object.keys(NOT_YET).some((s) => section.startsWith(s))
-const allowed = (l: Loose) => ALLOWED.some(([re]) => re.test(l.selector))
+const allowed = (l: Loose) => [...ALLOWED, ...SCENES].some(([re]) => re.test(l.selector))
 const loose = looseIn(decls).filter((l) => !isNotYet(l.section) && !allowed(l))
 
 /** The value of a token of a kind, to name the nearest one in a failure. */
@@ -115,12 +110,11 @@ describe('the shared set (D-0149)', () => {
   })
 
   it('the lists only get shorter, and name what is there', () => {
-    expect(Object.keys(NOT_YET).length).toBeLessThanOrEqual(38)
+    expect(Object.keys(NOT_YET).length).toBe(0)
     expect(ALLOWED.length).toBeLessThanOrEqual(14)
-    expect(OLD_LOOK_VIEWS.length).toBeLessThanOrEqual(16)
     const sections = [...new Set(decls.map((d) => d.section))]
     for (const s of Object.keys(NOT_YET)) expect(sections.some((x) => x.startsWith(s)), s).toBe(true)
-    for (const [re] of ALLOWED) expect(decls.some((d) => re.test(d.selector)), String(re)).toBe(true)
+    for (const [re] of [...ALLOWED, ...SCENES]) expect(decls.some((d) => re.test(d.selector)), String(re)).toBe(true)
   })
 
   it('no new loose gaps: the number of different ones only falls', () => {
@@ -130,7 +124,7 @@ describe('the shared set (D-0149)', () => {
 
   it('no loose value in the style={{…}} of a normal page', () => {
     // the drawings, the worlds, the games and Darts have folders and files of their own
-    const NORMAL = /^(?:AuthorsPage|SeriesPage|Stats\w*|CalendarPage|Challenge\w*|Dashboard\w*|DayStrip|LookBack\w*|NewBlocks|PictureBlocks|ReadingTodayCard|WaitingCard|YourWeekCard|MoreGoals|RoomPanel|ShelfBar|SearchRow|BookPanel|HolidaySetting|AzPlanPage|AlphabetCard|SignIn|PageTabs|UpNext|TreatsBlock|MyYearCard|WelcomeCard|MonthStamps|WrapUpCard|common|settings\/\w+)\.tsx$/
+    const NORMAL = /^(?:AuthorsPage|SeriesPage|Stats\w*|CalendarPage|Challenge\w*|Dashboard\w*|DayStrip|LookBack\w*|NewBlocks|PictureBlocks|ReadingTodayCard|WaitingCard|YourWeekCard|MoreGoals|RoomPanel|ShelfBar|SearchRow|BookPanel|HolidaySetting|AzPlanPage|AlphabetCard|SignIn|PageTabs|UpNext|TreatsBlock|MyYearCard|WelcomeCard|MonthStamps|WrapUpCard|common|PageBack|GardenPage|garden\/(?:GardenStage|Greenhouse|SheepCard)|CreaturesPage|creatures\/(?:PetsCard|EggsCard|Shop|Reveal|parts|bits|Album)|ValleyPage|VillagePage|VillageSuggestion|VillageAlbum|MuseumPage|PassportPage|PassportStamp|nook\/Nook(?:Page|Quilt)|popup\/PopupBookPage|night\/NightPage|night\/SleepMonth|music\/(?:OrchestraPage|ConcertsCard|SeatChoice|NightStage|PracticeLine)|CottagePlot|AquariumPage|tree\/ChoiceOffer|tree\/ChoiceTreePage|games\/(?:GamesPage|GamesWaiting|GardenGame|PackingGame)|bookshop\/(?:BookshopCard|BookshopShop)|veg\/VegPatchPage|sweetshop\/\w+|macarons\/\w+|settings\/\w+|darts\/\w+|darts\/predict\/\w+)\.tsx$/
     const dir = join(process.cwd(), 'src', 'components')
     const files = (readdirSync(dir, { recursive: true }) as string[]).map((f) => f.replace(/\\/g, '/')).filter((f) => NORMAL.test(f) && !f.includes('.test.'))
     expect(files.length).toBeGreaterThan(20)

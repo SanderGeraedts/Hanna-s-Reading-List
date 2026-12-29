@@ -85,7 +85,7 @@ export function freshUnlocks(seen: GardenSeen | null, garden: Garden): GardenIte
 /**
  * The scenery that has arrived since she last looked, in the order it arrives
  * (D-0083 §2). A first visit — no note at all — announces nothing: a garden
- * that already has a hedge is simply a garden.
+ * that already has a fence is simply a garden.
  */
 export function freshScenery(seen: GardenSeen | null, garden: Garden): SceneryId[] {
   if (!seen) return []

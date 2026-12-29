@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '#/lib/library'
 
@@ -17,7 +17,7 @@ const { GardenPage } = await import('../GardenPage')
 const { CreaturesProvider } = await import('../creatures/CreaturesContext')
 const { POTS_KEY, WATER_KEY } = await import('./useGreenhouse')
 
-/** The greenhouse in the garden (T-0188), on the flat garden every test sees (as her phone does). */
+/** The greenhouse in the garden (T-0188). */
 
 const TODAY = '2026-12-10'
 const at = (day: string) => new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10), 12).getTime()
@@ -62,7 +62,7 @@ describe('the greenhouse', () => {
     ])
     expect(screen.getByRole('button', { name: /Greenhouse: 2 seedlings, 1 seed packet/ })).toBeTruthy()
     open()
-    const inside = screen.getByRole('dialog', { name: 'Greenhouse' })
+    const inside = screen.getByRole('region', { name: 'Greenhouse' })
     expect(within(within(inside).getByRole('region', { name: 'Reading now' })).getByRole('button', { name: /Reading book/ })).toBeTruthy()
     expect(within(within(inside).getByRole('region', { name: 'Your pile' })).getByRole('button', { name: /Pile book/ })).toBeTruthy()
     expect(within(within(inside).getByRole('region', { name: /Seed packets/ })).getByRole('button', { name: /Someday book/ })).toBeTruthy()
@@ -75,7 +75,7 @@ describe('the greenhouse', () => {
     const pot = screen.getByRole('button', { name: /^Pile book, a seedling/ })
     fireEvent.click(pot)
     expect(show).not.toHaveBeenCalled()
-    expect(within(screen.getByRole('dialog', { name: 'Greenhouse' })).getByText('tap again to open')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Greenhouse' })).getByText('tap again to open')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Pile book.*tap again to open the book/ }))
     expect(show).toHaveBeenCalledWith('pile')
   })
@@ -100,23 +100,23 @@ describe('the greenhouse', () => {
     tab([finished('done', '2026-11-01')])
     open()
     fireEvent.click(screen.getByRole('button', { name: 'Close the greenhouse' }))
-    expect(screen.queryByRole('dialog', { name: 'Greenhouse' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Greenhouse' })).toBeNull()
     open()
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     })
-    expect(screen.queryByRole('dialog', { name: 'Greenhouse' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Greenhouse' })).toBeNull()
   })
 })
 
 describe('planting out', () => {
-  it('says "Planted out" on the next visit after a book from a pot was finished', () => {
+  it('says "Planted out" on the next visit after a book from a pot was finished', async () => {
     localStorage.setItem(POTS_KEY, JSON.stringify(['dune', 'pile']))
     tab([finished('old', '2026-11-01'), finished('dune', '2026-12-09', { title: 'Dune' }), book('pile')])
     const container = document.body
-    expect(container.querySelector('.garden-planted-line')?.textContent).toContain('Planted out: Dune')
+    expect(container.querySelector('.garden-line')?.textContent).toContain('Planted out: Dune')
     // and the pot is carried out to its plant, saying so there too
-    expect(container.querySelector('.gh-carry-say')?.textContent).toBe('Planted out: Dune')
+    await waitFor(() => expect(container.querySelector('.gh-carry-say')?.textContent).toBe('Planted out: Dune'))
     // the note now holds the pots as they stand, so it is said once
     expect(JSON.parse(localStorage.getItem(POTS_KEY)!)).toEqual(['pile'])
   })

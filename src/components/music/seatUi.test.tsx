@@ -39,10 +39,6 @@ const { YearStory } = await import('../YearStory')
 const { ConcertTickets } = await import('../ConcertTickets')
 const { useOwnChallenges } = await import('../OwnChallenges')
 const { useMusicWaiting } = await import('./MusicWaiting')
-const { MusicFlat } = await import('../garden/MusicFlat')
-const { musicPlaces } = await import('#/lib/garden/musicView')
-const { yearLayout } = await import('#/lib/garden/pathView')
-const { yearMusic } = await import('#/lib/garden/music')
 const { pickSeat, seatIn } = await import('#/lib/music/seat')
 const { extrasOf, withExtras } = await import('#/lib/extras')
 
@@ -242,7 +238,7 @@ describe('what she hears', () => {
   })
 })
 
-describe('the wrap-up and the garden drawing', () => {
+describe('the wrap-up', () => {
   it('the year’s concert and programme name her clarinet, then the oboe', () => {
     render(
       <Page start="26c">
@@ -254,22 +250,6 @@ describe('the wrap-up and the garden drawing', () => {
     expect(document.querySelector('.concert-her-tap')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Next ›' }))
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1. Dune', '2. Emma', 'Clarinet · you', 'Oboe', 'Glockenspiel', 'Violin'])
-  })
-  it('in the flat garden the A rises from the oboe, wherever it sits', () => {
-    const none = new Set<string>()
-    const drawn = (seat?: string) => {
-      const places = musicPlaces(yearLayout(2, 1, true, true, true), yearMusic(books, 2026, none, none, TODAY, seat))!
-      const { container, unmount } = render(
-        <svg>
-          <MusicFlat places={places} concert />
-        </svg>,
-      )
-      const a = [...container.querySelectorAll('[data-musician]')].filter((g) => g.querySelector('.garden-concert-note')?.textContent === 'A').map((g) => g.getAttribute('data-musician'))
-      unmount()
-      return a
-    }
-    expect(drawn()).toEqual(['her'])
-    expect(drawn('26c')).toEqual(['oboe:a'])
   })
 })
 

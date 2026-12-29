@@ -94,18 +94,6 @@ export interface Species {
   shiny: true
   palette: CreaturePalette
   shinyPalette: CreaturePalette
-  /**
-   * The tummy in the flat garden's little drawing, when `belly` isn't a tummy colour on this
-   * creature (the unicorn's `belly` is the mint of its mane, Hanna 5 December 2026). The 3D
-   * model keeps its own palette.
-   */
-  flatBelly?: { normal: string; shiny: string }
-}
-
-/** The colours of a creature's flat-garden drawing: its palette, with its flat tummy if it has one. */
-export function flatPalette(s: Species, shiny: boolean): CreaturePalette {
-  const p = shiny ? s.shinyPalette : s.palette
-  return s.flatBelly ? { ...p, belly: shiny ? s.flatBelly.shiny : s.flatBelly.normal } : p
 }
 
 /** Shorthand for a palette row of Design §7: body, belly, accent, accent2, nose. */
@@ -389,8 +377,6 @@ export const SPECIES: readonly Species[] = [
     shiny: true,
     palette: pal('#f8f3ef', '#bfe3d2', '#e3b75e', '#bba5e3', '#f0a7bb'),
     shinyPalette: pal('#55639f', '#a9d8e6', '#f4d68c', '#e0b6f0', '#f0a7bb'),
-    // a pearly tummy in the flat garden, not the mint of the mane
-    flatBelly: { normal: '#fffdfa', shiny: '#c9d0ec' },
   },
 ]
 

@@ -1,68 +1,47 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { Book } from '#/lib/library'
-import type { Plant } from '#/lib/garden/garden'
 import { EMPTY_PILE, WATER_AGAIN, WATER_DONE, greenhouseLabel, plantedOutLine } from '#/lib/garden/greenhouse'
 import type { Seedling } from '#/lib/garden/greenhouse'
 import { PILE_CAP } from '#/lib/someday'
 import { kindOf } from '#/lib/garden/plants'
-import { PlantShape } from './plantSvg'
+import { gardenPicture } from '#/lib/garden/gardenPictures'
+import { ROUND } from '../Dialog'
 import type { GreenhouseState } from './useGreenhouse'
-import type { Place } from './gardenView'
 
 /**
- * The greenhouse in the garden's corner (T-0188): a small glass house drawn flat over the garden, on
- * the phone and over the 3D garden alike (the 3D garden is at its triangle cap, so nothing here is
- * 3D). Tapping it opens the inside: the book she is reading as the biggest seedling, a pot per pile
+ * The greenhouse in the garden (T-0188): the glass house on the map is a button (T-0288). Tapping it opens the inside: the book she is reading as the biggest seedling, a pot per pile
  * book, and her Someday books as seed packets. A tap names a pot or a packet; a second tap opens the
  * book's card, as on the shelf and in the aquarium. A watering can, once a day on this device, makes
  * the seedlings perk up: fun only, nothing counts.
  */
 
-/** The glass house on the garden: its own button, in the top-left corner of the stage. */
-export function GreenhouseDoor({ state, onOpen, inline }: { state: GreenhouseState; onOpen: () => void; inline?: boolean }) {
+/** The greenhouse in the garden's painting: a clear button over it, never under 44 px. `at` is its box in shares of the stage. */
+export function GreenhouseSpot({ state, onOpen, at }: { state: GreenhouseState; onOpen: () => void; at: { left: number; top: number; width: number; height: number } }) {
   return (
-    <button type="button" className={`gh-door${inline ? ' inline' : ''}`} aria-label={`${greenhouseLabel(state.view)}. Open the greenhouse`} onClick={onOpen}>
-      <GlassHouse pots={state.view.reading.length + state.view.pile.length} />
-      {inline && <span className="gh-door-name">Greenhouse</span>}
-    </button>
+    <button
+      type="button"
+      className="gh-spot"
+      style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${at.width}%`, height: `${at.height}%` }}
+      aria-label={`${greenhouseLabel(state.view)}. Open the greenhouse`}
+      onClick={(e) => {
+        e.stopPropagation()
+        onOpen()
+      }}
+    />
   )
 }
 
-/** The little glass house: a pitched roof of panes, a door, and a hint of green inside. */
-function GlassHouse({ pots }: { pots: number }) {
-  const green = Math.min(5, pots)
-  return (
-    <svg viewBox="0 0 60 52" className="gh-house" aria-hidden="true">
-      <path d="M4 22 L30 4 L56 22 L56 50 L4 50 Z" fill="#d9f0ec" fillOpacity={0.72} stroke="#f7fbf7" strokeWidth={2} strokeLinejoin="round" />
-      {/* green leaves behind the glass, one per seedling, up to five */}
-      {Array.from({ length: green }, (_, i) => (
-        <ellipse key={i} cx={12 + i * 9} cy={40 - (i % 2) * 4} rx={4} ry={5.5} fill="#6aa368" />
-      ))}
-      <path d="M4 22 L56 22 M18 13 L18 50 M42 13 L42 50 M4 36 L56 36" stroke="#f7fbf7" strokeWidth={1.4} />
-      <rect x={25} y={32} width={10} height={18} rx={1} fill="#b9ddd5" stroke="#f7fbf7" strokeWidth={1.4} />
-      <path d="M8 21 L24 10" stroke="#ffffff" strokeWidth={2.2} strokeLinecap="round" opacity={0.85} />
-      <rect x={2} y={49} width={56} height={3} rx={1.5} fill="#8a6a4f" />
-    </svg>
-  )
-}
+/** the room above a pot, in its own units: a book of the pile is a small plant, the one she reads a big one */
+const POT_ROOM = { reading: [1.2, 1.2], pile: [0.95, 0.8] } as const
 
-/** A seedling as a plant of the garden: the same drawing, young, always in the greenhouse's summer. */
-function asPlant(s: Seedling, perk: boolean): Plant {
-  return {
-    id: s.book.id,
-    book: s.book,
-    kind: s.kind,
-    year: 0,
-    reads: 1,
-    growth: s.scale,
-    stage: s.reading ? 'young' : 'sprout',
-    scale: s.scale * (perk ? 1.12 : 1),
-    night: false,
-    blooming: false,
-    bed: 0,
-    spot: 0,
-  }
+/** Its plant's own picture, in summer dress whatever the season outside. */
+function SeedlingPicture({ of: { kind, reading }, perk }: { of: Seedling; perk: boolean }) {
+  const pic = gardenPicture(kind.id, 'summer')
+  if (!pic) return null
+  const [w, h] = POT_ROOM[reading ? 'reading' : 'pile']
+  const k = Math.min(w / pic.w, h / pic.ay) * (perk ? 1.08 : 1)
+  return <image href={pic.src} x={-pic.ax * k} y={-0.02 - pic.ay * k} width={pic.w * k} height={pic.h * k} />
 }
 
 function Pot({ seedling, perk }: { seedling: Seedling | null; perk: boolean }) {
@@ -70,7 +49,7 @@ function Pot({ seedling, perk }: { seedling: Seedling | null; perk: boolean }) {
     <svg viewBox="-0.7 -1.3 1.4 1.66" className="gh-pot-art" aria-hidden="true">
       {seedling && (
         <g className="gh-seedling">
-          <PlantShape plant={asPlant(seedling, perk)} season="summer" compact />
+          <SeedlingPicture of={seedling} perk={perk} />
         </g>
       )}
       <path d="M-0.36 0 L0.36 0 L0.28 0.34 L-0.28 0.34 Z" fill="#c4724a" />
@@ -134,14 +113,11 @@ export function GreenhouseInside({
   onClose,
   onShowBook,
   reduce,
-  inline,
 }: {
   state: GreenhouseState
   onClose: () => void
   onShowBook?: (id: string) => void
   reduce: boolean
-  /** in a card of its own rather than over the garden */
-  inline?: boolean
 }) {
   const { view } = state
   const [active, setActive] = useState<string | null>(null)
@@ -189,15 +165,15 @@ export function GreenhouseInside({
 
   return (
     <div
-      className={`gh-inside${inline ? ' inline' : ''}${perk ? ' watered' : ''}${reduce ? ' still' : ''}`}
-      role="dialog"
+      className={`gh-inside${perk ? ' watered' : ''}${reduce ? ' still' : ''}`}
+      role="region"
       aria-label="Greenhouse"
     >
       <div className="gh-head">
         <h2 className="gh-title">Greenhouse</h2>
         <button
           type="button"
-          className={`btn small gh-water${perk ? ' done' : ''}`}
+          className={`btn gh-water${perk ? ' done' : ''}`}
           aria-pressed={perk}
           onClick={() => {
             if (state.water()) {
@@ -208,7 +184,7 @@ export function GreenhouseInside({
         >
           {perk ? '💧 Watered today' : '🚿 Water the seedlings'}
         </button>
-        <button ref={close} type="button" className="btn icon small gh-close" aria-label="Close the greenhouse" onClick={onClose}>
+        <button ref={close} type="button" className={ROUND} aria-label="Close the greenhouse" onClick={onClose}>
           ×
         </button>
       </div>
@@ -273,7 +249,7 @@ export const CARRY_MS = 2400
  * greenhouse to where the book's plant stands, and becomes it, with "Planted out: <title>". One
  * pot after another; with reduced motion only the line.
  */
-export function PlantingOut({ books, target, reduce }: { books: readonly Book[]; target: (id: string) => Place | null; reduce: boolean }) {
+export function PlantingOut({ books, target, reduce }: { books: readonly Book[]; target: (id: string) => { left: number; top: number } | null; reduce: boolean }) {
   const [at, setAt] = useState(0)
   useEffect(() => {
     if (reduce || at >= books.length) return
@@ -300,19 +276,5 @@ export function PlantingOut({ books, target, reduce }: { books: readonly Book[];
         {plantedOutLine([book.title])}
       </span>
     </div>
-  )
-}
-
-/** Where the garden has nothing drawn yet: the greenhouse as a card of its own, opening in place. */
-export function GreenhouseCard({ state, onShowBook, reduce }: { state: GreenhouseState; onShowBook?: (id: string) => void; reduce: boolean }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <section className="dash-card gh-card" aria-label="Greenhouse">
-      {open ? (
-        <GreenhouseInside state={state} onClose={() => setOpen(false)} onShowBook={onShowBook} reduce={reduce} inline />
-      ) : (
-        <GreenhouseDoor state={state} onOpen={() => setOpen(true)} inline />
-      )}
-    </section>
   )
 }

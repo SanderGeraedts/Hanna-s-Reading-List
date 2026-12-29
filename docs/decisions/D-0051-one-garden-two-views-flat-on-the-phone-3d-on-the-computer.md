@@ -2,12 +2,12 @@
 id: D-0051
 title: "One garden, two views: a flat drawn top-down garden on the phone and the cosy 3D style on the computer"
 description: "The Garden tab shows the same garden in two ways — a flat drawn top-down garden in SVG on phones (and on any device that can't draw 3D), and the cosy 3D garden on computers — chosen by the device, not by a switch; both show the same plants, beds, items and visitors, both can be tended with a finger, a mouse and a keyboard, and the 3D view keeps to the den's budget (≤ 60 draw calls, ≤ 20,000 triangles)."
-status: Accepted
+status: Replaced
 date: 2026-11-23
 decided_by: requester
 overrules: []
 replaces: []
-replaced_by: []
+replaced_by: [D-0154]
 resolves: []
 tags: [garden, look, performance]
 ---

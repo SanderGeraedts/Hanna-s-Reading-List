@@ -21,6 +21,7 @@ import {
 } from '#/lib/darts/rounds'
 import { PERSON_COLOURS } from './colours'
 import { NameFlag, SlotSeed } from './Flag'
+import { useSecondTap } from '../../useSecondTap'
 import { PlayerLink } from '../PlayerLink'
 
 /**
@@ -82,6 +83,8 @@ export function RoundColumns({ labels, play }: { labels: readonly string[]; play
 }
 
 function ColumnMatch({ play, labels, m }: { play: RoundsPlay; labels: readonly string[]; m: number }) {
+  // tapping the winner again takes the result away: a double tap must not do both
+  const secondTap = useSecondTap()
   const b = play.bracket
   const { r, i } = roundOf(b, m)
   const players = playersOf(b, m)
@@ -116,7 +119,8 @@ function ColumnMatch({ play, labels, m }: { play: RoundsPlay; labels: readonly s
               disabled={!can}
               aria-pressed={results ? won : mine}
               aria-label={results ? `${name} won ${labels[r]} match ${i + 1}${won ? ': undo' : ''}` : `${name}: ${play.people[play.person]}'s pick in ${labels[r]} match ${i + 1}`}
-              onClick={() => {
+              onClick={(e) => {
+                if (secondTap(e)) return
                 if (results) play.onChange(win === s ? undoResult(b, m) : setResult(b, m, s, play.today))
                 else play.onChange(setPick(b, play.person, m, s, play.today, clockToday(play.today)))
               }}
@@ -124,7 +128,7 @@ function ColumnMatch({ play, labels, m }: { play: RoundsPlay; labels: readonly s
               <span className="bracket-tree-label">
                 <SlotSeed slot={s} />
                 <NameFlag name={name} />
-                {shortName(name)}
+                <span className="bracket-name">{shortName(name)}</span>
                 {bye === s && <span className="bracket-tree-bye"> bye</span>}
               </span>
               {by.map(({ n, x }) => (
@@ -221,6 +225,7 @@ const entryOrWinner = (b: Bracket, g: number) => {
  */
 export function GroupsCard({ play }: { play: RoundsPlay }) {
   const b = play.bracket
+  const secondTap = useSecondTap()
   const results = play.mode === 'results'
   const who = play.people[play.person]
   return (
@@ -251,7 +256,7 @@ export function GroupsCard({ play }: { play: RoundsPlay }) {
                           className={real === s ? 'bracket-player won' : 'bracket-player'}
                           aria-pressed={real === s}
                           aria-label={`${name} won ${groupLabel(g)}${real === s && b.gw?.[g] === s ? ': undo' : ''}`}
-                          onClick={() => play.onChange(setGroupWinner(b, g, b.gw?.[g] === s ? null : s))}
+                          onClick={(e) => secondTap(e) || play.onChange(setGroupWinner(b, g, b.gw?.[g] === s ? null : s))}
                         >
                           <span className="bracket-player-name">
                             <NameFlag name={name} />

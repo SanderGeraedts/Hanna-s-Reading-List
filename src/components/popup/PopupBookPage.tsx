@@ -6,6 +6,7 @@ import type { PopupPage, PullTab, Scene, StandaloneBook } from '#/lib/popupBook'
 import { MAX_TOUCHES, POPUP_DEMO_KEY, POPUP_START, TOUCH_WORD, bookText, demoStart, hasFlap, nightText, pageLabel, pageLine, pennantText, phoneStep, pieceText, popupPages, pullTabs } from '#/lib/popupBook'
 import type { NightPiece } from '#/lib/bedtime'
 import { playPageTurn, playPaperSlide } from '../games/gameSound'
+import { ROUND } from '../Dialog'
 import { mute } from '../ValleyArt'
 import { Burst, FarHills, NearHills, NightPieceArt, NightPieceGlow, OpenBook, PALETTE, PagePrint, Paper, Pennant, PopupDefs, Ribbon, ScenePiece, SkyPanel, Touch, drawOrder, pennantSpot, pieceRow, touchSpot } from './PopupArt'
 import type { Palette } from './PopupArt'
@@ -439,16 +440,13 @@ export function PopupBookPage({ books, onShowBook, today = localDay(), volume = 
   return (
     <div className="dashboard popup-page">
       {onBack && (
-        <div className="popup-back">
-          {/* the look of the page's own round ‹ › buttons: light paper, dark words, 44 px tall */}
-          <button type="button" className="btn popup-turn-btn" onClick={onBack}>
-            ← Look back
-          </button>
-        </div>
+        <button type="button" className="btn page-back" onClick={onBack}>
+          ← Look back
+        </button>
       )}
       <header className="popup-head">
         {phone ? (
-          <button type="button" className="btn popup-turn-btn" disabled={!phoneStep({ at: i, side: shownSide }, -1, pages.length, sides)} onClick={() => step(-1)} aria-label={stepLabel(-1)}>
+          <button type="button" className={ROUND} disabled={!phoneStep({ at: i, side: shownSide }, -1, pages.length, sides)} onClick={() => step(-1)} aria-label={stepLabel(-1)}>
             ‹
           </button>
         ) : (
@@ -457,7 +455,7 @@ export function PopupBookPage({ books, onShowBook, today = localDay(), volume = 
           </button>
         )}
         <div className="popup-title">
-          <h2 aria-live="polite">{label}</h2>
+          <h1 aria-live="polite">{label}</h1>
           <p className="popup-line">{pageLine(page)}</p>
           {phone && (
             <p className="popup-sides" aria-live="polite">
@@ -470,7 +468,7 @@ export function PopupBookPage({ books, onShowBook, today = localDay(), volume = 
           )}
         </div>
         {phone ? (
-          <button type="button" className="btn popup-turn-btn" disabled={!phoneStep({ at: i, side: shownSide }, 1, pages.length, sides)} onClick={() => step(1)} aria-label={stepLabel(1)}>
+          <button type="button" className={ROUND} disabled={!phoneStep({ at: i, side: shownSide }, 1, pages.length, sides)} onClick={() => step(1)} aria-label={stepLabel(1)}>
             ›
           </button>
         ) : (
@@ -531,7 +529,7 @@ export function PopupBookPage({ books, onShowBook, today = localDay(), volume = 
                   Open the book
                 </button>
               )}
-              <button type="button" className="btn" onClick={() => setPicked(null)} aria-label="Close">
+              <button type="button" className={ROUND} onClick={() => setPicked(null)} aria-label="Close">
                 ×
               </button>
             </div>

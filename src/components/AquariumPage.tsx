@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent } from 'react'
+import { PageBack } from './PageBack'
 import type { Book } from '#/lib/library'
 import { FISH_NAMES, aquariumTanks, tankEvening, tankHeight, tankLine } from '#/lib/aquarium'
 import type { Fish, Tank } from '#/lib/aquarium'
@@ -50,6 +51,7 @@ export function AquariumPage({ books, accountId = null, goals: givenGoals, onSho
             <PlushFelt id={felt} />
           </defs>
         </svg>
+        <PageBack />
         <header className="challenges-head">
           <h1>🐠 Aquarium</h1>
         </header>
@@ -59,17 +61,17 @@ export function AquariumPage({ books, accountId = null, goals: givenGoals, onSho
             : `${total} fish in ${tanks.length} ${tanks.length === 1 ? 'tank' : 'tanks'}, one for every book you finished, newest year on top. Tap a fish to say hello, tap the water to feed them.`}
         </p>
         {tanks.length === 0 ? (
-          <section className="aq-card aq-empty">
+          <section className="dash-card aq-empty">
             <TankScene tank={{ year: year ?? new Date().getFullYear(), fish: [], months: [], chest: false }} felt={felt} evening={evening} />
             <p className="aq-empty-line">{year === null ? 'Your aquarium is still empty. Finish a book and its fish swims in.' : `Nothing yet in ${year}`}</p>
           </section>
         ) : (
           tanks.map((t) => (
-            <section key={t.year} className="aq-card" aria-labelledby={`aq-year-${t.year}`}>
-              <h2 id={`aq-year-${t.year}`} className="aq-year">
+            <section key={t.year} className="dash-card" aria-labelledby={`aq-year-${t.year}`}>
+              <h2 id={`aq-year-${t.year}`}>
                 {t.year}
               </h2>
-              <p className="aq-line small-text">{tankLine(t)}</p>
+              <p className="muted small-text">{tankLine(t)}</p>
               <TankScene tank={t} felt={felt} evening={evening} onShowBook={onShowBook} />
             </section>
           ))
@@ -205,6 +207,9 @@ function TankScene({ tank, felt, evening = false, onShowBook }: { tank: Tank; fe
 
   const feed = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as Element).closest('.aq-fish')) return
+    // a finger just beside a small fish means that fish
+    const near = nearestFish(e.currentTarget, e.clientX, e.clientY)
+    if (near) return near.click()
     const r = e.currentTarget.getBoundingClientRect()
     const x = r.width > 0 ? ((e.clientX - r.left) / r.width) * 100 : 50
     const y = r.height > 0 ? ((e.clientY - r.top) / r.height) * 100 : 40
@@ -328,6 +333,26 @@ const starAt = (i: number) => 12 + Math.floor(i / 2) * 17
 const nightPlantAt = (month: number, plants: readonly number[]) => {
   const i = plants.indexOf(month)
   return i >= 0 ? plantAt(i, plants.length) + 3 : Math.round(17 + ((month - 0.5) / 12) * 58)
+}
+
+/** Half of the 44 px a finger needs. */
+const REACH = 22
+
+/** The fish a press beside it is meant for: the nearest whose middle is within a finger's reach. */
+function nearestFish(tank: HTMLElement, x: number, y: number): HTMLElement | null {
+  let best: HTMLElement | null = null
+  let far = Infinity
+  for (const f of tank.querySelectorAll<HTMLElement>('.aq-fish')) {
+    const r = f.getBoundingClientRect()
+    if (r.width === 0) continue
+    const dx = Math.abs(x - r.left - r.width / 2)
+    const dy = Math.abs(y - r.top - r.height / 2)
+    if (dx <= REACH && dy <= REACH && dx + dy < far) {
+      best = f
+      far = dx + dy
+    }
+  }
+  return best
 }
 
 function FishButton({

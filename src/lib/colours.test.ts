@@ -9,18 +9,18 @@ import { describe, expect, it } from 'vitest'
  * outlines). The colours are read from the top of styles.css, so a change
  * there that makes something hard to read fails here.
  *
- * Since D-0149 every normal page is light paper, checked in look.test.ts. This file keeps the
- * older walnut cards readable: the worlds, the games and Darts wear them until they are converted
- * (T-0291, T-0292, T-0296). A name the walnut block leaves alone comes from :root, as on the page.
+ * Since D-0149 every page is light paper, checked in look.test.ts. This file checks the header and
+ * its pills, and the full-screen stories (data-look="film"). A name the film leaves alone comes from
+ * :root, as on the page.
  */
 
 // line endings as on the build server, so the test reads the same on Windows (CRLF checkouts)
 const css = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8').replace(/\r\n/g, '\n')
 const root = css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {')))
-const walnutAt = css.indexOf("\n[data-look='walnut'] {")
-const walnut = css.slice(walnutAt, css.indexOf('}', walnutAt))
+const filmAt = css.indexOf("\n[data-look='film'] {")
+const film = css.slice(filmAt, css.indexOf('}', filmAt))
 const token = (name: string): string => {
-  const m = walnut.match(new RegExp(`--${name}:\\s*([^;]+);`)) ?? root.match(new RegExp(`--${name}:\s*([^;]+);`))
+  const m = film.match(new RegExp(`--${name}:\\s*([^;]+);`)) ?? root.match(new RegExp(`--${name}:\s*([^;]+);`))
   if (!m) throw new Error(`--${name} is not defined`)
   return m[1].trim()
 }
@@ -119,41 +119,12 @@ describe('colour check: everything stays readable', () => {
     ['text on a card', c('text'), cardsOnWall, 4.5],
     ['helper text on a card', c('muted'), cardsOnWall, 4.5],
     ['gold on a card (titles, ticks)', c('accent'), cardsOnWall, 3],
-    ['warning on a card', c('warning'), cardsOnWall, 4.5],
-    ['danger on a card', c('danger'), cardsOnWall, 4.5],
     ['text on a gold button', c('accent-ink'), [c('accent')], 4.5],
     ['header text on the wallpaper', c('header-ink'), walls, 4.5],
     // a chosen format chip: a gold wash over a card
     ['text on a gold wash over a card', c('text'), cardsOnWall.map((card) => over(c('accent-soft'), card)), 4.5],
-    // the buying jar below zero: "🪙 −1.4 coins" in the sunken well over a card (T-0016)
-    ['warning on a sunken well over a card', c('warning'), cardsOnWall.map((card) => over(c('surface-sunken'), card)), 4.5],
     ['header helper text on the wallpaper', c('header-muted'), walls, 4.5],
   ]
-  // darts (T-0150 Design): the pastels on the cards, on the plum score bug and on the walk-on
-  cases.push(['darts lilac on a card', c('darts-lilac'), cardsOnWall, 4.5])
-  cases.push(['darts lilac on the plum board', c('darts-lilac'), [c('darts-plum')], 4.5])
-  cases.push(['darts lilac on the walk-on', c('darts-lilac'), [c('darts-plum'), c('darts-walkon')], 4.5])
-  // darts (T-0150 Design): the pastels on the cards, on the plum score bug and on the walk-on
-  cases.push(['darts pink on a card', c('darts-pink'), cardsOnWall, 4.5])
-  cases.push(['darts pink on the plum board', c('darts-pink'), [c('darts-plum')], 4.5])
-  cases.push(['darts pink on the walk-on', c('darts-pink'), [c('darts-plum'), c('darts-walkon')], 4.5])
-  // darts (T-0150 Design): the pastels on the cards, on the plum score bug and on the walk-on
-  cases.push(['darts peach on a card', c('darts-peach'), cardsOnWall, 4.5])
-  cases.push(['darts peach on the plum board', c('darts-peach'), [c('darts-plum')], 4.5])
-  cases.push(['darts peach on the walk-on', c('darts-peach'), [c('darts-plum'), c('darts-walkon')], 4.5])
-  // darts (T-0150 Design): the pastels on the cards, on the plum score bug and on the walk-on
-  cases.push(['darts butter on a card', c('darts-butter'), cardsOnWall, 4.5])
-  cases.push(['darts butter on the plum board', c('darts-butter'), [c('darts-plum')], 4.5])
-  cases.push(['darts butter on the walk-on', c('darts-butter'), [c('darts-plum'), c('darts-walkon')], 4.5])
-  // darts (T-0150 Design): the pastels on the cards, on the plum score bug and on the walk-on
-  cases.push(['darts mint on a card', c('darts-mint'), cardsOnWall, 4.5])
-  cases.push(['darts mint on the plum board', c('darts-mint'), [c('darts-plum')], 4.5])
-  cases.push(['darts mint on the walk-on', c('darts-mint'), [c('darts-plum'), c('darts-walkon')], 4.5])
-  // darts (T-0150 Design): the pastels on the cards, on the plum score bug and on the walk-on
-  cases.push(['darts sky on a card', c('darts-sky'), cardsOnWall, 4.5])
-  cases.push(['darts sky on the plum board', c('darts-sky'), [c('darts-plum')], 4.5])
-  cases.push(['darts sky on the walk-on', c('darts-sky'), [c('darts-plum'), c('darts-walkon')], 4.5])
-  cases.push(['cream text on the plum board and the walk-on', c('text'), [c('darts-plum'), c('darts-walkon')], 4.5])
   // on the midnight wallpaper: the text straight on it, and the cards on it
   const midWalls = ['page'].map(mid)
   const nightWalls = ['page'].map(night)
@@ -168,7 +139,6 @@ describe('colour check: everything stays readable', () => {
     ['helper text on a card on the midnight wallpaper', c('muted'), midCards, 4.5],
     ['gold on a card on the midnight wallpaper', c('accent'), midCards, 3],
     ['text on a gold wash over a card on the midnight wallpaper', c('text'), midCards.map((card) => over(c('accent-soft'), card)), 4.5],
-    ['warning on a sunken well over a card on the midnight wallpaper', c('warning'), midCards.map((card) => over(c('surface-sunken'), card)), 4.5],
     // the white round buttons in the header keep dark text on both wallpapers
     ['text on a header button (lavender)', c('pill-ink'), walls.map((w) => over([255, 255, 255, 0.72], w)), 4.5],
     ['text on a header button (midnight)', c('pill-ink'), midWalls.map((w) => over([255, 255, 255, 0.72], w)), 4.5],
@@ -205,8 +175,8 @@ describe('colour check: everything stays readable', () => {
   // measured with scripts/measure-contrast.mjs on the Dashboard, Stats, Challenges,
   // Calendar, Creatures and Garden pages, in all three looks.
   // ---- Hanna's pastels (T-0145, D-0112): every pair the app uses, in every look ----------
-  const pastels = ['lilac', 'pink', 'mint', 'blue', 'peach', 'butter'] as const
-  const medalFace: Record<string, (typeof pastels)[number]> = { gold: 'butter', silver: 'blue', bronze: 'peach' }
+  // on the film only lilac is left; the pastels on paper are look.test.ts's
+  const pastels = ['lilac'] as const
   for (const [look, cards, nightLook] of [
     ['lavender', cardsOnWall, false],
     ['midnight', midCards, false],
@@ -229,13 +199,6 @@ describe('colour check: everything stays readable', () => {
     cases.push([`the chosen tab's lilac underline (${look})`, p('pastel-lilac'), cards, 3])
     // the chosen segment (All · Paper …, the bookcase switch) and the active page tab: plum on lilac
     cases.push([`text on a chosen lilac segment or page tab (${look})`, p('pastel-ink'), [p('pastel-lilac')], 4.5])
-    // Waiting for you: a peach title and band on the card, and the row icons on a peach wash
-    cases.push([`the peach title of Waiting for you (${look})`, p('pastel-peach'), cards, 4.5])
-    cases.push([`the peach band on Waiting for you (${look})`, p('pastel-peach'), cards, 3])
-    cases.push([`text beside a peach wash in Waiting for you (${look})`, c('text'), cards.map((card) => over(p('pastel-peach-soft'), card)), 4.5])
-    // the cookie pill (treats): cream number on the butter wash, and its butter rim
-    cases.push([`the cookie number on its butter wash (${look})`, c('text'), cards.map((card) => over(p('pastel-butter-soft'), card)), 4.5])
-    cases.push([`the cookie pill's butter rim on a card (${look})`, p('pastel-butter'), cards, 3])
   }
   // the active page tab sits straight on the wallpaper (or the header's band) among the white
   // pills: its plum rim or its lilac fill must stand out 3:1 from what is behind it
@@ -251,16 +214,11 @@ describe('colour check: everything stays readable', () => {
     expect(rule('.page-tab.active')).toContain('background: var(--fill-lilac)')
     expect(rule('.page-tab.active')).toContain('border-color: var(--line-lilac)')
   })
-  it('defines the six pastels, their soft washes and the ink, and keeps gold on the buttons (T-0145, D-0112)', () => {
-    for (const pastel of pastels) {
-      expect(() => c(`pastel-${pastel}`)).not.toThrow()
-      expect(c(`pastel-${pastel}-soft`)[3]).toBeLessThan(1)
-    }
-    expect(() => c('pastel-ink')).not.toThrow()
+  it('keeps gold on the main button of a story (T-0145, D-0112)', () => {
     expect(rule('.btn.primary')).toContain('background: var(--button-fill)')
     expect(token('button-fill')).toBe('var(--accent)')
   })
-  const starEmpty = parse(rule("[data-look='walnut'] .star-empty").match(/-webkit-text-stroke-color:\s*([^;]+);/)![1])
+  const starEmpty = parse(rule("[data-look='film'] .star-empty").match(/-webkit-text-stroke-color:\s*([^;]+);/)![1])
   for (const [look, cards] of [
     ['lavender', cardsOnWall],
     ['midnight', midCards],
@@ -274,23 +232,31 @@ describe('colour check: everything stays readable', () => {
     cases.push([`an empty star on a gold wash over a card (${look})`, over(starEmpty, over(c('accent-soft'), cards[0])), [over(c('accent-soft'), cards[0])], 3])
     // the ☰ menu's panel is a dark card hanging from the light header
     cases.push([`helper text in the ☰ menu (${look})`, c('muted'), [c('surface-solid')], 4.5])
-    // the garden's year and bed switches stand on the wallpaper, on the card's own fill
-    cases.push([`text on a garden switch on the wallpaper (${look})`, c('text'), cards, 4.5])
-    // the grey hint in an empty box: in a sunken well on a card, and in the garden's box,
-    // which is a card of its own on the wallpaper
+    // a button on the wallpaper has the card's own fill
+    cases.push([`text on a button on the wallpaper (${look})`, c('text'), cards, 4.5])
+    // the grey hint in an empty box: in a sunken well on a card, and in a box
+    // that is a card of its own on the wallpaper
     cases.push([`the hint in an empty box on a card (${look})`, c('muted'), cards.map((card) => over(c('surface-sunken'), card)), 4.5])
-    cases.push([`the hint in the garden's search box (${look})`, c('muted'), cards, 4.5])
-    cases.push([`text on the chosen garden switch (${look})`, c('text'), cards.map((card) => over(c('accent-soft'), card)), 4.5])
+    cases.push([`the hint in a box on the wallpaper (${look})`, c('muted'), cards, 4.5])
+    cases.push([`text on a chosen button (${look})`, c('text'), cards.map((card) => over(c('accent-soft'), card)), 4.5])
   }
   it('keeps the ☰ menu’s helper text on the card’s cream, not the header’s plum (T-0115)', () => {
     expect(rule('.topbar .view-menu-list .muted')).toContain('color: var(--muted)')
   })
+  it('gives the message in place of the shelf or a page the ink of what it lies on (T-0292)', () => {
+    // "Details" stood on the page in a card's ink: 1.55:1 in Night mode; the title on the card in the page's
+    expect(rule('.shelf-error-details')).toContain('color: var(--header-muted)')
+    expect(rule('.shelf-error-details code')).toContain('color: var(--text)')
+    expect(rule('.page-error h1')).toContain('color: var(--title)')
+  })
   it('gives the games’ text straight on the wallpaper its dark ink, and Packing’s buttons a card (T-0176)', () => {
     // helper text on the lilac wallpaper was the cards' pale grey: 1.6:1 by day (UX review, 9 Dec 2026)
-    expect(rule('.bp > p.muted')).toContain('color: var(--header-muted)')
-    expect(rule('.wg-hint')).toContain('color: var(--header-ink)')
-    // the box view's ← All months / Hint / Turn were cream on lilac (1.2:1): now on a card
-    expect(rule('.pk-play > .tidy-play-head')).toContain('background: var(--surface)')
+    expect(rule('.wg-basket p.muted')).toContain('color: var(--header-muted)')
+    expect(rule('.wg-said')).toContain('color: var(--header-ink)')
+    expect(rule('.wg-basket .wg-hint')).toContain('color: var(--header-ink)')
+    expect(rule('.pk-play > p.muted')).toContain('color: var(--header-muted)')
+    // Packing's headings had a card's colour and vanished in Night mode (T-0296)
+    expect(rule(':is(.pk, .pk-play) > h2')).toContain('color: var(--page-title)')
   })
   it('gives the author page’s ← Authors the wallpaper’s dark ink, over the dashboard’s link button (T-0260)', () => {
     // it was cream var(--text) on the pale lilac page: `.dashboard .link-btn` outranked `.authors-back`
@@ -299,13 +265,15 @@ describe('colour check: everything stays readable', () => {
     expect(body).toContain('font-size: var(--fs-body)')
   })
   it('puts More Packing’s text on cards with their own ink (T-0182)', () => {
-    // the open box's heading and its tapes were dark on the night card
-    expect(rule('.pk-contents')).toContain('color: var(--text)')
-    // the Cosy/Tricky choice and the finished box with its tapes sit on a card, not the wallpaper
-    const cards = css.slice(css.indexOf('\n.pk-choose,'), css.indexOf('}', css.indexOf('\n.pk-choose,')))
-    expect(cards).toContain('.pk-play > .tidy-finished')
-    expect(cards).toContain('background: var(--surface)')
-    expect(cards).toContain('color: var(--text)')
+    // the open box with its tapes, and the finished box, are the app's own cards
+    const packing = readFileSync(join(process.cwd(), 'src', 'components', 'games', 'PackingGame.tsx'), 'utf8')
+    expect(packing).toContain('"dash-card pk-contents"')
+    expect(packing).toContain('"dash-card tidy-finished"')
+    // Cosy and Tricky are cards of their own, a month to pack too
+    for (const card of ['.pk-mode', '.pk-month']) {
+      expect(rule(card)).toContain('background: var(--paper)')
+      expect(rule(card)).toContain('color: var(--text)')
+    }
     expect(rule('.pk-mode span')).toContain('color: var(--muted)')
   })
   it('gives the bookcase switch its white pill whatever the order of the file (T-0115)', () => {
@@ -324,31 +292,22 @@ describe('colour check: everything stays readable', () => {
     expect(body).toContain('color: var(--muted)')
     expect(body).toContain('opacity: 1')
   })
-  it('puts the garden’s year and bed switches and its search box on the card’s own fill (T-0115)', () => {
-    // a rule over several lines, so written out here (the file may have Windows line endings)
-    const lines = css.replace(/\r\n/g, '\n')
-    const at = lines.indexOf('\n.garden-years .btn,\n.garden-beds .btn,\n.garden-find .input {')
-    expect(at).toBeGreaterThan(0)
-    expect(lines.slice(at, lines.indexOf('}', at))).toContain('background: var(--surface)')
-    const active = lines.indexOf('\n.garden-years .btn.active,\n.garden-beds .btn.active {')
-    expect(active).toBeGreaterThan(0)
-    expect(lines.slice(active, lines.indexOf('}', active))).toContain('background-color: var(--surface)')
+  it('the garden’s year arrows are the shared buttons, and every box has the shared fill (T-0115, T-0292, T-0289)', () => {
+    expect(css).not.toMatch(/\.garden-(?:years|beds) \.btn/)
+    expect(css).not.toMatch(/\.garden-find\b/)
+    for (const shared of ['.btn', '.input']) expect(rule(shared), shared).toMatch(/background: var\(--surface/)
   })
-  // the badge medals (T-0042, D-0038): the rims are outlines (3:1) on a card and on the earned
-  // face over a card; a hidden medal's "?" is text (4.5:1) on its dark face over a card
-  for (const [wallpaper, cards] of [
-    ['lavender', cardsOnWall],
-    ['midnight', midCards],
-  ] as const) {
-    for (const tier of ['gold', 'silver', 'bronze']) {
-      cases.push([`${tier} medal rim on a card (${wallpaper})`, c(`medal-${tier}`), cards, 3])
-      // the earned face is a soft pastel since D-0112: butter for gold, baby blue for silver, peach for bronze
-      const face = c(`pastel-${medalFace[tier]}-soft`)
-      cases.push([`${tier} medal rim on an earned medal's pastel face (${wallpaper})`, c(`medal-${tier}`), cards.map((card) => over(face, card)), 3])
-      cases.push([`the icon's cream on an earned ${tier} medal's pastel face (${wallpaper})`, c('text'), cards.map((card) => over(face, card)), 4.5])
-    }
-    cases.push([`the "?" on a hidden medal (${wallpaper})`, c('muted'), cards.map((card) => over(c('medal-hidden'), card)), 4.5])
+  // the badge medals (T-0042, D-0038), on paper: the rims are outlines (3:1); a hidden medal's "?" is text
+  const paper = (name: string): RGBA => {
+    const v = root.match(new RegExp(`--${name}:\\s*([^;]+);`))![1].trim()
+    return v.startsWith('var(') ? paper(v.slice(6, -1)) : parse(v)
   }
+  for (const [tier, pastel] of [['gold', 'butter'], ['silver', 'blue'], ['bronze', 'peach']]) {
+    const face = over(paper(`pastel-${pastel}-soft`), paper('surface'))
+    cases.push([`${tier} medal rim on a paper card and on its own face`, paper(`medal-${tier}`), [paper('surface'), face], 3])
+    cases.push([`the icon's ink on an earned ${tier} medal's face`, paper('text'), [face], 4.5])
+  }
+  cases.push(['the "?" on a hidden medal', paper('muted'), [over(paper('medal-hidden'), paper('surface'))], 4.5])
   // a chosen medal (T-0043 F11): the cream ring inside the rim, against its dark gap
   cases.push(['a chosen medal’s cream ring on its dark gap', c('text'), [c('surface-solid')], 3])
   it('draws a chosen medal as a cream ring inside the rim with a dark gap, and no outer ring (T-0043 F11)', () => {
@@ -401,7 +360,7 @@ describe('An open album is cream scrapbook paper with dark ink (Hanna, 5 Dec 202
   }
   const paper = own(block, 'paper')
   const nightPaper = own(night, 'paper')
-  it('redefines the card colours on the page, so a card inside is paper, not dark walnut', () => {
+  it('redefines the card colours on the page, so a card inside is the album’s paper', () => {
     expect(start).toBeGreaterThan(0)
     expect(luminance(paper)).toBeGreaterThan(0.8)
     expect(luminance(nightPaper)).toBeGreaterThan(0.7)
@@ -417,8 +376,8 @@ describe('An open album is cream scrapbook paper with dark ink (Hanna, 5 Dec 202
 
 describe('Games stay readable (Hanna, 5 Dec 2026)', () => {
   const colourOf = (sel: string, prop: 'color' | 'fill') => parse(rule(sel).match(new RegExp(`\\b${prop}:\\s*([^;]+);`))![1])
-  it('what waits on a game card reads on a card (at least 4.5:1)', () => {
-    for (const card of cardsOnWall) expect(contrast(colourOf('.games-waits', 'color'), card)).toBeGreaterThanOrEqual(4.5)
+  it('what waits on a game card has the tile’s own colour, whose letters look.test.ts measures on a card', () => {
+    expect(rule('.games-waits')).toContain('color: var(--tint)')
   })
   it('the empty garden line is dark green on the lawn', () => {
     expect(contrast(colourOf('.wg-empty-text', 'fill'), parse(LAWN))).toBeGreaterThanOrEqual(4.5)
@@ -431,19 +390,12 @@ describe('Games stay readable (Hanna, 5 Dec 2026)', () => {
   it('the empty attic line reads on the attic wall', () => {
     expect(contrast(colourOf('.pk-attic-empty', 'color'), parse('#5a4232'))).toBeGreaterThanOrEqual(4.5)
   })
-  it('Book post: wish cards, the swap button, the post office sign and the postcard backs are dark ink on cream (T-0168)', () => {
+  it('Book post: the post office sign and the postcard backs are dark ink on cream (T-0168)', () => {
     const cream = parse('#fffaf0')
-    expect(contrast(colourOf('.bp-card', 'color'), cream)).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(colourOf('.bp-swap', 'color'), cream)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(colourOf('.bp-scene-sign', 'fill'), cream)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(colourOf('.bp-card-sign', 'fill'), cream)).toBeGreaterThanOrEqual(4.5)
     // the postcard back's ruled lines are a touch darker than cream
     for (const bg of [cream, parse('#efe2cf')]) expect(contrast(colourOf('.bp-back', 'color'), bg)).toBeGreaterThanOrEqual(4.5)
-  })
-  it("the friends' names on the wish cards are dark ink on cream (Hanna, 6 Dec 2026)", () => {
-    expect(contrast(colourOf('.bp-card strong', 'color'), parse('#fffaf0'))).toBeGreaterThanOrEqual(4.5)
-    // and the card panel's light ink never wins on a card: the card rule comes after it
-    expect(css.lastIndexOf('.bp-card strong {')).toBeGreaterThan(css.indexOf('.bp-panel strong {'))
   })
 })
 
@@ -461,21 +413,22 @@ describe('The 🏡 Village page stays readable, by day and by night (T-0173)', (
   })
   it('the keepsake star is gold with a dark outline that stands out on a card and on the lilac highlight', () => {
     const star = rule('.village-gift-star')
-    const fill = parse(star.match(/\bcolor:\s*([^;]+);/)![1])
-    const outline = parse(star.match(/-webkit-text-stroke:\s*[\d.]+px\s+([^;]+);/)![1])
-    for (const bg of ['#d9ccf2', '#ffffff', '#fffaf3']) expect(contrast(outline, parse(bg)), bg).toBeGreaterThanOrEqual(3)
-    expect(contrast(fill, outline)).toBeGreaterThanOrEqual(3)
-    expect(Number(star.match(/font-size:\s*([\d.]+)rem/)![1])).toBeGreaterThanOrEqual(1)
+    expect(star).toMatch(/[^-]color: var\(--gold-fill\);/)
+    expect(star).toMatch(/-webkit-text-stroke: 1px var\(--gold-ink\);/)
+    expect(star).toMatch(/font-size: var\(--fs-large\);/)
+    // by day and by candlelight
+    for (const [fill, outline, lilac] of [['#e6b45c', '#3a2410', '#cdb8ec'], ['#e3ac4f', '#341f0c', '#c5afdc']]) {
+      expect(css).toContain(`--gold-fill: ${fill};`)
+      expect(css).toContain(`--gold-ink: ${outline};`)
+      for (const bg of [lilac, '#ffffff', '#fffaf3', '#f1e3ca']) expect(contrast(parse(outline), parse(bg)), bg).toBeGreaterThanOrEqual(3)
+      expect(contrast(parse(fill), parse(outline))).toBeGreaterThanOrEqual(3)
+    }
   })
 })
 
 describe('The 🐠 Aquarium page stays readable (T-0177)', () => {
   it('the line under the title is the wallpaper’s dark ink, the tanks’ text sits on cards', () => {
     expect(rule('.aq-sum.muted')).toContain('color: var(--header-muted)')
-    const card = rule('.aq-card')
-    expect(card).toContain('background: var(--surface)')
-    expect(card).toContain('color: var(--text)')
-    expect(rule('.aq-line')).toContain('color: var(--muted)')
     for (const bg of cardsOnWall) expect(contrast(c('muted'), bg)).toBeGreaterThanOrEqual(4.5)
   })
   it('a fish’s title label is dark ink on cream, and in the evening it sits above the dusk (T-0224)', () => {
@@ -489,21 +442,13 @@ describe('The 🐠 Aquarium page stays readable (T-0177)', () => {
 })
 
 describe('The felt 🥕 Veg patch stays readable (T-0223)', () => {
-  it('the pantry shelf, the recipe cards and their buttons keep dark ink on felt', async () => {
-    const { RECIPES } = await import('./veg/catalogue')
+  it('the pantry shelf keeps dark ink on felt; the recipe cards are the shared paper with its own ink (T-0296)', () => {
     const ink = parse(rule('.veg-jar').match(/\bcolor:\s*([^;]+);/)![1])
     const shelf = parse(rule('.veg-shelf').match(/\bbackground:\s*([^;]+);/)![1])
     expect(contrast(ink, shelf)).toBeGreaterThanOrEqual(4.5)
-    const card = rule('.veg-recipe')
-    const cardInk = parse(card.match(/\bcolor:\s*([^;]+);/)![1])
-    const oat = parse(card.match(/\bbackground:\s*([^;]+);/)![1])
-    const soft = parse(rule('.veg-recipe .veg-unlocks').match(/\bcolor:\s*([^;]+);/)![1])
-    const off = parse(rule('.veg-recipe .veg-cook:disabled').match(/\bcolor:\s*([^;]+);/)![1])
-    for (const bg of [oat, ...RECIPES.map((r) => parse(r.card))]) {
-      expect(contrast(cardInk, bg)).toBeGreaterThanOrEqual(4.5)
-      expect(contrast(soft, bg)).toBeGreaterThanOrEqual(4.5)
-      expect(contrast(off, bg)).toBeGreaterThanOrEqual(4.5)
-    }
+    // the pairs of these tokens are measured for every look above
+    expect(rule('.veg-recipe')).toMatch(/background: var\(--paper\);[^]*color: var\(--text\);/)
+    expect(rule(".veg-cook[aria-disabled='true']")).toMatch(/background: var\(--surface-sunken\);[^]*color: var\(--muted\);/)
   })
 })
 

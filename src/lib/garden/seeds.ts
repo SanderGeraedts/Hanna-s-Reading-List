@@ -5,16 +5,13 @@ import type { Book } from '../library'
 import { sleepReadIds } from '../sleepSeries'
 import { allFinishes } from '../stats'
 import { placesByKey } from './logEvents'
-import { HEDGE_BAND } from './pathView'
-import type { GardenLayout } from './view'
-import { BED_GAP } from './view'
 
 /**
  * Flower seeds (handover TODO LIST part 2, item 10c): every book she finishes (not a sleep read)
- * drops a seed in its genre's colour. She plants it with one tap and it comes up in the flower
- * border along the hedge: a seed the day she plants it, a bud the next day, a flower from then on.
+ * drops a seed in its genre's colour. She plants it with one tap and it comes up in the grass
+ * round the reading tree: a seed the day she plants it, a bud the next day, a flower from then on.
  *
- * Seeds come from books finished from `SEEDS_START`, so the border starts empty and fills with
+ * Seeds come from books finished from `SEEDS_START`, so the meadow starts empty and fills with
  * what she reads from now on. Saved as one `place` event per planted seed, key `g:s:<hash of the
  * book id>` (a key stays short whatever the id), with the day it was planted.
  */
@@ -125,80 +122,13 @@ export function plantSeed(books: readonly Book[], log: readonly ChoiceEvent[], t
   return { event: { kind: 'place', key: seedKey(next.bookId), day: today } as const, seed: next }
 }
 
-// ---- the flower border along the hedge -------------------------------------------------
-
-/** A place in the border, in garden units. */
-export interface BorderSpot {
-  x: number
-  z: number
-}
-
-/** The grass strip between the hedge and the first row of beds: the path never comes here. */
-const BORDER_Z0 = HEDGE_BAND + 0.1
-const BORDER_Z1 = BED_GAP - 0.08
-const STEP = 0.26
-
-/**
- * The places in the border, spread out: the first few are far apart, so a handful of flowers
- * stand along the whole hedge instead of bunched at one end. Clear of the birdhouse on the right.
- */
-export function borderSpots(layout: GardenLayout): BorderSpot[] {
-  const x0 = 0.55
-  const x1 = layout.width - 0.95
-  const across = Math.max(1, Math.floor((x1 - x0) / STEP) + 1)
-  const out: Array<BorderSpot & { order: number }> = []
-  for (let i = 0; i < across; i++)
-    for (let r = 0; r < 2; r++) {
-      const x = x0 + i * STEP + (r ? STEP / 2 : 0)
-      if (x > x1) continue
-      const z = r ? BORDER_Z1 - 0.04 : BORDER_Z0 + 0.04
-      // golden-ratio order: each new flower lands in the biggest gap left
-      out.push({ x, z, order: ((i + r * 0.5) * 0.618034) % 1 })
-    }
-  return out.sort((a, b) => a.order - b.order).map(({ x, z }) => ({ x, z }))
-}
-
-/** Where a season's decoration stands: four places along the border, kept free of flowers. */
-export function decorationSpots(layout: GardenLayout): BorderSpot[] {
-  const z = (BORDER_Z0 + BORDER_Z1) / 2
-  const x0 = 0.6
-  const x1 = layout.width - 1.0
-  return [0.1, 0.37, 0.63, 0.9].map((f) => ({ x: x0 + (x1 - x0) * f, z }))
-}
-
-export interface BorderFlower {
-  x: number
-  z: number
-  colour: string
-  stage: BloomStage
-  /** a planted seed (true) or a wild flower from the garden jobs (false) */
-  seed: boolean
-}
-
-/** The most flowers the border holds, so the 3D garden stays inside its triangles (D-0051 §6). */
-export const MAX_BORDER_FLOWERS = 60
+// ---- the meadow round the reading tree -------------------------------------------------
 
 const WILD = ['#f7f3e8', '#f2d45c', '#e8a0c0', '#b9a4e6', '#f2a37a']
 
-/**
- * The border's flowers: her planted seeds first, then the wild flowers from the garden jobs,
- * each in the next free place, clear of the decorations. More than fit: the oldest stay.
- */
-export function borderFlowers(layout: GardenLayout, planted: readonly PlantedSeed[], wild: number, decorations: number): BorderFlower[] {
-  const deco = decorationSpots(layout).slice(0, decorations)
-  const free = borderSpots(layout)
-    .filter((s) => deco.every((d) => Math.abs(d.x - s.x) > 0.22))
-    .slice(0, MAX_BORDER_FLOWERS)
-  const out: BorderFlower[] = []
-  for (const p of planted) {
-    const at = free[out.length]
-    if (!at) return out
-    out.push({ ...at, colour: p.colour, stage: p.stage, seed: true })
-  }
-  for (let i = 0; i < wild; i++) {
-    const at = free[out.length]
-    if (!at) return out
-    out.push({ ...at, colour: WILD[i % WILD.length], stage: 'flower', seed: false })
-  }
-  return out
+/** The flowers of the meadow round the reading tree: hers from her seeds first, then the wild ones of the garden jobs. */
+export function meadowFlowers(planted: readonly PlantedSeed[], wild: number): Array<{ stage: BloomStage; colour: string; wild?: boolean }> {
+  const hers = planted.map((p) => ({ stage: p.stage, colour: p.colour }))
+  const free = Array.from({ length: wild }, (_, i) => ({ stage: 'flower' as const, colour: WILD[i % WILD.length], wild: true }))
+  return [...hers, ...free]
 }

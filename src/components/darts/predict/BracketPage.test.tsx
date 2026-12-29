@@ -272,6 +272,8 @@ describe('picks close at the session, and path picks (T-0219)', () => {
     fireEvent.click(within(path).getByRole('button', { name: "Dot Dart: Hanna's path pick" }))
     expect(readPredict().open[0].picks[0][4]).toBe(3)
     fireEvent.click(screen.getByRole('button', { name: '🏁 Results' }))
+    // the board's own field colours, not the browser's grey box (UX review, T-0300)
+    expect(screen.getByLabelText('Session of match 1').classList.contains('input')).toBe(true)
     fireEvent.change(screen.getByLabelText('Session of match 1'), { target: { value: 'a' } })
     expect(readPredict().open[0].sess?.[4]).toBe('a')
   })

@@ -3,7 +3,7 @@ import type { HistoryMatch, MonthAverage, TournamentRecord } from '#/lib/darts/h
 import { Bookworm } from './Bookworm'
 
 /**
- * The darts Stats' newer parts (T-0200): the average per month as small pastel bars, a record
+ * The darts Stats' newer parts (T-0200): the average per month as small bars, a record
  * card per tournament and the folded match history. Calm and compact; the history stays closed.
  */
 
@@ -13,8 +13,6 @@ const monthName = (m: string, style: 'short' | 'long') =>
   new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-GB', { month: style, ...(style === 'long' && { year: 'numeric' }), timeZone: 'UTC' })
 
 export const bestNightDay = longDay
-
-const BAR_COLOURS = ['lilac', 'pink', 'peach', 'butter', 'mint', 'blue'] as const
 
 export function MonthBars({ months }: { months: MonthAverage[] }) {
   const [open, setOpen] = useState<string | null>(null)
@@ -31,7 +29,7 @@ export function MonthBars({ months }: { months: MonthAverage[] }) {
             <li key={m.month}>
               <button
                 type="button"
-                className={`darts-month-bar ${BAR_COLOURS[i % BAR_COLOURS.length]}${open === m.month ? ' open' : ''}`}
+                className={open === m.month ? 'darts-month-bar open' : 'darts-month-bar'}
                 aria-pressed={open === m.month}
                 aria-label={label}
                 onClick={() => setOpen(open === m.month ? null : m.month)}

@@ -34,13 +34,12 @@ import { Cover } from './common'
  *   things, and the star map of every finished constellation (tap one for its story and books).
  * - `useStarWaiting`: the morning card ('You finished Cassiopeia!') and 'Your autumn sky' on the
  *   first day of a new season, in Waiting for you.
- * - `StarStrip`: the small night sky over the phone's flat garden.
  * - `YearSkies`: the year story's four season skies side by side.
  */
 
 const done = (l: LitConstellation) => l.nights.length === l.c.stars.length
 
-/** The sky's points for the 3D garden and the room window: 0–1 across and down, lit or still to come. */
+/** The sky's points for the garden and the room window: 0–1 across and down, lit or still to come. */
 export function skyDots(list: readonly LitConstellation[]): Array<{ u: number; v: number; lit: boolean; size: number }> {
   const places = layoutSky(
     list.map((l) => l.c),
@@ -219,7 +218,8 @@ export function ConstellationStory({
           figures={figure}
         />
         <div>
-          <h3>{l.c.name}</h3>
+          {/* on the Night page the panel already has the name as its title */}
+          {!figure && <h3>{l.c.name}</h3>}
           <p className="small-text">{done(l) ? `${l.c.stars.length} stars · finished ${fullDay(l.doneOn!)}` : `${l.nights.length} of ${l.c.stars.length}`}</p>
         </div>
       </div>
@@ -314,19 +314,7 @@ export function NightSkyCard({ books, onShowBook, today = localDay() }: { books:
   )
 }
 
-/** The small night sky over the phone's flat garden: tonight's season, lit stars and faint outlines. */
-export function StarStrip({ books, today = localDay() }: { books: Book[]; today?: string }) {
-  const now = useMemo(() => skyNow(starSky(books, today), today), [books, today])
-  if (!litStars(now.sky)) return null
-  return (
-    <div className="garden-star-strip">
-      <SkyPicture list={now.sky.constellations} bonus={now.sky.bonus} label={`Tonight's ${now.season} sky`} width={360} height={90} />
-      {now.filling && <p className="small-text">{fillingLine(now)}</p>}
-    </div>
-  )
-}
-
-/** The current season's sky dots for the 3D garden and the room window; empty without stars. */
+/** The current season's sky dots for the room window; empty without stars. */
 export function useSkyDots(books: Book[], today = localDay()) {
   return useMemo(() => {
     const now = skyNow(starSky(books, today), today)

@@ -2,6 +2,8 @@ import { ClientOnly, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Dialog, DialogFoot } from '#/components/Dialog'
 import { StarRating } from '#/components/StarRating'
+import { ACCENTS, ACCENT_OF, GAME_ACCENT } from '#/lib/look'
+import type { Accent } from '#/lib/look'
 import { CreaturesPreview } from '#/components/creatures/CreaturesPreview'
 
 /**
@@ -43,6 +45,8 @@ const PASTELS: Array<[string, string]> = [
   ['peach', 'Waiting for you'],
   ['butter', 'Treats'],
 ]
+/** Who has which accent: "valley, macarons". */
+const whoHas = (a: Accent) => [...Object.entries(ACCENT_OF), ...Object.entries(GAME_ACCENT).map(([g, x]) => [`game ${g}`, x] as const)].filter(([, x]) => x === a).map(([v]) => v).join(', ')
 
 const SIZES: Array<[string, string]> = [
   ['--fs-tiny', 'Tiny: only in dense grids'],
@@ -113,6 +117,25 @@ function StylePage() {
             <code>--fill-ink</code>
             <small className="muted">Text on a fill</small>
           </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Accents</h2>
+        <p className="muted">One per world and game (data-accent, D-0152), in the same frame. The app itself is lilac.</p>
+        <div className="style-blocks">
+          {ACCENTS.map((a) => (
+            <section key={a} className="dash-card" data-accent={a}>
+              <h2>{a}</h2>
+              <p className="muted small-text">{whoHas(a)}</p>
+              <div className="chips">
+                <button className="btn primary">Main</button>
+                <button className="btn" aria-pressed="true">
+                  Chosen
+                </button>
+              </div>
+            </section>
+          ))}
         </div>
       </section>
 

@@ -1,24 +1,20 @@
 import { useState } from 'react'
 import { shareGarden } from '#/lib/gardenShare'
+import type { GardenPictureSpec } from '#/lib/gardenShare'
 
 /**
- * "Share" on the Garden tab (D-0071 §4): a picture of the garden as it is
- * drawn right now — the season she is looking at, the bed she has open — for
- * friends. The challenges have had one since #153; the garden had none.
- *
- * The flat garden is drawn as shapes with no pictures in it, so it can be
- * turned into an image without anything to load; the 3D one is a canvas and is
- * read straight off. What she cannot see is never in the picture.
+ * "Share" on the Garden tab (D-0071 §4): a picture of the whole garden as she sees it now — the season
+ * she is looking at, by day or in the evening — for friends. Painted afresh, so every plant is on it.
  */
 
-export function GardenShareButton({ stage, label, line }: { stage: React.RefObject<HTMLDivElement | null>; label: string; line: string }) {
+export function GardenShareButton({ picture, label }: { picture: () => GardenPictureSpec | null; label: string }) {
   const [state, setState] = useState<'idle' | 'busy' | 'saved' | 'failed'>('idle')
   const share = async () => {
-    const el = stage.current
-    if (!el) return
+    const spec = picture()
+    if (!spec) return
     setState('busy')
     try {
-      const how = await shareGarden(el, { title: label, subtitle: line })
+      const how = await shareGarden(spec)
       setState(how === 'downloaded' ? 'saved' : 'idle')
     } catch {
       setState('failed')
@@ -33,7 +29,7 @@ export function GardenShareButton({ stage, label, line }: { stage: React.RefObje
       aria-label={`Share a picture of your ${label}`}
       title="Share a picture with friends"
     >
-      {state === 'busy' ? 'Drawing…' : state === 'saved' ? 'Saved ✓' : state === 'failed' ? 'Try again' : 'Share'}
+      {state === 'busy' ? 'Painting…' : state === 'saved' ? 'Saved ✓' : state === 'failed' ? 'Try again' : 'Share'}
     </button>
   )
 }

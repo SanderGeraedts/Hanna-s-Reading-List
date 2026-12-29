@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { addDays } from '../creatures/days'
 import { traitOf } from '../creatures/personality'
-import { VISIT_DOINGS, gardenVisits, ownDoing, visitLine, visitPlaces, visitPose, visitPreviewOf } from './creatureVisits'
-import type { Visit, VisitInput } from './creatureVisits'
-import { cornerPlaces } from './cornerView'
-import { yearLayout } from './pathView'
-import { dayPlaces } from './dayView'
-import type { GardenDay } from './gardenDay'
-import { POND_MAX } from './corner'
+import { gardenVisits, ownDoing, visitLine, visitPreviewOf } from './creatureVisits'
+import type { VisitInput } from './creatureVisits'
 
 const pet = (id: string, hatchDay = '2026-11-25') => ({ id, name: id.toUpperCase(), hatchDay })
 const base: VisitInput = { pets: [pet('a'), pet('b'), pet('c')], day: '2026-07-01', season: 'summer', night: false, pond: { frozen: false }, dog: null, kindness: new Set() }
@@ -96,38 +91,6 @@ describe('her creatures explore the garden (Hanna, 3 December 2026)', () => {
         false,
       ),
     ).toBe('Pip is chasing your dog round the lawn. Bo is helping you water the plants.')
-  })
-
-  it('stays on the reading corner’s lawn, whatever it does, all day long', () => {
-    const layout = yearLayout(6, 2, true, true, false, true)
-    const p = cornerPlaces(layout, false)
-    const day: GardenDay = { surprise: null, visitor: null, dog: 'butterflies', treasure: null }
-    const walk = [
-      { x: p.lawn.x0 + 0.5, z: p.lawn.z0 - 0.4, gold: false },
-      { x: p.lawn.x0 + 1.2, z: p.lawn.z0 - 0.3, gold: true },
-    ]
-    const at = { ...dayPlaces(day, p, walk, true), walk }
-    for (const doing of VISIT_DOINGS) {
-      const visits: Visit[] = [
-        { petId: 'a', name: 'A', doing },
-        { petId: 'b', name: 'B', doing },
-      ]
-      for (const place of visitPlaces(visits, p, at, POND_MAX)) {
-        for (let t = 0; t < 40; t += 0.5) {
-          const pose = visitPose(place, t)
-          expect(Number.isFinite(pose.x) && Number.isFinite(pose.z), `${doing} ${t}`).toBe(true)
-          // the walk after her dog follows the stepping stones above the lawn
-          if (doing === 'dog-walk') continue
-          expect(pose.x, `${doing} ${t}`).toBeGreaterThanOrEqual(p.lawn.x0)
-          expect(pose.x, `${doing} ${t}`).toBeLessThanOrEqual(p.lawn.x1)
-          expect(pose.z, `${doing} ${t}`).toBeGreaterThanOrEqual(p.lawn.z0)
-          expect(pose.z, `${doing} ${t}`).toBeLessThanOrEqual(p.lawn.z1)
-        }
-      }
-    }
-    // splashing stays out of the water: on the pond's edge
-    const [splash] = visitPlaces([{ petId: 'a', name: 'A', doing: 'splash' }], p, at, POND_MAX)
-    expect(Math.hypot(splash.x - p.pond.x, (splash.z - p.pond.z) / 0.78)).toBeGreaterThan(POND_MAX * 0.9)
   })
 
   it('a dev preview can pick what the first one does, and bring a second', () => {

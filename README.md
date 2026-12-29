@@ -93,7 +93,9 @@ src/
     SignIn.tsx                 sign-in screen
     BookPanel.tsx              details, face buttons, status, rename, format, language, genres, lent, remove
     SearchBox.tsx              search the shelf
+    GardenPage.tsx             the garden: a map of the year, a plant per finished book (garden/)
   lib/
+    garden/                    the garden worked out from her shelf, the map's places and its painter
     library.ts                 Book model, local copy + server sync, sorting
     session.ts                 who is signed in
     shelfLayout.ts             book dimensions and shelf packing

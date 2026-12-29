@@ -3,7 +3,6 @@ import type { ChoiceEvent } from '../creatures/choices'
 import { cleanEvent, mergeLogs } from '../creatures/choices'
 import { deriveShop } from '../creatures/shop'
 import { bingoSwaps } from '../bingoSwap'
-import { savedItems } from '../garden/spots'
 import { BASE_CUSTOMERS, BASE_PRICE, UPGRADES } from './numbers'
 import { UPGRADE_KEY_PREFIX, boughtUpgrades, buyUpgrade, buyUpgradeEvent, tradingWith, upgradeKey } from './upgrades'
 
@@ -46,7 +45,7 @@ describe('buying rides in the log that is already there', () => {
 
   it('is invisible to the garden and to bingo', () => {
     const log = UPGRADES.map((u) => bought(u.id, u.price))
-    expect(savedItems(log).size).toBe(0)
+    expect(log.filter((e) => (e as { key?: string }).key?.startsWith('g:'))).toEqual([])
     expect(bingoSwaps(log).size).toBe(0)
   })
 

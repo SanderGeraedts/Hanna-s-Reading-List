@@ -5,9 +5,11 @@ import type { Away, Bookshop, Line } from '#/lib/bookshop/shop'
 import { buyUpgrade } from '#/lib/bookshop/upgrades'
 import { currentPicks, pickBook, unpickEvent } from '#/lib/bookshop/picks'
 import { awaySentence, coinsWord, copiesWord, eventSentence, growthSentence, lastsSentence, lineText, noteBoard, orderBySentence, orderLine, savingSentence, stockSentence, tradeSentence, upgradeEffect, weekBestSentence } from '#/lib/bookshop/words'
+import { GAME_ACCENT } from '#/lib/look'
 import { dogVisits, staffPickCards } from '#/lib/bookshop/extras'
 import { Cover } from '../common'
 import { Dialog } from '../Dialog'
+import { useSecondTap } from '../useSecondTap'
 import { ShopFlat } from './ShopFlat'
 import { useShopScene } from './useShopScene'
 
@@ -47,6 +49,8 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
   const [looked, setLooked] = useState<Line | null>(null)
   const [older, setOlder] = useState(false)
   const scene = useShopScene(shop)
+  // what she takes out, picks or buys goes from under her finger, and the next one stands there (T-0296)
+  const secondTap = useSecondTap()
 
   const buy = (id: UpgradeId) => {
     const r = buyUpgrade(shop.owned, shop.coins, id)
@@ -82,8 +86,7 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
   const days = [...shop.recent].reverse().slice(0, 7)
 
   return (
-    <Dialog title="Your bookshop" size="wide" walnut onClose={onClose} className="bookshop-dialog">
-
+    <Dialog title="Your bookshop" size="wide" accent={GAME_ACCENT.bookshop} onClose={onClose} className="bookshop-dialog">
       <div className="shop-stage big">
         <ShopFlat shop={shop} night={scene.night} weather={scene.weather} decorations={scene.decorations} onShelf={(s) => (setZoom(s), setLooked(null))} />
       </div>
@@ -178,7 +181,7 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
             <li key={line.id}>
               <Cover book={line.book} small />
               <span className="shop-pick-title">{line.book.title}</span>
-              <button type="button" className="btn small" onClick={() => unpick(line)} aria-label={`Take ${line.book.title} out of the window`}>
+              <button type="button" className="btn small" onClick={(e) => !secondTap(e) && unpick(line)} aria-label={`Take ${line.book.title} out of the window`}>
                 Take out
               </button>
             </li>
@@ -299,7 +302,7 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
               <li key={line.id}>
                 <span className="shop-spine-dot" style={{ background: line.book.color }} aria-hidden /> <span className="shop-line-text">{lineText(line)}</span>
                 {!picked.has(line.id) && shop.window.length < MAX_PICKS && (
-                  <button type="button" className="btn small" onClick={() => pick(line)} aria-label={`Pick ${line.book.title} for the window`}>
+                  <button type="button" className="btn small" onClick={(e) => !secondTap(e) && pick(line)} aria-label={`Pick ${line.book.title} for the window`}>
                     Pick
                   </button>
                 )}
@@ -329,7 +332,7 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
                 {owned ? (
                   <span className="small-text muted">bought</span>
                 ) : (
-                  <button type="button" className="btn small" disabled={shop.coins < u.price} onClick={() => buy(u.id)}>
+                  <button type="button" className="btn small" disabled={shop.coins < u.price} onClick={(e) => !secondTap(e) && buy(u.id)}>
                     {coinsWord(u.price)}
                   </button>
                 )}

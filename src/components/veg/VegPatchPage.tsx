@@ -1,5 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, MouseEvent } from 'react'
+import { PageBack } from '../PageBack'
+import { useSecondTap } from '../useSecondTap'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { KINDS, MAX_BEDS, RECIPES } from '#/lib/veg/catalogue'
@@ -67,6 +69,8 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
   const toNext = recipesToNextBed(veg, bonus)
   const [said, setSaid] = useState<string | null>(null)
   const active = !!onChange && canSave
+  // a double tap on Cook makes the dish once, also when the pantry has enough for two
+  const secondTap = useSecondTap()
   // the beds wear the garden's season (T-0223); on the dev server ?season= previews another
   const [season, setSeason] = useState(() => bedSeason(today))
   useEffect(() => setSeason(bedSeason(today, location.search, import.meta.env.DEV && import.meta.env.MODE !== 'test')), [today])
@@ -83,8 +87,8 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
     onChange!((now) => pickMoon(now, sleepTotal))
     setSaid(`You picked ${countText(moonBed.kind, moonBed.kind.yield)} under the moon! A night seed is sown in its place.`)
   }
-  const cookRecipe = (i: number) => {
-    if (!active || !canCook(veg, i, bonus)) return
+  const cookRecipe = (i: number, e: MouseEvent) => {
+    if (secondTap(e) || !active || !canCook(veg, i, bonus)) return
     const opensBed = bedsOpen(cook(veg, i, bonus), bonus) > bedsOpen(veg, bonus)
     onChange!((now) => cook(now, i, bonus))
     setSaid(`${RECIPES[i].emoji} You cooked ${RECIPES[i].name}! Its card is in your cookbook.${opensBed ? ' A new bed is ready for planting.' : ''}`)
@@ -109,7 +113,7 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
         {b.moon && <p className="veg-moon-name small-text">🌙 The moonlit bed</p>}
         <p className="small-text veg-bed-line">{bedLine(b)}</p>
         {!ripe && (
-          <span className="veg-grow" aria-hidden="true">
+          <span className="veg-grow progress-bar" data-tint={b.moon ? 'iris' : undefined} aria-hidden="true">
             <span style={{ width: `${pct}%` } as CSSProperties} />
           </span>
         )}
@@ -117,7 +121,7 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
     )
   }
 
-  const pantryRows =KINDS.map((kind, i) => ({ kind, n: have[i] })).filter((r) => r.n > 0)
+  const pantryRows = KINDS.map((kind, i) => ({ kind, n: have[i] })).filter((r) => r.n > 0)
   const done = allCooked(veg)
   const cookedCount = RECIPES.filter((_, i) => (veg?.c?.[i] ?? 0) > 0).length
 
@@ -129,6 +133,7 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
             <PlushFelt id={felt} />
           </defs>
         </svg>
+        <PageBack />
         <header className="challenges-head">
           <h1>🥕 Veg patch</h1>
         </header>
@@ -136,8 +141,8 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
           {total === 0 ? 'Read a few pages and something will sprout.' : `Every page you read grows your beds: ${total} pages so far. Tap a sparkling vegetable to pick it.`}
         </p>
 
-        <section className="veg-card" aria-labelledby="veg-beds-title">
-          <h2 id="veg-beds-title" className="veg-title">
+        <section className="dash-card veg-card" aria-labelledby="veg-beds-title">
+          <h2 id="veg-beds-title">
             Your beds
           </h2>
           <p className="veg-line small-text" data-season={season}>
@@ -166,8 +171,8 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
           {!active && onChange && <p className="muted small-text">Loading your veg patch…</p>}
         </section>
 
-        <section className="veg-card" aria-labelledby="veg-pantry-title">
-          <h2 id="veg-pantry-title" className="veg-title">
+        <section className="dash-card veg-card" aria-labelledby="veg-pantry-title">
+          <h2 id="veg-pantry-title">
             Pantry
           </h2>
           {pantryRows.length === 0 ? (
@@ -189,8 +194,8 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
           </p>
         </section>
 
-        <section className="veg-card" aria-labelledby="veg-book-title">
-          <h2 id="veg-book-title" className="veg-title">
+        <section className="dash-card veg-card" aria-labelledby="veg-book-title">
+          <h2 id="veg-book-title">
             Cookbook
           </h2>
           <p className="veg-line small-text">
@@ -201,7 +206,7 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
               <p>
                 <strong>🎉 You cooked every recipe!</strong>
               </p>
-              <button type="button" className="btn small" disabled={!active} onClick={() => active && onChange!((now) => sawCelebration(now))}>
+              <button type="button" className="btn primary small" disabled={!active} onClick={() => active && onChange!((now) => sawCelebration(now))}>
                 Hooray!
               </button>
             </div>
@@ -211,6 +216,7 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
             {RECIPES.map((r, i) => {
               const times = veg?.c?.[i] ?? 0
               const ready = canCook(veg, i, bonus)
+              const short = r.needs.filter(([k, n]) => have[k] < n).map(([k, n]) => `${have[k]}/${countText(KINDS[k], n)}`)
               return (
                 <li
                   key={r.id}
@@ -248,9 +254,22 @@ export function VegPatchPage({ books, veg, onChange, canSave = true, today = loc
                   {r.unlocks.length > 0 && times === 0 && <p className="muted small-text veg-unlocks">Adds new seeds to your seed box.</p>}
                   {/* a cooked card only offers Cook again when the pantry has enough */}
                   {(times === 0 || ready) && (
-                    <button type="button" className="btn small veg-cook" disabled={!ready || !active} onClick={() => cookRecipe(i)}>
-                      {times > 0 ? 'Cook again' : 'Cook'}
-                    </button>
+                    <div className="veg-do">
+                      <button
+                        type="button"
+                        className={`btn small veg-cook${ready ? ' primary' : ''}`}
+                        aria-disabled={!ready || !active || undefined}
+                        aria-describedby={ready ? undefined : `${felt}-short-${r.id}`}
+                        onClick={(e) => cookRecipe(i, e)}
+                      >
+                        {times > 0 ? 'Cook again' : 'Cook'}
+                      </button>
+                      {!ready && (
+                        <span className="muted small-text" id={`${felt}-short-${r.id}`}>
+                          Not yet: {short.join(', ')}
+                        </span>
+                      )}
+                    </div>
                   )}
                 </li>
               )

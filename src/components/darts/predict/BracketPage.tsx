@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import type { MouseEvent } from 'react'
 import {
   MAX_PEOPLE,
   NONE,
@@ -349,6 +350,7 @@ function startRound(b: Bracket) {
 
 import { PERSON_COLOURS } from './colours'
 import { DashboardFrame } from '../DartsFrame'
+import { useSecondTap } from '../../useSecondTap'
 
 export { PERSON_COLOURS }
 const initial = (n: string) => Array.from(n.trim())[0]?.toUpperCase() ?? '?'
@@ -394,6 +396,9 @@ function BracketPlay({
     const t = setInterval(() => setTick((x) => x + 1), 60_000)
     return () => clearInterval(t)
   }, [])
+  // tapping the winner again takes the result away, and a played match moves down the list with the next
+  // one in its place: a double tap must not undo it, or fill in the next match too (T-0300)
+  const secondTap = useSecondTap()
   const people = [nick, ...b.people]
   const person = Math.min(who, people.length - 1)
   const lines = scores(b, nick)
@@ -524,6 +529,7 @@ function BracketPlay({
                 person={person}
                 mode={mode}
                 today={today}
+                secondTap={secondTap}
                 onPick={(slot) => onChange(setPick(b, person, m, slot, today, clockOn(today)))}
                 onSession={(s) => onChange(setMatchSession(b, m, s))}
                 onWinner={(slot) => onChange(setResult(b, m, slot, today))}
@@ -600,6 +606,7 @@ function MatchCard({
   person,
   mode,
   today,
+  secondTap,
   onPick,
   onWinner,
   onUndo,
@@ -614,6 +621,7 @@ function MatchCard({
   person: number
   mode: Mode
   today: string
+  secondTap: (e: MouseEvent) => boolean
   onPick: (slot: number) => void
   onWinner: (slot: number) => void
   onUndo: () => void
@@ -671,7 +679,7 @@ function MatchCard({
               >
                 <span className="bracket-player-name">
                   <NameFlag name={b.names[s]} />
-                  {shortName(b.names[s])}
+                  <span className="bracket-name">{shortName(b.names[s])}</span>
                 </span>
               </button>
             )
@@ -682,7 +690,7 @@ function MatchCard({
       {results && !locked && (
         <label className="small-text bracket-session">
           Session{' '}
-          <select value={sessionSet(b, m) ?? ''} aria-label={`Session of match ${no}`} onChange={(e) => onSession((e.target.value || null) as 'a' | 'e' | null)}>
+          <select className="input" value={sessionSet(b, m) ?? ''} aria-label={`Session of match ${no}`} onChange={(e) => onSession((e.target.value || null) as 'a' | 'e' | null)}>
             <option value="">{`Not set (${sessionOf(b, m) === 'e' ? 'evening' : 'afternoon'})`}</option>
             <option value="a">Afternoon · picks close 11:59</option>
             <option value="e">Evening · picks close 17:59</option>
@@ -703,12 +711,12 @@ function MatchCard({
                 aria-pressed={won}
                 aria-label={won ? `${name(s, j as 0 | 1)} won match ${no}: undo` : `${name(s, j as 0 | 1)} won match ${no}`}
                 disabled={!ready}
-                onClick={() => (won ? onUndo() : onWinner(s))}
+                onClick={(e) => secondTap(e) || (won ? onUndo() : onWinner(s))}
               >
                 <span className="bracket-player-name">
                   <SlotSeed slot={s} />
                   <NameFlag name={s >= 0 ? b.names[s] : undefined} />
-                  {s >= 0 ? shortName(b.names[s]) : name(s, j as 0 | 1)}
+                  <span className="bracket-name">{s >= 0 ? shortName(b.names[s]) : name(s, j as 0 | 1)}</span>
                   {won && ' 🏆'}
                 </span>
               </button>
@@ -724,7 +732,7 @@ function MatchCard({
               <span className="bracket-player-name">
                 <SlotSeed slot={s} />
                 <NameFlag name={s >= 0 ? b.names[s] : undefined} />
-                {s >= 0 ? shortName(b.names[s]) : name(s, j as 0 | 1)}
+                <span className="bracket-name">{s >= 0 ? shortName(b.names[s]) : name(s, j as 0 | 1)}</span>
                 {won && ' 🏆'}
               </span>
               {/* the darts nickname on its own line, readable (T-0220; Hanna, 13 Dec 2026) */}

@@ -9,8 +9,8 @@
 // Options: --looks=lavender,candle,midnight,midcandle,night  --views=phone,desktop
 //          --pages=shelf,dashboard,… (every normal page unless you say otherwise; add -empty for the page
 //          with no books on the shelf, -search for a search without a match, or another of STATES below),
-//          --pages=states for all of those, or --pages=worlds for the pages that still have the
-//          walnut cards (OLD_LOOK_VIEWS in src/lib/look.ts)
+//          --pages=states for all of those, or --pages=worlds for the worlds, the games and Darts
+//          (ACCENT_OF in src/lib/look.ts), Darts with each of its tabs and a bracket (darts-season, darts-bracket)
 //          --pages=signin,signup  needs a dev server started with a POCKETBASE_URL of a throwaway
 //          server, or of nothing at all (http://127.0.0.1:9): never the real one
 //          --shots=<folder>  (a picture of each)
@@ -53,13 +53,14 @@ const URL = process.env.URL ?? args.url ?? 'http://localhost:3000'
 const LOOKS = (args.looks ?? 'lavender,candle,midnight,midcandle,night').split(',')
 const VIEWS = (args.views ?? 'phone,desktop').split(',')
 const NORMAL = 'shelf,dashboard,series,authors,stats,albums,calendar,challenges,azplan,lookback,settings'
-/** what still has the walnut cards, read from the list itself so the two never drift apart */
-const oldViews = () => {
+/** the worlds, the games and Darts, read from the table of their accents so the two never drift apart */
+const worlds = () => {
   const look = readFileSync(new globalThis.URL('../src/lib/look.ts', import.meta.url), 'utf8')
-  return [...look.split('OLD_LOOK_VIEWS = [')[1].split(']')[0].matchAll(/'(\w+)'/g)].map((m) => m[1])
+  const views = [...look.split('ACCENT_OF = {')[1].split('}')[0].matchAll(/^\s*(\w+): '/gm)].map((m) => m[1])
+  return [...views, ...['season', 'players', 'cards', 'more', 'bracket'].map((tab) => `darts-${tab}`)]
 }
 const WITH_STATES = [...NORMAL.split(',').map((p) => `${p}-empty`), 'series-search', 'authors-search', 'authors-one', 'calendar-week', 'calendar-year', 'dashboard-extras', 'dashboard-arrange'].join(',')
-const PAGES = args.pages === 'worlds' ? oldViews() : (args.pages === 'states' ? WITH_STATES : (args.pages ?? NORMAL)).split(',')
+const PAGES = args.pages === 'worlds' ? worlds() : (args.pages === 'states' ? WITH_STATES : (args.pages ?? NORMAL)).split(',')
 const SHOW_ALL = args.all === 'true'
 
 const VIEWPORTS = {
@@ -95,11 +96,17 @@ const STATES = {
   year: (page) => page.getByRole('button', { name: 'Year', exact: true }).click(),
   one: (page) => page.locator('.authors-row-btn').first().click(),
   extras: (page) => page.getByRole('button', { name: /Fun & extras/ }).first().click(),
+  season: (page) => page.locator('#darts-tab-season').click(),
+  players: (page) => page.locator('#darts-tab-players').click(),
+  cards: (page) => page.locator('#darts-tab-cards').click(),
+  more: (page) => page.locator('#darts-tab-more').click(),
+  // the example bracket, in its own address
+  bracket: (page) => page.locator('.bracket-tv').first().waitFor(),
   arrange: (page) => page.getByRole('button', { name: /Arrange/ }).first().click(),
 }
 const ADDRESS = (name, look) => {
-  const { view } = parts(name)
-  return `${URL}/?${['shelf', 'signin', 'signup'].includes(view) ? '' : `view=${view}&`}preview=${ROOMS[look].preview}`
+  const { view, state } = parts(name)
+  return `${URL}/?${['shelf', 'signin', 'signup'].includes(view) ? '' : `view=${view}&`}${state === 'bracket' ? 'bracket=demo&' : ''}preview=${ROOMS[look].preview}`
 }
 
 /** What is wrong with the page's look, or null; with the colour it really has. */

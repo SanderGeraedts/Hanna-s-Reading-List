@@ -1,16 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FONT, FONTS, OLD_LOOK_VIEWS, cleanFont, fontHref, hasOldLook } from './look'
+import { ACCENTS, DEFAULT_FONT, FONTS, cleanFont, fontHref } from './look'
+import { PERSON_COLOURS } from '#/components/darts/predict/colours'
 import { DEFAULT_ROOM, cleanRoom } from './room'
-
-describe('the views that still have the old walnut cards (D-0149)', () => {
-  it('are the worlds, the games and Darts, and no normal page', () => {
-    for (const v of ['garden', 'valley', 'games', 'darts', 'bracket']) expect(hasOldLook(v), v).toBe(true)
-    for (const v of ['dashboard', 'series', 'authors', 'stats', 'albums', 'calendar', 'challenges', 'azplan', 'lookback', 'settings', null, undefined]) expect(hasOldLook(v), String(v)).toBe(false)
-  })
-  it('only ever get fewer', () => expect(OLD_LOOK_VIEWS.length).toBeLessThanOrEqual(16))
-})
 
 describe('fonts', () => {
   it('offers round titles, bookish serif, round & friendly and handwritten titles, Round titles first', () => {
@@ -97,10 +90,11 @@ const contrast = (a: RGBA, b: RGBA) => {
 
 /* ---- the paper look (T-0275, every page since T-0290): both states, every pair of the design's table ---- */
 
-const PASTELS = ['lilac', 'pink', 'mint', 'blue', 'peach', 'butter']
+// the last six are only an accent of a world or a game (D-0152)
+const PASTELS = ['lilac', 'pink', 'mint', 'blue', 'peach', 'butter', 'leaf', 'iris', 'teal', 'sand', 'orchid', 'coral']
 const paperDay = root
 const paperCandle = blockOf("html[data-candle='on']")
-const walnut = blockOf("[data-look='walnut']")
+const film = blockOf("[data-look='film']")
 const namesIn = (block: string) => [...block.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/--([\w-]+):/g)].map((m) => m[1])
 
 describe.each([
@@ -136,6 +130,52 @@ describe.each([
   })
 })
 
+/** `color-mix(in srgb, a n%, b)` */
+const mix = (a: RGBA, n: number, b: RGBA): RGBA => [0, 1, 2, 3].map((i) => a[i] * n + b[i] * (1 - n)) as RGBA
+
+describe.each([
+  ['by day', paperDay, root],
+  ['by candlelight', paperCandle + paperDay, blockOf("html[data-candle='on']:not([data-wallpaper='midnight'])")],
+])('the accents of the worlds and games %s (D-0152)', (_, block, page) => {
+  const c = (name: string) => parse(tokenIn(name, block), block)
+  const atLeast = (a: RGBA, b: RGBA, n: number, what: string) => expect(contrast(a, b), what).toBeGreaterThanOrEqual(n)
+  it.each(ACCENTS)('%s: its button, titles and edges read', (a) => {
+    const [ink, wash, fill, line] = [c(`pastel-${a}`), c(`pastel-${a}-soft`), c(`fill-${a}`), c(`line-${a}`)]
+    // the main button, and hovered as [data-accent] mixes it
+    atLeast(c('button-ink'), fill, 4.5, 'button')
+    atLeast(c('button-ink'), mix(fill, 0.85, line), 4.5, 'button, hovered')
+    // titles and links on a card, in a well and straight on the page
+    const grounds = [c('surface'), c('surface-sunken'), parse(tokenIn('page', page), page)]
+    for (const g of grounds) {
+      atLeast(ink, g, 4.5, 'title')
+      atLeast(line, g, 3, 'edge')
+    }
+    atLeast(mix(ink, 0.82, c('text')), c('surface'), 4.5, 'link, hovered')
+    for (const t of [c('text'), c('muted'), ink]) atLeast(t, wash, 4.5, 'on its wash')
+    // on the dark pages the page's own title takes the fill
+    for (const dark of ["html[data-night='on'][data-night='on']", "html[data-wallpaper='midnight']", "html[data-candle='on'][data-wallpaper='midnight']"]) atLeast(fill, parse(tokenIn('page', blockOf(dark)), blockOf(dark)), 4.5, `title on ${dark}`)
+  })
+})
+
+describe('the Night page, always its own dark (D-0152)', () => {
+  const night = blockOf('.night-page')
+  const c = (name: string) => parse(tokenIn(name, night), night)
+  it('its text, iris and gold read on the page, a card, a panel and a chosen thing, by day and by night', () => {
+    const page = c('page')
+    const card = over(c('surface'), page)
+    for (const under of [page, card, c('surface-solid')]) {
+      for (const ink of ['text', 'muted', 'title', 'page-title', 'accent', 'accent-hover', 'gold', 'header-ink', 'header-muted', 'warning', 'danger', 'success']) expect(contrast(c(ink), under), ink).toBeGreaterThanOrEqual(4.5)
+      for (const edge of ['accent-line', 'button-line', 'tint-fill']) expect(contrast(c(edge), under), edge).toBeGreaterThanOrEqual(3)
+    }
+    expect(contrast(c('text'), over(c('accent-soft'), card)), 'text on what is chosen').toBeGreaterThanOrEqual(4.5)
+    for (const fill of ['button-fill', 'button-hover']) expect(contrast(c('button-ink'), c(fill)), fill).toBeGreaterThanOrEqual(4.5)
+  })
+  it('gold is not one of its buttons, and the paper of its cards is its own', () => {
+    expect(night).toMatch(/--paper: var\(--surface\);/)
+    for (const t of ['button-fill', 'accent', 'title']) expect(tokenIn(t, night)).toBe('#b9c0f2')
+  })
+})
+
 describe('candlelight', () => {
   const at = (name: string, block: string) => parse(tokenIn(name, block), block)
   it('nothing is near-white, and every ground is darker than by day', () => {
@@ -153,23 +193,63 @@ describe('candlelight', () => {
   })
 })
 
-describe('the walnut cards of what is not converted yet', () => {
-  const c = (name: string) => parse(tokenIn(name, walnut), walnut)
-  it('their letters read on the walnut card on every page colour, and on a button (4.5:1)', () => {
+describe('the full-screen stories, dark with gold (T-0300)', () => {
+  // a name the film block leaves alone would come from the page around it, light or dark
+  const c = (name: string) => parse(tokenIn(name, film), film)
+  it('their letters read on the film and its cards, whatever page colour lies under it (4.5:1)', () => {
     for (const sel of [':root', "html[data-wallpaper='midnight']", "html[data-night='on'][data-night='on']"]) {
       const card = over(c('surface'), parse(tokenIn('page', blockOf(sel)), blockOf(sel)))
-      for (const ink of ['text', 'muted', 'accent', 'warning', 'danger', 'success', ...PASTELS.map((p) => `pastel-${p}`)]) {
-        expect(contrast(c(ink), card), ink).toBeGreaterThanOrEqual(4.5)
-        expect(contrast(c(ink), over(c('surface-raised'), card)), ink).toBeGreaterThanOrEqual(4.5)
-      }
+      for (const ink of ['text', 'title', 'muted', 'accent', 'gold', 'pastel-lilac'])
+        for (const g of [c('bg'), card, over(c('surface-raised'), card)]) expect(contrast(c(ink), g), ink).toBeGreaterThanOrEqual(4.5)
     }
     expect(contrast(c('button-ink'), c('button-fill'))).toBeGreaterThanOrEqual(4.5)
   })
-  it('have a value of their own for every card colour, and name no page, header or pill colour', () => {
-    const names = new Set(namesIn(walnut))
-    const everyones = /^(page|header|pill|wall|cover-line)/
-    expect([...names].filter((n) => everyones.test(n))).toEqual([])
-    expect(namesIn(paperCandle).filter((n) => !everyones.test(n) && !names.has(n))).toEqual([])
+  it('name no page, header or pill colour', () => {
+    expect(namesIn(film).filter((n) => /^(page|header|pill|wall|cover-line)/.test(n))).toEqual([])
+  })
+  it('are the only dark thing left: the old walnut look is gone (D-0149)', () => {
+    expect(css).not.toMatch(/data-look='(?!film)|old-look/)
+    const asks = ['YearStory', 'SeasonStory', 'ShelfReplay']
+    for (const f of readdirSync(join(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' }).filter((x) => x.endsWith('.tsx') && !x.endsWith('.test.tsx'))) {
+      const looks = [...readFileSync(join(process.cwd(), 'src', f), 'utf8').matchAll(/data-look=(\S+)/g)].map((m) => m[1])
+      expect(looks.filter((x) => x !== '"film"'), f).toEqual([])
+      if (looks.length) expect(asks.some((x) => f.includes(x)), f).toBe(true)
+    }
+  })
+})
+
+describe('the scenes of Darts, the same by day and at night (T-0300)', () => {
+  it('the green TV board: cream, helper text, gold and everyone’s colour read on each of its greens (4.5:1)', () => {
+    const board = blockOf(':is(.bracket-tv .dash-card, .bracket-bar)')
+    const c = (name: string) => parse(tokenIn(name, board), board)
+    const greens = ['surface', 'surface-raised', 'surface-sunken', 'surface-hover'].map(c)
+    for (const g of greens) {
+      for (const ink of ['text', 'muted', 'title', 'accent', 'gold', 'success']) expect(contrast(c(ink), g), ink).toBeGreaterThanOrEqual(4.5)
+      // a person's colour is the round behind a letter; nobody hovers it
+      if (g !== greens[3]) for (const p of PERSON_COLOURS) expect(contrast(parse(p, board), g), p).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(over(c('border-strong'), g), g), 'the edge of a button').toBeGreaterThanOrEqual(3)
+    }
+    expect(contrast(c('surface-sunken'), c('text')), 'a chosen name').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(c('gold-ink'), c('gold-fill')), 'a winner').toBeGreaterThanOrEqual(4.5)
+    for (const f of ['button-fill', 'button-hover']) expect(contrast(c('button-ink'), c(f)), f).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(c('pastel-ink'), c('danger')), 'a seed').toBeGreaterThanOrEqual(4.5)
+    for (const p of PERSON_COLOURS) expect(contrast(parse(tokenIn('fill-ink', root), root), parse(p, root)), `a letter on ${p}`).toBeGreaterThanOrEqual(4.5)
+    // no evening or night of its own: a board on TV
+    expect(css).not.toMatch(/html\[data-(?:night|candle)[^{]*\.bracket-(?:tv|bar)/)
+  })
+  it('the plum score bug, the live score and the walk-on: every letter reads (4.5:1)', () => {
+    const plum = blockOf(':is(.darts-board, .darts-live, .darts-walkon)')
+    for (const ground of ['darts-plum', 'darts-walkon'])
+      for (const ink of ['text', 'title', 'muted', 'accent', 'darts-lilac', 'darts-pink', 'darts-peach', 'darts-butter', 'darts-mint', 'darts-sky']) expect(contrast(parse(tokenIn(ink, plum), plum), parse(tokenIn(ground, root), root)), `${ink} on ${ground}`).toBeGreaterThanOrEqual(4.5)
+  })
+  it('won, lost and chosen never differ by colour alone', () => {
+    for (const sel of ['.bracket-player.lost .bracket-name', '.bracket-tree-btn.lost .bracket-name', '.tonight-player.lost .tonight-name', '.bracket-player.dead .bracket-name']) expect(blockOf(sel), sel).toContain('text-decoration: line-through')
+    for (const sel of ['.bracket-player.on', '.bracket-player.won', '.bracket-tree-btn.mine', '.bracket-tree-btn.won', '.bracket-mode.on', '.bracket-who-btn.on', '.darts-tab.on', '.darts-week-day.on', '.tonight-player.mine', '.darts-level-choice.on']) expect(blockOf(sel), sel).toMatch(/font-weight: 700/)
+    // a lost player is struck through and quiet, not half invisible
+    for (const sel of ['.bracket-player.lost', '.bracket-tree-btn.lost', '.bracket-leaders tr.out', '.tonight-player.lost:not(.mine)']) {
+      expect(blockOf(sel), sel).toContain('color: var(--muted)')
+      expect(blockOf(sel), sel).not.toContain('opacity')
+    }
   })
 })
 

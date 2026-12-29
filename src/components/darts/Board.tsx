@@ -6,6 +6,8 @@ import { DART_EDGE, DART_INK } from '#/lib/darts/dartColours'
 import { BOARD_R, boardDarts } from '#/lib/darts/boardDarts'
 import type { BoardDart } from '#/lib/darts/boardDarts'
 import { confetti } from '../Confetti'
+import { Dialog } from '../Dialog'
+import { useSecondTap } from '../useSecondTap'
 
 /**
  * The Dartboard card (T-0151 *Design* §1): this year's board of reading goals.
@@ -155,6 +157,7 @@ function GoalSheet({
   swaps,
   onSwap,
   onClose,
+  returnFocus,
 }: {
   s: SegmentState
   board: Board
@@ -162,75 +165,50 @@ function GoalSheet({
   swaps: BoardSwaps | undefined
   onSwap: (place: number, goal: number) => void
   onClose: () => void
+  returnFocus: () => HTMLElement | null
 }) {
   const [swapping, setSwapping] = useState(false)
-  const ref = useRef<HTMLElement>(null)
-  useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('h3')?.focus()
-  }, [])
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    const down = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('.dart-seg')) onClose()
-    }
-    document.addEventListener('keydown', key)
-    document.addEventListener('mousedown', down)
-    return () => {
-      document.removeEventListener('keydown', key)
-      document.removeEventListener('mousedown', down)
-    }
-  }, [onClose])
+  const secondTap = useSecondTap()
   const bull = s.place === BULL
   const offers = swapping ? swapOffers(swaps, board.year, s.place) : []
   const ringName = (r: number) => (bull ? (r === 25 ? 'Outer bull' : 'Bull') : ['', 'Single', 'Double', 'Treble'][r])
   const ringScore = (r: number) => (bull ? r : r * s.number)
   return (
-    <>
-      <div className="dart-sheet-backdrop" onClick={onClose} aria-hidden />
-      <section ref={ref} className="dart-sheet" role="dialog" aria-modal="false" aria-labelledby="dart-sheet-title">
-        <div className="dart-sheet-head">
-          <h3 id="dart-sheet-title" tabIndex={-1}>
-            {bull ? 'Bull' : s.number}
-          </h3>
-          <button className="btn icon small" aria-label="Close" onClick={onClose}>
-            ✕
+    <Dialog title={bull ? 'Bull' : String(s.number)} size="small" accent="coral" onClose={onClose} returnFocus={returnFocus}>
+      {s.swapped && <p className="muted small-text">Swapped</p>}
+      <ul className="dart-rings">
+        {s.rings.map((r) => (
+          <li key={r.ring} className={r.on ? 'done' : ''}>
+            <strong>{`${ringName(r.ring)} · ${ringScore(r.ring)}`}</strong>
+            <span>{r.text}</span>
+            <span className="dart-ring-state">{r.on ? `✓ ${day(r.on)}` : `${r.have} of ${r.need}`}</span>
+          </li>
+        ))}
+      </ul>
+      <p>{`Scores now: ${s.score}`}</p>
+      {canSwap && !swapping && (
+        <button className="btn small" onClick={(e) => secondTap(e) || setSwapping(true)}>
+          Swap this goal
+        </button>
+      )}
+      {swapping && (
+        <div className="bingo-swap dart-swap">
+          <div className="bingo-swap-list" role="group" aria-label="Pick another goal">
+            {offers.map((g) => {
+              const label = bull ? `${BULL_GOALS[g].label} · ${BULL_GOALS[g].outer.text} / ${BULL_GOALS[g].bull.text}` : `${GOALS[g].label} · ${GOALS[g].counts.join(' / ')}`
+              return (
+                <button key={g} className="btn" onClick={(e) => secondTap(e) || onSwap(s.place, g)}>
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+          <button className="btn small ghost" onClick={onClose}>
+            Keep this one
           </button>
         </div>
-        {s.swapped && <p className="muted small-text">Swapped</p>}
-        <ul className="dart-rings">
-          {s.rings.map((r) => (
-            <li key={r.ring} className={r.on ? 'done' : ''}>
-              <strong>{`${ringName(r.ring)} · ${ringScore(r.ring)}`}</strong>
-              <span>{r.text}</span>
-              <span className="dart-ring-state">{r.on ? `✓ ${day(r.on)}` : `${r.have} of ${r.need}`}</span>
-            </li>
-          ))}
-        </ul>
-        <p>{`Scores now: ${s.score}`}</p>
-        {canSwap && !swapping && (
-          <button className="btn small" onClick={() => setSwapping(true)}>
-            Swap this goal
-          </button>
-        )}
-        {swapping && (
-          <div className="bingo-swap">
-            <div className="bingo-swap-list" role="group" aria-label="Pick another goal">
-              {offers.map((g) => {
-                const label = bull ? `${BULL_GOALS[g].label} · ${BULL_GOALS[g].outer.text} / ${BULL_GOALS[g].bull.text}` : `${GOALS[g].label} · ${GOALS[g].counts.join(' / ')}`
-                return (
-                  <button key={g} className="btn" onClick={() => onSwap(s.place, g)}>
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
-            <button className="btn small ghost" onClick={onClose}>
-              Keep this one
-            </button>
-          </div>
-        )}
-      </section>
-    </>
+      )}
+    </Dialog>
   )
 }
 
@@ -269,10 +247,7 @@ export function DartboardCard({ books, sleep, swaps, onSwap, dart, today, fromYe
   }, [perfectToday, today, loading])
   const [open, setOpen] = useState<number | null>(null)
   const opener = useRef<SVGGElement | null>(null)
-  const close = () => {
-    setOpen(null)
-    opener.current?.focus()
-  }
+  const close = () => setOpen(null)
   const seg = open === null ? null : board.segments[open]
   return (
     <section className="dash-card dart-board-card darts-wide" id="dartboard" aria-labelledby="dartboard-title">
@@ -326,6 +301,8 @@ export function DartboardCard({ books, sleep, swaps, onSwap, dart, today, fromYe
                 swaps={swaps}
                 canSwap={year === thisYear && board.board === 1 && seg.reached === 0}
                 onClose={close}
+                // a segment is an SVG element: it takes the focus the same way
+                returnFocus={() => opener.current as unknown as HTMLElement | null}
                 onSwap={(place, goal) => {
                   onSwap(swapBoard(swaps, year, place, goal))
                   close()

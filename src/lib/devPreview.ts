@@ -3,6 +3,10 @@ import { setDartsDay } from './darts/store'
 import type { Holiday } from './holidayStore'
 import { DOG_DOINGS, SURPRISES, TREASURES, VISITORS } from './garden/gardenDay'
 import type { DogDoing, GardenDay, Surprise, Treasure, Visitor } from './garden/gardenDay'
+import { SEASONS } from './garden/seasons'
+import type { Season } from './garden/seasons'
+import { WEATHERS } from './garden/weather'
+import type { GardenWeather } from './garden/weather'
 import { addDaysIso } from './darts/ical'
 import { HER, WORLD_CUP, decodeWindows, encodeWindows } from './darts/tournaments'
 import type { WorldsFinal } from './darts/worldsFinal'
@@ -143,9 +147,26 @@ P.prototype=R.prototype;P.now=function(){return R.now()+off};P.parse=R.parse;P.U
  * `?garden=<what>` (Garden part 2, 2 Dec 2026): today's garden shows that surprise, visitor or dog's
  * doing instead of the day's own, until `?garden=off`. Several at once with commas:
  * `?garden=rainbow,fox`, `?garden=dig-key`, `?garden=walk`. Only this browser; nothing is saved
- * anywhere else. `?garden=quiet` shows a day with nothing new.
+ * anywhere else. `?garden=quiet` shows a day with nothing new, and `?garden=winter,night,rain` another
+ * season, hour or weather (T-0289).
  */
 export const GARDEN_PREVIEW_KEY = 'hrl-dev-garden'
+
+/** The season, the weather and the hour the preview asks for: `?garden=winter,night,rain` (D-0156). */
+export function gardenLookOf(q: string | null): { season?: Season; weather?: GardenWeather; night?: boolean } {
+  const parts = (q ?? '').split(',').map((s) => s.trim())
+  const season = SEASONS.find((s) => parts.includes(s))
+  const weather = WEATHERS.find((w) => parts.includes(w))
+  return { ...(season && { season }), ...(weather && { weather }), ...(parts.includes('night') ? { night: true } : parts.includes('day') ? { night: false } : {}) }
+}
+/** The same, from what this browser kept. */
+export function gardenLook() {
+  try {
+    return gardenLookOf(localStorage.getItem(GARDEN_PREVIEW_KEY))
+  } catch {
+    return {}
+  }
+}
 
 /** Today's garden with the preview's pieces put in. */
 export function gardenPreviewOf(q: string | null, base: GardenDay, dog: boolean): GardenDay {

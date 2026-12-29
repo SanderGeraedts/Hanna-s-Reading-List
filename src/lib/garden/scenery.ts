@@ -1,7 +1,6 @@
 /**
- * The scenery that arrives with her reading (D-0083 §2): a hedge grows up
- * along the back, a fence goes round, stepping stones appear over the brook, a
- * potting shed, a birdhouse, a beehive. She does not buy them and she does not
+ * The scenery that arrives with her reading (D-0083 §2): garden
+ * stones in the grass, a fence on the hill, a brook, a potting shed, a birdhouse, a beehive. She does not buy them and she does not
  * put them anywhere — **they arrive on their own** when her reading reaches a
  * milestone, and then they stay for good.
  *
@@ -10,14 +9,11 @@
  * on the device and not on the server — so her phone and the computer show the
  * same garden with no sync and nothing waiting for Sander (D-0052 §6).
  *
- * This is a different thing from the garden **items** of D-0050 §8 (`g:i:`
- * keys, `numbers.ts`), which she unlocks by reading and then places herself
- * with a tap. Those are hers to arrange; these simply turn up. The two never
- * share an id, a key or a place in the garden: scenery stands in the grass
- * border round the beds, items stand in the strip along the bottom.
+ * The garden **items** (`numbers.ts`) come the same way since D-0156, counted in books alone. Each has its
+ * own place on the map (`mapThings.ts`). The hedge round the map is always there.
  */
 
-export type SceneryId = 'hedge' | 'stones' | 'fence' | 'brook' | 'birdhouse' | 'shed' | 'beehive'
+export type SceneryId = 'stones' | 'fence' | 'brook' | 'birdhouse' | 'shed' | 'beehive'
 
 export interface ScenerySpec {
   readonly id: SceneryId
@@ -37,12 +33,11 @@ export interface ScenerySpec {
  * book still brings something.
  */
 export const SCENERY: readonly ScenerySpec[] = [
-  { id: 'hedge', name: 'Hedge', books: 3, days: 0, line: 'A hedge has grown up along the back.' },
   { id: 'stones', name: 'Garden stones', books: 0, days: 25, line: 'Round garden stones have been laid in the grass.' },
-  { id: 'fence', name: 'Fence', books: 12, days: 0, line: 'A low fence has gone up round the garden.' },
-  { id: 'brook', name: 'Brook', books: 0, days: 60, line: 'A little brook runs along the bottom now.' },
+  { id: 'fence', name: 'Fence', books: 12, days: 0, line: 'A low fence has gone up on the hill.' },
+  { id: 'brook', name: 'Brook', books: 0, days: 60, line: 'A little brook runs down to the pond now.' },
   { id: 'birdhouse', name: 'Birdhouse', books: 30, days: 0, line: 'Someone has put up a birdhouse.' },
-  { id: 'shed', name: 'Potting shed', books: 0, days: 120, line: 'There is a potting shed in the corner.' },
+  { id: 'shed', name: 'Potting shed', books: 0, days: 120, line: 'There is a potting shed beside the greenhouse.' },
   { id: 'beehive', name: 'Beehive', books: 60, days: 0, line: 'A beehive stands at the edge of the garden.' },
 ]
 
@@ -69,36 +64,7 @@ export const hasArrived = (spec: ScenerySpec, so: ReadingSoFar) => so.finished >
 /** Everything standing in the garden now, in the order it arrived. */
 export const sceneryFor = (so: ReadingSoFar): SceneryId[] => SCENERY.filter((s) => hasArrived(s, so)).map((s) => s.id)
 
-export interface NextScenery {
-  id: SceneryId
-  name: string
-  /** what it is still waiting for, in her words: "3 more books" or "5 more reading days" */
-  toGo: string
-}
-
-/**
- * The next piece on its way, or null when everything has arrived. It is said
- * quietly, as one line under the garden, never as a goal and never as a nag:
- * it arrives when it arrives.
- */
-export function nextScenery(so: ReadingSoFar): NextScenery | null {
-  const waiting = SCENERY.filter((s) => !hasArrived(s, so))
-  if (!waiting.length) return null
-  // the one that needs the least more reading
-  const scored = waiting.map((s) => ({
-    s,
-    books: Math.max(0, s.books - so.finished),
-    days: Math.max(0, s.days - so.readingDays),
-  }))
-  scored.sort((a, b) => a.books + a.days - (b.books + b.days) || SCENERY_IDS.indexOf(a.s.id) - SCENERY_IDS.indexOf(b.s.id))
-  const { s, books, days } = scored[0]
-  const parts: string[] = []
-  if (books > 0) parts.push(`${books} more book${books === 1 ? '' : 's'}`)
-  if (days > 0) parts.push(`${days} more reading day${days === 1 ? '' : 's'}`)
-  return { id: s.id, name: s.name, toGo: parts.join(' and ') }
-}
-
-/** "A hedge has grown up along the back." — the line for a piece that has just arrived. */
+/** "Someone has put up a birdhouse." — the line for a piece that has just arrived. */
 export const arrivalLine = (id: SceneryId) => scenerySpec(id).line
 
 /**

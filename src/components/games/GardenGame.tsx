@@ -236,7 +236,7 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
           )}
         </p>
         {waiting > 0 && (
-          <button type="button" className="btn small primary" onClick={open} disabled={!canOpen(garden, earned)}>
+          <button type="button" className="btn primary" onClick={open} disabled={!canOpen(garden, earned)}>
             {next?.golden ? '✨ Open the golden packet' : '🌱 Open a packet'}
           </button>
         )}
@@ -323,7 +323,7 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
           {sel && isTop(sel) && selected?.kind === 'cell' && (
             <button
               type="button"
-              className="btn small primary"
+              className="btn primary"
               onClick={() => {
                 const s = spotFor(garden?.p.length ?? 0)
                 plantAt(selected.i, s.x, s.y)

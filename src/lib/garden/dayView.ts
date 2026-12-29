@@ -1,16 +1,19 @@
-import type { CornerPlaces } from './cornerView'
 import type { DogDoing, GardenDay, Visitor } from './gardenDay'
-import type { GardenPath } from './path'
-import { isGold } from './path'
-import { pathPoint } from './pathView'
-import type { PathFit } from './pathView'
 
 /**
- * Where today's garden things stand (Garden part 2), in garden units, on the reading corner's lawn:
- * only arithmetic, so the 3D and the flat garden agree. The dog has one place for each thing she
- * does; on the path she walks the last stones up to today's (3D), or sits by today's stone (phone,
- * and with less motion).
+ * Where today's garden things stand (Garden part 2), on the free strip of lawn before the reading tree:
+ * only arithmetic. The dog has one place for each thing she does; after a walk she sits by today's stone.
  */
+
+/** The middle of the garden, in the units of the drawings over the map (`mapLife.ts`). */
+export interface CornerPlaces {
+  lawn: { x0: number; z0: number; x1: number; z1: number }
+  tree: { x: number; z: number }
+  bench: { x: number; z: number }
+  /** where her dog lies: beside the bench */
+  dog: { x: number; z: number; turn: number }
+  pond: { x: number; z: number }
+}
 
 export interface Spot {
   x: number
@@ -19,13 +22,10 @@ export interface Spot {
   turn: number
 }
 
-/** The stones she walks: at most this many, the last ones up to today's. */
-export const WALK_STONES = 14
-
+/** A stone of the path. */
 export interface WalkStop {
   x: number
   z: number
-  gold: boolean
 }
 
 export interface DayPlaces {
@@ -38,8 +38,6 @@ export interface DayPlaces {
   sitting: boolean
   /** on the bench, napping in the sun */
   onBench: boolean
-  /** the stones of her walk, oldest first (3D walks them; the phone sits by the last) */
-  walk: WalkStop[]
   /** where the treasure lies, beside her */
   treasure: { x: number; z: number } | null
 }
@@ -49,6 +47,9 @@ const clampTo = (lawn: CornerPlaces['lawn'], x: number, z: number) => ({
   z: Math.max(lawn.z0 + 0.15, Math.min(lawn.z1 - 0.1, z)),
 })
 
+/** how far beside a visitor her dog is, so neither covers the other */
+const APART: Record<Visitor, number> = { deer: 1, fox: 0.8, hedgehog: 0.75 }
+
 /** Where a visitor comes: the hedgehog under the tree, the deer at the lawn's far edge, the fox by the pond. */
 export function visitorSpot(v: Visitor, p: CornerPlaces): Spot {
   if (v === 'hedgehog') return { ...clampTo(p.lawn, p.tree.x - 0.4, p.tree.z + 0.35), turn: 0.6 }
@@ -56,17 +57,8 @@ export function visitorSpot(v: Visitor, p: CornerPlaces): Spot {
   return { ...clampTo(p.lawn, p.pond.x - 0.2, p.lawn.z1 - 0.2), turn: -0.4 }
 }
 
-/** The stones of today's walk: the last few laid, up to today's. */
-export function walkStops(path: GardenPath | null | undefined, fit: PathFit | null): WalkStop[] {
-  if (!path?.stones.length || !fit) return []
-  return path.stones.slice(-WALK_STONES).map((s) => {
-    const at = pathPoint(fit, s.place)
-    return { x: at.x, z: at.z, gold: isGold(s) }
-  })
-}
-
-/** Everything of today's garden, placed. */
-export function dayPlaces(day: GardenDay, p: CornerPlaces, walk: WalkStop[], benchFree: boolean): DayPlaces {
+/** Everything of today's garden, placed; `today` is today's stone on the path. */
+export function dayPlaces(day: GardenDay, p: CornerPlaces, today: WalkStop | null, benchFree: boolean): DayPlaces {
   const { lawn, tree, bench, pond } = p
   const front = lawn.z1 - 0.35
   const midX = (bench.x + pond.x) / 2
@@ -81,7 +73,7 @@ export function dayPlaces(day: GardenDay, p: CornerPlaces, walk: WalkStop[], ben
             ? { x: (lawn.x0 + lawn.x1) / 2, z: (lawn.z0 + lawn.z1) / 2, r: (lawn.x1 - lawn.x0) / 2 }
             : null
   const visitor = day.visitor ? visitorSpot(day.visitor, p) : null
-  const doing: DogDoing | null = day.dog === 'walk' && !walk.length ? 'rest' : day.dog
+  const doing: DogDoing | null = day.dog === 'walk' && !today ? 'rest' : day.dog
   let dog: Spot | null = null
   let sitting = false
   let onBench = false
@@ -101,8 +93,7 @@ export function dayPlaces(day: GardenDay, p: CornerPlaces, walk: WalkStop[], ben
       break
     }
     case 'walk': {
-      const last = walk[walk.length - 1]
-      dog = { x: last.x + 0.22, z: last.z + 0.05, turn: -0.4 }
+      dog = { x: today!.x + 0.22, z: today!.z + 0.05, turn: -0.4 }
       sitting = true
       break
     }
@@ -127,41 +118,15 @@ export function dayPlaces(day: GardenDay, p: CornerPlaces, walk: WalkStop[], ben
       dog = { ...p.dog }
       break
   }
-  return { surprise, visitor, dog, sitting, onBench, walk: doing === 'walk' ? walk : [], treasure }
-}
-
-/** Her walking pace in garden units a second, and how long she stops at a gold stone and at today's. */
-export const WALK_SPEED = 0.35
-export const GOLD_STOP = 1.6
-export const END_STOP = 3
-
-/**
- * Where she is on her walk `t` seconds in: along the stones to today's and back again, stopping at
- * every gold stone and sitting a while at today's stone (and at the first, before she turns).
- */
-export function walkAt(stops: readonly WalkStop[], t: number): { x: number; z: number; turn: number; moving: boolean } {
-  if (!stops.length) return { x: 0, z: 0, turn: 0, moving: false }
-  if (stops.length === 1) return { x: stops[0].x, z: stops[0].z, turn: 0, moving: false }
-  // there and back: the stones, then the same stones the other way
-  const route = [...stops, ...stops.slice(0, -1).reverse()]
-  const legs: Array<{ from: WalkStop; to: WalkStop; walk: number; stop: number }> = []
-  for (let i = 0; i < route.length - 1; i++) {
-    const to = route[i + 1]
-    const end = i + 1 === stops.length - 1 || i + 1 === route.length - 1
-    legs.push({ from: route[i], to, walk: Math.hypot(to.x - route[i].x, to.z - route[i].z) / WALK_SPEED, stop: end ? END_STOP : to.gold ? GOLD_STOP : 0 })
-  }
-  const cycle = legs.reduce((n, l) => n + l.walk + l.stop, 0)
-  let left = ((t % cycle) + cycle) % cycle
-  for (const l of legs) {
-    const turn = Math.atan2(l.to.x - l.from.x, l.to.z - l.from.z)
-    if (left < l.walk) {
-      const k = l.walk ? left / l.walk : 1
-      return { x: l.from.x + (l.to.x - l.from.x) * k, z: l.from.z + (l.to.z - l.from.z) * k, turn, moving: true }
+  // never on top of the visitor: beside it, on the side with room
+  if (dog && visitor && !onBench && doing !== 'walk') {
+    const apart = APART[day.visitor!]
+    if (Math.abs(dog.x - visitor.x) < apart) {
+      const x = visitor.x - apart < lawn.x0 ? visitor.x + apart : visitor.x - apart
+      if (treasure) treasure.x += x - dog.x
+      dog.x = x
+      if (doing === 'greet') dog.turn = Math.atan2(visitor.x - x, visitor.z - dog.z)
     }
-    left -= l.walk
-    if (left < l.stop) return { x: l.to.x, z: l.to.z, turn, moving: false }
-    left -= l.stop
   }
-  const last = stops[0]
-  return { x: last.x, z: last.z, turn: 0, moving: false }
+  return { surprise, visitor, dog, sitting, onBench, treasure }
 }

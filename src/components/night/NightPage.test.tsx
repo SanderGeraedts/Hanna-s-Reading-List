@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { Book } from '#/lib/library'
 import { addDays } from '#/lib/creatures/days'
 import { sheepKind } from '#/lib/garden/sheep'
+import type { SheepKind } from '#/lib/garden/sheep'
+import { daySheep, nightSheep } from '../sheep/sheepStillPaths'
 import { NIGHT_JUMP_KEY, NightPage } from './NightPage'
 
 /** The 🌙 Night page (Hanna, 4 Dec 2026). */
@@ -94,6 +96,9 @@ describe('the Night page', () => {
     fireEvent.click(screen.getByRole('button', { name }))
     const card = screen.getByRole('dialog', { name })
     expect(within(card).getByRole('button', { name: 'Open Sleep a' })).toBeTruthy()
+    // its toy's picture beside the words, silent (T-0276)
+    expect(card.querySelector('img[src*="/sheep/"]')?.getAttribute('src')).toBe(daySheep('white', 'awake'))
+    expect(within(card).queryByRole('img')).toBeNull()
   })
 
   it('makes last night’s sheep jump once on the first open that day, and the fence replays it', () => {
@@ -157,7 +162,7 @@ describe('the Night page', () => {
 
   it('sits inside the page that keeps room for the header, so it opens with the top line in view', () => {
     const { container } = render(<NightPage books={[]} today={TODAY} />)
-    expect(container.querySelector('.dashboard > .night-page .night-top')).toBeTruthy()
+    expect(container.querySelector('.dashboard.night-page .night-top')).toBeTruthy()
   })
 
   it('keeps only this month’s sheep on the hill and the earlier months as squares of a quilt, with an album', () => {
@@ -173,42 +178,38 @@ describe('the Night page', () => {
     expect(asked).toEqual(['quilts'])
   })
 
-  it('draws the night in felt (T-0229): two felt filters per scene, sleepy sheep, month patches, constellations unfiltered', () => {
+  it('draws the night in felt (T-0229) with the toy sheep on it (T-0276): one felt filter per scene, never on a sheep', () => {
     const { container } = render(<NightPage books={[sleepy('a', [...nights('2026-01-01', 31), ...nights('2026-10-01', 3), ...nights('2026-12-01', 4)])]} today={TODAY} />)
     const scenes = [...container.querySelectorAll('svg.night-scene')]
-    // the visible scene and the hidden share copy, each with its own two filters
+    // the visible scene and the hidden share copy, each with its own filter and its own shadow
     expect(scenes).toHaveLength(2)
     const ids = scenes.map((svg) => [...svg.querySelectorAll('filter')].map((f) => f.id))
-    for (const own of ids) expect(own).toHaveLength(2)
-    expect(new Set(ids.flat()).size).toBe(4)
+    for (const own of ids) expect(own).toHaveLength(1)
+    expect(new Set(ids.flat()).size).toBe(2)
     for (const svg of scenes) {
       // every filter used in a scene is its own
       const own = [...svg.querySelectorAll('filter')].map((f) => `url(#${f.id})`)
       for (const g of svg.querySelectorAll('[filter]')) expect(own).toContain(g.getAttribute('filter'))
-      // no filter on or over the constellations, the instruments or the sheep's eyes
-      for (const el of svg.querySelectorAll('.night-constellation, [data-night-instrument], .night-sheep-eye-open, .night-sheep-eye-shut')) expect(el.closest('[filter]')).toBeNull()
-      // every sheep: half-closed eyes, the closed ones hidden by an attribute (the share picture has no CSS)
-      const flock = svg.querySelectorAll('.night-sheep')
-      expect(flock.length).toBeGreaterThan(0)
-      for (const s of flock) {
-        expect(s.querySelector('.night-sheep-eye-open')).toBeTruthy()
-        expect(s.querySelector('.night-sheep-eye-shut')?.getAttribute('opacity')).toBe('0')
+      // no filter on, over or in the constellations, the instruments or the sheep
+      for (const el of svg.querySelectorAll('.night-constellation, [data-night-instrument], .night-sheep')) {
+        expect(el.closest('[filter]')).toBeNull()
+        if (el.matches('.night-sheep')) expect(el.querySelector('[filter]')).toBeNull()
       }
-      // no sheep's felt is mirrored: a mirrored filter lights the back of the felt and the sheep
-      // turns almost black (T-0229 review); a sheep facing left mirrors its shapes inside the filter
-      const mirrored = (el: Element | null): boolean => {
-        for (let a = el?.parentElement; a && a !== svg; a = a.parentElement) {
-          const t = a.getAttribute('transform') ?? ''
-          for (const m of t.matchAll(/scale\(\s*([-\d.e]+)(?:[\s,]+([-\d.e]+))?\s*\)/g)) if (Number(m[1]) < 0 || Number(m[2] ?? m[1]) < 0) return true
-        }
-        return false
-      }
-      const felted = [...flock].map((s) => s.querySelector('[filter]'))
-      expect(felted.every(Boolean)).toBe(true)
-      for (const g of felted) expect(mirrored(g)).toBe(false)
-      // and some of them do face left, mirrored inside the filter
-      expect(felted.some((g) => g?.firstElementChild?.getAttribute('transform') === 'scale(-1 1)')).toBe(true)
+      // every sheep on its own shadow
+      const flock = [...svg.querySelectorAll('.night-sheep')]
+      expect(flock).toHaveLength(4)
+      for (const s of flock) expect(svg.querySelector(s.querySelector('.night-sheep-shadow')!.getAttribute('fill')!.slice(4, -1))).toBeTruthy()
     }
+    // on the hill every sheep is its toy's picture, with the same one asleep over it for the lullaby
+    for (const s of scenes[0].querySelectorAll('.night-sheep')) {
+      const kind = s.getAttribute('data-sheep') as SheepKind
+      const [awake, asleep, ...rest] = [...s.querySelectorAll('image')].map((i) => i.getAttribute('href'))
+      expect([nightSheep(kind, 'stand'), nightSheep(kind, 'graze')]).toContain(awake)
+      expect(asleep).toBe(nightSheep(kind, 'sleep'))
+      expect(rest).toEqual([])
+    }
+    // a drawing inside a picture loads no pictures: the share copy has none, `nightShare` paints them
+    expect(scenes[1].querySelector('image')).toBeNull()
     // the quilt's patches by month: January slate, October mustard, each with its motif
     const quilt = scenes[0].querySelector('.night-quilt-on-grass') as Element
     expect(quilt.querySelector('[data-month="2026-01"]')?.getAttribute('data-patch')).toBe('#9fb1c4')
@@ -216,6 +217,35 @@ describe('the Night page', () => {
     expect(quilt.querySelectorAll('.night-quilt-motif')).toHaveLength(11)
     // January's 31 nights are all stitched on
     expect(quilt.querySelectorAll('.night-quilt > g:not([filter]):not(.night-quilt-cross)')[0].children[0].children).toHaveLength(31)
+  })
+
+  it('lets the newest jump without moving the others, and keeps every sheep a button with its name', () => {
+    const books = [sleepy('a', nights('2026-12-01', 4))]
+    localStorage.setItem(NIGHT_JUMP_KEY, TODAY)
+    const { container } = render(<NightPage books={books} today={TODAY} />)
+    const all = () => [...container.querySelectorAll('.night-stage-wrap .night-sheep')]
+    const names = all().map((s) => s.getAttribute('aria-label'))
+    const places = all().map((s) => s.getAttribute('transform'))
+    expect(new Set(names).size).toBe(4)
+    fireEvent.click(screen.getByRole('button', { name: 'The fence: let the newest sheep jump again' }))
+    expect(all().map((s) => s.getAttribute('aria-label'))).toEqual(names)
+    expect(all().map((s) => s.getAttribute('transform')).slice(0, 3)).toEqual(places.slice(0, 3))
+    for (const s of all()) expect([s.getAttribute('role'), s.getAttribute('tabindex')]).toEqual(['button', '0'])
+    // Enter opens the jumping one's card too
+    fireEvent.keyDown(all()[3], { key: 'Enter' })
+    expect(screen.getByRole('dialog', { name: names[3]! })).toBeTruthy()
+  })
+
+  it('with reduce motion shows pictures only: standing through the lullaby, the jump already over', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
+    const { container } = render(<NightPage books={[sleepy('a', nights('2026-12-01', 4))]} today={TODAY} />)
+    vi.unstubAllGlobals()
+    fireEvent.click(screen.getByRole('button', { name: '▶ Lullaby' }))
+    const scene = container.querySelector('.night-stage-wrap .night-scene')!
+    expect(scene.classList.contains('lullaby')).toBe(false)
+    expect(scene.querySelector('.night-sheep-asleep')).toBeNull()
+    expect(scene.querySelector('.night-jumper')?.classList.contains('still')).toBe(true)
+    expect(container.querySelector('.night-stage-wrap canvas')).toBeNull()
   })
 
   it('counts only the shown season’s finished constellations in the link to ✨ Your stars', () => {

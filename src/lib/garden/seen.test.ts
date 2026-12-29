@@ -71,16 +71,16 @@ describe('a garden item that has unlocked since she looked', () => {
 })
 
 describe('scenery that has arrived since she looked (D-0083)', () => {
-  it('marks nothing on a first visit: a garden that already has a hedge is a garden', () => {
-    expect(freshScenery(null, garden([], [], ['hedge', 'fence']))).toEqual([])
+  it('marks nothing on a first visit: a garden that already has a fence is a garden', () => {
+    expect(freshScenery(null, garden([], [], ['brook', 'fence']))).toEqual([])
   })
 
   it('names the pieces that have arrived since, and not the ones she had', () => {
-    expect(freshScenery(seen({}, [], ['hedge']), garden([], [], ['hedge', 'stones', 'fence']))).toEqual(['stones', 'fence'])
+    expect(freshScenery(seen({}, [], ['brook']), garden([], [], ['brook', 'stones', 'fence']))).toEqual(['stones', 'fence'])
   })
 
   it('names none when nothing has arrived', () => {
-    expect(freshScenery(seen({}, [], ['hedge']), garden([], [], ['hedge']))).toEqual([])
+    expect(freshScenery(seen({}, [], ['brook']), garden([], [], ['brook']))).toEqual([])
   })
 })
 
@@ -92,11 +92,11 @@ describe('reading the note back from the device', () => {
 
   it('reads the first shape, counting every unlock as already seen', () => {
     // the note used to be the plain plant map: an update may not announce an old pond
-    const g = garden([plant('a', 'young')], ['path', 'pond'], ['hedge'])
+    const g = garden([plant('a', 'young')], ['path', 'pond'], ['brook'])
     const old = readSeen({ a: 'sprout' }, g)
-    expect(old).toEqual({ plants: { a: 'sprout' }, items: ['path', 'pond'], scenery: ['hedge'] })
+    expect(old).toEqual({ plants: { a: 'sprout' }, items: ['path', 'pond'], scenery: ['brook'] })
     expect(freshUnlocks(old, g)).toEqual([])
-    // and a hedge that arrived before the app knew about scenery is not announced either
+    // and a brook that arrived before the app knew about scenery is not announced either
     expect(freshScenery(old, g)).toEqual([])
     expect(newness(old, g).get('a')).toBe('grown')
   })
@@ -136,10 +136,10 @@ describe('the line for "Waiting for you"', () => {
   })
 
   it('adds the scenery that has arrived, in its own words (D-0083)', () => {
-    expect(waitingLine(news(1, 0), [], ['hedge'])).toBe('In your garden: 1 new plant. A hedge has grown up along the back.')
+    expect(waitingLine(news(1, 0), [], ['brook'])).toBe('In your garden: 1 new plant. A little brook runs down to the pond now.')
   })
 
   it('says an arrival on its own when nothing else has happened', () => {
-    expect(waitingLine(new Map(), [], ['fence'])).toBe('A low fence has gone up round the garden.')
+    expect(waitingLine(new Map(), [], ['fence'])).toBe('A low fence has gone up on the hill.')
   })
 })

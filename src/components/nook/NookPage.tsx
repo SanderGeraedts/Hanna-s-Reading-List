@@ -135,17 +135,17 @@ export function NookPage({ books: realBooks, accountId = null, now }: Props) {
       <div className="dashboard">
         <div className="nook-page">
           <FeltDefs id={felt} />
+          <button type="button" className="btn page-back" onClick={() => setViewing(null)} autoFocus>
+            ← Back to {year}
+          </button>
           <header className="challenges-head">
             <h1>🛋️ Your {viewing} corner</h1>
           </header>
           <div className="nook-picture nook-picture-past">
             <NookScene corner={c} look={WINTER_DAY} felt={felt} outlines={false} label={describeCorner(viewing, c)} />
           </div>
-          <p className="nook-card nook-past-text">{describeCorner(viewing, c)}</p>
+          <p className="dash-card nook-past-text">{describeCorner(viewing, c)}</p>
           <Daybed books={books} year={viewing} kept={days} felt={felt} onOpen={() => setQuiltYear(viewing)} />
-          <button type="button" className="btn nook-back" onClick={() => setViewing(null)} autoFocus>
-            ← Back to {year}
-          </button>
         </div>
         {quiltDialog}
       </div>
@@ -185,7 +185,7 @@ export function NookPage({ books: realBooks, accountId = null, now }: Props) {
           {open && <Daybed books={books} year={year} kept={days} felt={felt} onOpen={() => setQuiltYear(year)} />}
 
           {open && (
-            <div className="nook-side nook-card">
+            <div className="dash-card nook-side">
               {corner.kept.length === 0 && waiting === 0 && (
                 <p className="nook-empty-text">Your {year} corner is empty. Finish a book, read 300 pages or read on 3 days, and you pick your first piece.</p>
               )}
@@ -295,7 +295,7 @@ function PickDialog({ year, corner, waiting, felt, onKeep, onClose }: { year: nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, offer.length, corner.kept.length])
   return (
-    <Dialog title="Pick a piece" walnut onClose={onClose} className="nook-dialog">
+    <Dialog title="Pick a piece" accent="peach" onClose={onClose} className="nook-dialog">
       {picked > 0 && waiting > 0 && <p className="nook-more">{waiting} more to pick</p>}
       <ul className="nook-offer">
         {offer.map((p, i) => (
@@ -331,7 +331,7 @@ function SpotSheet({ spot, corner, felt, onPlace, onClose }: { spot: number; cor
   const now = corner.spots[spot]
   const options = basketOf(corner).filter((p) => spotOf(p) === spot)
   return (
-    <Dialog title={SPOTS[spot].name} walnut onClose={onClose} className="nook-dialog">
+    <Dialog title={SPOTS[spot].name} accent="peach" onClose={onClose} className="nook-dialog">
       {now !== null ? (
         <div className="nook-sheet-now">
           <PieceArt piece={now} felt={felt} />

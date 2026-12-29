@@ -132,10 +132,9 @@ describe('the new pages at phone size (T-0196)', () => {
   it('the line under the Choice tree title uses the wallpaper’s dark ink', () => {
     expect(prop(rule('.tree-sum.muted'), 'color')).toBe('var(--header-muted)')
   })
-  it('the garden’s album links on the wallpaper use its dark ink and are tall enough to tap', () => {
-    const link = rule('.album-link-row.on-wallpaper .album-link')
-    expect(prop(link, 'color')).toBe('var(--header-ink)')
-    expect(prop(link, 'min-height')).toBe('40px')
+  it('the garden’s album link stands in its card and is tall enough to tap', () => {
+    const link = rule('.garden-tools :is(.btn, .album-link)')
+    expect(prop(link, 'min-height')).toBe('var(--tap)')
   })
   it('a star in the dream sky is a finger wide to tap', () => {
     expect(prop(rule('.dream-star'), 'width')).toBe('2.5rem')
@@ -146,5 +145,22 @@ describe('the new pages at phone size (T-0196)', () => {
     expect(bg).not.toContain('160deg')
     expect(bg).toContain('to top left')
     expect(bg).toContain('to top right')
+  })
+})
+
+describe('taps on the Night page’s hill (T-0276 review)', () => {
+  it('lets no picture’s empty edge or shadow take the tap of the sheep behind it', () => {
+    expect(prop(rule('.night-sheep-picture,\n.night-sheep-shadow'), 'pointer-events')).toBe('none')
+  })
+  it('shows no frame after a tap, and keeps the ring for the keyboard', () => {
+    expect(prop(rule(".night-scene [role='button']:focus:not(:focus-visible)"), 'outline')).toBe('none')
+    expect(prop(rule(".night-scene [role='button']:focus-visible"), 'outline')).toContain('var(--accent)')
+  })
+})
+
+describe('Packing on a computer (T-0296 review)', () => {
+  it('stands the table in the middle of its column, not at the left', () => {
+    expect(prop(rule('.pk-svg'), 'max-width')).toBe('44rem')
+    expect(prop(rule('.pk-svg'), 'justify-self')).toBe('center')
   })
 })

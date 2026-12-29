@@ -1,5 +1,4 @@
 import { useId } from 'react'
-import type { ReactNode } from 'react'
 import { FOILS, PLATE, RIBBONS, clothHex } from '#/lib/bookbinding'
 import type { Design } from '#/lib/bookbinding'
 import type { Book } from '#/lib/library'
@@ -207,48 +206,5 @@ export function SpecialEditionsAlbum({ items, onShowBook }: { items: { edition: 
         </li>
       ))}
     </ul>
-  )
-}
-
-/** The cosy bindery: a wall with rolls of cloth, a lamp, a wooden workbench; the book in the middle. */
-export function Bindery({ children }: { children: ReactNode }) {
-  const rolls = ['#f4b6cf', '#a6dfc4', '#c8b1ee', '#f2dc8e', '#a8cbf2', '#f7c09c']
-  return (
-    <div className="bb-bindery">
-      <svg className="bb-room" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <rect width="400" height="300" fill="#f6ead8" />
-        <rect y="0" width="400" height="8" fill="#ead6bd" />
-        {/* the cloth rack on the wall */}
-        <rect x="24" y="36" width="150" height="6" rx="3" fill="#b88a62" />
-        {rolls.map((c, i) => (
-          <g key={c} transform={`translate(${32 + i * 23} 42)`}>
-            <rect width="18" height={58 + (i % 3) * 10} rx="3" fill={c} />
-            <rect width="18" height="7" rx="3" fill="rgba(255,255,255,0.45)" />
-            <path d={`M3 ${58 + (i % 3) * 10} v10 l6 -4 l6 4 v-10`} fill={c} opacity={0.85} />
-          </g>
-        ))}
-        {/* a little frame and a spool */}
-        <rect x="300" y="40" width="64" height="50" rx="4" fill="#fffaf0" stroke="#d9b38c" strokeWidth="4" />
-        <path d="M312 78 l12 -14 l9 9 l7 -6 l12 11 z" fill="#c8b1ee" />
-        <circle cx="350" cy="56" r="5" fill="#f2dc8e" />
-        {/* the lamp */}
-        <path d="M232 0 V40" stroke="#8a6a52" strokeWidth="2" />
-        <path d="M212 62 Q232 30 252 62 Z" fill="#f2b48f" />
-        <ellipse cx="232" cy="62" rx="20" ry="4" fill="#e39d78" />
-        <path d="M200 66 L264 66 L300 240 L164 240 Z" fill="rgba(255,236,170,0.28)" />
-        {/* the workbench */}
-        <rect x="0" y="228" width="400" height="18" fill="#c99a6b" />
-        <rect x="0" y="246" width="400" height="54" fill="#b0825a" />
-        <path d="M0 246 H400" stroke="#9c7049" strokeWidth="2" />
-        <rect x="28" y="246" width="16" height="54" fill="#9c7049" />
-        <rect x="356" y="246" width="16" height="54" fill="#9c7049" />
-        {/* tools on the bench: a bone folder, a needle and thread, a glue pot */}
-        <rect x="40" y="218" width="54" height="9" rx="4.5" fill="#fffaf0" stroke="#d9c8a8" />
-        <path d="M322 226 q16 -26 34 -6" fill="none" stroke="#f4b6cf" strokeWidth="2" />
-        <rect x="318" y="206" width="26" height="22" rx="5" fill="#a8cbf2" />
-        <rect x="316" y="202" width="30" height="7" rx="3" fill="#8fb4de" />
-      </svg>
-      <div className="bb-on-bench">{children}</div>
-    </div>
   )
 }

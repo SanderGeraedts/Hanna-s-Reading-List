@@ -276,8 +276,9 @@ export async function shareChallenge(spec: ShareSpec): Promise<'shared' | 'downl
 
 /** Share a drawn picture with the phone's own share menu, or download it where that isn't possible (or `save`). */
 export async function shareBlob(blob: Blob, title: string, text: string, save = false): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const name = shareFileName(title)
-  const file = new File([blob], name, { type: 'image/png' })
+  const jpeg = blob.type === 'image/jpeg'
+  const name = jpeg ? shareFileName(title).replace(/png$/, 'jpg') : shareFileName(title)
+  const file = new File([blob], name, { type: jpeg ? 'image/jpeg' : 'image/png' })
   if (!save && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title, text })

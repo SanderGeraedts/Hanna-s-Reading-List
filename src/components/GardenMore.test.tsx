@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '#/lib/library'
 
@@ -52,22 +52,27 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+/** the jobs are there once the places of the plants are worked out */
+const ready = async <T extends { container: HTMLElement }>(view: T) => {
+  await waitFor(() => expect(view.container.querySelector('.garden-job')).toBeTruthy())
+  return view
+}
 const tab = (books: Book[]) =>
-  render(
+  ready(render(
     <CreaturesProvider accountId={null}>
       <GardenPage books={books} hour={12} />
     </CreaturesProvider>,
-  )
+  ))
 
 // the collection box and the memory cards are the Garden finds album on the 📚 Albums page now
 // (Hanna, 5 Dec 2026): the garden and that album side by side, on the same log
 const withAlbum = (books: Book[]) =>
-  render(
+  ready(render(
     <CreaturesProvider accountId={null}>
       <GardenPage books={books} hour={12} />
       <AlbumsPage books={books} start="finds" today={TODAY} />
     </CreaturesProvider>,
-  )
+  ))
 
 const savedLog = (): Array<Record<string, unknown>> => JSON.parse(localStorage.getItem(LOG_KEY) ?? '[]')
 const keyed = (prefix: string) => savedLog().filter((e) => typeof e.key === 'string' && (e.key as string).startsWith(prefix))
@@ -79,38 +84,35 @@ const books = () => [
 ]
 
 describe('more to do in the garden', () => {
-  it('offers one job a day that follows the season, and saves it once', () => {
-    tab(books())
+  it('offers one job a day that follows the season, and saves it once', async () => {
+    await tab(books())
     // December: winter, so the job is picking holly or clearing the snow
     const job = screen.getByRole('button', { name: /Pick a sprig of holly|Clear the snow/ })
     fireEvent.click(job)
     expect(keyed('g:t')).toHaveLength(1)
     expect(keyed('g:t')[0]).toMatchObject({ kind: 'place', day: TODAY, n: 1 })
     expect(screen.queryByRole('button', { name: /Pick a sprig of holly|Clear the snow/ })).toBeNull()
-    expect(screen.getByText(/1 day of garden jobs/)).toBeTruthy()
   })
 
-  it('hides something in the garden to find, once a day, and puts it in the collection box', () => {
-    const { container } = withAlbum(books())
+  it('hides something in the garden to find, once a day, and puts it in the collection box', async () => {
+    const { container } = await withAlbum(books())
     expect(container.querySelector('.garden-collection')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Something is hidden here/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Something small is hidden here' }))
     expect(keyed('g:h:')).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: /Something is hidden here/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Something small is hidden here' })).toBeNull()
     expect(container.querySelector('.garden-collection')!.textContent).toContain('Winter · 1 of 6')
   })
 
-  it('drops a seed for a book finished from December, and plants it in the border along the hedge', () => {
-    const { container } = tab(books())
-    expect(screen.getByText(/1 seed waiting · the next one is from Fresh \(Romance\)/)).toBeTruthy()
-    expect(container.querySelector('.garden-border-flower')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Plant a seed/ }))
+  it('drops a seed for a book finished from December, and plants it in the meadow', async () => {
+    await tab(books())
+    fireEvent.click(screen.getByRole('button', { name: 'Plant the seed from Fresh' }))
     expect(keyed('g:s:')).toHaveLength(1)
-    expect(container.querySelectorAll('.garden-border-flower.seed')).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: /Plant a seed/ })).toBeNull()
+    expect(document.querySelector('.garden-line')!.textContent).toBe('The seed from Fresh is planted. A bud tomorrow, a flower the day after.')
+    expect(screen.queryByRole('button', { name: /Plant the seed/ })).toBeNull()
   })
 
-  it('plays memory with her covers, and a finished game gives the creatures a cookie once a day', () => {
-    withAlbum(books())
+  it('plays memory with her covers, and a finished game gives the creatures a cookie once a day', async () => {
+    await withAlbum(books())
     fireEvent.click(screen.getByRole('button', { name: 'Play with your covers' }))
     const cards = () => screen.getAllByRole('button', { name: /^Card \d+, face down$|^(Older|Fresh|Third)$/ })
     expect(cards()).toHaveLength(6)

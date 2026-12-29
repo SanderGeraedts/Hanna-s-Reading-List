@@ -41,6 +41,7 @@ import { concertsOn, medley } from '#/lib/concerts'
 import type { Concert } from '#/lib/concerts'
 import { ConcertsCard } from './ConcertsCard'
 import type { ConcertsChange } from './ConcertsCard'
+import { ROUND } from '../Dialog'
 import { ConcertGala } from './ConcertGala'
 import type { AudiencePet } from './ConcertGala'
 
@@ -159,7 +160,7 @@ export function OrchestraPage({ books, today = localDay(), onOpenNight, embedded
       <div className="orchestra-page">
         <header className="challenges-head">
           {embedded ? <h2>🎻 Evening concert</h2> : <h1>🎻 Orchestra</h1>}
-          <button type="button" className="btn orchestra-play" aria-pressed={ownPlaying} onClick={play}>
+          <button type="button" className="btn primary orchestra-play" aria-pressed={ownPlaying} onClick={play}>
             {ownPlaying ? '■ Stop' : '▶ Play'}
           </button>
         </header>
@@ -316,7 +317,7 @@ export function OrchestraPage({ books, today = localDay(), onOpenNight, embedded
 function PieceRow({ score, on, onPlay }: { score: Score; on: boolean; onPlay: (s: Score) => void }) {
   return (
     <li className="repertoire-piece">
-      <button type="button" className="btn small icon repertoire-play" aria-pressed={on} aria-label={`${on ? 'Stop' : 'Play'} ${score.title}`} onClick={() => onPlay(score)}>
+      <button type="button" className={`${ROUND} repertoire-play`} aria-pressed={on} aria-label={`${on ? 'Stop' : 'Play'} ${score.title}`} onClick={() => onPlay(score)}>
         {on ? '■' : '▶'}
       </button>
       <span>
@@ -386,11 +387,11 @@ function PracticeCard({ practice, today }: { practice: ReadonlySet<string>; toda
       </div>
       <PracticeLine today={today} />
       <div className="orchestra-month-head">
-        <button type="button" className="btn small" aria-label="Month before" onClick={() => setMonth(shiftMonth(month, -1))}>
+        <button type="button" className={ROUND} aria-label="Month before" onClick={() => setMonth(shiftMonth(month, -1))}>
           ‹
         </button>
         <span className="small-text">{monthName(month)}</span>
-        <button type="button" className="btn small" aria-label="Month after" disabled={atNow} onClick={() => setMonth(shiftMonth(month, 1))}>
+        <button type="button" className={ROUND} aria-label="Month after" disabled={atNow} onClick={() => setMonth(shiftMonth(month, 1))}>
           ›
         </button>
       </div>

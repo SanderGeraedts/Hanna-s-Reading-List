@@ -30,7 +30,7 @@ export interface ReplayProps {
   wood: Wood
 }
 
-/** The gold of the walnut look (styles.css), which the replay has as a whole: the glow of a finished book. */
+/** The gold of the film look (styles.css), which the replay has as a whole: the glow of a finished book. */
 const GLOW = '#d9a85b'
 
 /** The books' sizes, from bookLooks via the shelf's own bookDims. */
@@ -203,7 +203,7 @@ function ReplayCanvas({ plan, props, time, reduced, drawRef }: { plan: ReplayPla
   const narrow = useNarrow()
   return (
     // the room it stands in stays dark, also on paper
-    <div className="replay-canvas" data-look="walnut" aria-hidden="true">
+    <div className="replay-canvas" data-look="film" aria-hidden="true">
       <Canvas frameloop="demand" dpr={narrow ? [1, 1.5] : [1, 1.5]} camera={{ fov: 30, position: [0, -0.5, 4], near: 0.1, far: 30 }} gl={{ antialias: true, alpha: true }} tabIndex={-1}>
         <ambientLight intensity={1.1} />
         <directionalLight position={[1.5, 2.5, 4]} intensity={1.6} />

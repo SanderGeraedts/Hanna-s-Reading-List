@@ -6,9 +6,6 @@ import { FAMILY_OF, GENRE_INSTRUMENT, INSTRUMENT_NAMES, NO_GENRE_INSTRUMENT, ins
 import { deriveGarden } from './garden'
 import { BANDSTAND_RUN, bandstandDay, comboDays, musiciansWords, orchestra, yearMusic } from './music'
 import { hasMark, pathStones } from './path'
-import { yearLayout } from './pathView'
-import { lawnBox, musicPlaces } from './musicView'
-import { BED_D, BED_GAP } from './view'
 
 /**
  * Music in the garden (T-0156 Done when 1, D-0126, D-0127): combo days, golden notes, the bandstand,
@@ -125,39 +122,6 @@ describe('the orchestra (D-0127)', () => {
   it('her oboe seat comes with the first musician', () => {
     expect(yearMusic(series('A', 2, '2026-04-01'), 2026, new Set(), new Set(), TODAY).herSeat).toBe(true)
     expect(yearMusic([readOn(['2026-04-01'])], 2026, new Set(), new Set(), TODAY).herSeat).toBe(false)
-  })
-  it('musicians stand on the grass without a bandstand, and sit in it with one', () => {
-    const books = [...series('A', 2, '2026-04-01'), ...series('B', 2, '2026-04-03', { genres: ['Humour'] })]
-    const g = deriveGarden(books, [], { today: TODAY })
-    const music = g.years[0].music!
-    expect(music.bandstand).toBeNull()
-    const layout = yearLayout(g.years[0].beds, 1, true, true, true)
-    const grass = musicPlaces(layout, music)!
-    expect(grass.bandstand).toBeNull()
-    expect(grass.seats.map((s) => s.id)).toEqual(['her', ...music.musicians.map((m) => m.id)])
-    expect(grass.seats.every((s) => !s.inside)).toBe(true)
-    const inStand = musicPlaces(layout, { ...music, bandstand: '2026-06-07' })!
-    expect(inStand.bandstand).not.toBeNull()
-    expect(inStand.seats.every((s) => s.inside)).toBe(true)
-    // her oboe front and centre
-    expect(inStand.seats[0].id).toBe('her')
-    expect(inStand.seats[0].z).toBeGreaterThan(inStand.bandstand!.z)
-  })
-  it('keeps 16 in the bandstand and the rest on the grass around it, all on the lawn below the beds', () => {
-    const books = Array.from({ length: 22 }, (_, i) => series(`S${i}`, 2, addDays('2026-02-01', i * 5), { genres: [GENRES[i % GENRES.length]] })).flat()
-    const g = deriveGarden(books, [], { today: TODAY })
-    const year = g.years[0]
-    const layout = yearLayout(year.beds, 1, true, true, true)
-    const p = musicPlaces(layout, { ...year.music!, bandstand: '2026-06-07' })!
-    expect(p.seats.filter((s) => s.inside)).toHaveLength(16)
-    expect(p.seats.filter((s) => !s.inside)).toHaveLength(7)
-    const lastBedBottom = BED_GAP + Math.ceil(year.beds / 1) * (BED_D + BED_GAP) - BED_GAP
-    const lawn = lawnBox(layout)
-    expect(lawn.z0).toBeGreaterThanOrEqual(lastBedBottom)
-    for (const s of p.seats) {
-      expect(s.z, s.id).toBeGreaterThan(lastBedBottom)
-      expect(s.z).toBeLessThan(layout.stripZ)
-    }
   })
   it('says how many musicians, nothing for none', () => {
     expect(musiciansWords(0)).toBe('')

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode, Ref } from 'react'
 import type { Book } from '#/lib/library'
+import type { Accent } from '#/lib/look'
 import { finishedLabel, shopYearList, starRow } from '#/lib/sweetShop'
+import { Dialog, DialogFoot, ROUND, SidePanel } from '../Dialog'
 
 /**
  * The pieces the Sweet shop (T-0265) and the Macarons page (T-0266) share: one page per year with
@@ -19,8 +22,9 @@ export function useYearFlip(books: readonly Book[], current: number) {
 }
 
 /**
- * The open label: one at a time, closed by Escape, a tap outside it (but not on an item matching
- * `itemSelector`, which toggles itself) or flipping the year.
+ * The open label: one at a time. The frame closes it (Dialog.tsx); beside the item so does a press
+ * anywhere else, but not on an item matching `itemSelector`, which toggles itself. So does flipping
+ * the year.
  */
 export function useOpenLabel(itemSelector: string, shown: number) {
   const [open, setOpen] = useState<string | null>(null)
@@ -28,40 +32,33 @@ export function useOpenLabel(itemSelector: string, shown: number) {
   useEffect(() => setOpen(null), [shown])
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(null)
-    }
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node | null
-      if (!t) return
-      if (cardRef.current?.contains(t)) return
+      // on a phone it is a pop-up: that hears its own presses
+      if (!t || !cardRef.current || cardRef.current.contains(t)) return
       if (t instanceof Element && t.closest(itemSelector)) return
       setOpen(null)
     }
-    document.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', onDown)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.removeEventListener('pointerdown', onDown)
-    }
+    return () => document.removeEventListener('pointerdown', onDown)
   }, [open, itemSelector])
   return { open, setOpen, cardRef }
 }
 
-/** "‹  Sweet shop · 2026  ›": an arrow only where there is an earlier or later year. */
+/** "‹  Sweet shop · 2026  ›": the page's title, on the shop's own sign; an arrow only where there is an earlier or later year. */
 export function YearSign({ title, earlier, later, onGo }: { title: string; earlier: number | null; later: number | null; onGo: (year: number) => void }) {
   return (
     <div className="sweet-sign-row">
       {earlier !== null ? (
-        <button type="button" className="sweet-arrow" aria-label={`Earlier year: ${earlier}`} title={`${earlier}`} onClick={() => onGo(earlier)}>
+        <button type="button" className={ROUND} aria-label={`Earlier year: ${earlier}`} title={`${earlier}`} onClick={() => onGo(earlier)}>
           ‹
         </button>
       ) : (
         <span className="sweet-arrow-space" />
       )}
-      <h2 className="sweet-sign">{title}</h2>
+      <h1 className="sweet-sign">{title}</h1>
       {later !== null ? (
-        <button type="button" className="sweet-arrow" aria-label={`Later year: ${later}`} title={`${later}`} onClick={() => onGo(later)}>
+        <button type="button" className={ROUND} aria-label={`Later year: ${later}`} title={`${later}`} onClick={() => onGo(later)}>
           ›
         </button>
       ) : (
@@ -71,7 +68,7 @@ export function YearSign({ title, earlier, later, onGo }: { title: string; earli
   )
 }
 
-/** The label card's width on a wide screen, in px (matches .sweet-label.is-beside). */
+/** The label's width on a wide screen, in px (matches .sweet-label). */
 export const LABEL_W = 280
 
 /** Is the screen wide enough for the label to stand next to the tapped item (not the bottom sheet)? */
@@ -92,42 +89,71 @@ export function besideOf(item: HTMLElement, wrapSelector: string): { left: numbe
 }
 
 /**
- * The label card: title, author, finish day, stars, a sleep read's moon and "Open book". With `at`
- * (a wide screen) it stands next to the tapped item; without it, it is the phone's bottom sheet
- * above the tab bar.
+ * The label of a jar or a macaron: author, finish day, stars, a sleep read's moon and "Open book"
+ * (T-0292). With `at` (a wide screen) it is a panel beside the item, which gives another item's
+ * label in its place; without it, on a phone, a pop-up from the bottom that Back closes.
  */
 export function LabelCard({
   item,
+  accent,
   onShowBook,
   onClose,
+  itemOf,
   cardRef,
   at = null,
 }: {
   item: { book: Book; day: string; sleep: boolean }
+  /** the page's own (look.ts) */
+  accent: Accent
   onShowBook?: (id: string) => void
   onClose: () => void
-  cardRef: React.Ref<HTMLDivElement>
+  /** the jar or macaron, for the focus afterwards: Safari doesn't give it a pressed button */
+  itemOf: () => HTMLElement | null
+  /** where it stands beside the item */
+  cardRef: Ref<HTMLDivElement>
   at?: { left: number; top?: number } | null
 }) {
   const { book } = item
   const stars = starRow(book.rating)
+  const frame = { title: <span className="sweet-label-title">{book.title}</span>, accent, onClose, returnFocus: itemOf }
+  const label: ReactNode = (
+    <>
+      <div className="sweet-label-lines">
+        {book.authors.length > 0 && <p>{book.authors.join(', ')}</p>}
+        <p className="sweet-label-day">{finishedLabel(item.day)}</p>
+        {stars && (
+          <p className="sweet-label-stars" role="img" aria-label={`${Math.floor(book.rating!)}${book.rating! % 1 >= 0.5 ? '½' : ''} stars`}>
+            {stars}
+          </p>
+        )}
+        {item.sleep && <p>🌙 A sleep read</p>}
+      </div>
+      <DialogFoot>
+        <button
+          type="button"
+          className="btn primary"
+          onClick={() => {
+            onClose()
+            onShowBook?.(book.id)
+          }}
+        >
+          Open book
+        </button>
+      </DialogFoot>
+    </>
+  )
+  if (!at)
+    return (
+      <Dialog size="small" {...frame}>
+        {label}
+      </Dialog>
+    )
   return (
-    <div className={`sweet-label${at ? ' is-beside' : ''}`} style={at ? { left: at.left, ...(at.top !== undefined ? { top: at.top } : {}) } : undefined} role="dialog" aria-label={book.title} ref={cardRef}>
-      <button type="button" className="sweet-label-close" aria-label="Close" onClick={onClose}>
-        ×
-      </button>
-      <h3 className="sweet-label-title">{book.title}</h3>
-      {book.authors.length > 0 && <p className="sweet-label-author">{book.authors.join(', ')}</p>}
-      <p className="sweet-label-day">{finishedLabel(item.day)}</p>
-      {stars && (
-        <p className="sweet-label-stars" aria-label={`${Math.floor(book.rating!)}${book.rating! % 1 >= 0.5 ? '½' : ''} stars`}>
-          {stars}
-        </p>
-      )}
-      {item.sleep && <p className="sweet-label-sleep">🌙 A sleep read</p>}
-      <button type="button" className="sweet-label-open" onClick={() => onShowBook?.(book.id)}>
-        Open book
-      </button>
+    <div className="sweet-label" style={at} ref={cardRef}>
+      {/* a panel of its own per book, so the focus goes to the new title */}
+      <SidePanel key={book.id} className="sweet-label-card" {...frame}>
+        {label}
+      </SidePanel>
     </div>
   )
 }

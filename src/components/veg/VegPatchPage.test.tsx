@@ -58,7 +58,11 @@ describe('the 🥕 Veg patch page (T-0189)', () => {
     render(<Harness books={[]} start={{ g }} />)
     const salad = document.querySelector<HTMLElement>('[data-recipe="gardensalad"]')!
     const jam = document.querySelector<HTMLElement>('[data-recipe="strawberryjam"]')!
-    expect((within(jam).getByRole('button', { name: 'Cook' }) as HTMLButtonElement).disabled).toBe(true)
+    const off = within(jam).getByRole('button', { name: 'Cook' })
+    expect(off.getAttribute('aria-disabled')).toBe('true')
+    expect(within(jam).getByText('Not yet: 0/6 strawberries').id).toBe(off.getAttribute('aria-describedby'))
+    fireEvent.click(off)
+    expect(saved()!.c).toBeUndefined()
     fireEvent.click(within(salad).getByRole('button', { name: 'Cook' }))
     expect(salad.className).toContain('cooked')
     expect(within(salad).getByText('cooked')).toBeTruthy()
@@ -67,6 +71,20 @@ describe('the 🥕 Veg patch page (T-0189)', () => {
     // the rare seeds can turn up now
     expect(screen.getByText(/Rare seeds can turn up now/)).toBeTruthy()
     expect(within(salad).queryByRole('button', { name: 'Cook again' })).toBeNull()
+  })
+
+  it('a double tap on Cook makes the dish once, also with enough for two (T-0296)', () => {
+    const g = Array(KINDS.length).fill(0)
+    g[kindIndex('strawberry')] = 12
+    render(<Harness books={[]} start={{ g }} />)
+    const jam = document.querySelector<HTMLElement>('[data-recipe="strawberryjam"]')!
+    const button = () => within(jam).getByRole('button', { name: /^Cook/ })
+    expect(button().className).toContain('primary')
+    fireEvent.click(button(), { detail: 1, clientX: 50, clientY: 50 })
+    fireEvent.click(button(), { detail: 2, clientX: 50, clientY: 50 })
+    expect(saved()!.c![1]).toBe(1)
+    fireEvent.click(button())
+    expect(saved()!.c![1]).toBe(2)
   })
 
   it('opens a 4th bed after 3 recipes', () => {

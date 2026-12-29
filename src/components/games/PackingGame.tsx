@@ -32,9 +32,12 @@ import {
 import type { BoxMark, BoxPuzzle, Piece, Spot, Tape } from '#/lib/packing'
 import { suitcaseBooks, suitcaseWaiting } from '#/lib/packingHoliday'
 import { playChime, playPop } from './gameSound'
+import { useSecondTap } from '../useSecondTap'
 import { PlushFelt, THREAD, THREAD_DARK, stitch } from '../PlushFelt'
 
 interface Props {
+  /** the way back and the title of Packing: above the attic; in a month the month is the title */
+  head?: ReactNode
   books: readonly Book[]
   pack: string[] | undefined
   today: string
@@ -62,7 +65,7 @@ interface Packing {
  * Packing (Hanna, 5 December 2026): the attic with her packed boxes (and suitcases, T-0182), what
  * is ready to pack, and the box she is packing. Opening one asks Cosy or Tricky first.
  */
-export function PackingGame({ books, pack, today, onChange, volume, onShowBook, holiday }: Props) {
+export function PackingGame({ head, books, pack, today, onChange, volume, onShowBook, holiday }: Props) {
   const ready = readyMonths(books, today)
   const state = readPack(pack)
   const packed = state.months
@@ -71,6 +74,8 @@ export function PackingGame({ books, pack, today, onChange, volume, onShowBook, 
   const suitcase = suitcaseWaiting(holiday, books, today, pack)
   const [playing, setPlaying] = useState<Packing | null>(null)
   const [choosing, setChoosing] = useState<string | null>(null)
+  // the second tap of a double one on "Pack it" lands on Cosy or Tricky (T-0296)
+  const secondTap = useSecondTap()
   const [older, setOlder] = useState(false)
   const shown = older ? toPack : toPack.slice(0, RECENT_MONTHS)
   const [open, setOpen] = useState<string | null>(null)
@@ -120,21 +125,23 @@ export function PackingGame({ books, pack, today, onChange, volume, onShowBook, 
     const isCase = choosing.startsWith('s')
     return (
       <div className="pk-play">
-        <div className="tidy-play-head">
-          <button type="button" className="btn small" onClick={() => setChoosing(null)}>
-            {isCase ? '← Packing' : '← All months'}
-          </button>
-          <h2>
+        <button type="button" className="btn page-back" onClick={() => setChoosing(null)}>
+          {isCase ? '← Packing' : '← All months'}
+        </button>
+        <header className="challenges-head">
+          <h1>
             {isCase ? '🧳' : '📦'} {titleOf(choosing)}
-          </h2>
-        </div>
+          </h1>
+        </header>
+        <p className="pk-choose-q" aria-hidden>
+          How would you like to pack it?
+        </p>
         <div className="pk-choose" role="group" aria-label="How would you like to pack it?">
-          <p className="pk-choose-q">How would you like to pack it?</p>
-          <button type="button" className="pk-mode" onClick={() => play(choosing, false)}>
+          <button type="button" className="pk-mode" onClick={(e) => !secondTap(e) && play(choosing, false)}>
             <strong>☕ Cosy</strong>
             <span>{isCase ? 'A snug suitcase, as always.' : 'A snug box, as always.'}</span>
           </button>
-          <button type="button" className="pk-mode" onClick={() => play(choosing, true)}>
+          <button type="button" className="pk-mode" onClick={(e) => !secondTap(e) && play(choosing, true)}>
             <strong>🪢 Tricky</strong>
             <span>An odd shape, fragile things (nothing heavy on top) and fewer fillers. A rope knot on the label.</span>
           </button>
@@ -148,7 +155,8 @@ export function PackingGame({ books, pack, today, onChange, volume, onShowBook, 
 
   return (
     <div className="pk">
-      <h3 className="pk-attic-title">The attic</h3>
+      {head}
+      <h2>The attic</h2>
       <div className="pk-attic">
         {/* the attic grows with her boxes (Hanna, 5 Dec 2026): a new thing every second box */}
         <AtticArt part="roof" things={atticThings(pack)} night={nightNow()} />
@@ -187,10 +195,10 @@ export function PackingGame({ books, pack, today, onChange, volume, onShowBook, 
         )}
         <AtticArt part="floor" things={atticThings(pack)} night={nightNow()} />
       </div>
-      {atticNext(pack) && <p className="muted small-text pk-attic-next">{atticNext(pack)}</p>}
+      {atticNext(pack) && <p className="muted small-text">{atticNext(pack)}</p>}
       {open && (
-        <div className="pk-contents">
-          <h4>{openCase ? `In the suitcase: ${suitcaseLabel(openCase)}` : `In the box: ${monthLabel(open)}`}</h4>
+        <div className="dash-card pk-contents">
+          <h3>{openCase ? `In the suitcase: ${suitcaseLabel(openCase)}` : `In the box: ${monthLabel(open)}`}</h3>
           <ul className="pk-books">
             {(openCase ? suitcaseBooks(openCase, books, today) : booksOfMonth(books, open)).map((b) => (
               <li key={b.id}>
@@ -208,7 +216,7 @@ export function PackingGame({ books, pack, today, onChange, volume, onShowBook, 
           {openMark && <TapePicker tape={openMark.tape} onPick={(tape) => onChange((now) => setTape(now, open, tape))} heading="Re-tape the box" />}
         </div>
       )}
-      <h3 className="pk-months-title">Ready to pack</h3>
+      <h2>Ready to pack</h2>
       {suitcase && (
         <ul className="pk-months">
           <li className="pk-month pk-month-case">
@@ -219,7 +227,7 @@ export function PackingGame({ books, pack, today, onChange, volume, onShowBook, 
                 {suitcase.books.length} {suitcase.books.length === 1 ? 'book' : 'books'}
               </span>
             </span>
-            <button type="button" className="btn small primary" onClick={() => start(suitcaseKey(suitcase.f))}>
+            <button type="button" className="btn primary" onClick={(e) => !secondTap(e) && start(suitcaseKey(suitcase.f))}>
               {halfway(suitcaseKey(suitcase.f)) !== null ? 'Carry on' : 'Pack it'}
               <span className="visually-hidden"> {suitcaseLabel(suitcase)}</span>
             </button>
@@ -239,7 +247,7 @@ export function PackingGame({ books, pack, today, onChange, volume, onShowBook, 
                     {n} {n === 1 ? 'book' : 'books'}
                   </span>
                 </span>
-                <button type="button" className="btn small primary" onClick={() => start(m)}>
+                <button type="button" className="btn primary" onClick={(e) => !secondTap(e) && start(m)}>
                   {halfway(m) !== null ? 'Carry on' : 'Pack it'}
                   <span className="visually-hidden"> {monthLabel(m)}</span>
                 </button>
@@ -252,7 +260,7 @@ export function PackingGame({ books, pack, today, onChange, volume, onShowBook, 
       )}
 
       {toPack.length > RECENT_MONTHS && (
-        <button type="button" className="btn small pk-older" aria-expanded={older} onClick={() => setOlder(!older)}>
+        <button type="button" className="btn pk-older" aria-expanded={older} onClick={() => setOlder(!older)}>
           {older ? 'Show fewer months' : `Show older months (${toPack.length - RECENT_MONTHS})`}
         </button>
       )}
@@ -297,7 +305,7 @@ function TapePicker({ tape, onPick, heading }: { tape: Tape | undefined; onPick:
       <p className="pk-tapes-q">{heading}</p>
       <div className="chips">
         {TAPES.map((t) => (
-          <button key={t.id} type="button" className={`btn small pk-tape-btn${tape === t.id ? ' pk-tape-on' : ''}`} aria-pressed={tape === t.id} onClick={() => onPick(t.id)}>
+          <button key={t.id} type="button" className="btn small pk-tape-btn" aria-pressed={tape === t.id} onClick={() => onPick(t.id)}>
             <span className={`pk-tape-swatch pk-tape-${t.id}`} aria-hidden />
             {t.name}
           </button>
@@ -791,14 +799,16 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
   const crate = box.suitcase ? '#6fa8a0' : '#d9a873'
   const lidMarks = `${box.tricky ? ' 🪢' : ''}${done?.star ? ' ⭐' : ''}`
   const labelW = Math.min(box.w * C + 8, Math.max(120, (label.length + lidMarks.length) * 7.2 + 16))
+  // a holiday's name on a small suitcase was cut off at both ends: its letters get smaller instead (T-0296)
+  const labelFont = Math.min(13, (13 * (labelW - 12)) / ((label.length + lidMarks.length) * 7.2))
 
   return (
     <div className="pk-play">
-      <div className="tidy-play-head">
-        <button type="button" className="btn small" onClick={onBack}>
-          {backText}
-        </button>
-        <h2>
+      <button type="button" className="btn page-back" onClick={onBack}>
+        {backText}
+      </button>
+      <header className="challenges-head">
+        <h1>
           {title}
           {box.tricky && (
             <span className="pk-mark" role="img" aria-label="Tricky">
@@ -806,30 +816,30 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
               🪢
             </span>
           )}
-        </h2>
+        </h1>
         {!done && (
-          <>
+          <div className="pk-controls">
             {sel && !sel.upright && (
-              <button type="button" className="btn small" onClick={() => turn(sel.id)}>
+              <button type="button" className="btn" onClick={() => turn(sel.id)}>
                 ↻ Turn
               </button>
             )}
             {sel && placed[sel.id] && (
-              <button type="button" className="btn small" onClick={() => takeOut(sel.id)}>
+              <button type="button" className="btn" onClick={() => takeOut(sel.id)}>
                 Take it out
               </button>
             )}
-            <button type="button" className="btn small" onClick={showHint}>
+            <button type="button" className="btn" onClick={showHint}>
               💡 Hint
             </button>
             {canClose && (
-              <button type="button" className="btn small" onClick={() => finish(false)}>
+              <button type="button" className="btn" onClick={() => finish(false)}>
                 Close the lid
               </button>
             )}
-          </>
+          </div>
         )}
-      </div>
+      </header>
       <p className="muted small-text tidy-play-line">
         {done ? 'All packed.' : `${out.length} of ${box.pieces.length} things still to pack.${box.tricky ? ' Fragile things: nothing heavy on top.' : ''}`}
       </p>
@@ -921,7 +931,7 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
               <TapeBand tape={tape} x={boxX} y={boxY - 10} w={box.w * C} h={box.h * C + 20} />
             )}
             <rect x={boxX + (box.w * C) / 2 - labelW / 2} y={boxY + (box.h * C) / 2 - 14} width={labelW} height={28} rx={4} fill="#fffaf0" />
-            <text x={boxX + (box.w * C) / 2} y={boxY + (box.h * C) / 2 + 5} textAnchor="middle" className="pk-lid-label">
+            <text x={boxX + (box.w * C) / 2} y={boxY + (box.h * C) / 2 + 5} textAnchor="middle" className="pk-lid-label" style={{ fontSize: labelFont }}>
               {label}
               {lidMarks}
             </text>
@@ -932,14 +942,14 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
         {said}
       </p>
       {done && (
-        <div className="tidy-finished">
+        <div className="dash-card tidy-finished">
           <p>
             <strong>{done.star ? '⭐ A perfect pack!' : 'Packed!'}</strong>{' '}
             {done.star ? `Every cell filled, nothing left out. ${label} is in the attic.` : `${label} is in the attic.`}
           </p>
           {tapes && <TapePicker tape={tape} onPick={onTape} heading="Pick a tape for the box" />}
           <div className="chips">
-            <button type="button" className="btn small primary" onClick={onBack}>
+            <button type="button" className="btn primary" onClick={onBack}>
               To the attic
             </button>
           </div>

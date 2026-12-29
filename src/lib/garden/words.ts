@@ -1,11 +1,16 @@
 import type { Garden, Plant, YearGarden } from './garden'
 import { SEASON_ICON, SEASON_LABEL } from './seasons'
 import type { Season } from './seasons'
+import { itemSpec } from './numbers'
+import type { GardenItemId } from './numbers'
 import { WEATHER_LINE } from './weather'
 import type { GardenWeather } from './weather'
-import { scenerySpec } from './scenery'
+import { arrivalLines, scenerySpec } from './scenery'
 import type { SceneryId } from './scenery'
 import { markOf } from './path'
+import { CORNERS } from './mapShape'
+import type { Corner } from './mapShape'
+import type { Newness } from './seen'
 import type { GardenPath, Stone } from './path'
 
 /**
@@ -14,43 +19,37 @@ import type { GardenPath, Stone } from './path'
  * hears instead of the picture.
  */
 
-const STAGE_WORD = { sprout: 'a sprout', young: 'growing', grown: 'grown' } as const
+const HERE = ['Upper left', 'Upper right', 'Lower right', 'Lower left'] as const
+const plantCount = (n: number) => `${n} plant${n === 1 ? '' : 's'}`
 
-/** "oak of The Name of the Wind": a plant in the middle of a sentence. */
-export const plantLine = (p: Plant) => `${p.kind.name.toLowerCase()} of ${p.book.title}`
+/** "Summer corner"; in the garden of books without a day the corners have no season: "Lower right corner". */
+export const cornerName = (corner: Corner, earlier = false) => `${earlier ? HERE[corner] : SEASON_LABEL[CORNERS[corner]]} corner`
+/** A corner's list, for a screen reader: "Summer corner, 33 plants". */
+export const cornerLabel = (corner: Corner, n: number, earlier = false) => `${cornerName(corner, earlier)}, ${plantCount(n)}`
+/** "in Summer", at the foot of a plant's card. */
+export const cornerPlace = (corner: Corner, earlier = false) => (earlier ? 'in this corner' : `in ${SEASON_LABEL[CORNERS[corner]]}`)
 
-/** A plant's button label: "Oak · The Name of the Wind · grown · 🌙 night-blooming · read 2 times". */
-export function plantLabel(p: Plant): string {
-  const parts = [p.kind.name, p.book.title, STAGE_WORD[p.stage]]
-  if (p.night) parts.push('🌙 night-blooming')
-  if (p.reads > 1) parts.push(`read ${p.reads} times`)
-  return parts.join(' · ')
+const extras = (p: Plant): string[] => [
+  ...(p.growth < 0.2 ? ['still a sprout'] : []),
+  ...(p.night ? ['night-blooming'] : []),
+  ...(p.reads === 2 ? ['read twice'] : p.reads > 2 ? [`read ${p.reads} times`] : []),
+]
+/** What the card says of a plant: "Rose · finished 14 May · read twice". */
+export const plantDetails = (p: Plant) => [p.kind.name, ...(p.since ? [`finished ${dayWords(p.since)}`] : []), ...extras(p)].join(' · ')
+/** What a screen reader says of a plant: "Rose, Beach Read, finished 14 May, new". */
+export const plantSpoken = (p: Plant, news?: Newness) =>
+  [p.kind.name, p.book.title, ...(p.since ? [`finished ${dayWords(p.since)}`] : []), ...(news === 'new' ? ['new'] : news ? ['has grown'] : []), ...extras(p)].join(', ')
+
+/** The path, for a screen reader: "Path of 2026: 344 reading days, 61 gold stones". */
+export function pathLabel(year: number, path: GardenPath | null | undefined): string {
+  const days = path?.stones.length ?? 0
+  const gold = path?.gold ?? 0
+  return `Path of ${year}: ${days} reading day${days === 1 ? '' : 's'}, ${gold} gold stone${gold === 1 ? '' : 's'}`
 }
-
-/** An empty spot's button label. */
-export const spotLabel = (bed: number, spot: number) => `Empty spot, bed ${bed + 1}, spot ${spot + 1}`
-
-/** The label a spot gets while a plant is picked up. */
-export const putHereLabel = (p: Plant, bed: number, spot: number) =>
-  `Put the ${plantLine(p)} in bed ${bed + 1}, spot ${spot + 1}`
-
-export const pickedUpSay = (p: Plant) => `Picked up the ${plantLine(p)}. Choose a spot.`
-export const LEFT_SAY = 'Left where it was.'
 
 export const seasonChip = (season: Season) => `${SEASON_ICON[season]} ${SEASON_LABEL[season]}`
 
-/**
- * "Next to arrive: a potting shed, after 12 more reading days" — the one quiet
- * line about scenery on its way (D-0083 §2). It is never a goal: nothing has to
- * be done for it, it simply comes.
- */
-export function nextSceneryLine(garden: Garden): string {
-  if (!garden.nextScenery) return 'Everything has arrived in the garden.'
-  const { name, toGo } = garden.nextScenery
-  return `Next to arrive: ${withArticle(name.toLowerCase())}, after ${toGo}`
-}
-
-/** "A hedge, a fence and a brook." — the scenery standing in the garden, for a screen reader. */
+/** "Garden stones, a fence and a brook." — the scenery standing in the garden, for a screen reader. */
 export function sceneryLine(ids: readonly SceneryId[]): string {
   if (!ids.length) return ''
   const names = ids.map((id) => withArticle(scenerySpec(id).name.toLowerCase()))
@@ -61,12 +60,13 @@ export function sceneryLine(ids: readonly SceneryId[]): string {
  * "114 plants · 12 in bloom · 212 stones" (T-0135 Design §5). A year with stones and no plants
  * yet says only "212 stones". `stones` false leaves the path out (the dashboard block).
  */
-export function countLine(year: YearGarden, stones = true): string {
+export function countLine(year: YearGarden, stones = true, season?: Season): string {
   const n = year.plants.length
   const s = stones ? (year.path?.stones.length ?? 0) : 0
   const path = s > 0 ? `${s} stone${s === 1 ? '' : 's'}` : ''
   if (n === 0 && path) return path
-  return [`${n} plant${n === 1 ? '' : 's'} · ${year.blooming} in bloom`, path].filter(Boolean).join(' · ')
+  // in winter so much of the garden flowers by itself that the number would look wrong beside it
+  return [`${n} plant${n === 1 ? '' : 's'}`, season === 'winter' ? '' : `${year.blooming} in bloom`, path].filter(Boolean).join(' · ')
 }
 
 /** "A path of 212 stones, 31 gold, 2 lanterns and 9 benches." — parts with none are left out. */
@@ -118,39 +118,53 @@ export function nextLine(garden: Garden): string {
 /** "a bench", "lanterns": a plural item takes no article. */
 export const withArticle = (name: string) => (name.endsWith('s') ? name : `a ${name}`)
 
-/** A locked item's line in the strip: "Pond · at 25 books". */
-export const lockedLine = (name: string, books: number) => `${name} · at ${books} books`
-
 const list = (parts: string[]): string =>
   parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
 
-const count = (n: number, one: string, many: string) => `${n === 1 ? 'one' : n === 2 ? 'two' : n} ${n === 1 ? one : many}`
-
 /**
  * The whole garden in one sentence, for a screen reader instead of the picture
- * (T-0061 §5): "Your 2026 garden in winter: 114 plants in 10 beds, 12 in bloom,
- * with a bench, a pond and a greenhouse, and two bees."
+ * (T-0061 §5): "Your 2026 garden in winter: 114 plants, 12 in bloom,
+ * with a bench, a pond and a greenhouse."
  *
  * The day's weather and the scenery that has arrived are said here too
  * (D-0083), so what she hears is what she would have seen.
  */
-export function gardenSentence(year: YearGarden, season: Season, weather?: GardenWeather, scenery: readonly SceneryId[] = []): string {
+export function gardenSentence(year: YearGarden, season: Season, weather?: GardenWeather, scenery: readonly SceneryId[] = [], items: readonly GardenItemId[] = []): string {
   const n = year.plants.length
   const where = year.year === 0 ? 'Your earlier garden' : `Your ${year.year} garden`
   const sky = weather ? `, with ${WEATHER_LINE[weather]}` : ''
   if (n === 0) return `${where} in ${SEASON_LABEL[season].toLowerCase()}${sky}: nothing planted yet.`
-  const parts = [`${n} plant${n === 1 ? '' : 's'} in ${year.beds} bed${year.beds === 1 ? '' : 's'}`, `${year.blooming} in bloom`]
+  const parts = [plantCount(n), `${year.blooming} in bloom`]
   // at most three items: ten of them read as a list, not as a garden
-  const items = [...year.items.keys()].slice(0, 3).map((i) => `a ${i === 'lanterns' ? 'set of lanterns' : i}`)
-  if (items.length) parts.push(`with ${list(items)}`)
-  const guests: string[] = []
-  if (year.visitors.bees) guests.push(count(year.visitors.bees, 'bee', 'bees'))
-  if (year.visitors.butterflies) guests.push(count(year.visitors.butterflies, 'butterfly', 'butterflies'))
-  if (year.visitors.birds) guests.push(count(year.visitors.birds, 'bird', 'birds'))
-  if (guests.length) parts.push(`and ${list(guests)}`)
+  const own = items.slice(0, 3).map((i) => withArticle(itemSpec(i).name.toLowerCase()))
+  if (own.length) parts.push(`with ${list(own)}`)
   const around = sceneryLine(scenery)
   return `${where} in ${SEASON_LABEL[season].toLowerCase()}${sky}: ${parts.join(', ')}.${around ? ` ${around}` : ''}`
 }
 
+/** "A pond now stands in the garden.": what her reading has brought since she last looked. */
+export function arrivedLine(items: readonly GardenItemId[], scenery: readonly SceneryId[]): string {
+  // the path is always there
+  const own = items.filter((i) => i !== 'path')
+  const n = own.length + scenery.length
+  if (n > 2) return `${n} new things have arrived in the garden.`
+  const says = own.map((i) => {
+    const name = itemSpec(i).name.toLowerCase()
+    return `${withArticle(name).replace(/^./, (c) => c.toUpperCase())} now stand${name.endsWith('s') ? '' : 's'} in the garden.`
+  })
+  return [...says, arrivalLines(scenery)].filter(Boolean).join(' ')
+}
+
+/**
+ * The one line under the garden (T-0289 Design §1): how many plants there are, and the first thing there is
+ * to say. It never says that a job waits, and never counts them (D-0156).
+ */
+export function gardenLine(garden: Garden, year: YearGarden, says: readonly string[]): string {
+  const n = year.plants.length
+  const first = says.find(Boolean) ?? ''
+  if (n) return [plantCount(n), first].filter(Boolean).join(' · ')
+  return [garden.plants ? EMPTY_YEAR : EMPTY_GARDEN, first].filter(Boolean).join(' ')
+}
+
 export const EMPTY_GARDEN = 'Finish a book and the first plant appears.'
-export const emptyYear = (label: string) => (label === 'Earlier' ? 'Nothing finished before the dates were noted.' : `Nothing finished in ${label}.`)
+export const EMPTY_YEAR = 'No plants yet.'
