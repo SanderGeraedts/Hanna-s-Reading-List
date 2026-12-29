@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { poseBasis, poseQuaternion, shelfHardcover } from './BookMesh'
+import { poseBasis, poseQuaternion } from './BookMesh'
+import { plainLook, shelfPiece } from './bookGeometry'
+import { PANEL_PROUD } from '#/lib/bookBuild'
 import { footprint } from '#/lib/shelfLayout'
 import { facesToPaint } from '#/lib/bookFaces'
 import type { BookPose } from '#/lib/pose'
@@ -15,7 +17,7 @@ const dims = { w: 0.2, h: 0.3, t: 0.04 }
 
 /** The box a book's shelf piece fills once it is turned into its pose. */
 function turnedBox(pose: BookPose) {
-  const piece = shelfHardcover(dims)
+  const piece = shelfPiece(dims, plainLook())
   const g = piece.clone()
   g.applyQuaternion(poseQuaternion(pose))
   g.computeBoundingBox()
@@ -37,12 +39,14 @@ const facing = (pose: BookPose, local: THREE.Vector3) =>
 
 describe('a pose turns the book to the footprint the decision gives it', () => {
   for (const pose of ['standing', 'faceout', 'flat'] as const)
-    it(`${pose}: the turned book fills exactly along × up × deep`, () => {
+    it(`${pose}: the turned book fills exactly along × up × deep, but for its raised spine panel`, () => {
       const f = footprint(dims, pose)
       const size = turnedBox(pose)
-      expect(size.x).toBeCloseTo(f.along, 6)
+      // the panel stands out at the spine: towards her, or to the side face-out
+      const [x, z] = pose === 'faceout' ? [PANEL_PROUD, 0] : [0, PANEL_PROUD]
+      expect(size.x).toBeCloseTo(f.along + x, 6)
       expect(size.y).toBeCloseTo(f.up, 6)
-      expect(size.z).toBeCloseTo(f.deep, 6)
+      expect(size.z).toBeCloseTo(f.deep + z, 6)
     })
 })
 
@@ -74,9 +78,9 @@ describe('which side looks at her', () => {
   })
 })
 
-describe('the shelf piece itself is unchanged by a pose (D-0035)', () => {
+describe('the shelf piece itself is unchanged by a pose (D-0158)', () => {
   it('stays one geometry with two groups', () => {
-    const piece = shelfHardcover(dims)
+    const piece = shelfPiece(dims, plainLook())
     expect(piece.groups).toHaveLength(2)
     piece.dispose()
   })

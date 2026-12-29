@@ -97,35 +97,6 @@ export function coverRoughness(book: Book, digital = true): number {
   return FINISH_ROUGHNESS[bookFinish(book)]
 }
 
-const YEAR_MS = 365.25 * 86_400_000
-
-/**
- * How yellow the page edges are, 0 (white paper) to 1 (old, yellow paper):
- * mostly by the year it was published, a little more the longer she has had it.
- * A wish (shop-new) is always crisp.
- */
-export function paperAge(book: Pick<Book, 'year' | 'addedAt' | 'wish'>, now: number): number {
-  if (book.wish) return 0
-  const nowYear = new Date(now).getUTCFullYear()
-  const old = typeof book.year === 'number' && book.year > 0 ? Math.max(0, nowYear - book.year) : 0
-  const byYear = Math.min(1, Math.max(0, (old - 3) / 70))
-  const held = book.addedAt > 0 ? Math.max(0, (now - book.addedAt) / YEAR_MS) : 0
-  const byHeld = Math.min(1, held / 8)
-  return Math.min(1, byYear * 0.8 + byHeld * 0.2)
-}
-
-const NEW_PAPER: [number, number, number] = [255, 255, 255]
-const OLD_PAPER: [number, number, number] = [236, 206, 150]
-
-/**
- * The tint the page edges are multiplied with (the paper texture itself is a
- * fresh cream): white for new paper, a warm yellow for old paper.
- */
-export function paperTint(age: number): string {
-  const a = Math.min(1, Math.max(0, age))
-  return `#${NEW_PAPER.map((v, i) => Math.round(v + (OLD_PAPER[i] - v) * a).toString(16).padStart(2, '0')).join('')}`
-}
-
 /**
  * How worn a book looks, 0 to 1: subtle, and more with every read (sleep reads
  * count: it's looks, not a reward). A wish is shop-new.
@@ -325,13 +296,119 @@ export function spineParts(book: Book, series?: { key: string; index?: number; b
   }
 }
 
-/** A paperback (or a library paperback): a soft card cover, flush with the pages, not hard boards. */
-export function isSoftcover(book: Book, digital = true): boolean {
-  if (shelfKind(book, digital) !== 'paper') return false
-  const finish = bookFinish(book)
-  if (finish === 'gloss') return true
-  return finish === 'library' && !formatsOf(book).includes('hardcover')
+/**
+ * The four shapes of a paper book (D-0158): a small chubby pocket book, a floppy paperback, a stiff
+ * hardcover and a tall, thick hardcover. Worked out from the book when it is drawn, never saved.
+ */
+export type BookShape = 'pocket' | 'paperback' | 'hardcover' | 'tall'
+export const BOOK_SHAPES: readonly BookShape[] = ['pocket', 'paperback', 'hardcover', 'tall']
+
+/** Boards round the pages (hardcover, tall), or a soft card cover flush with them (pocket, paperback). */
+export const hasBoards = (shape: BookShape) => shape === 'hardcover' || shape === 'tall'
+
+/**
+ * A number from 0 to 1 out of a text, its bits mixed at the end: the plain hash gives ids that
+ * differ only in their last letter nearly the same number, so neighbours would all look alike.
+ */
+export function mixedHash(s: string): number {
+  let x = hash(s)
+  x ^= x >>> 16
+  x = Math.imul(x, 0x45d9f3b)
+  x ^= x >>> 16
+  return (x >>> 0) / 4294967296
 }
+
+const goodNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0
+const hasGenre = (book: Pick<Book, 'genres'>, names: readonly string[]) => !!book.genres?.some((g) => typeof g === 'string' && names.includes(g.trim().toLowerCase()))
+
+/** How likely each shape is, by genre: pocket, paperback, hardcover, tall (percent). The first row that fits counts. */
+type Shares = readonly [number, number, number, number]
+const GENRE_SHARES: ReadonlyArray<readonly [readonly string[], Shares]> = [
+  [["children's", 'graphic novel'], [0, 25, 45, 30]],
+  [['crime', 'mystery', 'thriller', 'horror', 'humour'], [40, 40, 15, 5]],
+  [['romance', 'young adult'], [25, 50, 20, 5]],
+  [['fantasy', 'science fiction', 'dystopian', 'mythology', 'adventure', 'historical fiction'], [15, 40, 25, 20]],
+  [['classics', 'poetry'], [45, 20, 30, 5]],
+  [['biography', 'self-help', 'non-fiction'], [5, 40, 30, 25]],
+]
+
+/**
+ * A paper book's shape on its own (D-0158 §2): a filled-in Hardcover or Paperback decides the
+ * binding; the rest follows from its length, year and genre, with a pick fixed by its id.
+ */
+export function shapeOf(book: Book): BookShape {
+  const pages = shelfPages(book, false)
+  const shares: number[] = goodNumber(pages) && pages >= 560
+    ? [0, 35, 25, 40]
+    : goodNumber(book.year) && book.year < 1990
+      ? [45, 20, 30, 5]
+      : [...(GENRE_SHARES.find(([names]) => hasGenre(book, names))?.[1] ?? [20, 45, 22, 13])]
+  // a short book is never a tall, thick one
+  if (goodNumber(pages) && pages < 200) {
+    shares[0] += shares[3]
+    shares[3] = 0
+  }
+  const formats = formatsOf(book)
+  if (formats.includes('hardcover')) shares[0] = shares[1] = 0
+  else if (formats.includes('paperback')) shares[2] = shares[3] = 0
+  let pick = mixedHash(`shape:${book.id}`) * shares.reduce((a, b) => a + b, 0)
+  for (let i = 0; i < shares.length; i++) {
+    pick -= shares[i]
+    if (pick < 0) return BOOK_SHAPES[i]
+  }
+  return 'paperback'
+}
+
+/**
+ * The shape of a book in a series that stands in `shape`: the same, unless its own filled-in
+ * format says otherwise, then it keeps its own binding (at the series' height).
+ */
+export function shapeInSeries(book: Book, shape: BookShape): BookShape {
+  const formats = formatsOf(book)
+  if (formats.includes('hardcover')) return hasBoards(shape) ? shape : 'hardcover'
+  if (formats.includes('paperback')) return hasBoards(shape) ? 'paperback' : shape
+  return shape
+}
+
+/** The three papers (D-0158): a clear step apart, instead of a slowly sliding yellow. */
+export type Paper = 'white' | 'cream' | 'yellowed'
+/** What the near-white paper picture is multiplied with. */
+export const PAPER_TINT: Record<Paper, string> = { white: '#ffffff', cream: '#f3e2bd', yellowed: '#e3bd7a' }
+
+export function paperOf(book: Book, shape: BookShape): Paper {
+  if (book.wish) return 'white'
+  if (goodNumber(book.year) && (book.year < 1990 || (shape === 'pocket' && book.year < 2005))) return 'yellowed'
+  if (wearTier(book) === 'battered') return 'yellowed'
+  if (hasGenre(book, ['non-fiction', 'self-help', 'biography', "children's", 'graphic novel'])) return 'white'
+  return hasBoards(shape) && mixedHash(`paper:${book.id}`) < 0.35 ? 'white' : 'cream'
+}
+
+/** Rough-cut pages: some of the prettier hardcovers. */
+export function roughOf(book: Book, shape: BookShape): boolean {
+  return hasBoards(shape) && hasGenre(book, ['fantasy', 'historical fiction', 'mythology', 'classics', 'poetry']) && mixedHash(`rough:${book.id}`) < 0.35
+}
+
+/** The ribbons' colours: burgundy, deep blue, moss. */
+export const RIBBONS = ['#9c2f45', '#2f4a8c', '#4d6b3a'] as const
+
+/** A hardcover's ribbon colour (its head band has it too), and whether it has a ribbon at all. */
+export interface BookRibbon {
+  colour: 0 | 1 | 2
+  ribbon: boolean
+}
+
+/** Ribbon and head band: only between boards; the prettier genres more often. Never the colour nearest the spine's. */
+export function ribbonOf(book: Book, shape: BookShape): BookRibbon | undefined {
+  if (!hasBoards(shape)) return undefined
+  const share = (shape === 'tall' ? 0.6 : 0.3) + (hasGenre(book, ['classics', 'poetry', 'fantasy', 'mythology', 'romance']) ? 0.25 : 0)
+  const away = (c: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) - (parseInt(book.color?.slice(i, i + 2) ?? '', 16) || 0))
+    return r * r + g * g + b * b
+  }
+  const clear = ([0, 1, 2] as Array<0 | 1 | 2>).sort((a, b) => away(RIBBONS[b]) - away(RIBBONS[a])).slice(0, 2)
+  return { colour: clear[mixedHash(`ribbon-colour:${book.id}`) < 0.5 ? 0 : 1], ribbon: mixedHash(`ribbon:${book.id}`) < share }
+}
+
 
 /** The small ornament on a book's designed plain cover (no cover picture), by its first matching genre. */
 export type Ornament = 'sword' | 'heart' | 'magnifier' | 'teacup' | 'moon' | 'star' | 'leaf' | 'quill' | 'flourish'

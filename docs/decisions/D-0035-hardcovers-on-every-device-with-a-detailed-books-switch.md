@@ -2,12 +2,12 @@
 id: D-0035
 title: "Books are hardcovers on every device again, drawn as one light piece on the shelf, with a Detailed books switch per device"
 description: "Phones show the hardcovers (pages, boards, spine, ridges) again, as the computer does; on the shelf each hardcover is one merged piece of at most two draws, the full parts only for a book taken out; a Detailed books switch in the 🎨 room panel, kept per device and on by default, turns them into the simple blocks; the SafeBookshelf note stays."
-status: Accepted
+status: Replaced
 date: 2026-11-22
 decided_by: requester
 overrules: []
 replaces: []
-replaced_by: []
+replaced_by: [D-0158]
 resolves: []
 tags: [bookshelf, phone, performance, room]
 ---

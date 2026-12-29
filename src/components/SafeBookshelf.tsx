@@ -39,7 +39,7 @@ export function SafeBookshelf({ onRoom, ...props }: BookshelfSceneProps & { onRo
       <ShelfError
         details={failed}
         onRetry={retry}
-        // offered while the books are detailed, never switched by itself (D-0035)
+        // offered while the books are detailed, never switched by itself (D-0158)
         onSimpleBooks={
           room.detailedBooks && onRoom
             ? () => {

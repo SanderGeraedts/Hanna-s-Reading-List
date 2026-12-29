@@ -30,6 +30,8 @@ export interface InspectFrame {
   fill: number
   yShift: number
   xShift: number
+  /** how much smaller than on the shelf the book is drawn while it is out (openScale), 1 when left out */
+  scale?: number
 }
 
 export const DEFAULT_INSPECT: Readonly<InspectFrame> = { fill: 0.6, yShift: 0, xShift: 0 }
@@ -107,6 +109,19 @@ export const PANEL_RIGHT_PX = 20
 export const panelLeft = (width: number) => width - PANEL_RIGHT_PX - Math.min(PANEL_WIDTH_PX, width - 2 * PANEL_RIGHT_PX)
 /** the screens on which the panel is a sheet at the bottom (`SHEET_QUERY` in BookPanel) */
 export const SHEET_MAX_WIDTH = PHONE_MAX_WIDTH
+
+/**
+ * The tallest an opened book counts for the camera, in metres (T-0283): with the sheet at its highest
+ * the camera then steps back 0.4 m at most (T-0037), also for the tallest hardcover (0.36).
+ */
+export const OPEN_BOOK_H = 0.33
+
+/**
+ * How much smaller a book of height `h` is drawn while it is out, so it can be nearer to the camera:
+ * it looks exactly as big and stands in the same spot on the screen, but the camera needn't step
+ * back so far. `hand` is its shape's share of the usual size on screen (HAND_SIZE).
+ */
+export const openScale = (h: number, hand = 1) => (h > 0 ? Math.min(1, (OPEN_BOOK_H * hand) / h) : 1)
 
 /** distance from the camera at which a book of height `h` fills `fill` of the view's height */
 export function inspectDistance(h: number, fill: number, fov: number) {

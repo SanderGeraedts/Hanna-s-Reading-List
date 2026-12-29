@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { LADDER, LET_GO, handHolds, ladderDragX, ladderOutAt, ladderReach, ladderShape, ladderShows, ladderStep, ladderTarget, scrollShare, trayHeight, trayOrder } from './libraryLadder'
+import { LADDER, LET_GO, TRAY, handHolds, ladderDragX, ladderOutAt, ladderReach, ladderShape, ladderShows, ladderStep, ladderTarget, scrollShare, trayHeight, trayOrder } from './libraryLadder'
+import { BOOK_HEIGHT, MAX_COVER_W } from './shelfLayout'
+import { STACK_JITTER } from './shelfNudges'
 
 describe('the rolling library ladder (D-0134 §4)', () => {
   it('shows whenever her switch is on, on the phone too (4 Dec 2026)', () => {
@@ -78,6 +80,11 @@ describe('the tray on the ladder: her Now-reading books (Hanna, 2 December)', ()
     expect(trayHeight(2, 3)).toBeCloseTo(1.7, 9)
     expect(trayHeight(0.4, 3)).toBe(LADDER.rungEvery * 2)
     expect(trayHeight(5, 3)).toBe(2.75)
+  })
+
+  it('the tray holds the tallest and the widest book of a stack laid by hand (T-0283)', () => {
+    expect(TRAY.w / 2).toBeGreaterThanOrEqual(BOOK_HEIGHT.max / 2 + STACK_JITTER)
+    expect(TRAY.d).toBeGreaterThanOrEqual(MAX_COVER_W)
   })
 
   it('moves by hand along the rail with her pointer, never off it (Hanna, 2 December)', () => {

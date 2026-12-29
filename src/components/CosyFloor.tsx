@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Book } from '#/lib/library'
 import type { Wallpaper } from '#/lib/room'
 import { SHELF, bookDims } from '#/lib/shelfLayout'
+import type { BookBody } from '#/lib/shelfLayout'
 import { coverAtSize } from '#/lib/cover'
 import { STEAM_OPACITY, mergePainted, steamGeometry } from './CosyExtras'
 import type { Piece } from './CosyExtras'
@@ -319,14 +320,14 @@ function seededTurn(key: string): number {
 }
 
 /** The books in the pile, top first: her Up next (number 1 on top), or three plain pretty ones. */
-export function pileBooks(upNext: readonly Book[], wallpaper: Wallpaper, room: number = pileRoom(0)): PileBook[] {
+export function pileBooks(upNext: readonly Book[], wallpaper: Wallpaper, room: number = pileRoom(0), bodies?: ReadonlyMap<string, BookBody>): PileBook[] {
   if (upNext.length === 0) {
     const colours = [RUG_COLOURS[wallpaper].main, ...PLAIN_BOOKS]
     const plain = colours.map((colour, i) => ({ colour, w: 0.14 - i * 0.008, t: 0.024 + (i % 2) * 0.008, h: 0.205 - i * 0.012, turn: [0.12, -0.1, 0.06][i] }))
     return fitIn(plain, room)
   }
   const books = upNext.map((b) => {
-    const dims = bookDims(b)
+    const dims = bodies?.get(b.id)?.dims ?? bookDims(b, false)
     return {
       id: b.id,
       colour: b.color || '#8e6b54',
@@ -520,6 +521,7 @@ export function CosyFloor({
   portrait,
   bedtime,
   upNext,
+  bodies,
   onOpen,
   layout,
   lite,
@@ -534,6 +536,8 @@ export function CosyFloor({
   bedtime: boolean
   /** her Up next books for the pile, number 1 first */
   upNext: readonly Book[]
+  /** the books' sizes, worked out from her whole library (D-0158) */
+  bodies?: ReadonlyMap<string, BookBody>
   /** opens a book (null while a book is open, a drag or arranging is on) */
   onOpen: ((id: string) => void) | null
   /** where the pieces lie on a computer (cosyLayout) */
@@ -550,7 +554,7 @@ export function CosyFloor({
   const upKey = upNext.map((b) => `${b.id}|${b.color}|${b.coverUrl ?? ''}|${b.pages ?? ''}`).join(',')
   const room = pileRoom(pileAt?.y ?? 0)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const books = useMemo(() => pileBooks(upNext, wallpaper, room), [upKey, wallpaper, room])
+  const books = useMemo(() => pileBooks(upNext, wallpaper, room, bodies), [upKey, wallpaper, room, bodies])
   const tea = portrait ? null : layout.tea
   return (
     <group name="cosy-floor">

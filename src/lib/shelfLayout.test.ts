@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { CROWN_HEIGHT, SHELF, bookDims, computeLayout, fitShelf, shelfFitFor, topGap } from './shelfLayout'
+import { CROWN_HEIGHT, bookDims, computeLayout, fitShelf, shelfFitFor, topGap } from './shelfLayout'
 import { AVG_SPINE, BOOKS_PER_SHELF } from './tallCase'
 import { arrangementSeparators } from './separators'
 
@@ -82,8 +82,6 @@ describe('the computer bookcase keeps its width and grows taller (D-0134, replac
       expect(perShelf, `${w} px`).toBeGreaterThanOrEqual(BOOKS_PER_SHELF.min - 1)
       expect(perShelf, `${w} px`).toBeLessThanOrEqual(BOOKS_PER_SHELF.max + 1)
     }
-    // and an average book is what bookDims draws for a 280-page paperback
-    expect(bookDims(many(1)[0]).t + SHELF.gap).toBeCloseTo(AVG_SPINE, 4)
   })
 
   it('a full library of average books fills about 25 to 30 a shelf', () => {

@@ -66,10 +66,10 @@ describe('flat books stack (D-0044 §5)', () => {
     expect(slot('f1').row).toBe(slot('f3').row)
     expect(Math.abs(slot('f2').x - slot('f1').x)).toBeLessThanOrEqual(STACK_SHIFT + 1e-9)
     expect(Math.abs(slot('f3').x - slot('f1').x)).toBeLessThanOrEqual(STACK_SHIFT + 1e-9)
-    const t = layout.dims.get('f1')!.t
-    expect(slot('f1').y - rowFloorY(slot('f1').row, layout.rows)).toBeCloseTo(t / 2, 9)
-    expect(slot('f2').y - slot('f1').y).toBeCloseTo(t, 9)
-    expect(slot('f3').y - slot('f2').y).toBeCloseTo(t, 9)
+    const t = (id: string) => layout.dims.get(id)!.t
+    expect(slot('f1').y - rowFloorY(slot('f1').row, layout.rows)).toBeCloseTo(t('f1') / 2, 9)
+    expect(slot('f2').y - slot('f1').y).toBeCloseTo((t('f1') + t('f2')) / 2, 9)
+    expect(slot('f3').y - slot('f2').y).toBeCloseTo((t('f2') + t('f3')) / 2, 9)
   })
 
   it('takes one book of room along the shelf, and the packing goes on after it', () => {
@@ -138,7 +138,8 @@ describe('a pose that cannot fit falls back to standing (D-0044 §7, D-0073 §1)
  */
 describe('a pose on a narrow case (D-0073 §1)', () => {
   const phone = { innerWidth: 0.55, minRows: 6 }
-  const flat = (id: string) => book(id, `Flat ${id}`, { pose: 'flat', pages: 300 })
+  // hardcovers: the tallest books, so the widest lying down
+  const flat = (id: string) => book(id, `Flat ${id}`, { pose: 'flat', pages: 300, formats: ['hardcover'] })
 
   /** enough standing books to fill the decorated shelf and reach the one below it */
   const filler = (n: number) => Array.from({ length: n }, (_, i) => book(`fill${i}`, `Standing ${i}`, { pages: 600 }))

@@ -60,7 +60,7 @@ describe('make the room yours', () => {
     expect(r.decor.length).toBe(DEFAULT_ROOM.decor.length)
   })
 
-  it('draws detailed books by default, and only a saved false turns them off (D-0035)', () => {
+  it('draws detailed books by default, and only a saved false turns them off (D-0158)', () => {
     expect(DEFAULT_ROOM.detailedBooks).toBe(true)
     expect(cleanRoom({}).detailedBooks).toBe(true)
     for (const v of [undefined, null, 'no', 1, 0, 'false']) expect(cleanRoom({ detailedBooks: v }).detailedBooks).toBe(true)

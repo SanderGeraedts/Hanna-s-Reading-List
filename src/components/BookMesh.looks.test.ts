@@ -1,89 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { BODY_WEAR, curvedSpine, glowColour, hardcoverParts, hardcoverSizes, shelfBlock, shelfHardcover, takeShelfHardcover } from './BookMesh'
+import { glowColour, shelfBlock } from './BookMesh'
+import { plainLook, shelfPiece } from './bookGeometry'
 import { GOLD, contrastRatio, spineColours, spineTone } from './textures'
 import { SHELF_LIGHT, shelfLightLevel } from '#/lib/roomExtras'
 import { STRIP, stripSpots } from './ShelfLight'
 import { SHELF, rowFloorY } from '#/lib/shelfLayout'
-
-describe('a paperback is soft, a hardcover has boards (BOOKS A)', () => {
-  const dims = { w: 0.19, h: 0.29, t: 0.034 }
-  it('a paperback cover is thinner and flush with its pages', () => {
-    const hard = hardcoverSizes(dims)
-    const soft = hardcoverSizes(dims, true)
-    expect(soft.board).toBeLessThan(hard.board / 2)
-    expect(soft.over).toBeLessThan(hard.over / 4)
-  })
-  it('is still one shelf piece of two groups (paper, cover), at most 300 vertices, the full size', () => {
-    const g = shelfHardcover(dims, true)
-    expect(g.groups.length).toBe(2)
-    expect(g.attributes.position.count).toBeLessThanOrEqual(300)
-    g.computeBoundingBox()
-    const size = g.boundingBox!.getSize(new THREE.Vector3())
-    // its softly curved spine bows out a little past the covers (T-0227)
-    expect(size.x).toBeGreaterThan(dims.w)
-    expect(size.x).toBeLessThan(dims.w + dims.t * 0.1)
-    expect(size.y).toBeCloseTo(dims.h, 6)
-    expect(size.z).toBeCloseTo(dims.t, 6)
-  })
-  it('soft and hard books of one size do not share a shelf geometry', () => {
-    const a = takeShelfHardcover(dims)
-    const b = takeShelfHardcover(dims, true)
-    const c = takeShelfHardcover(dims, true)
-    expect(a.geometry).not.toBe(b.geometry)
-    expect(b.geometry).toBe(c.geometry)
-    ;[a, b, c].forEach((x) => x.release())
-  })
-})
-
-describe('soft spines and wear on the whole book (T-0227, Hanna 17 December 2026)', () => {
-  const dims = { w: 0.19, h: 0.29, t: 0.034 }
-  const span = (g: THREE.BufferGeometry) => {
-    g.computeBoundingBox()
-    return g.boundingBox!.getSize(new THREE.Vector3())
-  }
-  it("a hardcover's spine is square (within its own board), a paperback's bows out", () => {
-    const s = hardcoverSizes(dims)
-    expect(span(curvedSpine(s.board, dims.h, dims.t, false)).x).toBeLessThanOrEqual(s.board + 1e-9)
-    const p = hardcoverSizes(dims, true)
-    expect(span(curvedSpine(p.board, dims.h, dims.t, true)).x).toBeGreaterThan(p.board * 1.5)
-  })
-  it('the spine shows its whole picture, unstretched: the texture follows the height (Hanna, 21 December 2026)', () => {
-    for (const soft of [false, true]) {
-      const s = hardcoverSizes(dims, soft)
-      const g = curvedSpine(s.board, dims.h, dims.t, soft)
-      const pos = g.attributes.position
-      const uv = g.attributes.uv
-      const face = g.groups.find((grp) => grp.materialIndex === 1)!
-      for (let k = face.start; k < face.start + face.count; k++) {
-        const i = g.index!.getX(k)
-        // v runs from 0 at the bottom to 1 at the top, in step with the spine's own height
-        expect(uv.getY(i)).toBeCloseTo((pos.getY(i) + dims.h / 2) / dims.h, 6)
-      }
-    }
-  })
-  it('a battered book splays and its corners are softer; a new one is crisp', () => {
-    expect(BODY_WEAR.new).toEqual({ round: 0, corner: 0, fan: 0, lift: 0 })
-    expect(span(shelfHardcover(dims, false, 'battered')).z).toBeGreaterThan(dims.t + BODY_WEAR.battered.fan)
-    expect(span(shelfHardcover(dims, false, 'new')).z).toBeCloseTo(dims.t, 6)
-    // the front board's fore-edge top corner: drawn in on a battered book, square on a new one
-    const corner = (tier: 'new' | 'battered') => {
-      const pos = hardcoverParts(dims, false, tier).front.attributes.position
-      let best = Infinity
-      for (let i = 0; i < pos.count; i++) best = Math.min(best, Math.hypot(dims.w / 2 - pos.getX(i), dims.h / 2 - pos.getY(i)))
-      return best
-    }
-    expect(corner('battered')).toBeGreaterThan(corner('new') * 2)
-  })
-  it('the wear steps share one shape per size and step', () => {
-    const a = takeShelfHardcover(dims, false, 'loved')
-    const b = takeShelfHardcover(dims, false, 'loved')
-    const c = takeShelfHardcover(dims, false, 'battered')
-    expect(a.geometry).toBe(b.geometry)
-    expect(a.geometry).not.toBe(c.geometry)
-    ;[a, b, c].forEach((x) => x.release())
-  })
-})
 
 describe('the warm shelf light', () => {
   it('is stronger in the evening, and a gentle lift by day', () => {
@@ -140,9 +62,9 @@ describe('page lines on every page edge (T-0227, Hanna 17 December 2026)', () =>
   it('stands the lines upright on the fore-edge of the simple shelf block', () => {
     followsThickness(foreEdge(shelfBlock(dims)))
   })
-  it('stands the lines upright on the fore-edge of the shelf hardcover', () => {
+  it('stands the lines upright on the fore-edge of a shelf hardcover', () => {
     // only the page block faces +x at the fore-edge's middle; the boards' rounded edges are cloth
-    const g = shelfHardcover(dims, false, 'fresh')
+    const g = shelfPiece(dims, plainLook('hardcover', 'fresh'))
     const paper = g.groups[0]
     followsThickness(foreEdge(g, new Set(Array.from(g.index!.array.slice(paper.start, paper.start + paper.count)))))
   })

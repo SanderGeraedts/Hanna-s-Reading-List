@@ -3,9 +3,13 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import { CROWN_HEIGHT } from '#/lib/shelfLayout'
-import type { BookDims } from '#/lib/shelfLayout'
+import type { BookBody, BookDims } from '#/lib/shelfLayout'
+import { cleanEdges } from '#/lib/edges'
 import { stackSpan } from '#/lib/shelfNudges'
-import { poseQuaternion, shelfBlock, takeShelfHardcover } from './BookMesh'
+import type { Book } from '#/lib/library'
+import { wearTier } from '#/lib/bookLooks'
+import { poseQuaternion, shelfBlock } from './BookMesh'
+import { plainLook, takeShelfPiece } from './bookGeometry'
 
 /**
  * The Now-reading stack (T-0138, D-0106 §6): up to 4 of her books on Reading lying flat on top
@@ -17,6 +21,9 @@ import { poseQuaternion, shelfBlock, takeShelfHardcover } from './BookMesh'
 export function ReadingStack({
   ids,
   dims,
+  bodies,
+  books: byId,
+  lite,
   caseHeight,
   innerWidth,
   detailed,
@@ -31,6 +38,10 @@ export function ReadingStack({
   /** nearest the end first: the first lies on top */
   ids: string[]
   dims: Map<string, BookDims>
+  /** the shape of each paper book, so it lies here as it stands on the shelf (D-0158) */
+  bodies: ReadonlyMap<string, BookBody>
+  books: ReadonlyMap<string, Book>
+  lite: boolean
   caseHeight: number
   innerWidth: number
   detailed: boolean
@@ -54,7 +65,7 @@ export function ReadingStack({
   return (
     <group>
       {placed.map((b) => (
-        <StackBook key={b.id} {...b} detailed={detailed} shared={shared} hovered={hovered === b.id} onHover={onHover} onOpen={onOpen} />
+        <StackBook key={b.id} {...b} body={bodies.get(b.id)} book={byId.get(b.id)} lite={lite} detailed={detailed} shared={shared} hovered={hovered === b.id} onHover={onHover} onOpen={onOpen} />
       ))}
     </group>
   )
@@ -68,6 +79,9 @@ const FLAT = poseQuaternion('flat')
 function StackBook({
   id,
   d,
+  body,
+  book,
+  lite,
   x,
   y,
   yaw,
@@ -79,6 +93,9 @@ function StackBook({
 }: {
   id: string
   d: BookDims
+  body?: BookBody
+  book?: Book
+  lite: boolean
   x: number
   y: number
   yaw: number
@@ -90,14 +107,14 @@ function StackBook({
 }) {
   const group = useRef<THREE.Group>(null)
   const mesh = useRef<THREE.Mesh>(null)
+  const tier = book ? wearTier(book) : 'new'
+  const rough = !!body?.rough && !cleanEdges(book?.edges)
   const piece = useMemo(() => {
-    if (detailed) {
-      const hc = takeShelfHardcover(d)
-      return { geometry: hc.geometry, release: hc.release }
-    }
-    const geometry = shelfBlock(d)
+    // no ribbon: a book lying here shows only the marker it has
+    if (detailed && body) return takeShelfPiece(d, { ...plainLook(body.shape, tier), rough, ...(body.ribbon && { colour: body.ribbon.colour }) }, lite)
+    const geometry = shelfBlock(d, !!body)
     return { geometry, release: () => geometry.dispose() }
-  }, [detailed, d])
+  }, [detailed, d, body, tier, rough, lite])
   useEffect(() => () => piece.release(), [piece])
   const quaternion = useMemo(() => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw).multiply(FLAT), [yaw])
   const lift = useRef(0)

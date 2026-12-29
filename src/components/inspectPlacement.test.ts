@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import type { Book } from '#/lib/library'
-import { SHELF, computeLayout, fitShelf } from '#/lib/shelfLayout'
+import { BOOK_HEIGHT, SHAPE_SIZE, SHELF, computeLayout, fitShelf } from '#/lib/shelfLayout'
+import { BOOK_SHAPES } from '#/lib/bookLooks'
+import { HAND_SIZE } from '#/lib/bookBuild'
 import { FOV, cameraZ, frameCase } from './cameraAim'
 import { CLIP_OUT, MATCH_FORWARD } from './BookMesh'
 import { SHEET_MAX, SHEET_MIN_PX } from './BookPanel'
@@ -15,6 +17,8 @@ import {
   inspectDistance,
   inspectPlacement,
   landscapeInspect,
+  OPEN_BOOK_H,
+  openScale,
   openingSheetPx,
   panelLeft,
   portraitInspect,
@@ -254,6 +258,8 @@ function projectBook(o: {
   frame: InspectFrame
   bookH: number
   clip: boolean
+  /** how much smaller it is drawn than on the shelf (openScale); `bookH` is its drawn height */
+  scale?: number
 }) {
   const y = 0.8
   const camera = new THREE.PerspectiveCamera(FOV, o.aspect, NEAR, 60)
@@ -269,7 +275,7 @@ function projectBook(o: {
     mid: at(0, 0),
     cover: at(0, o.bookH / 2),
     // the top of the clip for a book with one, else the top of the book
-    top: at(0, o.bookH / 2 + (o.clip ? CLIP_OUT : 0)),
+    top: at(0, o.bookH / 2 + (o.clip ? CLIP_OUT * (o.scale ?? 1) : 0)),
     bottom: at(0, -o.bookH / 2),
     left: at(-w / 2, 0),
     right: at(w / 2, 0),
@@ -294,8 +300,10 @@ function shelfAt(width: number, height: number, zoom: number) {
 
 interface AtCap {
   zoom: number
+  /** the height it is drawn at (T-0283: a tall book smaller than on the shelf, and nearer) */
   bookH: number
   clip: boolean
+  scale: number
   what: string
   aspect: number
   frame: InspectFrame
@@ -330,13 +338,18 @@ describe('T-0037 F1: on the phone the sheet stops where the open book still has 
         const zoom1Z = shelfAt(width, height, 1).zoomZ
         for (const zoom of [1, 1.5, 2, 3]) {
           const { aspect, frame: caseFrame, zoomZ, shortest, tallest } = shelfAt(width, height, zoom)
-          for (const bookH of [shortest, tallest]) {
+          // as the scene does: every shape at its own share of the size on screen, drawn at openScale
+          const sizes = [...[shortest, tallest, BOOK_HEIGHT.max].map((h) => [h, 1]), ...BOOK_SHAPES.map((s) => [SHAPE_SIZE[s].h[1], HAND_SIZE[s]])]
+          for (const [shelfH, hand] of sizes) {
+            const scale = openScale(shelfH, hand)
+            const bookH = shelfH * scale
             for (const clip of [false, true]) {
               const frame = { ...DEFAULT_INSPECT }
-              portraitInspect(frame, cap, aspect, header, clipOf(bookH, clip))
+              portraitInspect(frame, cap, aspect, header, clipOf(shelfH, clip))
+              frame.fill *= hand
               const p = inspectPlacement({ cameraZ: zoomZ, caseFront: CASE_FRONT, bookH, bookW: bookH * WIDEST, bookT: 0.04, fill: frame.fill, fov: FOV })
-              const what = `${label}, sheet ${cap.toFixed(3)}, zoom ${zoom}, book ${bookH.toFixed(3)}${clip ? ' with a clip' : ''}: fill ${frame.fill.toFixed(4)}, camera ${p.cameraZ.toFixed(3)} (zoom 1 at ${zoom1Z.toFixed(3)})`
-              fn({ zoom, bookH, clip, what, aspect, frame, p, zoomZ, xMax: caseFrame.xMax, zoom1Z })
+              const what = `${label}, sheet ${cap.toFixed(3)}, zoom ${zoom}, book ${shelfH.toFixed(3)}, hand ${hand}${clip ? ' with a clip' : ''}: fill ${frame.fill.toFixed(4)}, camera ${p.cameraZ.toFixed(3)} (zoom 1 at ${zoom1Z.toFixed(3)})`
+              fn({ zoom, bookH, clip, scale, what, aspect, frame, p, zoomZ, xMax: caseFrame.xMax, zoom1Z })
             }
           }
         }
@@ -344,9 +357,9 @@ describe('T-0037 F1: on the phone the sheet stops where the open book still has 
 
       it(`${label}: at the cap the whole book, and its clip, stands between the header and the sheet and inside the screen`, () => {
         const cap = capOf(header)
-        each(({ aspect, frame, p, bookH, clip, what, xMax }) => {
+        each(({ aspect, frame, p, bookH, clip, scale, what, xMax }) => {
           for (const pan of [-xMax, 0, xMax]) {
-            const b = projectBook({ aspect, pan, p, frame, bookH, clip })
+            const b = projectBook({ aspect, pan, p, frame, bookH, clip, scale })
             const where = `${what}, pan ${pan.toFixed(3)}`
             expect(b.top.y, where).toBeLessThanOrEqual(1 - 2 * header + 1e-9)
             expect(b.bottom.y, where).toBeGreaterThanOrEqual(-1 + 2 * cap - 1e-9)
@@ -375,6 +388,20 @@ describe('T-0037 F1: on the phone the sheet stops where the open book still has 
       })
     }
   }
+
+  it('a tall book is drawn smaller and nearer, and looks exactly as big; a low one stays as it is (T-0283)', () => {
+    for (const [h, hand] of [[0.36, 1], [0.326, 0.95], [0.28, 0.88], [0.22, 0.8]]) {
+      const k = openScale(h, hand)
+      expect(k).toBeLessThanOrEqual(1)
+      expect((h * k) / hand).toBeLessThanOrEqual(OPEN_BOOK_H + 1e-9)
+      const fill = 0.2125 * hand
+      const share = (bookH: number) => bookH / inspectDistance(bookH, fill, FOV)
+      expect(share(h * k)).toBeCloseTo(share(h), 9)
+    }
+    expect(openScale(0.36)).toBeLessThan(1)
+    expect(openScale(0.28, 0.88)).toBe(1)
+    expect(openScale(0)).toBe(1)
+  })
 
   it('a book without a clip is framed exactly as before T-0037', () => {
     for (const sheet of [0.2, 0.45, 0.6]) {

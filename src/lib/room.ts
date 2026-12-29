@@ -7,7 +7,7 @@ import type { FontId } from './look'
 
 /**
  * Make the room yours: the wood of the bookcase, the wallpaper (on every
- * page), whether the books are detailed hardcovers (D-0035) and which
+ * page), whether the books are detailed hardcovers (D-0158) and which
  * decorations stand on the shelves, in which order. Kept per
  * device, like the dashboard layout; the defaults are the room as it was.
  */
@@ -70,7 +70,7 @@ export interface Room {
    * creature on the shelves by default); she can switch any of them back on under 🎨.
    */
   decorVersion: number
-  /** the books as hardcovers (on) or as simple blocks (off), on this device (D-0035) */
+  /** the books as hardcovers (on) or as simple blocks (off), on this device (D-0158) */
   detailedBooks: boolean
   /** the cosy room extras (D-0045), each on this device, all on by default */
   readingCorner: boolean

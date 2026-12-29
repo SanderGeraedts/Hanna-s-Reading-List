@@ -118,8 +118,8 @@ export function trayOrder(
     .map((t) => t.id)
 }
 
-/** The tray's size (metres): a shallow wooden box hooked onto the ladder's front. */
-export const TRAY = { w: 0.34, d: 0.2, h: 0.03, lip: 0.025, below: 0.3 }
+/** The tray's size (metres): a shallow wooden box hooked onto the ladder's front, wide and deep enough for the tallest book lying on it (T-0283). */
+export const TRAY = { w: 0.39, d: 0.29, h: 0.03, lip: 0.025, below: 0.3 }
 
 /**
  * How high the tray hangs: a little below the middle of the view, so it stays in sight as she
