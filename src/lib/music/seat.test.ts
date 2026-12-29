@@ -6,11 +6,8 @@ vi.mock('#/server/shelf', () => ({ loadShelf: async () => null, saveShelf: async
 const { cleanPendingSeat, cleanSeat, OBOE_CHAIR, oboeChair, pickSeat, seatIn, seatToSaveBack } = await import('./seat')
 const { EXTRAS_BUDGET, byteSize, cleanExtras, extrasEmpty, extrasEntry, extrasOf } = await import('../extras')
 const { cleanChallenges } = await import('../ownChallenges')
-const { yearMusic, BANDSTAND_SEATS } = await import('../garden/music')
+const { yearMusic } = await import('../garden/music')
 const { deriveGarden } = await import('../garden/garden')
-const { givesTheA, musicPlaces, seats3d } = await import('../garden/musicView')
-const { yearLayout } = await import('../garden/pathView')
-const { seatLabel } = await import('../garden/musicSeen')
 const { orchestraYears, piece, pieceLength } = await import('./orchestra')
 const { concertStage, HER_SCALE, orchestraWords, STAGE_W } = await import('./concertStage')
 const { programmeOrchestra, programmeShare } = await import('./concert')
@@ -209,36 +206,6 @@ describe('the words and the stage', () => {
       }
       expect(s.places.filter((p) => p.instrument === 'clarinet' && !p.her)).toHaveLength(list.filter((x) => x.instrument === 'clarinet').length)
     }
-  })
-})
-
-describe('the garden drawings (unit test only: no musicians are drawn there now)', () => {
-  const layout = yearLayout(2, 1, true, true, true)
-  const music = (count: number, bandstand: string | null, her?: 'clarinet'): YearMusic => ({ bandstand, musicians: Array.from({ length: count }, (_, i) => m(`S${i}`, SERIES_POOL[i % SERIES_POOL.length])), herSeat: count > 0, ...(her && { her }), practiceDays: 0, notes: 0 })
-  it('with the oboe: no extra chair, and she gives the A', () => {
-    const p = musicPlaces(layout, music(3, null))!
-    expect(p.seats).toHaveLength(4)
-    expect(p.seats.filter(givesTheA).map((s) => s.id)).toEqual(['her'])
-    expect(seatLabel(p.seats[0])).toBe('Oboe · your seat')
-  })
-  for (const stand of [null, '2026-05-01'])
-    it(`with the clarinet ${stand ? 'in the bandstand' : 'on the grass'}: the oboe right of her gives the A`, () => {
-      const p = musicPlaces(layout, music(3, stand, 'clarinet'))!
-      expect(p.seats.map((s) => s.id).slice(0, 2).includes('her')).toBe(true)
-      const her = p.seats.find((s) => s.id === 'her')!
-      const oboe = p.seats.find((s) => s.id === OBOE_CHAIR)!
-      expect(her.instrument).toBe('clarinet')
-      expect(oboe.x).toBeGreaterThan(her.x)
-      expect(oboe.z).toBeCloseTo(her.z)
-      expect(p.seats.filter(givesTheA).map((s) => s.id)).toEqual([OBOE_CHAIR])
-      expect([seatLabel(her), seatLabel(oboe)]).toEqual(['Clarinet · your seat', 'Oboe · gives the A'])
-    })
-  it('keeps the 3D budget with a full bandstand', () => {
-    const p = musicPlaces(layout, music(30, '2026-05-01', 'clarinet'))!
-    expect(p.seats).toHaveLength(32)
-    expect(p.seats.filter((s) => s.inside)).toHaveLength(BANDSTAND_SEATS)
-    expect(seats3d(p)).toHaveLength(BANDSTAND_SEATS)
-    expect(seats3d(p).some((s) => s.id === OBOE_CHAIR)).toBe(true)
   })
 })
 

@@ -47,10 +47,15 @@ describe('the counts line and the sentence', () => {
     expect(countLine(year(0, path(1)))).toBe('1 stone')
     expect(countLine(year(3))).toBe('3 plants · 0 in bloom')
     expect(countLine(year(48, path(212)), false)).toBe('48 plants · 0 in bloom')
+    // winter flowers everywhere by itself: the number would look wrong beside the picture
+    expect(countLine(year(48, path(212)), true, 'winter')).toBe('48 plants · 212 stones')
   })
 
   it('says the path for a screen reader, leaving out parts with none', () => {
-    expect(pathSentence(path(212, 31, 2, 9))).toBe('A path of 212 stones, 31 gold, 2 lanterns and 9 benches.')
+    expect(pathSentence(path(212, 31, 2), 9)).toBe('A path of 212 stones, 31 gold, 2 lanterns and 9 benches.')
+    // the benches standing on the map, not one for every seven days in a row (T-0288)
+    expect(pathSentence(path(344, 0, 0, 42), 1)).toBe('A path of 344 stones, 1 bench.')
+    expect(pathSentence(path(344, 0, 0, 42))).toBe('A path of 344 stones.')
     expect(pathSentence(path(5, 1))).toBe('A path of 5 stones, 1 gold.')
     expect(pathSentence(path(1))).toBe('A path of 1 stone.')
     expect(pathSentence(undefined)).toBe('')

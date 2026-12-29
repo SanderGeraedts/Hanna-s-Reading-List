@@ -13,7 +13,7 @@ import { counterOf } from './logEvents'
  *
  * The reward: the garden grows a little. Worked out from how many days she did the job, never
  * from a streak: the plants grow a bit fuller, and every few days a new wild flower comes up in
- * the border along the hedge. A day missed costs nothing.
+ * the grass round the reading tree. A day missed costs nothing.
  *
  * Saved as one `place` event, key `g:t`, with the day and the number of days done in all.
  */
@@ -22,11 +22,9 @@ export type TaskId = 'water' | 'feed' | 'pick' | 'rake' | 'snow'
 
 export interface TaskSpec {
   id: TaskId
-  /** the button */
+  /** what a screen reader calls it */
   name: (season: Season) => string
-  /** the button once it is done today */
-  done: (season: Season) => string
-  /** what the live region says */
+  /** the line after it */
   say: (season: Season) => string
 }
 
@@ -35,32 +33,27 @@ const flowerWord = (s: Season) => (s === 'winter' ? 'a sprig of holly' : 'a flow
 export const TASKS: Record<TaskId, TaskSpec> = {
   water: {
     id: 'water',
-    name: () => '🪴 Water the plants',
-    done: () => '🪴 Plants watered',
+    name: () => 'Water the plants',
     say: () => 'The plants have had a good drink. The garden grows a little.',
   },
   feed: {
     id: 'feed',
-    name: () => '🦆 Feed the ducks at the pond',
-    done: () => '🦆 Ducks fed',
+    name: () => 'Feed the ducks at the pond',
     say: () => 'The ducks paddle over for it. The garden grows a little.',
   },
   pick: {
     id: 'pick',
-    name: (s) => (s === 'winter' ? '🌿 Pick a sprig of holly' : '💐 Pick a flower'),
-    done: (s) => (s === 'winter' ? '🌿 Holly picked' : '💐 Flower picked'),
+    name: (s) => (s === 'winter' ? 'Pick a sprig of holly' : 'Pick a flower'),
     say: (s) => `You picked ${flowerWord(s)}. It stands in a vase in your book room today.`,
   },
   rake: {
     id: 'rake',
-    name: () => '🍂 Rake the leaves',
-    done: () => '🍂 Leaves raked',
+    name: () => 'Rake the leaves',
     say: () => 'A neat pile of leaves. The garden grows a little.',
   },
   snow: {
     id: 'snow',
-    name: () => '❄️ Clear the snow',
-    done: () => '❄️ Snow cleared',
+    name: () => 'Clear the snow',
     say: () => 'The paths are clear. The garden grows a little.',
   },
 }
@@ -124,11 +117,3 @@ export const fullness = (days: number) => 1 + Math.min(0.15, Math.max(0, days) *
 
 /** The wild flowers the jobs have brought up. */
 export const wildFlowers = (days: number) => Math.min(MAX_WILD_FLOWERS, Math.floor(Math.max(0, days) / DAYS_PER_FLOWER))
-
-/** The quiet line under the job. */
-export function taskLine(days: number): string {
-  if (days <= 0) return 'One small job a day makes the garden grow.'
-  if (wildFlowers(days) >= MAX_WILD_FLOWERS) return `${days} days of garden jobs · the border is full of wild flowers.`
-  const next = DAYS_PER_FLOWER - (days % DAYS_PER_FLOWER)
-  return `${days} day${days === 1 ? '' : 's'} of garden jobs · a new flower in ${next} more.`
-}

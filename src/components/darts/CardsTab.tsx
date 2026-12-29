@@ -9,6 +9,7 @@ import { countryName } from '#/lib/darts/countries'
 import { usePredict } from './predict/usePredict'
 import { Flag } from './predict/Flag'
 import { useCards } from './useCards'
+import { useSecondTap } from '../useSecondTap'
 
 /**
  * Darts › 🃏 Cards (T-0261 Design, Hanna's grill of 24 Dec 2026): the pack of new cards, the swap
@@ -95,6 +96,7 @@ export function CardsTab({ accountId, today }: { accountId: string | null; today
   const [glow, setGlow] = useState<string[]>([])
   const [status, setStatus] = useState('')
   const [live, setLive] = useState('')
+  const secondTap = useSecondTap()
   const openBtn = useRef<HTMLButtonElement>(null)
   const flipBtn = useRef<HTMLButtonElement>(null)
   const swapBtn = useRef<HTMLButtonElement>(null)
@@ -256,7 +258,7 @@ export function CardsTab({ accountId, today }: { accountId: string | null; today
                 <span className={tagClass(flipped.tag)}>{tagText(flipped.tag)}</span>
               </div>
             ) : album.pack.length ? (
-              <button type="button" className="tcards-fan" aria-label={`Flip card ${at + 1} of ${total}`} tabIndex={-1} onClick={flip}>
+              <button type="button" className="tcards-fan" aria-label={`Flip card ${at + 1} of ${total}`} tabIndex={-1} onClick={(e) => secondTap(e) || flip()}>
                 {album.pack.slice(0, 3).map((_, i) => (
                   <span key={i} className="tcards-fan-card" style={{ '--i': i } as CSSProperties}>
                     <CardBack size={220} />
@@ -267,14 +269,14 @@ export function CardsTab({ accountId, today }: { accountId: string | null; today
             {!all && album.pack.length > 0 && <p>{flipped ? `Card ${at} of ${total}` : `Card ${at + 1} of ${total}`}</p>}
             <div className="tcards-stage-buttons">
               {!all && album.pack.length > 0 && (
-                <button ref={flipBtn} type="button" className="btn primary" onClick={flipped ? next : flip}>
+                <button ref={flipBtn} type="button" className="btn primary" onClick={(e) => secondTap(e) || (flipped ? next : flip)()}>
                   {flipped ? 'Next card' : 'Flip'}
                 </button>
               )}
               {(all || !album.pack.length) && (
                 <>
                   <p>All in your album.</p>
-                  <button ref={flipBtn} type="button" className="btn primary" onClick={() => closeStage(true)}>
+                  <button ref={flipBtn} type="button" className="btn primary" onClick={(e) => secondTap(e) || closeStage(true)}>
                     Done
                   </button>
                 </>
@@ -301,7 +303,7 @@ export function CardsTab({ accountId, today }: { accountId: string | null; today
                 </span>
                 <div>
                   <p>{`New pack · ${album.pack.length} ${album.pack.length === 1 ? 'card' : 'cards'}`}</p>
-                  <button ref={openBtn} type="button" className="btn primary" onClick={openStage}>
+                  <button ref={openBtn} type="button" className="btn primary" onClick={(e) => secondTap(e) || openStage()}>
                     Open the pack
                   </button>
                 </div>
@@ -396,7 +398,7 @@ export function CardsTab({ accountId, today }: { accountId: string | null; today
         <Dialog
           title="Pick a missing card"
           size="small"
-          walnut
+          accent="coral"
           onClose={() => setSwapping(false)}
           returnFocus={() => swapBtn.current}
         >
@@ -424,7 +426,7 @@ export function CardsTab({ accountId, today }: { accountId: string | null; today
         <Dialog
           title={details.o.name}
           size="small"
-          walnut
+          accent="coral"
           onClose={() => setDetails(null)}
         >
           <div className="tcards-shown">

@@ -2,6 +2,7 @@ import { AlbumLink } from './albums/openAlbum'
 import { bestBuddies, traitOf } from '#/lib/creatures/personality'
 import { localDay as todayOf } from '#/lib/library'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { PageBack } from './PageBack'
 import type { Book } from '#/lib/library'
 import { speciesById } from '#/lib/creatures/species'
 import type { SpeciesId } from '#/lib/creatures/species'
@@ -252,8 +253,11 @@ export function CreaturesPage({ books, startChoose, onChooseOpened, startStep, o
     return (
       <div className="dashboard">
         <div className="creatures-page">
+          <PageBack />
           <header className="challenges-head creatures-head">
-            <h1>Creatures</h1>
+            <h1>
+              <span aria-hidden>🥚 </span>Creatures
+            </h1>
           </header>
           <p className="creatures-empty">Your creatures arrive soon.</p>
         </div>
@@ -376,8 +380,11 @@ export function CreaturesPage({ books, startChoose, onChooseOpened, startStep, o
   return (
     <div className="dashboard">
       <div className="creatures-page">
+        <PageBack />
         <header className="challenges-head creatures-head">
-          <h1>Creatures</h1>
+          <h1>
+            <span aria-hidden>🥚 </span>Creatures
+          </h1>
           <div className="creatures-earn">
             <CookiePill n={c.balance} />
             {c.earnedToday > 0 && <span className="creatures-today">+{c.earnedToday} today</span>}

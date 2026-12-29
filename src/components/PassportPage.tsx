@@ -66,9 +66,11 @@ export function PassportPage({ books, onShowBook, onUpdate }: Props) {
   return (
     <div className="dashboard">
       <div className="passport-page">
-        <h1 className="passport-title">
-          <span aria-hidden>🛂 </span>Passport
-        </h1>
+        <header className="challenges-head">
+          <h1>
+            <span aria-hidden>🛂 </span>Passport
+          </h1>
+        </header>
         <PassportShelf passports={passports} open={open?.year ?? null} onOpen={setYear} />
         {open ? (
           <>
@@ -227,7 +229,7 @@ function PassportPageView({ page, passport, felt, onShowBook, onOpen }: { page: 
     return (
       <div className="passport-leaf cover">
         <PassportCover year={passport.year} felt={felt} />
-        <button type="button" className="btn small passport-open-btn" onClick={onOpen}>
+        <button type="button" className="btn primary passport-open-btn" onClick={onOpen}>
           Open
         </button>
       </div>
@@ -312,7 +314,7 @@ function WhereIsItSet({ passport, onShowBook, onUpdate }: { passport: Passport; 
   const [picking, setPicking] = useState<string | null>(null)
   if (!passport.unplaced.length) return null
   return (
-    <section className="passport-where" aria-labelledby="passport-where-h">
+    <section className="dash-card passport-where" aria-labelledby="passport-where-h">
       <h2 id="passport-where-h">Where is it set?</h2>
       <ul>
         {passport.unplaced.map((b) => (

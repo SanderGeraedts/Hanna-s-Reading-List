@@ -21,7 +21,7 @@ const jars = () => within(screen.getByRole('group', { name: /Sweet jars of/ })).
 describe('the Sweet shop page', () => {
   it("opens on this year's shop: a jar per finished book, in finish order", () => {
     render(<SweetShopPage books={BOOKS} now={NOW} />)
-    expect(screen.getByRole('heading', { name: 'Sweet shop · 2026' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Sweet shop · 2026' })).toBeTruthy()
     expect(jars().map((j) => j.getAttribute('aria-label'))).toEqual(['Piranesi', 'Circe', 'Sleepy Seas'])
     expect(screen.queryByText('Finish a book to fill the first jar')).toBeNull()
     expect(screen.queryByRole('button', { name: /Later year/ })).toBeNull()
@@ -50,7 +50,9 @@ describe('the Sweet shop page', () => {
     expect(within(label).getByLabelText('4½ stars').textContent).toBe('★★★★½')
     fireEvent.click(within(label).getByRole('button', { name: 'Open book' }))
     expect(onShowBook).toHaveBeenCalledWith('Circe')
-    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(circe)
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Circe' }), { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -58,7 +60,8 @@ describe('the Sweet shop page', () => {
     render(<SweetShopPage books={BOOKS} now={NOW} />)
     fireEvent.click(screen.getByRole('button', { name: 'Circe' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sleepy Seas' }))
-    expect(screen.getAllByRole('dialog').map((d) => d.getAttribute('aria-label'))).toEqual(['Sleepy Seas'])
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByRole('dialog', { name: 'Sleepy Seas' })).toBeTruthy()
     expect(screen.getByText('🌙 A sleep read')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Sleepy Seas' }))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -79,19 +82,25 @@ describe('the Sweet shop page', () => {
     expect(container.querySelector('.dashboard > .sweet-shop')).toBeTruthy()
   })
 
-  it('on a wide screen the label stands next to the jar; on a phone it is the bottom sheet', () => {
+  it('on a wide screen the label stands next to the jar; on a phone it is a pop-up like every other, with the page’s own colour (T-0292)', () => {
     const width = window.innerWidth
     try {
       render(<SweetShopPage books={BOOKS} now={NOW} />)
       fireEvent.click(screen.getByRole('button', { name: 'Circe' }))
       const label = screen.getByRole('dialog', { name: 'Circe' })
-      expect(label.className).toContain('is-beside')
-      expect(label.style.left).not.toBe('')
+      expect(label.tagName).not.toBe('DIALOG')
+      expect(label.closest<HTMLElement>('.sweet-label')!.style.left).not.toBe('')
+      expect(within(label).getByRole('button', { name: 'Open book' }).className).toBe('btn primary')
       cleanup()
       window.innerWidth = 375
       render(<SweetShopPage books={BOOKS} now={NOW} />)
       fireEvent.click(screen.getByRole('button', { name: 'Circe' }))
-      expect(screen.getByRole('dialog', { name: 'Circe' }).className).not.toContain('is-beside')
+      const popup = screen.getByRole('dialog', { name: 'Circe' })
+      expect(popup.tagName).toBe('DIALOG')
+      expect(popup.closest('.sweet-label')).toBeNull()
+      expect(popup.closest('[data-accent]')?.getAttribute('data-accent')).toBe('pink')
+      fireEvent.click(within(popup).getByRole('button', { name: 'Close' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
     } finally {
       window.innerWidth = width
     }

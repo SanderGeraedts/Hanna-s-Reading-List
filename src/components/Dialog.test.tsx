@@ -64,15 +64,6 @@ describe('the frame of a pop-up (T-0291)', () => {
     expect(d.lastElementChild!.className).toBe('dialog-foot')
   })
 
-  it('walnut only when asked', () => {
-    render(
-      <Dialog title="Shop" walnut onClose={() => {}}>
-        x
-      </Dialog>,
-    )
-    expect(screen.getByRole('dialog').getAttribute('data-look')).toBe('walnut')
-  })
-
   it('the focus starts on the title, or on the field that asks for it, and goes back to what opened it', async () => {
     const { opener } = await openIt()
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Book list' }))

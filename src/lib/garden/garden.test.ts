@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Book } from '../library'
 import { addDays } from '../creatures/days'
 import type { ChoiceEvent } from '../creatures/choices'
-import { deriveGarden, freeSpots, growthOf, readingDayList, scaleOf, stageOf, startYear, visitorsFor, yearOf } from './garden'
-import { EARLIER_YEAR, GROW_READING_DAYS, SPOTS_PER_BED } from './numbers'
-import type { GardenItemId } from './numbers'
-import { itemKey, plantKey } from './spots'
+import { deriveGarden, growthOf, readingDayList, scaleOf, stageOf, startYear, yearOf } from './garden'
+import { EARLIER_YEAR, GROW_READING_DAYS } from './numbers'
 import { weatherOf } from './weather'
 
 /**
@@ -170,50 +168,22 @@ describe('growing', () => {
   })
 })
 
-describe('beds', () => {
-  it('gives an empty year garden one bed and no plants', () => {
-    const g = deriveGarden([finished('2026-01-01')], [], { today: TODAY })
-    expect(g.years[0].beds).toBe(1)
-    expect(freeSpots(g.years[0], 0)).toHaveLength(SPOTS_PER_BED - 1)
-  })
-
-  it('gives 114 plants in one year ten beds, with every plant on a spot of its own', () => {
-    const books = Array.from({ length: 114 }, (_, i) => finished(addDays('2026-01-01', i)))
-    const g = deriveGarden(books, [], { today: TODAY })
-    const year = yearOf(g, 2026)!
-    expect(year.plants).toHaveLength(114)
-    expect(year.beds).toBe(10)
-    const spots = new Set(year.plants.map((p) => `${p.bed}:${p.spot}`))
-    expect(spots.size).toBe(114)
-    for (const p of year.plants) expect(p.bed).toBeLessThan(year.beds)
-  })
-
-  it('unlocks the next bed exactly when the spots run out', () => {
-    const at = (n: number) => deriveGarden(Array.from({ length: n }, (_, i) => finished(addDays('2026-01-01', i))), [], { today: TODAY }).years[0].beds
-    expect(at(SPOTS_PER_BED)).toBe(1)
-    expect(at(SPOTS_PER_BED + 1)).toBe(2)
-    expect(at(SPOTS_PER_BED * 2)).toBe(2)
-    expect(at(SPOTS_PER_BED * 2 + 1)).toBe(3)
-  })
-})
-
 describe('her own spots', () => {
-  it('puts a plant where she put it', () => {
-    const b = finished('2026-01-01')
+  it('keeps the plants in the order she finished the books, whatever spots she once gave them', () => {
+    const [a, b] = [finished('2026-01-01'), finished('2026-01-02')]
     // the spots she once moved plants to are left in the log and no longer read (D-0071 §1)
-    const g = deriveGarden([b], log({ key: plantKey(b.id), bed: 0, spot: 7 }), { today: TODAY })
-    expect(g.years[0].plants[0]).toMatchObject({ bed: 0, spot: 0 })
+    const g = deriveGarden([b, a], log({ key: `g:p:${a.id}`, bed: 0, spot: 7 }), { today: TODAY })
+    expect(g.years[0].plants.map((p) => p.id)).toEqual([a.id, b.id])
   })
 
   it('ignores the place choices of the den, which in turn ignores the garden’s', () => {
     const b = finished('2026-01-01')
     const g = deriveGarden([b], log({ key: 'home:bed', item: 'bed-basket' }), { today: TODAY })
-    expect(g.years[0].plants[0].spot).toBe(0)
+    expect(g).toEqual(deriveGarden([b], [], { today: TODAY }))
   })
-
 })
 
-describe('garden items and visitors', () => {
+describe('garden items', () => {
   const many = (n: number) => Array.from({ length: n }, (_, i) => finished(addDays('2026-01-01', i), { genres: ['Romance'], pages: 300 }))
 
   it('unlocks the items by finished books all time, and never takes one back', () => {
@@ -223,44 +193,34 @@ describe('garden items and visitors', () => {
     expect(deriveGarden(many(50), [], { today: TODAY }).unlocked).toHaveLength(9)
   })
 
+  it('reads nothing of where she once put an item: the old choices change nothing and stay in the log (D-0156)', () => {
+    const books = many(30)
+    const old = log({ key: 'g:i:2026:bench', slot: 2 }, { key: 'g:i:2026:pond', slot: 1, off: 1 }, { key: 'g:i:2019:arch', slot: 0 })
+    const kept = JSON.stringify(old)
+    expect(deriveGarden(books, old, { today: TODAY })).toEqual(deriveGarden(books, [], { today: TODAY }))
+    expect(JSON.stringify(old)).toBe(kept)
+  })
+
+  it('has the seasonal items only in their own season', () => {
+    const books = many(60)
+    const seasons = ['spring', 'summer', 'autumn', 'winter'] as const
+    const at = (season: (typeof seasons)[number]) => deriveGarden(books, [], { today: TODAY, season })
+    for (const [season, item] of [['spring', 'seedlings'], ['summer', 'parasol'], ['autumn', 'leaves'], ['winter', 'snowman']] as const)
+      for (const s of seasons) {
+        expect(at(s).unlocked).toContain(item)
+        expect(at(s).available.includes(item), `${item} in ${s}`).toBe(s === season)
+      }
+  })
+
   it('says what is next to unlock and how far off it is', () => {
     expect(deriveGarden(many(19), [], { today: TODAY }).next).toMatchObject({ item: 'seedlings', books: 20, toGo: 1 })
     expect(deriveGarden(many(50), [], { today: TODAY }).next).toMatchObject({ item: 'snowman', books: 60, toGo: 10 })
     expect(deriveGarden(many(300), [], { today: TODAY }).next).toBeNull()
   })
 
-  it('shows an item she has placed in that year garden only', () => {
-    const books = many(30)
-    const g = deriveGarden(books, log({ key: itemKey(2026, 'bench'), slot: 2 }), { today: TODAY })
-    expect(g.years[0].items.get('bench')).toBe(2)
-    expect(deriveGarden(books, log({ key: itemKey(2025, 'bench'), slot: 2 }), { today: TODAY }).years[0].items.size).toBe(0)
-  })
 
-  it('takes an item away again when the newest choice says so', () => {
-    const books = many(30)
-    const g = deriveGarden(
-      books,
-      log({ key: itemKey(2026, 'bench'), slot: 2 }, { key: itemKey(2026, 'bench'), slot: 2, off: 1 }),
-      { today: TODAY },
-    )
-    expect(g.years[0].items.has('bench')).toBe(false)
-  })
 
-  it('brings no visitors to an empty garden and bees once enough is in bloom', () => {
-    const none = new Map<GardenItemId, number>()
-    expect(visitorsFor(0, 0, none)).toEqual({ bees: 0, butterflies: 0, birds: 0 })
-    expect(visitorsFor(4, 4, none).bees).toBe(1)
-    expect(visitorsFor(8, 8, none)).toMatchObject({ bees: 2, butterflies: 1 })
-  })
 
-  it('brings birds with a birdbath or a pond, and never more visitors than the cap', () => {
-    expect(visitorsFor(20, 20, new Map([['birdbath', 0]])).birds).toBe(2)
-    const full = visitorsFor(200, 200, new Map([['pond', 1]]))
-    expect(full.bees + full.butterflies + full.birds).toBeLessThanOrEqual(6)
-    const phone = visitorsFor(200, 200, new Map([['pond', 1]]), true)
-    expect(phone.bees + phone.butterflies + phone.birds).toBeLessThanOrEqual(3)
-    expect(phone.birds).toBeGreaterThan(0)
-  })
 })
 
 describe('which garden opens first', () => {
@@ -270,6 +230,13 @@ describe('which garden opens first', () => {
     const old = deriveGarden([finished('2024-01-01')], [], { today: TODAY })
     expect(startYear(old)).toBe(2024)
     expect(startYear(deriveGarden([], [], { today: TODAY }))).toBeNull()
+  })
+
+  it('has this year’s garden on the garden page before anything stands in it', () => {
+    const g = deriveGarden([finished('2024-01-01')], [], { today: TODAY, now: true })
+    expect(g.years.map((y) => y.year)).toEqual([2026, 2024])
+    expect(g.years[0]).toMatchObject({ label: '2026', plants: [], blooming: 0 })
+    expect(g.years[0].corner).toBeTruthy()
   })
 })
 
@@ -292,7 +259,7 @@ describe('a more alive garden (D-0083)', () => {
     expect(deriveGarden([finished('2026-04-02')], [], { today: '2026-04-12' }).weather).toBe(g.weather)
   })
 
-  it('lets her look at another weather without anything being saved', () => {
+  it('shows another weather without anything else changing', () => {
     const books = [finished('2026-04-02')]
     const g = deriveGarden(books, [], { today: '2026-04-12', weather: 'snow' })
     expect(g.weather).toBe('snow')
@@ -301,23 +268,21 @@ describe('a more alive garden (D-0083)', () => {
     expect(g.years[0].plants.map((p) => p.id)).toEqual(real.years[0].plants.map((p) => p.id))
   })
 
-  it('brings scenery with her reading, and says what is on its way', () => {
+  it('brings scenery with her reading', () => {
     const few = deriveGarden([finished('2026-01-01'), finished('2026-02-01')], [], { today: TODAY })
     expect(few.scenery).toEqual([])
-    expect(few.nextScenery?.id).toBe('hedge')
     const more = deriveGarden(
       Array.from({ length: 12 }, (_, i) => finished(addDays('2026-01-01', i * 3))),
       [],
       { today: TODAY },
     )
-    expect(more.scenery).toContain('hedge')
     expect(more.scenery).toContain('fence')
   })
 
   it('saves nothing for the scenery: the same shelf gives the same scenery whatever the log holds', () => {
     const books = Array.from({ length: 5 }, (_, i) => finished(addDays('2026-01-01', i * 3)))
     expect(deriveGarden(books, [], { today: TODAY }).scenery).toEqual(
-      deriveGarden(books, log({ key: itemKey(2026, 'pond'), slot: 1 }), { today: TODAY }).scenery,
+      deriveGarden(books, log({ key: 'g:i:2026:pond', slot: 1 }), { today: TODAY }).scenery,
     )
   })
 
@@ -328,7 +293,6 @@ describe('a more alive garden (D-0083)', () => {
     const tended = deriveGarden(books, kind, { today: TODAY })
     expect([...tended.kindness].sort()).toEqual(['seed', 'water'])
     expect(tended.years[0].blooming).toBe(plain.years[0].blooming + 1)
-    expect(tended.years[0].visitors.birds).toBe(plain.years[0].visitors.birds + 1)
   })
 
   it('costs nothing to ignore: yesterday’s watering changes nothing today', () => {

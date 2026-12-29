@@ -97,7 +97,7 @@ export const POPUPS = [
   { name: 'missing', open: tool('Missing details') },
   { name: 'pdf', open: press('PDF') },
   { name: 'journal-year', open: press('Reading journal') },
-  { name: 'bookshop', page: 'games', open: press(/Your bookshop|Bookshop/), walnut: true },
+  { name: 'bookshop', page: 'games', open: press(/Your bookshop|Bookshop/) },
   { name: 'reading-now', open: press('Quick update') },
   { name: 'quick-update', open: inTurn(press('Quick update'), (p) => p.locator('dialog .quick-pick').first().click()) },
   { name: 'up-next-full', page: 'BOOK', open: press(/Add to Up next/), books: (all) => all.map((b) => (b.id === 'demo-30' ? { ...b, status: 'want', finished: undefined, rating: undefined } : b)) },
@@ -119,9 +119,10 @@ export const POPUPS = [
   { name: 'replay', page: 'shelf&replay-demo=mid', open: async () => {}, noOpener: true },
   { name: 'podcasts', page: 'dashboard', open: inTurn(funBlocks, press(/^(All|Add one)$/, '.podcasts-card'), press('Back to your podcasts', 'dialog')) },
   { name: 'podcast-add', page: 'dashboard', open: inTurn(funBlocks, press(/^(All|Add one)$/, '.podcasts-card'), (p) => p.locator('dialog input').first().fill('books')) },
-  { name: 'card', page: 'darts&bracket=demo', open: inTurn(openPack, (p) => p.locator('[id^=tcard-spot-]').first().click()), walnut: true },
-  { name: 'card-swap', page: 'darts&bracket=demo', open: inTurn(openPack, press(/Swap/)), walnut: true },
-  { name: 'rival', page: 'darts', preview: 'world-cup', open: inTurn((p) => p.locator('#darts-tab-more').click(), (p) => p.locator('.darts-rival-btn').first().click()), walnut: true },
+  { name: 'card', page: 'darts&bracket=demo', open: inTurn(openPack, (p) => p.locator('[id^=tcard-spot-]').first().click()) },
+  { name: 'card-swap', page: 'darts&bracket=demo', open: inTurn(openPack, press(/Swap/)) },
+  { name: 'rival', page: 'darts', preview: 'world-cup', open: inTurn((p) => p.locator('#darts-tab-more').click(), (p) => p.locator('.darts-rival-btn').first().click()) },
+  { name: 'dart-number', page: 'darts', preview: 'world-cup', open: inTurn((p) => p.locator('#darts-tab-more').click(), (p) => p.locator('.dart-seg[role=button] .dart-board-number').first().click()) },
   // beside the page
   { name: 'room', open: press('Your room'), panel: true },
   { name: 'meet-dog', page: 'dashboard', open: press(/Meet your dog/), panel: true },
@@ -135,9 +136,11 @@ export const POPUPS = [
   { name: 'season-story', page: 'lookback', open: (p) => p.locator('[aria-label="Season stories"] button').first().click(), full: true },
   { name: 'journal', open: inTurn(press('Reading journal'), (p) => p.locator('dialog .dialog-foot .primary, dialog .journal-year').first().click(), (p) => p.locator('.journal-lid img').waitFor()), full: true },
   { name: 'postcard', page: 'albums&album=postcards', storage: DOG, open: (p) => p.locator('.album-card').first().click(), full: true },
-  { name: 'quilt', page: 'nook', preview: 'nook', open: press(/Show the quilt big/), walnut: true },
-  { name: 'nook-pick', page: 'nook', preview: 'nook', open: press(/Pick a piece/), walnut: true },
-  { name: 'nook-spot', page: 'nook', preview: 'nook', open: async (p) => void (await p.locator('.nook-hit').first().dispatchEvent('click')), walnut: true },
+  { name: 'jar-label', page: 'sweets', open: (p) => p.locator('.sweet-jar').nth(1).click(), views: ['phone', 'small'] },
+  { name: 'jar-label-panel', page: 'sweets', open: (p) => p.locator('.sweet-jar').nth(1).click(), views: ['desktop'], panel: true },
+  { name: 'quilt', page: 'nook', preview: 'nook', open: press(/Show the quilt big/) },
+  { name: 'nook-pick', page: 'nook', preview: 'nook', open: press(/Pick a piece/) },
+  { name: 'nook-spot', page: 'nook', preview: 'nook', open: (p) => p.getByRole('button', { name: /^Rug/ }).click() },
 ]
 
 /** `preview` holds the light still, whatever the hour is; not for Night mode, which `cream` would switch off. */
@@ -227,7 +230,6 @@ async function check(browser, look, view, popup) {
         sideways: body ? body.scrollWidth - body.clientWidth : 0,
         wide,
         pageSideways: document.documentElement.scrollWidth - innerWidth,
-        walnut: el.dataset.look === 'walnut',
         focusIn: el.contains(document.activeElement),
         name: el.getAttribute('aria-labelledby') ? document.getElementById(el.getAttribute('aria-labelledby'))?.textContent : el.getAttribute('aria-label'),
         nested: body ? [...body.querySelectorAll('*')].filter((x) => /auto|scroll/.test(getComputedStyle(x).overflowY) && x.scrollHeight > x.clientHeight + 1 && x.tagName !== 'TEXTAREA').map((x) => x.className || x.tagName) : [],
@@ -243,7 +245,6 @@ async function check(browser, look, view, popup) {
       if (!x || x.right !== pad || x.y !== pad || x.w !== 44 || x.h !== 44) say(`the × is elsewhere: ${JSON.stringify(x)}`)
       if (!got.title || got.title.size !== '24px' || got.title.y !== pad) say(`the title is elsewhere: ${JSON.stringify(got.title)}`)
       if (got.mains > 1) say(`${got.mains} main buttons`)
-      if (got.walnut !== !!popup.walnut) say(`walnut: ${got.walnut}`)
       if (got.nested.length) say(`a scrolling list inside: ${got.nested}`)
     }
     for (const b of got.buttons) if (!b.hit) say(`"${b.label}" lies under something`)

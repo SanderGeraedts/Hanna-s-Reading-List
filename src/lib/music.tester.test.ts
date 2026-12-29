@@ -9,10 +9,8 @@ const { cleanChallenges } = await import('./ownChallenges')
 const { cleanExtras, extrasFrom, listToSave, MAX_TREATS } = await import('./extras')
 const { KEPT_BYTES, toBase64 } = await import('./keptDays')
 const { deriveGarden } = await import('./garden/garden')
-const { bandstandDay, comboDays, orchestra, yearMusic, BANDSTAND_SEATS } = await import('./garden/music')
+const { bandstandDay, comboDays, orchestra, yearMusic } = await import('./garden/music')
 const { hasMark, markOf, pathStones } = await import('./garden/path')
-const { yearLayout } = await import('./garden/pathView')
-const { musicPlaces, seats3d } = await import('./garden/musicView')
 const { concertFrom, concertName, programmeOrchestra, programmePieces, programmeShare } = await import('./music/concert')
 
 /**
@@ -209,18 +207,6 @@ describe('the orchestra uses the lantern rule (D-0127 §1)', () => {
   it('a series of one book, a sleep series and a series finished after today have no musician', () => {
     const books = [...series('Solo', 1, '2026-04-01'), ...series('Night', 2, '2026-04-02', { sleepSeries: 'night' }), ...series('Soon', 2, '2026-12-20')]
     expect(orchestra(books, 2026, TODAY)).toEqual([])
-  })
-  it('at most 16 are drawn in 3D, with or without a bandstand, however many there are', () => {
-    const books = Array.from({ length: 40 }, (_, i) => series(`S${i}`, 2, addDays('2026-01-05', i * 7), { genres: ['Fantasy'] })).flat()
-    const m = yearMusic(books, 2026, new Set(), new Set(), TODAY)
-    expect(m.musicians).toHaveLength(40)
-    const layout = yearLayout(10, 2, true, true, true)
-    for (const bandstand of [null, '2026-06-07']) {
-      const places = musicPlaces(layout, { ...m, bandstand })!
-      expect(places.seats).toHaveLength(41)
-      expect(seats3d(places).length).toBeLessThanOrEqual(BANDSTAND_SEATS)
-      expect(seats3d(places)[0].id).toBe('her')
-    }
   })
 })
 

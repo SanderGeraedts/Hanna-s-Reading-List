@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '#/lib/library'
 
@@ -76,12 +76,17 @@ describe('review fixes (T-0151)', () => {
     for (const w of ['walnut', 'honey', 'whitewash', 'ebony', 'cherry'] as const) expect(woodColour(w)).toMatch(/^#[0-9a-f]{6}$/i)
   })
 
-  it('the phone goal sheet ends above the page bar and the 📖 button, and scrolls inside; swap choices are one per row', async () => {
+  it('a segment opens a pop-up like every other (T-0300): its ×, and Escape, close it; swap choices are one per row', async () => {
+    render(<DartboardCard books={[]} sleep={new Set()} swaps={undefined} onSwap={() => {}} dart="#c8b6e2" today="2026-03-05" fromYear={2026} />)
+    fireEvent.click(screen.getByLabelText('5: not hit yet'))
+    const pop = screen.getByRole('dialog', { name: '5' })
+    expect(pop.tagName).toBe('DIALOG')
+    expect(pop.dataset.accent).toBe('coral')
+    fireEvent.click(within(pop).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     const { readFileSync } = await import('node:fs')
-    const css = readFileSync('src/styles.css', 'utf8')
-    const phone = css.slice(css.indexOf('.dart-sheet-backdrop {\n    display: block') >= 0 ? css.indexOf('.dart-sheet-backdrop') : 0)
-    expect(phone).toMatch(/\.dart-sheet \{[^}]*bottom: var\(--dart-sheet-gap\)[^}]*overflow-y: auto/)
-    expect(css).toMatch(/--dart-sheet-gap: calc\(var\(--bottom-bar-h, 0px\) \+ var\(--tap\)/)
-    expect(css).toMatch(/\.dart-sheet \.bingo-swap-list \{\s*grid-template-columns: minmax\(0, 1fr\)/)
+    const css = readFileSync('src/styles.css', 'utf8').replace(/\r\n/g, '\n')
+    expect(css).toMatch(/\.dart-swap \.bingo-swap-list \{\s*grid-template-columns: minmax\(0, 1fr\)/)
+    expect(css).not.toContain('.dart-sheet')
   })
 })

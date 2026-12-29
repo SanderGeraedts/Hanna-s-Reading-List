@@ -2,6 +2,7 @@ import { NONE, dutchClock, shortName, matchAt, matchDay, pickClosed, roundCount,
 import type { Bracket } from '#/lib/darts/predict'
 import { PERSON_COLOURS } from './colours'
 import { NameFlag, SlotSeed } from './Flag'
+import { useSecondTap } from '../../useSecondTap'
 
 /**
  * The small tree drawing of the last 16 (T-0170): the last-16 rounds side by side, each match a box
@@ -46,6 +47,8 @@ function players(d: TreeData, r: number, i: number): [number, number] {
  * the early rounds show as four trees, each ending in that quarter's players of the last 16.
  */
 export function BracketTree({ data, label, pickOf, play, quarter, fromLeft }: { data: TreeData; label: string; pickOf?: string; play?: TreePlay; quarter?: number; fromLeft?: number }) {
+  // tapping the winner again takes the result away: a double tap must not do both
+  const secondTap = useSecondTap()
   const R = roundCount(data.size)
   // the big tree from the last 32 (Hanna, 6 Dec 2026), the quarters the rounds before it
   const start = Math.max(0, R - Math.round(Math.log2(fromLeft ?? 32)))
@@ -98,7 +101,8 @@ export function BracketTree({ data, label, pickOf, play, quarter, fromLeft }: { 
                                 disabled={!can}
                                 aria-pressed={results ? won : mine}
                                 aria-label={results ? `${name} won ${labels[r]} match ${i + 1}${won ? ': undo' : ''}` : `${name}: ${play.people[play.person]}'s pick in the tree`}
-                                onClick={() => {
+                                onClick={(e) => {
+                                  if (secondTap(e)) return
                                   if (results) play.onChange(won ? undoResult(p, m) : setResult(p, m, s, play.today))
                                   else play.onChange(setPick(p, play.person, m, s, play.today, clockOn(play.today)))
                                 }}
@@ -107,7 +111,7 @@ export function BracketTree({ data, label, pickOf, play, quarter, fromLeft }: { 
                                   {byeTag}
                                   <SlotSeed slot={s} />
                                   <NameFlag name={s >= 0 ? data.names[s] : undefined} />
-                                  {s >= 0 && data.names[s] ? shortName(data.names[s]) : name}
+                                  <span className="bracket-name">{s >= 0 && data.names[s] ? shortName(data.names[s]) : name}</span>
                                 </span>
                                 {by.map(({ n, x }) => (
                                   <span key={x} className="bracket-badge small" style={{ ['--who' as string]: PERSON_COLOURS[x] }} aria-hidden>

@@ -1,6 +1,7 @@
 import type { ChoiceEvent } from '../creatures/choices'
 import { SETTING_KINDS } from '../creatures/choices'
 import { isDay } from '../creatures/days'
+import type { Season } from './seasons'
 
 /**
  * Small kindnesses (D-0083 §3): watering a plant, scattering seed for the
@@ -25,7 +26,7 @@ import { isDay } from '../creatures/days'
  * all, however many years she waters for. It never grows.
  *
  * The keys begin `g:k:`, so they can never collide with the garden's own
- * `g:i:` and `g:p:` keys (D-0052 §2), bingo's `b:` (D-0067), the den's
+ * `g:i:` and `g:p:` keys (D-0052 §2, no longer read since D-0156), bingo's `b:` (D-0067), the den's
  * `home:`, or the marks `f:seen` (D-0079) and `c:earned`.
  */
 
@@ -33,38 +34,16 @@ export type KindnessId = 'water' | 'seed' | 'sweep'
 
 export interface KindnessSpec {
   readonly id: KindnessId
-  /** the button before it is done */
+  /** what a screen reader calls the place; the watering names its plant (`gardenJobs.ts`) */
   readonly name: string
-  /** the button once it is done today */
-  readonly done: string
-  /** what the live region says when she does it */
-  readonly say: string
-  /** what it gives the garden today */
-  readonly gift: Readonly<{ bloom?: number; birds?: number; butterflies?: number }>
+  /** the line after it */
+  readonly say: (season: Season) => string
 }
 
 export const KINDNESSES: readonly KindnessSpec[] = [
-  {
-    id: 'water',
-    name: '💧 Water a plant',
-    done: '💧 Watered today',
-    say: 'Watered. One plant has come into flower.',
-    gift: { bloom: 1 },
-  },
-  {
-    id: 'seed',
-    name: '🌾 Scatter seed',
-    done: '🌾 Seed scattered today',
-    say: 'Seed scattered. A bird has come down for it.',
-    gift: { birds: 1 },
-  },
-  {
-    id: 'sweep',
-    name: '🧹 Sweep the path',
-    done: '🧹 Path swept today',
-    say: 'The path is swept. A butterfly is following it.',
-    gift: { butterflies: 1 },
-  },
+  { id: 'water', name: 'Water a plant', say: () => 'Watered. It has come into flower.' },
+  { id: 'seed', name: 'Scatter seed for the birds', say: () => 'Seed scattered. A bird has come down for it.' },
+  { id: 'sweep', name: 'Sweep the path', say: (s) => `The path is swept. ${s === 'winter' ? 'A robin sits on it.' : 'A butterfly is following it.'}` },
 ]
 
 export const KINDNESS_IDS: readonly KindnessId[] = KINDNESSES.map((k) => k.id)
@@ -111,31 +90,6 @@ export function doneToday(log: readonly ChoiceEvent[], today: string): Set<Kindn
   return out
 }
 
-export interface KindnessGifts {
-  /** plants that flower today who otherwise would not */
-  bloom: number
-  birds: number
-  butterflies: number
-}
-
-export const NO_GIFTS: KindnessGifts = { bloom: 0, birds: 0, butterflies: 0 }
-
-/**
- * What today's kindnesses give the garden. Only today's count: yesterday's
- * watering is simply over, and that is the point — nothing has to be kept up.
- */
-export function kindnessGifts(log: readonly ChoiceEvent[], today: string): KindnessGifts {
-  const done = doneToday(log, today)
-  const out: KindnessGifts = { ...NO_GIFTS }
-  for (const id of done) {
-    const { gift } = kindnessSpec(id)
-    out.bloom += gift.bloom ?? 0
-    out.birds += gift.birds ?? 0
-    out.butterflies += gift.butterflies ?? 0
-  }
-  return out
-}
-
 export type KindnessDone = { ok: true; event: ReturnType<typeof kindnessEvent>; say: string } | { ok: false; why: 'already' }
 
 /**
@@ -143,18 +97,7 @@ export type KindnessDone = { ok: true; event: ReturnType<typeof kindnessEvent>; 
  * — never a telling-off, simply nothing to do. There is no way to fail at this
  * and no way to fall behind at it.
  */
-export function doKindness(log: readonly ChoiceEvent[], id: KindnessId, today: string): KindnessDone {
+export function doKindness(log: readonly ChoiceEvent[], id: KindnessId, today: string, season: Season): KindnessDone {
   if (doneToday(log, today).has(id)) return { ok: false, why: 'already' }
-  return { ok: true, event: kindnessEvent(id, today), say: kindnessSpec(id).say }
-}
-
-/**
- * The one line under the kindnesses, which is a welcome and never a task
- * list. With everything done it thanks her; with nothing done it says plainly
- * that none of it is needed.
- */
-export function kindnessLine(done: ReadonlySet<KindnessId>): string {
-  if (done.size >= KINDNESSES.length) return 'The garden has had a lovely day. Nothing else is needed.'
-  if (done.size === 0) return 'Nothing here needs doing. They are just nice to do.'
-  return 'Lovely. The rest can wait for ever if it likes.'
+  return { ok: true, event: kindnessEvent(id, today), say: kindnessSpec(id).say(season) }
 }

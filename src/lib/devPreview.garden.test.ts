@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gardenPreviewOf } from './devPreview'
+import { gardenLookOf, gardenPreviewOf } from './devPreview'
 import { NO_DAY } from './garden/gardenDay'
 
 /** `?garden=…` (dev only): a look at today's garden surprises, visitors and her dog. */
@@ -17,5 +17,11 @@ describe('the garden preview', () => {
   it('never brings a dog she hasn’t met, and leaves the day alone without a preview', () => {
     expect(gardenPreviewOf('walk,hedgehog', NO_DAY, false)).toMatchObject({ dog: null, visitor: 'hedgehog' })
     expect(gardenPreviewOf(null, base, true)).toBe(base)
+  })
+
+  it('shows another season, hour or weather for trying one (T-0289)', () => {
+    expect(gardenLookOf('winter,night,rain,fox')).toEqual({ season: 'winter', night: true, weather: 'rain' })
+    expect(gardenLookOf('day')).toEqual({ night: false })
+    expect(gardenLookOf(null)).toEqual({})
   })
 })

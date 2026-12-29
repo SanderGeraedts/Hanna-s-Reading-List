@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
 import { ShelfWhileLoading } from '#/components/PageWhileLoading'
@@ -63,10 +63,44 @@ describe('the first load (T-0271)', () => {
       'components/bookPanelTab.ts',
       'components/useRoom.ts',
       'components/creatures/pageHooks.ts',
+      // every page that shows a sheep's picture (T-0276); the model itself is only for the renderer
+      'components/sheep/sheepStillPaths.ts',
+      'components/garden/SheepCard.tsx',
       'components/bookshop/bookshopRequest.ts',
     ]) {
       const imports = staticImports(src(file))
       expect(imports.filter((i) => i === 'three' || i.startsWith('@react-three/')), file).toEqual([])
     }
+  })
+
+  /** Every file the given ones reach without a dynamic import, and which of them load three.js. */
+  const reach = (...next: string[]) => {
+    const from = new Map<string, string>()
+    const heavy: string[] = []
+    while (next.length) {
+      const file = next.pop()!
+      for (const to of staticImports(src(file))) {
+        if (to === 'three' || to.startsWith('@react-three/')) heavy.push(`${file} (from ${from.get(file) ?? 'the page'})`)
+        const path = to.startsWith('#/') ? to.slice(2) : to.startsWith('.') ? join(dirname(file), to).replace(/\\/g, '/') : null
+        const found = path && ['', '.ts', '.tsx', '/index.ts'].map((end) => path + end).find((p) => /\.tsx?$/.test(p) && existsSync(join(process.cwd(), 'src', p)))
+        if (!found || from.has(found)) continue
+        from.set(found, file)
+        next.push(found)
+      }
+    }
+    return { files: from.size, heavy }
+  }
+
+  it('paints the garden without three.js: nothing the garden page or its album reaches loads it (T-0288, D-0154)', () => {
+    const { files, heavy } = reach('components/GardenPage.tsx', 'components/garden/GardenAlbum.tsx')
+    expect(files).toBeGreaterThan(60)
+    expect(heavy).toEqual([])
+  })
+
+  it('shows the Night page and its share picture without three.js: only the moving sheep load it, later (T-0276, D-0153)', () => {
+    const { files, heavy } = reach('components/night/NightPage.tsx')
+    expect(files).toBeGreaterThan(40)
+    expect(heavy).toEqual([])
+    expect(staticImports(src('components/night/SheepStage.tsx'))).toContain('three')
   })
 })

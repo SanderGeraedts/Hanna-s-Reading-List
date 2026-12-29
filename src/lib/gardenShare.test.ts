@@ -1,43 +1,63 @@
-import { describe, expect, it } from 'vitest'
-import { stagePicture, svgToImage } from './gardenShare'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mapGarden } from './garden/mapLayout'
+import { MAP } from './garden/mapShape'
+import { gardenScene } from './garden/mapThings'
+import { cardOf, gardenPicture } from './gardenShare'
 
-/** A picture of the garden (D-0071 §4). */
+/** A picture of the garden (D-0071 §4, T-0288 Design §10): painted by the page's own painter on a cream card. */
 
-const stageWith = (html: string) => {
-  const el = document.createElement('div')
-  el.innerHTML = html
-  return el
-}
+const loaded: string[][] = []
+vi.mock('./garden/gardenImages', () => ({
+  artOf: () => null,
+  isWaiting: () => false,
+  loadArt: async (srcs: string[]) => {
+    await new Promise((r) => setTimeout(r, 20))
+    loaded.push([...srcs])
+    return true
+  },
+}))
 
-describe('what the picture is taken of', () => {
-  it('refuses a stage with no drawing in it', async () => {
-    await expect(stagePicture(stageWith('<p>nothing here</p>'))).rejects.toThrow(/Nothing to take a picture of/)
+const scene = () => gardenScene({ map: mapGarden('tall', { year: 2026, plants: [] }), year: 2026, season: 'winter' })
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('the shared picture', () => {
+  it('fits the whole garden on the card in its own shape, on a phone and on a computer', () => {
+    for (const m of [MAP.tall, MAP.wide]) {
+      const c = cardOf(m)
+      expect(c.w / c.h).toBeCloseTo(m.W / m.H, 5)
+      expect(c.x + c.w).toBeLessThan(c.width)
+      expect(c.y + c.h + c.foot).toBeCloseTo(c.height, -1)
+    }
+    expect(cardOf(MAP.tall, 540).height).toBeCloseTo(cardOf(MAP.tall).height / 2, -1)
   })
 
-  it('takes the 3D garden straight off its canvas', async () => {
-    const stage = stageWith('<canvas width="800" height="450"></canvas>')
-    const picture = await stagePicture(stage)
-    expect(picture).toBe(stage.querySelector('canvas'))
+  it('waits for every picture before it paints, and says the title and the line', async () => {
+    const told: string[] = []
+    const g = new Proxy({} as Record<string, unknown>, {
+      get: (t, k: string) => {
+        if (k in t) return t[k]
+        return (...a: unknown[]) => {
+          if (k === 'fillText') told.push(String(a[0]))
+          if (k === 'drawImage') expect(loaded).toHaveLength(1)
+          return k === 'measureText' ? { width: 10 } : { addColorStop: () => {} }
+        }
+      },
+      set: (t, k: string, v) => {
+        t[k] = v
+        return true
+      },
+    })
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(g as never)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) => done(new Blob(['x'], { type })))
+    const blob = await gardenPicture({ scene: scene(), title: 'My 2026 garden', line: '33 plants' })
+    expect(blob?.type).toBe('image/jpeg')
+    expect(loaded[0].some((s) => s.includes('ground-tall-winter'))).toBe(true)
+    expect(told).toEqual(expect.arrayContaining(['My 2026 garden', '33 plants', 'Winter', 'Hanna’s Reading List']))
   })
 
-  it('turns the flat garden into a picture with nothing to fetch', () => {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-    svg.setAttribute('viewBox', '0 0 10 6')
-    svg.setAttribute('class', 'garden-svg')
-    // happy-dom never loads an image, so the promise is checked by what it is asked to load
-    const loading = svgToImage(svg)
-    expect(loading).toBeInstanceOf(Promise)
-    void loading.catch(() => {})
-  })
-
-  it('keeps the drawing to itself: the copy carries the SVG namespace', () => {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-    svg.setAttribute('viewBox', '0 0 10 6')
-    const copy = svg.cloneNode(true) as SVGSVGElement
-    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
-    const text = new XMLSerializer().serializeToString(copy)
-    expect(text).toContain('http://www.w3.org/2000/svg')
-    // nothing in the garden's drawing is a picture that has to be fetched
-    expect(text).not.toContain('<image')
+  it('gives nothing where the device can’t draw', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    expect(await gardenPicture({ scene: scene(), title: 'a', line: 'b' })).toBeNull()
   })
 })

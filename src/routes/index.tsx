@@ -14,7 +14,8 @@ import type { Concert } from '#/lib/concerts'
 const SafeBookshelf = lazy(() => import('#/components/SafeBookshelf').then((m) => ({ default: m.SafeBookshelf })))
 import { useNarrow } from '#/components/common'
 import { Dialog } from '#/components/Dialog'
-import { ViewLook } from '#/components/OldLook'
+import { PageBackContext } from '#/components/PageBack'
+import { accentOf } from '#/lib/look'
 import { tidyPopupHistory } from '#/lib/popups'
 import { ShelfPanButtons } from '#/components/ShelfPanButtons'
 import type { PanDirection, PanEdges } from '#/lib/shelfPan'
@@ -1183,6 +1184,11 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     },
     [navigate, select],
   )
+  // "← Valley" and "← All games", at the top of the page itself (PageBack.tsx)
+  const pageBack = useMemo(
+    () => (isValleyPart(view) ? { label: 'Valley', onBack: () => showView('valley') } : view === 'veg' ? { label: 'All games', onBack: () => showView('games') } : null),
+    [view, showView],
+  )
   // "In your albums →" on a page whose album moved to 📚 Albums (Hanna, 5 Dec 2026)
   useOpenAlbumRequests((album) => {
     select(null)
@@ -1678,7 +1684,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         {!offShelf && narrow && books.length > 0 && shelfBar}
       </header>
 
-      <main className="stage">
+      <main className="stage" data-accent={accentOf(view, search.game)}>
         {/* To read for a screen reader (T-0259): the three groups with their counts */}
         {toReadShelf && !offShelf && (
           <div className="visually-hidden" role="region" aria-label="To read">
@@ -1983,13 +1989,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         )}
         <HubTabs view={view} onView={showView} />
         {/* the valley's parts: "← Valley" goes back to it, in the same year (T-0231, 17 Dec 2026) */}
-        {isValleyPart(view) && (
-          <button type="button" className="btn small games-back" onClick={() => showView('valley')}>
-            ← Valley
-          </button>
-        )}
-        {/* one page at a time; the worlds, the games and Darts still on their walnut cards, as a whole (look.ts) */}
-        <ViewLook view={view}>
+        <PageBackContext value={pageBack}>
+        {/* one page at a time */}
         {/* the village, the pond, her creatures, the garden and the Choice tree on one felt page (T-0231, 17 Dec 2026) */}
         {view === 'valley' && (
           <ClientOnly fallback={null}>
@@ -2068,6 +2069,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               <NightPage
                 books={books}
                 soundVolume={room.soundVolume}
+                paused={!!selected || adding !== null || wishing}
                 onShowBook={showBook}
                 onOpenSleepCase={openSleepCase}
                 accountId={account?.id ?? null}
@@ -2210,9 +2212,6 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         {view === 'veg' && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
-              <button type="button" className="btn small games-back" onClick={() => showView('games')}>
-                ← All games
-              </button>
               <VegPatchPage
                 books={books}
                 veg={treatExtras.veg}
@@ -2334,7 +2333,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             />
           </PageWhileLoading>
         )}
-        </ViewLook>
+        </PageBackContext>
       </main>
 
       <Suspense fallback={null}>

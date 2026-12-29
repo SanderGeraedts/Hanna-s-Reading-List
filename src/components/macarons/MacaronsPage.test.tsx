@@ -21,7 +21,7 @@ const macarons = () => within(screen.getByRole('group', { name: /Macarons of/ })
 describe('the Macarons page', () => {
   it("opens on this year's cake stand: a macaron per finished book, oldest first, a re-read once", () => {
     const { container } = render(<MacaronsPage books={BOOKS} now={NOW} />)
-    expect(screen.getByRole('heading', { name: 'Macarons · 2026' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Macarons · 2026' })).toBeTruthy()
     expect(macarons().map((m) => m.getAttribute('aria-label'))).toEqual(['Piranesi', 'Circe', 'Sleepy Seas'])
     expect(screen.queryByText('Finish a book for your first macaron')).toBeNull()
     expect(screen.queryByRole('button', { name: /Later year/ })).toBeNull()
@@ -52,7 +52,9 @@ describe('the Macarons page', () => {
     expect(label.getByText('★★★★½')).toBeTruthy()
     fireEvent.click(label.getByRole('button', { name: 'Open book' }))
     expect(onShowBook).toHaveBeenCalledWith('Circe')
-    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(circe)
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Circe' }), { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Sleepy Seas' }))
     expect(within(screen.getByRole('dialog', { name: 'Sleepy Seas' })).getByText('🌙 A sleep read')).toBeTruthy()
@@ -64,20 +66,26 @@ describe('the Macarons page', () => {
     expect(container.querySelector('.dashboard > .macaron-page')).toBeTruthy()
   })
 
-  it('on a wide screen the label stands next to the macaron; on a phone it is the bottom sheet', () => {
+  it('on a wide screen the label stands next to the macaron; on a phone it is a pop-up like every other, with the page’s own colour (T-0292)', () => {
     const width = window.innerWidth
     try {
       window.innerWidth = 1024
       render(<MacaronsPage books={BOOKS} now={NOW} />)
       fireEvent.click(screen.getByRole('button', { name: 'Circe' }))
       const label = screen.getByRole('dialog', { name: 'Circe' })
-      expect(label.className).toContain('is-beside')
-      expect(label.style.left).not.toBe('')
+      expect(label.tagName).not.toBe('DIALOG')
+      expect(label.closest<HTMLElement>('.sweet-label')!.style.left).not.toBe('')
+      expect(within(label).getByRole('button', { name: 'Open book' }).className).toBe('btn primary')
       cleanup()
       window.innerWidth = 375
       render(<MacaronsPage books={BOOKS} now={NOW} />)
       fireEvent.click(screen.getByRole('button', { name: 'Circe' }))
-      expect(screen.getByRole('dialog', { name: 'Circe' }).className).not.toContain('is-beside')
+      const popup = screen.getByRole('dialog', { name: 'Circe' })
+      expect(popup.tagName).toBe('DIALOG')
+      expect(popup.closest('.sweet-label')).toBeNull()
+      expect(popup.closest('[data-accent]')?.getAttribute('data-accent')).toBe('leaf')
+      fireEvent.click(within(popup).getByRole('button', { name: 'Close' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
     } finally {
       window.innerWidth = width
     }

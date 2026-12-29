@@ -64,6 +64,24 @@ describe('the 🐠 Aquarium page (T-0177)', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
+  it('a press just beside a small fish is for the nearest fish; further away it feeds them (T-0292)', () => {
+    render(<AquariumPage books={[read('a', '2026-03-01'), read('b', '2026-04-01')]} goals={{}} />)
+    const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+    const tank = document.querySelector<HTMLElement>('.aq-tank')!
+    const [one, two] = document.querySelectorAll<HTMLElement>('.aq-fish')
+    tank.getBoundingClientRect = () => rect(0, 0, 300, 200)
+    one.getBoundingClientRect = () => rect(100, 100, 40, 28) // its middle at 120, 114
+    two.getBoundingClientRect = () => rect(145, 100, 40, 28) // 165, 114
+    fireEvent.click(tank, { clientX: 125, clientY: 134 })
+    expect(one.getAttribute('aria-pressed')).toBe('true')
+    // both within reach: the nearest
+    fireEvent.click(tank, { clientX: 144, clientY: 114 })
+    expect(two.getAttribute('aria-pressed')).toBe('true')
+    expect(document.querySelectorAll('.aq-flake')).toHaveLength(0)
+    fireEvent.click(tank, { clientX: 120, clientY: 160 })
+    expect(document.querySelectorAll('.aq-flake').length).toBeGreaterThan(0)
+  })
+
   it('works from the keyboard: a fish is a button, so Enter taps it', () => {
     render(<AquariumPage books={[read('a', '2026-03-01')]} goals={{}} />)
     const fish = screen.getByRole('button', { name: `Book a, a ${kindOf('a')}` })

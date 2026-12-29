@@ -198,7 +198,6 @@ describe('one path per reading year', () => {
     const garden = deriveGarden([readOn(['2026-01-05', '2026-01-06'])], [], { today: TODAY })
     expect(garden.years).toHaveLength(1)
     expect(garden.years[0].plants).toEqual([])
-    expect(garden.years[0].beds).toBe(1)
     expect(garden.years[0].path?.stones).toHaveLength(2)
   })
 

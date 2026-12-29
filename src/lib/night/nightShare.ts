@@ -49,7 +49,26 @@ export function nightShareSpec(books: readonly Book[], step: SeasonStep, today: 
   return { title, line: `${title} · ${count(finished, 'constellation', 'constellations')} · ${count(sheep, 'sheep', 'sheep')}` }
 }
 
+/** A picture the drawing can't hold (T-0276): a drawing inside a picture loads no other pictures. In the scene's own units. */
+export interface SharePicture {
+  src: string
+  /** its top left corner, and how wide and tall it is */
+  x: number
+  y: number
+  size: number
+  /** mirrored */
+  flip: boolean
+}
+
 const SERIF = "'Iowan Old Style', Georgia, serif"
+
+const load = (src: string, trouble: string) =>
+  new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error(trouble))
+    img.src = src
+  })
 
 /** The scene's SVG as an image of the given size (a data URL: nothing is fetched). */
 function svgImage(svg: SVGSVGElement, w: number, h: number): Promise<HTMLImageElement> {
@@ -58,18 +77,18 @@ function svgImage(svg: SVGSVGElement, w: number, h: number): Promise<HTMLImageEl
   copy.setAttribute('width', String(w))
   copy.setAttribute('height', String(h))
   const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error('Could not draw the sky'))
-    img.src = url
-  })
+  return load(url, 'Could not draw the sky')
 }
 
-/** Draws the picture: the scene filling it, the one line in gold over a soft dark band at the bottom. */
-export async function renderNightImage(svg: SVGSVGElement, shape: ShareShape, spec: NightShareSpec): Promise<Blob> {
+/**
+ * Draws the picture: the scene filling it, the sheep on their shadows, the one line in gold over a
+ * soft dark band at the bottom. Everything is loaded first and one missing sheep fails it all, so
+ * there is never a picture without its sheep.
+ */
+export async function renderNightImage(svg: SVGSVGElement, shape: ShareShape, spec: NightShareSpec, sheep: readonly SharePicture[]): Promise<Blob> {
   const { w, h } = SHARE_SIZE[shape]
-  const img = await svgImage(svg, w, h)
+  const files = [...new Set(sheep.map((s) => s.src))]
+  const [img, ...loaded] = await Promise.all([svgImage(svg, w, h), ...files.map((src) => load(src, 'Could not draw the sheep'))])
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
@@ -78,6 +97,14 @@ export async function renderNightImage(svg: SVGSVGElement, shape: ShareShape, sp
   ctx.fillStyle = '#0e1640'
   ctx.fillRect(0, 0, w, h)
   ctx.drawImage(img, 0, 0, w, h)
+  const scale = w / SHARE_SCENE[shape].w
+  for (const s of sheep) {
+    ctx.save()
+    ctx.translate((s.flip ? s.x + s.size : s.x) * scale, s.y * scale)
+    if (s.flip) ctx.scale(-1, 1)
+    ctx.drawImage(loaded[files.indexOf(s.src)], 0, 0, s.size * scale, s.size * scale)
+    ctx.restore()
+  }
   const band = 150
   const fade = ctx.createLinearGradient(0, h - band, 0, h)
   fade.addColorStop(0, 'rgba(14, 22, 64, 0)')
@@ -92,6 +119,6 @@ export async function renderNightImage(svg: SVGSVGElement, shape: ShareShape, sp
 }
 
 /** Draws the picture and shares it, or downloads it where sharing files isn't possible. */
-export async function shareNight(svg: SVGSVGElement, shape: ShareShape, spec: NightShareSpec) {
-  return shareBlob(await renderNightImage(svg, shape, spec), spec.title, spec.line)
+export async function shareNight(svg: SVGSVGElement, shape: ShareShape, spec: NightShareSpec, sheep: readonly SharePicture[]) {
+  return shareBlob(await renderNightImage(svg, shape, spec, sheep), spec.title, spec.line)
 }

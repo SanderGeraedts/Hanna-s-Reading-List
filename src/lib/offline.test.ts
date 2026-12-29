@@ -48,6 +48,8 @@ describe('what the worker caches, and what it never does', () => {
     expect(sw).toContain("url.pathname.startsWith('/assets/')")
     expect(sw).toContain("url.pathname.startsWith('/icons/')")
     expect(sw).toContain("url.pathname.startsWith('/creatures/')")
+    // the garden's pictures, whose address changes with every new render (T-0288)
+    expect(sw).toContain("url.pathname.startsWith('/garden/')")
   })
 
   it('answers only its own origin, and only GETs', () => {

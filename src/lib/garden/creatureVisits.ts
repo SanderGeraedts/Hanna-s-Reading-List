@@ -1,9 +1,6 @@
 import { mixedHash } from '../creatures/hash'
 import { bestBuddies, traitOf } from '../creatures/personality'
 import type { PetLike } from '../creatures/personality'
-import type { CornerPlaces } from './cornerView'
-import type { DayPlaces, WalkStop } from './dayView'
-import { walkAt } from './dayView'
 import type { DogDoing } from './gardenDay'
 import type { KindnessId } from './kindness'
 import type { Season } from './seasons'
@@ -122,6 +119,12 @@ export function gardenVisits(o: VisitInput): Visit[] {
   return out
 }
 
+/** The one that is out there (D-0156): who helps with a kindness today, else the first. */
+export const theVisit = (visits: readonly Visit[]): Visit[] => {
+  const helps = visits.find((v) => HELP.some(([, doing]) => doing === v.doing))
+  return visits.length ? [helps ?? visits[0]] : []
+}
+
 const PHRASE: Record<VisitDoing, string> = {
   sniff: 'sniffing the flowers',
   splash: 'splashing at the pond',
@@ -146,148 +149,6 @@ export function visitLine(visits: readonly Visit[], season: Season, night: boole
   if (!visits.length) return ''
   if (visits.length === 2 && visits[0].doing === visits[1].doing) return `${visits[0].name} and ${visits[1].name} are ${visitPhrase(visits[0].doing, season, night)} together.`
   return visits.map((v) => `${v.name} is ${visitPhrase(v.doing, season, night)}.`).join(' ')
-}
-
-// ---- where they are (both garden views) and how they move (the 3D garden) ----
-
-export interface VisitPlace {
-  petId: string
-  doing: VisitDoing
-  /** where it sits in the flat garden, and where it starts in the 3D one */
-  x: number
-  z: number
-  turn: number
-  /** the stops it ambles between (sniffing, carrying a leaf), oldest first */
-  route: Array<{ x: number; z: number }>
-  /** the middle of her dog's loop (a chase) or her spot (a roll) */
-  dog: { x: number; z: number } | null
-  /** her walk's stones (trotting after her) */
-  walk: WalkStop[]
-}
-
-const facing = (from: { x: number; z: number }, to: { x: number; z: number }) => Math.atan2(to.x - from.x, to.z - from.z)
-
-/** Where each visitor is, on the reading corner's lawn: only arithmetic, so both views agree. */
-export function visitPlaces(visits: readonly Visit[], p: CornerPlaces, at: DayPlaces | null, pondR: number): VisitPlace[] {
-  const { lawn, tree, bench, pond } = p
-  const beds = lawn.z0 + 0.14
-  const right = pond.x - pondR - 0.2
-  return visits.map((v, i) => {
-    const base = { petId: v.petId, doing: v.doing, route: [] as Array<{ x: number; z: number }>, dog: null as { x: number; z: number } | null, walk: [] as WalkStop[] }
-    const off = i * 0.22
-    switch (v.doing) {
-      case 'tree':
-        return { ...base, x: tree.x - 0.12 + off, z: tree.z + 0.28, turn: 0.35 }
-      case 'splash': {
-        const spot = { x: pond.x - pondR * 0.72 + off, z: pond.z + pondR * 0.66 }
-        return { ...base, ...spot, turn: facing(spot, pond) }
-      }
-      case 'sniff': {
-        const xs = [bench.x + 0.35, (bench.x + right) / 2, right]
-        const route = (i ? [...xs].reverse() : xs).map((x, k) => ({ x: x + (k % 2 ? 0.1 : -0.05), z: beds }))
-        return { ...base, ...route[0], turn: Math.PI * 0.8, route }
-      }
-      case 'leaf': {
-        const route = [
-          { x: bench.x + 0.4, z: lawn.z0 + 0.3 + off * 0.5 },
-          { x: right, z: lawn.z0 + 0.3 + off * 0.5 },
-        ]
-        return { ...base, ...route[0], turn: 1.57, route }
-      }
-      case 'water':
-        return { ...base, x: (bench.x + right) / 2 - 0.1 + off, z: beds, turn: Math.PI * 0.75 }
-      case 'seed':
-        return { ...base, x: bench.x + 0.5 + off, z: lawn.z0 + 0.32, turn: Math.PI * 0.85 }
-      case 'dog-chase': {
-        const home = at?.dog ?? p.dog
-        return { ...base, x: home.x + Math.cos(-DOG_GAP) * 0.3, z: home.z + Math.sin(-DOG_GAP) * 0.16, turn: 0, dog: { x: home.x, z: home.z } }
-      }
-      case 'dog-roll': {
-        const home = at?.dog ?? p.dog
-        return { ...base, x: home.x + 0.3, z: home.z + 0.1, turn: -0.6, dog: { x: home.x, z: home.z } }
-      }
-      case 'dog-walk': {
-        const walk = at?.walk ?? []
-        const last = walk[walk.length - 1] ?? at?.dog ?? p.dog
-        return { ...base, x: last.x + 0.4, z: last.z + 0.1, turn: -0.4, walk }
-      }
-    }
-  })
-}
-
-/** How far behind her dog a chasing creature runs on her loop, in radians. */
-const DOG_GAP = 0.9
-/** Its amble, and how long it stops at a flower or the end of the path. */
-export const AMBLE = 0.22
-export const SNIFF_STOP = 2.2
-
-export interface VisitPose {
-  x: number
-  z: number
-  turn: number
-  moving: boolean
-  /** a hop off the ground, in garden units (splashing, scattering seed) */
-  hop: number
-  /** a dip of the head and body (sniffing, watering), radians forward */
-  dip: number
-  /** on its back in the grass (rolling), radians round its length */
-  roll: number
-}
-
-/** Ambling there and back along a route, stopping a while at each stop. */
-function amble(route: ReadonlyArray<{ x: number; z: number }>, t: number): { x: number; z: number; turn: number; moving: boolean; stopped: number } {
-  const there = [...route, ...route.slice(0, -1).reverse()]
-  const legs = there.slice(1).map((to, k) => ({ from: there[k], to, walk: Math.hypot(to.x - there[k].x, to.z - there[k].z) / AMBLE }))
-  const cycle = legs.reduce((n, l) => n + l.walk + SNIFF_STOP, 0)
-  let left = ((t % cycle) + cycle) % cycle
-  for (const l of legs) {
-    const turn = facing(l.from, l.to)
-    if (left < l.walk) {
-      const k = left / l.walk
-      return { x: l.from.x + (l.to.x - l.from.x) * k, z: l.from.z + (l.to.z - l.from.z) * k, turn, moving: true, stopped: 0 }
-    }
-    left -= l.walk
-    if (left < SNIFF_STOP) return { x: l.to.x, z: l.to.z, turn, moving: false, stopped: left }
-    left -= SNIFF_STOP
-  }
-  return { ...route[0], turn: 0, moving: false, stopped: 0 }
-}
-
-/** Where a visitor is and what its body does `t` seconds in (the 3D garden; held still with less motion). */
-export function visitPose(v: VisitPlace, t: number): VisitPose {
-  const still: VisitPose = { x: v.x, z: v.z, turn: v.turn, moving: false, hop: 0, dip: 0, roll: 0 }
-  switch (v.doing) {
-    case 'tree':
-      return still
-    case 'splash':
-      // little hops at the water's edge, a pause now and then
-      return { ...still, hop: t % 3 < 2 ? Math.abs(Math.sin(t * Math.PI * 2)) * 0.05 : 0 }
-    case 'water':
-      return { ...still, dip: 0.35 + Math.sin(t * 2) * 0.1 }
-    case 'seed':
-      return { ...still, hop: Math.abs(Math.sin(t * Math.PI * 1.5)) * 0.03, dip: Math.abs(Math.sin(t * Math.PI * 1.5)) * 0.3 }
-    case 'sniff':
-    case 'leaf': {
-      if (v.route.length < 2) return still
-      const a = amble(v.route, t)
-      // at a flower it turns to the bed and sniffs; with a leaf it simply waits a moment
-      const sniffing = v.doing === 'sniff' && !a.moving
-      return { x: a.x, z: a.z, turn: sniffing ? v.turn : a.turn, moving: a.moving, hop: 0, dip: sniffing ? 0.3 + Math.sin(a.stopped * 9) * 0.12 : 0, roll: 0 }
-    }
-    case 'dog-chase': {
-      // her dog runs her loop after a butterfly (GardenScene's moveDog); it runs behind her
-      const home = v.dog ?? v
-      const a = t * 1.1 - DOG_GAP
-      return { x: home.x + Math.cos(a) * 0.3, z: home.z + Math.sin(a) * 0.16, turn: Math.atan2(-Math.sin(a) * 0.3, Math.cos(a) * 0.16), moving: true, hop: 0, dip: 0, roll: 0 }
-    }
-    case 'dog-roll':
-      return { ...still, roll: 2.6 + Math.sin(t * 1.8 + 1) * 0.4 }
-    case 'dog-walk': {
-      if (!v.walk.length) return still
-      const w = walkAt(v.walk, t - 1.6)
-      return { x: w.x + 0.1, z: w.z + 0.12, turn: w.turn, moving: w.moving, hop: 0, dip: 0, roll: 0 }
-    }
-  }
 }
 
 /**

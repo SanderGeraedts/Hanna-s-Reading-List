@@ -9,34 +9,36 @@ import { FIGURES } from '#/lib/stars/figures'
 import type { LitConstellation } from '#/lib/stars/starSky'
 import { moonPath } from '#/lib/night/moon'
 import type { MoonPhase } from '#/lib/night/moon'
-import { DogFlat } from '../garden/CornerFlat'
+import { DogFlat } from '../garden/LifeFlat'
 import { NightInstrumentIcon } from '../music/NightStage'
 import { PlushFelt, THREAD } from '../PlushFelt'
 import type { Quilt } from '#/lib/night/quilt'
-import { QuiltSquares, quiltBox } from './QuiltDrawing'
-import { NightFelt } from './NightFelt'
-import { NightSheep } from './NightSheep'
+import type { NightHill, PlacedSheep } from '#/lib/night/flockSpots'
+import { lieAfter } from '#/lib/night/flockMoves'
+import { QuiltSquares } from './QuiltDrawing'
+import { SheepPicture, SheepShadow, SheepShadowFill, SheepTap } from './HillSheep'
 
 /**
- * The night scene on the 🌙 Night page (Hanna, 4 December 2026): one flat storybook drawing, so
- * the 3D garden (at its triangle cap) is left alone.
+ * The night scene on the 🌙 Night page (Hanna, 4 December 2026): one flat storybook drawing.
  *
  * - the SKY: rich midnight blue with golden stars; this season's constellations, their lines
  *   growing star by star, a finished one glowing whole; tonight's real moon phase; a few soft
  *   clouds drifting slowly low in the sky, under the constellations, never over one;
- * - the HILL: moonlit soft green, this year's flock (softly glowing, '+N' when there are too
- *   many), the fence the newest sheep jumps, her dog sitting by it watching, and the night
+ * - the HILL: moonlit soft green, this month's flock ('+N' when there are too many), the fence the newest sheep jumps, her dog sitting by it watching, and the night
  *   stage with its instruments, always glowing and swaying.
  *
  * With reduce motion nothing moves. Every constellation, sheep and instrument is a button.
  *
  * Felt (T-0229): a woven fabric sky with a pink haze over the hill, cross-stitched background
  * stars, a sewn felt moon, a layered felt hill with stitched grass, a felt fence and stage, felt-cord
- * instruments, sleepy felt sheep and a felt quilt. At most two felt filters per scene, in the
- * scene's own defs (the hidden share copy carries its own): the big one on the moon disc, the
- * fence, the stage's platform and arch and the quilt; the small one on each sheep. Nothing else is
- * filtered: not the sky, the hill, the clouds, the stars, the constellations, the instruments or
- * her dog. The constellations are drawn exactly as before, above the fabric.
+ * instruments and a felt quilt. One felt filter per scene, in the scene's own defs (the hidden share
+ * copy carries its own), on the moon disc, the fence, the stage's platform and arch and the quilt.
+ * Nothing else is filtered: not the sky, the hill, the clouds, the stars, the constellations, the
+ * instruments, the sheep or her dog. The constellations are drawn exactly as before, above the fabric.
+ *
+ * The sheep are the toys (T-0276, D-0153): pictures here, of which the front five also move in
+ * `SheepStage`, over the drawing. The share copy holds only their shadows: a drawing inside a
+ * picture can't load other pictures, so `nightShare.ts` paints the sheep itself.
  */
 
 export type Pick =
@@ -75,17 +77,20 @@ const press = (fn: () => void) => ({
 })
 
 interface Props {
-  size: SceneSize
+  /** where everything stands (`flockSpots.ts`) */
+  hill: NightHill
   constellations: readonly LitConstellation[]
   moon: MoonPhase
-  /** the grazing sheep drawn on the hill, oldest first */
-  sheep: readonly Sheep[]
+  /** the sheep on the hill with their places, oldest first */
+  sheep: readonly PlacedSheep[]
   /** sheep not drawn: the '+N' badge */
   more: number
   /** the newest sheep, while it jumps the fence */
-  jumper: Sheep | null
+  jumper: PlacedSheep | null
   /** changes to replay the jump */
   jumpKey: number
+  /** the nights of the sheep that move by themselves now: their pictures make way */
+  live?: ReadonlySet<string>
   instruments: readonly NightInstrument[]
   /** her dog's colours (coat, feathering, nose) and name, when she has met her */
   dog: { colours: readonly string[]; name: string } | null
@@ -98,25 +103,24 @@ interface Props {
   onFence: () => void
   /** the share picture: nothing to tap, no names anywhere (not even in the labels), nothing moving */
   share?: boolean
-  /** how much of the height is sky (the tall share picture has more sky and a lower, smaller hill) */
-  skyPart?: number
   /** this year's patchwork quilt (a square per earlier month), lying on the grass with her dog on it */
   quilt?: Quilt
 }
 
-export function NightScene({ size, constellations, moon, sheep, more, jumper, jumpKey, instruments, dog, lullaby, lullabySeconds, reduce, empty, onPick, onFence, share = false, skyPart = 0.54, quilt }: Props) {
+export function NightScene({ hill, constellations, moon, sheep, more, jumper, jumpKey, live, instruments, dog, lullaby, lullabySeconds, reduce, empty, onPick, onFence, share = false, quilt }: Props) {
   // in the share picture nothing is a button and nothing is named
   const tap = share ? () => ({}) : press
   const named = (text: string) => (share ? {} : { 'aria-label': text })
   // the scene's own ids: the page holds the visible scene and the hidden share copy
   const uid = `night-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const ids = { sky: `${uid}-sky`, haze: `${uid}-haze`, glow: `${uid}-glow`, light: `${uid}-light`, weave: `${uid}-weave`, fibre: `${uid}-fibre`, lit: `${uid}-lit`, big: `${uid}-felt`, small: `${uid}-felt-small` }
+  const ids = { sky: `${uid}-sky`, haze: `${uid}-haze`, glow: `${uid}-glow`, light: `${uid}-light`, weave: `${uid}-weave`, fibre: `${uid}-fibre`, lit: `${uid}-lit`, shadow: `${uid}-shadow`, big: `${uid}-felt` }
   const big = `url(#${ids.big})`
-  const { w: W, h: H } = size
-  const phone = W < H
+  const { W, H, phone, skyPart, top: hillTop, ground, stage } = hill
+  const { x: fenceX, y: fenceY, scale: fenceScale } = hill.fence
+  const { x: stageX, y: stageY, w: stageW } = stage
+  const { size: qs, box: qBox, lean, squash, x: qx, y: qy } = hill.quilt
   const moonBox = phone ? 72 : 120
   const skyBottom = H * skyPart
-  const hillTop = H * (skyPart + 0.06)
   // a storybook chart: spread over the whole sky, clear of the moon, each as big as fits (no overlaps)
   const chart = useMemo(
     () => chartLayout(constellations.map((l) => l.c), { x: 6, y: 6, w: W - 12, h: skyBottom - 10 }, { x: W - moonBox - 4, y: 0, w: moonBox + 4, h: moonBox + 10 }),
@@ -126,55 +130,6 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
   const moonR = phone ? 18 : 28
   const moonX = W - moonBox / 2
   const moonY = moonBox / 2 + 6
-  // the hill: a soft rise, the fence a quarter in, the night stage on the right
-  const ground = (x: number) => hillTop + 28 - 18 * Math.sin((x / W) * Math.PI)
-  const fenceX = W * (phone ? 0.24 : 0.22)
-  const stageX = W * (phone ? 0.8 : 0.82)
-  const stageW = phone ? 112 : 210
-  const flockFrom = fenceX + (phone ? 26 : 40)
-  const flockTo = stageX - stageW / 2 - (phone ? 6 : 16)
-  const sheepScale = phone ? 1.15 : 1.5
-  // the patchwork quilt lying on the grass at the front left (Hanna, 4 December 2026): drawn flat,
-  // then laid down in perspective (squashed and leaning); in January just an empty blanket edge
-  const qs = phone ? 22 : 34
-  const qBox = quilt ? quiltBox(quilt, qs) : { w: 0, h: 0 }
-  const lean = 0.35
-  const squash = 0.5
-  const qx = W * (phone ? 0.05 : 0.04) + lean * qBox.h
-  const qy = Math.min(H - (phone ? 52 : 14) - squash * qBox.h, ground(fenceX) + (phone ? 58 : 54))
-  const quiltRight = quilt ? qx + qBox.w + (phone ? 6 : 10) : 0
-  // the flock fills the hill (Hanna, 4 December 2026): loose rows from the hilltop down, the back
-  // ones a little smaller; rows beside the night stage stay between the fence and the stage, rows
-  // below it use the hill's whole width. A one-row flock grazes as before.
-  const flockSpots = useMemo(() => {
-    const n = sheep.length
-    const lowest = H - (phone ? 46 : 12)
-    const rowGap = phone ? 17 : 19
-    const spots: Array<{ x: number; y: number; scale: number; flip: boolean }> = []
-    let row = 0
-    while (spots.length < n) {
-      const dy = 14 + row * rowGap
-      const scale = sheepScale * Math.min(1.08, 0.82 + row * 0.07)
-      const probe = ground(flockFrom) + dy
-      if (probe > lowest && spots.length) break
-      // below the night stage's platform the rows may use the hill's whole width
-      const wide = probe > ground(stageX) + (phone ? 52 : 46) + (phone ? 40 : 34)
-      const from = wide ? Math.max(W * 0.07, quiltRight) + (row % 2) * 8 : flockFrom
-      const to = wide ? W * 0.95 : flockTo
-      const per = Math.max(1, Math.floor((to - from) / (phone ? 25 : 30) / (scale / sheepScale)))
-      const take = Math.min(per, n - spots.length)
-      for (let c = 0; c < take; c++) {
-        const i = spots.length
-        const x = from + ((c + 0.5 + (row % 2) * 0.35) / per) * (to - from)
-        spots.push({ x: Math.min(to, x), y: ground(x) + dy + ((i * 7) % 4), scale, flip: i % 3 === 1 })
-      }
-      row++
-    }
-    return spots
-  }, [sheep, phone, flockFrom, flockTo, sheepScale, H, W, stageX, quiltRight]) // eslint-disable-line react-hooks/exhaustive-deps
-  const fenceY = ground(fenceX) + 30
-  const stageY = ground(stageX) + (phone ? 52 : 46)
-  const step = sheep.length ? (lullabySeconds * 0.7) / sheep.length : 0
   const lit = moonPath(moonX, moonY, moonR, moon)
   // the hill's edge (placement depends on `ground()` and this curve: both as before)
   const hillEdge = (dy = 0) => `M 0 ${ground(0) + dy} Q ${W / 2} ${hillTop - 26 + dy} ${W} ${ground(W) + dy}`
@@ -235,7 +190,7 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
           </clipPath>
         )}
         <PlushFelt id={ids.big} shadow={0.3} />
-        <NightFelt id={ids.small} />
+        <SheepShadowFill id={ids.shadow} />
       </defs>
       <rect width={W} height={H} fill={`url(#${ids.sky})`} />
       <rect y={hillTop - 0.12 * skyBottom} width={W} height={0.12 * skyBottom + 28} fill={`url(#${ids.haze})`} aria-hidden="true" />
@@ -385,7 +340,7 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
         })}
       </g>
       {/* the fence: tap it and the newest sheep jumps again */}
-      <g className="night-fence" {...named('The fence: let the newest sheep jump again')} {...tap(onFence)} transform={`translate(${fenceX} ${fenceY})`}>
+      <g className="night-fence" {...named('The fence: let the newest sheep jump again')} {...tap(onFence)} transform={`translate(${fenceX} ${fenceY}) scale(${fenceScale})`}>
         <rect x={-22} y={-30} width={44} height={34} fill="transparent" />
         <g filter={big}>
           <rect x={-13} y={-22} width={3} height={22} rx={1.2} fill="#9a7652" />
@@ -411,18 +366,18 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
           <DogFlat colours={dog.colours} spot={{ x: 0, z: 0, turn: Math.PI / 2 }} sitting={!quilt} onBench={false} roll={false} butterfly={false} />
         </g>
       )}
-      {/* this year's flock: sleepy felt sheep */}
-      {sheep.map((s, i) => {
-        const p = flockSpots[i]
-        return (
-          <g key={s.day} className="night-sheep" transform={`translate(${p.x} ${p.y}) scale(${p.scale})`} {...named(sheepName(s))} {...tap(() => onPick({ kind: 'sheep', sheep: s }))}>
-            <rect x={-11} y={-16} width={22} height={18} fill="transparent" />
-            <g className="night-sheep-body" style={{ transitionDelay: lullaby ? `${i * step}s` : '0s', ['--lie' as string]: `${i * step}s` }}>
-              <NightSheep kind={s.kind} grazing={i % 3 !== 2} flip={p.flip} felt={ids.small} />
-            </g>
-          </g>
-        )
-      })}
+      {/* this month's flock, the back ones first */}
+      {sheep.map(({ sheep: s, x, y, w, flip, pose }, i) => (
+        <g key={s.day} className="night-sheep" data-sheep={s.kind} transform={`translate(${x} ${y})`} {...named(sheepName(s))} {...tap(() => onPick({ kind: 'sheep', sheep: s }))}>
+          <SheepShadow w={w} fill={ids.shadow} />
+          {!share && (
+            <>
+              <SheepPicture kind={s.kind} w={w} pose={pose} flip={flip} live={!!live?.has(s.day)} sleeps={!reduce} lie={lullaby ? lieAfter(i, sheep.length, lullabySeconds) : 0} />
+              <SheepTap w={w} />
+            </>
+          )}
+        </g>
+      ))}
       {/* "+N" (Hanna, 4 December 2026): a tiny wooden sign hung on the fence's rails, with the
           number carved in cream */}
       {more > 0 &&
@@ -431,11 +386,12 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
           const text = `+${more}`
           const w = fs * 0.6 * text.length + fs * 0.9
           const h = fs * 1.45
-          // over the two rails (at -18 and -10 under the fence's top), a little tilted
+          // over the fence's two rails, a little tilted
           const x = fenceX - w / 2
-          const y = fenceY - 14 - h / 2
+          const hung = fenceY - 14 * fenceScale
+          const y = hung - h / 2
           return (
-            <g className="night-sheep-more" aria-hidden="true" transform={`rotate(-4 ${fenceX} ${fenceY - 14})`}>
+            <g className="night-sheep-more" aria-hidden="true" transform={`rotate(-4 ${fenceX} ${hung})`}>
               <rect x={fenceX - w * 0.3} y={y - fs * 0.5} width={fs * 0.12} height={fs * 0.55} fill="#3b2a1a" />
               <rect x={fenceX + w * 0.3 - fs * 0.12} y={y - fs * 0.5} width={fs * 0.12} height={fs * 0.55} fill="#3b2a1a" />
               <rect x={x} y={y} width={w} height={h} rx={fs * 0.18} fill="#82603d" stroke="#5e4128" strokeWidth={fs * 0.12} />
@@ -445,12 +401,18 @@ export function NightScene({ size, constellations, moon, sheep, more, jumper, ju
             </g>
           )
         })()}
+      {/* the newest sheep jumping the fence: along the ground, and up and over in the group inside; its
+          shadow stays on the grass */}
       {jumper && (
-        <g key={jumpKey} transform={`translate(${fenceX} ${fenceY}) scale(${sheepScale})`} className="night-sheep" {...named(sheepName(jumper))} {...tap(() => onPick({ kind: 'sheep', sheep: jumper }))}>
+        <g key={jumpKey} className="night-sheep" data-sheep={jumper.sheep.kind} transform={`translate(${jumper.x} ${jumper.y})`} {...named(sheepName(jumper.sheep))} {...tap(() => onPick({ kind: 'sheep', sheep: jumper.sheep }))}>
           <g className={reduce ? 'night-jumper still' : 'night-jumper'}>
-            <g className="night-sheep-body" style={{ transitionDelay: lullaby ? `${sheep.length * step}s` : '0s', ['--lie' as string]: `${sheep.length * step}s` }}>
-              <NightSheep kind={jumper.kind} felt={ids.small} />
+            <g className="night-jumper-shadow">
+              <SheepShadow w={jumper.w} fill={ids.shadow} />
             </g>
+            <g className="night-jumper-leap">
+              <SheepPicture kind={jumper.sheep.kind} w={jumper.w} pose={jumper.pose} flip={jumper.flip} live={!!live?.has(jumper.sheep.day)} sleeps={!reduce} lie={lullaby ? lieAfter(sheep.length, sheep.length, lullabySeconds) : 0} />
+            </g>
+            <SheepTap w={jumper.w} />
           </g>
         </g>
       )}

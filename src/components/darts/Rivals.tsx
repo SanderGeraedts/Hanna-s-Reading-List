@@ -29,7 +29,7 @@ export function RivalCard({ profile, onClose }: { profile: RivalProfile; onClose
   const { hats } = useChristmasDarts()
   const { won, lost } = profile.record
   return (
-    <Dialog title={profile.nickname} size="small" walnut onClose={onClose}>
+    <Dialog title={profile.nickname} size="small" accent="coral" onClose={onClose}>
       <div className="darts-rival-who">
         <span className="darts-rival-face" aria-hidden>
           <HattedFace face={profile.emoji} hat={hats} />

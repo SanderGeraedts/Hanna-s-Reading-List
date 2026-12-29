@@ -26,6 +26,7 @@ import {
 } from '#/lib/valley'
 import type { ValleyPart } from '#/lib/valley'
 import { useKeptDays } from './KeptDaysContext'
+import { ROUND } from './Dialog'
 import { useAllGoals } from './useYearGoal'
 import { Bloom, ChoiceTreeFelt, Creature, DenFelt, FISH, Felt, Fish, Foreground, GardenPlot, House, Knot, Lane, Landscape, MeadowKnots, PondFelt, Tag, ValleyFelt, lifted } from './ValleyArt'
 import { useCreatures } from './creatures/CreaturesContext'
@@ -158,17 +159,17 @@ export function ValleyPage({ books, accountId = null, treehouse, tree, today = l
 
   return (
     <div className="dashboard valley-page">
-      <header className="valley-head">
+      <header className="challenges-head">
         <h1>🏞️ Valley</h1>
-        <div className="valley-year" role="group" aria-label="Year">
-          <button type="button" className="btn icon" aria-label="Earlier year" disabled={shown === years[0]} onClick={() => go(-1)}>
+        <div className="calendar-nav" role="group" aria-label="Year">
+          <button type="button" className={ROUND} aria-label="Earlier year" disabled={shown === years[0]} onClick={() => go(-1)}>
             ‹
           </button>
-          <span className="valley-year-now">{shown}</span>
+          <span className="challenges-year">{shown}</span>
           <span className="visually-hidden" aria-live="polite">
             {valleyLabel(shown)}
           </span>
-          <button type="button" className="btn icon" aria-label="Later year" disabled={shown === years[years.length - 1]} onClick={() => go(1)}>
+          <button type="button" className={ROUND} aria-label="Later year" disabled={shown === years[years.length - 1]} onClick={() => go(1)}>
             ›
           </button>
         </div>

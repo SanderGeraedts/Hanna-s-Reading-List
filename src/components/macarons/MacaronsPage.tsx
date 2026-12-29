@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { MACARON_RATIO, STAGE_W, macaronsIn, standOf } from '#/lib/macarons'
 import type { Macaron, Stand } from '#/lib/macarons'
@@ -174,6 +174,7 @@ export function MacaronsPage({ books: realBooks, onShowBook, now }: Props) {
   const gingham = `macaron-gingham-${ids}`
   /** on a wide screen the label stands next to the tapped macaron, in px inside the page */
   const [beside, setBeside] = useState<Spot | null>(null)
+  const itemRef = useRef<HTMLButtonElement>(null)
   // once the card is drawn, keep it fully inside the page: below or above the macaron when it
   // stands under it, and never past the page's top or bottom
   useLayoutEffect(() => {
@@ -217,6 +218,7 @@ export function MacaronsPage({ books: realBooks, onShowBook, now }: Props) {
               data-where={p.where}
               style={{ left: pct(p.x - p.w / 2, STAGE_W), top: pct(p.y - h, stand.height), width: pct(p.w, STAGE_W) }}
               onClick={(e) => {
+                itemRef.current = e.currentTarget
                 setBeside(wideScreen() ? labelSpot(e.currentTarget) : null)
                 setOpen((o) => (o === id ? null : id))
               }}
@@ -232,7 +234,7 @@ export function MacaronsPage({ books: realBooks, onShowBook, now }: Props) {
         )}
       </div>
       </div>
-      {openOne && <LabelCard item={openOne} onShowBook={onShowBook} onClose={() => setOpen(null)} cardRef={cardRef} at={beside} />}
+      {openOne && <LabelCard item={openOne} onShowBook={onShowBook} accent="leaf" onClose={() => setOpen(null)} itemOf={() => itemRef.current} cardRef={cardRef} at={beside} />}
     </div>
     </div>
   )

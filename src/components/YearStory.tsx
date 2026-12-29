@@ -193,7 +193,7 @@ export function YearStory({
     <FullScreen label={`${year} in books`} onClose={onClose} onKeyDown={onKey}>
       <div
         className="story-backdrop"
-        data-look="walnut"
+        data-look="film"
         // a tap anywhere moves on, except on the last slide, where only the buttons do
         onClick={last ? undefined : next}
       >

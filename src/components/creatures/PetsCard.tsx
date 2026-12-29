@@ -48,6 +48,7 @@ export function PetsCard({
                 <span className="pet-line">{petLine(p)}</span>
                 {p.series && <span className="pet-series small-text muted">📚 {p.series}</span>}
               </span>
+              <span className="pet-more">
               {p.id === current && <span className="pet-chip">Current</span>}
               {onShelfRow && <span className="pet-chip shelf-chip">On the shelf</span>}
               {onShelf && (
@@ -63,6 +64,7 @@ export function PetsCard({
                   {onShelfRow ? 'Take off the shelf' : 'Put on the shelf ✨'}
                 </button>
               )}
+              </span>
             </label>
           )
         })}

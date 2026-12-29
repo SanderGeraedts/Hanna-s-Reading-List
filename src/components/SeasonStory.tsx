@@ -27,12 +27,12 @@ import { useCelebrationSettings } from './useCelebrations'
 import type { SintRecord } from '#/lib/sintStore'
 
 /** The garden picture of the season, drawn only while its slide shows (like the garden album). */
-function GardenPicture({ page }: { page: AlbumPage }) {
+function GardenPicture({ garden, page }: { garden: Garden; page: AlbumPage }) {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     let gone = false
     let made: string | null = null
-    void snapshotBlob(page)
+    void snapshotBlob(garden, page, 720)
       .catch(() => null)
       .then((blob) => {
         if (gone || !blob) return
@@ -43,7 +43,7 @@ function GardenPicture({ page }: { page: AlbumPage }) {
       gone = true
       if (made) URL.revokeObjectURL(made)
     }
-  }, [page])
+  }, [garden, page])
   return url ? <img src={url} alt={`Your garden, ${page.label}`} /> : <div className="season-garden-wait" aria-hidden />
 }
 
@@ -114,7 +114,7 @@ export function SeasonStory({ books, span, onShowBook, onClose, darts, dog, gard
 
   return (
     <FullScreen label={`${story.label}: your season story`} onClose={onClose} onKeyDown={onKey}>
-      <div className="story-backdrop" data-look="walnut" onClick={last ? undefined : next}>
+      <div className="story-backdrop" data-look="film" onClick={last ? undefined : next}>
         <div className="story season-story">
           <div className="story-top">
             <ol className="story-progress" aria-label={`Slide ${at + 1} of ${story.slides.length}`}>
@@ -159,9 +159,9 @@ export function SeasonStory({ books, span, onShowBook, onClose, darts, dog, gard
                 {slide.value && <p className="story-value">{slide.value}</p>}
                 {slide.label && <p className="story-label">{slide.label}</p>}
               </div>
-            ) : slide.kind === 'garden' && page ? (
+            ) : slide.kind === 'garden' && page && garden ? (
               <div className="season-garden">
-                <GardenPicture page={page} />
+                <GardenPicture garden={garden} page={page} />
                 {slide.label && <p className="story-label">{slide.label}</p>}
               </div>
             ) : slide.kind === 'darts' && slide.rows ? (

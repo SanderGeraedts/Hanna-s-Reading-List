@@ -10,11 +10,10 @@ vi.mock('#/lib/music/instruments', async (orig) => ({
 }))
 
 const { YearStory } = await import('../YearStory')
-const { GardenFlat } = await import('../garden/GardenFlat')
 const { deriveGarden } = await import('#/lib/garden/garden')
 const { ConcertSlide } = await import('./ConcertSlides')
 
-/** The year's concert and programme in the wrap-up, and the orchestra in the flat garden (T-0156 Done when 10). */
+/** The year's concert and programme in the wrap-up (T-0156 Done when 10). */
 
 afterEach(cleanup)
 
@@ -68,16 +67,5 @@ describe('the concert as instruments (Hanna, 2 December)', () => {
     const { container } = render(<ConcertSlide music={music} playing />)
     expect(container.querySelector('.concert-slide.playing')).not.toBeNull()
     expect(container.querySelectorAll('.concert-rise')).toHaveLength(3)
-  })
-})
-
-describe('the orchestra in the flat garden (still figures there)', () => {
-  it('stands on the grass without a bandstand; a concert with reduce motion is a still, with no floating notes', () => {
-    const year = deriveGarden(books, [], { today: '2026-11-28' }).years[0]
-    const { container } = render(<GardenFlat year={year} season="autumn" path={year.path} music={year.music} concert reduce />)
-    expect(container.querySelectorAll('[data-musician]')).toHaveLength(3)
-    expect(container.querySelector('.garden-bandstand')).toBeNull()
-    expect(container.querySelector('.garden-music.concert.still')).not.toBeNull()
-    expect(container.querySelector('.garden-concert-note')).toBeNull()
   })
 })

@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
+import { ROUND } from './Dialog'
+import { PageBack } from './PageBack'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import type { Pet } from '#/lib/creatures/creature'
@@ -253,6 +255,7 @@ export function VillagePage({ books, record, treehouse, podcasts, onNote, canNot
   return (
     <div className="dashboard">
       <div className="village-page">
+        <PageBack />
         <header className="challenges-head">
           <h1>🏡 Village</h1>
         </header>
@@ -564,7 +567,7 @@ function StopCard({
   const who = stop.kind === 'treehouse' ? stop.tree.animal.name : (villager?.name ?? cottageResident(stop.cottage, pets)?.name ?? 'Someone')
   return (
     <section className="dash-card vp-card" aria-label={name}>
-      <button type="button" className="icon-btn vp-card-close" aria-label="Close" onClick={onClose}>
+      <button type="button" className={`${ROUND} vp-card-close`} aria-label="Close" onClick={onClose}>
         ×
       </button>
       <p className="village-name">{name}</p>
@@ -615,7 +618,7 @@ function ShopCard({ shop, onShowBook, onClose }: { shop: Shop; onShowBook?: (id:
   const keeper = shopkeeperOf(shop.kind, shop.round)
   return (
     <section className="dash-card vp-card vp-shop-card" aria-label={name}>
-      <button type="button" className="icon-btn vp-card-close" aria-label="Close" onClick={onClose}>
+      <button type="button" className={`${ROUND} vp-card-close`} aria-label="Close" onClick={onClose}>
         ×
       </button>
       <p className="village-name">{name}</p>

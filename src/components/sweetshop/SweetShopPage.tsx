@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { Book } from '#/lib/library'
 import { jarsIn, shade, shelvesOf } from '#/lib/sweetShop'
@@ -144,6 +144,15 @@ export function SweetShopPage({ books: realBooks, onShowBook, now }: Props) {
   const glass = `sweet-glass-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   /** on a wide screen the label stands next to the tapped jar: its left edge on the shelf, in px */
   const [beside, setBeside] = useState<number | null>(null)
+  const itemRef = useRef<HTMLButtonElement>(null)
+  // on the last shelves the label moves up, so all of it stands inside the shop
+  useLayoutEffect(() => {
+    const card = cardRef.current
+    const shop = card?.closest('.sweet-shop')
+    if (!card || !shop) return
+    const over = card.getBoundingClientRect().bottom - shop.getBoundingClientRect().bottom + 8
+    if (over > 0) card.style.top = `${-over}px`
+  }, [open, beside, cardRef])
 
   return (
     <div className="dashboard">
@@ -171,6 +180,7 @@ export function SweetShopPage({ books: realBooks, onShowBook, now }: Props) {
                   aria-label={jar.book.title}
                   aria-expanded={open === jar.book.id}
                   onClick={(e) => {
+                    itemRef.current = e.currentTarget
                     setBeside(besideOf(e.currentTarget, '.sweet-shelf-wrap')?.left ?? null)
                     setOpen((o) => (o === jar.book.id ? null : jar.book.id))
                   }}
@@ -182,7 +192,7 @@ export function SweetShopPage({ books: realBooks, onShowBook, now }: Props) {
             </div>
             <div className="sweet-plank" aria-hidden />
             {openJar && row.includes(openJar) && (
-              <LabelCard item={openJar} onShowBook={onShowBook} onClose={() => setOpen(null)} cardRef={cardRef} at={perShelf > 5 && beside !== null ? { left: beside } : null} />
+              <LabelCard item={openJar} onShowBook={onShowBook} accent="pink" onClose={() => setOpen(null)} itemOf={() => itemRef.current} cardRef={cardRef} at={perShelf > 5 && beside !== null ? { left: beside, top: 0 } : null} />
             )}
           </div>
         ))}

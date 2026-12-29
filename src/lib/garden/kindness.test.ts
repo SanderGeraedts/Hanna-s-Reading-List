@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { ChoiceEvent } from '../creatures/choices'
 import { cleanEvent, mergeLogs, newEventId } from '../creatures/choices'
 import { SWAP_KEY_PREFIX } from '../bingoSwap'
-import { ITEM_KEY_PREFIX, PLANT_KEY_PREFIX } from './spots'
 import {
   KINDNESSES,
   KINDNESS_IDS,
@@ -10,11 +9,11 @@ import {
   doneToday,
   kindnessDays,
   kindnessEvent,
-  kindnessGifts,
   kindnessKey,
-  kindnessLine,
+  kindnessSpec,
 } from './kindness'
 import type { KindnessId } from './kindness'
+import { SEASONS } from './seasons'
 
 /**
  * The small kindnesses (D-0083 §3): never needed, never a chore, and one
@@ -41,8 +40,8 @@ describe('a kindness is remembered the way a swapped bingo square is', () => {
   it('keeps its keys clear of the garden’s, bingo’s, the den’s and the two marks', () => {
     for (const id of KINDNESS_IDS) {
       const key = kindnessKey(id)
-      expect(key.startsWith(PLANT_KEY_PREFIX)).toBe(false)
-      expect(key.startsWith(ITEM_KEY_PREFIX)).toBe(false)
+      expect(key.startsWith('g:p:')).toBe(false)
+      expect(key.startsWith('g:i:')).toBe(false)
       expect(key.startsWith(SWAP_KEY_PREFIX)).toBe(false)
       expect(key.startsWith('home:')).toBe(false)
       expect(key).not.toBe('f:seen')
@@ -81,43 +80,27 @@ describe('a kindness is remembered the way a swapped bingo square is', () => {
 })
 
 describe('never needed, never a chore', () => {
-  it('gives nothing and asks nothing when she has done none of them', () => {
-    expect(kindnessGifts([], '2026-11-26')).toEqual({ bloom: 0, birds: 0, butterflies: 0 })
-    expect(kindnessLine(new Set())).toBe('Nothing here needs doing. They are just nice to do.')
-  })
-
   it('costs nothing at all to ignore for a month', () => {
     const log = [saved('water', '2026-10-01'), saved('seed', '2026-10-02'), saved('sweep', '2026-10-03')]
-    // a month later, with nothing done since: exactly the garden of someone who never watered
-    expect(kindnessGifts(log, '2026-11-26')).toEqual(kindnessGifts([], '2026-11-26'))
-    expect(doneToday(log, '2026-11-26').size).toBe(0)
+    expect(doneToday(log, '2026-11-26')).toEqual(doneToday([], '2026-11-26'))
   })
 
   it('keeps no streak and no count: only whether it was done today', () => {
     const everyDay = ['2026-11-24', '2026-11-25', '2026-11-26'].map((d) => saved('water', d))
-    const onlyToday = [saved('water', '2026-11-26')]
-    expect(kindnessGifts(mergeLogs(everyDay), '2026-11-26')).toEqual(kindnessGifts(onlyToday, '2026-11-26'))
+    expect(doneToday(mergeLogs(everyDay), '2026-11-26')).toEqual(doneToday([saved('water', '2026-11-26')], '2026-11-26'))
   })
 
-  it('gives each kindness its own little something', () => {
-    expect(kindnessGifts([saved('water', '2026-11-26')], '2026-11-26').bloom).toBe(1)
-    expect(kindnessGifts([saved('seed', '2026-11-26')], '2026-11-26').birds).toBe(1)
-    expect(kindnessGifts([saved('sweep', '2026-11-26')], '2026-11-26').butterflies).toBe(1)
-  })
-
-  it('is three or four things to do, and each one says what it gave', () => {
-    expect(KINDNESSES.length).toBeGreaterThanOrEqual(3)
-    expect(KINDNESSES.length).toBeLessThanOrEqual(4)
-    for (const k of KINDNESSES) {
-      expect(k.say.endsWith('.')).toBe(true)
-      expect(Object.values(k.gift).reduce((a, b) => a + b, 0)).toBeGreaterThan(0)
-    }
+  it('is three things to do, and each one says what it gave', () => {
+    expect(KINDNESSES).toHaveLength(3)
+    for (const k of KINDNESSES) for (const s of SEASONS) expect(k.say(s)).toMatch(/^[A-Z].*\.$/)
+    expect(kindnessSpec('sweep').say('winter')).toBe('The path is swept. A robin sits on it.')
+    expect(kindnessSpec('sweep').say('summer')).toBe('The path is swept. A butterfly is following it.')
   })
 })
 
 describe('doing one', () => {
   it('saves one event and says what it gave', () => {
-    const r = doKindness([], 'seed', '2026-11-26')
+    const r = doKindness([], 'seed', '2026-11-26', 'autumn')
     expect(r.ok).toBe(true)
     if (r.ok) {
       expect(r.event.key).toBe('g:k:seed')
@@ -127,16 +110,13 @@ describe('doing one', () => {
 
   it('saves nothing the second time in a day, and does not tell her off', () => {
     const log = [saved('seed', '2026-11-26')]
-    const r = doKindness(log, 'seed', '2026-11-26')
+    const r = doKindness(log, 'seed', '2026-11-26', 'autumn')
     expect(r).toEqual({ ok: false, why: 'already' })
   })
 
   it('is there again tomorrow, with nothing owed for yesterday', () => {
     const log = [saved('seed', '2026-11-26')]
-    expect(doKindness(log, 'seed', '2026-11-27').ok).toBe(true)
+    expect(doKindness(log, 'seed', '2026-11-27', 'autumn').ok).toBe(true)
   })
 
-  it('thanks her when the garden has had everything, and asks for nothing more', () => {
-    expect(kindnessLine(new Set(KINDNESS_IDS))).toContain('Nothing else is needed')
-  })
 })

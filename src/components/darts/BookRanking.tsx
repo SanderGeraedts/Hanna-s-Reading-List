@@ -3,6 +3,7 @@ import type { Book } from '#/lib/library'
 import { rankingBooks, rankingState } from '#/lib/darts/ranking'
 import type { DartsState } from './useDarts'
 import { Cover } from '../common'
+import { useSecondTap } from '../useSecondTap'
 
 /**
  * The darts ranking of her books (T-0152 Design §7): one match at a time, two covers, each a big
@@ -34,6 +35,8 @@ export function BookRanking({ books, state, onShowBook }: { books: Book[]; state
   const year = state.today.slice(0, 4)
   const field = useMemo(() => rankingBooks(books, year), [books, year])
   const byId = useMemo(() => new Map(books.map((b) => [b.id, b])), [books])
+  // the next pair stands where this one did: a double tap picks once
+  const secondTap = useSecondTap()
   const [picks, setPicks] = useState<string[]>(() => readPicks(year))
   const ids = field.map((b) => b.id)
   const r = rankingState(ids, picks)
@@ -83,7 +86,7 @@ export function BookRanking({ books, state, onShowBook }: { books: Book[]; state
                 {[r.match.a, r.match.b].map((id) => {
                   const b = byId.get(id)!
                   return (
-                    <button key={id} type="button" className="darts-ranking-pick" aria-label={`Pick ${b.title}`} onClick={() => pick(id)}>
+                    <button key={id} type="button" className="darts-ranking-pick" aria-label={`Pick ${b.title}`} onClick={(e) => secondTap(e) || pick(id)}>
                       <Cover book={b} small />
                       <span className="small-text">{b.title}</span>
                     </button>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import type { CSSProperties } from 'react'
 import type { Book } from '#/lib/library'
+import type { Tint } from '#/lib/paperLook'
 import type { BranchLetter, Tree } from '#/lib/tree/store'
 import { STEPS } from '#/lib/tree/store'
 import { branchOf, treeForBook } from '#/lib/tree/choiceTree'
@@ -17,9 +17,12 @@ interface Props {
   heading?: boolean
 }
 
+/** The pastel of each branch, near its felt colour on the tree. */
+export const BRANCH_TINT: Record<BranchLetter, Tint> = { p: 'lilac', c: 'butter', v: 'pink', g: 'mint' }
+
 /**
  * "Choose your bonus" (T-0190): the two branches offered for her next waiting choice, each its
- * next step in a felt pastel button. One tap picks it; the next finish brings a new pair. Skipping
+ * next step in a card washed in its pastel. One tap picks it; the next finish brings a new pair. Skipping
  * simply leaves the choice waiting on the 🌳 Choice tree page.
  */
 export function ChoiceOffer({ tree, onPick, canSave = true, heading = false }: Props) {
@@ -39,7 +42,7 @@ export function ChoiceOffer({ tree, onPick, canSave = true, heading = false }: P
               key={letter}
               type="button"
               className="tree-option"
-              style={{ '--tree-branch': b.colour } as CSSProperties}
+              data-tint={BRANCH_TINT[letter]}
               disabled={!active}
               aria-label={`${b.name}, step ${step} of ${STEPS}: ${s.name}, ${s.gives}`}
               onClick={() => active && onPick!(tree.year, letter)}

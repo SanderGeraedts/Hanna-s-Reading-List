@@ -2,7 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react'
 import type { Book } from '#/lib/library'
 import { QUILT_COLS, QUILT_ROWS, cellOf, coverColours, dayAt, dayDetails, dayLabel, quiltOf, quiltPaths, quiltSummary, readQuiltLook, writeQuiltLook } from '#/lib/nookQuilt'
 import type { Quilt, QuiltLook } from '#/lib/nookQuilt'
-import { Dialog } from '../Dialog'
+import { Dialog, ROUND } from '../Dialog'
 
 /** plain fabric, then paler → richer rose felt */
 const FILLS = ['#efe3d0', '#f2cbc3', '#e39b93', '#c96a6c', '#9c3f4d']
@@ -96,7 +96,7 @@ export function QuiltDialog({ books, year, kept, felt, today, onClose }: { books
   }
   const lines = dayDetails(books, day, kept)
   return (
-    <Dialog title={`Your ${year} quilt`} emoji="🛏️" size="wide" walnut onClose={onClose} className="nook-dialog">
+    <Dialog title={`Your ${year} quilt`} emoji="🛏️" size="wide" accent="peach" onClose={onClose} className="nook-dialog">
       <p className="nook-more">{quiltSummary(quilt)}</p>
       <div className="segmented nook-quilt-looks" role="group" aria-label="How the quilt is coloured">
         {LOOKS.map(([l, name]) => (
@@ -115,11 +115,11 @@ export function QuiltDialog({ books, year, kept, felt, today, onClose }: { books
       </svg>
       <div className="nook-quilt-day" aria-live="polite">
         <div className="nook-quilt-nav">
-          <button type="button" className="btn" onClick={() => step(-1)} disabled={index <= 0} aria-label="Day before">
+          <button type="button" className={ROUND} onClick={() => step(-1)} disabled={index <= 0} aria-label="Day before">
             ‹
           </button>
           <strong>{dayLabel(day)}</strong>
-          <button type="button" className="btn" onClick={() => step(1)} disabled={index >= quilt.days.length - 1} aria-label="Day after">
+          <button type="button" className={ROUND} onClick={() => step(1)} disabled={index >= quilt.days.length - 1} aria-label="Day after">
             ›
           </button>
         </div>

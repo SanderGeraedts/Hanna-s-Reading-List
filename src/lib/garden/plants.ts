@@ -222,6 +222,19 @@ const KIND_LIST: readonly PlantKind[] = [
     flower: '#f2f5ef',
     stem: '#5f8a5f',
   },
+  // a short classic (T-0288): it flowers while everything else sleeps
+  {
+    id: 'winter-rose',
+    name: 'Winter rose',
+    family: 'flower',
+    height: 0.26,
+    evergreen: true,
+    blooms: ['winter', 'spring'],
+    leaf: '#4f8a5c',
+    autumnLeaf: '#6f8a55',
+    flower: '#f6e3e8',
+    stem: '#5b8f5f',
+  },
   // ferns
   {
     id: 'fern',
@@ -620,7 +633,7 @@ const GENRE_RULES: ReadonlyArray<{ genres: readonly string[]; long: string; medi
   { genres: ['Crime'], long: 'yew', medium: 'blackthorn', short: 'toadstools' },
   { genres: ['Horror'], long: 'cypress', medium: 'thornbush', short: 'toadstools' },
   { genres: ['Historical fiction'], long: 'beech', medium: 'holly', short: 'violets' },
-  { genres: ['Classics'], long: 'cedar', medium: 'laurel', short: 'snowdrop' },
+  { genres: ['Classics'], long: 'cedar', medium: 'laurel', short: 'winter-rose' },
   { genres: ['Adventure'], long: 'rowan', medium: 'juniper', short: 'marigolds' },
   { genres: ['Young adult'], long: 'cherry', medium: 'hydrangea', short: 'poppy' },
   { genres: ["Children's"], long: 'apple', medium: 'hydrangea', short: 'daisy' },

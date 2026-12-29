@@ -6,6 +6,9 @@ import type { AlbumPage } from '#/lib/garden/album'
 import { snapshotBlob } from '#/lib/garden/snapshotImage'
 import { shareBlob } from '#/lib/shareImage'
 
+/** px wide for a picture she looks at; the one she shares is bigger */
+const LOOK_W = 720
+
 /**
  * The garden album (Garden part 2): a picture of her garden at the end of every season, a small
  * album per reading year. Worked out and drawn again each time it is opened; nothing is stored but
@@ -26,6 +29,8 @@ export function GardenAlbum({ books, garden, year, startOpen = false }: { books:
   const [picked, setPicked] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
+  // what the pictures depend on: her finishes and her reading days up to the last page
+  const key = pages.map((p) => `${p.id}:${pageLine(p)}`).join()
   // draw the pictures when the album is opened, and let them go when it closes or the year changes
   useEffect(() => {
     if (!open || !pages.length) return
@@ -33,7 +38,7 @@ export function GardenAlbum({ books, garden, year, startOpen = false }: { books:
     const urls: string[] = []
     void (async () => {
       for (const p of pages) {
-        const blob = await snapshotBlob(p).catch(() => null)
+        const blob = await snapshotBlob(garden, p, LOOK_W).catch(() => null)
         if (gone || !blob) return
         const url = URL.createObjectURL(blob)
         urls.push(url)
@@ -45,7 +50,9 @@ export function GardenAlbum({ books, garden, year, startOpen = false }: { books:
       for (const u of urls) URL.revokeObjectURL(u)
       setPics({})
     }
-  }, [open, pages])
+    // the garden is a new object when a cover is filled in: the pictures stay as they are
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, key])
 
   if (!year) return null
   const page = pages.find((p) => p.id === picked) ?? null
@@ -53,7 +60,7 @@ export function GardenAlbum({ books, garden, year, startOpen = false }: { books:
   const share = async (p: AlbumPage, save: boolean) => {
     setBusy(true)
     try {
-      const blob = await snapshotBlob(p)
+      const blob = await snapshotBlob(garden, p)
       if (blob) await shareBlob(blob, `Garden ${p.label}`, `My reading garden, ${p.label}: ${pageLine(p)}`, save)
     } finally {
       setBusy(false)
@@ -81,7 +88,7 @@ export function GardenAlbum({ books, garden, year, startOpen = false }: { books:
                 aria-pressed={picked === p.id}
                 onClick={() => setPicked(picked === p.id ? null : p.id)}
               >
-                {pics[p.id] && <img src={pics[p.id]} alt="" width={54} height={68} style={{ display: 'block', borderRadius: 6, margin: '0 auto 4px' }} />}
+                {pics[p.id] && <img src={pics[p.id]} alt="" width={54} height={108} style={{ display: 'block', borderRadius: 6, margin: '0 auto 4px' }} />}
                 {p.label}
               </button>
             ))}

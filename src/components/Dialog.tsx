@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, RefObject, SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
+import type { Accent } from '#/lib/look'
 import { popupOpened } from '#/lib/popups'
 
 /**
@@ -220,13 +221,13 @@ export interface DialogProps {
   onClose: () => void
   /** where the focus goes when what opened it is gone; else the page's title */
   returnFocus?: FocusBack
-  /** only a world or a game opens it: its walnut colours, until T-0292 and T-0296 */
-  walnut?: boolean
+  /** only one world or game opens it: that page's accent (look.ts, D-0152); without it a pop-up is lilac */
+  accent?: Accent
   className?: string
   children: ReactNode
 }
 
-export function Dialog({ title, emoji, size = 'medium', tall, onBack, backLabel, onClose, returnFocus, walnut, className, children }: DialogProps) {
+export function Dialog({ title, emoji, size = 'medium', tall, onBack, backLabel, onClose, returnFocus, accent, className, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const [foot] = useState(footElement)
   const id = useName()
@@ -239,7 +240,7 @@ export function Dialog({ title, emoji, size = 'medium', tall, onBack, backLabel,
       ref={ref}
       className={`dialog dialog-${size}${tall ? ' tall' : ''}${className ? ` ${className}` : ''}`}
       aria-labelledby={id}
-      data-look={walnut ? 'walnut' : undefined}
+      data-accent={accent}
       {...KEEP_INSIDE}
       {...press}
       onKeyDown={(e) => onEscape(e, close)}
@@ -295,14 +296,14 @@ function usePressBeside(ref: RefObject<HTMLDialogElement | null>, onClose: () =>
  * A panel beside the thing she is changing: the same head and buttons, but the page stays usable,
  * so no veil, and Tab may leave. `className` says where it stands.
  */
-export function SidePanel({ title, emoji, onBack, backLabel, onClose, returnFocus, className, children }: Omit<DialogProps, 'size' | 'tall' | 'walnut'>) {
+export function SidePanel({ title, emoji, onBack, backLabel, onClose, returnFocus, accent, className, children }: Omit<DialogProps, 'size' | 'tall'>) {
   const ref = useRef<HTMLElement>(null)
   const [foot] = useState(footElement)
   const id = useName()
   useSidePanel(ref, { onClose, returnFocus, foot })
   useStep(ref, !!onBack)
   return (
-    <section ref={ref} className={`side-panel${className ? ` ${className}` : ''}`} role="dialog" aria-labelledby={id}>
+    <section ref={ref} className={`side-panel${className ? ` ${className}` : ''}`} role="dialog" aria-labelledby={id} data-accent={accent}>
       <Head id={id} title={title} emoji={emoji} onBack={onBack} backLabel={backLabel} onClose={onClose} />
       <Foot.Provider value={foot}>
         <div className="dialog-body">{children}</div>

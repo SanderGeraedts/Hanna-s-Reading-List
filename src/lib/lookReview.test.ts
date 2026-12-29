@@ -69,15 +69,26 @@ describe('the tester of T-0290: letters on a dark page (Night mode, midnight)', 
     const script = readFileSync(join(process.cwd(), 'scripts', 'measure-contrast.mjs'), 'utf8')
     expect(script).toMatch(/night: \{ wallpaper: 'lavender', night: 'on', preview: 'off', dark: true \}/)
     expect(script).toContain('process.exitCode = 1')
+    // and with the worlds it opens every tab of Darts and the example bracket (T-0300)
+    expect(script).toContain("['season', 'players', 'cards', 'more', 'bracket'].map((tab) => `darts-${tab}`)")
   })
 })
 
-describe('the tabs above a page can be pressed, also where the page still has the old look (29 December 2026)', () => {
-  it('the page under the tabs is found bare and inside the wrapper of the old look', () => {
-    const selector = css.match(/^\.hub-tabs ~ \.dashboard,\s*(\.hub-tabs ~ [^{]+?)\s*\{/m)?.[1]
-    expect(selector).toBe('.hub-tabs ~ :where(.old-look) > .dashboard')
-    const wrapped = new DOMParser().parseFromString('<div class="hub-tabs"></div><div class="old-look"><main class="dashboard"></main></div>', 'text/html')
-    expect(wrapped.querySelectorAll(selector!)).toHaveLength(1)
+describe('the tabs above a page can be pressed (29 December 2026)', () => {
+  it('the open page is a neighbour of its tabs, with no wrapper between them', () => {
+    // a wrapper around the page once put it over the tabs: nothing could be pressed
+    expect(css).toMatch(/^\.hub-tabs ~ \.dashboard \{\s*z-index: 0;/m)
+    const route = readFileSync(join(process.cwd(), 'src', 'routes', 'index.tsx'), 'utf8')
+    expect(route).not.toMatch(/<\/?\w*Look\b/)
+  })
+  it('"← Valley" and "← All games" stand inside the page, not under it', () => {
+    const route = readFileSync(join(process.cwd(), 'src', 'routes', 'index.tsx'), 'utf8')
+    expect(route).not.toMatch(/← (?:Valley|All games)\s*</)
+    for (const f of ['VillagePage', 'AquariumPage', 'CreaturesPage', 'GardenPage', 'tree/ChoiceTreePage', 'veg/VegPatchPage']) {
+      const source = readFileSync(join(process.cwd(), 'src', 'components', `${f}.tsx`), 'utf8')
+      // before the page's title, inside its column
+      expect(source, f).toMatch(/className="dashboard">\s*<div className="[\w-]+">[\s\S]*?<PageBack \/>\s*<(?:header|Head)/)
+    }
   })
 })
 

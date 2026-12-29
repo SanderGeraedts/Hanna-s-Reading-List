@@ -4,6 +4,8 @@
 // src/components/creatures/stills.test.ts fails when a picture is missing.
 // With `-- --shop` it renders only the shop's pictures (T-0031) into public/creatures/shop/:
 // every item but the eggs, 192 × 192, and the habitats and the Cosy den, 320 × 200.
+// With `-- --sheep` it renders only the toy sheep (T-0276) into public/creatures/sheep/: 30 pictures,
+// 256 × 256. Raise SHEEP_VERSION (src/components/sheep) with them.
 //
 // It starts a bare Vite server (no app, no Netlify, no environment) for scripts/creature-stills/,
 // opens it in headless Chrome with software WebGL and writes what the page renders.
@@ -15,6 +17,7 @@ import { chromium } from 'playwright'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const shop = process.argv.includes('--shop')
+const sheep = process.argv.includes('--sheep')
 // `-- --outfit-sheet <file.png>`: the outfits-on-creatures contact sheet for the UX review (T-0031 §15.7)
 const sheetAt = process.argv.indexOf('--outfit-sheet')
 const sheetFile = sheetAt > 0 ? process.argv[sheetAt + 1] : null
@@ -61,16 +64,19 @@ try {
     writeFileSync(poseFile, Buffer.from(sheet.url.slice('data:image/png;base64,'.length), 'base64'))
     console.log(`wrote the pose sheet to ${poseFile}: rows ${sheet.rows.join(', ')}`)
   }
-  const files = sheetFile || poseFile ? {} : await page.evaluate((shop) => (shop ? window.renderShop() : window.renderAll()), shop)
+  const files = sheetFile || poseFile ? {} : await page.evaluate((what) => window[what](), sheep ? 'renderSheep' : shop ? 'renderShop' : 'renderAll')
+  // the shop's names carry their own folder; the sheep's don't
+  const folder = sheep ? join(out, 'sheep') : out
   mkdirSync(join(out, 'shop'), { recursive: true })
+  mkdirSync(folder, { recursive: true })
   let bytes = 0
   for (const [name, data] of Object.entries(files)) {
     if (!data.startsWith('data:image/webp;base64,')) throw new Error(`${name}: the browser did not make a WebP`)
     const buf = Buffer.from(data.slice('data:image/webp;base64,'.length), 'base64')
     bytes += buf.length
-    writeFileSync(join(out, name), buf)
+    writeFileSync(join(folder, name), buf)
   }
-  console.log(`wrote ${Object.keys(files).length} pictures to public/creatures${shop ? '/shop' : ''} (${Math.round(bytes / 1024)} KB)`)
+  console.log(`wrote ${Object.keys(files).length} pictures to public/creatures${sheep ? '/sheep' : shop ? '/shop' : ''} (${Math.round(bytes / 1024)} KB)`)
 } finally {
   await browser.close()
   await server.close()

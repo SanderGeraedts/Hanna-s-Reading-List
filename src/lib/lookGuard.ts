@@ -98,7 +98,7 @@ export function looseKind(prop: string, value: string): Kind | null {
 
 /** The loose values of the sheet, without the blocks that hold the tokens themselves. */
 export function looseIn(decls: Decl[]): Loose[] {
-  const tokenBlock = /^(?::root|\[data-look='walnut'\]|html(?:\[data-(?:candle|night|wallpaper)='\w+'\]|:not\(\[data-wallpaper='midnight'\]\))+|html\[data-(?:font|season)='\w+'\]|@font-face)$/
+  const tokenBlock = /^(?::root|\[data-look='film'\]|html(?:\[data-(?:candle|night|wallpaper)='\w+'\]|:not\(\[data-wallpaper='midnight'\]\))+|html\[data-(?:font|season)='\w+'\]|@font-face)$/
   return decls.flatMap((d) => {
     if (tokenBlock.test(d.selector)) return []
     const kind = looseKind(d.prop, d.value)

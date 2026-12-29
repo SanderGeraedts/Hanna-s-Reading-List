@@ -3,13 +3,11 @@ import type { ChoiceEvent } from '../creatures/choices'
 import { cleanLog, mergeLogs } from '../creatures/choices'
 import { deriveCreatures } from '../creatures/creature'
 import type { Book } from '../library'
-import { DAYS_PER_FLOWER, doTask, fullness, taskLine, taskOfDay, taskState, tasksFor, vaseToday, wildFlowers } from './dailyTask'
+import { DAYS_PER_FLOWER, doTask, fullness, taskOfDay, taskState, tasksFor, vaseToday, wildFlowers } from './dailyTask'
 import { counterOf } from './logEvents'
 import { MAX_PAIRS, dealDeck, hideOpen, isWon, memoryBonus, memoryCookieEvent, memoryCookies, pairsFor, turnCard, NEW_GAME } from './memoryGame'
 import { DECORATIONS, TREASURES, findTreasure, seasonSet, treasureOfDay, treasureState } from './treasures'
-import { NO_GENRE_COLOUR, borderFlowers, borderSpots, decorationSpots, genreColour, plantSeed, seedKey, seedState, seedsOf, stageOn } from './seeds'
-import { gardenLayout } from './view'
-import { HEDGE_BAND } from './pathView'
+import { NO_GENRE_COLOUR, genreColour, meadowFlowers, plantSeed, seedKey, seedState, seedsOf, stageOn } from './seeds'
 import { SEASONS } from './seasons'
 
 let at = 1000
@@ -61,8 +59,6 @@ describe('the daily garden job (10a)', () => {
     expect(fullness(500)).toBeCloseTo(1.15)
     expect(wildFlowers(DAYS_PER_FLOWER - 1)).toBe(0)
     expect(wildFlowers(DAYS_PER_FLOWER * 3)).toBe(3)
-    expect(taskLine(0)).toMatch(/grow/)
-    expect(taskLine(1)).toMatch(/1 day of garden jobs/)
   })
 
   it('puts the picked flower in the vase for that day only (holly in winter)', () => {
@@ -159,27 +155,12 @@ describe('flower seeds (10c)', () => {
     expect(plantSeed(books, log, '2026-12-03')).toBeNull()
   })
 
-  it('keeps the border between the hedge and the first bed, clear of the decorations', () => {
-    for (const beds of [1, 4, 9]) {
-      const layout = gardenLayout(beds, Math.ceil(Math.sqrt(beds)))
-      const spots = borderSpots(layout)
-      expect(spots.length).toBeGreaterThan(10)
-      for (const s of spots) {
-        expect(s.z).toBeGreaterThan(HEDGE_BAND)
-        expect(s.z).toBeLessThan(1)
-        expect(s.x).toBeGreaterThan(0.4)
-        expect(s.x).toBeLessThan(layout.width - 0.76)
-      }
-      const deco = decorationSpots(layout)
-      const planted = Array.from({ length: 200 }, (_, i) => ({ bookId: `x${i}`, title: '', genre: null, colour: '#fff', day: '2026-12-01', planted: '2026-12-01', stage: 'flower' as const }))
-      const flowers = borderFlowers(layout, planted, 5, 4)
-      expect(flowers.length).toBeLessThanOrEqual(spots.length)
-      for (const f of flowers) for (const d of deco) expect(Math.abs(f.x - d.x)).toBeGreaterThan(0.2)
-    }
-    const layout = gardenLayout(1)
-    const flowers = borderFlowers(layout, [], 3, 0)
-    expect(flowers).toHaveLength(3)
-    expect(flowers.every((f) => !f.seed && f.stage === 'flower')).toBe(true)
+  it('gives the meadow her own flowers first, then the wild ones, and loses none', () => {
+    const planted = Array.from({ length: 200 }, (_, i) => ({ bookId: `x${i}`, title: '', genre: null, colour: '#abc', day: '2026-12-01', planted: '2026-12-01', stage: 'bud' as const }))
+    expect(meadowFlowers(planted.slice(0, 2), 3).map((f) => f.stage)).toEqual(['bud', 'bud', 'flower', 'flower', 'flower'])
+    expect(meadowFlowers(planted.slice(0, 2), 3)[0].colour).toBe('#abc')
+    expect(meadowFlowers(planted, 5)).toHaveLength(205)
+    expect(meadowFlowers([], 0)).toEqual([])
   })
 })
 

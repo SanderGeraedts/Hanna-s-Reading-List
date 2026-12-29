@@ -108,13 +108,13 @@ export function Museum({
   }
   return (
     <div className="museum" ref={root}>
+      <button type="button" className="btn page-back" onClick={onBack}>
+        ← Back to the village
+      </button>
       <header className="challenges-head mu-head">
         <h1 ref={heading} tabIndex={-1}>
           🏛️ Village museum
         </h1>
-        <button type="button" className="btn" onClick={onBack}>
-          ← Back to the village
-        </button>
       </header>
       <p className="mu-sum small-text">
         {treasures.length} treasures{opened ? ` · opened ${longDay(opened)}` : ''}. Tap a treasure to read its plaque.
