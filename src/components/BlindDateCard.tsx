@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { BLIND_DATE_BOW, BLIND_DATE_STICKER, lengthClue, pickParcel, readSentBack, sendBackPatch, writeSentBack } from '#/lib/blindDate'
 import { Cover } from './common'
+import { Dialog, DialogFoot } from './Dialog'
 
 /**
  * The Blind dates page of the Celebrations album (T-0179): a heart-and-ribbon sticker for each
@@ -51,11 +52,6 @@ export function BlindDateCard({
   const [stage, setStage] = useState<'wrapped' | 'unwrapping' | 'open' | 'sent-back'>('wrapped')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
   // the unwrapping timer only stops when the sheet goes (a new onClose on every render must not stop it)
   useEffect(
     () => () => {
@@ -80,71 +76,62 @@ export function BlindDateCard({
   }
 
   return (
-    <div className="quick-backdrop" onClick={onClose}>
-      <section className="quick-sheet blind-date-sheet" role="dialog" aria-modal="true" aria-label="Blind date with a book" onClick={(e) => e.stopPropagation()}>
-        <div className="quick-head">
-          <h2>
-            <span aria-hidden>📦</span> Blind date
-          </h2>
-          <button className="btn icon small" aria-label="Close" onClick={onClose}>
-            ×
-          </button>
+    <Dialog title="Blind date" emoji="📦" size="small" onClose={onClose}>
+      {!parcel ? (
+        <p className="muted">No parcels right now: there are no books on your pile to wrap.</p>
+      ) : stage === 'sent-back' ? (
+        <div className="blind-date-body">
+          <p>Back on your pile. It won’t come wrapped again for a while.</p>
+          <DialogFoot>
+            <button className="btn" onClick={onClose}>
+              Close
+            </button>
+            <button className="btn primary" onClick={another}>
+              <span aria-hidden>📦</span> Another parcel
+            </button>
+          </DialogFoot>
         </div>
-
-        {!parcel ? (
-          <p className="muted">No parcels right now: there are no books on your pile to wrap.</p>
-        ) : stage === 'sent-back' ? (
-          <div className="blind-date-body">
-            <p>Back on your pile. It won’t come wrapped again for a while.</p>
-            <div className="chips blind-date-actions">
-              <button className="btn primary" onClick={another}>
-                <span aria-hidden>📦</span> Another parcel
-              </button>
-              <button className="btn" onClick={onClose}>
-                Close
-              </button>
-            </div>
+      ) : stage === 'open' ? (
+        <div className="blind-date-body blind-date-open">
+          <div className="blind-date-book">
+            <Cover book={parcel} />
+            <span className="blind-date-book-text">
+              <strong>{parcel.title}</strong>
+              {parcel.authors[0] && <span className="muted small-text">{parcel.authors[0]}</span>}
+            </span>
           </div>
-        ) : stage === 'open' ? (
-          <div className="blind-date-body blind-date-open">
-            <div className="blind-date-book">
-              <Cover book={parcel} />
-              <span className="blind-date-book-text">
-                <strong>{parcel.title}</strong>
-                {parcel.authors[0] && <span className="muted small-text">{parcel.authors[0]}</span>}
-              </span>
-            </div>
-            <div className="chips blind-date-actions">
-              <button
-                className="btn primary"
-                onClick={() => {
-                  onAccept(parcel)
-                  onClose()
-                }}
-              >
-                <span aria-hidden>{BLIND_DATE_BOW}</span> Let’s read it
-              </button>
-              <button className="btn" onClick={notNow}>
-                Not now
-              </button>
-            </div>
+          <DialogFoot>
+            <button className="btn" onClick={notNow}>
+              Not now
+            </button>
+            <button
+              className="btn primary"
+              onClick={() => {
+                onAccept(parcel)
+                onClose()
+              }}
+            >
+              <span aria-hidden>{BLIND_DATE_BOW}</span> Let’s read it
+            </button>
+          </DialogFoot>
+        </div>
+      ) : (
+        <div className="blind-date-body">
+          <div className={`blind-parcel${stage === 'unwrapping' ? ' unwrapping' : ''}`} aria-hidden>
+            <span className="blind-parcel-ribbon-v" />
+            <span className="blind-parcel-ribbon-h" />
+            <span className="blind-parcel-bow">{BLIND_DATE_BOW}</span>
           </div>
-        ) : (
-          <div className="blind-date-body">
-            <div className={`blind-parcel${stage === 'unwrapping' ? ' unwrapping' : ''}`} aria-hidden>
-              <span className="blind-parcel-ribbon-v" />
-              <span className="blind-parcel-ribbon-h" />
-              <span className="blind-parcel-bow">{BLIND_DATE_BOW}</span>
-            </div>
-            <p className="blind-parcel-tag" aria-live="polite">
-              <span className="muted small-text">The only clue:</span> <strong>{lengthClue(parcel)}</strong>
-            </p>
+          <p className="blind-parcel-tag" aria-live="polite">
+            <span className="muted small-text">The only clue:</span> <strong>{lengthClue(parcel)}</strong>
+          </p>
+          <DialogFoot>
             <button className="btn primary" disabled={stage === 'unwrapping'} onClick={unwrap}>
               Unwrap
             </button>
-          </div>
-        )}
-      </section>
-    </div>
+          </DialogFoot>
+        </div>
+      )}
+    </Dialog>
   )
 }

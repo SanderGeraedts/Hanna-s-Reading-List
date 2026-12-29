@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ChallengeFits } from './ChallengeFits'
+import { useAsk } from './Dialog'
 import { ownFits, ownNone } from '#/lib/challengeFits'
 import type { Book } from '#/lib/library'
 import { localDay as localDayNow } from '#/lib/library'
@@ -800,6 +801,10 @@ export function OwnChallengeCard({
   year?: number
 }) {
   const [editing, setEditing] = useState(false)
+  const [ask, question] = useAsk()
+  // yes works on the list there is by then: a sync may have come in while the question was open
+  const latest = useRef(onDelete)
+  latest.current = onDelete
   const shown = useMemo(() => (year === undefined ? c : inYear(c, year)), [c, year])
   // her "Sleep reads count" switch, kept on this device (sleepCounts.ts)
   const sleepCount = readSleepCounts().has(c.id)
@@ -845,9 +850,7 @@ export function OwnChallengeCard({
               className="btn icon small"
               aria-label={`Delete ${c.name}`}
               title="Delete"
-              onClick={() => {
-                if (window.confirm(`Delete the challenge "${c.name}"?`)) onDelete()
-              }}
+              onClick={() => ask({ title: `Delete the challenge “${c.name}”?`, yes: 'Delete', onYes: () => latest.current() })}
             >
               ×
             </button>
@@ -879,6 +882,7 @@ export function OwnChallengeCard({
           ))}
         </ul>
       )}
+      {question}
     </section>
   )
 }

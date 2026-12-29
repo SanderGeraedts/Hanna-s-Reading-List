@@ -40,6 +40,7 @@
 // text of 24px or more, for bold text of 19px or more, and for icons.
 import { chromium } from 'playwright'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { demoBooks } from './measure-shelf.mjs'
 
 const args = Object.fromEntries(
@@ -78,7 +79,9 @@ const ROOMS = {
   midcandle: { wallpaper: 'midnight', night: 'off', preview: 'candle', dark: true },
   night: { wallpaper: 'lavender', night: 'on', preview: 'off', dark: true },
 }
-for (const l of LOOKS) if (!ROOMS[l]) throw new Error(`No look "${l}"; there are ${Object.keys(ROOMS).join(', ')}`)
+// only as a script of its own: check-popups.mjs borrows `measure` and names its own looks
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  for (const l of LOOKS) if (!ROOMS[l]) throw new Error(`No look "${l}"; there are ${Object.keys(ROOMS).join(', ')}`)
 
 /** "series-empty" → the Series page, without books */
 const parts = (name) => {
@@ -150,7 +153,7 @@ const books = () => [
 
 // ---------------------------------------------------------------- in the page
 // Everything below runs in the browser: it may not use anything from this file.
-function measure(darkestWood) {
+export function measure(darkestWood, within = 'body *') {
   const BEHIND_THE_SHELF = darkestWood // the 3D room is not a background the page can report
 
   /** "rgb(1, 2, 3)" / "rgba(1, 2, 3, .5)" / "#abc" → [r, g, b, a], or null. */
@@ -322,7 +325,7 @@ function measure(darkestWood) {
   // everything a reader sees: the words an element writes, and the grey hint inside an
   // empty box, which is text too even though it is not in the page's text
   const readable = []
-  for (const el of document.querySelectorAll('body *')) {
+  for (const el of document.querySelectorAll(within)) {
     if (!isVisible(el)) continue
     const text = ownText(el)
     if (text) readable.push({ el, text, pseudo: null })
@@ -497,4 +500,4 @@ async function main() {
   }
 }
 
-await main()
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main()

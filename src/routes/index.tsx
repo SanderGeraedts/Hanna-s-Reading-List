@@ -13,7 +13,9 @@ import type { Concert } from '#/lib/concerts'
 // dashboard are up before it; until it arrives the stage shows the same "Building the shelf…"
 const SafeBookshelf = lazy(() => import('#/components/SafeBookshelf').then((m) => ({ default: m.SafeBookshelf })))
 import { useNarrow } from '#/components/common'
-import { OldLook, ViewLook } from '#/components/OldLook'
+import { Dialog } from '#/components/Dialog'
+import { ViewLook } from '#/components/OldLook'
+import { tidyPopupHistory } from '#/lib/popups'
 import { ShelfPanButtons } from '#/components/ShelfPanButtons'
 import type { PanDirection, PanEdges } from '#/lib/shelfPan'
 import { SHELF_CONTROLS_ATTR } from '#/lib/shelfPan'
@@ -1100,7 +1102,6 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     !!dartsGame && dartsLookOn({ switchOn: dartsState.darts.l === 1, now: dartsNow, isDartsDay: (d) => dartsDaySet.has(d), christmasOn, tournament: dartsTournament })
   const [roomOpen, setRoomOpen] = useState(false)
   /** 🎨 was opened with "Decorate your room" on ⚙️ Settings: its title gets the focus (T-0274) */
-  const [roomFocus, setRoomFocus] = useState(false)
   // the lemon tree in the plant's pot (D-0131): it grows with every month her pile shrank, from
   // all her books (not the filtered shelf); a tap says how far it is
   const lemonDay = localDay()
@@ -1168,6 +1169,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     lastView.current = view
   }, [view])
   const navigate = useNavigate({ from: '/' })
+  // a reload with a pop-up open leaves its history entry behind, with nothing to close (T-0291)
+  useEffect(tidyPopupHistory, [])
   const showView = useCallback(
     (to: View) => {
       if (to === 'settings') setSettingsAsked((n) => n + 1)
@@ -1199,7 +1202,6 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   useOpenSettingsRequests(openSettings)
   /** "Decorate your room" there: the shelf with 🎨 open */
   const decorate = useCallback(() => {
-    setRoomFocus(true)
     setRoomOpen(true)
     navigate({ search: {} })
   }, [navigate])
@@ -1381,7 +1383,6 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         return
       // a dialog on top (e.g. the cover picker) handles its own keys
       if (document.querySelector('dialog[open]')) return
-      if (e.key === 'Escape') select(null)
       // snap to the next quarter turn
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const t = inspect.current
@@ -1392,7 +1393,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selectedId, select])
+  }, [selectedId])
 
   // the line under the title: the Wishlist bookcase's own words, else only a filter or an empty shelf (D-0109)
   const headerLine =
@@ -1813,7 +1814,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 {!floor.atFloor && dog.met && (dog.walk.unseen.length > 0 || !!dog.newLevel || dog.mood === 'longing') && <span className="dog-floor-dot" aria-hidden />}
               </button>
             )}
-            <button className="btn" aria-label="Your room" title="Your room: wood, wallpaper, books, room, decorations" aria-expanded={roomOpen} onClick={() => (setRoomFocus(false), setRoomOpen(!roomOpen))}>
+            <button className="btn" aria-label="Your room" title="Your room: wood, wallpaper, books, room, decorations" aria-expanded={roomOpen} onClick={() => setRoomOpen(!roomOpen)}>
               🎨
             </button>
           </div>
@@ -1913,16 +1914,12 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             weather={weather}
             weatherFailed={weatherFailed}
             onSettings={() => openSettings()}
-            focusTitle={roomFocus}
           />
           </Suspense>
         )}
         {/* her panel also opens over the dashboard, from the dog line in Reading today (T-0155) */}
-        <OldLook>
-          <DogSheetWhenOpen />
-        </OldLook>
+        <DogSheetWhenOpen />
         {dartsTrophy !== undefined && (
-          <OldLook>
           <TrophyCard
             trophy={dartsTrophy}
             books={books}
@@ -1933,7 +1930,6 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               openDarts()
             }}
           />
-          </OldLook>
         )}
 
         {loaded && books.length === 0 && (
@@ -2358,7 +2354,6 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         />
       )}
       {wishing && (
-        <OldLook>
         <WishCard
           books={books}
           choices={wishChoices}
@@ -2370,10 +2365,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           }}
           onClose={() => setWishing(false)}
         />
-        </OldLook>
       )}
       {blindDating && (
-        <OldLook>
         <BlindDateCard
           choices={wishChoices}
           onAccept={(book) => {
@@ -2384,7 +2377,6 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           }}
           onClose={() => setBlindDating(false)}
         />
-        </OldLook>
       )}
       {sleepPicking && (
         <SomedayToSleep
@@ -2396,7 +2388,6 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         />
       )}
       {touring && (
-        <OldLook>
         <PileTournament
           key={touringSomeday ? 'someday' : 'pile'}
           choices={touringSomeday ? somedayTournamentChoices : wishChoices}
@@ -2408,42 +2399,31 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           }}
           onClose={() => setTouring(false)}
         />
-        </OldLook>
       )}
       {tourAsking && (
         // 🏆 on To read with 4+ books on both (T-0259): which one plays
-        <div className="quick-backdrop" onClick={() => setTourAsking(false)}>
-          <section className="quick-sheet tournament-sheet" role="dialog" aria-modal="true" aria-label="Pile tournament" onClick={(e) => e.stopPropagation()}>
-            <div className="quick-head">
-              <h2>
-                <span aria-hidden>🏆</span> Which tournament?
-              </h2>
-              <button className="btn icon small" aria-label="Close" onClick={() => setTourAsking(false)}>
-                ×
-              </button>
-            </div>
-            <div className="tour-pick">
-              <button
-                className="btn"
-                onClick={() => {
-                  setTourAsking(false)
-                  setTouring('pile')
-                }}
-              >
-                Your pile
-              </button>
-              <button
-                className="btn"
-                onClick={() => {
-                  setTourAsking(false)
-                  setTouring('someday')
-                }}
-              >
-                <span aria-hidden>☁️</span> Someday
-              </button>
-            </div>
-          </section>
-        </div>
+        <Dialog title="Which tournament?" emoji="🏆" size="small" onClose={() => setTourAsking(false)}>
+          <div className="tour-pick">
+            <button
+              className="btn"
+              onClick={() => {
+                setTourAsking(false)
+                setTouring('pile')
+              }}
+            >
+              Your pile
+            </button>
+            <button
+              className="btn"
+              onClick={() => {
+                setTourAsking(false)
+                setTouring('someday')
+              }}
+            >
+              <span aria-hidden>☁️</span> Someday
+            </button>
+          </div>
+        </Dialog>
       )}
       {missingOpen && (
         <MissingDetails

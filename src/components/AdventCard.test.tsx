@@ -109,7 +109,7 @@ describe('the Christmas collection view', () => {
     fireEvent.click(tile)
     expect(screen.queryByText('Door 2 · 2026')).toBeNull()
     // Esc closes it
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(onClose).toHaveBeenCalled()
   })
 

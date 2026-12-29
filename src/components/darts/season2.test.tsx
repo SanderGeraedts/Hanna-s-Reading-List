@@ -76,7 +76,7 @@ describe('rivals', () => {
     expect(within(card).getByText('Order of Merit')).toBeTruthy()
     expect(within(card).getByText('You against them')).toBeTruthy()
     expect(within(card).getByText('Titles')).toBeTruthy()
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(card, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 

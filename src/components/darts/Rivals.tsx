@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useRef } from 'react'
+import { createContext, useContext } from 'react'
 import type { RivalProfile } from '#/lib/darts/rivals'
 import { isRival, nicknameOf } from '#/lib/darts/rivals'
 import { playerName } from '#/lib/darts/tournaments'
+import { Dialog } from '../Dialog'
 import { HattedFace, useChristmasDarts } from './ChristmasHat'
 
 /**
@@ -25,59 +26,43 @@ export function RivalName({ p, nick }: { p: number; nick: string }) {
 
 /** The rival's profile card: nickname, creature, Order of Merit place, titles and her record against them. */
 export function RivalCard({ profile, onClose }: { profile: RivalProfile; onClose: () => void }) {
-  const close = useRef<HTMLButtonElement>(null)
   const { hats } = useChristmasDarts()
-  useEffect(() => {
-    close.current?.focus()
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [onClose])
   const { won, lost } = profile.record
-  const id = `darts-rival-${profile.player}`
   return (
-    <div className="quick-backdrop" onClick={onClose}>
-      <section className="quick-sheet darts-rival-card" role="dialog" aria-modal="true" aria-labelledby={id} onClick={(e) => e.stopPropagation()}>
-        <div className="quick-head">
-          <h2 id={id}>{profile.nickname}</h2>
-          <button ref={close} type="button" className="btn icon small" aria-label="Close" onClick={onClose}>
-            ✕
-          </button>
+    <Dialog title={profile.nickname} size="small" walnut onClose={onClose}>
+      <div className="darts-rival-who">
+        <span className="darts-rival-face" aria-hidden>
+          <HattedFace face={profile.emoji} hat={hats} />
+        </span>
+        <div>
+          <p>{profile.name}</p>
+          <p className="muted small-text">{profile.creature}</p>
         </div>
-        <div className="darts-rival-who">
-          <span className="darts-rival-face" aria-hidden>
-            <HattedFace face={profile.emoji} hat={hats} />
-          </span>
-          <div>
-            <p>{profile.name}</p>
-            <p className="muted small-text">{profile.creature}</p>
-          </div>
+      </div>
+      <dl className="darts-facts">
+        <div>
+          <dt>Order of Merit</dt>
+          <dd>{profile.place ? `#${profile.place} · ${profile.points} ${profile.points === 1 ? 'point' : 'points'}` : '–'}</dd>
         </div>
-        <dl className="darts-facts">
-          <div>
-            <dt>Order of Merit</dt>
-            <dd>{profile.place ? `#${profile.place} · ${profile.points} ${profile.points === 1 ? 'point' : 'points'}` : '–'}</dd>
-          </div>
-          <div>
-            <dt>You against them</dt>
-            <dd>{won + lost ? `${won} won · ${lost} lost` : "You haven't met yet"}</dd>
-          </div>
-          <div>
-            <dt>Titles</dt>
-            <dd>
-              {profile.titles.length ? (
-                <ul className="darts-rival-titles">
-                  {profile.titles.map((t, i) => (
-                    <li key={`${t}-${i}`}>🏆 {t}</li>
-                  ))}
-                </ul>
-              ) : (
-                'None yet'
-              )}
-            </dd>
-          </div>
-        </dl>
-      </section>
-    </div>
+        <div>
+          <dt>You against them</dt>
+          <dd>{won + lost ? `${won} won · ${lost} lost` : "You haven't met yet"}</dd>
+        </div>
+        <div>
+          <dt>Titles</dt>
+          <dd>
+            {profile.titles.length ? (
+              <ul className="darts-rival-titles">
+                {profile.titles.map((t, i) => (
+                  <li key={`${t}-${i}`}>🏆 {t}</li>
+                ))}
+              </ul>
+            ) : (
+              'None yet'
+            )}
+          </dd>
+        </div>
+      </dl>
+    </Dialog>
   )
 }

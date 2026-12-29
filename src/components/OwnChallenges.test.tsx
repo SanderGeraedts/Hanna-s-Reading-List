@@ -186,6 +186,20 @@ describe('the challenge card', () => {
     />
   )
 
+  it('Delete asks first, and yes works on the list there is by then', async () => {
+    const early = vi.fn()
+    const later = vi.fn()
+    const at = (onDelete: () => void) => <OwnChallengeCard challenge={{ id: 'c1', name: 'Test', target: 5, year: 2026, rule: 'any' }} books={shelf} onShowBook={() => {}} editable onChange={() => {}} onDelete={onDelete} />
+    const shown = render(at(early))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Test' }))
+    expect(screen.getByRole('dialog', { name: 'Delete the challenge “Test”?' })).toBeTruthy()
+    shown.rerender(at(later))
+    await new Promise((r) => setTimeout(r, 520))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(early).not.toHaveBeenCalled()
+    expect(later).toHaveBeenCalledTimes(1)
+  })
+
   it('reads the rule as one sentence', () => {
     render(card({ rule: 'genre', value: 'Fantasy', and: 'author', andValue: 'Sarah J. Maas' }))
     expect(screen.getByText('Fantasy books by Sarah J. Maas')).toBeTruthy()

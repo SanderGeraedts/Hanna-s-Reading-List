@@ -1,6 +1,6 @@
 import { AlbumLink } from '../albums/openAlbum'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import { DialogFoot, SidePanel } from '../Dialog'
 import { cutName, nameLength } from '#/lib/dog/store'
 import {
 
@@ -28,55 +28,12 @@ import { OUTFITS } from '#/lib/dog/outfits'
 /**
  * Her dog's panels (T-0154 Design §4, §5, §7): "Meet your dog" the first time (nothing saved
  * before Done), then "<name> and you": the friendship heart, today's care, her tricks and her
- * look. In the place and style of the 🎨 panel; a dialog with focus kept inside, Esc closes and
- * focus goes back to where it came from.
+ * look. In the place and style of the 🎨 panel.
  */
 export function DogSheet() {
   const dog = useDog()
   if (!dog?.panel) return null
   return dog.panel === 'meet' && !dog.met ? <MeetSheet dog={dog} /> : dog.met ? <FriendSheet dog={dog} /> : null
-}
-
-/** A dialog shell: focus to the heading on open, Tab stays inside, Esc closes. */
-function Sheet({ label, title, onClose, children, low = false }: { label: string; title: ReactNode; onClose: () => void; children: ReactNode; low?: boolean }) {
-  const ref = useRef<HTMLElement>(null)
-  const head = useRef<HTMLHeadingElement>(null)
-  const headId = useId()
-  useEffect(() => {
-    head.current?.focus()
-  }, [])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-  const trap = (e: ReactKeyboardEvent) => {
-    if (e.key !== 'Tab' || !ref.current) return
-    const all = [...ref.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex="0"]')]
-    if (!all.length) return
-    const first = all[0]
-    const last = all[all.length - 1]
-    if (e.shiftKey && (document.activeElement === first || document.activeElement === head.current)) {
-      e.preventDefault()
-      last.focus()
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault()
-      first.focus()
-    }
-  }
-  return (
-    <section ref={ref} className={`quick-sheet room-sheet dog-sheet${low ? ' lowered' : ''}`} role="dialog" aria-label={label} aria-labelledby={headId} onKeyDown={trap}>
-      <div className="quick-head">
-        <h2 id={headId} ref={head} tabIndex={-1}>
-          {title}
-        </h2>
-        <button type="button" className="btn icon small" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
-      </div>
-      {children}
-    </section>
-  )
 }
 
 const SWATCHES = [
@@ -133,7 +90,7 @@ function MeetSheet({ dog }: { dog: DogApi }) {
   const nameId = useId()
   const ok = name.trim().length > 0
   return (
-    <Sheet label="Meet your dog" title="Meet your dog" onClose={dog.closePanel}>
+    <SidePanel title="Meet your dog" onClose={dog.closePanel} className="room-sheet dog-sheet">
       <div className="dog-meet-portrait">
         <DogPortrait colours={colours} size={88} />
       </div>
@@ -147,12 +104,12 @@ function MeetSheet({ dog }: { dog: DogApi }) {
         <span className="muted small-text">Her colours</span>
         <Swatches colours={colours} onChange={setColours} />
       </div>
-      <div className="dashboard-bar-actions">
-        <button type="button" className="btn small primary" disabled={!ok} onClick={() => dog.meet(name.trim(), colours)}>
+      <DialogFoot>
+        <button type="button" className="btn primary" disabled={!ok} onClick={() => dog.meet(name.trim(), colours)}>
           Done
         </button>
-      </div>
-    </Sheet>
+      </DialogFoot>
+    </SidePanel>
   )
 }
 
@@ -265,29 +222,35 @@ function FriendSheet({ dog }: { dog: DogApi }) {
     ...(knows.has(LAST_TRICK) ? [] : [{ trick: LAST_TRICK, why: 'A secret for Best friends' }]),
   ]
 
+  // the slim bar and back: the focus goes along
+  const wasLow = useRef(false)
+  useEffect(() => {
+    if (low === wasLow.current) return
+    wasLow.current = low
+    if (document.activeElement && document.activeElement !== document.body) return
+    document.querySelector<HTMLElement>(low ? '.dog-bar' : '.dog-sheet [data-frame-title]')?.focus({ preventScroll: true })
+  }, [low])
+
+  const title = (
+    <span className="dog-head">
+      <DogPortrait colours={dog.colours} size={40} heart={best} outfit={dog.outfits.worn} />
+      <span className="dog-head-name">{dog.name} and you</span>
+    </span>
+  )
   if (low)
     return (
-      <section className="quick-sheet room-sheet dog-sheet lowered" role="dialog" aria-label={`${dog.name} and you`}>
+      <SidePanel title={title} onClose={dog.closePanel} className="room-sheet dog-sheet lowered">
         <button type="button" className="dog-bar" onClick={() => setLow(false)}>
           {dog.name} and you ˄
         </button>
         <p className="visually-hidden" aria-live="polite">
           {said}
         </p>
-      </section>
+      </SidePanel>
     )
 
   return (
-    <Sheet
-      label={`${dog.name} and you`}
-      onClose={dog.closePanel}
-      title={
-        <span className="dog-head">
-          <DogPortrait colours={dog.colours} size={40} heart={best} outfit={dog.outfits.worn} />
-          <span className="dog-head-name">{dog.name} and you</span>
-        </span>
-      }
-    >
+    <SidePanel title={title} onClose={dog.closePanel} className="room-sheet dog-sheet">
       <p className="muted small-text dog-mood">{MOOD_LINES[dog.mood]}</p>
       {dog.dayLine && <p className="small-text dog-day-line">{dog.dayLine}</p>}
       {walksFirst && walks}
@@ -426,7 +389,7 @@ function FriendSheet({ dog }: { dog: DogApi }) {
       </div>
       <Outfits dog={dog} />
       <AboutHer dog={dog} />
-    </Sheet>
+    </SidePanel>
   )
 }
 

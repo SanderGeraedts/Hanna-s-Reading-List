@@ -385,7 +385,7 @@ describe('room decorations (Done when 9)', () => {
   it('a bought decoration is in the room straight away, in the 🎨 panel; hiding it is per device', () => {
     seed()
     render(<App shop="room" panel />)
-    const panel = () => screen.getByRole('dialog', { name: 'Make the room yours' })
+    const panel = () => screen.getByRole('dialog', { name: 'Your room' })
     expect(within(panel()).queryByText('Egg display')).toBeNull()
     const globe = () => card('Egg display')
     fireEvent.click(within(globe()).getByRole('button', { name: 'Buy the egg display for 80 cookies' }))

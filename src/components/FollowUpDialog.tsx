@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { AddFollowUp } from './AddFollowUp'
-import { useLookAttr } from './OldLook'
+import { Dialog } from './Dialog'
 import type { FollowUpHandle } from './AddFollowUp'
 
 /**
@@ -24,46 +24,31 @@ export function FollowUpDialog({
   /** the id of the element focus goes back to; the row it was opened from has gone to the shelf */
   returnFocusId?: string
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const look = useLookAttr()
   const handle = useRef<FollowUpHandle>(null)
 
+  const close = () => {
+    // closing early keeps what was valid in the price field
+    handle.current?.flush()
+    onClose()
+  }
+  // Done and Skip close it once their answer is on the book, as they always did
+  const [done, setDone] = useState(false)
   useEffect(() => {
-    dialog.current?.showModal()
-  }, [])
+    if (done) close()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done])
 
   if (!book) return null
   return (
-    <dialog
-      ref={dialog}
-      className="dialog"
-      {...look}
-      onClose={() => {
-        // closing early keeps what was valid in the price field
-        handle.current?.flush()
-        onClose()
-        if (returnFocusId) document.getElementById(returnFocusId)?.focus()
-      }}
-      onClick={(e) => {
-        if (e.target === dialog.current) dialog.current?.close()
-      }}
-    >
-      <div className="dialog-body">
-        <header className="dialog-header">
-          <h2>Add a book</h2>
-          <button className="icon-btn" onClick={() => dialog.current?.close()} aria-label="Close">
-            ×
-          </button>
-        </header>
-        <AddFollowUp
-          book={book}
-          from="bought"
-          onUpdate={onUpdate}
-          handle={handle}
-          initialPrice={book.price}
-          onDone={() => dialog.current?.close()}
-        />
-      </div>
-    </dialog>
+    <Dialog title="Add a book" onClose={close} returnFocus={() => (returnFocusId ? document.getElementById(returnFocusId) : null)}>
+      <AddFollowUp
+        book={book}
+        from="bought"
+        onUpdate={onUpdate}
+        handle={handle}
+        initialPrice={book.price}
+        onDone={() => setDone(true)}
+      />
+    </Dialog>
   )
 }

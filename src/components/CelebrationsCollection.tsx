@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useMemo, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { christmasDays } from '#/lib/christmas'
@@ -12,35 +11,14 @@ import { ChristmasCollection } from './ChristmasCollection'
  * newest first, found, still to find (it is on now) or not found, and the way into the Christmas
  * collection, which keeps its own year sections. Worked out from her reading days; nothing is saved.
  */
-export function CelebrationsCollection({ books, settings, now, onClose, inline = false }: { books: Book[]; settings: CelebrationSettings; now?: Date; onClose?: () => void; inline?: boolean }) {
+export function CelebrationsCollection({ books, settings, now }: { books: Book[]; settings: CelebrationSettings; now?: Date }) {
   const today = localDay(now ?? new Date())
   const years = useMemo(() => celebrationCollection(christmasDays(books), today, settings), [books, today, settings])
   const [xmasOpen, setXmasOpen] = useState(false)
-  const heading = useRef<HTMLHeadingElement>(null)
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
-  const xmasRef = useRef(xmasOpen)
-  xmasRef.current = xmasOpen
 
-  useEffect(() => {
-    if (inline) return
-    const back = document.activeElement as HTMLElement | null
-    heading.current?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !xmasRef.current) {
-        e.stopPropagation()
-        closeRef.current?.()
-      }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => {
-      window.removeEventListener('keydown', onKey, true)
-      back?.focus?.()
-    }
-  }, [inline])
-
-  const body = (
-    <>
+  // a page of the Celebrations album, on 📚 Albums (Hanna, 5 Dec 2026)
+  return (
+    <div className="xmas-collection album-inline">
       <p className="small-text xmas-intro">Read on a celebration day to find its keepsake. Every year brings new ones.</p>
       <button type="button" className="link-btn small-text" onClick={() => setXmasOpen(true)}>
         🎄 Christmas collection ›
@@ -66,24 +44,6 @@ export function CelebrationsCollection({ books, settings, now, onClose, inline =
         </div>
       ))}
       {xmasOpen && <ChristmasCollection books={books} now={now} onClose={() => setXmasOpen(false)} />}
-    </>
-  )
-  // on the 📚 Albums page (Hanna, 5 Dec 2026): the same collection as a page of the Celebrations album
-  if (inline) return <div className="xmas-collection album-inline">{body}</div>
-  return createPortal(
-    <div className="quick-backdrop xmas-backdrop" onClick={onClose}>
-      <section className="quick-sheet xmas-collection" role="dialog" aria-modal="true" aria-labelledby="celebrations-title" onClick={(e) => e.stopPropagation()}>
-        <div className="quick-head">
-          <h2 id="celebrations-title" ref={heading} tabIndex={-1}>
-            Celebrations collection
-          </h2>
-          <button type="button" className="btn icon small" aria-label="Close" onClick={onClose}>
-            ×
-          </button>
-        </div>
-        {body}
-      </section>
-    </div>,
-    document.body,
+    </div>
   )
 }

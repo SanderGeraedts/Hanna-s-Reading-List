@@ -93,7 +93,7 @@ describe('Reset and the settings that moved to ⚙️ Settings (T-0274)', () => 
 
   it('has a link to Settings, and takes the focus on its title when opened from there', () => {
     const onSettings = vi.fn()
-    render(<RoomPanel room={DEFAULT_ROOM} onRoom={() => {}} onClose={() => {}} onSettings={onSettings} focusTitle />)
+    render(<RoomPanel room={DEFAULT_ROOM} onRoom={() => {}} onClose={() => {}} onSettings={onSettings} />)
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Your room' }))
     // the colour themes are gone (T-0290): the link no longer promises them
     fireEvent.click(screen.getByRole('button', { name: 'Font, night mode, sounds and more: Settings ›' }))

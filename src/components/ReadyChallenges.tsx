@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { ChallengeFits } from './ChallengeFits'
+import { useAsk } from './Dialog'
 import { seasonFits, seasonNone, worldFits, worldNone } from '#/lib/challengeFits'
 import { localDay } from '#/lib/library'
 import { worldChallenge } from '#/lib/worldChallenge'
@@ -174,6 +175,10 @@ export function SeriesChallengeCard({
   const rows = useMemo(() => seriesRows(own, books, year), [own, books, year])
   const options = useMemo(() => pickableSeries(books, own, year), [books, own, year])
   const [adding, setAdding] = useState(false)
+  const [ask, question] = useAsk()
+  // yes works on the list there is by then: a sync may have come in while the question was open
+  const latest = useRef(onRemove)
+  latest.current = onRemove
   const [pick, setPick] = useState('')
   const lastRow = useRef<HTMLButtonElement>(null)
   const done = seriesDone(rows)
@@ -210,9 +215,7 @@ export function SeriesChallengeCard({
                     className="btn icon small"
                     aria-label={`Remove ${r.name} from the challenge`}
                     title="Remove"
-                    onClick={() => {
-                      if (window.confirm(`Remove "${r.name}" from the challenge?`)) onRemove(r.challenge.id)
-                    }}
+                    onClick={() => ask({ title: `Remove “${r.name}” from the challenge?`, yes: 'Remove', onYes: () => latest.current(r.challenge.id) })}
                   >
                     ×
                   </button>
@@ -261,6 +264,7 @@ export function SeriesChallengeCard({
           </div>
         </form>
       )}
+      {question}
     </section>
   )
 }

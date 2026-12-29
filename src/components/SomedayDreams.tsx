@@ -32,6 +32,7 @@ import {
 import type { DreamMemory, DreamStar, SomedayOrder, TidyChoice, TidyState } from '#/lib/somedayDreams'
 import { usePileJoin } from './PileSwap'
 import { Cover } from './common'
+import { Dialog, DialogFoot } from './Dialog'
 import { PHONE_QUERY } from '#/lib/phoneLayout'
 
 type Update = (id: string, patch: Partial<Book>) => void
@@ -351,63 +352,53 @@ export function TidySomeday({
   }
 
   return (
-    <div className="quick-backdrop" onClick={onClose}>
-      <section className="quick-sheet tidy-sheet" role="dialog" aria-modal="true" aria-label="Tidy Someday" onClick={(e) => e.stopPropagation()}>
-        <div className="quick-head">
-          <h2>
-            <span aria-hidden>☁️</span> Tidy Someday
-          </h2>
-          <button className="btn icon small" aria-label="Close" onClick={onClose}>
-            ×
-          </button>
-        </div>
-        {book ? (
-          <>
-            <p className="muted small-text tidy-progress">
-              {done + 1} of {Math.min(TIDY_SIZE, total)}
+    <Dialog title="Tidy Someday" emoji="☁️" size="small" onClose={onClose}>
+      {book ? (
+        <>
+          <p className="muted small-text tidy-progress">
+            {done + 1} of {Math.min(TIDY_SIZE, total)}
+          </p>
+          <div className="tidy-book">
+            <Cover book={book} />
+            <p className="tidy-title">
+              <strong>{book.title}</strong>
+              {book.authors[0] && <span className="muted small-text"> · {book.authors.join(', ')}</span>}
             </p>
-            <div className="tidy-book">
-              <Cover book={book} />
-              <p className="tidy-title">
-                <strong>{book.title}</strong>
-                {book.authors[0] && <span className="muted small-text"> · {book.authors.join(', ')}</span>}
-              </p>
-              {lengthWords(book) && <p className="muted small-text">{lengthWords(book)}</p>}
-            </div>
-            <div className="chips tidy-choices">
-              <button type="button" className="btn small tall" onClick={() => answer('keep')}>
-                Keep
-              </button>
-              <button type="button" className="btn small tall" onClick={() => answer('letgo')}>
-                ☁️ Let go
-              </button>
-              <button type="button" className="btn small primary tall" onClick={() => answer('pile')}>
-                📚 To my pile
-              </button>
-            </div>
-            {!fill.room && <p className="muted small-text">Your pile is full ({pileMeterText(fill)}): To my pile asks which book makes room.</p>}
-            <p className="muted small-text">Let go books float to the ☁️ cloud: kept, never deleted. Stop any time; you carry on where you left off.</p>
-            <button type="button" className="btn small" onClick={onClose}>
-              Stop for now
+            {lengthWords(book) && <p className="muted small-text">{lengthWords(book)}</p>}
+          </div>
+          <DialogFoot>
+            <button type="button" className="btn" onClick={() => answer('keep')}>
+              Keep
             </button>
-          </>
-        ) : (
-          <>
-            <p className="tidy-done">{done > 0 ? `All done: ${done} tidied ✨` : 'Nothing to tidy right now.'}</p>
-            <div className="chips">
-              {shelf.length > 0 && (
-                <button type="button" className="btn small primary tall" onClick={again}>
-                  Another {Math.min(TIDY_SIZE, shelf.length)}
-                </button>
-              )}
-              <button type="button" className="btn small tall" onClick={onClose}>
-                Close
+            <button type="button" className="btn" onClick={() => answer('letgo')}>
+              ☁️ Let go
+            </button>
+            <button type="button" className="btn primary" onClick={() => answer('pile')}>
+              📚 To my pile
+            </button>
+          </DialogFoot>
+          {!fill.room && <p className="muted small-text">Your pile is full ({pileMeterText(fill)}): To my pile asks which book makes room.</p>}
+          <p className="muted small-text">Let go books float to the ☁️ cloud: kept, never deleted. Stop any time; you carry on where you left off.</p>
+          <button type="button" className="btn small quiet" onClick={onClose}>
+            Stop for now
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="tidy-done">{done > 0 ? `All done: ${done} tidied ✨` : 'Nothing to tidy right now.'}</p>
+          <DialogFoot>
+            <button type="button" className="btn" onClick={onClose}>
+              Close
+            </button>
+            {shelf.length > 0 && (
+              <button type="button" className="btn primary" onClick={again}>
+                Another {Math.min(TIDY_SIZE, shelf.length)}
               </button>
-            </div>
-          </>
-        )}
-      </section>
-    </div>
+            )}
+          </DialogFoot>
+        </>
+      )}
+    </Dialog>
   )
 }
 
@@ -437,64 +428,54 @@ export function LetGoCloud({
   const found = useMemo(() => searchCloud(cloud, query), [cloud, query])
   const fill = pileFill(books)
   return (
-    <div className="quick-backdrop" onClick={onClose}>
-      <section className="quick-sheet tournament-sheet cloud-sheet" role="dialog" aria-modal="true" aria-label="Let go cloud" onClick={(e) => e.stopPropagation()}>
-        <div className="quick-head">
-          <h2>
-            <span aria-hidden>☁️</span> Let go
-          </h2>
-          <button className="btn icon small" aria-label="Close" onClick={onClose}>
-            ×
-          </button>
-        </div>
-        <p className="muted small-text">Books you let go rest here, off your Someday bookcase. Nothing is ever deleted.</p>
-        {cloud.length > 0 && (
-          <input
-            className="input cloud-search"
-            type="search"
-            placeholder="Search title or author"
-            aria-label="Search the let go books"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
-              setCount(CLOUD_PAGE)
-            }}
-          />
-        )}
-        {cloud.length === 0 ? (
-          <p className="muted small-text">The cloud is empty.</p>
-        ) : found.length === 0 ? (
-          <p className="muted small-text">No let go book matches “{query}”.</p>
-        ) : (
-          <ul className="cloud-list">
-            {found.slice(0, count).map((b) => (
-              <li key={b.id}>
-                <button type="button" className="cover-btn" aria-label={`Open ${b.title}`} onClick={() => onOpen(b.id)}>
-                  <Cover book={b} small />
+    <Dialog title="Let go" emoji="☁️" onClose={onClose}>
+      <p className="muted small-text">Books you let go rest here, off your Someday bookcase. Nothing is ever deleted.</p>
+      {cloud.length > 0 && (
+        <input
+          className="input cloud-search"
+          type="search"
+          placeholder="Search title or author"
+          aria-label="Search the let go books"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setCount(CLOUD_PAGE)
+          }}
+        />
+      )}
+      {cloud.length === 0 ? (
+        <p className="muted small-text">The cloud is empty.</p>
+      ) : found.length === 0 ? (
+        <p className="muted small-text">No let go book matches “{query}”.</p>
+      ) : (
+        <ul className="cloud-list">
+          {found.slice(0, count).map((b) => (
+            <li key={b.id}>
+              <button type="button" className="cover-btn" aria-label={`Open ${b.title}`} onClick={() => onOpen(b.id)}>
+                <Cover book={b} small />
+              </button>
+              <span className="cloud-line">
+                <span className="cloud-title">{b.title}</span>
+                {b.authors[0] && <span className="muted small-text">{b.authors.join(', ')}</span>}
+              </span>
+              <span className="cloud-actions">
+                <button type="button" className="btn small" aria-label={`Move ${b.title} back to Someday`} onClick={() => onBack(b)}>
+                  Back to Someday
                 </button>
-                <span className="cloud-line">
-                  <span className="cloud-title">{b.title}</span>
-                  {b.authors[0] && <span className="muted small-text">{b.authors.join(', ')}</span>}
-                </span>
-                <span className="cloud-actions">
-                  <button type="button" className="btn small" aria-label={`Move ${b.title} back to Someday`} onClick={() => onBack(b)}>
-                    Back to Someday
-                  </button>
-                  <button type="button" className="btn small" aria-label={`Move ${b.title} to my pile`} onClick={() => onPile(b)}>
-                    To my pile
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {found.length > count && (
-          <button type="button" className="btn small" onClick={() => setCount(count + CLOUD_PAGE)}>
-            Show more ({found.length - count} more)
-          </button>
-        )}
-        {!fill.room && cloud.length > 0 && <p className="muted small-text">Your pile is full ({pileMeterText(fill)}): To my pile asks which book makes room.</p>}
-      </section>
-    </div>
+                <button type="button" className="btn small" aria-label={`Move ${b.title} to my pile`} onClick={() => onPile(b)}>
+                  To my pile
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {found.length > count && (
+        <button type="button" className="btn small" onClick={() => setCount(count + CLOUD_PAGE)}>
+          Show more ({found.length - count} more)
+        </button>
+      )}
+      {!fill.room && cloud.length > 0 && <p className="muted small-text">Your pile is full ({pileMeterText(fill)}): To my pile asks which book makes room.</p>}
+    </Dialog>
   )
 }

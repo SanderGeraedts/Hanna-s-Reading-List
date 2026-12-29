@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { createPortal } from 'react-dom'
+import { Dialog, DialogFoot } from './Dialog'
 import { requestBookshop } from './bookshop/bookshopRequest'
 import { DEFAULT_TABS, HUBS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subOf, subscribeTabs, tabOf, underMore, writeTabs } from '#/lib/pageTabs'
 import type { TabId } from '#/lib/pageTabs'
@@ -161,6 +161,9 @@ function MoreMenu({ view, tabs, className, go, onBookshop, onPick }: { view: Vie
   )
 }
 
+/** The More button in view, at the top or in the phone's bar: the menu it opened from is gone. */
+const moreButton = () => [...document.querySelectorAll<HTMLElement>('nav[aria-label="Pages"] [aria-haspopup="menu"]')].find((b) => b.offsetParent) ?? null
+
 /** The More button, its menu and the Pick my tabs sheet, shared by the tabs at the top and the phone's bar. */
 function useMore(view: View, tabs: TabId[], onView: (view: View) => void, onBookshop: () => void, className: string) {
   const [open, setOpen] = useState(false)
@@ -185,7 +188,7 @@ function useMore(view: View, tabs: TabId[], onView: (view: View) => void, onBook
       }}
     />
   ) : null
-  const sheet = picking ? <PickTabs onClose={() => setPicking(false)} /> : null
+  const sheet = picking ? <PickTabs onClose={() => setPicking(false)} returnFocus={moreButton} /> : null
   const inMore = !tabs.includes(tabOf(view) as TabId)
   return { open, setOpen, close, menu, sheet, inMore }
 }
@@ -294,90 +297,60 @@ export function BottomBar({ view, onView, onBookshop, dartsDue = 0 }: NavProps) 
  * ✏️ Pick my tabs (Hanna, 3 Dec 2026): which pages are always in view as tabs (up to five, in her
  * order), the same on the phone and the computer; the rest wait under More. Kept on this device.
  */
-export function PickTabs({ onClose }: { onClose: () => void }) {
+export function PickTabs({ onClose, returnFocus }: { onClose: () => void; returnFocus?: () => HTMLElement | null }) {
   const [tabs, setTabs] = useMyTabs()
-  const heading = useRef<HTMLHeadingElement>(null)
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
-  useEffect(() => {
-    const back = document.activeElement as HTMLElement | null
-    heading.current?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        closeRef.current()
-      }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => {
-      window.removeEventListener('keydown', onKey, true)
-      back?.focus?.()
-    }
-  }, [])
   const full = tabs.length >= MAX_TABS
   const same = tabs.length === DEFAULT_TABS.length && tabs.every((t, i) => t === DEFAULT_TABS[i])
-  if (typeof document === 'undefined') return null
-  return createPortal(
-    <div className="quick-backdrop" onClick={onClose}>
-      <section className="quick-sheet pick-tabs" role="dialog" aria-modal="true" aria-labelledby="pick-tabs-title" onClick={(e) => e.stopPropagation()}>
-        <div className="quick-head">
-          <h2 id="pick-tabs-title" ref={heading} tabIndex={-1}>
-            Pick my tabs
-          </h2>
-          <button type="button" className="btn icon small" aria-label="Close" onClick={onClose}>
-            ×
-          </button>
-        </div>
-        <p className="small-text muted">Up to {MAX_TABS} pages always in view, on your phone and your computer. The rest wait under More.</p>
-        <h3 className="pick-tabs-h">Your tabs</h3>
-        <ol className="pick-tabs-list">
-          {tabs.map((id, i) => {
-            const t = tabInfo(id)
-            return (
-              <li key={id}>
-                <span className="pick-tabs-name">
-                  <span aria-hidden>{t.icon}</span> {t.label}
-                </span>
-                <button type="button" className="btn small icon" aria-label={`Move ${t.label} earlier`} disabled={i === 0} onClick={() => setTabs(moveTab(tabs, id, -1))}>
-                  ◀
-                </button>
-                <button type="button" className="btn small icon" aria-label={`Move ${t.label} later`} disabled={i === tabs.length - 1} onClick={() => setTabs(moveTab(tabs, id, 1))}>
-                  ▶
-                </button>
-                <button type="button" className="btn small" aria-label={`Put ${t.label} under More`} disabled={tabs.length <= 1} onClick={() => setTabs(removeTab(tabs, id))}>
-                  To More
-                </button>
-              </li>
-            )
-          })}
-        </ol>
-        <h3 className="pick-tabs-h">Under More</h3>
-        {full && <p className="small-text muted">Five tabs: put one under More to make room.</p>}
-        <ul className="pick-tabs-list">
-          {underMore(tabs).map((id) => {
-            const t = tabInfo(id)
-            return (
-              <li key={id}>
-                <span className="pick-tabs-name">
-                  <span aria-hidden>{t.icon}</span> {t.label}
-                </span>
-                <button type="button" className="btn small" aria-label={`Make ${t.label} a tab`} disabled={full} onClick={() => setTabs(addTab(tabs, id))}>
-                  Make a tab
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-        <div className="chips">
-          <button type="button" className="btn small quiet" disabled={same} onClick={() => setTabs([...DEFAULT_TABS])}>
-            Back to the usual tabs
-          </button>
-          <button type="button" className="btn small primary" onClick={onClose}>
-            Done
-          </button>
-        </div>
-      </section>
-    </div>,
-    document.body,
+  return (
+    <Dialog title="Pick my tabs" onClose={onClose} returnFocus={returnFocus}>
+      <p className="small-text muted">Up to {MAX_TABS} pages always in view, on your phone and your computer. The rest wait under More.</p>
+      <h3 className="pick-tabs-h">Your tabs</h3>
+      <ol className="pick-tabs-list">
+        {tabs.map((id, i) => {
+          const t = tabInfo(id)
+          return (
+            <li key={id}>
+              <span className="pick-tabs-name">
+                <span aria-hidden>{t.icon}</span> {t.label}
+              </span>
+              <button type="button" className="btn small icon" aria-label={`Move ${t.label} earlier`} disabled={i === 0} onClick={() => setTabs(moveTab(tabs, id, -1))}>
+                ◀
+              </button>
+              <button type="button" className="btn small icon" aria-label={`Move ${t.label} later`} disabled={i === tabs.length - 1} onClick={() => setTabs(moveTab(tabs, id, 1))}>
+                ▶
+              </button>
+              <button type="button" className="btn small" aria-label={`Put ${t.label} under More`} disabled={tabs.length <= 1} onClick={() => setTabs(removeTab(tabs, id))}>
+                To More
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+      <h3 className="pick-tabs-h">Under More</h3>
+      {full && <p className="small-text muted">Five tabs: put one under More to make room.</p>}
+      <ul className="pick-tabs-list">
+        {underMore(tabs).map((id) => {
+          const t = tabInfo(id)
+          return (
+            <li key={id}>
+              <span className="pick-tabs-name">
+                <span aria-hidden>{t.icon}</span> {t.label}
+              </span>
+              <button type="button" className="btn small" aria-label={`Make ${t.label} a tab`} disabled={full} onClick={() => setTabs(addTab(tabs, id))}>
+                Make a tab
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <DialogFoot>
+        <button type="button" className="btn" disabled={same} onClick={() => setTabs([...DEFAULT_TABS])}>
+          Back to the usual tabs
+        </button>
+        <button type="button" className="btn primary" onClick={onClose}>
+          Done
+        </button>
+      </DialogFoot>
+    </Dialog>
   )
 }

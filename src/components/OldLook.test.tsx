@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { Book } from '#/lib/library'
 import { BarFill, Cover } from './common'
-import { createPortal } from 'react-dom'
-import { OldLook, ViewLook, useLookAttr } from './OldLook'
+import { Dialog } from './Dialog'
+import { OldLook, ViewLook } from './OldLook'
 import { COUNT_MS, useCountUp } from './useCountUp'
 
 const book = (b: Partial<Book>) => ({ id: 'b', title: 'The Hobbit', authors: [], color: '#335577', status: 'want', addedAt: 1, ...b }) as Book
@@ -16,22 +16,22 @@ afterEach(() => {
 })
 
 describe('the old walnut cards (D-0149)', () => {
-  /** a pop-up that leaves its view, as FollowUpDialog and the cover picker do */
-  const Popup = () => createPortal(<div role="dialog" {...useLookAttr()} />, document.body)
   it.each([
     ['garden', 'walnut'],
     ['darts', 'walnut'],
     ['stats', null],
     [null, null],
-  ])('the view %s is wholly one look, with the pop-ups opened from it', (view, look) => {
+  ])('the view %s is wholly one look, and a pop-up of the app opened from it is paper (D-0151)', (view, look) => {
     render(
       <ViewLook view={view}>
         <p>words</p>
-        <Popup />
+        <Dialog title="Add a book" onClose={() => {}}>
+          words
+        </Dialog>
       </ViewLook>,
     )
-    expect(screen.getByText('words').closest('[data-look]')?.getAttribute('data-look') ?? null).toBe(look)
-    expect(screen.getByRole('dialog').getAttribute('data-look')).toBe(look)
+    expect(screen.getByText('words', { selector: 'p' }).closest('[data-look]')?.getAttribute('data-look') ?? null).toBe(look)
+    expect(screen.getByRole('dialog').getAttribute('data-look')).toBeNull()
   })
   it('go round one thing on a paper page too', () => {
     render(<OldLook>story</OldLook>)

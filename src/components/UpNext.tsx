@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useState } from 'react'
 import type { Book } from '#/lib/library'
 import { UP_NEXT_MAX, moveInUpNext, orderPatches, upNextList } from '#/lib/upNext'
 import type { AddResult } from '#/lib/upNext'
 import { Cover } from './common'
-import { useLookAttr } from './OldLook'
+import { Dialog } from './Dialog'
 import { BLIND_DATE_BOW, isBlindDate } from '#/lib/blindDate'
 
 type Update = (id: string, patch: Partial<Book>) => void
@@ -82,40 +81,21 @@ export function UpNextCard({ books, onShowBook, onUpdate }: { books: Book[]; onS
 /** Up next is full: she picks which book makes room (never one being added). */
 export function UpNextSwap({ add, onPick, onCancel }: { add: AddResult; onPick: (outId: string) => void; onCancel: () => void }) {
   const choices = add.order.filter((b) => !add.added.some((a) => a.id === b.id))
-  const heading = useRef<HTMLHeadingElement>(null)
-  const look = useLookAttr()
-  useEffect(() => {
-    heading.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onCancel])
   const names = add.added.map((b) => b.title).join(' and ')
-  return createPortal(
-    <div className="quick-backdrop" {...look} onClick={onCancel}>
-      <section className="quick-sheet up-next-swap" role="dialog" aria-modal="true" aria-labelledby="upnext-swap-title" onClick={(e) => e.stopPropagation()}>
-        <div className="quick-head">
-          <h2 id="upnext-swap-title" ref={heading} tabIndex={-1}>
-            Up next is full
-          </h2>
-          <button type="button" className="btn icon small" aria-label="Close" onClick={onCancel}>
-            ×
-          </button>
-        </div>
-        <p className="small-text">
-          To add {names}, which {add.over > 1 ? `${add.over} books go` : 'book goes'} back to the pile?
-        </p>
-        <ul className="up-next-swap-list">
-          {choices.map((b) => (
-            <li key={b.id}>
-              <button type="button" className="btn" onClick={() => onPick(b.id)}>
-                <Cover book={b} small /> <span>{b.title}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>,
-    document.body,
+  return (
+    <Dialog title="Up next is full" size="small" onClose={onCancel}>
+      <p className="small-text">
+        To add {names}, which {add.over > 1 ? `${add.over} books go` : 'book goes'} back to the pile?
+      </p>
+      <ul className="up-next-swap-list">
+        {choices.map((b) => (
+          <li key={b.id}>
+            <button type="button" className="btn" onClick={() => onPick(b.id)}>
+              <Cover book={b} small /> <span>{b.title}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Dialog>
   )
 }

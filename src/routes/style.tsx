@@ -1,5 +1,6 @@
 import { ClientOnly, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
+import { Dialog, DialogFoot } from '#/components/Dialog'
 import { StarRating } from '#/components/StarRating'
 import { CreaturesPreview } from '#/components/creatures/CreaturesPreview'
 
@@ -73,6 +74,7 @@ function StylePage() {
   const [pressed, setPressed] = useState(true)
   const [period, setPeriod] = useState('year')
   const [stars, setStars] = useState<number | undefined>(4.5)
+  const [popup, setPopup] = useState(0)
   return (
     <main className="style-page">
       <h1>Design system</h1>
@@ -230,6 +232,27 @@ function StylePage() {
             <p style={{ color: 'var(--danger)' }}>Something went wrong.</p>
           </section>
         </div>
+      </section>
+
+      <section>
+        <h2>A pop-up</h2>
+        <p className="muted">Every pop-up has this frame (D-0151). The back button closes it too.</p>
+        <button className="btn" onClick={() => setPopup(1)}>
+          Open one
+        </button>
+        {popup > 0 && (
+          <Dialog title={popup === 1 ? 'A pop-up' : 'A second step'} emoji="📖" size="small" onBack={popup === 2 ? () => setPopup(1) : undefined} backLabel="Back to the first step" onClose={() => setPopup(0)}>
+            <p>Title at the left, × at the right. Only this part scrolls.</p>
+            <DialogFoot>
+              <button className="btn" onClick={() => setPopup(0)}>
+                Cancel
+              </button>
+              <button className="btn primary" onClick={() => setPopup(popup === 1 ? 2 : 0)}>
+                {popup === 1 ? 'Next' : 'Done'}
+              </button>
+            </DialogFoot>
+          </Dialog>
+        )}
       </section>
 
       <section className="style-creatures">

@@ -129,7 +129,7 @@ describe('the Reading nook page', () => {
     const books = [{ ...fin(1, '2027-05-10', 300), readingLog: { '2027-05-09': 0.1, '2027-05-10': 0.2 } }]
     render(<NookPage books={books} now={MAY} />)
     fireEvent.click(screen.getByRole('button', { name: '2027 quilt: 2 reading days, 1 star. Show the quilt big' }))
-    const dialog = screen.getByRole('dialog', { name: '🛏️ Your 2027 quilt' })
+    const dialog = screen.getByRole('dialog', { name: 'Your 2027 quilt' })
     expect(within(dialog).getByText('Monday 10 May')).toBeTruthy()
     expect(within(dialog).getByText('B1 · 60 pages, finished ⭐')).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Day before' }))
@@ -145,7 +145,7 @@ describe('the Reading nook page', () => {
     const { unmount } = render(<NookPage books={books} now={MAY} />)
     expect(daybed().querySelector(`path[fill="${felt}"]`)).toBeNull()
     fireEvent.click(daybed())
-    const dialog = screen.getByRole('dialog', { name: '🛏️ Your 2027 quilt' })
+    const dialog = screen.getByRole('dialog', { name: 'Your 2027 quilt' })
     const amount = within(dialog).getByRole('button', { name: 'How much I read' })
     expect(amount.getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cover colours' }))

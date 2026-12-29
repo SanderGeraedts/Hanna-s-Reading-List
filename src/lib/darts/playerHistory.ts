@@ -1,3 +1,6 @@
+import { entryOver } from '#/lib/historyEntry'
+import { withoutPopups } from '#/lib/popups'
+
 /**
  * A darts player's page has a history entry of its own (T-0246), so the browser's back closes it.
  * The entry keeps the address but gets its own router key and the next index: the router's scroll
@@ -8,22 +11,10 @@
 
 export const PLAYER_KEY = 'dartsPlayer'
 
-type State = Record<string, unknown> | null | undefined
-
 /** The history state of a player's entry, from the entry it opens over. */
-export function playerEntry(state: State, name: string): Record<string, unknown> {
-  const s = { ...(state ?? {}) }
-  const key = typeof s.__TSR_key === 'string' ? s.__TSR_key : typeof s.key === 'string' ? s.key : 'darts'
-  const base = key.replace(/~player$/, '')
-  const index = typeof s.__TSR_index === 'number' ? s.__TSR_index : null
-  return {
-    ...s,
-    key: `${base}~player`,
-    __TSR_key: `${base}~player`,
-    ...(index !== null && !isPlayerEntry(state) ? { __TSR_index: index + 1 } : {}),
-    [PLAYER_KEY]: name,
-  }
-}
+export const playerEntry = (state: unknown, name: string): Record<string, unknown> =>
+  // a name tapped in a pop-up: the page's own entry isn't a pop-up's
+  entryOver(withoutPopups(state), 'player', { [PLAYER_KEY]: name }, { next: !isPlayerEntry(state), fallback: 'darts' })
 
 /** The entry is a player's page. */
 export const isPlayerEntry = (state: unknown): boolean => !!state && typeof state === 'object' && typeof (state as Record<string, unknown>)[PLAYER_KEY] === 'string'

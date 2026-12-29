@@ -63,7 +63,7 @@ describe("New Year's fireworks", () => {
     fireEvent.click(container.querySelector('.ny-fireworks')!)
     expect(container.querySelector('.ny-fireworks')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('region')).toBeNull()
   })
 
   it('with reduced motion: only the card', () => {
@@ -80,10 +80,10 @@ describe("New Year's fireworks", () => {
     vi.setSystemTime(new Date(2027, 0, 1, 12, 0))
     motion(false)
     const { rerender } = render(<NewYearFireworks books={books} shown={false} />)
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('region')).toBeNull()
     expect(localStorage.getItem(NEW_YEAR_SEEN_KEY)).toBeNull()
     rerender(<NewYearFireworks books={books} shown />)
-    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(screen.getByRole('region')).toBeTruthy()
   })
 
   it('at midnight on New Year\'s Eve, while she is on the site', () => {
@@ -91,7 +91,7 @@ describe("New Year's fireworks", () => {
     vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 0))
     motion(true)
     render(<NewYearFireworks books={books} shown />)
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('region')).toBeNull()
     act(() => void vi.advanceTimersByTime(61_000))
     expect(screen.getByRole('heading', { name: '2027!' })).toBeTruthy()
   })

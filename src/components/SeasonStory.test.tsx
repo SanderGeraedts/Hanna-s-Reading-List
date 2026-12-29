@@ -72,7 +72,7 @@ describe('the season story card', () => {
     // the dashboard draws again (a save, the clock): a new onClose comes in
     rerender(<Harness today="2026-12-01" />)
     expect(document.activeElement).toBe(next)
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     // the line is gone once seen, so the focus can only go back while ▶ Play is still there; never into the closed story
     expect(document.activeElement === document.body || document.activeElement === play).toBe(true)

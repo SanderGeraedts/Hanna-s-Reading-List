@@ -24,6 +24,7 @@ import type { BookPose } from '#/lib/pose'
 import type { SeriesInfo } from '#/lib/series'
 import type { SeriesChoice } from '#/lib/sleepSeries'
 import { StarRating } from './StarRating'
+import { ROUND, useAsk, useSidePanel } from './Dialog'
 import { Cover } from './common'
 import { useCountUp } from './useCountUp'
 import { panelNumber } from '#/lib/panelNumber'
@@ -328,6 +329,8 @@ export function BookPanel({
   /** Not now / OK on the next-book offer: only closes it, nothing is remembered */
   const [nextClosed, setNextClosed] = useState(false)
   const sheet = useSheet(onSheet, headerPx)
+  useSidePanel(sheet.panel, { onClose, fieldsKeepEscape: true })
+  const [ask, question] = useAsk()
   const statusRef = useRef<HTMLSelectElement>(null)
   /** setting book 1 to Reading here earned a series egg (T-0136 Design §2): shown while the panel stays on it */
   const newEgg = useNewSeriesEgg(book, shelf)
@@ -544,7 +547,7 @@ export function BookPanel({
   }
 
   const close = (
-    <button className="icon-btn" onClick={onClose} aria-label="Put back on the shelf">
+    <button className={ROUND} onClick={onClose} aria-label="Put back on the shelf">
       ×
     </button>
   )
@@ -569,7 +572,7 @@ export function BookPanel({
           {titleDraft === null ? (
             // focusable so closing a dialog opened from the panel ("I bought it ›") can come
             // back here: the row it was pressed on is gone, the book is on the shelf (D-0074 §5)
-            <h2 id="book-panel-title" tabIndex={-1}>
+            <h2 id="book-panel-title" tabIndex={-1} data-frame-title>
               <TitleEnd title={book.title}>
                 <button
                   className="icon-btn rename"
@@ -1313,13 +1316,12 @@ export function BookPanel({
         </button>
         <button
           className="btn danger"
-          onClick={() => {
-            if (window.confirm(`Remove “${book.title}” from the shelf?`)) onRemove()
-          }}
+          onClick={() => ask({ title: `Remove “${book.title}” from the shelf?`, yes: 'Remove', onYes: onRemove })}
         >
           Remove
         </button>
       </div>
+      {question}
     </aside>
   )
 }

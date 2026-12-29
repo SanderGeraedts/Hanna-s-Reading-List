@@ -79,7 +79,7 @@ function writePlayed(list: string[]) {
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 /** Something she opened is on top (a dialog, Quick update): the party waits until it closes. */
-const somethingOnTop = () => !!document.querySelector('dialog[open], .quick-sheet')
+const somethingOnTop = () => !!document.querySelector('dialog[open], .side-panel')
 
 /**
  * After the party: the rating row in Waiting for you, or the panel's Rating field, glows once and

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { pileProgress } from '#/lib/moreGoals'
@@ -21,6 +21,7 @@ import {
   yearReal,
 } from '#/lib/predictYear'
 import type { GuessKey, YearGuess } from '#/lib/predictYear'
+import { DialogFoot } from './Dialog'
 import { usePredictYear } from './usePredictYear'
 
 const QUESTIONS: Record<GuessKey, string> = {
@@ -61,6 +62,7 @@ export function PredictYearCard({
   const [done, setDone] = useState<'sealed' | null>(null)
   const [gone, setGone] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
+  const formId = useId()
   const first = useRef(true)
   useEffect(() => {
     // focus follows each answer, not the first look at the card
@@ -115,7 +117,7 @@ export function PredictYearCard({
         <h3 className="fresh-start-step" tabIndex={-1} ref={heading}>
           🔒 Sealed! You'll see how you did in your {year} story on 31 December.
         </h3>
-        <div className="chips">
+        <DialogFoot inline="chips">
           <button type="button" className="btn small primary tall" onClick={() => {
               setGone(true)
               onKeep(false)
@@ -123,7 +125,7 @@ export function PredictYearCard({
           >
             OK
           </button>
-        </div>
+        </DialogFoot>
       </>
     )
   } else if (step >= GUESS_KEYS.length) {
@@ -133,7 +135,7 @@ export function PredictYearCard({
         <h3 className="fresh-start-step" tabIndex={-1} ref={heading}>
           No guesses this year. That's fine!
         </h3>
-        <div className="chips">
+        <DialogFoot inline="chips">
           <button
             type="button"
             className="btn small primary tall"
@@ -144,7 +146,7 @@ export function PredictYearCard({
           >
             OK
           </button>
-        </div>
+        </DialogFoot>
       </>
     ) : (
       <>
@@ -161,7 +163,10 @@ export function PredictYearCard({
             )
           })}
         </ul>
-        <div className="chips">
+        <DialogFoot inline="chips main-first">
+          <button type="button" className="btn small tall" onClick={() => onChange(() => ({}))}>
+            Start again
+          </button>
           <button
             type="button"
             className="btn small primary tall"
@@ -173,10 +178,7 @@ export function PredictYearCard({
           >
             Seal them
           </button>
-          <button type="button" className="btn small tall" onClick={() => onChange(() => ({}))}>
-            Start again
-          </button>
-        </div>
+        </DialogFoot>
       </>
     )
   } else {
@@ -197,12 +199,15 @@ export function PredictYearCard({
                 </button>
               ))}
             </div>
-            <button type="button" className="btn small tall" onClick={() => set('m', null)}>
-              Skip
-            </button>
+            <DialogFoot>
+              <button type="button" className="btn small tall" onClick={() => set('m', null)}>
+                Skip
+              </button>
+            </DialogFoot>
           </div>
         ) : (
           <form
+            id={formId}
             className="fresh-start-own"
             onSubmit={(e) => {
               e.preventDefault()
@@ -211,14 +216,16 @@ export function PredictYearCard({
           >
             <label>
               <span className="visually-hidden">{QUESTIONS[key]}</span>
-              <input className="input" type="number" min={0} max={MAX_GUESS} inputMode="numeric" value={draft} onChange={(e) => setDraft(e.target.value)} />
+              <input className="input" data-autofocus type="number" min={0} max={MAX_GUESS} inputMode="numeric" value={draft} onChange={(e) => setDraft(e.target.value)} />
             </label>
-            <button className="btn small primary tall" disabled={!ok}>
-              Guess
-            </button>
-            <button type="button" className="btn small tall" onClick={() => set(key, null)}>
-              Skip
-            </button>
+            <DialogFoot inline="chips main-first">
+              <button type="button" className="btn small tall" onClick={() => set(key, null)}>
+                Skip
+              </button>
+              <button className="btn small primary tall" form={formId} disabled={!ok}>
+                Guess
+              </button>
+            </DialogFoot>
           </form>
         )}
       </>
@@ -263,11 +270,11 @@ export function PredictPeekCard({ books, year, guess, today, onSeen, bare = fals
               <li key={r}>{r}</li>
             ))}
           </ul>
-          <div className="chips">
+          <DialogFoot inline="chips">
             <button type="button" className="btn small tall" onClick={onSeen}>
               Back in the envelope
             </button>
-          </div>
+          </DialogFoot>
         </div>
       </li>
     </ul>

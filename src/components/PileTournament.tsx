@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { wishOptions } from '#/lib/wish'
 import type { Length, Wish } from '#/lib/wish'
 import { champion, currentMatch, matchText, pick, roundName, sizesFor, startBracket, tournamentPool } from '#/lib/pileTournament'
 import type { Bracket } from '#/lib/pileTournament'
 import { Cover } from './common'
+import { Dialog, DialogFoot } from './Dialog'
 
 /**
  * The pile tournament (Hanna, 29 November): pick 4, 8 or 16 books (optionally a length or genre,
@@ -53,12 +54,6 @@ export function PileTournament({
   const winner = bracket ? champion(bracket) : undefined
   const match = bracket ? currentMatch(bracket) : undefined
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   const choose = (id: string) => {
     if (!bracket) return
     const next = pick(bracket, id)
@@ -68,112 +63,107 @@ export function PileTournament({
   }
 
   return (
-    <div className="quick-backdrop" onClick={onClose}>
-      <section className="quick-sheet tournament-sheet" role="dialog" aria-modal="true" aria-label={forPile ? 'Someday tournament' : 'Pile tournament'} onClick={(e) => e.stopPropagation()}>
-        <div className="quick-head">
-          <h2>
-            <span aria-hidden>🏆</span> {forPile ? 'Someday tournament' : 'Pile tournament'}
-          </h2>
-          <button className="btn icon small" aria-label="Close" onClick={onClose}>
-            ×
-          </button>
-        </div>
+    <Dialog title={forPile ? 'Someday tournament' : 'Pile tournament'} emoji="🏆" size="small" onClose={onClose}>
+      {!bracket && sizes.length === 0 && (
+        <p className="muted small-text">{someday ? 'You need at least 4 books on Someday.' : 'You need at least 4 books on your pile that you could read next.'}</p>
+      )}
 
-        {!bracket && sizes.length === 0 && (
-          <p className="muted small-text">{someday ? 'You need at least 4 books on Someday.' : 'You need at least 4 books on your pile that you could read next.'}</p>
-        )}
-
-        {!bracket && sizes.length > 0 && (
-          <div className="wish-form">
-            <div className="wish-row" role="group" aria-label="How many books">
-              <span className="muted small-text">Books</span>
-              <div className="segmented">
-                {sizes.map((n) => (
-                  <button key={n} className={size === n ? 'active' : ''} aria-pressed={size === n} onClick={() => setSize(n)}>
-                    {n}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="wish-row" role="group" aria-label="Length">
-              <span className="muted small-text">Length</span>
-              <div className="segmented">
-                {([undefined, 'short', 'long'] as Array<Length | undefined>).map((l) => (
-                  <button key={l ?? 'any'} className={wish.length === l ? 'active' : ''} aria-pressed={wish.length === l} onClick={() => setWish((w) => ({ ...w, length: l }))}>
-                    {l === 'short' ? 'Short' : l === 'long' ? 'Long' : 'Any'}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {options.genres.length > 0 && (
-              <label className="wish-row">
-                <span className="muted small-text">Genre</span>
-                <select className="input" value={wish.genre ?? ''} onChange={(e) => setWish((w) => ({ ...w, genre: e.target.value || undefined }))}>
-                  <option value="">Any genre</option>
-                  {options.genres.map((g) => (
-                    <option key={g} value={g}>
-                      {g}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <button className="btn primary wish-grant" onClick={() => start(startBracket(tournamentPool(choices, wish, size)))}>
-              Start the tournament
-            </button>
-            {someday && <p className="muted small-text">{someday.room ? 'The winner joins your pile, free.' : 'Your pile is full: the winner asks which book makes room.'}</p>}
-          </div>
-        )}
-
-        {bracket && match && (
-          <div className="tournament-match">
-            <p className="small-text tournament-round">
-              <strong>{roundName(bracket)}</strong> · {matchText(bracket)}
-            </p>
-            <p className="muted small-text">{forPile ? 'Which one do you want on your pile more?' : 'Which one do you want to read more?'}</p>
-            <div className="tournament-pair">
-              {match.map((b) => (
-                <button key={b.id} className="tournament-book" onClick={() => choose(b.id)}>
-                  <Cover book={b} />
-                  <strong>{b.title}</strong>
-                  {b.authors[0] && <span className="muted small-text">{b.authors[0]}</span>}
+      {!bracket && sizes.length > 0 && (
+        <div className="wish-form">
+          <div className="wish-row" role="group" aria-label="How many books">
+            <span className="muted small-text">Books</span>
+            <div className="segmented">
+              {sizes.map((n) => (
+                <button key={n} className={size === n ? 'active' : ''} aria-pressed={size === n} onClick={() => setSize(n)}>
+                  {n}
                 </button>
               ))}
             </div>
           </div>
-        )}
-
-        {winner && (
-          <div className="tournament-winner">
-            <p className="tournament-round">
-              <strong>🏆 The winner</strong>
-            </p>
-            <button className="tournament-book" onClick={() => onOpen(winner.id)}>
-              <Cover book={winner} />
-              <strong>{winner.title}</strong>
-              {winner.authors[0] && <span className="muted small-text">{winner.authors[0]}</span>}
-            </button>
-            {mini ? (
-              <p className="small-text">{winnerLine(roomAtStart)}</p>
-            ) : someday ? (
-              <>
-                <p className="small-text">{winnerLine(roomAtStart)}</p>
-                <button className="btn small" onClick={() => setBracket(null)}>
-                  Another tournament
+          <div className="wish-row" role="group" aria-label="Length">
+            <span className="muted small-text">Length</span>
+            <div className="segmented">
+              {([undefined, 'short', 'long'] as Array<Length | undefined>).map((l) => (
+                <button key={l ?? 'any'} className={wish.length === l ? 'active' : ''} aria-pressed={wish.length === l} onClick={() => setWish((w) => ({ ...w, length: l }))}>
+                  {l === 'short' ? 'Short' : l === 'long' ? 'Long' : 'Any'}
                 </button>
-              </>
-            ) : (
-              <>
-                <p className="small-text">It’s at the top of Up next 🎀</p>
-                <button className="btn small" onClick={() => setBracket(null)}>
-                  Another tournament
-                </button>
-              </>
-            )}
+              ))}
+            </div>
           </div>
-        )}
-      </section>
-    </div>
+          {options.genres.length > 0 && (
+            <label className="wish-row">
+              <span className="muted small-text">Genre</span>
+              <select className="input" value={wish.genre ?? ''} onChange={(e) => setWish((w) => ({ ...w, genre: e.target.value || undefined }))}>
+                <option value="">Any genre</option>
+                {options.genres.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <DialogFoot>
+            <button className="btn primary" onClick={() => start(startBracket(tournamentPool(choices, wish, size)))}>
+              Start the tournament
+            </button>
+          </DialogFoot>
+          {someday && <p className="muted small-text">{someday.room ? 'The winner joins your pile, free.' : 'Your pile is full: the winner asks which book makes room.'}</p>}
+        </div>
+      )}
+
+      {bracket && match && (
+        <div className="tournament-match">
+          <p className="small-text tournament-round">
+            <strong>{roundName(bracket)}</strong> · {matchText(bracket)}
+          </p>
+          <p className="muted small-text">{forPile ? 'Which one do you want on your pile more?' : 'Which one do you want to read more?'}</p>
+          <div className="tournament-pair">
+            {match.map((b) => (
+              <button key={b.id} className="tournament-book" onClick={() => choose(b.id)}>
+                <Cover book={b} />
+                <strong>{b.title}</strong>
+                {b.authors[0] && <span className="muted small-text">{b.authors[0]}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {winner && (
+        <div className="tournament-winner">
+          <p className="tournament-round">
+            <strong>🏆 The winner</strong>
+          </p>
+          <button className="tournament-book" onClick={() => onOpen(winner.id)}>
+            <Cover book={winner} />
+            <strong>{winner.title}</strong>
+            {winner.authors[0] && <span className="muted small-text">{winner.authors[0]}</span>}
+          </button>
+          {mini ? (
+            <p className="small-text">{winnerLine(roomAtStart)}</p>
+          ) : someday ? (
+            <>
+              <p className="small-text">{winnerLine(roomAtStart)}</p>
+              <DialogFoot>
+                <button className="btn" onClick={() => setBracket(null)}>
+                  Another tournament
+                </button>
+              </DialogFoot>
+            </>
+          ) : (
+            <>
+              <p className="small-text">It’s at the top of Up next 🎀</p>
+              <DialogFoot>
+                <button className="btn" onClick={() => setBracket(null)}>
+                  Another tournament
+                </button>
+              </DialogFoot>
+            </>
+          )}
+        </div>
+      )}
+    </Dialog>
   )
 }
 

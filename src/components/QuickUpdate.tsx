@@ -3,6 +3,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
 import { finishPatch, parsePosition, position, quickBooks, stepOf, stepPatch } from '#/lib/quickUpdate'
 import { Cover } from './common'
+import { Dialog, DialogFoot } from './Dialog'
 import { sparkle } from './Sparkles'
 import { daysLeftText, daysToFinish } from '#/lib/finishEstimate'
 import { DartsLookOn } from './darts/lookContext'
@@ -39,72 +40,50 @@ export function QuickUpdate({
     setOpen(false)
     setPickedId(null)
   }
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
 
   if (hidden || (list.length === 0 && !open)) return null
 
   return (
     <>
-      {!open && (
         <button className="quick-fab" aria-label="Quick update" title="Quick update" onClick={() => setOpen(true)}>
           <span aria-hidden>📖</span>
         </button>
-      )}
       {open && (
-        <div className="quick-backdrop" onClick={close}>
-          <section
-            className="quick-sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-label={picked ? `Update ${picked.title}` : 'Quick update'}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="quick-head">
-              {picked && list.length > 1 ? (
-                <button className="btn small" onClick={() => setPickedId(null)}>
-                  ‹ Books
-                </button>
-              ) : (
-                <h2>{picked ? 'Quick update' : 'Reading now'}</h2>
-              )}
-              <button className="btn icon small" aria-label="Close" onClick={close}>
-                ×
-              </button>
-            </div>
-            {picked && picked.status !== 'read' ? (
-              <QuickCard
-                book={picked}
-                books={books}
-                onUpdate={onUpdate}
-                onMore={() => {
-                  close()
-                  onShowBook(picked.id)
-                }}
-                onFinished={close}
-              />
-            ) : (
-              <ul className="quick-list">
-                {list.map((b) => (
-                  <li key={b.id}>
-                    <button className="quick-pick" onClick={() => setPickedId(b.id)}>
-                      <Cover book={b} />
-                      <span className="quick-pick-title">{b.title}</span>
-                      <span className="muted small-text">
-                        {b.status === 'paused' ? 'Paused · ' : ''}
-                        {Math.round((b.progress ?? 0) * 100)}%
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
+        <Dialog
+          title={picked ? 'Quick update' : 'Reading now'}
+          size="small"
+          onBack={picked && list.length > 1 ? () => setPickedId(null) : undefined}
+          backLabel="Back to your books"
+          onClose={close}
+        >
+          {picked && picked.status !== 'read' ? (
+            <QuickCard
+              book={picked}
+              books={books}
+              onUpdate={onUpdate}
+              onMore={() => {
+                close()
+                onShowBook(picked.id)
+              }}
+              onFinished={close}
+            />
+          ) : (
+            <ul className="quick-list">
+              {list.map((b) => (
+                <li key={b.id}>
+                  <button className="quick-pick" onClick={() => setPickedId(b.id)}>
+                    <Cover book={b} />
+                    <span className="quick-pick-title">{b.title}</span>
+                    <span className="muted small-text">
+                      {b.status === 'paused' ? 'Paused · ' : ''}
+                      {Math.round((b.progress ?? 0) * 100)}%
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Dialog>
       )}
     </>
   )
@@ -192,7 +171,7 @@ function QuickCard({
             }}
           />
           <span className="muted">{at.of}</span>
-          <button className="btn small primary">Save</button>
+          <button className="btn small">Save</button>
         </form>
       )}
       {checkout ? <p className="quick-eta muted small-text">{checkout}</p> : eta !== null && <p className="quick-eta muted small-text">{daysLeftText(eta)}</p>}
@@ -215,14 +194,14 @@ function QuickCard({
         </button>
       )}
 
-      <div className="quick-actions">
-        <button className="btn small" onClick={onMore}>
+      <DialogFoot>
+        <button className="btn" onClick={onMore}>
           More
         </button>
         <button className="btn primary" onClick={finish}>
           Finished! 🎉
         </button>
-      </div>
+      </DialogFoot>
     </div>
   )
 }

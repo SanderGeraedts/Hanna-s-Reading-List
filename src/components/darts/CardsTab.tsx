@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import type { CSSProperties } from 'react'
+import { Dialog, DialogFoot } from '../Dialog'
 import { PER_PAGE, SPOTS, SWAP_COST, albumLine, albumOf, earnedLine, feltOf, missingSpots, nameParts, nextTag, seasonsOf, setTcSeason, swapIn, swapLine, tagText, tcSeason } from '#/lib/darts/cards'
 import type { Album, Earned, Owned, Tag } from '#/lib/darts/cards'
 import type { Predict } from '#/lib/darts/predict'
@@ -61,41 +62,6 @@ const ownedFace = (o: Owned): Face => ({ name: o.name, nick: o.nick, country: o.
 const ownedOf = (a: Album, key: string) => a.spots.find((s) => s.card?.key === key)?.card ?? a.extras.find((o) => o.key === key) ?? null
 const tagWords = (t: Tag) => (t.kind === 'spot' ? `New, spot ${t.seed}.` : t.kind === 'extra' ? 'New, extra page.' : 'Double, to the swap pile.')
 const tagClass = (t: Tag) => (t.kind === 'spot' ? 'tcard-tag gold' : t.kind === 'extra' ? 'tcard-tag lilac' : 'tcard-tag oat')
-
-/** A small dialog: the heading names it, the focus stays inside, Escape or a tap outside closes it. */
-function Dialog({ title, onClose, children, id }: { title: string; onClose: () => void; children: ReactNode; id: string }) {
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const first = box.current?.querySelector<HTMLElement>('input:checked, input, button')
-    first?.focus()
-  }, [])
-  const onKey = (e: ReactKeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation()
-      onClose()
-      return
-    }
-    if (e.key !== 'Tab' || !box.current) return
-    const all = [...box.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:checked, select')]
-    if (!all.length) return
-    const at = all.indexOf(document.activeElement as HTMLElement)
-    if (e.shiftKey && at <= 0) {
-      e.preventDefault()
-      all[all.length - 1].focus()
-    } else if (!e.shiftKey && at === all.length - 1) {
-      e.preventDefault()
-      all[0].focus()
-    }
-  }
-  return (
-    <div className="tcards-backdrop" onClick={onClose}>
-      <div ref={box} className="tcards-dialog dash-card" role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={onKey} onClick={(e) => e.stopPropagation()}>
-        <h3 id={id}>{title}</h3>
-        {children}
-      </div>
-    </div>
-  )
-}
 
 interface Flipped {
   card: Earned
@@ -428,12 +394,11 @@ export function CardsTab({ accountId, today }: { accountId: string | null; today
 
       {swapping && (
         <Dialog
-          id="tcards-swap-title"
           title="Pick a missing card"
-          onClose={() => {
-            setSwapping(false)
-            requestAnimationFrame(() => swapBtn.current?.focus())
-          }}
+          size="small"
+          walnut
+          onClose={() => setSwapping(false)}
+          returnFocus={() => swapBtn.current}
         >
           <fieldset className="tcards-swap-list">
             <legend className="visually-hidden">Missing top-32 spots</legend>
@@ -444,35 +409,27 @@ export function CardsTab({ accountId, today }: { accountId: string | null; today
               </label>
             ))}
           </fieldset>
-          <div className="tcards-stage-buttons">
+          <DialogFoot>
+            <button type="button" className="btn" onClick={() => setSwapping(false)}>
+              Cancel
+            </button>
             <button type="button" className="btn primary" onClick={doSwap}>
               {`Swap ${SWAP_COST} doubles for ${album.spots[(pick ?? missing[0]?.seed ?? 1) - 1]?.name ?? ''}`}
             </button>
-            <button
-              type="button"
-              className="btn quiet"
-              onClick={() => {
-                setSwapping(false)
-                requestAnimationFrame(() => swapBtn.current?.focus())
-              }}
-            >
-              Cancel
-            </button>
-          </div>
+          </DialogFoot>
         </Dialog>
       )}
 
       {details && (
         <Dialog
-          id="tcards-details-title"
           title={details.o.name}
-          onClose={() => {
-            const el = details.el
-            setDetails(null)
-            requestAnimationFrame(() => el.focus())
-          }}
+          size="small"
+          walnut
+          onClose={() => setDetails(null)}
         >
-          <CardFace face={ownedFace(details.o)} size={220} />
+          <div className="tcards-shown">
+            <CardFace face={ownedFace(details.o)} size={220} />
+          </div>
           <p>{earnedLine(details.o)}</p>
           {details.o.wins.length > 0 && (
             <ul className="small-text">
@@ -481,17 +438,11 @@ export function CardsTab({ accountId, today }: { accountId: string | null; today
               ))}
             </ul>
           )}
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              const el = details.el
-              setDetails(null)
-              requestAnimationFrame(() => el.focus())
-            }}
-          >
-            Close
-          </button>
+          <DialogFoot>
+            <button type="button" className="btn" onClick={() => setDetails(null)}>
+              Close
+            </button>
+          </DialogFoot>
         </Dialog>
       )}
     </div>

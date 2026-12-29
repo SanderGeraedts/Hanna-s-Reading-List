@@ -19,6 +19,7 @@ import {
 import { sinterklaasLiedjes } from '#/lib/music/seasonMusic'
 import { withBookUnwrapped, withShoeOut } from '#/lib/sintStore'
 import type { SintRecord } from '#/lib/sintStore'
+import { ROUND } from './Dialog'
 import { upNextList } from '#/lib/upNext'
 
 /** On the dev server only: `?preview=sinterklaas-evening` and the like count today as a reading day. */
@@ -96,7 +97,7 @@ export function SintCorner({
   return (
     <div className="sint-corner">
       <section className="sint-card" aria-label="Sinterklaas">
-        <button type="button" className="sint-close" aria-label="Close" onClick={() => setOpen(false)}>
+        <button type="button" className={`${ROUND} sint-close`} aria-label="Close" onClick={() => setOpen(false)}>
           ×
         </button>
         {canShoe && (

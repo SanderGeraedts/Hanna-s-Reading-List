@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { FullScreen, ROUND } from '../Dialog'
 import { LAT_TOP } from '#/lib/worldPath'
 import { BOOKS_LETTER, FIXED_ROUTES, KM_PER_COUNTRY, ROUTE_BADGES, routeLength, routeName, routeOf } from '#/lib/dog/routes'
 import type { Route } from '#/lib/dog/routes'
@@ -413,37 +414,32 @@ export function PostcardArt({ card, colours, big = false }: { card: Postcard; co
 /** The big postcard view: a dialog with ← → and ×, focus inside, Esc closes. */
 export function PostcardDialog({ cards, start, colours, onClose }: { cards: Postcard[]; start: number; colours: readonly string[]; onClose: () => void }) {
   const [i, setI] = useState(start)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    ref.current?.focus()
-  }, [])
   const card = cards[i]
   if (!card) return null
   const onKey = (e: ReactKeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation()
-      onClose()
-    } else if (e.key === 'ArrowLeft') setI((x) => Math.max(0, x - 1))
+    if (e.key === 'ArrowLeft') setI((x) => Math.max(0, x - 1))
     else if (e.key === 'ArrowRight') setI((x) => Math.min(cards.length - 1, x + 1))
   }
   return (
-    <div className="postcard-dialog" role="dialog" aria-label={`Postcard from ${card.town}`} tabIndex={-1} ref={ref} onKeyDown={onKey}>
-      <PostcardArt card={card} colours={colours} big />
-      <div className="postcard-dialog-bar">
-        <button type="button" className="btn icon small" aria-label="Previous postcard" disabled={i === 0} onClick={() => setI(i - 1)}>
-          ←
-        </button>
-        <span className="small-text muted">
-          {i + 1} of {cards.length}
-        </span>
-        <button type="button" className="btn icon small" aria-label="Next postcard" disabled={i >= cards.length - 1} onClick={() => setI(i + 1)}>
-          →
-        </button>
-        <button type="button" className="btn icon small" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
+    <FullScreen label={`Postcard from ${card.town}`} onClose={onClose} onKeyDown={onKey}>
+      <div className="postcard-dialog">
+        <PostcardArt card={card} colours={colours} big />
+        <div className="postcard-dialog-bar">
+          <button type="button" className={ROUND} aria-label="Previous postcard" disabled={i === 0} onClick={() => setI(i - 1)}>
+            ←
+          </button>
+          <span className="small-text muted">
+            {i + 1} of {cards.length}
+          </span>
+          <button type="button" className={ROUND} aria-label="Next postcard" disabled={i >= cards.length - 1} onClick={() => setI(i + 1)}>
+            →
+          </button>
+          <button type="button" className={ROUND} aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+        </div>
       </div>
-    </div>
+    </FullScreen>
   )
 }
 

@@ -159,7 +159,7 @@ describe('the focus', () => {
     render(<App accountId={null} />)
     const b = screen.getByRole('button', { name: /Pick my tabs/ })
     fireEvent.click(b)
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(document.activeElement).toBe(b)
   })
 
