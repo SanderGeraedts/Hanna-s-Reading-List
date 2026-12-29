@@ -23973,6 +23973,7 @@ button.past-bracket-btn {
 .bracket-today-name .bracket-nick {
   display: inline;
   margin-left: 0.35em;
+  color: var(--muted); /* this card is paper, not the green board */
 }
 .bracket-nick-field {
   max-width: 10rem;
