@@ -3,15 +3,16 @@ import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore 
 import type { RefObject } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { Book } from '#/lib/library'
 import { hasMedal, localDay, timesRead } from '#/lib/library'
-import type { BookDims, Slot } from '#/lib/shelfLayout'
-import { CLOTH_REPEAT, METALS, caseEdgeTexture, clothTexture, coverWearSheet, fabricTexture, shade, medalFaceTexture, medalLayout, medalTier, pageTextures, paintBack, paintEdges, onPhone, paintFallbackCover, paintSpine, plainTexture, toTexture } from './textures'
+import type { BookBody, BookDims, Slot } from '#/lib/shelfLayout'
+import { METALS, caseEdgeTexture, clothTexture, coverWearSheet, fabricTexture, shade, medalFaceTexture, medalLayout, medalTier, pageTextures, paintBack, paintEdges, onPhone, paintFallbackCover, paintSpine, plainTexture, toTexture } from './textures'
 import { EREADER_STRAP_Y } from './textures'
-import { casesOf, cdLook, coverRoughness, isSoftcover, paperAge, paperTint, shelfKind, wearTier } from '#/lib/bookLooks'
+import { casesOf, cdLook, coverRoughness, hasBoards, shelfKind, wearTier } from '#/lib/bookLooks'
+import { COVER_FOLD, PAPER_U, spineOut } from '#/lib/bookBuild'
+import { CLOTH, coverSheet, handParts, plainLook, takeShelfPiece } from './bookGeometry'
+import type { BodyLook } from './bookGeometry'
 import type { WearTier } from '#/lib/bookLooks'
 import { dustLevel } from '#/lib/dust'
 import { isUpNext } from '#/lib/upNext'
@@ -45,13 +46,15 @@ export interface BookMeshProps {
   /** a sleep read: a small moon on the spine */
   sleep?: boolean
   /**
-   * Detailed books (D-0035): the book as a hardcover; off, as one simple block,
-   * as before the hardcovers (#181). Follows the room panel, not the device.
+   * Detailed books (D-0158): the book in its own shape; off, as one simple block. Follows the
+   * room panel, not the device.
    */
   detailed?: boolean
-  /** a phone (T-0003): medals without their rim */
+  /** a phone (T-0003): medals without their rim, and a lighter shelf piece */
   lite?: boolean
   dims: BookDims
+  /** its shape, paper and ribbon, worked out from her whole library (D-0158); none for a CD case or an e-reader */
+  body?: BookBody
   slot: Slot
   selected: boolean
   dragging: boolean
@@ -338,6 +341,7 @@ export function BookMesh(props: BookMeshProps) {
   const {
     book,
     dims,
+    body,
     slot,
     selected,
     dragging,
@@ -376,7 +380,6 @@ export function BookMesh(props: BookMeshProps) {
   if (upNext && !ribbon) setRibbon(true)
   // a long listen (over 10 hours) stands in a cardboard box set, not a clear case (Hanna, 1 Dec)
   const box = kind === 'cd' && cdLook(book) === 'boxset'
-  const soft = isSoftcover(book, digital)
   // worn and loved by times read (T-0227): the whole book, not only its spine
   const tier: WearTier = kind === 'paper' ? wearTier(book) : 'fresh'
   const group = useRef<THREE.Group>(null)
@@ -391,6 +394,8 @@ export function BookMesh(props: BookMeshProps) {
   if (selected && !out) setOut(true)
   // a CD case or an e-reader is a plain block, on the shelf two draws like any book
   const look = bookLook({ detailed: detailed && !cased, takenOut: out })
+  // its shape, unless it is a simple block (Detailed books off) or not a paper book at all
+  const shape = detailed && !cased ? (body?.shape ?? 'paperback') : undefined
   // face-out (D-0044): the cover is wanted while the book is on the shelf, not only when out
   const faceOut = slot.pose === 'faceout'
   const coverAspect = kind === 'ereader' ? (dims.w * SCREEN.w) / (dims.h * SCREEN.h) : dims.w / dims.h
@@ -410,11 +415,11 @@ export function BookMesh(props: BookMeshProps) {
   // the spine's title is painted bigger on a small screen: repaint when the window crosses it
   const smallScreen = useSmallScreen()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const spineTex = useMemo(() => paintSpine(book, dims, sleep, series, dust, digital), [...looks, sleep, series?.key, series?.index, series?.base, dust, digital, smallScreen])
+  const spineTex = useMemo(() => paintSpine(book, dims, sleep, series, dust, digital, shape), [...looks, shape, sleep, series?.key, series?.index, series?.base, dust, digital, smallScreen])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const backTex = useMemo(() => (paint.back ? paintBack(book, dims, series, digital) : null), [...looks, paint.back, series?.base, digital])
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const fallbackTex = useMemo(() => (paint.fallback ? paintFallbackCover(book, dims, series, digital) : null), [...looks, paint.fallback, series?.base, digital])
+  const fallbackTex = useMemo(() => (paint.fallback ? paintFallbackCover(book, dims, series, digital, shape) : null), [...looks, paint.fallback, series?.base, digital, shape])
   useEffect(() => () => spineTex.dispose(), [spineTex])
   useEffect(() => () => backTex?.dispose(), [backTex])
   useEffect(() => () => fallbackTex?.dispose(), [fallbackTex])
@@ -435,14 +440,16 @@ export function BookMesh(props: BookMeshProps) {
     [edges],
   )
 
-  // old paper (BOOKS A): the page edges yellow by the year published and how long she has had it
-  // a well-read book's pages are a little more yellow too (T-0227)
-  const foreTint = useMemo(
-    () => new THREE.Color(paperTint(tier === 'new' ? 0 : Math.min(1, paperAge(book, Date.now()) + PAGE_YELLOW[tier]))),
-    [book.year, book.addedAt, book.wish, tier],
-  )
+  // rough-cut pages, unless she gave the book edges of her own (D-0158)
+  const rough = !!shape && !edges && !!body?.rough
+  const paperKind = body?.paper ?? 'cream'
+  // the ribbon's tail hangs out while it stands straight on the shelf or is in her hand, and only
+  // when it has no other ribbon: one at a time (the clip's marker, the Up next bow)
+  const straight = slot.pose === 'standing' && Math.abs(slot.lean ?? 0) < 0.02
+  const tail = !!shape && !!body?.ribbon?.ribbon && (out || straight) && !hasClip(book) && !ribbon
+  const bodyLook = useMemo((): BodyLook => ({ ...plainLook(shape, tier), rough, tail, ...(body?.ribbon && { colour: body.ribbon.colour }) }), [shape, tier, rough, tail, body?.ribbon?.colour])
   // dust settles on the top edge only (T-0227)
-  const tint = useMemo(() => foreTint.clone().lerp(DUST_GREY, dust * 0.2), [foreTint, dust])
+  const tint = useMemo(() => new THREE.Color('#ffffff').lerp(DUST_GREY, dust * 0.2), [dust])
   const roughness = coverRoughness(book, digital)
   const materials = useMemo(() => {
     // a CD case's clear plastic edges, an e-reader case's fabric, or the book's pages
@@ -453,7 +460,7 @@ export function BookMesh(props: BookMeshProps) {
         ? { fore: caseEdgeTexture(casesOf(book), true), topBottom: caseEdgeTexture(casesOf(book), false) }
         : kind === 'ereader'
           ? { fore: fabricTexture(book.color), topBottom: fabricTexture(book.color) }
-          : (edges ?? pageTextures())
+          : (edges ?? pageTextures(paperKind, rough))
     const paper = box ? { roughness: 0.85, metalness: 0 } : kind === 'cd' ? { roughness: 0.05, metalness: 0.08 } : kind === 'ereader' ? { roughness: 0.95, metalness: 0 } : { roughness: 0.95, metalness: 0 }
     // by format: glossy card, a glossy dust jacket, leather, a library's plastic cover, a CD's plastic, fabric
     // matte paper and cloth, no shine (T-0227)
@@ -467,16 +474,7 @@ export function BookMesh(props: BookMeshProps) {
       new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0, ...look })
     const fore = face(pages.fore, paper)
     const topBottom = face(pages.topBottom, paper)
-    // the pages take the old paper's tint (multiplied with their texture: see the frame loop)
-    if (kind === 'paper' && !edges) {
-      fore.userData.tint = foreTint
-      topBottom.userData.tint = tint
-    } else if (kind === 'paper' && PAGE_YELLOW[tier]) {
-      // her own page edges yellow with wear too, over their colours (T-0227)
-      const worn = new THREE.Color(1, 1, 1).lerp(new THREE.Color(paperTint(1)), PAGE_YELLOW[tier])
-      fore.userData.tint = worn
-      topBottom.userData.tint = worn
-    }
+    if (kind === 'paper' && dust > 0) topBottom.userData.tint = tint
     const spine = face(painted.spine, coverMat)
     // an e-reader's case is fabric front and back; its cover shows on the screen (see below)
     const fabric = kind === 'ereader' ? face(fabricTexture(book.color), paper) : null
@@ -488,28 +486,29 @@ export function BookMesh(props: BookMeshProps) {
     // the e-reader's dark bezel round its screen; the CD case's dark hinge down the front's spine side
     const trim = cased && !box ? face(plainTexture(kind === 'cd' ? '#262b31' : '#1c1d20'), { roughness: kind === 'cd' ? 0.2 : 0.5, metalness: 0 }) : null
     // the boards' thin edges and the hinge: the same cloth or paper as the covers and the spine, at
-    // the same scale (T-0227; world-scale UVs, see hardcoverParts); a CD case's or e-reader's its spine
+    // the same scale (T-0227; world-scale UVs, see handParts); a CD case's or e-reader's its spine
     const edge = kind === 'paper' ? face(clothTexture(book, series, digital), coverMat) : face(painted.spine, coverMat)
     return {
       all: [fore, topBottom, spine, front, back, edge, ...(screen ? [screen] : []), ...(strap ? [strap] : []), ...(trim ? [trim] : [])],
       screen,
       strap,
       trim,
-      // per part, in BoxGeometry face order
-      pages: [fore, topBottom, topBottom, topBottom, topBottom, topBottom],
-      front: [edge, edge, edge, edge, front, edge],
-      back: [edge, edge, edge, edge, edge, back],
-      spine: [edge, spine, edge, edge, edge, edge],
+      cover: front,
+      // per part of a book in her hand (handParts)
+      pages: [fore, topBottom],
+      front: [edge, front],
+      back: [edge, back],
+      spine: [edge, spine],
       // the simple block: fore-edge, spine, top, bottom, front, back
       block: [fore, spine, topBottom, topBottom, front, back],
-      // on the shelf, the simple block or the merged hardcover: the paper, then the
-      // spine's cloth (see shelfBlock and shelfHardcover)
+      // on the shelf, the simple block or the merged piece: the paper, then the
+      // cover (see shelfBlock and shelfPiece)
       shelf: [topBottom, spine],
     }
     // painted is a new object every render: depend on the textures in it
     // eslint-disable-next-line react-hooks/exhaustive-deps
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spineTex, backTex, fallbackTex, plain, cover, edges, kind, box, tint, roughness, book.color, tier, foreTint, series?.base, digital])
+  }, [spineTex, backTex, fallbackTex, plain, cover, edges, kind, box, tint, dust, roughness, book.color, tier, paperKind, rough, series?.base, digital])
   useEffect(() => () => materials.all.forEach((m) => m.dispose()), [materials])
   // the Now-reading stack draws this book with these very materials: same spine, same glow, no new textures
   useEffect(() => {
@@ -520,32 +519,33 @@ export function BookMesh(props: BookMeshProps) {
     }
   }, [shared, book.id, materials])
 
-  // every book is a hardcover: two boards and a spine round a page block that
-  // is a little smaller, so the covers stick out past the pages (a few mm),
-  // with softly rounded board edges. On the shelf it is one merged piece of two
-  // draws (D-0035); only the book that is out gets the separate parts.
+  // every paper book has its own shape (D-0158). On the shelf it is one merged piece of two draws;
+  // only the book that is out gets the separate parts, with a little more to them.
   const parts = useMemo(() => {
-    if (look === 'block') return { block: new THREE.BoxGeometry(dims.w, dims.h, dims.t) }
-    if (look === 'shelf-block') return { shelfBlock: shelfBlock(dims) }
-    if (look === 'shelf-hardcover') return { shelfHardcover: takeShelfHardcover(dims, soft, tier) }
-    return { hardcover: hardcoverParts(dims, soft, tier) }
+    if (look === 'block') return { block: outBlock(dims, !cased) }
+    if (look === 'shelf-block') return { shelfBlock: shelfBlock(dims, !cased) }
+    if (look === 'shelf-hardcover') return { shelfPiece: takeShelfPiece(dims, bodyLook, lite) }
+    return { hand: handParts(dims, bodyLook) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dims.w, dims.h, dims.t, look, soft, tier])
+  }, [dims.w, dims.h, dims.t, look, bodyLook, lite, cased])
   useEffect(
     () => () => {
       parts.block?.dispose()
       parts.shelfBlock?.dispose()
-      parts.shelfHardcover?.release()
-      parts.hardcover?.pages.dispose()
-      parts.hardcover?.front.dispose()
-      parts.hardcover?.back.dispose()
-      parts.hardcover?.spine.dispose()
+      parts.shelfPiece?.release()
+      if (parts.hand) Object.values(parts.hand).forEach((g) => g.dispose())
     },
     [parts],
   )
-  const hc = parts.hardcover
-  // the face-out cover plane, the size of the front board
-  const coverPlane = useMemo(() => (faceOut || out ? new THREE.PlaneGeometry(dims.w, dims.h) : null), [faceOut, out, dims.w, dims.h])
+  const hc = parts.hand
+  // the front as one thin sheet: a face-out book's cover, and what lies over the cover (its wear, its shade)
+  const coverPlane = useMemo(
+    () => (!faceOut && !out ? null : shape ? coverSheet(dims, bodyLook, out) : new THREE.PlaneGeometry(dims.w, dims.h).translate(0, 0, dims.t / 2)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [faceOut, out, dims.w, dims.h, dims.t, shape, bodyLook],
+  )
+  // how far the medal and the Up next bow stand in front of the spine
+  const pinned = shape ? spineOut(dims, shape, tier) : 0
   useEffect(() => () => coverPlane?.dispose(), [coverPlane])
 
 
@@ -563,6 +563,8 @@ export function BookMesh(props: BookMeshProps) {
     see: 0,
     rotX: 0,
     wasSelected: false,
+    // how big it is drawn once it is out (openScale)
+    outScale: 1,
     // BOOKS B: the sideways lean drawn now (the slot's own lean plus a neighbour's tip), the tip
     // alone, and how high above its place a new book still is, with the wait before it falls
     lean: slot.lean ?? 0,
@@ -616,7 +618,8 @@ export function BookMesh(props: BookMeshProps) {
     // case, T-0026), where the book fills `fill` of the view height. Flying home it keeps the last
     // spot, so it doesn't jump when the camera eases back to her zoom.
     if (selected) {
-      const dist = inspectDistance(dims.h, inspectFrame.fill, fov)
+      a.outScale = inspectFrame.scale ?? 1
+      const dist = inspectDistance(dims.h * a.outScale, inspectFrame.fill, fov)
       const viewHeight = 2 * dist * Math.tan(THREE.MathUtils.degToRad(fov / 2))
       const viewWidth = viewHeight * (state.camera as THREE.PerspectiveCamera).aspect
       tmp.target.set(cameraBase.x + viewWidth * inspectFrame.xShift, cameraBase.y + viewHeight * inspectFrame.yShift, cameraBase.z - dist)
@@ -634,6 +637,7 @@ export function BookMesh(props: BookMeshProps) {
       tmp.base.y += a.drop.height
     }
     g.position.lerpVectors(tmp.base, tmp.target, fly)
+    g.scale.setScalar(THREE.MathUtils.lerp(1, a.outScale, fly))
 
     if (slot.pose === 'standing') {
       g.rotation.set(
@@ -730,7 +734,7 @@ export function BookMesh(props: BookMeshProps) {
       {/* on the shelf two draws (paper and spine) instead of six or more; out, every side with its picture */}
       {parts.block && <mesh {...part} material={materials.block} geometry={parts.block} />}
       {parts.shelfBlock && <mesh {...part} material={materials.shelf} geometry={parts.shelfBlock} />}
-      {parts.shelfHardcover && <mesh {...part} material={materials.shelf} geometry={parts.shelfHardcover.geometry} />}
+      {parts.shelfPiece && <mesh {...part} material={materials.shelf} geometry={parts.shelfPiece.geometry} />}
       {hc && (
         <>
           <mesh {...part} material={materials.pages} geometry={hc.pages} />
@@ -741,10 +745,12 @@ export function BookMesh(props: BookMeshProps) {
       )}
       {/* face-out on the shelf (D-0044 §6): the cover as one thin plane over the front board,
           so the book keeps its light merged piece and costs one extra draw, not five */}
-      {faceOut && !out && coverPlane && !materials.screen && <mesh {...part} geometry={coverPlane} material={materials.front[4]} position={[0, 0, dims.t / 2 + 0.0008]} />}
+      {faceOut && !out && coverPlane && !materials.screen && <mesh {...part} geometry={coverPlane} material={materials.cover} position={[0, 0, 0.0008]} />}
+      {/* in her hand it is lit evenly, so the hinge of a stiff cover and the curl of a soft one are shaded by hand */}
+      {hc && shape && coverPlane && <mesh geometry={coverPlane} material={coverShade(hasBoards(shape))} position={[0, 0, 0.0004]} raycast={() => null} />}
       {/* a real cover photo shows the same wear as the rest of the book (T-0227): one shared sheet per wear step */}
       {cover && kind === 'paper' && (faceOut || out) && coverPlane && wearSheetMaterial(tier) && (
-        <mesh geometry={coverPlane} material={wearSheetMaterial(tier)!} position={[0, 0, dims.t / 2 + BODY_WEAR[tier].fan + 0.0012]} raycast={() => null} />
+        <mesh geometry={coverPlane} material={wearSheetMaterial(tier)!} position={[0, 0, out ? 0.0008 : 0.0012]} raycast={() => null} />
       )}
       {/* an e-reader (BOOKS A): her cover on its screen and the case's elastic strap round it, only
           while it is out or face-out, so on the shelf it stays two draws */}
@@ -779,7 +785,7 @@ export function BookMesh(props: BookMeshProps) {
       {/* BOOKS B: a book she didn't finish keeps an old bookmark sticking out where she stopped */}
       {book.status === 'dnf' && kind === 'paper' && <OldBookmark dims={dims} progress={book.progress ?? 0} />}
       {souvenir && <TuckedSouvenir dims={dims} kind={souvenir.kind} country={souvenir.country} seed={book.id} />}
-      {ribbon && <UpNextRibbon dims={dims} color={book.color} on={upNext} onGone={() => setRibbon(false)} />}
+      {ribbon && <UpNextRibbon dims={dims} pinned={pinned} color={book.color} on={upNext} onGone={() => setRibbon(false)} />}
       {hasClip(book) && (
         <Bookmark ribbon={kind === 'paper' ? satinRibbonColour(book.color) : undefined} dims={dims} progress={book.progress ?? 0} color={props.clipColor ?? RAINBOW[0]} flight={darts?.flight} checkout={bookCheckout(book)} />
       )}
@@ -790,8 +796,8 @@ export function BookMesh(props: BookMeshProps) {
         </mesh>
       )}
       {/* the rim follows the phone, not Detailed books (T-0034 design) */}
-      {/* in front of a paperback's bowed spine, which otherwise hid the medal's middle (Hanna, 23 Dec 2026) */}
-      {hasMedal(book) && <Medal dims={dims} count={timesRead(book)} rim={!lite} darts={!!darts} out={look === 'block' || look === 'shelf-block' ? 0 : spineBow(dims.t, soft, tier)} />}
+      {/* in front of a paperback's bowed spine or a hardcover's raised panel, which otherwise hid the medal's middle (Hanna, 23 Dec 2026) */}
+      {hasMedal(book) && <Medal dims={dims} count={timesRead(book)} rim={!lite} darts={!!darts} out={pinned} />}
     </group>
   )
 }
@@ -820,8 +826,8 @@ export const poseQuaternion = (pose: BookPose): THREE.Quaternion => new THREE.Qu
 export type BookLook = 'shelf-hardcover' | 'hardcover' | 'shelf-block' | 'block'
 
 /**
- * Which look a book gets (D-0035), on a phone or a computer alike: with
- * Detailed books a hardcover, as one merged piece on the shelf and as its
+ * Which look a book gets (D-0158), on a phone or a computer alike: with
+ * Detailed books its own shape, as one merged piece on the shelf and as its
  * separate parts (cover picture, painted back) while it is taken out; without,
  * the simple block, on the shelf or taken out.
  */
@@ -830,43 +836,6 @@ export function bookLook({ detailed, takenOut }: { detailed: boolean; takenOut: 
   return takenOut ? 'block' : 'shelf-block'
 }
 
-/**
- * The hardcover's measurements: boards thick enough and a clear overhang, so it
- * reads as a hardcover from the shelf; the page block sits between the boards.
- */
-export function hardcoverSizes(dims: BookDims, soft = false) {
-  // a paperback (BOOKS A): a thin card cover flush with its pages instead of boards that stick out
-  const board = soft ? THREE.MathUtils.clamp(dims.t * 0.04, 0.0007, 0.0011) : THREE.MathUtils.clamp(dims.t * 0.1, 0.0018, 0.0032)
-  const over = soft ? 0.0007 : Math.min(0.0045, dims.w * 0.04, dims.h * 0.025)
-  const round = board * 0.45
-  const pagesW = dims.w - board - over
-  return { board, over, round, pagesW, pagesX: -dims.w / 2 + board + pagesW / 2 }
-}
-
-/**
- * Where on the spine picture the boards' outer faces take their colour: the
- * plain cloth in the middle of the spine (u 0.5, where the shading is the book's
- * own colour), between the top bands and the title (7.5 % from the top).
- * On the shelf those faces lie against the neighbouring books.
- */
-const CLOTH_UV = [0.5, 0.925] as const
-
-/**
- * How a book's body wears (T-0227, Hanna 17 December 2026), by the same steps as its spine: a
- * rounder spine, softened corners and board edges, a page block that is uneven at the top and, at
- * five reads or more, covers that splay a little with the pages fanning at the fore-edge. One
- * shape per size and step, shared by every book of that size (no mesh of its own per book).
- */
-export const BODY_WEAR: Record<WearTier, { round: number; corner: number; fan: number; lift: number }> = {
-  new: { round: 0, corner: 0, fan: 0, lift: 0 },
-  fresh: { round: 0, corner: 0, fan: 0, lift: 0 },
-  hint: { round: 0.1, corner: 0.0012, fan: 0, lift: 0.00015 },
-  loved: { round: 0.25, corner: 0.0028, fan: 0.0008, lift: 0.0005 },
-  battered: { round: 0.35, corner: 0.0045, fan: 0.0025, lift: 0.001 },
-}
-
-/** The page yellowing a well-read book adds to its paper's age (0–1). */
-export const PAGE_YELLOW: Record<WearTier, number> = { new: 0, fresh: 0, hint: 0.1, loved: 0.28, battered: 0.55 }
 /** The wear sheet over a real cover photo: one material per wear step, shared (coverWearSheet). */
 const wearSheetMaterials = new Map<WearTier, THREE.MeshStandardMaterial | null>()
 function wearSheetMaterial(tier: WearTier): THREE.MeshStandardMaterial | null {
@@ -877,187 +846,46 @@ function wearSheetMaterial(tier: WearTier): THREE.MeshStandardMaterial | null {
   return wearSheetMaterials.get(tier)!
 }
 
+const coverShades = new Map<boolean, THREE.MeshBasicMaterial>()
 /**
- * The spine (T-0227, Hanna 17 December 2026): a hardcover's square, with softened edges; a
- * paperback's softly curved, its middle bowing out a little past the covers, rounder the more it
- * was read. Top and bottom edges bevelled.
+ * The shade over the front of a book in her hand, one shared see-through picture per kind: a stiff
+ * cover's hinge, a dark dip with a light edge beside the spine; a soft cover's fold there, much
+ * fainter, and its free bottom corner curling up. Never disposed.
  */
-/** How far a paperback's spine bows out past its covers in the middle (book units); 0 for a hardcover. */
-export function spineBow(t: number, soft: boolean, tier: WearTier = 'fresh') {
-  return soft ? t * (0.045 + BODY_WEAR[tier].round * 0.06) : 0
-}
-
-export function curvedSpine(board: number, h: number, t: number, soft: boolean, tier: WearTier = 'fresh') {
-  const g = new THREE.BoxGeometry(board, h, t, 1, 3, 4)
-  // hardcover: the edges drawn in a hair towards the boards; paperback: the middle bowed out
-  const curve = soft ? 0 : board * Math.min(0.5, 0.15 + BODY_WEAR[tier].round * 0.5)
-  const bow = spineBow(t, soft, tier)
-  const bevel = Math.min(board * 0.5, h * 0.004, 0.0012)
-  const pos = g.attributes.position
-  const uv = g.attributes.uv
-  const half = h / 2
-  for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i)
-    let y = pos.getY(i)
-    const z = pos.getZ(i)
-    const end = Math.abs(y) > half - 1e-9
-    // the inner rows sit just below the ends: the bevel
-    if (!end) y = Math.sign(y) * (half - bevel)
-    if (x < 0) {
-      x += curve * ((2 * z) / t) ** 2 - bow * (1 - ((2 * z) / t) ** 2)
-      if (end) x += bevel * 0.8
-    }
-    pos.setXYZ(i, x, y, z)
-    // the picture follows the rows: moving the inner rows out to the bevel left their texture
-    // coordinates at a third and two thirds, so the spine showed only the middle third of its
-    // picture, stretched three times (the title smeared and cut, the ends' marks hidden)
-    uv.setY(i, (y + half) / h)
-  }
-  g.computeVertexNormals()
-  return g
-}
-
-/**
- * A board (a cover): rounded edges, and softened corners at the fore-edge, top and bottom that
- * grow with wear. The rounded edge's strip is stretched from `round` to `corner` in the board's
- * own plane, so a worn corner is a soft, bumped curve instead of a sharp one.
- */
-export function boardGeometry(w: number, h: number, d: number, round: number, corner: number) {
-  const g = new RoundedBoxGeometry(w, h, d, 1, round)
-  if (corner > round) {
-    const pos = g.attributes.position
-    const hx = w / 2
-    const hy = h / 2
-    const k = Math.min(corner, w / 4, h / 4) / round
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i)
-      const y = pos.getY(i)
-      // only towards the fore-edge (+x): the spine side is inside the spine
-      if (x > hx - round) pos.setX(i, hx - (hx - x) * k)
-      if (Math.abs(y) > hy - round && x > 0) pos.setY(i, Math.sign(y) * (hy - (hy - Math.abs(y)) * k))
+function coverShade(boards: boolean): THREE.MeshBasicMaterial {
+  let m = coverShades.get(boards)
+  if (m) return m
+  const [W, H] = [512, 512]
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const ctx = c.getContext('2d')
+  if (ctx) {
+    // where the hinge lies on a cover of the usual width (HINGE in bookGeometry.ts)
+    const [from, to] = [W * COVER_FOLD.from, W * COVER_FOLD.to]
+    const g = ctx.createLinearGradient(from, 0, to, 0)
+    const k = boards ? 1 : 0.35
+    g.addColorStop(0, 'rgba(0, 0, 0, 0)')
+    g.addColorStop(0.3, `rgba(0, 0, 0, ${0.34 * k})`)
+    g.addColorStop(0.65, `rgba(0, 0, 0, ${0.1 * k})`)
+    g.addColorStop(0.8, `rgba(255, 255, 255, ${0.3 * k})`)
+    g.addColorStop(1, 'rgba(255, 255, 255, 0)')
+    ctx.fillStyle = g
+    ctx.fillRect(from, 0, to - from, H)
+    if (!boards) {
+      // the corner lifts towards her: light on the bend, a soft shadow where it starts
+      const r = ctx.createRadialGradient(W, H, 0, W, H, W * 0.42)
+      r.addColorStop(0, 'rgba(255, 255, 255, 0.3)')
+      r.addColorStop(0.4, 'rgba(255, 255, 255, 0.12)')
+      r.addColorStop(0.65, 'rgba(0, 0, 0, 0.055)')
+      r.addColorStop(1, 'rgba(0, 0, 0, 0)')
+      ctx.fillStyle = r
+      ctx.fillRect(W * 0.5, H * 0.5, W * 0.5, H * 0.5)
     }
   }
-  return g
-}
-
-/** The page block, a little uneven at the top with wear (a few pages stand proud, others lower). */
-export function pageBlock(w: number, h: number, d: number, lift: number) {
-  const g = new THREE.BoxGeometry(w, h, d, 3, 1, 2)
-  if (lift) {
-    const pos = g.attributes.position
-    for (let i = 0; i < pos.count; i++) {
-      if (pos.getY(i) < h / 2 - 1e-9) continue
-      const x = pos.getX(i) / w
-      const z = pos.getZ(i) / d
-      pos.setY(i, pos.getY(i) + lift * Math.sin(x * 17.3 + z * 5.1 + 1.3))
-    }
-    g.computeVertexNormals()
-  }
-  return g
-}
-
-/**
- * UVs at world scale for the sides of a BoxGeometry-ordered piece (all but `keep`), each side
- * projected on its own plane, so the cloth tile is the same size everywhere and never stretched.
- */
-function worldUv(g: THREE.BufferGeometry, keep: number[]) {
-  const pos = g.attributes.position
-  const uv = g.attributes.uv
-  for (const grp of g.groups) {
-    const side = grp.materialIndex ?? 0
-    if (keep.includes(side)) continue
-    const axis = side >> 1 // 0: x, 1: y, 2: z
-    for (let k = grp.start; k < grp.start + grp.count; k++) {
-      const i = g.index ? g.index.getX(k) : k
-      const x = pos.getX(i)
-      const y = pos.getY(i)
-      const z = pos.getZ(i)
-      const [a, b] = axis === 0 ? [z, y] : axis === 1 ? [x, z] : [x, y]
-      uv.setXY(i, a * CLOTH_REPEAT, b * CLOTH_REPEAT)
-    }
-  }
-  uv.needsUpdate = true
-}
-
-/** At five reads or more the covers splay a little and the pages fan towards the fore-edge. */
-function splay(g: THREE.BufferGeometry, w: number, fan: number) {
-  if (!fan) return g
-  const pos = g.attributes.position
-  for (let i = 0; i < pos.count; i++) {
-    const z = pos.getZ(i)
-    if (Math.abs(z) < 1e-9) continue
-    const share = THREE.MathUtils.clamp((pos.getX(i) + w / 2) / w, 0, 1)
-    pos.setZ(i, z + Math.sign(z) * fan * share * share)
-  }
-  return g
-}
-
-/**
- * The separate parts of a taken-out book, already in the book's own frame (BoxGeometry face
- * order, for the per-side materials): the same shapes as its shelf piece.
- */
-export function hardcoverParts(dims: BookDims, soft = false, tier: WearTier = 'fresh') {
-  const s = hardcoverSizes(dims, soft)
-  const wear = BODY_WEAR[tier]
-  const corner = tier === 'new' ? s.round : Math.max(s.round, wear.corner + (soft ? 0.0006 : 0.001))
-  const pages = pageBlock(s.pagesW, dims.h - 2 * s.over, dims.t - 2 * s.board, wear.lift).translate(s.pagesX, 0, 0)
-  const front = boardGeometry(dims.w - s.board, dims.h, s.board, s.round, corner).translate(s.board / 2, 0, dims.t / 2 - s.board / 2)
-  const back = boardGeometry(dims.w - s.board, dims.h, s.board, s.round, corner).translate(s.board / 2, 0, -dims.t / 2 + s.board / 2)
-  const spine = curvedSpine(s.board, dims.h, dims.t, soft, tier).translate(-dims.w / 2 + s.board / 2, 0, 0)
-  // every outside face but the covers' pictures and the spine's: the cloth, tiled at world scale
-  worldUv(front, [4])
-  worldUv(back, [5])
-  worldUv(spine, [1])
-  for (const g of [pages, front, back, spine]) splay(g, dims.w, wear.fan)
-  return { pages, front, back, spine }
-}
-
-/**
- * A hardcover on the shelf as ONE geometry with two groups (D-0035): first the
- * paper (the page block's fore-edge, top and bottom), then the cloth (the
- * curved spine with its picture, and the two rounded boards). The same
- * shapes, sizes and places as the separate parts of a taken-out book, so
- * nothing jumps when it leaves or reaches the shelf.
- */
-export function shelfHardcover(dims: BookDims, soft = false, tier: WearTier = 'fresh') {
-  const s = hardcoverSizes(dims, soft)
-  const wear = BODY_WEAR[tier]
-  const corner = tier === 'new' ? s.round : Math.max(s.round, wear.corner + (soft ? 0.0006 : 0.001))
-  // only the page block's sides that show: the spine and the boards cover the others
-  const box = foreEdgeLinesUpright(pageBlock(s.pagesW, dims.h - 2 * s.over, dims.t - 2 * s.board, wear.lift))
-  const pages = keepSides(box, [0, 2, 3]).translate(s.pagesX, 0, 0)
-  box.dispose()
-  const board = (z: number) => {
-    const g = boardGeometry(dims.w - s.board, dims.h, s.board, s.round, corner)
-    // the whole board in the plain cloth of the spine (no stretched picture on its thin edges, T-0227)
-    const uv = g.attributes.uv
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, CLOTH_UV[0], CLOTH_UV[1])
-    g.translate(s.board / 2, 0, z)
-    // share the corners of each side's grid: about a sixth of the vertices
-    const merged = mergeVertices(g, 1e-7)
-    g.dispose()
-    return merged
-  }
-  const spine = curvedSpine(s.board, dims.h, dims.t, soft, tier).translate(-dims.w / 2 + s.board / 2, 0, 0)
-  // the spine's top, bottom and the hinges beside it: the plain cloth, not its squeezed picture
-  {
-    const uv = spine.attributes.uv
-    for (const grp of spine.groups) {
-      if (grp.materialIndex === 1) continue
-      for (let k = grp.start; k < grp.start + grp.count; k++) uv.setXY(spine.index!.getX(k), CLOTH_UV[0], CLOTH_UV[1])
-    }
-  }
-  const front = board(dims.t / 2 - s.board / 2)
-  const back = board(-dims.t / 2 + s.board / 2)
-  const pieces = [pages, spine, front, back]
-  const g = mergeGeometries(pieces, false)
-  pieces.forEach((p) => p.dispose())
-  splay(g, dims.w, wear.fan)
-  const paper = pages.index!.count
-  g.clearGroups()
-  g.addGroup(0, paper, 0)
-  g.addGroup(paper, g.index!.count - paper, 1)
-  return g
+  m = new THREE.MeshBasicMaterial({ map: toTexture(c), transparent: true, depthWrite: false, toneMapped: false })
+  coverShades.set(boards, m)
+  return m
 }
 
 /**
@@ -1081,69 +909,39 @@ export function foreEdgeLinesUpright(g: THREE.BufferGeometry) {
   return g
 }
 
-/** Only the given sides of a BoxGeometry (by its groups), with only the vertices they use. */
-function keepSides(box: THREE.BufferGeometry, sides: number[]) {
-  const index = box.index!.array
-  const idx = sides.flatMap((i) => {
-    const grp = box.groups.find((x) => x.materialIndex === i)!
-    return Array.from(index.slice(grp.start, grp.start + grp.count))
-  })
-  const used = [...new Set(idx)].sort((a, b) => a - b)
-  const at = new Map(used.map((v, i) => [v, i]))
-  const g = new THREE.BufferGeometry()
-  for (const name of ['position', 'normal', 'uv']) {
-    const a = box.getAttribute(name)
-    const arr = new Float32Array(used.length * a.itemSize)
-    used.forEach((v, i) => {
-      for (let k = 0; k < a.itemSize; k++) arr[i * a.itemSize + k] = a.array[v * a.itemSize + k]
-    })
-    g.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize))
-  }
-  g.setIndex(idx.map((v) => at.get(v)!))
-  return g
-}
-
 /**
- * Books of the same size (to 0.1 mm) share one shelf hardcover geometry; it is
- * freed when the last of them lets go of it.
+ * A book's simple block for the shelf, drawn in two parts instead of six: the paper, then the
+ * spine (BoxGeometry side 1, -x). `paper`: a paper book's pages take the pages' part of the paper
+ * picture, not the strip of ribbon colours beside it, and its front and back are plain cover in the
+ * spine's colour: books differ in height now, so they show above their neighbours, where paper on
+ * them looked like a plank (T-0283). Any other block (a CD case, an e-reader) has only its spine apart.
  */
-const shelfHardcovers = new Map<string, { geometry: THREE.BufferGeometry; users: number }>()
-export function takeShelfHardcover(dims: BookDims, soft = false, tier: WearTier = 'fresh') {
-  const key = [dims.w, dims.h, dims.t].map((v) => Math.round(v * 1e4)).join(':') + (soft ? ':soft' : '') + (tier === 'fresh' ? '' : `:${tier}`)
-  let entry = shelfHardcovers.get(key)
-  if (!entry) {
-    entry = { geometry: shelfHardcover(dims, soft, tier), users: 0 }
-    shelfHardcovers.set(key, entry)
-  }
-  entry.users++
-  const e = entry
-  let released = false
-  return {
-    geometry: e.geometry,
-    release: () => {
-      if (released) return
-      released = true
-      if (--e.users > 0) return
-      e.geometry.dispose()
-      shelfHardcovers.delete(key)
-    },
-  }
-}
-
-/**
- * A book's block for the shelf on a phone, drawn in two parts instead of six:
- * every side but the spine with one material (the paper), then the spine
- * (BoxGeometry side 1, -x). Front and back face the books next to it there.
- */
-export function shelfBlock(dims: BookDims) {
+export function shelfBlock(dims: BookDims, paper = true) {
   const g = foreEdgeLinesUpright(new THREE.BoxGeometry(dims.w, dims.h, dims.t))
+  if (paper) {
+    const uv = g.attributes.uv
+    // all but the spine (side 1: corners 4 to 7)
+    for (let i = 0; i < 16; i++) if (i < 4 || i > 7) uv.setX(i, uv.getX(i) * PAPER_U)
+    // front and back (sides 4 and 5: corners 16 to 23)
+    for (let i = 16; i < 24; i++) uv.setXY(i, ...CLOTH)
+  }
   const index = g.index!.array
   // BoxGeometry with one segment: six indices per side, in side order +x, -x, +y, -y, +z, -z
   const side = (i: number) => Array.from(index.slice(i * 6, i * 6 + 6))
   g.setIndex([...side(0), ...side(2), ...side(3), ...side(4), ...side(5), ...side(1)])
+  const pages = paper ? 18 : 30
   g.clearGroups()
-  g.addGroup(0, 30, 0)
-  g.addGroup(30, 6, 1)
+  g.addGroup(0, pages, 0)
+  g.addGroup(pages, 36 - pages, 1)
+  return g
+}
+
+/** The simple block while it is out: its top and bottom take the pages' part of the paper picture. */
+function outBlock(dims: BookDims, paper: boolean) {
+  const g = new THREE.BoxGeometry(dims.w, dims.h, dims.t)
+  const uv = g.attributes.uv
+  // sides 2 and 3: corners 8 to 15
+  if (paper) for (let i = 8; i < 16; i++) uv.setX(i, uv.getX(i) * PAPER_U)
   return g
 }
 
@@ -1399,7 +1197,7 @@ function knotGeometry(w: number, h: number) {
  * book leaves Up next (she starts it), the ribbon unties: the bow loosens and the band slides off
  * and fades, then it is gone.
  */
-function UpNextRibbon({ dims, color, on, onGone }: { dims: BookDims; color: string; on: boolean; onGone: () => void }) {
+function UpNextRibbon({ dims, pinned, color, on, onGone }: { dims: BookDims; /** how far the spine stands out in front of the book's size */ pinned: number; color: string; on: boolean; onGone: () => void }) {
   const group = useRef<THREE.Group>(null)
   const bowGroup = useRef<THREE.Group>(null)
   const t = useRef(0)
@@ -1481,11 +1279,11 @@ function UpNextRibbon({ dims, color, on, onGone }: { dims: BookDims; color: stri
   const d = b.loopDepth
   return (
     <group ref={group}>
-      <mesh material={material} position={[0, y, 0]} raycast={noRay}>
-        <boxGeometry args={[dims.w + 0.004, band, dims.t + 0.004]} />
+      <mesh material={material} position={[-pinned / 2, y, 0]} raycast={noRay}>
+        <boxGeometry args={[dims.w + 0.004 + pinned, band, dims.t + 0.004]} />
       </mesh>
       {/* the bow on the spine, in its own space: x across the spine, y up, z out of it */}
-      <group position={[-dims.w / 2 - 0.004, y, 0]} rotation={[0, -Math.PI / 2, 0]}>
+      <group position={[-dims.w / 2 - 0.004 - pinned, y, 0]} rotation={[0, -Math.PI / 2, 0]}>
         <group ref={bowGroup}>
           {[-1, 1].map((s) => (
             <group key={s}>

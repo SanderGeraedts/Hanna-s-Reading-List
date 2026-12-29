@@ -10,7 +10,6 @@ import {
   caseCount,
   casesOf,
   cdCaseDims,
-  isSoftcover,
   shelfKind,
   shelfPages,
   cdLook,
@@ -19,15 +18,12 @@ import {
   coverRoughness,
   isClassic,
   isThin,
-  paperAge,
-  paperTint,
   spineInitial,
   wearLevel,
 } from './bookLooks'
 import { BOOK_HEIGHT, bookDims, computeLayout } from './shelfLayout'
 
 const book = (over: Partial<Book> = {}): Book => ({ id: 'b1', title: 'A Book', authors: ['Ann'], color: '#336699', status: 'want', addedAt: 0, ...over })
-const NOW = Date.UTC(2026, 10, 30)
 
 describe('what stands on the shelf for a book (BOOKS A)', () => {
   it('a paper copy wins over Storytel and e-book', () => {
@@ -69,27 +65,6 @@ describe('materials by format', () => {
     const paper = coverRoughness(book({ formats: ['paperback'] }))
     expect(cd).toBeLessThan(paper)
     expect(fabric).toBeGreaterThan(paper)
-  })
-})
-
-describe('old paper', () => {
-  it('yellows mostly by the year published, a little by how long she has had it', () => {
-    const fresh = paperAge(book({ year: 2025, addedAt: NOW }), NOW)
-    const old = paperAge(book({ year: 1960, addedAt: NOW }), NOW)
-    const kept = paperAge(book({ year: 2025, addedAt: NOW - 10 * 365.25 * 86_400_000 }), NOW)
-    expect(fresh).toBe(0)
-    expect(old).toBeGreaterThan(0.6)
-    expect(kept).toBeGreaterThan(0)
-    expect(kept).toBeLessThan(old)
-  })
-  it('a wish is shop-new; a book without a year only ages with time', () => {
-    expect(paperAge(book({ year: 1900, wish: true }), NOW)).toBe(0)
-    expect(paperAge(book({ addedAt: NOW }), NOW)).toBe(0)
-  })
-  it('tints from white to a warm yellow', () => {
-    expect(paperTint(0)).toBe('#ffffff')
-    expect(paperTint(1)).toBe('#ecce96')
-    expect(paperTint(5)).toBe('#ecce96')
   })
 })
 
@@ -180,15 +155,13 @@ describe('off the Digital bookcase every book is a paper book (Hanna, 2 Dec)', (
   it('an audiobook as a book is as thick as its estimated pages: 10 hours is a ~340-page book', () => {
     expect(shelfPages(audio, false)).toBe(343)
     expect(shelfPages(audio, true)).toBe(600)
-    const asBook = bookDims(audio, undefined, false)
-    const paper = bookDims(book({ id: audio.id, formats: ['paperback'], pages: 343 }))
+    const asBook = bookDims(audio, false)
+    const paper = bookDims(book({ id: audio.id, pages: 343 }))
     expect(asBook).toEqual(paper)
     // an e-book as a book goes by its pages, like a paper book
-    expect(bookDims(ebook, undefined, false)).toEqual(bookDims(book({ id: ebook.id, formats: ['paperback'], pages: 340 })))
+    expect(bookDims(ebook, false)).toEqual(bookDims(book({ id: ebook.id, pages: 340 })))
   })
-  it('a paperback look in the book colour: soft card cover, its own roughness, thin by estimated pages', () => {
-    expect(isSoftcover(audio, false)).toBe(true)
-    expect(isSoftcover(audio, true)).toBe(false)
+  it('its own roughness, thin by estimated pages', () => {
     expect(coverRoughness(audio, false)).toBe(coverRoughness(book({ formats: ['paperback'] })))
     // 3 hours is ~103 estimated pages: a thin book
     expect(isThin(book({ formats: ['storytel'], minutes: 180 }), false)).toBe(true)
@@ -208,11 +181,12 @@ describe('the CD look and the book look on the shelf', () => {
 
 describe('the size mix', () => {
   const many = Array.from({ length: 300 }, (_, i) => book({ id: `b${i}`, title: `Book ${i}` }))
-  it('spans pocket book to tall hardcover (about 1.5×), and fits under the shelf above', () => {
+  it('spans pocket book to tall hardcover (about 1.7×), and fits under the shelf above', () => {
     const hs = many.map((b) => bookDims(b).h)
-    expect(Math.max(...hs) / Math.min(...hs)).toBeGreaterThan(1.4)
+    expect(Math.max(...hs) / Math.min(...hs)).toBeGreaterThan(1.6)
     expect(Math.max(...hs)).toBeLessThanOrEqual(BOOK_HEIGHT.max)
-    expect(BOOK_HEIGHT.max / BOOK_HEIGHT.min).toBeCloseTo(1.5, 5)
+    expect(Math.min(...hs)).toBeGreaterThanOrEqual(BOOK_HEIGHT.min)
+    expect(BOOK_HEIGHT.max).toBe(0.36)
   })
   it('widths vary too when no cover shape is known; a known cover shape is kept', () => {
     const ratios = new Set(many.map((b) => Math.round((bookDims(b).w / bookDims(b).h) * 100)))
@@ -223,24 +197,11 @@ describe('the size mix', () => {
   it('is the same every time for a book', () => {
     expect(bookDims(many[7])).toEqual(bookDims({ ...many[7] }))
   })
-  it('keeps a series at one height and one width', () => {
+  it('keeps a series at one height and one thickness', () => {
     const series = [1, 2, 3].map((n) => book({ id: `s${n}`, title: `Saga ${n}`, series: 'Saga', seriesIndex: n }))
     const { dims } = computeLayout(series)
     expect(new Set(series.map((b) => dims.get(b.id)!.h)).size).toBe(1)
-    expect(new Set(series.map((b) => dims.get(b.id)!.w)).size).toBe(1)
-  })
-})
-
-describe('soft covers', () => {
-  it('paperbacks and books without a format are soft; hardcovers, classics, CDs and e-readers are not', async () => {
-    const { isSoftcover } = await import('./bookLooks')
-    expect(isSoftcover(book({ formats: ['paperback'] }))).toBe(true)
-    expect(isSoftcover(book())).toBe(true)
-    expect(isSoftcover(book({ formats: ['library'] }))).toBe(true)
-    expect(isSoftcover(book({ formats: ['library', 'hardcover'] }))).toBe(false)
-    expect(isSoftcover(book({ formats: ['hardcover'] }))).toBe(false)
-    expect(isSoftcover(book({ year: 1890 }))).toBe(false)
-    expect(isSoftcover(book({ formats: ['storytel'] }))).toBe(false)
+    expect(new Set(series.map((b) => dims.get(b.id)!.t)).size).toBe(1)
   })
 })
 

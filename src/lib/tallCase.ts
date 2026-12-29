@@ -9,7 +9,7 @@
  * Pure sums only; BookshelfScene and cameraAim use them.
  */
 
-/** An average book's room along the shelf: a 280-page paperback (shelfLayout's bookDims) and the gap after it. */
+/** An average book's room along the shelf (a measure for choosing the case's width; the mixed shapes of D-0158 come out a little thicker) and the gap after it. */
 export const AVG_SPINE = 0.033 + 0.004
 /** how many average books a shelf takes on a computer (Hanna: "about 25 to 30") */
 export const BOOKS_PER_SHELF = { min: 25, max: 30 }

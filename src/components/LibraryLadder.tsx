@@ -203,7 +203,7 @@ export function LibraryLadder({
             {[-1, 1].map((s) => (
               <mesh key={s} geometry={parts.traySide} material={brassMat} position={[s * (TRAY.w / 2 - 0.004), TRAY.h * 0.4 + TRAY.lip / 2, -TRAY.d / 2 + 0.004]} raycast={nothing} />
             ))}
-            <group position={[0, TRAY.h * 0.4, -0.02]}>{tray}</group>
+            <group position={[0, TRAY.h * 0.4, 0]}>{tray}</group>
           </group>
         )}
       </group>

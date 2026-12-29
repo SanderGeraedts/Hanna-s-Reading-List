@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { Book } from '#/lib/library'
 import type { SortKey } from '#/lib/sortKeys'
 import type { Wood } from '#/lib/room'
-import { bookDims } from '#/lib/shelfLayout'
+import { bookBodies } from '#/lib/shelfLayout'
 import type { BookDims } from '#/lib/shelfLayout'
 import { finishedTitles, paleColour, replayBooks, replayEvents, replayOrder, tickerDay } from '#/lib/replay'
 import { CASE, MOTION, dayAt, highlightAt, planReplay, poseAt, rowFloor } from '#/lib/replayPlan'
@@ -33,9 +33,9 @@ export interface ReplayProps {
 /** The gold of the film look (styles.css), which the replay has as a whole: the glow of a finished book. */
 const GLOW = '#d9a85b'
 
-/** The books' sizes, from bookLooks via the shelf's own bookDims. */
+/** The books' sizes, the ones they have on her shelf (bookBodies, D-0158). */
 function useDims(books: Book[]): Map<string, BookDims> {
-  return useMemo(() => new Map(books.map((b) => [b.id, bookDims(b)])), [books])
+  return useMemo(() => new Map([...bookBodies(books)].map(([id, b]) => [id, b.dims])), [books])
 }
 
 export function useReplayPlan({ books, year, to, arrangement }: Omit<ReplayProps, 'wood'>) {

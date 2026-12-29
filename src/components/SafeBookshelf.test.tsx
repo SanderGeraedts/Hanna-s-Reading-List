@@ -82,7 +82,7 @@ describe('the bookshelf when the 3D drawing fails (#181)', () => {
   })
 })
 
-describe('the note offers the simple books while they are detailed (T-0034, D-0035)', () => {
+describe('the note offers the simple books while they are detailed (T-0034, D-0158)', () => {
   it('shows "Show simple books" next to "Try again" when Detailed books is on', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     render(<SafeBookshelf {...props} room={DEFAULT_ROOM} onRoom={() => {}} />)

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
 import { spineCreases, spineEmblem, spineParts, spineTitleRun, wearTier } from './bookLooks'
-import { BOOK_HEIGHT, bookDims, bookHeightRange, bookThickness } from './shelfLayout'
 
 /** T-0227 part 1, as Hanna chose it on 17 December 2026: the books themselves. */
 const book = (over: Partial<Book> = {}): Book => ({ id: 'b1', title: 'A Book', authors: ['Ann Author'], color: '#336699', status: 'want', addedAt: 0, ...over })
@@ -70,48 +69,15 @@ describe('the title fits on the spine', () => {
   })
 })
 
-describe('sizes vary by format and pages', () => {
-  it('a paperback stands lower in the mix than a hardcover, both inside the old range', () => {
-    const soft = bookHeightRange('gloss')
-    const hard = bookHeightRange('jacket')
-    expect(soft.min).toBe(BOOK_HEIGHT.min)
-    expect(hard.max).toBe(BOOK_HEIGHT.max)
-    expect(hard.min).toBeGreaterThan(soft.min)
-    expect(hard.max).toBeGreaterThan(soft.max)
-  })
-  it("thicker with more pages, and a hardcover's boards add a little", () => {
-    expect(bookThickness(600, 'gloss')).toBeGreaterThan(bookThickness(200, 'gloss'))
-    expect(bookThickness(300, 'jacket')).toBeGreaterThan(bookThickness(300, 'gloss'))
-    expect(bookThickness(5000, 'jacket')).toBeLessThanOrEqual(0.085)
-    expect(bookThickness(10, 'gloss')).toBeGreaterThanOrEqual(0.015)
-  })
-  it('a long hardcover is taller than a short paperback of the same key', () => {
-    const short = bookDims(book({ id: 'x', pages: 150, formats: ['paperback'] }))
-    const long = bookDims(book({ id: 'x', pages: 700, formats: ['hardcover'] }))
-    expect(long.h).toBeGreaterThan(short.h)
-    expect(long.t).toBeGreaterThan(short.t)
-  })
-})
-
-describe('a series is a matching set', () => {
-  it("one height and depth for its paper books, and book 1's colour as the family's base", async () => {
-    const { seriesSet } = await import('./shelfLayout')
-    const books = [
-      book({ id: 's2', color: '#aa3300', pages: 600, formats: ['hardcover'] }),
-      book({ id: 's1', color: '#225588', pages: 200, formats: ['paperback'] }),
-      book({ id: 'x', color: '#000000' }),
-    ]
+describe('a series shares a colour family', () => {
+  it("has book 1's colour as its base, whatever the order on the shelf", async () => {
+    const { seriesBase } = await import('./shelfLayout')
+    const books = [book({ id: 's2', color: '#aa3300' }), book({ id: 's1', color: '#225588' }), book({ id: 'x', color: '#000000' })]
     const series = new Map([
       ['s1', { key: 'k', index: 1 }],
       ['s2', { key: 'k', index: 2 }],
       ['x', { key: '' }],
     ])
-    const dims = new Map(books.map((b) => [b.id, bookDims(b, series.get(b.id)?.key || undefined)]))
-    const before = dims.get('x')
-    const base = seriesSet(books, series, dims)
-    expect(base.get('k')).toBe('#225588')
-    expect(dims.get('s1')!.h).toBe(dims.get('s2')!.h)
-    expect(dims.get('s1')!.t).toBe(dims.get('s2')!.t)
-    expect(dims.get('x')).toBe(before)
+    expect([...seriesBase(books, series)]).toEqual([['k', '#225588']])
   })
 })

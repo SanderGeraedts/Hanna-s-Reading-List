@@ -1,13 +1,12 @@
 import type { Book } from './library'
-import { formatsOf } from './library'
 import { seriesGroups } from './series'
 import { thicknessPages } from './listening'
 import type { NookThemeId } from './nookThemes'
 import { poseOf } from './pose'
-import { EREADER, bookFinish, cdCaseDims, shelfKind, shelfPages } from './bookLooks'
-import type { Finish } from './bookLooks'
+import { EREADER, cdCaseDims, hasBoards, mixedHash, paperOf, ribbonOf, roughOf, shapeInSeries, shapeOf, shelfKind, shelfPages, wearTier } from './bookLooks'
+import type { BookRibbon, BookShape, Paper } from './bookLooks'
 import type { BookPose } from './pose'
-import { BOOKEND, CD_LEAN_SHARE, LEAN, PILE, PULLED_OUT, SLIM_CD, bookendMix, hasListenCopy, hash as lifeHash, jitterOf, leanAngle, leaned } from './shelfLife'
+import { BOOKEND, CD_LEAN_SHARE, JITTER, LEAN, PILE, PULLED_OUT, SLIM_CD, bookendMix, hasListenCopy, hash as lifeHash, jitterOf, leanAngle, leaned } from './shelfLife'
 import type { BookendKind, EarnedBookend } from './shelfLife'
 import { treasureAnchors } from './shelfTreasures'
 import { tallCaseInnerWidth } from './tallCase'
@@ -33,92 +32,110 @@ export interface BookDims {
   t: number
 }
 
-function hash(s: string) {
-  let h = 2166136261
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i)
-    h = Math.imul(h, 16777619)
-  }
-  return (h >>> 0) / 4294967295
-}
-
 /**
- * A series as a matching set (T-0227, Hanna 17 December 2026): its paper books stand at one height
- * and one depth (the first book's height, their average thickness), and share a colour family whose
- * base is the first book's colour. Changes `dims` in place; returns each series' base colour.
+ * A series shares a colour family whose base is the colour of its first book on this bookcase
+ * (T-0227). Its shared shape and size come from the whole library instead (bookBodies).
  */
-export function seriesSet(books: Book[], series: Map<string, { key: string; index?: number }>, dims: Map<string, BookDims>, digital = true): Map<string, string> {
-  const groups = new Map<string, Book[]>()
+export function seriesBase(books: Book[], series: Map<string, { key: string; index?: number }>, digital = true): Map<string, string> {
+  const first = new Map<string, Book>()
+  const at = (b: Book) => series.get(b.id)?.index ?? 1e9
   for (const b of books) {
     const key = series.get(b.id)?.key
     if (!key || shelfKind(b, digital) !== 'paper') continue
-    groups.set(key, [...(groups.get(key) ?? []), b])
+    const have = first.get(key)
+    if (!have || at(b) < at(have)) first.set(key, b)
   }
-  const base = new Map<string, string>()
-  for (const [key, list] of groups) {
-    const first = [...list].sort((a, b) => (series.get(a.id)?.index ?? 1e9) - (series.get(b.id)?.index ?? 1e9))[0]
-    base.set(key, first.color)
-    if (list.length < 2) continue
-    const h = dims.get(first.id)!.h
-    const t = list.reduce((sum, b) => sum + dims.get(b.id)!.t, 0) / list.length
-    for (const b of list) {
-      const d = dims.get(b.id)!
-      dims.set(b.id, { ...d, w: d.w * (h / d.h), h, t })
-    }
-  }
-  return base
-}
-
-/** The size mix (BOOKS A): from a pocket book to a tall hardcover, about 1.5× apart. */
-export const BOOK_HEIGHT = { min: 0.24, max: 0.36 }
-
-/** The heights a paperback and a hardcover (or leather classic) stand in (T-0227): they overlap a little. */
-export function bookHeightRange(finish: Finish): { min: number; max: number } {
-  return finish === 'gloss' || finish === 'library' ? { min: BOOK_HEIGHT.min, max: 0.315 } : { min: 0.285, max: BOOK_HEIGHT.max }
+  return new Map([...first].map(([key, b]) => [key, b.color]))
 }
 
 /**
- * How thick a paper book stands (T-0227: more spread by page count): a slim novella to a doorstop,
- * and a hardcover's boards add a few millimetres.
+ * The size of each shape (D-0158): heights in four bands with nothing in between, because the steps
+ * are what she sees; the width as a share of the height when no cover shape is known; the thickness
+ * at 280 pages, per page more or less, and its limits.
  */
-export function bookThickness(pages: number, finish: Finish): number {
-  const boards = finish === 'gloss' || finish === 'library' ? 0 : 0.005
-  return Math.min(0.085, Math.max(0.015, 0.033 + (pages - 280) * 0.00009) + boards)
+export const SHAPE_SIZE: Record<BookShape, { h: readonly [number, number]; aspect: readonly [number, number]; t: number; perPage: number; tMin: number; tMax: number }> = {
+  pocket: { h: [0.205, 0.22], aspect: [0.6, 0.64], t: 0.031, perPage: 0.00009, tMin: 0.018, tMax: 0.055 },
+  paperback: { h: [0.258, 0.28], aspect: [0.64, 0.68], t: 0.031, perPage: 0.00009, tMin: 0.014, tMax: 0.068 },
+  hardcover: { h: [0.306, 0.326], aspect: [0.66, 0.7], t: 0.036, perPage: 0.00009, tMin: 0.025, tMax: 0.075 },
+  tall: { h: [0.344, 0.36], aspect: [0.7, 0.76], t: 0.042, perPage: 0.00007, tMin: 0.042, tMax: 0.072 },
 }
-/** The cover's width / height for a book without a cover shape of its own: varies too. */
-export const BOOK_ASPECT = { min: 0.6, max: 0.74 }
+/** The lowest and the highest paper book. */
+export const BOOK_HEIGHT = { min: SHAPE_SIZE.pocket.h[0], max: SHAPE_SIZE.tall.h[1] }
+/** No cover is wider than this, so every book stays inside the case. */
+export const MAX_COVER_W = 0.282
+/** A book without a page count is as thick as one of about this many pages, by its hash. */
+export const UNKNOWN_PAGES = { min: 230, max: 350 }
+/** A book she read often is a little thicker: its pages have been open so many times. */
+export const WEAR_SWELL = { new: 1, fresh: 1, hint: 1, loved: 1.03, battered: 1.06 } as const
+
+/** What a paper book looks like, worked out once from her whole library: the same on every bookcase (D-0158). */
+export interface BookBody {
+  shape: BookShape
+  dims: BookDims
+  paper: Paper
+  /** rough-cut pages */
+  rough: boolean
+  /** the ribbon and head band of a book with boards */
+  ribbon?: BookRibbon
+}
+
+const within = (id: string, [min, max]: readonly [number, number]) => min + mixedHash(id) * (max - min)
+
+/** A cover's shape: its own when known (never stretched), else one that fits the book's shape. */
+const aspectOf = (book: Book, shape: BookShape) =>
+  typeof book.coverAspect === 'number' && book.coverAspect > 0 ? Math.min(0.82, Math.max(0.58, book.coverAspect)) : within(`width:${book.id}`, SHAPE_SIZE[shape].aspect)
+
+/** How thick a book of this shape is by its pages, before any wear. */
+function thicknessOf(book: Book, shape: BookShape): number {
+  const known = shelfPages(book, false)
+  const pages = typeof known === 'number' && known > 0 ? known : within(`pages:${book.id}`, [UNKNOWN_PAGES.min, UNKNOWN_PAGES.max])
+  const s = SHAPE_SIZE[shape]
+  return Math.min(s.tMax, Math.max(s.tMin, s.t + (pages - 280) * s.perPage))
+}
+
+/** One paper book's body; in a series (`first`: the book of it she added first) it takes that book's shape, height and thickness. */
+function bodyOf(book: Book, first: Book = book): BookBody {
+  const lead = shapeOf(first)
+  const shape = first === book ? lead : shapeInSeries(book, lead)
+  // a wide, tall book gets lower instead of sticking out of the back of the case
+  const h = Math.min(within(`height:${first.id}`, SHAPE_SIZE[lead].h), MAX_COVER_W / aspectOf(first, lead))
+  return {
+    shape,
+    dims: { w: Math.min(MAX_COVER_W, h * aspectOf(book, shape)), h, t: thicknessOf(first, lead) * WEAR_SWELL[wearTier(book)] },
+    paper: paperOf(book, shape),
+    rough: roughOf(book, shape),
+    ...(hasBoards(shape) && { ribbon: ribbonOf(book, shape) }),
+  }
+}
 
 /**
- * A book's size. Heights and widths come in a noticeable but tidy mix (Hanna,
- * 29 November: pocket book to tall hardcover, ~1.5×), random per book but the
- * same every time; books in the same series (`seriesKey`, see seriesGroups) all
- * share one height, a neat matching row. The width follows the cover's shape
- * when it is known, so the cover is never stretched. Thickness follows the pages.
- * On the Digital bookcase (`digital`) an audiobook is CD cases and an e-book an e-reader
- * (bookKind), in their own sizes; elsewhere they are paper books (shelfKind, Hanna, 2 Dec), an
- * audiobook as thick as its estimated pages (shelfPages).
+ * Every book's body, worked out from her WHOLE library (D-0158 §3), for every bookcase, the reading
+ * stack, the Up next pile and the shelf replay. A series stands as a matching set in the shape of
+ * the book of it she added first (then the lowest id), so a new part never changes the ones there.
  */
-export function bookDims(book: Book, seriesKey?: string, digital = true): BookDims {
+export function bookBodies(library: readonly Book[]): Map<string, BookBody> {
+  const series = seriesGroups([...library])
+  const first = new Map<string, Book>()
+  const before = (a: Book, b: Book) => (a.addedAt || 0) - (b.addedAt || 0) || (a.id < b.id ? -1 : 1)
+  for (const b of library) {
+    const key = series.get(b.id)?.key
+    if (!key) continue
+    const have = first.get(key)
+    if (!have || before(b, have) < 0) first.set(key, b)
+  }
+  return new Map(library.map((b) => [b.id, bodyOf(b, first.get(series.get(b.id)?.key ?? ''))]))
+}
+
+/**
+ * One book's size by itself, without its series. On the Digital bookcase (`digital`) an audiobook is
+ * CD cases and an e-book an e-reader (bookKind), in their own sizes; elsewhere, and for every other
+ * book, it is a paper book in its shape's size (Hanna, 2 and 28 Dec).
+ */
+export function bookDims(book: Book, digital = true): BookDims {
   const kind = shelfKind(book, digital)
   if (kind === 'cd') return cdCaseDims(thicknessPages(book))
   if (kind === 'ereader') return { ...EREADER }
-  const key = seriesKey ? `series:${seriesKey}` : book.id
-  const r = hash(key)
-  // a paperback stands in the lower part of the mix, a hardcover or leather classic in the upper
-  // part, and a long book a little taller (T-0227, Hanna 17 December 2026)
-  // a book without a format keeps the whole mix, by its key alone, as it always stood
-  const known = formatsOf(book).length > 0
-  const range = known ? bookHeightRange(bookFinish(book)) : BOOK_HEIGHT
-  const pagesFor = shelfPages(book, digital)
-  const tall = typeof pagesFor === 'number' && pagesFor > 0 ? Math.min(1, Math.max(0, (pagesFor - 150) / 550)) : 0.4
-  // a series keeps one height per format: its books stand in a neat row
-  const h = range.min + (known && !seriesKey ? r * 0.75 + tall * 0.25 : r) * (range.max - range.min)
-  const aspect = book.coverAspect
-    ? Math.min(0.82, Math.max(0.58, book.coverAspect))
-    : BOOK_ASPECT.min + hash(`width:${key}`) * (BOOK_ASPECT.max - BOOK_ASPECT.min)
-  // an audiobook she only listens to: by its estimated pages (shelfPages)
-  const pages = pagesFor ?? 280
-  return { w: h * aspect, h, t: bookThickness(pages, bookFinish(book)) }
+  return bodyOf(book).dims
 }
 
 export interface Slot {
@@ -283,6 +300,8 @@ export interface ShelfLayout {
   nooks: NookSlot[]
   dividers: DividerSlot[]
   dims: Map<string, BookDims>
+  /** the shape of each paper book (none for a CD case or an e-reader) */
+  bodies: Map<string, BookBody>
   /** each book's series (key '' for a standalone), for the series number and box-set spines */
   series?: Map<string, { key: string; index?: number; base?: string }>
   /** BOOKS B: the bookends at the ends of the rows (only with ShelfLife) */
@@ -318,6 +337,8 @@ export interface ShelfFit {
    * Left out, the digital look, as the shelf always drew them before.
    */
   digital?: boolean
+  /** every paper book's shape and size, worked out from her whole library (bookBodies); left out, from the books given */
+  bodies?: ReadonlyMap<string, BookBody>
 }
 
 /** Header room and side margin the camera keeps around the bookcase. */
@@ -439,7 +460,7 @@ interface SepPlaced {
 /** Packs books left-to-right, top shelf first, wrapping to the next shelf. */
 export function computeLayout(
   books: Book[],
-  { innerWidth = SHELF.innerWidth, minRows = SHELF.minRows, digital = true }: Partial<ShelfFit> = {},
+  { innerWidth = SHELF.innerWidth, minRows = SHELF.minRows, digital = true, bodies: known }: Partial<ShelfFit> = {},
   /** book id -> what stands just before that book */
   separators: Map<string, Separator> = new Map(),
   /** the decorations she picked, in shelf order (Make the room yours); all of them (except the optional shelf-pet) by default */
@@ -458,8 +479,17 @@ export function computeLayout(
   const decorList = decorKinds.map((k) => ALL_DECOR.find((d) => d.kind === k)!).filter(Boolean)
   const dims = new Map<string, BookDims>()
   const series = seriesGroups(books)
-  for (const b of books) dims.set(b.id, bookDims(b, series.get(b.id)?.key || undefined, digital))
-  const seriesLook = seriesSet(books, series, dims, digital)
+  // the shapes come from her whole library (D-0158); without it, from the books on this shelf
+  const whole = known ?? bookBodies(books)
+  const bodies = new Map<string, BookBody>()
+  for (const b of books) {
+    if (shelfKind(b, digital) === 'paper') {
+      const body = whole.get(b.id) ?? bodyOf(b)
+      bodies.set(b.id, body)
+      dims.set(b.id, body.dims)
+    } else dims.set(b.id, bookDims(b, digital))
+  }
+  const seriesLook = seriesBase(books, series, digital)
   const bookKind = (b: Book) => shelfKind(b, digital)
   // every shelf keeps a spot at its right end for its decoration (one per
   // shelf, in DECOR order), so full shelves still get their cat, mug or ivy
@@ -592,7 +622,8 @@ export function computeLayout(
         } else {
           const pulled = plan.pulled.has(first.id)
           // (the first book of a shelf stands straight against the case's side)
-          const j = plan.jitter && item.pose === 'standing' && !pulled && x > 0 ? jitterOf(first.id) : null
+          // (nor one that ends exactly at the other side: a hair off upright, its top would be in the wood)
+          const j = plan.jitter && item.pose === 'standing' && !pulled && x > 0 && x + f.along + (f.up / 2) * JITTER.tilt <= innerWidth ? jitterOf(first.id) : null
           placed.push({
             id: first.id,
             row,
@@ -951,6 +982,7 @@ export function computeLayout(
     nooks: placedOf('nook'),
     dividers: placedOf('divider'),
     dims,
+    bodies,
     series: new Map([...series].map(([id, g]) => [id, { key: g.key, ...(g.index !== undefined && { index: g.index }), ...(seriesLook.get(g.key) && { base: seriesLook.get(g.key) }) }])),
     ...(life && {
       bookends: ends.map((e, i) => ({ kind: kinds[i], row: e.row, x: -innerWidth / 2 + e.x, floorY: rowFloorY(e.row, rows) - dip(e.row, -innerWidth / 2 + e.x), z: depthZ(BOOKEND.d) })),

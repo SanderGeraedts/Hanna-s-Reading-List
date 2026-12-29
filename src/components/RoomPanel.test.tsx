@@ -14,7 +14,7 @@ const panel = (room: Room, onRoom = vi.fn()) => {
   return onRoom
 }
 
-describe('the Detailed books switch in the room panel (T-0034, D-0035)', () => {
+describe('the Detailed books switch in the room panel (T-0034, D-0158)', () => {
   it('shows a Detailed books checkbox in a Books group, ticked by default', () => {
     panel(DEFAULT_ROOM)
     const group = screen.getByRole('group', { name: 'Books' })

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Measures what the bookshelf costs to draw (T-0034, D-0035), the way T-0003 did:
+// Measures what the bookshelf costs to draw (T-0034, D-0158), the way T-0003 did:
 // counted at the WebGL level, so it is fair to every look and needs no app code.
 //
 //   pnpm run build && pnpm run preview --port 3140      (no POCKETBASE_URL, no .netlify link: G-0019)
@@ -25,7 +25,8 @@
 // shelf), opens the shelf, waits for it to settle, and counts for --seconds:
 // draw calls (drawArrays / drawElements and their instanced forms), picture bytes
 // (texImage2D / texStorage2D allocations, texSubImage2D uploads; width × height × 4)
-// and geometry bytes (bufferData), on WebGL 1 and 2. Then it opens the Dashboard
+// and geometry bytes (bufferData), on WebGL 1 and 2, the triangles and the real time of a frame
+// (each animation frame counted once; times only compare on the same computer). Then it opens the Dashboard
 // and counts the draw calls behind it.
 import { chromium } from 'playwright'
 import { writeFileSync } from 'node:fs'
@@ -82,7 +83,10 @@ export function demoBooks(n) {
 function counters() {
   const c = {
     draws: 0,
+    triangles: 0,
     frames: 0,
+    // each animation frame once, however many callbacks ask for it (for the real time a frame takes)
+    realFrames: 0,
     texAlloc: 0,
     texUpload: 0,
     geometry: 0,
@@ -93,8 +97,24 @@ function counters() {
   }
   window.__shelfCounters = c
   const raf = window.requestAnimationFrame.bind(window)
-  window.requestAnimationFrame = (cb) => raf((t) => (c.frames++, cb(t)))
+  let lastFrame = -1
+  window.requestAnimationFrame = (cb) =>
+    raf((t) => {
+      c.frames++
+      if (t !== lastFrame) c.realFrames++
+      lastFrame = t
+      cb(t)
+    })
   const size = (s) => (s ? (s.videoWidth || s.naturalWidth || s.displayWidth || s.width || 0) * (s.videoHeight || s.naturalHeight || s.displayHeight || s.height || 0) : 0)
+  const GL_TRIANGLES = 4
+  // drawArrays(mode, first, count[, instances]), drawElements(mode, count, type, offset[, instances]), drawRangeElements(mode, start, end, count, …)
+  const drawn = (name, a) => {
+    c.draws++
+    if (a[0] !== GL_TRIANGLES) return
+    const arrays = name.startsWith('drawArrays')
+    const vertices = arrays ? a[2] : name === 'drawRangeElements' ? a[3] : a[1]
+    c.triangles += (vertices / 3) * (name.endsWith('Instanced') ? a[arrays ? 3 : 4] : 1)
+  }
   const wrap = (proto, name, count) => {
     const orig = proto[name]
     if (!orig) return
@@ -106,7 +126,7 @@ function counters() {
   for (const P of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
     if (!P) continue
     const p = P.prototype
-    for (const d of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) wrap(p, d, () => c.draws++)
+    for (const d of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) wrap(p, d, (a) => drawn(d, a))
     // texImage2D(target, level, internalformat, width, height, border, format, type, pixels) or (…, format, type, source)
     wrap(p, 'texImage2D', (a) => (c.texAlloc += (a.length >= 8 ? a[3] * a[4] : size(a[5])) * 4))
     wrap(p, 'texStorage2D', (a) => (c.texAlloc += a[3] * a[4] * 4))
@@ -137,8 +157,8 @@ async function window3s(page) {
   await page.waitForTimeout(SECONDS * 1000)
   const b = await snap(page)
   const draws = b.draws - a.draws
-  const frames = b.frames - a.frames
-  return { draws, frames, perFrame: frames ? draws / frames : 0 }
+  const frames = b.realFrames - a.realFrames
+  return { draws, triangles: b.triangles - a.triangles, frames, perFrame: frames ? draws / frames : 0 }
 }
 
 /** BOOKS A: a mix of formats, so a run shows what CD cases, e-readers and hardcovers cost. */
@@ -259,6 +279,8 @@ async function run(browser, { view, books, detailed, pose, extras, cosy, nudges 
     ...(CLOCK !== null && { clock: CLOCK }),
     ...(DATE && { date: DATE }),
     drawsPerFrame: Math.round(shelf.perFrame * 10) / 10,
+    trianglesPerFrame: Math.round(shelf.triangles / (shelf.frames || 1)),
+    msPerFrame: Math.round((SECONDS * 1000) / (shelf.frames || 1)),
     drawsPer3s: Math.round((shelf.draws * 3) / SECONDS),
     frames: shelf.frames,
     pictureMB: +(totals.texAlloc / 1e6).toFixed(2),

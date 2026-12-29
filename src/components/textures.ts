@@ -1,4 +1,4 @@
-import { parseHex, shade, contrastRatio, inkFor, DARK_INK, relativeLuminance } from '#/lib/ink'
+import { parseHex, shade, contrastRatio, inkFor, DARK_INK, LIGHT_INK, relativeLuminance } from '#/lib/ink'
 import { backText } from '#/lib/sceneMath'
 import * as THREE from 'three'
 import type { Book } from '#/lib/library'
@@ -11,8 +11,9 @@ import { pictureScale } from '#/lib/roomPictures'
 import { casesOf, cdCount, cdLook, coverOrnament, shelfKind, spineParts } from '#/lib/bookLooks'
 import type { Ornament } from '#/lib/bookLooks'
 import type { SpineEmblem, SpineParts } from '#/lib/bookLooks'
-import { spineTitleRun, wearTier } from '#/lib/bookLooks'
-import type { WearTier } from '#/lib/bookLooks'
+import { PAPER_TINT, RIBBONS, spineTitleRun, wearTier } from '#/lib/bookLooks'
+import type { BookShape, Paper, WearTier } from '#/lib/bookLooks'
+import { COVER_FRAME, CREASES, CREASE_AT, PAPER_U, bodySizes, spineZones } from '#/lib/bookBuild'
 import { PHONE_OR_TOUCH_QUERY } from '#/lib/phoneLayout'
 
 /**
@@ -175,6 +176,10 @@ interface Lettering {
   start: number
   end: number
   maxFont: number
+  /** never bigger than this (most of the raised panel) */
+  maxSize?: number
+  /** a pocket book is short: its title may use a little more of it on a phone */
+  pocket?: boolean
 }
 
 /**
@@ -198,11 +203,14 @@ export const SPINE_TITLE_FIT = {
   small: { run: 0.8, ofMax: 0.8, ofWidth: 0.42, ofHeight: 0.06, weight: '700' },
 } as const
 
+/** On a phone a pocket book's title may use this much of its run (D-0158 §7). */
+export const POCKET_TITLE_RUN = 0.86
+
 /**
  * The title, small, running UP the spine like a real paperback's (Hanna, 17 December 2026), in the
  * one spine font, in the middle of its run with plenty of room round it.
  */
-function letterSpine(ctx: CanvasRenderingContext2D, W: number, H: number, book: Book, l: Lettering) {
+function letterSpine(ctx: CanvasRenderingContext2D, W: number, H: number, book: Book, l: Lettering): { from: number; to: number } {
   ctx.save()
   // from the bottom up: x runs up the spine
   ctx.translate(W / 2, H)
@@ -213,15 +221,16 @@ function letterSpine(ctx: CanvasRenderingContext2D, W: number, H: number, book: 
   const run = spineTitleRun(H, l.start, l.end)
   // on a small screen the spines are only a few screen pixels wide, so the title there is bigger,
   // bolder and may use more of the spine (Hanna, 21 December 2026: tiny, cut off and fuzzy on a phone)
-  const fit = SPINE_TITLE_FIT[onPhone() ? 'small' : 'large']
+  const small = onPhone()
+  const fit = SPINE_TITLE_FIT[small ? 'small' : 'large']
   // a modest title: at most 60 % of its run (80 % on a small screen), centred in it
-  const length = run.length * fit.run
+  const length = run.length * (small && l.pocket ? POCKET_TITLE_RUN : fit.run)
   const mid = H - (run.from + run.length / 2)
   const font = SPINE_FONT
   // as printed: capitals only for a short title (Hanna, 17 December 2026: readable, normal spacing)
   const text = book.title.length <= 12 ? book.title.toUpperCase() : book.title
   const weight = fit.weight
-  const big = Math.round(Math.min(l.maxFont * fit.ofMax, W * fit.ofWidth, H * fit.ofHeight))
+  const big = Math.round(Math.min(l.maxFont * fit.ofMax, W * fit.ofWidth, l.maxSize ?? Infinity, H * fit.ofHeight))
   const spaced = ctx as CanvasRenderingContext2D & { letterSpacing?: string }
   if ('letterSpacing' in spaced) spaced.letterSpacing = '0px'
   const titleSize = fitFont(ctx, text, length, big, 9, weight, font.family)
@@ -235,13 +244,16 @@ function letterSpine(ctx: CanvasRenderingContext2D, W: number, H: number, book: 
   ctx.save()
   ctx.lineJoin = 'round'
   ctx.lineWidth = Math.max(1, titleSize * 0.06)
-  ctx.strokeStyle = l.ink === DARK_INK ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.3)'
+  ctx.strokeStyle = isDarkInk(l.ink) ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.3)'
   ctx.strokeText(title, mid, 0)
   ctx.restore()
   // plain ink, never gold foil (Hanna, 17 December 2026)
   ctx.fillText(title, mid, 0)
+  const half = Math.min(length, ctx.measureText(title).width) / 2
   if ('letterSpacing' in spaced) spaced.letterSpacing = '0px'
   ctx.restore()
+  // down the spine, from its top
+  return { from: H - mid - half, to: H - mid + half }
 }
 
 /**
@@ -258,11 +270,12 @@ export function clothFor(bg: string) {
 }
 
 /**
- * A spine, with a layer of dust on top when the book waited long on her pile (dust.ts, 0–2):
+ * A spine, in the shape of its book (D-0158: `shape`; left out, the flat spine of a simple block), with
+ * a layer of dust on top when the book waited long on her pile (dust.ts, 0–2):
  * a soft grey-beige haze, thickest at the top where dust settles, and fine flecks.
  */
-export function paintSpine(book: Book, dims: BookDims, sleep = false, series?: { key: string; index?: number; base?: string }, dust = 0, digital = true) {
-  const t = paintSpineBase(book, dims, sleep, series, digital)
+export function paintSpine(book: Book, dims: BookDims, sleep = false, series?: { key: string; index?: number; base?: string }, dust = 0, digital = true, shape?: BookShape) {
+  const t = paintSpineBase(book, dims, sleep, series, digital, shape)
   if (dust > 0 || sleep) {
     const c = t.image as HTMLCanvasElement
     const ctx = c.getContext?.('2d')
@@ -381,7 +394,7 @@ export const spinePxPerUnit = (dims: BookDims) => Math.min(1024, Math.round(dims
 /** Which material a paper book is: cloth on a hardcover, paper on a paperback (leather keeps its grain). */
 const materialOf = (finish: string): 'cloth' | 'paper' | null => (finish === 'leather' ? null : finish === 'jacket' ? 'cloth' : 'paper')
 
-function paintSpineBase(book: Book, dims: BookDims, sleep = false, series?: { key: string; index?: number; base?: string }, digital = true) {
+function paintSpineBase(book: Book, dims: BookDims, sleep = false, series?: { key: string; index?: number; base?: string }, digital = true, shape?: BookShape) {
   // the digital look: CD cases and e-readers; elsewhere every book is a paper book (Hanna, 2 Dec)
   const kind = shelfKind(book, digital)
   if (kind === 'cd') return paintCdSpine(book, dims, sleep, seriesNo(series))
@@ -393,14 +406,36 @@ function paintSpineBase(book: Book, dims: BookDims, sleep = false, series?: { ke
   const ctx = c.getContext('2d', { willReadFrequently: true })!
   const bg = baseColour(book, series)
   const parts = spineParts(book, series, digital)
-  const { ink } = spineColours(bg)
+  const material = materialOf(parts.finish)
+  const { ground, ink } = spineLettering(bg, parts.tier, material === 'cloth')
+  // what stands on it stays on the raised panel of a stiff spine, between the core lines of a soft one
+  const panel = shape ? W * spineZones(dims, shape, parts.tier).panel : W
   // no gold anywhere on a paper spine (Hanna, 17 December 2026): its second colour is a soft ink
-  const accent = spineTone(bg, ink)
+  const accent = spineTone(ground, ink)
 
   // one flat colour, the same as the covers': the spine's curve and the light do the shading (T-0227)
   ctx.fillStyle = bg
   ctx.fillRect(0, 0, W, H)
   if (parts.finish === 'leather') paintLeather(ctx, W, H, book.id)
+  // the reading creases lie under the title and labels
+  if (shape) paintCreases(ctx, W, H, dims, shape, parts.tier, book.id, bg)
+
+  // the two-tone band is part of the cloth: under its weave and its fading
+  if (parts.accent) {
+    ctx.fillStyle = parts.accent
+    ctx.fillRect(0, H * 0.1, W, H * 0.018)
+  }
+  // matte paper and cloth (T-0227): no shine; a fine cloth weave on a hardcover, paper grain on a
+  // paperback, from one small tile per kind; then the fading. From three reads the lettering comes
+  // after both, or it would fade away with the cloth; before that, and on a thin book, whose strip
+  // is cloth too, they lie over it as they always did.
+  const surface = () => {
+    if (material) paintMaterial(ctx, W, H, material)
+    else grain(ctx, W, H, 0.07)
+    paintFade(ctx, W, H, parts.tier)
+  }
+  const letteredLast = isFaded(parts.tier) && !parts.thin
+  if (letteredLast) surface()
 
   // no gold lines across the spine (Hanna, 17 December 2026)
   const read = hasMedal(book)
@@ -409,7 +444,7 @@ function paintSpineBase(book: Book, dims: BookDims, sleep = false, series?: { ke
   if (book.language) {
     const code = book.language.toUpperCase()
     ctx.save()
-    ctx.font = `${SPINE_FONT.weight} ${Math.round(Math.min(W * 0.36, H * 0.03))}px ${SPINE_FONT.family}`
+    ctx.font = `${SPINE_FONT.weight} ${Math.round(Math.min(W * 0.36, panel * 0.55, H * 0.03))}px ${SPINE_FONT.family}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillStyle = ink
@@ -420,18 +455,14 @@ function paintSpineBase(book: Book, dims: BookDims, sleep = false, series?: { ke
 
   // from the top down: the two-tone band, the library label, the series number, then the title
   let top = H * 0.1
-  if (parts.accent) {
-    ctx.fillStyle = parts.accent
-    ctx.fillRect(0, top, W, H * 0.018)
-    top += H * 0.032
-  }
+  if (parts.accent) top += H * 0.032
   if (parts.label) {
-    paintLibraryLabel(ctx, W, H, top, parts.label)
+    paintLibraryLabel(ctx, W, H, top, parts.label, Math.min(W * 0.82, panel * 0.92))
     top += H * 0.062
   }
   // the series number in its small round label near the top (Hanna, 17 December 2026)
   if (parts.seriesNumber !== undefined && !parts.thin) {
-    const size = seriesBadgeSize(W, H)
+    const size = Math.min(seriesBadgeSize(W, H), panel * 0.7)
     paintSeriesBadge(ctx, W / 2, top + size * 0.75, size, parts.seriesNumber, accent)
     top += size * 1.7
   }
@@ -444,7 +475,7 @@ function paintSpineBase(book: Book, dims: BookDims, sleep = false, series?: { ke
     bottom -= r * 3
   }
   if (parts.priceTag) {
-    paintPriceTag(ctx, W, H, bottom, parts.priceTag)
+    paintPriceTag(ctx, W, H, bottom, parts.priceTag, Math.min(W * 0.84, panel * 0.94))
     bottom -= H * 0.075
   } else if (parts.tier === 'new' && !parts.thin) {
     // a new book: a tiny bookshop sticker near the foot of the spine (Hanna, 17 December 2026)
@@ -452,19 +483,20 @@ function paintSpineBase(book: Book, dims: BookDims, sleep = false, series?: { ke
     bottom -= H * 0.045
   }
 
+  // where the title really lies, so the tape can stay off it
+  let title = { from: top, to: bottom }
   if (parts.thin) {
     // a very thin book: a coloured strip with a tiny initial; the title shows when she taps it
     paintThinStrip(ctx, W, H, top, bottom, parts.accent ?? accent, parts.initial)
   } else {
-    letterSpine(ctx, W, H, book, { ink, start: top, end: bottom, maxFont: W * 0.5 })
+    title = letterSpine(ctx, W, H, book, { ink, start: top, end: bottom, maxFont: W * 0.5, maxSize: panel * 0.9, pocket: shape === 'pocket' })
   }
 
-  // matte paper and cloth (T-0227): no shine; a fine cloth weave on a hardcover, paper grain on a
-  // paperback, from one small tile per kind
-  const material = materialOf(parts.finish)
-  if (material) paintMaterial(ctx, W, H, material)
-  else grain(ctx, W, H, 0.07)
-  paintWear(ctx, W, H, book, parts)
+  if (!letteredLast) surface()
+  paintWear(ctx, W, H, book, shape ? { ...parts, creases: 0 } : parts)
+  if (shape) paintBinding(ctx, W, H, dims, shape, parts.tier, book.id)
+  // the tape: near the top when nothing else is there, else in the free bit under the title
+  if (parts.tier === 'battered') paintTape(ctx, W, tapeSpot(H, { free: top <= H * 0.1 + 1, title, bottom }), book.id)
   if (read) paintMedalRibbon(ctx, W, H, dims)
   return bookTexture(c)
 }
@@ -592,8 +624,7 @@ function paintShine(ctx: CanvasRenderingContext2D, W: number, H: number, strengt
 }
 
 /** A library's white label with a few letters of the author's name. */
-function paintLibraryLabel(ctx: CanvasRenderingContext2D, W: number, H: number, y: number, letters: string) {
-  const w = W * 0.82
+function paintLibraryLabel(ctx: CanvasRenderingContext2D, W: number, H: number, y: number, letters: string, w = W * 0.82) {
   const h = H * 0.05
   ctx.save()
   ctx.fillStyle = '#f7f4ec'
@@ -612,8 +643,7 @@ function paintLibraryLabel(ctx: CanvasRenderingContext2D, W: number, H: number, 
 }
 
 /** A wish's price-tag sticker: shop-new. */
-function paintPriceTag(ctx: CanvasRenderingContext2D, W: number, H: number, bottom: number, text: string) {
-  const w = W * 0.84
+function paintPriceTag(ctx: CanvasRenderingContext2D, W: number, H: number, bottom: number, text: string, w = W * 0.84) {
   const h = H * 0.06
   const y = bottom - h
   ctx.save()
@@ -981,34 +1011,91 @@ export function spineColours(bg: string) {
   return { ink, bands: ink === DARK_INK ? DEEP_GOLD : goldFor(bg) }
 }
 
+/** The pale veil of a faded spine by wear, and the paler middle of a rounded one (T-0227). */
+const SPINE_FADE: Record<WearTier, { veil: number; middle: number }> = {
+  new: { veil: 0, middle: 0 },
+  fresh: { veil: 0, middle: 0 },
+  hint: { veil: 0.045, middle: 0 },
+  loved: { veil: 0.11, middle: 0.054 },
+  battered: { veil: 0.2, middle: 0.09 },
+}
+const VEIL = '#f6eede'
+const RUBBED = '#fffaee'
+
+/** How much a hardcover's weave darkens its colour on average (materialTile's gaps, measured in the painted picture). */
+const WEAVE_DARK = 0.085
+
+/** A spine's colour as it shows in the middle, where the title stands: under a hardcover's weave (`cloth`), and once wear has faded it. */
+export function fadedSpine(bg: string, tier: WearTier = 'fresh', cloth = false): string {
+  const { veil, middle } = SPINE_FADE[tier]
+  const woven = cloth ? `#${parseHex(bg).map((v) => Math.round(v - WEAVE_DARK * v * (1 - v / 255)).toString(16).padStart(2, '0')).join('')}` : bg
+  return veil ? mix(mix(woven, VEIL, veil), RUBBED, middle) : woven
+}
+
+const isDarkInk = (ink: string) => relativeLuminance(ink) < 0.18
+
+/**
+ * The lettering's ink on a spine that has faded to `ground` (T-0283): the usual off-white or
+ * near-black where it reads 4.5:1; otherwise a little whiter or blacker, only as much as it needs;
+ * and the other of the two where even pure white or black would not get there. One of them always does.
+ */
+export function spineInk(ground: string): string {
+  const usual = inkFor(ground)
+  const other = usual === DARK_INK ? LIGHT_INK : DARK_INK
+  for (const ink of [usual, other])
+    for (let step = 0; step <= 10; step++) {
+      const tried = mix(ink, ink === DARK_INK ? '#000000' : '#ffffff', step / 10)
+      if (contrastRatio(tried, ground) >= 4.5) return tried
+    }
+  return usual
+}
+
+/** Faded enough to choose the title's ink anew: from three reads. */
+const isFaded = (tier: WearTier) => tier === 'loved' || tier === 'battered'
+
+/**
+ * What the lettering stands on and its ink. From three reads the ink is chosen on the faded colour;
+ * a book read less keeps the ink of its own colour, the look Hanna approved (T-0283).
+ */
+export function spineLettering(bg: string, tier: WearTier, cloth = false): { ground: string; ink: string } {
+  if (!isFaded(tier)) return { ground: bg, ink: inkFor(bg) }
+  const ground = fadedSpine(bg, tier, cloth)
+  return { ground, ink: spineInk(ground) }
+}
+
 /**
  * Worn and loved by times read (T-0227, Hanna 17 December 2026), the same every time for a book:
  * rubbed ends on every spine; twice read a barely softer colour; three or four times softer, a
  * little faded, a rounded spine, a few fine creases and a bumped corner; five times or more
  * clear creases, a faded spine, worn edges and a little tape repair. A wish is shop-new.
  */
+function paintFade(ctx: CanvasRenderingContext2D, W: number, H: number, tier: WearTier) {
+  const { veil } = SPINE_FADE[tier]
+  if (!veil) return
+  ctx.save()
+  // a softer, faded colour
+  ctx.fillStyle = `rgba(246, 238, 222, ${veil})`
+  ctx.fillRect(0, 0, W, H)
+  // a rounded, read spine: its middle rubbed paler, its edges a touch darker
+  if (tier === 'loved' || tier === 'battered') {
+    const g = ctx.createLinearGradient(0, 0, W, 0)
+    const k = tier === 'battered' ? 1 : 0.6
+    g.addColorStop(0, `rgba(0, 0, 0, ${0.16 * k})`)
+    g.addColorStop(0.5, `rgba(255, 250, 238, ${SPINE_FADE[tier].middle})`)
+    g.addColorStop(1, `rgba(0, 0, 0, ${0.18 * k})`)
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, H)
+  }
+  ctx.restore()
+}
+
+/** The rest of the wear, over the lettering too: rubbed ends, scuffs, creases, corners and edges. */
 function paintWear(ctx: CanvasRenderingContext2D, W: number, H: number, book: Book, parts: Pick<SpineParts, 'wear' | 'creases' | 'tier'>) {
   const rnd = seeded(`wear:${book.id}`)
   if (book.wish || parts.tier === 'new') return
   const reads = timesRead(book)
   const tier = parts.tier ?? 'fresh'
   ctx.save()
-  // a softer, faded colour
-  const fade = tier === 'battered' ? 0.2 : tier === 'loved' ? 0.11 : tier === 'hint' ? 0.045 : 0
-  if (fade > 0) {
-    ctx.fillStyle = `rgba(246, 238, 222, ${fade})`
-    ctx.fillRect(0, 0, W, H)
-  }
-  // a rounded, read spine: its middle rubbed paler, its edges a touch darker
-  if (tier === 'loved' || tier === 'battered') {
-    const g = ctx.createLinearGradient(0, 0, W, 0)
-    const k = tier === 'battered' ? 1 : 0.6
-    g.addColorStop(0, `rgba(0, 0, 0, ${0.16 * k})`)
-    g.addColorStop(0.5, `rgba(255, 250, 238, ${0.09 * k})`)
-    g.addColorStop(1, `rgba(0, 0, 0, ${0.18 * k})`)
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, W, H)
-  }
   // rubbed top and bottom: paler towards the ends, a little more on a well-read book
   const rub = 0.24 + parts.wear * 0.16 + (tier === 'battered' ? 0.12 : 0)
   const end = tier === 'battered' ? 0.035 : 0.018
@@ -1057,23 +1144,142 @@ function paintWear(ctx: CanvasRenderingContext2D, W: number, H: number, book: Bo
     ctx.lineTo(x, y + (atTop ? s : -s))
     ctx.fill()
   }
-  // battered: worn edges down both sides and a little piece of tape mended across the spine
+  // battered: worn edges down both sides (its tape: paintTape)
   if (tier === 'battered') {
     ctx.fillStyle = 'rgba(255, 246, 228, 0.22)'
     for (let y = 0; y < H; y += 3) {
       if (rnd() < 0.55) ctx.fillRect(0, y, 1 + rnd() * W * 0.05, 3)
       if (rnd() < 0.55) ctx.fillRect(W - 1 - rnd() * W * 0.05, y, W, 3)
     }
-    const ty = H * (0.2 + rnd() * 0.5)
-    const th = H * 0.045
-    ctx.save()
-    ctx.translate(W / 2, ty)
-    ctx.rotate((rnd() - 0.5) * 0.25)
-    ctx.fillStyle = 'rgba(250, 240, 200, 0.5)'
-    ctx.fillRect(-W * 0.6, -th / 2, W * 1.2, th)
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)'
-    ctx.fillRect(-W * 0.6, -th / 2, W * 1.2, Math.max(1, th * 0.18))
+  }
+  ctx.restore()
+}
+
+/** Where a battered book's bit of tape goes on a spine `H` pixels long, so it never crosses the title. */
+export function tapeSpot(H: number, { free, title, bottom }: { free: boolean; title: { from: number; to: number }; bottom: number }): { y: number; h: number } | null {
+  const h = H * 0.024
+  const near = H * 0.13
+  if (free && near + h < title.from) return { y: near, h }
+  const under = (title.to + bottom) / 2
+  return bottom - title.to > h * 2.5 ? { y: under, h } : null
+}
+
+/** A small, old piece of clear tape across the spine: a faint, yellowed strip with torn ends (T-0283: subtle, never a bar). */
+function paintTape(ctx: CanvasRenderingContext2D, W: number, spot: { y: number; h: number } | null, id: string) {
+  if (!spot) return
+  const rnd = seeded(`tape:${id}`)
+  const { h } = spot
+  ctx.save()
+  ctx.translate(W / 2, spot.y)
+  ctx.rotate((rnd() - 0.5) * 0.08)
+  const half = W * 0.6
+  ctx.beginPath()
+  ctx.moveTo(-half, -h / 2)
+  for (let x = -half; x <= half; x += W / 9) ctx.lineTo(x, -h / 2 + rnd() * h * 0.12)
+  for (let x = half; x >= -half; x -= W / 9) ctx.lineTo(x, h / 2 - rnd() * h * 0.12)
+  ctx.closePath()
+  ctx.fillStyle = 'rgba(240, 222, 172, 0.2)'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(255, 252, 240, 0.16)'
+  ctx.lineWidth = Math.max(1, h * 0.06)
+  ctx.stroke()
+  ctx.restore()
+}
+
+/** Is this spine so pale that a pale line on it would not show? */
+const isPale = (bg: string) => inkFor(bg) === DARK_INK && contrastRatio(bg, '#fff8e8') < 2.2
+
+/**
+ * The creases of a read soft spine (D-0158 §4): they run its whole length with a slight waver and a
+ * hair of shadow, beside the title and never through it. On a pale spine they are soft brown.
+ */
+function paintCreases(ctx: CanvasRenderingContext2D, W: number, H: number, dims: BookDims, shape: BookShape, tier: WearTier, id: string, bg: string) {
+  const s = bodySizes(dims, shape, tier)
+  const c = CREASES[tier]
+  if (s.boards || !c.count) return
+  const rnd = seeded(`crease:${id}`)
+  const px = W / s.spineT
+  // on a thin spine they are finer and fewer, or they would run together beside the title
+  const w = Math.max(1, Math.min(c.w * px, W * 0.035))
+  const count = s.spineT < 0.024 ? Math.min(c.count, 3) : c.count
+  const line = isPale(bg) ? `rgba(120, 86, 48, ${c.alpha * 0.6})` : `rgba(255, 248, 232, ${c.alpha})`
+  ctx.save()
+  ctx.lineCap = 'round'
+  for (let i = 0; i < count; i++) {
+    const x = CREASE_AT[i] * W
+    const sway = Array.from({ length: 6 }, () => (rnd() - 0.5) * 0.0007 * px)
+    const draw = (dx: number, colour: string, width: number) => {
+      ctx.strokeStyle = colour
+      ctx.lineWidth = width
+      ctx.beginPath()
+      ctx.moveTo(x + dx, -1)
+      for (let k = 0; k < 6; k++) ctx.lineTo(x + dx + sway[k], ((k + 0.5) / 6) * H)
+      ctx.lineTo(x + dx, H + 1)
+      ctx.stroke()
+    }
+    draw(w * 0.85, 'rgba(0, 0, 0, 0.24)', w * 0.8)
+    draw(0, line, w)
+  }
+  ctx.restore()
+}
+
+/**
+ * How the book is bound, seen on its spine (D-0158 §1): a soft cover's hair-thin white core down
+ * both edges; a stiff one's board edges and dark grooves beside the raised panel, painted as well as
+ * modelled because a phone draws no shadows, and what wear rubs off them.
+ */
+function paintBinding(ctx: CanvasRenderingContext2D, W: number, H: number, dims: BookDims, shape: BookShape, tier: WearTier, id: string) {
+  const z = spineZones(dims, shape, tier)
+  ctx.save()
+  if (!z.boards) {
+    const w = Math.max(1, z.core * W)
+    ctx.fillStyle = `rgba(255, 250, 238, ${tier === 'new' ? 0.62 : 0.55})`
+    ctx.fillRect(0, 0, w, H)
+    ctx.fillRect(W - w, 0, w, H)
     ctx.restore()
+    return
+  }
+  const rnd = seeded(`binding:${id}`)
+  const [e, g] = [z.edge * W, z.groove * W]
+  const rubbed = { new: 0, fresh: 0, hint: 0.2, loved: 0.36, battered: 0.5 }[tier]
+  const deep = tier === 'battered' ? 0.24 : 0.34
+  for (const side of [0, 1]) {
+    const x = (at: number) => (side ? W - at : at)
+    // darkest against the board, a little lighter towards the panel
+    const dark = ctx.createLinearGradient(x(e), 0, x(e + g), 0)
+    dark.addColorStop(0, `rgba(0, 0, 0, ${deep * 0.75})`)
+    dark.addColorStop(0.3, `rgba(0, 0, 0, ${deep * 1.1})`)
+    dark.addColorStop(1, `rgba(0, 0, 0, ${deep * 0.85})`)
+    ctx.fillStyle = dark
+    ctx.fillRect(Math.min(x(e), x(e + g)), 0, g, H)
+    if (!rubbed) continue
+    // the panel's edge, where it is held: rubbed pale, unevenly
+    const w = Math.max(1, W * 0.022)
+    for (let y = 0; y < H; y += 6) {
+      ctx.fillStyle = `rgba(255, 246, 228, ${rubbed * (0.55 + rnd() * 0.45)})`
+      ctx.fillRect(side ? W - e - g - w : e + g, y, w, 6)
+    }
+  }
+  if (tier === 'loved' || tier === 'battered') {
+    // the head, where a finger pulls it off the shelf
+    const depth = H * (tier === 'battered' ? 0.022 : 0.012)
+    const head = ctx.createLinearGradient(0, 0, 0, depth)
+    head.addColorStop(0, `rgba(255, 246, 228, ${rubbed})`)
+    head.addColorStop(1, 'rgba(255, 246, 228, 0)')
+    ctx.fillStyle = head
+    ctx.fillRect(e + g, 0, W - 2 * (e + g), depth)
+  }
+  if (tier === 'battered') {
+    // loose threads at the head
+    ctx.lineWidth = 1
+    for (let i = 0; i < 14; i++) {
+      const x = e + g + rnd() * (W - 2 * (e + g))
+      ctx.strokeStyle = rnd() < 0.5 ? 'rgba(255, 246, 228, 0.55)' : 'rgba(40, 26, 14, 0.4)'
+      ctx.beginPath()
+      ctx.moveTo(x, 0)
+      ctx.lineTo(x + (rnd() - 0.5) * 5, H * (0.006 + rnd() * 0.012))
+      ctx.stroke()
+    }
   }
   ctx.restore()
 }
@@ -1496,8 +1702,8 @@ export function paintBack(book: Book, dims: BookDims, series?: { base?: string }
  * book's colour, a fine frame in a shade of it (no gilt, T-0227), the title and author in nice type, and a small
  * ornament for its genre (a sword, a teacup, a moon…).
  */
-export function paintFallbackCover(book: Book, dims: BookDims, series?: { base?: string }, digital = true) {
-  const W = 640
+export function paintFallbackCover(book: Book, dims: BookDims, series?: { base?: string }, digital = true, shape?: BookShape) {
+  const W = COVER_FRAME.w
   const H = Math.round((W * dims.h) / dims.w)
   // on a phone a smaller picture, drawn with the same layout: quicker to paint when a book is taken out
   const px = onPhone() ? PHONE_COVER_SCALE : 1
@@ -1512,15 +1718,18 @@ export function paintFallbackCover(book: Book, dims: BookDims, series?: { base?:
   ctx.fillRect(0, 0, W, H)
   ctx.strokeStyle = accent
   ctx.lineWidth = 4
-  ctx.strokeRect(36, 36, W - 72, H - 72)
+  // a shaped book's hinge or fold runs down beside the spine: the frame, and what stands in it, keeps clear of it
+  const left = shape ? COVER_FRAME.clear : COVER_FRAME.edge
+  const mid = (left + W - COVER_FRAME.edge) / 2
+  ctx.strokeRect(left, 36, W - 36 - left, H - 72)
   ctx.lineWidth = 1.5
-  ctx.strokeRect(48, 48, W - 96, H - 96)
+  ctx.strokeRect(left + 12, 48, W - 60 - left, H - 96)
   // small corner diamonds on the inner frame
   ctx.fillStyle = accent
   for (const [x, y] of [
-    [48, 48],
+    [left + 12, 48],
     [W - 48, 48],
-    [48, H - 48],
+    [left + 12, H - 48],
     [W - 48, H - 48],
   ]) {
     ctx.beginPath()
@@ -1534,7 +1743,7 @@ export function paintFallbackCover(book: Book, dims: BookDims, series?: { base?:
   // the two-tone band, when the book has a second colour
   if (book.accent && /^#[0-9a-f]{6}$/i.test(book.accent)) {
     ctx.fillStyle = book.accent
-    ctx.fillRect(48, H * 0.11, W - 96, 14)
+    ctx.fillRect(left + 12, H * 0.11, W - 60 - left, 14)
   }
 
   // squarer covers (a CD case) get fewer title lines, higher up
@@ -1546,16 +1755,16 @@ export function paintFallbackCover(book: Book, dims: BookDims, series?: { base?:
   ctx.textBaseline = 'top'
   ctx.font = `700 56px ${SERIF}`
   const lines = wrapLines(ctx, book.title, W - 160, square ? 3 : 4)
-  lines.forEach((l, i) => ctx.fillText(l, W / 2, titleTop + i * lineH))
+  lines.forEach((l, i) => ctx.fillText(l, mid, titleTop + i * lineH))
   const ruleY = titleTop + lines.length * lineH + 18
   ctx.fillStyle = accent
-  ctx.fillRect(W / 2 - 50, ruleY, 100, 3)
+  ctx.fillRect(mid - 50, ruleY, 100, 3)
   const authorY = H * (square ? 0.8 : 0.78)
   const room = authorY - ruleY - 24
-  if (room > 50) paintOrnament(ctx, coverOrnament(book), W / 2, ruleY + 12 + Math.min(room, 140) / 2, Math.min(46, room * 0.38), accent)
+  if (room > 50) paintOrnament(ctx, coverOrnament(book), mid, ruleY + 12 + Math.min(room, 140) / 2, Math.min(46, room * 0.38), accent)
   ctx.fillStyle = ink
   ctx.font = `italic 400 30px ${SERIF}`
-  ctx.fillText(ellipsize(ctx, authorLine(book), W - 160), W / 2, authorY)
+  ctx.fillText(ellipsize(ctx, authorLine(book), W - 160), mid, authorY)
   coverMaterial(ctx, W, H, book, dims, digital)
   paintCoverWear(ctx, W, H, wearTier(book), book.id)
   return bookTexture(c)
@@ -1687,17 +1896,35 @@ function paintOrnament(ctx: CanvasRenderingContext2D, kind: Ornament, x: number,
 }
 
 /**
- * The paper of every book's page edges, shared: cream paper with fine page lines
- * (BOOKS A: a hair finer than before, with the odd darker line where a section is
- * sewn in) and the pages a little darker towards the covers. Old paper is a tint on
- * top (paperTint), so this one picture serves every book. 512 × 64: 128 kB each.
+ * The ribbon colours beside the pages (D-0158 §5): one strip of three in the right quarter of the
+ * picture, each with a soft sheen across it, so a head band and a ribbon need no draw of their own.
  */
-function paintPages(vertical: boolean) {
+function paintRibbonStrip(ctx: CanvasRenderingContext2D, W: number, H: number) {
+  const x = W * PAPER_U
+  RIBBONS.forEach((colour, i) => {
+    const g = ctx.createLinearGradient(x, 0, W, 0)
+    g.addColorStop(0, shade(colour, -0.28))
+    g.addColorStop(0.3, colour)
+    g.addColorStop(0.5, shade(colour, 0.22))
+    g.addColorStop(0.7, colour)
+    g.addColorStop(1, shade(colour, -0.28))
+    ctx.fillStyle = g
+    ctx.fillRect(x, (H * i) / 3, W - x, H / 3 + 1)
+  })
+}
+
+/**
+ * The paper of the page edges, shared by every book of the same paper: near-white paper with fine
+ * page lines (BOOKS A: with the odd darker line where a section is sewn in) and the pages a little
+ * darker towards the covers, then its tint (PAPER_TINT). Rough-cut pages have stronger bands. The
+ * top's picture has the ribbon colours in its right quarter. 512 × 64: 128 kB each.
+ */
+function paintPages(vertical: boolean, paper: Paper, rough: boolean) {
   const W = vertical ? 512 : 64
   const H = vertical ? 64 : 512
   const c = canvas(W, H)
   const ctx = c.getContext('2d')!
-  ctx.fillStyle = '#f1e8d4'
+  ctx.fillStyle = '#fbf8f1'
   ctx.fillRect(0, 0, W, H)
   const rnd = seeded('pages')
   const n = vertical ? W : H
@@ -1709,9 +1936,10 @@ function paintPages(vertical: boolean) {
   }
   // slightly uneven pages (T-0227), on the top, the bottom and the fore-edge alike: here and there
   // a few pages stand proud and catch the light, a few sit lower in a hair of shadow
+  const band = rough ? 2.2 : 1
   for (let i = 0; i < n; i += 6 + Math.floor(rnd() * 14)) {
-    const k = 2 + Math.floor(rnd() * 4)
-    ctx.fillStyle = rnd() < 0.6 ? `rgba(255, 251, 238, ${0.2 + rnd() * 0.2})` : `rgba(90, 70, 40, ${0.08 + rnd() * 0.08})`
+    const k = (2 + Math.floor(rnd() * 4)) * (rough ? 2 : 1)
+    ctx.fillStyle = rnd() < 0.6 ? `rgba(255, 251, 238, ${0.2 + rnd() * 0.2})` : `rgba(90, 70, 40, ${(0.08 + rnd() * 0.08) * band})`
     if (vertical) ctx.fillRect(i, 0, k, H)
     else ctx.fillRect(0, i, W, k)
   }
@@ -1723,6 +1951,13 @@ function paintPages(vertical: boolean) {
   g.addColorStop(1, 'rgba(110, 85, 50, 0.18)')
   ctx.fillStyle = g
   ctx.fillRect(0, 0, W, H)
+  // the paper's own colour; the ribbons beside it keep theirs
+  ctx.save()
+  ctx.globalCompositeOperation = 'multiply'
+  ctx.fillStyle = PAPER_TINT[paper]
+  ctx.fillRect(0, 0, W, H)
+  ctx.restore()
+  if (!vertical) paintRibbonStrip(ctx, W, H)
   return toTexture(c)
 }
 
@@ -1748,11 +1983,13 @@ export function plainTexture(color: string) {
   return t
 }
 
-let pagesCache: { fore: THREE.Texture; topBottom: THREE.Texture } | null = null
-/** Page-edge textures are shared by every book. */
-export function pageTextures() {
-  if (!pagesCache) pagesCache = { fore: paintPages(true), topBottom: paintPages(false) }
-  return pagesCache
+const pagesCache = new Map<string, { fore: THREE.Texture; topBottom: THREE.Texture }>()
+/** Page-edge textures are shared by every book of the same paper, smooth or rough; never disposed. */
+export function pageTextures(paper: Paper, rough: boolean) {
+  const key = `${paper}:${rough}`
+  let t = pagesCache.get(key)
+  if (!t) pagesCache.set(key, (t = { fore: paintPages(true, paper, rough), topBottom: paintPages(false, paper, rough) }))
+  return t
 }
 
 interface OakPalette {
@@ -2349,14 +2586,17 @@ function overlayPageLines(ctx: CanvasRenderingContext2D, W: number, H: number, v
 export function paintEdges(edges: PageEdges, dims: BookDims, seed: string) {
   const px = (m: number) => Math.min(1024, Math.max(16, m * EDGE_PX_PER_M))
   const make = (W: number, H: number, vertical: boolean) => {
-    const c = canvas(W, H)
+    // the top and bottom have the ribbon colours in the right quarter, like the shared paper
+    const pages = Math.round(W)
+    const c = canvas(vertical ? pages : pages / PAPER_U, H)
     const ctx = c.getContext('2d')!
     const rnd = seeded(`${seed}:${vertical}`)
-    paintEdgePattern(ctx, c.width, c.height, edges, rnd)
-    overlayPageLines(ctx, c.width, c.height, vertical, rnd)
+    paintEdgePattern(ctx, pages, c.height, edges, rnd)
+    overlayPageLines(ctx, pages, c.height, vertical, rnd)
+    if (!vertical) paintRibbonStrip(ctx, c.width, c.height)
     return toTexture(c)
   }
-  return { fore: make(px(dims.t), px(dims.h), true), topBottom: make(px(dims.w), px(dims.t), false) }
+  return { fore: make(px(dims.t), px(dims.h), true), topBottom: make(px(dims.w) * PAPER_U, px(dims.t), false) }
 }
 
 /**

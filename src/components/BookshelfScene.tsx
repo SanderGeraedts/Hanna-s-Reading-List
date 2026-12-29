@@ -5,10 +5,11 @@ import * as THREE from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { Book, SortKey } from '#/lib/library'
-import { SHELF, computeLayout, fitShelf, rowFloorY, sagAt, topGap } from '#/lib/shelfLayout'
+import { SHELF, bookBodies, computeLayout, fitShelf, rowFloorY, sagAt, topGap } from '#/lib/shelfLayout'
 import { dropOrder } from '#/lib/shelfDrop'
 import type { Drop } from '#/lib/shelfDrop'
 import type { BookPose } from '#/lib/pose'
+import { HAND_SIZE } from '#/lib/bookBuild'
 import type { BookDims, DecorKind } from '#/lib/shelfLayout'
 import { searchGlide } from '#/lib/searchGlide'
 import { FOV, aimCamera, cameraZ, frameCase, newAim, parallaxTarget, topShareFor } from './cameraAim'
@@ -21,6 +22,7 @@ import {
   headerShareOf,
   inspectPlacement,
   landscapeInspect,
+  openScale,
   panelLeft,
   portraitInspect,
   reducedMotionCamera,
@@ -459,6 +461,9 @@ function Scene({
         : books,
     [drag, books, byId],
   )
+  // every book's shape and size, worked out once from her WHOLE library, so it is the same on every bookcase (D-0158)
+  const library = shelf ?? books
+  const bodies = useMemo(() => bookBodies(library), [library])
   const clipColors = useMemo(() => rainbowClips(books), [books])
   const reducedMotion = useReducedMotion()
   const sleepIds = useMemo(() => sleepReadIds(books), [books])
@@ -475,8 +480,14 @@ function Scene({
     const openBook = selectedId ? byId.get(selectedId) : undefined
     const openH = (selectedId && layout.dims.get(selectedId)?.h) || 0
     const clip = openBook && openH > 0 && hasClip(openBook) ? CLIP_OUT / openH : 0
+    // a pocket book is smaller in her hand than a tall hardcover (D-0158); the camera reads the same frame
+    const openBody = selectedId ? layout.bodies.get(selectedId) : undefined
+    const hand = openBody ? HAND_SIZE[openBody.shape] : 1
+    // and a tall one is drawn nearer and smaller, so it looks the same without the camera stepping far back
+    inspectFrame.scale = openScale(openH, hand)
     if (portrait) {
       portraitInspect(inspectFrame, sheet?.current ?? 0.45, aspect, headerShare, clip)
+      inspectFrame.fill *= hand
       return
     }
     // not portrait: clear of the panel at the side, or of the sheet on a small screen (T-0037)
@@ -493,6 +504,7 @@ function Scene({
       },
       clip,
     )
+    inspectFrame.fill *= hand
   })
   const separators = useMemo(() => arrangementSeparators(ordered, arrangement), [arrangement, ordered])
   // on a darts day the darts corner takes the fireplace's place (Hanna, 29 November): the room is
@@ -509,11 +521,11 @@ function Scene({
   // the header; more books add shelves, never width (D-0134)
   const fit = useMemo(() => {
     const base = fitShelf(ordered, aspect, separators, digital, size.width)
-    if (portrait) return { ...base, digital }
+    if (portrait) return { ...base, digital, bodies }
     const f = frameCase(base.innerWidth + SHELF.side * 2, 0, aspect, false, 1, topInset / Math.max(1, size.height), { stack: 0, widthPx: size.width, lemonLeft })
     const minRows = rowsToFill({ floorY: f.floorY ?? 0, viewH: f.viewH, topShare: topShareFor(topInset / Math.max(1, size.height)), rowHeight: SHELF.rowHeight, board: SHELF.board, least: base.minRows })
-    return { ...base, minRows, digital }
-  }, [ordered, aspect, separators, digital, size.width, size.height, portrait, topInset, lemonLeft])
+    return { ...base, minRows, digital, bodies }
+  }, [ordered, aspect, separators, digital, bodies, size.width, size.height, portrait, topInset, lemonLeft])
   // the decorations only (not the wood or Detailed books), so switching those moves nothing
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // her podcasts' cassette player comes right after the shelf pet, so it always gets a shelf
@@ -583,7 +595,7 @@ function Scene({
     if (!onPoseDrawn) return
     onPoseDrawn(selectedId ? (layout.slots.get(selectedId)?.pose ?? null) : null)
   }, [onPoseDrawn, selectedId, layout])
-  // Detailed books (D-0035): hardcovers, or the simple blocks, on any device
+  // Detailed books (D-0158): books in their own shapes, or the simple blocks, on any device
   const detailed = room.detailedBooks
   // the cosy room extras (D-0045): the clock comes from BookshelfScene, shared with the evening glow
   const night = room.dayNight && isNight(clock)
@@ -949,7 +961,7 @@ function Scene({
     (id: string, x: number, y: number): Drop => {
       const others = books.filter((b) => b.id !== id)
       const without = toRead ? toRead.parts.map((p) => p.ids.filter((x) => x !== id)) : null
-      const layout = computeLayout(others, { innerWidth: fit.innerWidth, minRows: caseLayout.rows, digital }, undefined, decorKinds, null, without)
+      const layout = computeLayout(others, { innerWidth: fit.innerWidth, minRows: caseLayout.rows, digital, bodies }, undefined, decorKinds, null, without)
       const drop = dropOrder(others, layout, id, x, y)
       if (!layout.parts) return drop
       // which part of To read the pointer is over (T-0259)
@@ -957,7 +969,7 @@ function Scene({
       const part = layout.parts.findIndex((p) => row >= p.from && row <= p.to)
       return { ...drop, part: part < 0 ? layout.parts.length - 1 : part }
     },
-    [books, caseLayout.rows, fit.innerWidth, decorKinds, digital, toRead],
+    [books, bodies, caseLayout.rows, fit.innerWidth, decorKinds, digital, toRead],
   )
 
   const onPointerDown = useCallback(
@@ -1336,6 +1348,7 @@ function Scene({
           portrait={portrait}
           bedtime={bed.on}
           upNext={pile}
+          bodies={bodies}
           onOpen={selectedId || drag || arrange ? null : onSelect}
           layout={cosyAt}
           lite={lite}
@@ -1396,6 +1409,9 @@ function Scene({
         <ReadingStack
           ids={crownStack}
           dims={layout.dims}
+          bodies={layout.bodies}
+          books={byId}
+          lite={lite}
           caseHeight={caseLayout.caseHeight}
           innerWidth={caseLayout.innerWidth}
           detailed={detailed}
@@ -1421,6 +1437,9 @@ function Scene({
                 ids={trayIds}
                 base={{ x: 0, y: 0 }}
                 dims={layout.dims}
+                bodies={layout.bodies}
+                books={byId}
+                lite={lite}
                 caseHeight={caseLayout.caseHeight}
                 innerWidth={caseLayout.innerWidth}
                 detailed={detailed}
@@ -1451,6 +1470,7 @@ function Scene({
             souvenirs={room.souvenirs}
             digital={digital}
             dims={dims}
+            body={layout.bodies.get(book.id)}
             slot={slot}
             selected={book.id === selectedId}
             dragging={drag?.id === book.id}
@@ -1635,14 +1655,15 @@ function useCameraRig(
     const open = opts.open
     base.z = zoomZ
     if (open) {
+      const scale = opts.inspectFrame.scale ?? 1
       Object.assign(
         placement,
         inspectPlacement({
           cameraZ: zoomZ,
           caseFront: SHELF.depth / 2,
-          bookH: open.h,
-          bookW: open.w,
-          bookT: open.t,
+          bookH: open.h * scale,
+          bookW: open.w * scale,
+          bookT: open.t * scale,
           fill: opts.inspectFrame.fill,
           fov: FOV,
         }),
