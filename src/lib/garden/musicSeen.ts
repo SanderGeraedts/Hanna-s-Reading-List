@@ -1,4 +1,5 @@
 import type { Musician, YearMusic } from './music'
+import type { Seat } from './musicView'
 import { INSTRUMENT_NAMES } from '../music/instruments'
 
 /**
@@ -64,5 +65,6 @@ export const joinLine = (joined: readonly Musician[]) =>
 
 export const BANDSTAND_LINE = 'A bandstand for your music! 🎵'
 
-/** A musician's label (Design B1): "Violin · Pride and Prejudice"; her seat "Oboe · your seat". */
-export const musicianLabel = (m: Musician | null) => (m ? `${INSTRUMENT_NAMES[m.instrument]} · ${m.series}` : 'Oboe · your seat')
+/** A seat's label (Design B1): "Violin · Pride and Prejudice"; hers "Oboe · your seat"; the oboe beside her clarinet "Oboe · gives the A" (T-0281). */
+export const seatLabel = (s: Pick<Seat, 'id' | 'musician' | 'instrument'>) =>
+  `${INSTRUMENT_NAMES[s.instrument]} · ${s.musician ? s.musician.series : s.id === 'her' ? 'your seat' : 'gives the A'}`

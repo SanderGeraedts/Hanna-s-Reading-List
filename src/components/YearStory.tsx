@@ -14,6 +14,7 @@ import { Cover } from './common'
 import { ShareButton } from './ShareButton'
 import { StarRating } from './StarRating'
 import { usePractice } from './PracticeContext'
+import { useSeat } from './SeatContext'
 import { comboDays, yearMusic } from '#/lib/garden/music'
 import { ConcertSlide, ProgrammeSlide } from './music/ConcertSlides'
 import { YearPosterSlide } from './YearPoster'
@@ -131,7 +132,8 @@ export function YearStory({
   const base = yearStory(books, year, undefined, dartsYear, kept)
   // the year's concert (T-0156): only for a year with at least one musician
   const practice = usePractice().days
-  const music = yearMusic(books, year, practice, comboDays(books, practice))
+  const { seat } = useSeat()
+  const music = yearMusic(books, year, practice, comboDays(books, practice), undefined, seat)
   const concert: Slide[] = music.musicians.length
     ? [
         { id: 'concert', kind: 'concert', title: "The year's concert" },

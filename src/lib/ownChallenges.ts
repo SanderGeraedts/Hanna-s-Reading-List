@@ -174,6 +174,8 @@ export interface OwnChallenge {
   tree?: Tree
   /** only on the extras entry: her Someday book of the month (T-0198, 11 Dec 2026) */
   sdMonth?: SdMonth
+  /** only on the extras entry: her seat in the orchestra (T-0281, D-0150) */
+  seat?: string
 }
 
 export const RULE_LABELS: Record<RuleKind, string> = {

@@ -20,6 +20,10 @@ import {
 } from '#/lib/music/orchestra'
 import { practiceDaysLine } from '#/lib/practice'
 import { usePractice } from '../PracticeContext'
+import { useSeat } from '../SeatContext'
+import { SeatChoice } from './SeatChoice'
+import { oboeChair } from '#/lib/music/seat'
+import type { HerInstrument } from '#/lib/music/seat'
 import { ConcertSlide, ProgrammeSlide } from './ConcertSlides'
 import { PracticeLine } from './PracticeLine'
 import { nightStage } from '#/lib/music/nightStage'
@@ -45,7 +49,8 @@ import type { AudiencePet } from './ConcertGala'
  * on a little stage of their own (3D on a computer, the flat drawing on a phone), her practice
  * ticks and practice calendar, the year's concert and the earlier ones, who is in the orchestra
  * and what brings the next musician. ▶ Play makes them play a short piece together; nothing ever
- * plays by itself. Everything is worked out from her books and ticks; nothing new is saved.
+ * plays by itself. Everything is worked out from her books and ticks; only which
+ * instrument she plays is saved (T-0281, D-0150).
  */
 
 interface Props {
@@ -71,11 +76,15 @@ interface Props {
 export function OrchestraPage({ books, today = localDay(), onOpenNight, embedded = false, soundVolume = DEFAULT_VOLUME, sint, concerts, onConcertsChange, audience = [] }: Props) {
   const { days: practice } = usePractice()
   const combo = useMemo(() => comboDays(books, practice, today), [books, practice, today])
-  const years = useMemo(() => orchestraYears(books, practice, combo, today), [books, practice, combo, today])
+  // what she plays, per year: her own pick (T-0281, D-0150)
+  const seat = useSeat()
+  const years = useMemo(() => orchestraYears(books, practice, combo, today, seat.seat), [books, practice, combo, today, seat.seat])
   const thisYear = years[0]
   const [picked, setPicked] = useState<number | null>(null)
   const shown = years.find((y) => y.year === picked) ?? thisYear
   const isNow = shown.year === thisYear.year
+  const her: HerInstrument = shown.music.her ?? 'oboe'
+  const [choosing, setChoosing] = useState(false)
   const next = useMemo(() => nextMusician(books, today), [books, today])
   const run = comboRun(combo, today)
   // the night stage (TODO LIST parts 16 and 17) lives on the 🌙 Night page now (4 Dec 2026): only a link here
@@ -102,18 +111,30 @@ export function OrchestraPage({ books, today = localDay(), onOpenNight, embedded
   const play = () => {
     if (ownPlaying) return end()
     // nothing learned yet: the short warm-up the orchestra always knew
-    if (!todays) return player.play('warm-up', piece(familiesOf(shown.music.musicians)), instruments)
-    player.playScore(todays.score, instruments)
+    if (!todays) return player.play('warm-up', piece(familiesOf(shown.music.musicians), her), instruments)
+    player.playScore(todays.score, instruments, her)
   }
-  const playOne = (score: Score) => player.playScore(score, instruments)
+  const playOne = (score: Score) => player.playScore(score, instruments, her)
   // concert day (Hanna, 5 December 2026): the gala, whose ▶ plays the opening of the newest pieces
   // this year's orchestra learned one after the other (the warm-up before the first is learned)
   const gala = concertsOn(concerts, today)[0] ?? null
   const playMedley = () => {
     const year = thisYear.music.musicians
     const own = year.map((m) => m.instrument)
-    const pieces = learnedPieces(year.length).map((s) => orchestraNotes(s, own))
-    player.play('gala', medley(pieces.length ? pieces : [piece(familiesOf(year))]), own)
+    const pieces = learnedPieces(year.length).map((s) => orchestraNotes(s, own, thisYear.music.her))
+    player.play('gala', medley(pieces.length ? pieces : [piece(familiesOf(year), thisYear.music.her)]), own)
+  }
+
+  const showYear = (y: number) => {
+    end()
+    setChoosing(false)
+    setPicked(y)
+  }
+  // a pick shows at once on the stage; music that plays stops, and the pick itself makes no sound
+  const pickInstrument = (i: HerInstrument) => {
+    if (i === her) return
+    end()
+    seat.pick(i)
   }
 
   // the bandstand rising and a new musician's concert, once per device (silent, as in the garden)
@@ -156,10 +177,7 @@ export function OrchestraPage({ books, today = localDay(), onOpenNight, embedded
                 type="button"
                 className={y.year === shown.year ? 'btn small active' : 'btn small'}
                 aria-pressed={y.year === shown.year}
-                onClick={() => {
-                  end()
-                  setPicked(y.year)
-                }}
+                onClick={() => showYear(y.year)}
               >
                 {y.year}
               </button>
@@ -171,16 +189,17 @@ export function OrchestraPage({ books, today = localDay(), onOpenNight, embedded
           <div className="dash-card-head">
             <h2 id="orchestra-stage-title">The stage</h2>
             <span className="muted small-text">
-              {count === 0 ? 'Just you and your oboe so far' : `You and ${count} ${count === 1 ? 'musician' : 'musicians'}`}
+              {count === 0 ? `Just you and your ${her} so far` : `You and ${count} ${count === 1 ? 'musician' : 'musicians'}`}
             </span>
           </div>
           {/* the concert view, the same as in the year story (Hanna, 2 December: not the plain 3D stage) */}
           <div className="orchestra-stages">
             {/* nothing moves on the stage while the music plays (Hanna, 5 Dec 2026) */}
             <div className={`orchestra-stage${playing ? ' orchestra-still' : ''}`}>
-              <ConcertSlide music={shown.music} />
+              <ConcertSlide music={shown.music} onHer={isNow && seat.ready ? () => setChoosing((o) => !o) : undefined} />
             </div>
           </div>
+          <SeatChoice year={shown.year} isNow={isNow} her={her} open={choosing && isNow && seat.ready} onOpen={setChoosing} onPick={pickInstrument} ready={seat.ready} everywhere={seat.everywhere} />
           {/* the night instruments' moonlit stage moved to the 🌙 Night page (Hanna, 4 Dec 2026): a link to it */}
           {night.nights > 0 && onOpenNight && (
             <p className="small-text orchestra-night-link">
@@ -211,11 +230,21 @@ export function OrchestraPage({ books, today = localDay(), onOpenNight, embedded
               <li>
                 <span className="orchestra-dot" style={{ background: HER_TINT }} aria-hidden />
                 <span>
-                  <strong>Oboe · you</strong>
+                  <strong>{INSTRUMENT_NAMES[her]} · you</strong>
                   <br />
                   <span className="muted small-text">Your own seat, front and centre</span>
                 </span>
               </li>
+              {oboeChair(her, count) && (
+                <li>
+                  <span className="orchestra-dot" style={{ background: FAMILY_TINT.woodwinds }} aria-hidden />
+                  <span>
+                    <strong>Oboe · gives the A</strong>
+                    <br />
+                    <span className="muted small-text">Everyone tunes to it before the concert</span>
+                  </span>
+                </li>
+              )}
               {shown.music.musicians.map((m) => (
                 <li key={m.id}>
                   <span className="orchestra-dot" style={{ background: FAMILY_TINT[FAMILY_OF[m.instrument]] }} aria-hidden />
@@ -268,10 +297,7 @@ export function OrchestraPage({ books, today = localDay(), onOpenNight, embedded
                       key={y.year}
                       type="button"
                       className="btn small"
-                      onClick={() => {
-                        end()
-                        setPicked(y.year)
-                      }}
+                      onClick={() => showYear(y.year)}
                     >
                       🎼 {y.year}
                       {y.music.musicians.length ? ` · ${y.music.musicians.length} ${y.music.musicians.length === 1 ? 'musician' : 'musicians'}` : ''}

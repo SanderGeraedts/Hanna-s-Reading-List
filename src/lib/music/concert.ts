@@ -4,6 +4,8 @@ import { practiceDaysLine } from '../practice'
 import type { ShareSpec } from '../shareImage'
 import { INSTRUMENT_NAMES } from './instruments'
 import type { Instrument } from './instruments'
+import { oboeChair } from './seat'
+import type { HerInstrument } from './seat'
 
 /**
  * The year's concert and its programme in the wrap-up story (T-0156 Design B4, B5, D-0127 §7):
@@ -34,18 +36,18 @@ const upTo12 = (all: string[]) => (all.length <= 12 ? all : [...all.slice(0, 11)
 /** The Interludes after the pieces (Hanna, 3 Dec 2026): the year's finished standalones, in finishing order. */
 export const programmeInterludes = (music: Pick<YearMusic, 'interludes'>): string[] => upTo12((music.interludes ?? []).map((t, i) => `${i + 1}. ${t}`))
 
-/** The orchestra: "Oboe · you" first, then each instrument with a count, in the order they joined. */
-export function programmeOrchestra(musicians: readonly Musician[]): string[] {
+/** The orchestra: "Oboe · you" first (or "Clarinet · you" and the oboe beside her, T-0281), then each instrument with a count, in the order they joined. */
+export function programmeOrchestra(musicians: readonly Musician[], her: HerInstrument = 'oboe'): string[] {
   const count = new Map<Instrument, number>()
   for (const m of musicians) count.set(m.instrument, (count.get(m.instrument) ?? 0) + 1)
-  return ['Oboe · you', ...[...count].map(([i, n]) => (n > 1 ? `${INSTRUMENT_NAMES[i]} × ${n}` : INSTRUMENT_NAMES[i]))]
+  return [`${INSTRUMENT_NAMES[her]} · you`, ...(oboeChair(her, musicians.length) ? [INSTRUMENT_NAMES.oboe] : []), ...[...count].map(([i, n]) => (n > 1 ? `${INSTRUMENT_NAMES[i]} × ${n}` : INSTRUMENT_NAMES[i]))]
 }
 
 /** The programme as a picture, drawn by the wrap-up's own share code. */
 export function programmeShare(year: number, music: YearMusic): ShareSpec {
   return {
     title: `Concert programme ${year}`,
-    subtitle: programmeOrchestra(music.musicians).join(' · '),
+    subtitle: programmeOrchestra(music.musicians, music.her).join(' · '),
     columns: 2,
     aspect: 0.32,
     tiles: [

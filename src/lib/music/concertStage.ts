@@ -1,12 +1,14 @@
 import type { Musician } from '../garden/music'
 import { FAMILY_OF, FAMILY_TINT, HER_TINT, INSTRUMENT_NAMES } from './instruments'
 import type { Family, Instrument } from './instruments'
+import { OBOE_CHAIR, oboeChair } from './seat'
+import type { HerInstrument } from './seat'
 
 /**
  * The concert view as instruments (Hanna, 2 December 2026): no figures any more, only big,
  * recognisable instruments standing in a row on the stage, each with its musician's colour as a
  * satin ribbon and the musician's name underneath; her own oboe in the middle of the front row, a
- * little bigger, with a star. Only arithmetic: `ConcertSlide` draws from it.
+ * little bigger, with a star; when she plays the clarinet the oboe stands right of her (T-0281). Only arithmetic: `ConcertSlide` draws from it.
  */
 
 /** Each instrument's drawing, in units of 100 = a woodwind's height: its width and how far it reaches above the floor. */
@@ -28,7 +30,7 @@ export const INSTRUMENT_BOX: Record<Instrument, { w: number; h: number }> = {
 
 /** The stage is this wide, in the drawing's own units. */
 export const STAGE_W = 440
-/** Her oboe is this much bigger than the rest. */
+/** Her instrument is this much bigger than the rest. */
 export const HER_SCALE = 1.15
 /** At most this many instruments in one row; more go on a riser behind. */
 export const PER_ROW = 7
@@ -42,7 +44,7 @@ const NAME_BAND = 16
 const FAMILY_ORDER: Family[] = ['strings', 'woodwinds', 'brass', 'percussion']
 
 export interface StagePlace {
-  /** 'her' for her oboe, else the musician's id */
+  /** 'her' for her own instrument, OBOE_CHAIR for the oboe beside her clarinet, else the musician's id */
   id: string
   instrument: Instrument
   /** the ribbon's colour: the musician's family tint, hers lilac */
@@ -70,8 +72,8 @@ export interface Stage {
 }
 
 /** "Your orchestra: oboe (you), glockenspiel (Dune), violin (Emma)", for a screen reader. */
-export function orchestraWords(musicians: readonly Musician[]): string {
-  return `Your orchestra: ${['oboe (you)', ...musicians.map((m) => `${INSTRUMENT_NAMES[m.instrument].toLowerCase()} (${m.series})`)].join(', ')}`
+export function orchestraWords(musicians: readonly Musician[], her: HerInstrument = 'oboe'): string {
+  return `Your orchestra: ${[`${INSTRUMENT_NAMES[her].toLowerCase()} (you)`, ...(oboeChair(her, musicians.length) ? ['oboe (gives the A)'] : []), ...musicians.map((m) => `${INSTRUMENT_NAMES[m.instrument].toLowerCase()} (${m.series})`)].join(', ')}`
 }
 
 /** A name cut to fit its room: "The Lord of t…". */
@@ -80,21 +82,24 @@ export function fitName(name: string, room: number, font: number): string {
   return name.length <= most ? name : `${name.slice(0, most - 1).trimEnd()}…`
 }
 
-/** Where every instrument stands: rows of at most 7, her oboe in the middle of the front row. */
-export function concertStage(musicians: readonly Musician[]): Stage {
+/** Where every instrument stands: rows of at most 7, hers in the middle of the front row. */
+export function concertStage(musicians: readonly Musician[], plays: HerInstrument = 'oboe'): Stage {
   const others = [...musicians].sort((a, b) => FAMILY_ORDER.indexOf(FAMILY_OF[a.instrument]) - FAMILY_ORDER.indexOf(FAMILY_OF[b.instrument]))
-  const n = others.length + 1
+  // the oboe's chair beside her clarinet: one place more, in her own row
+  const chair = oboeChair(plays, others.length) ? 1 : 0
+  const n = others.length + 1 + chair
   const rowCount = Math.ceil(n / PER_ROW)
   // her row in front holds its share; the rest stand on risers behind
   const frontCount = Math.ceil(n / rowCount)
-  const front = others.slice(0, frontCount - 1)
-  const behind = others.slice(frontCount - 1)
-  const left = front.slice(0, Math.floor(front.length / 2))
-  const right = front.slice(Math.floor(front.length / 2))
+  const front = others.slice(0, frontCount - 1 - chair)
+  const behind = others.slice(frontCount - 1 - chair)
+  const left = front.slice(0, Math.floor((front.length + chair) / 2))
+  const right = front.slice(left.length)
   type Item = { id: string; instrument: Instrument; colour: string; name: string; her: boolean }
   const item = (m: Musician): Item => ({ id: m.id, instrument: m.instrument, colour: FAMILY_TINT[FAMILY_OF[m.instrument]], name: m.series, her: false })
-  const her: Item = { id: 'her', instrument: 'oboe', colour: HER_TINT, name: 'You', her: true }
-  const rowsOf: Item[][] = [[...left.map(item), her, ...right.map(item)]]
+  const her: Item = { id: 'her', instrument: plays, colour: HER_TINT, name: 'You', her: true }
+  const oboe: Item[] = chair ? [{ id: OBOE_CHAIR, instrument: 'oboe', colour: FAMILY_TINT.woodwinds, name: INSTRUMENT_NAMES.oboe, her: false }] : []
+  const rowsOf: Item[][] = [[...left.map(item), her, ...oboe, ...right.map(item)]]
   const per = Math.ceil(behind.length / Math.max(1, rowCount - 1))
   for (let i = 0; i < behind.length; i += per) rowsOf.push(behind.slice(i, i + per).map(item))
 

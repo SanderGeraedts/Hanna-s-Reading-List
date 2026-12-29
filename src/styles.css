@@ -15435,6 +15435,53 @@ html[data-wallpaper='midnight'] .shelf-bar > .shelf-filters .muted {
   width: 100%;
   height: 100%;
 }
+/* what she plays (T-0281): a tap on her own instrument, and the line and choice under the stage */
+.concert-tappable {
+  position: relative;
+  width: 100%;
+  margin-inline: auto;
+}
+.concert-tappable .concert-scene {
+  /* the stage around it has the round corners */
+  border-radius: 0;
+}
+.concert-her-tap {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.orchestra-seat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.orchestra-seat-line {
+  margin: 0;
+}
+.orchestra-seat-row .btn {
+  min-height: var(--tap, 44px);
+}
+.orchestra-seat-choice {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  /* scrolled into view after a tap on the stage: clear of a phone's tab bar */
+  scroll-margin-block: 1rem 6rem;
+}
+.orchestra-seat-choice p {
+  margin: 0;
+}
+.orchestra-seat-choice .segmented {
+  max-width: 100%;
+}
+.orchestra-seat-choice .segmented button {
+  min-height: var(--tap, 44px);
+}
 .orchestra-news {
   color: #6f5a99;
   font-weight: 600;

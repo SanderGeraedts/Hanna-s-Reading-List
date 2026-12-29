@@ -4,6 +4,8 @@ import { orchestra } from '#/lib/garden/music'
 import { freshPiece, learnedLine, seenMark } from '#/lib/music/repertoire'
 import { musicAskLine } from '#/lib/music/seasonMusic'
 import { useScorePlayer } from './useScorePlayer'
+import { useSeat } from '../SeatContext'
+import { seatIn } from '#/lib/music/seat'
 
 /** This device's "seen" marks: the year and how many pieces she has heard about, and the ask's year. */
 export const MUSIC_LEARNED_SEEN = 'hannas-reading-list:music-learned-seen'
@@ -40,6 +42,7 @@ export function useMusicWaiting(books: readonly Book[], today: string, volume: n
   // the piece stays on the card while she listens, even though it now counts as seen
   const [heard, setHeard] = useState<string | null>(null)
   const player = useScorePlayer(volume)
+  const her = seatIn(useSeat().seat, year)
   const instruments = musicians.map((m) => m.instrument)
 
   const fresh = freshPiece(year, musicians.length, seen)
@@ -76,7 +79,7 @@ export function useMusicWaiting(books: readonly Book[], today: string, volume: n
                 onClick={() => {
                   setHeard(piece.id)
                   markSeen()
-                  player.playScore(piece, instruments)
+                  player.playScore(piece, instruments, her)
                 }}
               >
                 {on ? '■ Stop' : '▶ Listen'}

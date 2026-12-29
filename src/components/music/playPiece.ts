@@ -30,6 +30,13 @@ function voice(ctx: Ctx, out: AudioNode, n: PieceNote, start: number) {
       filter.frequency.value = n.f * 3
       level = 0.13
       break
+    case 'clarinet':
+      // her clarinet (T-0281): only odd overtones, rounded off: hollow where the oboe is reedy. The
+      // level gives the same loudness as her oboe above (RMS after the filter, playPiece.test.ts)
+      osc.type = 'square'
+      filter.frequency.value = n.f * 1.8
+      level = 0.0715
+      break
     case 'woodwinds':
       osc.type = 'square'
       filter.frequency.value = n.f * 2.5

@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import type { MusicPlaces } from '#/lib/garden/musicView'
 import { MUSICIAN_SIZE } from '#/lib/garden/musicView'
-import { musicianLabel } from '#/lib/garden/musicSeen'
+import { seatLabel } from '#/lib/garden/musicSeen'
 import type { Place } from './gardenView'
 
 /**
  * The musicians' buttons over either drawing (T-0156 Design B1): tap or click a musician for a
- * small label, "Violin · Pride and Prejudice", her seat "Oboe · your seat". One group,
+ * small label, "Violin · Pride and Prejudice", her seat "Oboe · your seat" (or Clarinet, T-0281). One group,
  * "Musicians", with one tab stop: the arrow keys step through them, Enter or Space shows the label.
  */
 export function MusicButtons({ places, point, px = 36 }: { places: MusicPlaces; point: (p: { x: number; z: number }) => Place; px?: number }) {
@@ -32,7 +32,7 @@ export function MusicButtons({ places, point, px = 36 }: { places: MusicPlaces; 
       {seats.map((s, i) => {
         // the middle of the musician, half its height above its feet
         const at = point({ x: s.x, z: s.z - MUSICIAN_SIZE * 0.3 })
-        const label = musicianLabel(s.musician)
+        const label = seatLabel(s)
         return (
           <div key={s.id} className="garden-music-spot" style={{ left: `${at.left}%`, top: `${at.top}%` }}>
             <button

@@ -1,6 +1,7 @@
 import type { YearMusic } from '#/lib/garden/music'
 import { concertFrom, concertName, programmeInterludes, programmeOrchestra, programmePieces, programmeShare } from '#/lib/music/concert'
 import { concertStage, fitName, INSTRUMENT_BOX, orchestraWords } from '#/lib/music/concertStage'
+import { OBOE_CHAIR } from '#/lib/music/seat'
 import { practiceDaysLine } from '#/lib/practice'
 import { ShareButton } from '../ShareButton'
 import { ConcertInstrument, Ribbon, ribbonAt } from './ConcertInstruments'
@@ -10,7 +11,7 @@ import { ConcertInstrument, Ribbon, ribbonAt } from './ConcertInstruments'
  * Orchestra tab: a 2D night scene by lantern light, under the bandstand's lilac roof once she has
  * one. Since 2 December 2026 (Hanna) no figures: big, recognisable instruments stand in a row on
  * the stage, each with its musician's colour as a satin ribbon and the name underneath; her own
- * oboe in the middle, a little bigger, with a star. They sway gently and notes rise from them
+ * oboe (or clarinet, T-0281) in the middle, a little bigger, with a star. They sway gently and notes rise from them
  * (from every one while ▶ Play plays); still with reduce motion. Silent.
  */
 
@@ -19,10 +20,11 @@ const WOOD_LIP = '#c8925c'
 const GRASS = '#2e4a3e'
 const GRASS_LIP = '#3f6352'
 
-export function ConcertSlide({ music, playing = false }: { music: YearMusic; playing?: boolean }) {
+/** `onHer`: a tap on her own instrument in the drawing (T-0281), a shortcut for the pointer only. */
+export function ConcertSlide({ music, playing = false, onHer }: { music: YearMusic; playing?: boolean; onHer?: () => void }) {
   const days = practiceDaysLine(music.practiceDays)
   if (music.bandstand === null && music.musicians.length === 0) return null
-  const stage = concertStage(music.musicians)
+  const stage = concertStage(music.musicians, music.her)
   const { width: W, height: H, font } = stage
   const roof = music.bandstand !== null
   const floor = roof ? WOOD_FLOOR : GRASS
@@ -31,9 +33,12 @@ export function ConcertSlide({ music, playing = false }: { music: YearMusic; pla
   const risers = [...stage.rows].reverse()
   const her = stage.places.find((p) => p.her)
   const scallop = (W - 8) / 12
+  const herH = her ? INSTRUMENT_BOX[her.instrument].h * her.scale : 0
   return (
     <div className={`concert-slide${playing ? ' playing' : ''}`}>
-      <svg className="concert-scene" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${concertName(music)}. ${orchestraWords(music.musicians)}`}>
+      {/* with a tap the box is the drawing's own shape, so her place in it is a plain percentage */}
+      <div className={onHer && 'concert-tappable'} style={onHer && { aspectRatio: `${W} / ${H}`, maxWidth: `calc(46vh * ${W / H})` }}>
+      <svg className="concert-scene" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${concertName(music)}. ${orchestraWords(music.musicians, music.her)}`}>
         <rect x={0} y={0} width={W} height={H} fill="#3b3566" />
         {Array.from({ length: 24 }, (_, i) => (
           <circle key={i} cx={8 + ((i * 0.37) % 1) * (W - 16)} cy={6 + ((i * 0.53) % 1) * 46} r={0.9 + (i % 3) * 0.35} fill="#fff7d6" opacity={0.75} />
@@ -88,9 +93,9 @@ export function ConcertSlide({ music, playing = false }: { music: YearMusic; pla
                   )}
                 </g>
               </g>
-              {(playing || i % 2 === 0) && (
+              {(playing || i % 2 === 0 || p.id === OBOE_CHAIR) && (
                 <text className="concert-rise" x={p.slot * 0.25} y={-box.h * p.scale * 0.72} fontSize={font * 1.3} fill={p.colour} style={{ animationDelay: `${0.4 + (i % 4) * 0.7}s` }}>
-                  {p.her ? '♫' : '♪'}
+                  {p.her ? '♫' : p.id === OBOE_CHAIR ? 'A' : '♪'}
                 </text>
               )}
               <text className="concert-name" x={0} y={11} fontSize={font} textAnchor="middle" fill="#fff7d6" fontWeight={p.her ? 700 : 500}>
@@ -100,6 +105,15 @@ export function ConcertSlide({ music, playing = false }: { music: YearMusic; pla
           )
         })}
       </svg>
+      {onHer && her && (
+        <div
+          className="concert-her-tap"
+          aria-hidden
+          onClick={onHer}
+          style={{ left: `${(her.x / W) * 100}%`, top: `${((her.y - herH / 2) / H) * 100}%`, width: `${(her.slot / W) * 100}%`, height: `${(herH / H) * 100}%` }}
+        />
+      )}
+      </div>
       <p className="story-label">{concertFrom(music.musicians)}</p>
       {days && <p className="story-label">{days}</p>}
     </div>
@@ -134,7 +148,7 @@ export function ProgrammeSlide({ year, music }: { year: number; music: YearMusic
         )}
         <h3>Orchestra</h3>
         <ul className="programme-list">
-          {programmeOrchestra(music.musicians).map((p) => (
+          {programmeOrchestra(music.musicians, music.her).map((p) => (
             <li key={p}>{p}</li>
           ))}
         </ul>

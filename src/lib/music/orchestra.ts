@@ -8,6 +8,8 @@ import { BANDSTAND_RUN, orchestra, standaloneYears, standalonesToGo, yearMusic }
 import type { Musician, YearMusic } from '../garden/music'
 import { seriesFinishes } from '../garden/path'
 import { FAMILY_OF, INSTRUMENT_NAMES, instrumentForSeries } from './instruments'
+import { oboeChair } from './seat'
+import type { HerInstrument } from './seat'
 import type { Family, Instrument } from './instruments'
 import { WOODWIND_SCALE } from '../sounds'
 
@@ -27,7 +29,7 @@ export interface MusicYear {
  * This year first (always, even when it is still quiet), then every earlier year with a
  * musician, a bandstand or a practised day, newest first.
  */
-export function orchestraYears(all: readonly Book[], practice: ReadonlySet<string>, combo: ReadonlySet<string>, today = localDay()): MusicYear[] {
+export function orchestraYears(all: readonly Book[], practice: ReadonlySet<string>, combo: ReadonlySet<string>, today = localDay(), seat?: string): MusicYear[] {
   const now = Number(today.slice(0, 4))
   const years = new Set<number>([now])
   for (const f of seriesFinishes(all, today)) years.add(Number(f.day.slice(0, 4)))
@@ -36,7 +38,7 @@ export function orchestraYears(all: readonly Book[], practice: ReadonlySet<strin
   return [...years]
     .filter((y) => Number.isInteger(y) && y <= now)
     .sort((a, b) => b - a)
-    .map((year) => ({ year, music: yearMusic(all, year, practice, combo, today) }))
+    .map((year) => ({ year, music: yearMusic(all, year, practice, combo, today, seat) }))
     .filter((y, i) => i === 0 || y.music.musicians.length > 0 || y.music.bandstand !== null || y.music.practiceDays > 0)
 }
 
@@ -158,8 +160,8 @@ export const monthName = (month: string) => new Date(`${month}-15T12:00:00`).toL
 
 // ---- the short piece ------------------------------------------------------------------------
 
-/** Who plays a note: her oboe or one of the families. */
-export type Voice = 'oboe' | Family
+/** Who plays a note: her own instrument (oboe or clarinet, T-0281) or one of the families. */
+export type Voice = HerInstrument | Family
 
 export interface PieceNote {
   /** seconds from the start */
@@ -173,22 +175,23 @@ export interface PieceNote {
 
 /** One beat of the piece, in seconds. */
 export const BEAT = 0.5
-/** The tune her oboe leads, as steps on the calm sounds' scale (D E G A B D). */
+/** The tune she leads, as steps on the calm sounds' scale (D E G A B D). */
 const TUNE = [3, 4, 3, 2, 1, 2, 3, -1, 2, 3, 4, 5, 4, 3, 2, 3]
 /** The chords under it, one per bar of four beats: D, G, A, D (roots on the same scale). */
 const BASS = [293.66 / 2, 392.0 / 2, 440.0 / 2, 293.66 / 2]
 
 /**
- * The short piece the orchestra plays together on ▶ Play: 16 beats (8 seconds). Her oboe always
- * leads the tune; each family that has a musician joins: strings hold the chords, woodwinds echo
+ * The short piece the orchestra plays together on ▶ Play: 16 beats (8 seconds). She always leads
+ * the tune (when she plays the clarinet, the oboe beside her joins the woodwinds, T-0281); each family that has a musician joins: strings hold the chords, woodwinds echo
  * the tune an octave up, brass add a call at the start of each bar, percussion a soft beat.
  */
-export function piece(families: Iterable<Family>): PieceNote[] {
+export function piece(families: Iterable<Family>, her: HerInstrument = 'oboe'): PieceNote[] {
   const has = new Set(families)
+  if (oboeChair(her, has.size)) has.add('woodwinds')
   const out: PieceNote[] = []
   TUNE.forEach((step, i) => {
     if (step < 0) return
-    out.push({ at: i * BEAT, f: WOODWIND_SCALE[step], dur: BEAT * 0.95, voice: 'oboe' })
+    out.push({ at: i * BEAT, f: WOODWIND_SCALE[step], dur: BEAT * 0.95, voice: her })
     if (has.has('woodwinds') && i % 2 === 1) out.push({ at: i * BEAT, f: WOODWIND_SCALE[step] * 2, dur: BEAT * 0.8, voice: 'woodwinds' })
   })
   BASS.forEach((root, bar) => {
@@ -202,7 +205,7 @@ export function piece(families: Iterable<Family>): PieceNote[] {
   })
   // everyone together on the last note, a D
   const end = TUNE.length * BEAT
-  out.push({ at: end, f: WOODWIND_SCALE[0], dur: BEAT * 3, voice: 'oboe' })
+  out.push({ at: end, f: WOODWIND_SCALE[0], dur: BEAT * 3, voice: her })
   for (const v of has) out.push({ at: end, f: v === 'strings' || v === 'percussion' ? 146.83 : 587.33, dur: BEAT * 3, voice: v })
   return out.sort((a, b) => a.at - b.at)
 }
