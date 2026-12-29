@@ -80,3 +80,9 @@ describe('the tabs above a page can be pressed, also where the page still has th
     expect(wrapped.querySelectorAll(selector!)).toHaveLength(1)
   })
 })
+
+describe('a nickname on the dashboard (Hanna, 29 December 2026)', () => {
+  it('takes the ink of the paper card, not the cream of the green board', () => {
+    expect(values('.bracket-today-name .bracket-nick', 'color')).toEqual(['var(--muted)'])
+  })
+})
