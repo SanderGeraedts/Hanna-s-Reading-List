@@ -151,6 +151,7 @@ None.
 - [Q-002 May AI come back for completing series, page edges, quotes and back texts, with a paid API key on Netlify?](Q-002-may-ai-features-come-back.md): Hanna asked (#183) for these made with AI; AI was removed on purpose in #117, and bringing it back costs money per request and needs a key.
 - [Q-003 Should the code-owner review on main (with the admin bypass) give way to the harness's ruleset and auto-merge, and how is the guard on shelf saving kept?](Q-003-how-do-code-owner-review-and-needs-sander-fit-the-harness.md): The ruleset main requires a code-owner review and lets admins bypass, while G-0029 wants no bypass and G-0011 wants green, passed pull requests to merge themselves.
 - [Q-004 May the games get their own saved field on the server, so their collections can grow?](Q-004-may-the-games-get-their-own-room-on-the-server.md): Her extras entry (5 kB inside the 20 kB challenges field) is nearly full; Bookbinding and Book post keep only 12 each for now.
+- [Q-005 May saving the challenges and extras first check on the server that no newer list is there?](Q-005-may-saving-the-challenges-check-for-a-newer-list-first.md): Challenges and extras are saved as one whole list, so a device with an older copy can wipe a newer one; a safe fix needs a conditional write in src/server/shelf.ts.
 # Decisions
 
 Read the global decisions first (`node_modules/@sandergeraedts/harness/decisions/index.md`),
