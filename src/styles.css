@@ -11964,6 +11964,13 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
 .darts-line > span {
   flex: none;
 }
+/* a line that is one long text wraps inside the card instead of running out of it */
+.darts-line > span:only-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .darts-line > .darts-line-worm {
   flex: 0 1 auto;
   min-width: 0;
