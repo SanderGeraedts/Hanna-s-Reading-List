@@ -71,3 +71,12 @@ describe('the tester of T-0290: letters on a dark page (Night mode, midnight)', 
     expect(script).toContain('process.exitCode = 1')
   })
 })
+
+describe('the tabs above a page can be pressed, also where the page still has the old look (29 December 2026)', () => {
+  it('the page under the tabs is found bare and inside the wrapper of the old look', () => {
+    const selector = css.match(/^\.hub-tabs ~ \.dashboard,\s*(\.hub-tabs ~ [^{]+?)\s*\{/m)?.[1]
+    expect(selector).toBe('.hub-tabs ~ :where(.old-look) > .dashboard')
+    const wrapped = new DOMParser().parseFromString('<div class="hub-tabs"></div><div class="old-look"><main class="dashboard"></main></div>', 'text/html')
+    expect(wrapped.querySelectorAll(selector!)).toHaveLength(1)
+  })
+})

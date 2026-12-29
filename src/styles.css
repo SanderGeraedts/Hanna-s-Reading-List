@@ -24429,7 +24429,9 @@ button.past-bracket-btn {
     min-height: var(--tap);
   }
 }
-.hub-tabs ~ .dashboard {
+/* the worlds stand in a wrapper of the old look (OldLook.tsx) until T-0292; :where keeps the weight the same */
+.hub-tabs ~ .dashboard,
+.hub-tabs ~ :where(.old-look) > .dashboard {
   z-index: 0;
   padding-top: calc(max(6.5rem, calc(var(--header-h, 0px) + var(--space-3))) + 3.25rem);
   scroll-padding-top: calc(max(6.5rem, calc(var(--header-h, 0px) + var(--space-3))) + 3.25rem);
