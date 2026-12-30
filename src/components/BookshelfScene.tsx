@@ -15,7 +15,9 @@ import { searchGlide } from '#/lib/searchGlide'
 import { FOV, aimCamera, cameraZ, frameCase, newAim, parallaxTarget, topShareFor } from './cameraAim'
 import { rowMiddleY, rowsToFill, shelfScrollY } from '#/lib/tallCase'
 import { LibraryLadder, ladderGrab } from './LibraryLadder'
-import { LADDER, ladderShows, ladderTarget, trayOrder } from '#/lib/libraryLadder'
+import type { LadderAsks } from './LibraryLadder'
+import { DROP_HALF, LADDER, bookSpot, ladderShows, ladderTarget, trayOrder } from '#/lib/libraryLadder'
+import { usePhoneRoom } from './usePhoneRoom'
 import type { PointerInput } from './cameraAim'
 import {
   DEFAULT_INSPECT,
@@ -102,7 +104,7 @@ import { CassetteContext } from './podcasts/CassetteCorner'
 import type { CassetteShows } from './podcasts/CassetteCorner'
 import type { ToReadPart } from '#/lib/toRead'
 import { rowAt } from '#/lib/shelfDrop'
-import { PHONE_OR_TOUCH_QUERY, isPhoneLayout } from '#/lib/phoneLayout'
+import { PHONE_OR_TOUCH_QUERY, UPRIGHT_ASPECT, isPhoneLayout } from '#/lib/phoneLayout'
 
 export interface SceneDarts {
   /** the darts look is on (dartsLookOn): her flights and the nook trophies */
@@ -432,12 +434,26 @@ function Scene({
   const wallPanRef = useRef(false)
   const setWallPanning = useCallback((on: boolean) => {
     wallPanRef.current = on
+    if (!on) pointingStale.current = true
     setWallPanningState(on)
   }, [])
+  // the shelf book under her pointer, for the ladder (D-0160). A pile book has the same id as its
+  // shelf copy and both lift, so the pile reports through `setHovered` and only the shelf sets this
+  const pointing = useRef<string | null>(null)
+  /** she dragged the wall: what is under the pointer has to be looked up again */
+  const pointingStale = useRef(false)
   const setHovered = useCallback((id: string | null) => {
+    pointing.current = null
     if (id && wallPanRef.current) return
     setHoveredState(id)
   }, [])
+  const setShelfHovered = useCallback(
+    (id: string | null) => {
+      setHovered(id)
+      if (!wallPanRef.current) pointing.current = id
+    },
+    [setHovered],
+  )
   const [drag, setDrag] = useState<DragState | null>(null)
   // handlers read the ref so back-to-back pointer events never see stale state
   const dragRef = useRef<DragState | null>(null)
@@ -469,7 +485,7 @@ function Scene({
   const sleepIds = useMemo(() => sleepReadIds(books), [books])
   const size = useThree((s) => s.size)
   const aspect = size.width / Math.max(1, size.height)
-  const portrait = aspect < 0.8
+  const portrait = aspect < UPRIGHT_ASPECT
   // one object, updated in place every frame as the sheet is dragged
   const inspectFrame = useMemo<InspectFrame>(() => ({ ...DEFAULT_INSPECT }), [])
   const headerShare = headerShareOf(topInset, size.height)
@@ -612,15 +628,16 @@ function Scene({
   )
   // the stack's books, and the room the camera leaves above the crown while it shows (D-0106 §6)
   const stackDims = useMemo(() => nudges.stack.map((id) => layout.dims.get(id)).filter((d): d is BookDims => !!d), [nudges.stack, layout.dims])
-  // the rolling ladder (D-0134 §4): whenever her switch is on, phone included (Hanna, 4 December).
-  // Her Now-reading books then ride on its tray instead of lying on the crown, most recently read on
-  // top; she can switch the ladder and its tray off together under 🎨 (Hanna, 2 December)
-  const ladderOn = ladderShows(room.ladder !== false)
+  // the rolling ladder (D-0134 §4): with her switch on, and never on a phone, where it stood in front
+  // of her books (D-0160). Her Now-reading books ride on its tray, most recently read on top, so
+  // no stack lies on top of the case: not with the switch off, and not on a phone either
+  const phone = usePhoneRoom() || portrait
+  const ladderOn = ladderShows(room.ladder !== false, phone)
   const trayIds = useMemo(() => (ladderOn ? trayOrder(books, nudges.stack) : []), [ladderOn, books, nudges.stack])
-  // the same switch takes her reading pile away too: no stack on top of the case (Hanna, 2 December)
-  const pileOff = room.ladder === false
-  const crownStack = ladderOn || pileOff ? [] : nudges.stack
-  const stackOffset = ladderOn || pileOff ? 0 : stackCameraOffset(room.readingSpot, stackDims)
+  const pileHeight = useMemo(() => trayIds.reduce<number | null>((h, id) => (h ?? 0) + (layout.dims.get(id)?.t ?? 0), null), [trayIds, layout.dims])
+  const noStack = ladderOn || phone || room.ladder === false
+  const crownStack = noStack ? [] : nudges.stack
+  const stackOffset = noStack ? 0 : stackCameraOffset(room.readingSpot, stackDims)
   // the Now-reading stack draws each of its books with the shelf book's own materials
   const sharedMaterials = useMemo(() => new Map<string, THREE.Material[]>(), [])
   const season = useMemo(() => seasonOf(clock), [clock])
@@ -705,11 +722,11 @@ function Scene({
   const cabinetAtFire = cabinetInFireplaceSpot({ dartsCorner: !!darts?.room, portrait, fireplace: !!room.fireplace })
   const cabinetTopAt = useMemo(() => (cabinetAtFire ? cabinetTop(caseLayout.caseWidth, lite) : null), [cabinetAtFire, caseLayout.caseWidth, lite])
 
-  const scroll = useRef<ScrollState>({ y: null, min: 0, max: 0, worldPerPx: 0, x: 0, xMax: 0, viewW: 0 })
+  const scroll = useRef<ScrollState>({ y: null, min: 0, max: 0, worldPerPx: 0, x: 0, xMax: 0, viewW: 0, roomX: 0, camZ: 0 })
   // books put back and still flying home (BookMesh keeps it): with reduced motion the camera waits for them
   const flyingHome = useMemo(() => new Set<string>(), [])
   const bottomInset = useBottomBar()
-  const { base: cameraBase, placement, aim: cameraAimAt } = useCameraRig(caseLayout.caseWidth, caseLayout.caseHeight, {
+  const { base: cameraBase, placement, aim: cameraAimAt, pointerInput } = useCameraRig(caseLayout.caseWidth, caseLayout.caseHeight, {
     parallax: !selectedId,
     portrait,
     scroll,
@@ -743,7 +760,7 @@ function Scene({
   const pepernootHidden = useMemo<Array<[number, number]>>(() => {
     if (portrait) return [[-Infinity, -halfViewW + PHONE_LEFT_COVER_PX * pxW], [halfViewW - PHONE_RIGHT_COVER_PX * pxW, Infinity]]
     if (!ladderOn) return []
-    const x = ladderTarget({ innerWidth: caseLayout.innerWidth, share: 0, panX: 0, zoomed: false, openX: null })
+    const x = ladderTarget({ innerWidth: caseLayout.innerWidth, share: 0 })
     return [[x - LADDER.w / 2 - 0.04, x + LADDER.w / 2 + 0.04]]
     // the stretches only change with the view's width
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -754,12 +771,15 @@ function Scene({
   const onZoomRef = useRef(onZoom)
   onZoomRef.current = onZoom
 
+  /** what she opened or found just now, for the ladder: set together with where the view goes */
+  const wantNow = useRef<string | null>(null)
   // scroll (and, zoomed in, pan) the view to a book; false when it isn't on this bookcase
   const viewBook = (id: string | undefined) => {
     const slot = id ? layout.slots.get(id) : undefined
     const dims = id ? layout.dims.get(id) : undefined
     const s = scroll.current
     if (!slot || !dims) return false
+    wantNow.current = id!
     // a computer shows the book's whole shelf (D-0134); an upright phone its top, as before
     if (s.max > s.min) {
       s.y = portrait ? THREE.MathUtils.clamp(slot.y + dims.h / 2, s.min, s.max) : shelfScrollY(rowMiddleY(slot.row, layout.rows), s.min, s.max)
@@ -838,6 +858,7 @@ function Scene({
     (id: string | undefined) => {
       const slot = id ? layout.slots.get(id) : undefined
       const s = scroll.current
+      if (slot) wantNow.current = id!
       if (portrait || !slot || !(s.max > s.min)) return
       s.y = shelfScrollY(rowMiddleY(slot.row, layout.rows), s.min, s.max)
       s.moved = true
@@ -859,6 +880,7 @@ function Scene({
     if (focus >= 0 && layout.parts?.[focus] && s.max > s.min) {
       s.y = shelfScrollY(rowMiddleY(layout.parts[focus].from, layout.rows), s.min, s.max)
       s.moved = true
+      wantNow.current = toRead?.parts[focus].ids.find((id) => layout.slots.has(id)) ?? null
       return
     }
     toShelfOf(ordered.find((b) => layout.slots.has(b.id))?.id)
@@ -998,6 +1020,8 @@ function Scene({
 
   const onPointerMove = useCallback(
     (e: ThreeEvent<PointerEvent>, id: string) => {
+      // the view moved under a still pointer, or a wall drag just ended: this is the book there now
+      if (pointing.current !== id && !dragRef.current && e.nativeEvent.pointerType !== 'touch') setShelfHovered(id)
       const p = pending.current
       if (!p || p.id !== id || arrangeRef.current) return
       const drag = dragRef.current
@@ -1018,7 +1042,7 @@ function Scene({
       if (!drag) setHovered(null)
       if (!drag || lay !== !!drag.lay || part !== drag.part || order.join() !== drag.order.join()) updateDrag({ id, order, lay, ...(part !== undefined && { part }) })
     },
-    [dragPlane, hit, insertionOrder, caseLayout.caseHeight, caseLayout.innerWidth, updateDrag],
+    [dragPlane, hit, insertionOrder, caseLayout.caseHeight, caseLayout.innerWidth, updateDrag, setHovered, setShelfHovered],
   )
 
   const onPointerUp = useCallback(
@@ -1057,6 +1081,47 @@ function Scene({
     },
     [onReorder, onSelect, onLayFlat, updateDrag, toRead],
   )
+
+  // ---- the ladder (D-0160): the scene only says what she wants, lib/libraryLadder decides --------
+  const lookAgain = useThree((s) => s.events.update)
+  const spotOf = (id: string) => {
+    const slot = caseLayout.slots.get(id)
+    const dims = caseLayout.dims.get(id)
+    return slot && dims ? bookSpot(slot, dims) : null
+  }
+  const ladderAsks = useRef<LadderAsks>(null!)
+  if (!ladderOn) wantNow.current = null
+  ladderAsks.current = {
+    takeNow: () => {
+      const id = wantNow.current
+      wantNow.current = null
+      return id ? spotOf(id) : null
+    },
+    open: !!selectedId,
+    finger: () => pointerInput.current.kind === 'touch',
+    dropBook: () => {
+      pending.current = null
+    },
+    drag: () => (dragRef.current ? dragPoint.current : null),
+    under: (check) => {
+      // a finger has no hover: resting on a book counts while it is down
+      if (pointerInput.current.kind === 'touch') return pending.current?.touch ? pending.current.id : null
+      // a still pointer sends no events: look again what is under it, unless it is pressed or not over the room
+      if ((check || pointingStale.current) && !pending.current && !wallPanRef.current) {
+        pointingStale.current = false
+        if (gl.domElement.matches(':hover')) lookAgain?.()
+      }
+      return pointing.current
+    },
+    spotOf,
+    dropSpot: (x, y) => {
+      const middle = rowMiddleY(rowAt(caseLayout, y), caseLayout.rows)
+      const half = (SHELF.rowHeight - SHELF.board) / 2
+      return { x0: x - DROP_HALF, x1: x + DROP_HALF, y0: middle - half, y1: middle + half, out: 0 }
+    },
+    easing: (camera) =>
+      Math.abs((cameraAimAt.lookX ?? cameraBase.x) - cameraBase.x) > 0.03 || Math.abs((cameraAimAt.lookY ?? cameraBase.y) - cameraBase.y) > 0.03 || Math.abs(camera.position.z - cameraBase.z) > 0.05,
+  }
 
   // ---- scrolling: mouse wheel, or a swipe on touch screens -------------------
   useEffect(() => {
@@ -1421,15 +1486,16 @@ function Scene({
           onOpen={selectedId || drag || arrange ? null : onSelect}
         />
       )}
-      {/* the rolling ladder on the tall computer case (D-0134 §4), her Now-reading books on its tray */}
+      {/* the rolling ladder on a computer (D-0134 §4, D-0160), her Now-reading books on its tray */}
       {ladderOn && (
         <LibraryLadder
           caseHeight={caseLayout.caseHeight}
           innerWidth={caseLayout.innerWidth}
           wood={woodColour(room.wood)}
           scroll={scroll}
-          openX={selectedId ? (layout.slots.get(selectedId)?.x ?? null) : null}
-          zoomed={zoom > 1}
+          zoom={zoom}
+          asks={ladderAsks}
+          pile={pileHeight}
           reduced={reducedMotion}
           tray={
             trayIds.length > 0 ? (
@@ -1493,7 +1559,7 @@ function Scene({
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
-            onHover={setHovered}
+            onHover={setShelfHovered}
           />
         )
       })}
@@ -1513,6 +1579,9 @@ interface ScrollState {
   /** zoomed in: how far the camera has moved sideways, and how far it may */
   x: number
   xMax: number
+  /** the camera at rest: how far it stands beside the pan to take in the room, and its z at her zoom */
+  roomX: number
+  camZ: number
   /** width of the view at the bookcase, in world units (a ‹ › press moves 3/4 of it) */
   viewW: number
   /** she (or a search, a filter, an opened book) moved the view: until then a computer stays at the floor strip (D-0134) */
@@ -1581,6 +1650,8 @@ function useCameraRig(
 
   const s = opts.scroll.current
   s.worldPerPx = viewH / Math.max(1, size.height)
+  s.roomX = roomX
+  s.camZ = zoomZ
   s.viewW = s.worldPerPx * size.width
   // zoomed in, the camera can move sideways as far as the case reaches
   s.xMax = xMax
@@ -1694,7 +1765,7 @@ function useCameraRig(
     // jump there on first mount; afterwards the frame loop eases toward the target
   }, [camera])
 
-  return { base, placement, aim }
+  return { base, placement, aim, pointerInput }
 }
 
 // ensure re-export for consumers (BookshelfScene.tsx)
