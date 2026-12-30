@@ -9,6 +9,7 @@ import { paintBed } from './paintBed'
 import type { Square } from './paintBook'
 import { paintBall, paintProgress } from './paintBook'
 import type { Slice } from './yarnArt'
+import type { QuiltJob } from '../night/paintQuilt'
 
 /**
  * Paints everything of yarn away from the page (T-0293): in a worker, so that nothing on the page waits
@@ -33,6 +34,8 @@ export type Job =
   /** A square still on the hook, flat. */
   | { do: 'progress'; size: ArtSize; px: number; book: InBasket }
   | { do: 'ball'; size: ArtSize; px: number; colour: string; which: 'ball' | 'ball2' | 'ball3' }
+  /** The Night page's sheep quilt, whole; its artwork and its part of the painter are only fetched for it. */
+  | ({ do: 'quilt' } & QuiltJob)
 
 export interface Painted {
   bitmap: ImageBitmap
@@ -42,6 +45,8 @@ export interface Painted {
   /** Of a piece: the spots per square and of the border round it. */
   side: number
   rim: number
+  /** The same picture as a file, when the job asks for one and it is painted in the worker. */
+  file?: Blob
 }
 export interface Painter {
   load: (size: ArtSize) => Promise<unknown>
@@ -90,6 +95,13 @@ export function painting(pause?: Slice) {
       }
       case 'ball':
         return done(await paintBall((await loadArtwork(job.size)).balls[job.which], job.colour, job.px))
+      case 'quilt': {
+        const { paintQuilt } = await import('../night/paintQuilt')
+        const { picture, side, rim } = await paintQuilt(job, pause)
+        // a page that moves lets a file wait for seconds, a worker makes it at once
+        const file = job.file && 'convertToBlob' in picture ? await picture.convertToBlob() : undefined
+        return { ...(await done(picture, -rim, -rim, side, rim)), file }
+      }
     }
   }
 }

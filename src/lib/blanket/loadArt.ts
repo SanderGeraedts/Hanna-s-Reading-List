@@ -1,5 +1,6 @@
 import { BLANKET_ART, SHEETS } from './blanketArt'
-import type { ShapeArt, SquareArt } from './paintSquare'
+import type { Sheet } from './blanketArt'
+import type { Lay, ShapeArt, SquareArt } from './paintSquare'
 import { shapeArt, squareArt } from './paintSquare'
 import type { Slice, YarnArt } from './yarnArt'
 import { emptyArt, resample } from './yarnArt'
@@ -14,7 +15,8 @@ export type ArtSize = 'small' | 'large'
 export type Shape = Season | 'winter2' | 'spring3' | 'summer2' | 'autumn2' | 'autumn3' | 'moon'
 const SHAPES: readonly Shape[] = ['winter', 'winter2', 'spring', 'spring3', 'summer', 'summer2', 'autumn', 'autumn2', 'autumn3', 'moon']
 
-export interface Artwork {
+/** What squares are painted from. The Night page's quilt has a sheet of its own with other shapes (night/paintQuilt.ts). */
+export interface SquareSheet<Name extends string> {
   /** Spots per side of the square: it can be painted at this size and any smaller one. */
   side: number
   rim: number
@@ -23,26 +25,30 @@ export interface Artwork {
   square: YarnArt
   /** The outer half of its join where nothing lies beside it: each strip `rim` + `pad` deep, corners included. */
   rims: Record<Edge, YarnArt>
-  shapes: Record<Shape, { art: YarnArt; shade: YarnArt }>
+  shapes: Record<Name, { art: YarnArt; shade?: YarnArt }>
+  /** How its rings lie; without it as in the blanket. */
+  lay?: Lay
+  /** The loose ends of an unfinished ring, by `endName`. */
+  ends?: Record<string, YarnArt>
+}
+export interface Artwork extends SquareSheet<Shape> {
   /** Three balls of wool, without a colour; `paintBall` gives it one. */
   balls: Record<'ball' | 'ball2' | 'ball3', YarnArt>
-  /** The loose ends of an unfinished ring, by `endName`. */
-  ends: Record<string, YarnArt>
 }
 
 /** All that is needed to paint squares of one size. */
-export interface SizedArt {
+export interface SizedArt<Name extends string = Shape> {
   side: number
   rim: number
   square: SquareArt
   /** The strips round it, for a side with nothing next to it. Loaded when first asked for. */
   rims: () => Promise<Rims>
   /** Made when first asked for: a year has few of the ten. */
-  shape: (name: Shape) => Promise<ShapeArt>
+  shape: (name: Name) => Promise<ShapeArt>
   /** The loose ends of ring 1 to 4 while it is being crocheted. */
   ends: (ring: number) => Promise<Ends>
 }
-type Edge = 'top' | 'bottom' | 'left' | 'right'
+export type Edge = 'top' | 'bottom' | 'left' | 'right'
 export type RimName = 'top' | 'right' | 'bottom' | 'left' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'end-left' | 'end-right'
 export type Rims = Record<RimName, { art: SquareArt; x: number; y: number }>
 
@@ -78,19 +84,20 @@ export function loadArtwork(size: ArtSize): Promise<Artwork> {
 /** The basket or the hook, as it is. */
 export const loadPicture = (name: 'basket' | 'hook') => picture(name)
 
-async function picture(name: string): Promise<ImageBitmap> {
-  const r = await fetch(`/blanket/${name}.webp?v=${BLANKET_ART}`)
+async function picture(name: string, version = BLANKET_ART): Promise<ImageBitmap> {
+  const r = await fetch(`/blanket/${name}.webp?v=${version}`)
   if (!r.ok) throw new Error(`${name}: ${r.status}`)
   // the bytes are measurements, not colours: no colour profile, no alpha
   return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
 }
 
-async function fetchArtwork(size: ArtSize): Promise<Artwork> {
-  const { side, rim, pad, at } = SHEETS[size]
-  const [light, where] = await Promise.all([picture(`${size}-light`), picture(`${size}-where`)])
+/** Opens the two pictures of a sheet: `read` gives one of its pieces by name. */
+export async function openSheet(name: string, at: Sheet['at'], version?: string) {
+  const [light, where] = await Promise.all([picture(`${name}-light`, version), picture(`${name}-where`, version)])
   const pause = breather()
   const canvas = typeof OffscreenCanvas === 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(1, 1)
-  const read = async ([x, y, w, h]: readonly number[]): Promise<YarnArt> => {
+  const read = async (piece: string): Promise<YarnArt> => {
+    const [x, y, w, h] = at[piece]
     const art = emptyArt(w, h)
     // a band at a time, so a phone never holds the whole sheet as raw numbers
     const band = 128
@@ -113,16 +120,26 @@ async function fetchArtwork(size: ArtSize): Promise<Artwork> {
     }
     return art
   }
+  const close = () => {
+    light.close()
+    where.close()
+    canvas.width = canvas.height = 0
+  }
+  const rims = async () => ({ top: await read('rim-top'), bottom: await read('rim-bottom'), left: await read('rim-left'), right: await read('rim-right') })
+  return { read, rims, close }
+}
+
+async function fetchArtwork(size: ArtSize): Promise<Artwork> {
+  const { side, rim, pad, at } = SHEETS[size]
+  const { read, rims: readRims, close } = await openSheet(size, at)
   const shapes = {} as Artwork['shapes']
-  for (const name of SHAPES) shapes[name] = { art: await read(at[name]), shade: await read(at[`${name}-shade`]) }
-  const square = await read(at.square)
-  const rims = { top: await read(at['rim-top']), bottom: await read(at['rim-bottom']), left: await read(at['rim-left']), right: await read(at['rim-right']) }
-  const balls = { ball: await read(at.ball), ball2: await read(at.ball2), ball3: await read(at.ball3) }
+  for (const name of SHAPES) shapes[name] = { art: await read(name), shade: await read(`${name}-shade`) }
+  const square = await read('square')
+  const rims = await readRims()
+  const balls = { ball: await read('ball'), ball2: await read('ball2'), ball3: await read('ball3') }
   const ends: Record<string, YarnArt> = {}
-  for (const ring of [1, 2, 3, 4]) for (const c of CORNERS) ends[endName(ring, c)] = await read(at[endName(ring, c)])
-  light.close()
-  where.close()
-  canvas.width = canvas.height = 0
+  for (const ring of [1, 2, 3, 4]) for (const c of CORNERS) ends[endName(ring, c)] = await read(endName(ring, c))
+  close()
   return { side, rim, pad, square, rims, shapes, balls, ends }
 }
 
@@ -147,10 +164,10 @@ function stretch(a: YarnArt, w: number, h: number): Uint8Array {
  * The artwork for squares of `side` device px, spot for spot: a tile the browser had to fit would show
  * its edges as thin lines. Never larger than the artwork itself.
  */
-export async function artAt(a: Artwork, side: number, pause: Slice = breather()): Promise<SizedArt> {
+export async function artAt<Name extends string>(a: SquareSheet<Name>, side: number, pause: Slice = breather()): Promise<SizedArt<Name>> {
   const n = Math.min(side, a.side)
   const r = a.rim
-  const square = await squareArt(await resample(a.square, { x: a.pad, y: a.pad, w: a.side, h: a.side }, n, n, pause), n, undefined, pause)
+  const square = await squareArt(await resample(a.square, { x: a.pad, y: a.pad, w: a.side, h: a.side }, n, n, pause), n, undefined, pause, a.lay)
   const m = Math.max(1, Math.round((r * n) / a.side))
   let rims: Promise<Rims> | undefined
   const makeRims = async () => {
@@ -161,7 +178,7 @@ export async function artAt(a: Artwork, side: number, pause: Slice = breather())
       const from = a.rims[edge]
       // `x` and `y` are in the whole frame of square and strips; the strip at the right and below starts further on
       const at = { x: edge === 'right' ? x - (2 * r + a.side - from.w) : x, y: edge === 'bottom' ? y - (2 * r + a.side - from.h) : y, w, h }
-      const art = await squareArt(await resample(from, at, tw, th, pause), n, { x: px, y: py })
+      const art = await squareArt(await resample(from, at, tw, th, pause), n, { x: px, y: py }, undefined, a.lay)
       out[name] = { art: { ...art, counts: square.counts }, x: px, y: py }
     }
     await strip('top', r, 0, a.side, r, n, m, 0, -m)
@@ -181,19 +198,19 @@ export async function artAt(a: Artwork, side: number, pause: Slice = breather())
     }
     return out
   }
-  const shapes = new Map<Shape, Promise<ShapeArt>>()
-  const makeShape = async (name: Shape) => {
+  const shapes = new Map<Name, Promise<ShapeArt>>()
+  const makeShape = async (name: Name) => {
     const { art, shade } = a.shapes[name]
     // as many spots more or less than the square, on both sides: then it can stand exactly in the middle
     let w = Math.min(art.w, Math.round((art.w * n) / a.side))
     if ((n - w) % 2) w--
     const sized = w === art.w ? art : await resample(art, { x: 0, y: 0, w: art.w, h: art.h }, w, w, pause)
-    return shapeArt(sized, stretch(shade, w, w))
+    return shapeArt(sized, shade ? stretch(shade, w, w) : new Uint8Array(w * w).fill(255))
   }
-  const shape = (name: Shape) => {
+  const shape = (name: Name) => {
     let p = shapes.get(name)
     if (!p) shapes.set(name, (p = makeShape(name)))
     return p
   }
-  return { side: n, rim: m, square, rims: () => (rims ??= makeRims()), shape, ends: (ring) => endsAt(a.ends, ring, n) }
+  return { side: n, rim: m, square, rims: () => (rims ??= makeRims()), shape, ends: (ring) => endsAt(a.ends!, ring, n) }
 }

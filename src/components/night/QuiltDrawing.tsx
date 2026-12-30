@@ -1,29 +1,22 @@
-import { useId } from 'react'
 import type { ReactNode } from 'react'
-import { SHEEP_LOOK } from '#/lib/garden/sheep'
+import { step } from '#/lib/blanket/yarnColours'
+import type { SheepKind } from '#/lib/garden/sheep'
 import type { Quilt, QuiltSquare } from '#/lib/night/quilt'
-import { QUILT_COLS, quiltRows, squareMonth, stitchSpots } from '#/lib/night/quilt'
-import { PlushFelt, THREAD, THREAD_DARK } from '../PlushFelt'
+import { quiltRows, squareMonth } from '#/lib/night/quilt'
+import { CREAM, PATCH, PLAIN_SHADE, PLAIN_WIDE, QUILT_COLS, RARE_WIDE, SHEEP_YARN, STRIP_SHADE, sheepSpots } from '#/lib/night/quiltYarn'
+import { THREAD, THREAD_DARK } from '../PlushFelt'
 
 /**
- * The patchwork quilt (Night page, Hanna, 4 December 2026), drawn flat from above: four squares
- * wide, each with one little stitched sheep per sleep-read night of its month (cream wool in rows;
- * a rare sheep keeps its colour). The scene lays it on the grass in perspective; the album and its
- * card show it as it is.
- *
- * Felt (T-0229): each month's square is a felt patch in its own colour with a small sewn-on motif
- * in its top-left corner, cream cross-stitches on the seams and a lavender binding round it all.
- * The binding and the patches (motifs included) sit under the big felt filter; the cross-stitches,
- * the stitched sheep and the labels on top, crisp.
+ * The sheep quilt (Night page, Hanna, 4 December 2026) as a plain drawing, flat from above: four squares
+ * wide, a square per finished month in its colour with its picture, and one sheep per sleep-read night,
+ * a rare one in its own colour with an edge. It is there at once, until its yarn is (T-0302,
+ * lib/night/paintQuilt.ts), and it stays when the yarn can't come. So it holds few elements: the sheep
+ * of one kind in a square are one path.
  */
 
-const BINDING = '#8e7cc3'
 const GREEN = '#5e7f58'
 const GOLD = '#e0b04a'
 const STEM = '#6b4a2a'
-
-/** Each month's patch colour (no two neighbours alike in the four-wide layout), January first. */
-export const PATCH = ['#9fb1c4', '#e8b4c4', '#a7bb9c', '#b9a6dc', '#e2d5bd', '#a8c3e0', '#e8b4c4', '#a7bb9c', '#e8b4c4', '#d8b96a', '#b9a6dc', '#9fb1c4']
 
 const dash = (colour: string, w: number, opacity = 0.9) => ({
   fill: 'none',
@@ -33,6 +26,16 @@ const dash = (colour: string, w: number, opacity = 0.9) => ({
   strokeLinecap: 'round' as const,
   opacity,
 })
+
+/** The same line again and again, turned round the middle of the 10 × 10 box, as one path. */
+const turned = (angles: readonly number[], line: readonly (readonly [number, number])[]) =>
+  angles
+    .map((a) => {
+      const [c, s] = [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180)]
+      return line.map(([x, y], i) => `${i ? 'L' : 'M'}${(5 + (x - 5) * c - (y - 5) * s).toFixed(2)} ${(5 + (x - 5) * s + (y - 5) * c).toFixed(2)}`).join('')
+    })
+    .join('')
+const PETAL = Array.from({ length: 17 }, (_, i) => [5 + 1.2 * Math.sin((i / 8) * Math.PI), 2.6 - 2 * Math.cos((i / 8) * Math.PI)] as const)
 
 /** A five-pointed star of radius `r` round (cx, cy). */
 const star = (cx: number, cy: number, r: number) =>
@@ -46,13 +49,9 @@ const star = (cx: number, cy: number, r: number) =>
 const MOTIFS: ReadonlyArray<() => ReactNode> = [
   // January: a snowflake, three crossing stitched lines with little V ends
   () => (
-    <g stroke={THREAD} strokeWidth={0.8} strokeLinecap="round" fill="none">
-      {[0, 60, 120].map((a) => (
-        <g key={a} transform={`rotate(${a} 5 5)`}>
-          <line x1={5} y1={1} x2={5} y2={9} />
-          <path d="M3.9 1.9 L5 3 L6.1 1.9 M3.9 8.1 L5 7 L6.1 8.1" strokeWidth={0.6} />
-        </g>
-      ))}
+    <g stroke={THREAD} strokeLinecap="round" fill="none">
+      <path d={turned([0, 60, 120], [[5, 1], [5, 9]])} strokeWidth={0.8} />
+      <path d={turned([0, 60, 120, 180, 240, 300], [[3.9, 1.9], [5, 3], [6.1, 1.9]])} strokeWidth={0.6} />
     </g>
   ),
   // February: a heart, a cream stitch inside its edge
@@ -83,18 +82,14 @@ const MOTIFS: ReadonlyArray<() => ReactNode> = [
   // May: a daisy
   () => (
     <g>
-      {[0, 60, 120, 180, 240, 300].map((a) => (
-        <ellipse key={a} cx={5} cy={2.6} rx={1.2} ry={2} transform={`rotate(${a} 5 5)`} fill={THREAD} stroke={THREAD_DARK} strokeWidth={0.35} />
-      ))}
+      <path d={turned([0, 60, 120, 180, 240, 300], PETAL)} fill={THREAD} stroke={THREAD_DARK} strokeWidth={0.35} />
       <circle cx={5} cy={5} r={1.5} fill={GOLD} />
     </g>
   ),
   // June: a sun with short rays
   () => (
     <g>
-      {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
-        <line key={a} x1={5} y1={1.1} x2={5} y2={2.2} transform={`rotate(${a} 5 5)`} stroke={GOLD} strokeWidth={0.9} strokeLinecap="round" />
-      ))}
+      <path d={turned([0, 45, 90, 135, 180, 225, 270, 315], [[5, 1.1], [5, 2.2]])} stroke={GOLD} strokeWidth={0.9} strokeLinecap="round" />
       <circle cx={5} cy={5} r={2.5} fill={GOLD} />
     </g>
   ),
@@ -103,15 +98,7 @@ const MOTIFS: ReadonlyArray<() => ReactNode> = [
     <g>
       <path d="M1.8 3.6 Q5 2.6 8.2 3.6 Q8.2 7 5 9.4 Q1.8 7 1.8 3.6 Z" fill="#d0566e" />
       <path d="M2.4 3.5 L3.8 1.6 L5 3 L6.2 1.6 L7.6 3.5 Z" fill={GREEN} />
-      {[
-        [3.6, 5],
-        [6.4, 5],
-        [5, 6.3],
-        [4, 7.4],
-        [6, 7.4],
-      ].map(([x, y]) => (
-        <circle key={`${x},${y}`} cx={x} cy={y} r={0.32} fill={THREAD} />
-      ))}
+      <path d="M3.6 5h0M6.4 5h0M5 6.3h0M4 7.4h0M6 7.4h0" stroke={THREAD} strokeWidth={0.64} strokeLinecap="round" />
     </g>
   ),
   // August: a seashell, its ribs stitched
@@ -160,173 +147,65 @@ const MOTIFS: ReadonlyArray<() => ReactNode> = [
   ),
 ]
 
-/** One stitched sheep, about 1 wide, its middle at (0, 0). */
-function StitchedSheep({ kind, s }: { kind: QuiltSquare['sheep'][number]['kind']; s: number }) {
-  const wool = kind === 'white' ? '#fbf4e4' : SHEEP_LOOK[kind].wool
-  const face = SHEEP_LOOK[kind].face
-  return (
-    <g>
-      <ellipse cx={0} cy={0} rx={s * 0.42} ry={s * 0.3} fill={wool} stroke="#8a7a66" strokeWidth={s * 0.05} strokeDasharray={`${s * 0.08} ${s * 0.06}`} />
-      <ellipse cx={s * 0.42} cy={-s * 0.06} rx={s * 0.14} ry={s * 0.12} fill={face} />
-      <line x1={-s * 0.2} y1={s * 0.28} x2={-s * 0.2} y2={s * 0.42} stroke={face} strokeWidth={s * 0.07} />
-      <line x1={s * 0.2} y1={s * 0.28} x2={s * 0.2} y2={s * 0.42} stroke={face} strokeWidth={s * 0.07} />
-    </g>
-  )
+/** The outline of the first `n` squares of side 1 with `b` round them; without any, of January's strip. */
+export function quiltOutline(n: number, b: number): string {
+  const full = Math.floor((n || QUILT_COLS) / QUILT_COLS)
+  const rest = (n || QUILT_COLS) % QUILT_COLS
+  if (!full) return `M${-b} ${-b}H${rest + b}V${1 + b}H${-b}Z`
+  return `M${-b} ${-b}H${QUILT_COLS + b}V${full + b}${rest ? `H${rest + b}V${full + 1 + b}` : ''}H${-b}Z`
 }
 
-/** One felt patch: its month's colour, a running stitch inside the edge, the motif in the corner. */
-function Patch({ sq, size }: { sq: QuiltSquare; size: number }) {
+/** One path with a sheep at each of `spots`, `w` wide. */
+const flockPath = (spots: readonly { x: number; y: number }[], w: number) => spots.map(({ x, y }) => `M${(x - w / 2).toFixed(3)} ${y.toFixed(3)}a${w / 2} ${(w * 0.37).toFixed(3)} 0 1 0 ${w} 0a${w / 2} ${(w * 0.37).toFixed(3)} 0 1 0 ${-w} 0Z`).join('')
+
+/** How thick a rare sheep's edge is, all of it outside its wool. */
+const EDGE = 0.02
+
+function PlainSquare({ sq, x, y }: { sq: QuiltSquare; x: number; y: number }) {
   const m = squareMonth(sq) - 1
   const Motif = MOTIFS[m] ?? MOTIFS[0]
+  const spots = sheepSpots(sq.sheep.length)
+  const kinds = [...new Set(sq.sheep.map((s) => s.kind))]
   return (
-    <g data-month={sq.month} data-patch={PATCH[m]}>
-      <rect width={size} height={size} rx={size * 0.06} fill={PATCH[m] ?? PATCH[0]} />
-      <rect
-        x={size * 0.05}
-        y={size * 0.05}
-        width={size * 0.9}
-        height={size * 0.9}
-        rx={size * 0.04}
-        fill="none"
-        stroke={THREAD_DARK}
-        strokeOpacity={0.7}
-        strokeWidth={size * 0.02}
-        strokeDasharray={`${size * 0.05} ${size * 0.035}`}
-      />
-      <g className="night-quilt-motif" transform={`translate(${size * 0.08} ${size * 0.08}) scale(${size * 0.03})`}>
+    <g data-month={sq.month} data-patch={PATCH[m]} transform={`translate(${x} ${y})`}>
+      <rect x={0.05} y={0.05} width={0.9} height={0.9} rx={0.03} fill={PATCH[m] ?? PATCH[0]} />
+      <g className="night-quilt-motif" transform="translate(0.11 0.11) scale(0.026)">
         <Motif />
       </g>
+      {kinds.map((kind: SheepKind) => {
+        const { wool, edge } = SHEEP_YARN[kind]
+        const w = edge ? RARE_WIDE - EDGE : PLAIN_WIDE
+        return <path key={kind} data-flock={kind} d={flockPath(spots.filter((_, i) => sq.sheep[i].kind === kind), w)} fill={wool} {...(edge && { stroke: edge, strokeWidth: EDGE })} />
+      })}
     </g>
   )
 }
 
-/** The square's stitched sheep and its label, on top of the felt. */
-function SquareTop({ sq, size, label }: { sq: QuiltSquare; size: number; label?: boolean }) {
-  const per = (size * 0.8) / 6
+/** The insides of the first `n` squares, without the cream round them, as one path. */
+const insides = (n: number) => Array.from({ length: n }, (_, i) => `M${(i % QUILT_COLS) + 0.08} ${Math.floor(i / QUILT_COLS) + 0.05}h0.84a0.03 0.03 0 0 1 0.03 0.03v0.84a0.03 0.03 0 0 1 -0.03 0.03h-0.84a0.03 0.03 0 0 1 -0.03 -0.03v-0.84a0.03 0.03 0 0 1 0.03 -0.03Z`).join('')
+
+/** The plain quilt with squares of side 1, its first one at (0, 0). */
+export function PlainQuilt({ quilt }: { quilt: Pick<Quilt, 'squares'> }) {
   return (
-    <g>
-      {stitchSpots(sq.sheep.length, size).map((p, k) => (
-        <g key={sq.sheep[k].day} transform={`translate(${p.x} ${p.y})`}>
-          <StitchedSheep kind={sq.sheep[k].kind} s={per} />
-        </g>
-      ))}
-      {label && (
-        <text x={size / 2} y={size * 0.97} fontSize={size * 0.13} textAnchor="middle" fill="#2d2038" fontWeight={700}>
-          {sq.label} · {sq.sheep.length}
-        </text>
-      )}
-    </g>
-  )
-}
-
-/** The blocks the quilt's binding goes round: the full rows, and a shorter last row. */
-function blocks(n: number, size: number) {
-  const full = Math.floor(n / QUILT_COLS)
-  const rest = n % QUILT_COLS
-  const out: Array<{ x: number; y: number; w: number; h: number }> = []
-  if (full) out.push({ x: 0, y: 0, w: QUILT_COLS * size, h: full * size })
-  if (rest) out.push({ x: 0, y: full * size, w: rest * size, h: size })
-  return out
-}
-
-/** Where the cream cross-stitches go: where four squares meet, and halfway along every seam. */
-function crossSpots(n: number, size: number) {
-  const has = (c: number, r: number) => c >= 0 && r >= 0 && c < QUILT_COLS && r * QUILT_COLS + c < n
-  const spots: Array<{ x: number; y: number }> = []
-  for (let r = 0; r <= quiltRows(n); r++)
-    for (let c = 0; c <= QUILT_COLS; c++) {
-      if (has(c - 1, r - 1) && has(c, r - 1) && has(c - 1, r) && has(c, r)) spots.push({ x: c * size, y: r * size })
-      if (has(c - 1, r) && has(c, r)) spots.push({ x: c * size, y: (r + 0.5) * size })
-      if (has(c, r - 1) && has(c, r)) spots.push({ x: (c + 0.5) * size, y: r * size })
-    }
-  return spots
-}
-
-/** A lavender band round the quilt with a cream running stitch along it. */
-function Binding({ n, size, fill = BINDING, opacity = 1 }: { n: number; size: number; fill?: string; opacity?: number }) {
-  const b = size * 0.08
-  const all = n ? blocks(n, size) : [{ x: 0, y: 0, w: QUILT_COLS * size, h: size }]
-  return (
-    <g className="night-quilt-binding" opacity={opacity}>
-      {all.map((k) => (
-        <rect key={`${k.x},${k.y}`} x={k.x - b} y={k.y - b} width={k.w + 2 * b} height={k.h + 2 * b} rx={size * 0.12} fill={fill} />
-      ))}
-      {all.map((k) => (
-        <rect
-          key={`s${k.x},${k.y}`}
-          x={k.x - b / 2}
-          y={k.y - b / 2}
-          width={k.w + b}
-          height={k.h + b}
-          rx={size * 0.09}
-          fill="none"
-          stroke={THREAD}
-          strokeWidth={size * 0.015}
-          strokeDasharray={`${size * 0.05} ${size * 0.035}`}
-          opacity={0.85}
-        />
-      ))}
-    </g>
-  )
-}
-
-/**
- * The quilt flat at (0, 0): `size` per square; `labels` puts the month and sheep count in each
- * square; `felt` is the id of the big felt filter in the drawing's defs. An empty (January) quilt
- * is a lavender felt blanket edge.
- */
-export function QuiltSquares({ quilt, size, labels = false, felt }: { quilt: Quilt; size: number; labels?: boolean; felt?: string }) {
-  const n = quilt.squares.length
-  const at = (i: number) => `translate(${(i % QUILT_COLS) * size} ${Math.floor(i / QUILT_COLS) * size})`
-  // each arm of the "x" is 0.12 × size long
-  const cross = size * 0.0425
-  return (
-    <g className="night-quilt">
-      <g filter={felt ? `url(#${felt})` : undefined}>
-        {n === 0 ? (
-          <>
-            <Binding n={0} size={size} fill="#b9a6dc" opacity={0.45} />
-            <rect width={QUILT_COLS * size} height={size} rx={size * 0.1} fill="none" stroke={THREAD} strokeOpacity={0.6} strokeDasharray="3 3" />
-          </>
-        ) : (
-          <>
-            <Binding n={n} size={size} />
-            {quilt.squares.map((sq, i) => (
-              <g key={sq.month} transform={at(i)}>
-                <Patch sq={sq} size={size} />
-              </g>
-            ))}
-          </>
-        )}
-      </g>
-      <g className="night-quilt-cross" stroke={THREAD} strokeWidth={size * 0.025} strokeLinecap="round" opacity={0.9}>
-        {crossSpots(n, size).map(({ x, y }) => (
-          <path key={`${x},${y}`} d={`M${x - cross} ${y - cross} L${x + cross} ${y + cross} M${x + cross} ${y - cross} L${x - cross} ${y + cross}`} />
-        ))}
-      </g>
+    <g className="night-quilt-plain">
+      <path d={quiltOutline(quilt.squares.length, 0.04)} fill={CREAM} />
+      {/* January, before the first square: a strip of cream crochet */}
+      {!quilt.squares.length && <path d={insides(QUILT_COLS)} fill={step(CREAM, 0, -0.06)} />}
       {quilt.squares.map((sq, i) => (
-        <g key={sq.month} transform={at(i)}>
-          <SquareTop sq={sq} size={size} label={labels} />
-        </g>
+        <PlainSquare key={sq.month} sq={sq} x={i % QUILT_COLS} y={Math.floor(i / QUILT_COLS)} />
       ))}
+      {/* as dark as the yarn that comes over it, pictures and sheep too */}
+      <path className="night-quilt-shade" d={insides(quilt.squares.length || QUILT_COLS)} fill="#000" opacity={quilt.squares.length ? PLAIN_SHADE : STRIP_SHADE} />
     </g>
   )
 }
 
-/** The size of a quilt drawn with `size` squares (at least one row, for the empty January blanket). */
-export const quiltBox = (quilt: Quilt, size: number) => ({ w: QUILT_COLS * size, h: Math.max(1, quiltRows(quilt.squares.length)) * size })
-
-/** A quilt as a picture of its own (the album and its card), flat from above, with its own felt. */
-export function QuiltPicture({ quilt, size, labels = false, label }: { quilt: Quilt; size: number; labels?: boolean; label: string }) {
-  const felt = `quilt-felt-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const box = quiltBox(quilt, size)
-  const m = size * 0.16
-  return (
-    <svg className="night-quilt-picture" viewBox={`${-m} ${-m} ${box.w + 2 * m} ${box.h + 2 * m}`} role="img" aria-label={label}>
-      <defs>
-        <PlushFelt id={felt} shadow={0.3} />
-      </defs>
-      <QuiltSquares quilt={quilt} size={size} labels={labels} felt={felt} />
-    </svg>
-  )
+/** Where the scene's own grass stands up in front of the lower hem, in squares from the quilt's top left. */
+export function tuftSpots(n: number): { x: number; y: number }[] {
+  const rows = Math.max(1, quiltRows(n))
+  const last = (n || QUILT_COLS) % QUILT_COLS || QUILT_COLS
+  const hem = [0.1, 0.4, 0.87].map((u) => ({ x: u * last, y: rows + 0.06 }))
+  // beside a last row that isn't full the row above has a hem of its own
+  const above = last < QUILT_COLS && rows > 1 ? [{ x: (last + QUILT_COLS) / 2, y: rows - 0.94 }] : []
+  return [...hem, ...above, { x: (rows > 1 ? QUILT_COLS : last) + 0.03, y: Math.min(rows, 2) * 0.62 }]
 }

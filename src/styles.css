@@ -17115,40 +17115,58 @@ span.garden-sheep-picture {
   animation: none;
 }
 
-/* ---- the patchwork quilt (Night page, Hanna, 4 December 2026) ---------------------------------- */
-.night-quilt-list {
+/* ---- the crocheted sheep quilt (T-0302): on the Night page's grass, and flat in its album and card ---- */
+.night-quilt-yarn {
+  animation: quilt-yarn-in 0.2s ease-out;
+}
+@keyframes quilt-yarn-in {
+  from {
+    opacity: 0;
+  }
+}
+.quilt-room {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+.quilt-grass {
+  background: #7f9a6d;
+  border-radius: var(--radius-picture);
+  /* the shadow stops at the frame */
+  overflow: hidden;
+}
+.quilt-flat {
+  position: relative;
+}
+.quilt-flat > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.quilt-shadow {
+  opacity: 0.55;
+  filter: blur(4px);
+  transform: translate(4px, 6px);
+}
+.quilt-months {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-1) 0;
   margin: 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: var(--space-2);
+  color: var(--text);
+  font-size: max(13px, var(--fs-small));
+  text-align: center;
 }
-.night-quilt-item {
-  display: grid;
-  gap: var(--space-1);
-  justify-items: center;
-  width: 100%;
-  min-height: 44px;
-  padding: var(--space-1);
-  border: 0;
-  border-radius: var(--radius-small);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+.quilt-months li {
+  position: relative;
 }
-.night-quilt-item:hover,
-.night-quilt-item:focus-visible {
-  background: var(--accent-soft);
-}
-.night-quilt-picture {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.night-quilt-item .night-quilt-picture {
-  max-width: 8rem;
+@media (prefers-reduced-motion: reduce) {
+  .night-quilt-yarn {
+    animation: none;
+  }
 }
 /* ---- the 📚 Albums page (Hanna, 5 Dec 2026) --------------------------------- */
 .album-link-row {

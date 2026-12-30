@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Book } from '#/lib/library'
 import { addDays } from '#/lib/creatures/days'
-import { sheepKind } from '#/lib/garden/sheep'
+import { allSheep, sheepKind } from '#/lib/garden/sheep'
 import type { SheepKind } from '#/lib/garden/sheep'
 import { daySheep, nightSheep } from '../sheep/sheepStillPaths'
+import { CREAM, PLAIN_SHADE, SHEEP_YARN } from '#/lib/night/quiltYarn'
 import { NIGHT_JUMP_KEY, NightPage } from './NightPage'
 
 /** The 🌙 Night page (Hanna, 4 Dec 2026). */
@@ -181,11 +182,11 @@ describe('the Night page', () => {
   it('draws the night in felt (T-0229) with the toy sheep on it (T-0276): one felt filter per scene, never on a sheep', () => {
     const { container } = render(<NightPage books={[sleepy('a', [...nights('2026-01-01', 31), ...nights('2026-10-01', 3), ...nights('2026-12-01', 4)])]} today={TODAY} />)
     const scenes = [...container.querySelectorAll('svg.night-scene')]
-    // the visible scene and the hidden share copy, each with its own filter and its own shadow
+    // the visible scene and the hidden share copy, each with its own filters (felt, and the soft shadow of the quilt) and its own shadow
     expect(scenes).toHaveLength(2)
     const ids = scenes.map((svg) => [...svg.querySelectorAll('filter')].map((f) => f.id))
-    for (const own of ids) expect(own).toHaveLength(1)
-    expect(new Set(ids.flat()).size).toBe(2)
+    for (const own of ids) expect(own).toHaveLength(2)
+    expect(new Set(ids.flat()).size).toBe(4)
     for (const svg of scenes) {
       // every filter used in a scene is its own
       const own = [...svg.querySelectorAll('filter')].map((f) => `url(#${f.id})`)
@@ -210,13 +211,48 @@ describe('the Night page', () => {
     }
     // a drawing inside a picture loads no pictures: the share copy has none, `nightShare` paints them
     expect(scenes[1].querySelector('image')).toBeNull()
-    // the quilt's patches by month: January slate, October mustard, each with its motif
+    // until its yarn comes the quilt is a plain drawing (T-0302), its patches by month: January slate, October mustard, each with its picture
     const quilt = scenes[0].querySelector('.night-quilt-on-grass') as Element
     expect(quilt.querySelector('[data-month="2026-01"]')?.getAttribute('data-patch')).toBe('#9fb1c4')
     expect(quilt.querySelector('[data-month="2026-10"]')?.getAttribute('data-patch')).toBe('#d8b96a')
     expect(quilt.querySelectorAll('.night-quilt-motif')).toHaveLength(11)
-    // January's 31 nights are all stitched on
-    expect(quilt.querySelectorAll('.night-quilt > g:not([filter]):not(.night-quilt-cross)')[0].children[0].children).toHaveLength(31)
+    // January's 31 nights are all on it, October's 3, and none in a month without
+    const flock = (month: string) => [...quilt.querySelectorAll(`[data-month="${month}"] [data-flock]`)].reduce((n, p) => n + p.getAttribute('d')!.split('M').length - 1, 0)
+    expect(['2026-01', '2026-10', '2026-05'].map(flock)).toEqual([31, 3, 0])
+    // the shade lies over all of it: over the pictures and the sheep, eleven squares
+    const shade = quilt.querySelector('.night-quilt-plain')!.lastElementChild!
+    expect([shade.getAttribute('fill'), shade.getAttribute('opacity')]).toEqual(['#000', String(PLAIN_SHADE)])
+    expect(shade.getAttribute('d')?.match(/M/g)).toHaveLength(11)
+    // no felt on it, and few elements: the page holds it twice
+    for (const el of quilt.querySelectorAll('[filter]')) expect(el.closest('.night-quilt-plain')).toBeNull()
+    expect(quilt.querySelectorAll('*').length).toBeLessThanOrEqual(150)
+  })
+
+  it('has each kind of sheep in its own colour on the plain quilt, a rare one with its edge, and few elements for a full year', () => {
+    const books = [sleepy('a', nights('2026-01-01', 334))]
+    const { container } = render(<NightPage books={books} today={TODAY} />)
+    const quilt = container.querySelector('.night-stage-wrap .night-quilt-on-grass') as Element
+    const want: Record<string, number> = {}
+    for (const { day, kind } of allSheep(books, TODAY)) if (day < '2026-12-01') want[kind] = (want[kind] ?? 0) + 1
+    const got: Record<string, number> = {}
+    for (const p of quilt.querySelectorAll('[data-flock]')) {
+      const kind = p.getAttribute('data-flock') as SheepKind
+      got[kind] = (got[kind] ?? 0) + p.getAttribute('d')!.split('M').length - 1
+      expect(p.getAttribute('fill')).toBe(SHEEP_YARN[kind].wool)
+      expect(p.getAttribute('stroke')).toBe(SHEEP_YARN[kind].edge ?? null)
+    }
+    expect(Object.keys(want).sort()).toEqual(['black', 'lilac', 'pyjamas', 'white'])
+    expect(got).toEqual(want)
+    expect(quilt.querySelectorAll('*').length).toBeLessThanOrEqual(150)
+  })
+
+  it('lays a plain cream strip on the grass in January, without a month, a picture or a sheep', () => {
+    const { container } = render(<NightPage books={[sleepy('a', nights('2027-01-01', 4))]} today="2027-01-10" />)
+    const quilt = container.querySelector('.night-stage-wrap .night-quilt-on-grass') as Element
+    expect(quilt.querySelectorAll('[data-month], .night-quilt-motif, [data-flock]')).toHaveLength(0)
+    expect(quilt.querySelector('.night-quilt-plain path')?.getAttribute('fill')).toBe(CREAM)
+    // four squares of it a little shaded
+    expect(quilt.querySelector('.night-quilt-shade')?.getAttribute('d')?.match(/M/g)).toHaveLength(4)
   })
 
   it('lets the newest jump without moving the others, and keeps every sheep a button with its name', () => {

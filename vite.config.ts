@@ -12,6 +12,9 @@ const config = defineConfig({
   // three's examples (BufferGeometryUtils) are ES modules, and the Netlify function loads
   // node_modules with require(), which crashed every page (ERR_REQUIRE_ESM, 2026-11-23).
   ssr: { noExternal: ['three', /^three\//, /^@react-three\//] },
+  // The yarn painter's worker fetches the sheep quilt's part only for the Night page and its album
+  // (T-0302); the default format would put it all in one file, also for the Reading nook.
+  worker: { format: 'es' },
   plugins: [
     tanstackStart(),
     netlify({

@@ -1,0 +1,7 @@
+// Written by scripts/render-blanket.mjs night. Don't edit it by hand.
+import type { Sheet } from '../blanket/blanketArt'
+
+/** Changes with every new render: the pictures are kept for good on her device, so a new one needs a new address. */
+export const NIGHT_ART = '88839df13b'
+
+export const NIGHT_SHEET: Sheet = {"side":336,"rim":16,"pad":4,"at":{"rim-left":[0,0,20,368],"rim-right":[28,0,20,368],"square":[56,0,344,344],"winter":[0,376,120,120],"spring":[128,376,120,120],"summer":[256,376,120,120],"autumn":[384,376,120,120],"heart":[0,504,120,120],"tulip":[128,504,120,120],"drop":[256,504,120,120],"shell":[384,504,120,120],"apple":[0,632,120,120],"pumpkin":[128,632,120,120],"berry":[256,632,120,120],"seeds":[384,632,120,120],"trunk":[0,760,120,120],"fir":[128,760,120,120],"sheep0":[256,760,80,80],"sheep1":[344,760,80,80],"sheep2":[432,760,80,80],"edge":[0,888,80,80],"stripes":[88,888,80,80],"head":[176,888,80,80],"star":[264,888,80,80],"winter-shade":[352,888,60,60],"spring-shade":[420,888,60,60],"summer-shade":[0,976,60,60],"autumn-shade":[68,976,60,60],"heart-shade":[136,976,60,60],"tulip-shade":[204,976,60,60],"drop-shade":[272,976,60,60],"shell-shade":[340,976,60,60],"apple-shade":[408,976,60,60],"pumpkin-shade":[0,1044,60,60],"berry-shade":[68,1044,60,60],"trunk-shade":[136,1044,60,60],"sheep0-shade":[204,1044,40,40],"sheep1-shade":[252,1044,40,40],"sheep2-shade":[300,1044,40,40],"edge-shade":[348,1044,40,40],"star-shade":[396,1044,40,40],"rim-top":[0,1112,368,20],"rim-bottom":[0,1140,368,20]}}

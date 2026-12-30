@@ -15,7 +15,7 @@ import { PlushFelt, THREAD } from '../PlushFelt'
 import type { Quilt } from '#/lib/night/quilt'
 import type { NightHill, PlacedSheep } from '#/lib/night/flockSpots'
 import { lieAfter } from '#/lib/night/flockMoves'
-import { QuiltSquares } from './QuiltDrawing'
+import { LiveQuilt, QuiltOnGrass, QuiltTufts } from './QuiltOnGrass'
 import { SheepPicture, SheepShadow, SheepShadowFill, SheepTap } from './HillSheep'
 
 /**
@@ -31,8 +31,8 @@ import { SheepPicture, SheepShadow, SheepShadowFill, SheepTap } from './HillShee
  *
  * Felt (T-0229): a woven fabric sky with a pink haze over the hill, cross-stitched background
  * stars, a sewn felt moon, a layered felt hill with stitched grass, a felt fence and stage, felt-cord
- * instruments and a felt quilt. One felt filter per scene, in the scene's own defs (the hidden share
- * copy carries its own), on the moon disc, the fence, the stage's platform and arch and the quilt.
+ * instruments. One felt filter per scene, in the scene's own defs (the hidden share copy carries its
+ * own), on the moon disc, the fence and the stage's platform and arch. Her quilt is crocheted (T-0302).
  * Nothing else is filtered: not the sky, the hill, the clouds, the stars, the constellations, the
  * instruments, the sheep or her dog. The constellations are drawn exactly as before, above the fabric.
  *
@@ -105,20 +105,22 @@ interface Props {
   share?: boolean
   /** this year's patchwork quilt (a square per earlier month), lying on the grass with her dog on it */
   quilt?: Quilt
+  /** for the share picture: the plain quilt is drawn, since its yarn didn't come */
+  plain?: boolean
 }
 
-export function NightScene({ hill, constellations, moon, sheep, more, jumper, jumpKey, live, instruments, dog, lullaby, lullabySeconds, reduce, empty, onPick, onFence, share = false, quilt }: Props) {
+export function NightScene({ hill, constellations, moon, sheep, more, jumper, jumpKey, live, instruments, dog, lullaby, lullabySeconds, reduce, empty, onPick, onFence, share = false, quilt, plain = false }: Props) {
   // in the share picture nothing is a button and nothing is named
   const tap = share ? () => ({}) : press
   const named = (text: string) => (share ? {} : { 'aria-label': text })
   // the scene's own ids: the page holds the visible scene and the hidden share copy
   const uid = `night-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const ids = { sky: `${uid}-sky`, haze: `${uid}-haze`, glow: `${uid}-glow`, light: `${uid}-light`, weave: `${uid}-weave`, fibre: `${uid}-fibre`, lit: `${uid}-lit`, shadow: `${uid}-shadow`, big: `${uid}-felt` }
+  const ids = { sky: `${uid}-sky`, haze: `${uid}-haze`, glow: `${uid}-glow`, light: `${uid}-light`, weave: `${uid}-weave`, fibre: `${uid}-fibre`, lit: `${uid}-lit`, shadow: `${uid}-shadow`, big: `${uid}-felt`, blur: `${uid}-blur` }
   const big = `url(#${ids.big})`
   const { W, H, phone, skyPart, top: hillTop, ground, stage } = hill
   const { x: fenceX, y: fenceY, scale: fenceScale } = hill.fence
   const { x: stageX, y: stageY, w: stageW } = stage
-  const { size: qs, box: qBox, lean, squash, x: qx, y: qy } = hill.quilt
+  const { box: qBox, lean, squash, x: qx, y: qy } = hill.quilt
   const moonBox = phone ? 72 : 120
   const skyBottom = H * skyPart
   // a storybook chart: spread over the whole sky, clear of the moon, each as big as fits (no overlaps)
@@ -191,6 +193,9 @@ export function NightScene({ hill, constellations, moon, sheep, more, jumper, ju
         )}
         <PlushFelt id={ids.big} shadow={0.3} />
         <SheepShadowFill id={ids.shadow} />
+        <filter id={ids.blur} x="-10%" y="-10%" width="120%" height="125%">
+          <feGaussianBlur stdDeviation={0.07} />
+        </filter>
       </defs>
       <rect width={W} height={H} fill={`url(#${ids.sky})`} />
       <rect y={hillTop - 0.12 * skyBottom} width={W} height={0.12 * skyBottom + 28} fill={`url(#${ids.haze})`} aria-hidden="true" />
@@ -352,10 +357,10 @@ export function NightScene({ hill, constellations, moon, sheep, more, jumper, ju
       </g>
       {/* the year's patchwork quilt on the grass, and her dog lying on it (scenery: nothing to tap) */}
       {quilt && (
-        <g className="night-quilt-on-grass" aria-hidden="true" transform={`translate(${qx} ${qy}) matrix(1 0 ${-lean} ${squash} 0 0)`}>
-          <rect x={-qs * 0.12} y={-qs * 0.12} width={qBox.w + qs * 0.24} height={qBox.h + qs * 0.24} rx={qs * 0.14} fill="#2f4639" opacity={0.55} />
-          <QuiltSquares quilt={quilt} size={qs} felt={ids.big} />
-        </g>
+        <>
+          {share ? <QuiltOnGrass quilt={quilt} hill={hill} blur={ids.blur} plain={plain} /> : <LiveQuilt quilt={quilt} hill={hill} blur={ids.blur} />}
+          <QuiltTufts quilt={quilt} hill={hill} />
+        </>
       )}
       {dog && (
         <g
@@ -363,6 +368,7 @@ export function NightScene({ hill, constellations, moon, sheep, more, jumper, ju
           {...(share ? {} : { role: 'img', 'aria-label': `${dog.name || 'Your dog'} lies on the quilt, watching the sheep` })}
           transform={`translate(${quilt ? qx + qBox.w * 0.5 - lean * qBox.h * 0.5 : fenceX - (phone ? 40 : 58)} ${quilt ? qy + squash * qBox.h * 0.62 : fenceY + 6}) scale(${phone ? 62 : 84})`}
         >
+          {quilt && <ellipse className="night-dog-shadow" cx={-0.02} cy={quilt.squares.length ? 0.03 : 0.01} rx={0.4} ry={quilt.squares.length ? 0.1 : 0.07} fill={`url(#${ids.shadow})`} opacity={0.47} />}
           <DogFlat colours={dog.colours} spot={{ x: 0, z: 0, turn: Math.PI / 2 }} sitting={!quilt} onBench={false} roll={false} butterfly={false} />
         </g>
       )}
