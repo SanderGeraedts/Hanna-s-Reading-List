@@ -190,3 +190,36 @@ describe('the old Mug of tea in Decorations (T-0144 review)', () => {
     expect(screen.getByRole('checkbox', { name: 'Mug of tea' })).toBeTruthy()
   })
 })
+
+describe('the ladder and the pile are not on a phone, so their switches are not either (D-0160)', () => {
+  const size = { w: window.innerWidth, h: window.innerHeight }
+  const turn = (w: number, h: number) =>
+    act(() => {
+      Object.assign(window, { innerWidth: w, innerHeight: h })
+      window.dispatchEvent(new Event('resize'))
+    })
+  afterEach(() => turn(size.w, size.h))
+  const rows = () => ['Library ladder & reading pile', 'Now-reading stack'].map((name) => !!screen.queryByRole('checkbox', { name }))
+
+  it('follows the phone as she turns it, and leaves the saved room as it was', () => {
+    const before = JSON.stringify({ ...DEFAULT_ROOM, ladder: false, readingSpot: false })
+    localStorage.setItem('hannas-reading-list:room', before)
+    turn(1280, 800)
+    livePanel()
+    expect(rows()).toEqual([true, true])
+    turn(390, 844)
+    expect(rows()).toEqual([false, false])
+    turn(1280, 800)
+    expect(rows()).toEqual([true, true])
+    expect(localStorage.getItem('hannas-reading-list:room')).toBe(before)
+  })
+
+  it('another switch changed on a phone keeps both saved ticks', () => {
+    localStorage.setItem('hannas-reading-list:room', JSON.stringify({ ...DEFAULT_ROOM, ladder: false, readingSpot: false }))
+    turn(390, 844)
+    const { rerender } = livePanel()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Fireplace' }))
+    rerender()
+    expect(saved()).toMatchObject({ fireplace: false, ladder: false, readingSpot: false })
+  })
+})

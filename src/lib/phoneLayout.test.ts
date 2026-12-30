@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { PHONE_MAX_WIDTH, PHONE_OR_TOUCH_QUERY, PHONE_QUERY, isPhoneLayout } from './phoneLayout'
+import { PHONE_MAX_WIDTH, PHONE_OR_TOUCH_QUERY, PHONE_QUERY, isPhoneLayout, isPhoneRoom } from './phoneLayout'
 import { SHEET_MAX_WIDTH } from '#/components/inspectPlacement'
 
 const css = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8')
@@ -50,5 +50,17 @@ describe('the phone layout starts below 600 px, or on a phone held sideways (T-0
     const block = css.slice(at, css.indexOf('\n}', at))
     expect(block).toMatch(/\.topbar \.toolbar \.btn\.tool-icon \{[^}]*border-radius: 50%/)
     expect(block).toMatch(/\.toolbar \.tool-word,\s*\.toolbar \.sort > span \{\s*display: none/)
+  })
+})
+
+describe('the 3D room is a phone\'s, without ladder and pile, when upright or on a phone held sideways (D-0160)', () => {
+  it('knows the four screens of the task, and an upright tablet', () => {
+    expect(isPhoneRoom(390, 844, true)).toBe(true)
+    expect(isPhoneRoom(844, 390, true)).toBe(true)
+    expect(isPhoneRoom(768, 1024, true)).toBe(true)
+    expect(isPhoneRoom(500, 900, false)).toBe(true)
+    expect(isPhoneRoom(1280, 800, false)).toBe(false)
+    expect(isPhoneRoom(1024, 768, true)).toBe(false)
+    expect(isPhoneRoom(1000, 450, false)).toBe(false)
   })
 })

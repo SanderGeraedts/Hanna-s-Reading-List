@@ -26,6 +26,7 @@ import { ChristmasCollection } from './ChristmasCollection'
 import { splitTreasures } from '#/lib/shelfTreasures'
 import type { Treasure } from '#/lib/shelfTreasures'
 import { lemonTree } from '#/lib/lemonTree'
+import { usePhoneRoom } from './usePhoneRoom'
 
 // in its own file, so the page loads it without the panel (T-0271)
 export { useRoom } from './useRoom'
@@ -62,6 +63,8 @@ export function RoomPanel({
   weatherFailed?: boolean
 }) {
   const [xmasOpen, setXmasOpen] = useState(false)
+  // on a phone there is no ladder and no reading pile, so no switches for them; her saved ticks stay (D-0160)
+  const phone = usePhoneRoom()
   return (
     // no dark backdrop: she sees the shelf change behind the panel
     <SidePanel title="Your room" emoji="🎨" onClose={onClose} className="room-sheet">
@@ -121,7 +124,7 @@ export function RoomPanel({
       {/* the cosy room extras (D-0045): one group, so the decorations below stay reachable on a phone */}
       <div className="room-row" role="group" aria-label="Your room">
         <span className="muted small-text">Your room</span>
-        {ROOM_EXTRAS.map(({ key, label }) => (
+        {ROOM_EXTRAS.filter(({ key }) => !(phone && key === 'ladder')).map(({ key, label }) => (
           <div key={key} className="room-extra">
             <label className="room-toggle">
               <input type="checkbox" checked={room[key]} onChange={() => onRoom({ ...room, [key]: !room[key] })} />
@@ -148,7 +151,7 @@ export function RoomPanel({
       {/* the shelf nudges (D-0106): their own group; a later Looks group goes after it, as its own */}
       <div className="room-row" role="group" aria-label="Shelf nudges">
         <span className="muted small-text">Shelf nudges</span>
-        {SHELF_NUDGES.map(({ key, label }) => (
+        {SHELF_NUDGES.filter(({ key }) => !(phone && key === 'readingSpot')).map(({ key, label }) => (
           <label key={key} className="room-toggle">
             <input type="checkbox" checked={room[key]} onChange={() => onRoom({ ...room, [key]: !room[key] })} />
             <span>{label}</span>

@@ -17,3 +17,12 @@ export const PHONE_OR_TOUCH_QUERY = `(max-width: ${PHONE_MAX_WIDTH}px), (pointer
 /** PHONE_QUERY for a known size; `touch` is whether the pointer is a finger */
 export const isPhoneLayout = (width: number, height: number, touch: boolean) =>
   width <= PHONE_MAX_WIDTH || (touch && height <= SHORT_TOUCH_MAX_HEIGHT)
+
+/** the 3D room is drawn upright (one narrow case that scrolls) below this width / height */
+export const UPRIGHT_ASPECT = 0.8
+/**
+ * The 3D room's phone (D-0160): the upright view on any device, or a phone held sideways. There the
+ * ladder and the Now-reading pile stay out of the room, and their switches out of the 🎨 panel.
+ */
+export const isPhoneRoom = (width: number, height: number, touch: boolean) =>
+  width / Math.max(1, height) < UPRIGHT_ASPECT || (touch && height <= SHORT_TOUCH_MAX_HEIGHT)
