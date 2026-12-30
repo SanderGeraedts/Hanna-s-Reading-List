@@ -1,3 +1,4 @@
+import { deviceStorage } from './deviceStorage'
 import type { Book } from './library'
 import { localDay } from './library'
 import { listenOnly } from './listening'
@@ -124,7 +125,7 @@ export function cleanSentBack(raw: unknown): SentBack {
   )
 }
 
-export function readSentBack(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): SentBack {
+export function readSentBack(storage: Pick<Storage, 'getItem'> | undefined = deviceStorage()): SentBack {
   try {
     const text = storage?.getItem(SENT_BACK_KEY)
     return text ? cleanSentBack(JSON.parse(text)) : {}
@@ -133,7 +134,7 @@ export function readSentBack(storage: Pick<Storage, 'getItem'> | undefined = glo
   }
 }
 
-export function writeSentBack(sent: SentBack, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage) {
+export function writeSentBack(sent: SentBack, storage: Pick<Storage, 'setItem'> | undefined = deviceStorage()) {
   try {
     storage?.setItem(SENT_BACK_KEY, JSON.stringify(sent))
   } catch {

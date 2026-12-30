@@ -10,6 +10,8 @@
  * worked out from her books every time; nothing about them is saved anywhere else.
  */
 
+import { deviceStorage } from './deviceStorage'
+
 /** The things' felt models (treasureModels.ts). */
 export type ThingKind =
   | 'thing-plant'
@@ -136,7 +138,7 @@ export const onShelf = (list: Placements): Array<{ kind: ThingKind; key: string;
   list.map(([k, w]) => ({ kind: k, key: thingKey(k), bookIds: [w.book] }))
 
 /** Read her placements from this device (nothing, or something broken: none). */
-export function loadPlacements(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Placements {
+export function loadPlacements(storage: Pick<Storage, 'getItem'> | undefined = deviceStorage()): Placements {
   try {
     const raw = storage?.getItem(STORAGE_KEY)
     if (!raw) return []
@@ -148,7 +150,7 @@ export function loadPlacements(storage: Pick<Storage, 'getItem'> | undefined = g
 }
 
 /** Keep her placements on this device. A full or blocked storage loses only this, quietly. */
-export function savePlacements(list: Placements, storage: Pick<Storage, 'setItem' | 'removeItem'> | undefined = globalThis.localStorage) {
+export function savePlacements(list: Placements, storage: Pick<Storage, 'setItem' | 'removeItem'> | undefined = deviceStorage()) {
   try {
     if (list.length === 0) storage?.removeItem(STORAGE_KEY)
     else storage?.setItem(STORAGE_KEY, JSON.stringify({ v: 1, p: cleanPlacements(list) }))

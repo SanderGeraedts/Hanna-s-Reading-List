@@ -9,6 +9,8 @@
  * kept on this device only, and blocked storage simply shows every bow. Nothing here throws.
  */
 
+import { deviceStorage } from './deviceStorage'
+
 export const ALBUM_IDS = [
   'creatures',
   'garden',
@@ -142,7 +144,7 @@ export function cleanSeen(raw: unknown): SeenAlbums {
   return out
 }
 
-export function readSeenAlbums(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): SeenAlbums {
+export function readSeenAlbums(storage: Pick<Storage, 'getItem'> | undefined = deviceStorage()): SeenAlbums {
   try {
     const text = storage?.getItem(SEEN_KEY)
     return text ? cleanSeen(JSON.parse(text)) : {}
@@ -155,7 +157,7 @@ export function readSeenAlbums(storage: Pick<Storage, 'getItem'> | undefined = g
 export function markAlbumSeen(
   id: AlbumId,
   have: number,
-  storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = globalThis.localStorage,
+  storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = deviceStorage(),
 ): SeenAlbums {
   const was = readSeenAlbums(storage)
   const next = { ...was, [id]: Math.max(0, Math.floor(have)) }

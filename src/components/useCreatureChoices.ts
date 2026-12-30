@@ -4,6 +4,7 @@ import type { ChoiceEvent, FeedEvent, NameEvent } from '#/lib/creatures/choices'
 import { FEED_COMBINE_MS, WELCOME_EGG } from '#/lib/creatures/numbers'
 import type { SpeciesId } from '#/lib/creatures/species'
 import { deriveShop, repeatable, shopItem } from '#/lib/creatures/shop'
+import { deviceStorage } from '#/lib/deviceStorage'
 import { loadCreatures, saveCreatures } from '#/server/creatures'
 
 /** Her creature choices on this device, for this account (D-0034). */
@@ -11,11 +12,11 @@ export const creaturesKey = (accountId: string | null) => `hannas-reading-list:c
 /** The newest level-up she has seen on this device (Design §11), per pet: { [petId]: level }. */
 export const creaturesSeenKey = (accountId: string | null) => `hannas-reading-list:creatures-seen:${accountId ?? 'local'}`
 
-type Store = () => Storage
+type Store = () => Storage | undefined
 
 function read(st: Store, key: string): string | null {
   try {
-    return st().getItem(key)
+    return st()?.getItem(key) ?? null
   } catch {
     return null
   }
@@ -23,7 +24,7 @@ function read(st: Store, key: string): string | null {
 
 function write(st: Store, key: string, value: string) {
   try {
-    st().setItem(key, value)
+    st()?.setItem(key, value)
   } catch {
     /* storage blocked: it still holds for this visit */
   }
@@ -77,7 +78,7 @@ export function useCreatureChoices(accountId: string | null, storage?: Storage, 
   const clockRef = useRef(clock)
   clockRef.current = clock
   const now = useCallback(() => clockRef.current(), [])
-  const st = useCallback<Store>(() => box.current ?? localStorage, [])
+  const st = useCallback<Store>(() => box.current ?? deviceStorage(), [])
   const [log, setLog] = useState<ChoiceEvent[]>(() => readLog(st, key))
   const chain = useRef<Promise<unknown>>(Promise.resolve())
   const live = useRef(true)
@@ -221,7 +222,7 @@ export function useCreatureChoices(accountId: string | null, storage?: Storage, 
 /** The newest level she has seen a level-up of, per pet, on this device (Design §11). */
 export function useSeenLevels(accountId: string | null, storage?: Storage) {
   const key = creaturesSeenKey(accountId)
-  const st = useCallback<Store>(() => storage ?? localStorage, [storage])
+  const st = useCallback<Store>(() => storage ?? deviceStorage(), [storage])
   const [seen, setSeen] = useState<Record<string, number>>(() => {
     try {
       const v: unknown = JSON.parse(read(st, key) ?? '{}')

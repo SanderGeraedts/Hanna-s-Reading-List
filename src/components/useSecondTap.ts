@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef } from 'react'
 import type { MouseEvent } from 'react'
 
 /** So long after a press, another at the same place is still the second tap of a double one. */
@@ -20,4 +20,49 @@ export function useSecondTap(): (e: MouseEvent) => boolean {
     last.current = { at: e.timeStamp, x: e.clientX, y: e.clientY }
     return second
   }, [])
+}
+
+const PRESSES = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'] as const
+
+/**
+ * For a pop-up that closes on a press, or shows its next step: the second tap of a double one would
+ * land on the page behind it, or on that step (T-0308). When `step` changes or the part goes, a tap so
+ * soon after the last one, at the same place, reaches nothing, until the next real press. The keyboard
+ * and a screen reader (no press count) always get through.
+ */
+export function useNoTapThrough(step?: string | null) {
+  useLayoutEffect(() => {
+    let last = { at: -Infinity, x: 0, y: 0 }
+    let closed = false
+    /** a press that began too soon stays without effect until it ends */
+    let held = false
+    const second = (e: globalThis.MouseEvent) => e.timeStamp - last.at < PAUSE && Math.hypot(e.clientX - last.x, e.clientY - last.y) < NEAR
+    const letGo = () => {
+      for (const t of PRESSES) window.removeEventListener(t, on, true)
+    }
+    const on = (e: globalThis.MouseEvent) => {
+      const press = e.type === 'click' && e.detail > 0
+      if (!closed) {
+        if (press) last = { at: e.timeStamp, x: e.clientX, y: e.clientY }
+        return
+      }
+      if (e.type === 'click' && !press) return
+      if (e.type === 'pointerdown') held = second(e)
+      if (!held && !(press && second(e))) {
+        if (press || e.type === 'pointerdown') letGo()
+        return
+      }
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (!press) return
+      // tapping on and on doesn't get through either
+      last = { at: e.timeStamp, x: e.clientX, y: e.clientY }
+      held = false
+    }
+    for (const t of PRESSES) window.addEventListener(t, on, true)
+    return () => {
+      closed = true
+      if (last.at === -Infinity) letGo()
+    }
+  }, [step])
 }
