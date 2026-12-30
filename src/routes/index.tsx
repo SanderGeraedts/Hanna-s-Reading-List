@@ -213,6 +213,7 @@ import type { CabinetTrophy } from '#/lib/darts/part2'
 import { chosenFlight } from '#/lib/darts/rewards'
 import { setDartsShelfInfo } from '#/lib/darts/arrange'
 import { sleepReadIds } from '#/lib/sleepSeries'
+import { deviceStorage } from '#/lib/deviceStorage'
 import { PodcastSheet } from '#/components/podcasts/PodcastSheet'
 import { NewYearFireworks } from '#/components/NewYearFireworks'
 const YearStory = lazy(() => import('#/components/YearStory').then((m) => ({ default: m.YearStory })))
@@ -437,9 +438,11 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   useEffect(() => {
     if (import.meta.env.DEV)
       void import('#/lib/devDemoLoader').then(async (m) => {
+        const storage = deviceStorage()
+        if (!storage) return
         const reload = (q: string) => window.location.replace(window.location.pathname + q)
-        if (await m.applyPreviewIfAsked({ dev: import.meta.env.DEV, search: window.location.search, storage: window.localStorage, reload })) return
-        await m.loadDemoIfAsked({ dev: import.meta.env.DEV, search: window.location.search, storage: window.localStorage, today: localDay(), reload })
+        if (await m.applyPreviewIfAsked({ dev: import.meta.env.DEV, search: window.location.search, storage, reload })) return
+        await m.loadDemoIfAsked({ dev: import.meta.env.DEV, search: window.location.search, storage, today: localDay(), reload })
       })
   }, [])
   // the darts look's clock: December darts days turn it on at 14:00 (D-0119 §3)
@@ -481,7 +484,11 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const bracketCups = useMemo(() => JSON.parse(bracketCupsKey) as CabinetTrophy[], [bracketCupsKey])
   // ?bracket=demo on the dev server only: a filled-in example bracket on this browser, until ?bracket=off
   useEffect(() => {
-    if (import.meta.env.DEV) void import('#/lib/darts/predictDemo').then((m) => m.applyBracketDemo(window.location, window.localStorage, localDay()))
+    if (import.meta.env.DEV)
+      void import('#/lib/darts/predictDemo').then((m) => {
+        const storage = deviceStorage()
+        if (storage) m.applyBracketDemo(window.location, storage, localDay())
+      })
   }, [])
   const dartsMore = useMemo(() => {
     if (!dartsGame) {

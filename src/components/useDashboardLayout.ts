@@ -9,6 +9,7 @@ import {
   orderMoves,
   type UnsentChange,
 } from '#/lib/favourites'
+import { deviceStorage } from '#/lib/deviceStorage'
 import { loadFavourites, saveFavourites } from '#/server/favourites'
 
 export const layoutKey = (accountId: string | null) => `hannas-reading-list:dashboard:${accountId ?? 'local'}`
@@ -18,11 +19,11 @@ export const favouritesMetKey = (accountId: string) => `hannas-reading-list:favo
 export const favouritesUnsentKey = (accountId: string) => `hannas-reading-list:favourites-unsent:${accountId}`
 
 /** this browser's storage, or the one a test hands in */
-type Store = () => Storage
+type Store = () => Storage | undefined
 
 function read(st: Store, key: string): string | null {
   try {
-    return st().getItem(key)
+    return st()?.getItem(key) ?? null
   } catch {
     return null
   }
@@ -30,8 +31,8 @@ function read(st: Store, key: string): string | null {
 
 function write(st: Store, key: string, value: string | null) {
   try {
-    if (value === null) st().removeItem(key)
-    else st().setItem(key, value)
+    if (value === null) st()?.removeItem(key)
+    else st()?.setItem(key, value)
   } catch {
     /* storage blocked: it still holds for this visit */
   }
@@ -69,10 +70,10 @@ export function useDashboardLayout(accountId: string | null, storage?: Storage) 
   const key = layoutKey(accountId)
   const box = useRef(storage)
   box.current = storage
-  const st = useCallback<Store>(() => box.current ?? localStorage, [])
+  const st = useCallback<Store>(() => box.current ?? deviceStorage(), [])
   const [layout, setState] = useState<DashboardLayout>(() => {
     try {
-      return cleanLayout(JSON.parse(st().getItem(key) ?? 'null'))
+      return cleanLayout(JSON.parse(st()?.getItem(key) ?? 'null'))
     } catch {
       return DEFAULT_LAYOUT
     }

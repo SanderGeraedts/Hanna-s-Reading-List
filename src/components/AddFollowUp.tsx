@@ -12,6 +12,7 @@ import type { SeriesGuess } from '#/lib/seriesGuess'
 import { EBOOK_REFUSED } from './EbookLink'
 import { DialogFoot } from './Dialog'
 import { PriceInput } from './PriceField'
+import { useNoTapThrough } from './useSecondTap'
 
 /** What the dialog calls as it closes early: saves a valid price or link still in its field. */
 export interface FollowUpHandle {
@@ -50,6 +51,8 @@ export function AddFollowUp({
   initialPrice?: number
 }) {
   const [step, setStep] = useState<Step>('have')
+  // the next step, or the open book behind, comes up under the finger: a double tap must not press there
+  useNoTapThrough(step)
   const [priceDraft, setPriceDraft] = useState(() => priceField(initialPrice))
   const [priceProblem, setPriceProblem] = useState<PriceProblem | null>(null)
   const [linkDraft, setLinkDraft] = useState('')
@@ -122,6 +125,8 @@ export function AddFollowUp({
 
   // Skip: no price, also one saved a moment ago when the field lost focus to this button
   const skipPrice = () => {
+    // empty the field too: closing saves what is still in it (`flush`)
+    setPriceDraft('')
     if (savedPrice.current || book.price !== undefined) onUpdate(book.id, { price: undefined })
     onDone()
   }

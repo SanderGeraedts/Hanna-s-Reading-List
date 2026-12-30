@@ -24,6 +24,7 @@ import { AddFollowUp, WishFollowUp } from './AddFollowUp'
 import type { FollowUpHandle } from './AddFollowUp'
 import { PriceInput } from './PriceField'
 import { Dialog, DialogFoot, HiddenPart } from './Dialog'
+import { useNoTapThrough } from './useSecondTap'
 
 export type Tab = 'search' | 'scan' | 'isbn' | 'manual' | 'storytel' | 'wish' | 'sleep'
 
@@ -61,6 +62,8 @@ export function AddBookDialog({
   const [manualIsbn, setManualIsbn] = useState<string | undefined>()
   /** the book just added, while the follow-up asks how she has it (T-0016) */
   const [followUp, setFollowUp] = useState<{ book: Book; from: Tab } | null>(null)
+  // the questions come up under the finger on Add book: a double tap must not answer the first one
+  useNoTapThrough(followUp?.book.id)
   /** her shelf without the wishlist, for the series guess (D-0053) */
   const shelf = useMemo(() => shelfBooks(existing), [existing])
   const followUpHandle = useRef<FollowUpHandle>(null)

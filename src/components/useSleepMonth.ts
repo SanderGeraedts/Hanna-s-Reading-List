@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { deviceStorage } from '#/lib/deviceStorage'
 import type { Book } from '#/lib/library'
 import { cleanSleepPicks, mergeSleepPicks, sleepMonthDemo, withPick } from '#/lib/sleepMonth'
 import type { SleepPicks } from '#/lib/sleepMonth'
@@ -24,12 +25,11 @@ export function sleepMonthPreview(): 'sleep-month' | 'sleep-month-jan' | null {
 
 const listeners = new Set<() => void>()
 const cache = new Map<string, { text: string | null; value: SleepPicks | undefined }>()
-const storageOf = (s: 'local' | 'session') => (s === 'local' ? globalThis.localStorage : globalThis.sessionStorage)
 
 function read(storage: 'local' | 'session', key: string): SleepPicks | undefined {
   let text: string | null = null
   try {
-    text = storageOf(storage)?.getItem(key) ?? null
+    text = deviceStorage(storage)?.getItem(key) ?? null
   } catch {
     text = null
   }
@@ -47,8 +47,8 @@ function read(storage: 'local' | 'session', key: string): SleepPicks | undefined
 
 function write(storage: 'local' | 'session', key: string, s: SleepPicks | undefined) {
   try {
-    if (s) storageOf(storage)?.setItem(key, JSON.stringify(s))
-    else storageOf(storage)?.removeItem(key)
+    if (s) deviceStorage(storage)?.setItem(key, JSON.stringify(s))
+    else deviceStorage(storage)?.removeItem(key)
   } catch {
     /* storage blocked: the account's copy still holds them */
   }

@@ -1,3 +1,4 @@
+import { deviceStorage } from './deviceStorage'
 import type { Book } from './library'
 import { localDay, timesRead } from './library'
 import { seriesGroups } from './series'
@@ -201,8 +202,9 @@ export function nightDay(at: Date = new Date(), timeZone?: string): string {
  * today at that time, so the night rule can be tried without waiting for 2am.
  */
 function devNow(): Date {
-  if (!import.meta.env?.DEV || typeof localStorage === 'undefined') return new Date()
-  const m = /^(\d{1,2}):(\d{2})$/.exec(localStorage.getItem('dev-clock') ?? '')
+  const storage = import.meta.env?.DEV ? deviceStorage() : undefined
+  if (!storage) return new Date()
+  const m = /^(\d{1,2}):(\d{2})$/.exec(storage.getItem('dev-clock') ?? '')
   if (!m) return new Date()
   const d = new Date()
   d.setHours(Number(m[1]), Number(m[2]), 0, 0)

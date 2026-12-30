@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { deviceStorage } from '#/lib/deviceStorage'
 import type { Book } from '#/lib/library'
 import { ROUND } from './Dialog'
 import { markNewYearSeen, msToMidnight, newYearDue, readNewYearSeen, yearTotals } from '#/lib/newYear'
@@ -20,13 +21,11 @@ const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia
 /** On the dev server only: `?preview=new-year` shows them on every visit. */
 const previewing = () => !!import.meta.env.DEV && typeof window !== 'undefined' && (window as unknown as Record<string, unknown>).__hrlDevPreview === 'new-year'
 
-const storage = () => (typeof localStorage === 'undefined' ? undefined : localStorage)
-
 /** The new year whose fireworks are due now on this device, checked again at midnight and when the page comes back into view. */
 function useNewYearDue(): number | null {
   const [due, setDue] = useState<number | null>(null)
   useEffect(() => {
-    const check = () => setDue(newYearDue(new Date(), previewing() ? null : readNewYearSeen(storage())))
+    const check = () => setDue(newYearDue(new Date(), previewing() ? null : readNewYearSeen(deviceStorage())))
     check()
     const now = new Date()
     const midnight = now.getMonth() === 11 && now.getDate() === 31 ? setTimeout(check, msToMidnight(now) + 500) : undefined
@@ -156,7 +155,7 @@ export function NewYearFireworks({ books, shown, onStory }: { books: readonly Bo
   const [phase, setPhase] = useState<'wait' | 'fireworks' | 'card' | 'done'>('wait')
   useEffect(() => {
     if (due === null || !shown || phase !== 'wait') return
-    markNewYearSeen(storage(), due)
+    markNewYearSeen(deviceStorage(), due)
     setPhase(reducedMotion() ? 'card' : 'fireworks')
   }, [due, shown, phase])
   if (due === null || phase === 'wait' || phase === 'done') return null

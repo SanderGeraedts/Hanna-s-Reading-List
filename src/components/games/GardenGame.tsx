@@ -24,6 +24,7 @@ import type { Code, Garden } from '#/lib/walledGarden'
 import { playChime, playPop } from './gameSound'
 import { GardenThing, WalledBackdrop, fromLawn, lawnPoint } from './GardenArt'
 import { PlushFelt } from '../PlushFelt'
+import { useSecondTap } from '../useSecondTap'
 
 interface Props {
   books: readonly Book[]
@@ -76,6 +77,8 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
   const cellRefs = useRef<(HTMLButtonElement | null)[]>([])
   const now = () => Date.now()
   const next = earned[garden?.o ?? 0]
+  // the button stays where it is with the next packet behind it: a double tap opens one (T-0307)
+  const secondTap = useSecondTap()
 
   const open = () => {
     if (!next) return
@@ -236,7 +239,7 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
           )}
         </p>
         {waiting > 0 && (
-          <button type="button" className="btn primary" onClick={open} disabled={!canOpen(garden, earned)}>
+          <button type="button" className="btn primary" onClick={(e) => !secondTap(e) && open()} disabled={!canOpen(garden, earned)}>
             {next?.golden ? '✨ Open the golden packet' : '🌱 Open a packet'}
           </button>
         )}

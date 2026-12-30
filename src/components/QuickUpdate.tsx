@@ -4,6 +4,7 @@ import type { Book } from '#/lib/library'
 import { finishPatch, parsePosition, position, quickBooks, stepOf, stepPatch } from '#/lib/quickUpdate'
 import { Cover } from './common'
 import { Dialog, DialogFoot } from './Dialog'
+import { useNoTapThrough } from './useSecondTap'
 import { sparkle } from './Sparkles'
 import { daysLeftText, daysToFinish } from '#/lib/finishEstimate'
 import { DartsLookOn } from './darts/lookContext'
@@ -34,6 +35,8 @@ export function QuickUpdate({
   const list = useMemo(() => quickBooks(books), [books])
   // with one book on the go, straight to its card
   const id = pickedId ?? (list.length === 1 ? list[0].id : null)
+  // a double tap on 📖 or on a book must not move on in the card that comes up under the finger
+  useNoTapThrough(open ? (id ?? 'list') : null)
   const picked = id ? books.find((b) => b.id === id) : undefined
 
   const close = () => {
