@@ -25789,12 +25789,6 @@ button.past-bracket-btn:hover {
   display: grid;
   gap: var(--space-3);
 }
-.nook-defs {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-}
 /* the lines under the title sit on the wallpaper: its dark ink */
 .nook-line,
 .nook-explain {
@@ -25805,30 +25799,352 @@ button.past-bracket-btn:hover {
 .nook-line {
   font-weight: 600;
 }
-.nook-layout {
+/* the room: a picture in two shapes, `tall` under 700 px and `wide` above it (T-0278, D-0162) */
+.nook-place {
   display: grid;
-  gap: var(--space-3);
-  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
 }
-.nook-picture {
-  border-radius: var(--radius-card);
+.nook-room {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
   overflow: hidden;
   border: 4px solid #e8d9bf;
-  background: #ecdcc7;
+  border-radius: var(--radius-card);
   line-height: 0;
+  /* until the pictures are there: wall, panelling and floor in their places */
+  background: linear-gradient(#e3b8b8 53%, #efe9e1 53% 72%, #d09a5f 72%);
 }
-.nook-scene {
-  display: block;
+.nook-room.evening {
+  background: linear-gradient(#87525c 53%, #a89a92 53% 72%, #7d4426 72%);
+}
+.nook-room.tall {
+  max-width: 480px;
+  aspect-ratio: 1098 / 1635;
+}
+.nook-room.wide {
+  max-width: max(600px, (100dvh - 220px) * 1.6);
+  aspect-ratio: 2100 / 1312;
+}
+.nook-room-pictures,
+.nook-room-light,
+.nook-room-dim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.nook-room-light.next {
+  opacity: 0;
+}
+.nook-room-light.over {
+  opacity: 1;
+  transition: opacity 0.6s ease-in-out;
+}
+.nook-room-dim {
+  background: rgba(45, 32, 56, 0.22);
+}
+.nook-room-layer {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
+  height: 100%;
+  overflow: visible;
+}
+.nook-room-piece {
+  position: absolute;
+}
+.nook-room-walls,
+.nook-room-view,
+.nook-room-piece {
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+.nook-room-walls.came.shown,
+.nook-room-view.came.shown,
+.nook-room-piece.came.shown {
+  opacity: 1;
+}
+/* the glass is a hole in the room's picture: the view lies behind it */
+.nook-room-glass {
+  position: absolute;
+  overflow: hidden;
+}
+.nook-room-view {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* petals, leaves or snow outside */
+.nook-room-drift i {
+  position: absolute;
+  top: -6%;
+  width: 3.4%;
+  aspect-ratio: 1;
+  border-radius: 80% 10% 80% 30%;
+  background: #f3bccb;
+  animation: nook-drift 13s linear infinite;
+}
+.nook-room-drift.autumn i {
+  background: #d08038;
+}
+.nook-room-drift.winter i {
+  width: 2.6%;
+  border-radius: 50%;
+  background: #fff;
+}
+.nook-room-light.evening .nook-room-drift {
+  opacity: 0.55;
+}
+.nook-room.failed .nook-room-drift {
+  display: none;
+}
+.nook-room-drift i:nth-child(1) { left: 8%; animation-delay: -1s; }
+.nook-room-drift i:nth-child(2) { left: 22%; animation-delay: -8.5s; animation-duration: 16s; }
+.nook-room-drift i:nth-child(3) { left: 34%; animation-delay: -4s; }
+.nook-room-drift i:nth-child(4) { left: 47%; animation-delay: -11s; animation-duration: 15s; }
+.nook-room-drift i:nth-child(5) { left: 58%; animation-delay: -6s; animation-duration: 12s; }
+.nook-room-drift i:nth-child(6) { left: 70%; animation-delay: -2.5s; animation-duration: 17s; }
+.nook-room-drift i:nth-child(7) { left: 81%; animation-delay: -9.5s; }
+.nook-room-drift i:nth-child(8) { left: 92%; animation-delay: -5s; animation-duration: 14s; }
+@keyframes nook-drift {
+  to {
+    transform: translate(-300%, 3400%) rotate(400deg);
+  }
+}
+/* the lamp's glow in the air, which breathes */
+.nook-room-glow {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 214, 140, 0.34), rgba(255, 196, 110, 0.12) 55%, transparent);
+  animation: nook-breathe 6s ease-in-out infinite;
+}
+.nook-room-glow.wide {
+  left: 60%;
+  top: 21%;
+  width: 27%;
+}
+.nook-room-glow.tall {
+  left: 62%;
+  top: 25%;
+  width: 52%;
+}
+@keyframes nook-breathe {
+  50% {
+    opacity: 0.9;
+  }
+}
+/* a piece going in: it settles, its foot fixed */
+.nook-room-piece.pop.came.shown {
+  transform-origin: 50% 100%;
+  animation: nook-settle 0.35s ease-out;
+}
+@keyframes nook-settle {
+  from {
+    transform: translateY(-6px);
+  }
+  55% {
+    transform: scale(1.04, 0.95);
+  }
+}
+.nook-room.still * {
+  animation-play-state: paused;
+}
+.nook-room-sorry {
+  margin: var(--space-2) 0 0;
+  color: var(--header-muted);
+}
+/* the soft dark place under the basket */
+.nook-room-under {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(58, 28, 22, 0.5), rgba(58, 28, 22, 0.24) 60%, transparent);
+}
+/* everything she can tap in the room; what stands in front lies on top */
+.nook-tap {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: #2d2038;
+  font: inherit;
+  cursor: pointer;
+  scroll-margin: 96px 0;
+}
+.nook-tap:disabled {
+  pointer-events: none;
+}
+.nook-spot {
+  z-index: 3;
+  transform: translate(-50%, -50%);
+}
+.nook-spot.spot-ceiling,
+.nook-spot.spot-rug {
+  z-index: 2;
+}
+.nook-spot.spot-lamp,
+.nook-spot.spot-table {
+  z-index: 4;
+}
+.nook-bed-tap {
+  z-index: 5;
+  border-radius: 24px;
+}
+.nook-spot.spot-cushion {
+  z-index: 6;
+}
+.nook-spot.spot-blanket,
+.nook-spot.spot-floor {
+  z-index: 7;
+}
+.nook-basket-tap {
+  z-index: 8;
+  border-radius: 34px 34px 45% 45%;
+}
+.nook-edge-tap {
+  z-index: 9;
+}
+.nook-spot.spot-chair {
+  z-index: 10;
+}
+/* a free place lies over things she sees, so it takes no taps until she is placing */
+.nook-spot.bare {
+  z-index: 1;
+  pointer-events: none;
+}
+.nook-spot.arranging,
+.nook-spot.placing {
+  z-index: 11;
+  pointer-events: auto;
+}
+.nook-spot.arranging:not(.free) {
+  z-index: 12;
+  box-shadow: 0 0 0 1px #2d2038, 0 0 0 3px #fffaf0;
+}
+.nook-spot.spot-rug.arranging:not(.free) {
+  z-index: 10;
+}
+.nook-spot.free:is(.arranging, .placing)::before,
+.nook-spot.free:is(.arranging, .placing)::after,
+.nook-spot.placing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 4px solid rgba(45, 32, 56, 0.55);
+  border-radius: inherit;
+}
+.nook-spot.free:is(.arranging, .placing)::after,
+.nook-spot.placing::after {
+  inset: 1px;
+  border: 2px dashed #fffaf0;
+}
+.nook-spot.placing {
+  animation: nook-pulse 0.7s ease-in-out 2;
+}
+@keyframes nook-pulse {
+  50% {
+    background: rgba(255, 244, 200, 0.45);
+  }
+}
+.nook-spot-plus {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  line-height: 1.2;
+}
+.nook-spot-plus b {
+  width: 28px;
+  border-radius: 50%;
+  background: #fffaf0;
+  font-size: 20px;
+  line-height: 28px;
+}
+.nook-spot-plus span,
+.nook-spot-name {
+  padding: 1px var(--space-2);
+  border-radius: 8px;
+  background: #fffaf0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+/* a name wider than its place runs on towards the middle of the room, never out of it */
+.nook-spot.named {
+  display: flex;
+  align-items: center;
+}
+.nook-spot.named.at-right {
+  flex-direction: row-reverse;
+}
+.nook-spot-name {
+  flex: none;
+  margin-inline: auto;
+  width: max-content;
+  max-width: 96px;
+  text-align: center;
+}
+.nook-room.tall .nook-spot-plus span {
+  display: none;
+}
+.nook-tap:hover {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+/* only the ring: raised, the button would take the presses of what lies over it */
+.nook-tap:focus-visible {
+  outline: 3px solid #2d2038;
+  outline-offset: 0;
+  box-shadow: 0 0 0 5px #fffaf0;
+}
+/* under the room: whose blanket it is, and Arrange */
+.nook-bar {
+  display: grid;
+  gap: var(--space-3);
+}
+.nook-caption {
+  display: grid;
+  gap: var(--space-1);
+  font-weight: 600;
+}
+.nook-caption p {
+  margin: 0;
+}
+.nook-caption .nook-caption-small {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+.nook-caption .album-link {
+  min-height: var(--tap);
+}
+.nook-arrange {
+  min-height: var(--tap);
+}
+.nook-picks {
+  display: grid;
+  gap: var(--space-2);
+}
+@media (min-width: 700px) {
+  /* the card's short line */
+  .nook-bar::before {
+    grid-column: 1 / -1;
+  }
+  .nook-bar {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .nook-picks {
+    display: flex;
+    flex-wrap: wrap;
+  }
 }
 .nook-past h2 {
   margin: 0;
   font-size: var(--fs-section);
   color: var(--page-title);
-}
-.nook-pick {
-  justify-self: stretch;
 }
 .nook-next,
 .nook-basket-empty,
@@ -25872,13 +26188,28 @@ button.past-bracket-btn:hover {
 .nook-offer-card:hover {
   border-color: var(--accent);
 }
+/* on the wall's pink, so that its shadow and a cream piece show */
 .nook-piece-art {
-  width: 64px;
-  height: 56px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 76px;
+  height: 64px;
+  padding: 4px;
+  border-radius: var(--radius-small);
+  background: #eac9c8;
+}
+.nook-piece-art > * {
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
 }
 .nook-offer {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* three beside each other, fewer where large text would break a name inside a word */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max((100% - 2 * var(--space-2)) / 3, 4.75rem)), 1fr));
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -25927,113 +26258,16 @@ button.past-bracket-btn:hover {
   font-weight: 600;
   cursor: pointer;
 }
-/* the 12 spots: invisible until focused; a pulse when a Basket piece for it is tapped */
-.nook-hit {
-  cursor: pointer;
-  outline: none;
-}
-.nook-hit-shape {
-  fill: transparent;
-  stroke: transparent;
-  stroke-width: 2;
-}
-.nook-hit:focus-visible .nook-hit-shape {
-  stroke: #fff;
-  stroke-dasharray: 4 3;
-  fill: rgba(255, 255, 255, 0.16);
-}
-.nook-pulse .nook-hit-shape {
-  animation: nook-pulse 0.7s ease-in-out 2;
-}
-@keyframes nook-pulse {
-  50% {
-    fill: rgba(255, 244, 200, 0.45);
-    stroke: #fff;
-  }
-}
-.nook-pop {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: nook-pop 0.45s ease-out;
-}
-@keyframes nook-pop {
-  from {
-    transform: scale(0.6);
-    opacity: 0;
-  }
-  70% {
-    transform: scale(1.08);
-  }
-}
-.nook-flame,
-.nook-candle-glow {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: nook-flicker 1.6s ease-in-out infinite alternate;
-}
-@keyframes nook-flicker {
-  to {
-    opacity: 0.75;
-    transform: scale(0.94);
-  }
-}
-/* the daybed with the granny blanket and the wool basket (T-0293): a drawn scene of separate layers */
-.nook-daybed {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--paper);
-  color: var(--text);
-  text-align: center;
-  box-shadow: var(--shadow-card);
-}
-.nook-bed-stage {
-  position: relative;
-  width: 100%;
-  max-width: 720px;
-  justify-self: center;
-  line-height: 0;
-}
-.nook-bed-layer {
-  overflow: visible;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
 .nook-bed-blanket,
 .nook-basket-picture {
   position: absolute;
-  pointer-events: none;
 }
 .nook-bed-blanket {
   inset: 0;
-  /* its contact shadow on mattress and wood */
-  filter: drop-shadow(1px 2px 3px rgba(70, 35, 25, 0.5));
 }
-.nook-bed-dog {
-  pointer-events: none;
-}
-.nook-bed-tap {
-  position: absolute;
-  padding: 0;
-  border: 0;
-  border-radius: 24px;
-  background: none;
-  cursor: pointer;
-}
-.nook-basket-tap {
-  border-radius: 34px 34px 45% 45%;
-}
-.nook-bed-tap:hover {
-  box-shadow: 0 0 0 2px var(--accent);
-}
-.nook-bed-tap:focus-visible {
-  outline: 3px solid #2d2038;
-  outline-offset: 0;
-  box-shadow: 0 0 0 5px #fffaf0;
+/* its foot end goes behind the bed's front post, and hangs in front of the rail under the post's round end */
+.nook-bed-blanket.wide {
+  clip-path: polygon(0 0, 56.6% 0, 56.6% 77.5%, 56.9% 78.4%, 57.5% 79%, 100% 79%, 100% 100%, 0 100%);
 }
 .nook-basket-more {
   position: absolute;
@@ -26048,18 +26282,6 @@ button.past-bracket-btn:hover {
   transform: rotate(6deg);
   box-shadow: 0 1px 3px rgba(70, 35, 25, 0.4);
   pointer-events: none;
-}
-.nook-bed-caption {
-  margin: var(--space-2) 0 0;
-  font-weight: 600;
-}
-.nook-bed-small {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--fs-small);
-}
-.nook-daybed .album-link {
-  min-height: var(--tap);
 }
 .nook-sheet-dog {
   display: block;
@@ -26631,34 +26853,23 @@ button.past-bracket-btn:hover {
   margin: 0 auto;
 }
 @media (min-width: 1100px) {
-  .nook-layout {
-    grid-template-columns: minmax(0, 760px) 360px;
-    align-items: start;
-  }
-  .nook-past,
-  .nook-daybed {
-    grid-column: 1;
-  }
-  /* T-0269: Pick a piece / Basket beside the picture, not beside the daybed */
-  .nook-side {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
   .nook-basket-list {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex-wrap: wrap;
     overflow: visible;
-  }
-  .nook-basket-piece {
-    width: 100%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nook-pop,
-  .nook-pulse .nook-hit-shape,
-  .nook-flame,
-  .nook-candle-glow {
+  .nook-room *,
+  .nook-room-piece.pop.came.shown {
     animation: none;
+    transition: none;
+  }
+  .nook-room-drift {
+    display: none;
+  }
+  .nook-spot.placing::after {
+    border-width: 4px;
+    border-style: solid;
   }
 }
 /* ---- 🛂 the reading passport (T-0255): felt outside, cream paper inside, no map ---- */

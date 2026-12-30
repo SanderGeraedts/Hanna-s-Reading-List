@@ -2,42 +2,62 @@ import { PICTURE, foldBoxes } from './basketFold'
 import type { Drape } from './drape'
 
 /**
- * Where everything in the nook's card stands (T-0293, §4 of docs/task-notes/T-0293.md): the bed is drawn in
- * 720 units, the card has a wide and a narrow layout of the same pieces.
+ * Where the blanket and the wool basket lie in the nook's room (T-0278, §5 of docs/task-notes/T-0278.md).
+ * The room is one picture in two layouts; all of this is in px of that picture.
  */
 
+type Line = readonly [right: readonly [number, number], left: readonly [number, number]]
 export interface Layout {
-  /** The picture's own size; `past` is without the basket. */
+  id: 'wide' | 'tall'
   w: number
   h: number
-  past: number
-  /** The bed's size against its 720 units. */
-  bed: number
+  /** Right and left end of twelve full rows, in % of the room: at the back, over the mattress' edge, at the hem. */
+  back: Line
+  fold: Line
+  hem: Line
   /** The basket's width and the middle of its base. */
   basket: { w: number; x: number; y: number }
-  rug: { x: number; y: number; w: number; h: number }
 }
-export const WIDE: Layout = { w: 720, h: 560, past: 384, bed: 1, basket: { w: 300, x: 330, y: 545 }, rug: { x: 330, y: 500, w: 500, h: 110 } }
-export const NARROW: Layout = { w: 360, h: 420, past: 196, bed: 0.5, basket: { w: 230, x: 180, y: 395 }, rug: { x: 180, y: 375, w: 330, h: 90 } }
-export const layoutOf = (width: number) => (width < 600 ? NARROW : WIDE)
-
-/** One square on the bed, in the bed's units. */
-const S = 36
-const RIGHT = 642
-/** The roll of older rows at the foot. */
-const ROLL = 16
-
-/** `rows` rows hanging over the front; `k` turns the bed's units into others. */
-export function drapeOn(rows: number, k: number, rolled = false): { drape: Drape; roll?: Drape } {
-  const over = (left: number, right: number): Drape => {
-    // at the back edge everything is 4% nearer to the middle
-    const back = (x: number) => 360 + (x - 360) * 0.96
-    const p = (x: number, y: number) => [x * k, y * k] as const
-    return { back: [p(back(left), 131), p(back(right), 131)], fold: [p(left, 226), p(right, 226)], hem: [p(left, 334), p(right, 334)], radius: 10 * k, wave: 4 * k }
-  }
-  const right = rolled ? RIGHT - ROLL * 0.6 : RIGHT
-  return { drape: over(right - rows * S, right), ...(rolled && { roll: over(RIGHT + 1 - ROLL, RIGHT + 1) }) }
+export const WIDE: Layout = {
+  id: 'wide', w: 2100, h: 1312,
+  back: [[57.3, 66.5], [33.0, 65.0]], fold: [[55.9, 72.0], [28.5, 70.1]], hem: [[55.8, 82.8], [28.5, 80.3]],
+  basket: { w: 361, x: 754, y: 1273 },
 }
+export const TALL: Layout = {
+  id: 'tall', w: 1098, h: 1635,
+  back: [[73.9, 62.8], [26.5, 62.6]], fold: [[75.6, 67.0], [23.2, 66.7]], hem: [[75.5, 75.2], [23.2, 74.9]],
+  basket: { w: 439, x: 502, y: 1471 },
+}
+/** `wide` when there are 700 px for the room, not by the kind of device. */
+export const layoutOf = (width: number) => (width < 700 ? TALL : WIDE)
+
+const FULL = 12
+/** The roll of older rows at the foot, in rows. */
+const ROLL = 0.44
+/** 7 cm in the room; both cameras see a metre as about 390 px. */
+const RADIUS = 27
+const WAVE = 5
+
+/** `rows` rows hanging over the front; `k` turns the room's px into others. */
+export function drapeOn(l: Layout, rows: number, k: number, rolled = false): { drape: Drape; roll?: Drape } {
+  // `row` counts from the foot end
+  const at = ([right, left]: Line, row: number) => [0, 1].map((i) => ((right[i] + ((left[i] - right[i]) * row) / FULL) / 100) * (i ? l.h : l.w) * k) as [number, number]
+  const over = (from: number, to: number): Drape => ({
+    back: [at(l.back, to), at(l.back, from)],
+    fold: [at(l.fold, to), at(l.fold, from)],
+    hem: [at(l.hem, to), at(l.hem, from)],
+    radius: RADIUS * k,
+    wave: WAVE * k,
+  })
+  return { drape: over(rolled ? ROLL * 0.6 : 0, rows), ...(rolled && { roll: over(0, ROLL) }) }
+}
+
+/** The lamp's light on the yarn in the evening (§6): from the left end to the right, and on the part that hangs. */
+export const EVENING: Record<Layout['id'], { along: readonly (readonly [number, number, number])[]; hanging: number }> = {
+  wide: { along: [[0.83, 0.75, 0.71], [0.8, 0.74, 0.71], [0.92, 0.83, 0.76]], hanging: 0.78 },
+  tall: { along: [[0.76, 0.71, 0.69], [0.91, 0.82, 0.75], [0.99, 0.9, 0.8]], hanging: 0.72 },
+}
+export const EVENING_BASKET = [0.72, 0.65, 0.54] as const
 
 export interface Box {
   x: number
@@ -46,7 +66,7 @@ export interface Box {
   h: number
 }
 
-/** The basket's picture (`PICTURE`, with the hook) in the layout's units. */
+/** The basket's picture (`PICTURE`, with the hook). */
 export function basketBox({ basket }: Layout): Box {
   const k = basket.w / 750
   return { x: basket.x - (PICTURE.w * k) / 2, y: basket.y - PICTURE.h * 0.945 * k, w: PICTURE.w * k, h: PICTURE.h * k }

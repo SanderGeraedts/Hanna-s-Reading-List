@@ -1,3 +1,5 @@
+import { canvasOf, coated, rgbOf } from '../coated'
+import type { Art } from '../coated'
 import { gardenPicture, PICTURE_UNIT } from './gardenPictures'
 import type { GardenPicture } from './gardenPictures'
 import type { GardenScene, MapThing } from './mapThings'
@@ -10,7 +12,7 @@ import type { GardenWeather } from './weather'
  * over it. Plain 2D, no three.js. It knows a list of things and their pictures and nothing of books.
  */
 
-export type Art = CanvasImageSource & { width: number; height: number }
+export type { Art }
 /** A loaded picture by its address, or nothing when it isn't there (yet). */
 export type ArtOf = (src: string) => Art | null | undefined
 
@@ -32,12 +34,6 @@ export interface PaintOptions {
 }
 
 const TAU = Math.PI * 2
-const canvasOf = (w: number, h: number) => {
-  const c = document.createElement('canvas')
-  c.width = Math.max(1, Math.round(w))
-  c.height = Math.max(1, Math.round(h))
-  return c
-}
 
 export const pictureOf = (t: Pick<MapThing, 'name' | 'season' | 'picture'>): GardenPicture | undefined => t.picture ?? gardenPicture(t.name, t.season)
 export const groundPicture = (scene: Pick<GardenScene, 'ground' | 'season'>) => gardenPicture(scene.ground, scene.season)
@@ -59,14 +55,6 @@ export function scenePictures(scene: GardenScene): { first: string[]; later: str
 }
 
 // ---- colours ------------------------------------------------------------------------------------
-
-type RGB = [number, number, number]
-const rgbOf = (colour: string): RGB => {
-  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour.trim())
-  if (!m) return [170, 160, 150]
-  const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1]
-  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB
-}
 
 /** a stone's colour: the book's, two thirds towards stone (D-0155 §5) */
 export function stoneColour(colour: string, season: Season): string {
@@ -122,34 +110,6 @@ function tinted(src: string, art: Art, pic: GardenPicture, colour: string): Art 
   for (let i = 0; i < p.length; i += 4) {
     if (Math.max(p[i], p[i + 1], p[i + 2]) - Math.min(p[i], p[i + 1], p[i + 2]) > 34) continue
     for (let j = 0; j < 3; j++) p[i + j] = Math.min(255, (p[i + j] * k[j]) / 236)
-  }
-  g.putImageData(data, 0, 0)
-  if (tints.size > 400) tints.clear()
-  tints.set(key, c)
-  return c
-}
-
-/** the colours the dog's picture was made in: coat, feathering, nose */
-const DOG_WAS = ['#f6eee2', '#fbf7f0', '#8a5a4e'].map(rgbOf)
-/** Her dog in her own colours. Its file is twice as wide: at the right red is coat, green feathering, blue the nose. */
-function coated(src: string, art: Art, pic: GardenPicture, colours: readonly string[]): Art {
-  const key = `${src}|${colours.join()}`
-  const had = tints.get(key)
-  if (had) return had
-  const c = canvasOf(pic.w, pic.h)
-  const g = c.getContext('2d', { willReadFrequently: true })
-  const both = canvasOf(pic.w * 2, pic.h)
-  const b = both.getContext('2d', { willReadFrequently: true })
-  if (!g || !b) return both
-  b.drawImage(art, 0, 0, pic.w * 2, pic.h)
-  const data = b.getImageData(0, 0, pic.w, pic.h)
-  const mask = b.getImageData(pic.w, 0, pic.w, pic.h).data
-  const p = data.data
-  const by = DOG_WAS.map((was, i) => rgbOf(colours[i] ?? '').map((v, j) => (colours[i] ? v / was[j] : 1)))
-  for (let i = 0; i < p.length; i += 4) {
-    const all = mask[i] + mask[i + 1] + mask[i + 2]
-    if (all < 40) continue
-    for (let j = 0; j < 3; j++) p[i + j] = Math.min(255, (p[i + j] * (mask[i] * by[0][j] + mask[i + 1] * by[1][j] + mask[i + 2] * by[2][j])) / all)
   }
   g.putImageData(data, 0, 0)
   if (tints.size > 400) tints.clear()

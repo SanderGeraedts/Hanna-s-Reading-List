@@ -55,7 +55,7 @@ const SCENES: Array<[RegExp, string]> = [
   [/^\.(?:someday-|dream-)/, 'scene: the dream sky over the Someday bookcase, always a night'],
   [/^\.popup-(?:stage|boards|cast|glue|pull-(?:slot|tab)|leaf)/, 'scene: the desk and the paper pop-up book with its tabs'],
   [/^\.sleep-moon/, 'scene: the twelve moons on their strip of night, on Stats'],
-  [/^\.nook-(?:picture|hit)|nook-pulse/, 'scene: the room in its frame, and the rings round its spots'],
+  [/^\.nook-(?:room|tap|spot|bed)|nook-pulse/, 'scene: the room in its frame, and the rings round its places'],
   [/^\.(?:yarn|blanket|basket)-/, 'scene: the crocheted blanket and the wool basket, with the small pieces that lie on them'],
   [/^\.nook-frame/, 'scene: a past year’s corner in its little wooden frame'],
   [/^\.passport-(?:standing|shelf-board|cover|book|leaf|sparkles|stamp|ink)/, 'scene: her felt passports on their shelf, with their paper pages and stamps'],

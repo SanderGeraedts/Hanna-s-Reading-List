@@ -49,7 +49,12 @@ export const SPOTS = [
 export type SpotId = (typeof SPOTS)[number]['id']
 export const SPOT_COUNT = SPOTS.length
 
-/** Piece i belongs to spot floor(i / 5); names at most 18 characters. */
+/**
+ * Saved by place in this list: never move one. `Sewing box` was `Yarn basket` until her granny
+ * blanket got a wool basket of its own (T-0278).
+ *
+ * Piece i belongs to spot floor(i / 5); names at most 18 characters.
+ */
 export const PIECES: readonly string[] = [
   // chair
   'Rocking chair', 'Wingback chair', 'Beanbag', 'Little sofa', 'Hanging egg chair',
@@ -72,11 +77,13 @@ export const PIECES: readonly string[] = [
   // wall shelf
   'Row of books', 'Plant shelf', 'Teacup shelf', 'Candle shelf', 'Photo frames',
   // floor by the chair
-  'Book stack', 'Fluffy slippers', 'Sleeping dog', 'Yarn basket', 'Floor cushion',
+  'Book stack', 'Fluffy slippers', 'Sleeping dog', 'Sewing box', 'Floor cushion',
   // ceiling
   'Fairy lights', 'Paper star', 'Hanging plant', 'Paper cranes', 'Moon mobile',
 ]
 export const PIECE_COUNT = PIECES.length
+/** What a piece's pictures are called: `heart-cushion` (public/nook/). */
+export const pieceSlug = (piece: number) => PIECES[piece].toLowerCase().replaceAll(' ', '-')
 
 const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
 export const pieceChar = (i: number) => ALPHABET[i]
@@ -344,5 +351,5 @@ export function nookLook(now: Date, search = '', dev = false): NookLook {
 /** A text description of a corner, for a screen reader: "Your 2027 corner: rocking chair, heart cushion …" */
 export function describeCorner(year: number, c: Corner): string {
   const names = c.spots.filter((p): p is number => p !== null).map((p) => PIECES[p].toLowerCase())
-  return names.length ? `Your ${year} corner: ${names.join(', ')}.` : `Your ${year} corner is empty.`
+  return names.length ? `Your ${year} corner: ${names.join(', ')}.` : `Your ${year} corner, without pieces of yours.`
 }

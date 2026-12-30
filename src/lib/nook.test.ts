@@ -242,7 +242,7 @@ describe('the look', () => {
 
   it('describes a corner for a screen reader', () => {
     expect(describeCorner(2027, keepAll([0, 5]))).toBe('Your 2027 corner: rocking chair, heart cushion.')
-    expect(describeCorner(2027, emptyCorner())).toBe('Your 2027 corner is empty.')
+    expect(describeCorner(2027, emptyCorner())).toBe('Your 2027 corner, without pieces of yours.')
   })
 })
 

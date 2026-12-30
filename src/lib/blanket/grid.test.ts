@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NARROW, WIDE, basketBody, drapeOn, edgeBoxes } from './bedShape'
+import { TALL, WIDE, basketBody, drapeOn, edgeBoxes } from './bedShape'
 import { STEPS, TAP, UNDER, dayGrid, gridOf, moveTo, nextStep, scrollFor, sideAt, stepOf } from './grid'
 
 /** Rows, zoom steps and keys of the opened blanket, and the places to tap in the nook (T-0293, §4 to §6 of the design). */
@@ -75,7 +75,7 @@ describe('bringing a square into view', () => {
 
 describe('the bed and the basket in the nook', () => {
   it('the squares on the edge can each be tapped, 44 px or more and none over another, also at 320 px', () => {
-    for (const [l, k] of [[NARROW, 254 / 360], [NARROW, 1], [WIDE, 1], [WIDE, 0.84]] as const) {
+    for (const [l, k] of [[TALL, 288 / 1098], [TALL, 358 / 1098], [WIDE, 692 / 2100], [WIDE, 1088 / 2100]] as const) {
       const boxes = edgeBoxes(l, 3, 44 / k)
       expect(boxes).toHaveLength(3)
       for (const b of boxes) {
@@ -90,15 +90,15 @@ describe('the bed and the basket in the nook', () => {
       // above them enough of the basket is left to open it whole
       expect((front.y - basketBody(l).y) * k).toBeGreaterThan(20)
     }
-    expect(edgeBoxes(NARROW, 1, 44)).toHaveLength(1)
+    expect(edgeBoxes(TALL, 1, 44)).toHaveLength(1)
   })
 
-  it('the blanket begins at the foot end and grows by 36 to the left; older rows make a roll there', () => {
-    const [two, five] = [drapeOn(2, 1).drape, drapeOn(5, 1).drape]
-    expect([two.fold[1][0], five.fold[1][0]]).toEqual([642, 642])
-    expect([two.fold[0][0], five.fold[0][0]]).toEqual([570, 462])
-    expect(drapeOn(5, 1).roll).toBeUndefined()
-    const rolled = drapeOn(12, 0.5, true)
+  it('the blanket begins at the foot end and grows to the left by a twelfth of its full length; older rows make a roll there', () => {
+    const [two, full] = [drapeOn(WIDE, 2, 1).drape, drapeOn(WIDE, 12, 1).drape]
+    expect([two.fold[1][0], full.fold[1][0]].map((x) => (x / WIDE.w) * 100)).toEqual([55.9, 55.9].map((x) => expect.closeTo(x)))
+    expect([two.fold[0][0], full.fold[0][0]].map((x) => (x / WIDE.w) * 100)).toEqual([55.9 - 27.4 / 6, 28.5].map((x) => expect.closeTo(x)))
+    expect(drapeOn(WIDE, 5, 1).roll).toBeUndefined()
+    const rolled = drapeOn(TALL, 12, 0.5, true)
     expect(rolled.roll!.fold[1][0]).toBeGreaterThan(rolled.drape.fold[1][0])
     expect(rolled.drape.fold[0][0]).toBeGreaterThan(0)
   })
