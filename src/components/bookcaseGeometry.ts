@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { CASE, GLOW_END, GLOW_PEAK, UNDER_GLOW, backGlow, edgeGlow, halves, leafSpots, plankShade, sideGlow, topGlow } from '#/lib/bookcase'
 import type { CaseWood } from '#/lib/bookcase'
+import { CASE_BACK, CASE_FRONT, NICHE } from '#/lib/roomWall'
 import { SHELF, caseHeightOf, rowFloorY, rowTopY } from '#/lib/shelfLayout'
 
 /**
@@ -33,9 +34,9 @@ interface Corner {
 const GRAIN = { along: 1.6, across: 0.4 }
 /** the carving, lighter than the wood's trim so it reads from her usual distance: in walnut 1.25 and 1.15 (T-0285 Review) */
 const CARVED = { pages: 1.25 / 1.06, leaves: 1.15 / 1.06 }
-/** the wall behind the case: the wood meets it directly (BookshelfScene's Room) */
-const WALL = -SHELF.depth / 2 - 0.02
-const FRONT = SHELF.depth / 2
+/** the plane behind the case: the wood meets it directly (roomWall.ts) */
+const WALL = CASE_BACK
+const FRONT = CASE_FRONT
 const BACK = -SHELF.depth / 2
 
 class CaseBuilder {
@@ -159,20 +160,22 @@ export function bookcaseGeometry(o: CaseShape): THREE.BufferGeometry {
   // the light is even along a half and softens at its ends: that needs few corners
   const cols = [0, GLOW_END, 0.5, 1 - GLOW_END, 1]
 
+  /** a moulding's end: on a computer no further than the columns, so plinth and cornice run from side to side of the alcove (D-0166) */
+  const endOf = (q: { side: number }) => half + (builtIn ? Math.min(q.side, NICHE.side) : q.side)
   /** a moulding round the front and both sides, up to the wall; `glow` 0–1 on its front */
   const moulding = (line: Outline[], shade: number, glow = 0, shift = 0) => {
     const at = glow ? parts.flatMap(([l, r]) => cols.map((u) => ({ x: l + (r - l) * u, g: edgeGlow(u) * glow }))) : []
     b.grid(
       line.map((q): Corner[] => {
         const n: P3 = [0, q.nu, q.no]
-        const end = half + q.side
+        const end = endOf(q)
         return [{ p: [-end, q.y, FRONT + q.out], n, shade, glow: 0 }, ...at.map((c): Corner => ({ p: [c.x, q.y, FRONT + q.out], n, shade, glow: c.g })), { p: [end, q.y, FRONT + q.out], n, shade, glow: 0 }]
       }),
       'x',
       shift,
     )
     for (const s of [-1, 1])
-      b.grid(line.map((q): Corner[] => [FRONT + q.out, WALL].map((z) => ({ p: [s * (half + q.side), q.y, z], n: [s * q.no, q.nu, 0], shade }))), 'x', shift)
+      b.grid(line.map((q): Corner[] => [FRONT + q.out, WALL].map((z) => ({ p: [s * endOf(q), q.y, z], n: [s * q.no, q.nu, 0], shade }))), 'x', shift)
   }
   /** a flat ledge at height `y`, up or down, from the case's front plane out to a moulding's edge */
   const ledge = (y: number, up: 1 | -1, to: { out: number; side: number }, from: { out: number; side: number }, shade: number) =>
@@ -330,7 +333,7 @@ function cornice(b: CaseBuilder, moulding: Moulding, ledge: Ledge, H: number, ha
   const slab = 0.014
   ledge(H + 0.135, -1, { out: 0.055 - slab, side: 0.1 - slab }, { out: 0.035, side: 0.085 }, 1)
   moulding(rounded(H + 0.135, H + 0.17, 0.055, 0.1, { top: slab, foot: slab }, 3), 1, 0, 34)
-  lid(b, H + 0.17, half, 0.055 - slab, 0.1 - slab)
+  lid(b, H + 0.17, half, 0.055 - slab, NICHE.side)
 
   const z = FRONT + frieze.out
   const y = H + 0.0725

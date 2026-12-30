@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CASE } from '#/lib/bookcase'
 import { SHELF, crownHeight } from '#/lib/shelfLayout'
+import { WALL_FIRE, mantelAt, wallFront } from '#/lib/roomWall'
+import type { LedgePlan } from '#/lib/roomWall'
 import type { ChristmasDecoration, DecorShape } from '#/lib/christmasBatches'
 import { DOORS } from '#/lib/christmas'
 import { WINDOW, weatherWindowSpot } from './CosyExtras'
@@ -211,6 +213,8 @@ export interface ChristmasRoomProps {
   portrait: boolean
   /** the computer's built-in case, with its higher crown (D-0161) */
   builtIn?: boolean
+  /** on a computer: who stands where on the little ledge, since nothing stands on its crown (D-0166) */
+  ledge?: LedgePlan | null
   /** the reading corner is in view (a computer with Reading corner on): the window hangs above it, left of the case */
   corner?: boolean
   /** a darts day from 14:00 (Hanna, 29 November): no fireplace, the stockings put away */
@@ -230,7 +234,6 @@ const FIRE_X = 0.1 + 0.24
 const MANTEL_Y = 0.5
 /** The fireplace's depth from the wall (CosyExtras' FIRE.d); the mantel reaches a little further. */
 const FIRE_DEPTH = 0.16
-const WALL_Z = -SHELF.depth / 2 - 0.02
 
 /** Where the wreath's candles stand across its ring, as a share of its radius: all on the front arc. */
 export const WREATH_ACROSS = [-0.8, -0.27, 0.27, 0.8]
@@ -246,22 +249,22 @@ const TREE_CAMERA = 3.5
  * Where the tree stands and how big. On a computer on the floor by the case's right front
  * corner, where the growing plant stood (it steps aside in December, Hanna 29 November), a
  * little smaller and further back than before so it stays clear of the fireplace's opening even
- * seen from the front; on an upright phone a small tabletop tree on top of the case at the right.
+ * seen from the front (on a computer before the wall beside the case, D-0166); on an upright phone a small tabletop tree on top of the case at the right.
  */
-export function treeSpot(caseWidth: number, caseHeight: number, portrait: boolean): { k: number; x: number; y: number; z: number } {
+export function treeSpot(caseWidth: number, caseHeight: number, portrait: boolean, builtIn = false): { k: number; x: number; y: number; z: number } {
   const side = caseWidth / 2
   if (portrait) return { k: 0.28, x: side - 0.05, y: caseHeight + crownHeight(false), z: 0.08 }
   const k = 0.85
   // its branches just before the case's column and plinth (D-0161), never in them
-  const z = SHELF.depth / 2 + CASE.plinth.out + TREE_REACH * k + 0.005
+  const z = (builtIn ? wallFront(true) : SHELF.depth / 2 + CASE.plinth.out) + TREE_REACH * k + 0.005
   // seen from the camera (about 3.5 m off), what stands nearer looks further out: keep the tree's
   // right edge, as seen, left of the opening; on a very wide case it stands before the column
-  const seenClear = ((side + FIRE_X - FIRE_OPEN_HALF) * (TREE_CAMERA - z)) / (TREE_CAMERA + 0.01) - TREE_REACH * k - 0.01
-  return { k, x: Math.max(side, Math.min(side + 0.02, seenClear)), y: 0, z }
+  const seenClear = (fireOpeningLeft(caseWidth, builtIn) * (TREE_CAMERA - z)) / (TREE_CAMERA + 0.01) - TREE_REACH * k - 0.01
+  return { k, x: Math.max(side - (builtIn ? 0.05 : 0), Math.min(side + 0.02, seenClear)), y: 0, z }
 }
 
 /** The fireplace opening's left edge, from the case's middle (for the tree's test). */
-export const fireOpeningLeft = (caseWidth: number) => caseWidth / 2 + FIRE_X - FIRE_OPEN_HALF
+export const fireOpeningLeft = (caseWidth: number, builtIn = false) => caseWidth / 2 + (builtIn ? WALL_FIRE.x - WALL_FIRE.openW / 2 : FIRE_X - FIRE_OPEN_HALF)
 
 /** The Advent wreath's own room on top of the case: its ring and a little air. */
 export const WREATH_ROOM = 0.09
@@ -319,14 +322,15 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
   const inStack = (x: number, room: number) => !!stack && x + room > stack.left && x - room < stack.right
   const wreathX = wreathTopX(p)
   const wreathPlace = wreathPlaceOf(p)
+  const WALL_Z = wallFront(!!p.builtIn)
   const wreathAt: V3 =
     wreathPlace === 'mantel'
-      ? [side + FIRE_X, MANTEL_Y + 0.03, WALL_Z + FIRE_DEPTH / 2 + 0.025]
+      ? mantelAt(p.caseWidth, !!p.builtIn)
       : wreathPlace === 'cabinet'
         ? [p.cabinetTop![0], p.cabinetTop![1], p.cabinetTop![2]]
         : wreathPlace === 'shelf'
         ? [p.wreathShelf!.x, p.wreathShelf!.y, p.wreathShelf!.z]
-        : [wreathX, top, 0.01]
+        : (p.ledge?.wreath ?? [wreathX, top, 0.01])
   if (p.candles !== null) {
     const at: V3 = wreathAt
     const R = 0.062
@@ -355,7 +359,7 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
   // between the case and the fireplace; on an upright phone, where the floor is out of view, a
   // small tabletop tree on top of the case at the right, clear of the window (T-0146 review)
   // (at the very right end and towards the front, so it stands beside the window, not in front of it)
-  const { k, x: tx, y: ty, z: tz } = treeSpot(p.caseWidth, p.caseHeight, p.portrait)
+  const { k, x: tx, y: ty, z: tz } = treeSpot(p.caseWidth, p.caseHeight, p.portrait, p.builtIn)
   add(solid, [tx, ty, tz], [
     { geometry: new THREE.CylinderGeometry(0.075, 0.055, 0.1, 8), color: '#f5ecd9', position: [0, 0.05, 0] },
     { geometry: cyl(0.02, 0.08, 6), color: '#6b4630', position: [0, 0.13, 0] },
@@ -403,12 +407,14 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
   const order = p.portrait
     ? [...slots].sort((a, b) => Math.abs(a - tx) - Math.abs(b - tx)).map((x) => ({ x }))
     : slots.map((x, i) => ({ x, i })).sort((a, b) => Math.min(a.i, slots.length - 1 - a.i) - Math.min(b.i, slots.length - 1 - b.i))
+  // on a computer nothing stands on the crown: on the little ledge, a touch bigger so near her (D-0166)
+  const places: V3[] = p.ledge ? p.ledge.small : order.map((s) => [s.x, top, 0.06])
   standing.forEach((d, i) => {
-    const s = order[i]
-    if (s) add(solid, [s.x, top, 0.06], decorationPieces(d.shape, d.colour), 0.05)
-    // more than the top of the case holds: under the tree, like presents
+    const s = places[i]
+    if (s) add(solid, s, decorationPieces(d.shape, d.colour), p.ledge ? 0.065 : 0.05)
+    // more than that holds: under the tree, like presents
     else {
-      const a = (i - order.length) * 1.3 + 0.6
+      const a = (i - places.length) * 1.3 + 0.6
       add(solid, [tx + Math.cos(a) * 0.13 * k, ty, tz + Math.abs(Math.sin(a)) * 0.08 * k], decorationPieces(d.shape, d.colour), 0.06 * k)
     }
   })
@@ -437,7 +443,9 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
   if (!p.portrait && !p.dartsDay) {
     const stockingAt = p.fireplace
       ? // both right of the tree, so neither hides behind it (T-0146 review)
-        [0.06, 0.19].map((dx): V3 => [side + FIRE_X + dx, MANTEL_Y - 0.17, WALL_Z + 0.16])
+        p.builtIn
+        ? [-0.062, 0.024].map((dx): V3 => [side + WALL_FIRE.x + dx, MANTEL_Y - 0.17, WALL_Z + WALL_FIRE.mantel.out - 0.012])
+        : [0.06, 0.19].map((dx): V3 => [side + FIRE_X + dx, MANTEL_Y - 0.17, WALL_Z + FIRE_DEPTH])
       : [0.14, 0.26].map((dx): V3 => [side + dx, 0.62, WALL_Z + 0.03])
     stockingAt.forEach((at, i) => {
       add(solid, at, decorationPieces('stocking', i === 0 ? '#c9b1ea' : '#bfe8d4'), 0.16)
@@ -458,7 +466,7 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
 }
 
 export function ChristmasRoom(props: ChristmasRoomProps) {
-  const key = `${props.caseWidth}|${props.caseHeight}|${props.christmas}|${props.doorsOpen}|${props.decorations.map((d) => d.id).join(',')}|${props.candles}|${props.fireplace}|${props.weatherWindow}|${props.portrait}|${props.builtIn}|${props.corner}|${props.dartsDay}|${props.cabinetTop?.join(',')}|${props.wreathShelf?.x}|${props.wreathShelf?.y}|${props.stack?.left}|${props.stack?.right}|${props.lemonTop}`
+  const key = `${props.caseWidth}|${props.caseHeight}|${props.christmas}|${props.doorsOpen}|${props.decorations.map((d) => d.id).join(',')}|${props.candles}|${props.fireplace}|${props.weatherWindow}|${props.portrait}|${props.builtIn}|${props.corner}|${props.dartsDay}|${props.cabinetTop?.join(',')}|${props.wreathShelf?.x}|${props.wreathShelf?.y}|${props.stack?.left}|${props.stack?.right}|${props.lemonTop}|${JSON.stringify(props.ledge ?? null)}`
   const g = useMemo(() => {
     const { solid, glow } = christmasPieces(props)
     return { solid: paint(solid), glow: paint(glow) }

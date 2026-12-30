@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { SHELF } from '#/lib/shelfLayout'
+import { wallFront } from '#/lib/roomWall'
 import { BOARD_ORDER, BULL } from '#/lib/darts/board'
 import type { Board } from '#/lib/darts/board'
 import { BOARD_COLOURS } from './Board'
@@ -184,23 +184,27 @@ function scoreTexture(n: DartsNightRoom) {
   return t
 }
 
+/** how far the oche mat reaches into the room (z); it begins at the wall */
+const MAT_END = 1.42
+
 function NightPieces({ night, x, scoreY, wallZ, lite }: { night: DartsNightRoom; x: number; scoreY: number; wallZ: number; lite: boolean }) {
   const score = `${night.sets?.join('-')}|${night.legs?.join('-')}`
   const texture = useMemo(() => scoreTexture(night), [night.nick, night.her, night.worm, night.theirs, night.genre, score]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => texture.dispose(), [texture])
   // the scoreboard every day; the oche mat and the light only on a darts night (Hanna, 3 December)
   const lit = night.night !== false
+  const matFrom = wallZ + 0.1
   return (
     <group>
       {/* the oche mat with its throw line, on the floor before the board */}
       {lit && (
-        <mesh position={[x, 0.003, wallZ + 0.85]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.46, 1.5]} />
+        <mesh position={[x, 0.003, (matFrom + MAT_END) / 2]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.46, MAT_END - matFrom]} />
           <meshStandardMaterial color="#c9b3f0" roughness={0.95} />
         </mesh>
       )}
       {lit && (
-        <mesh position={[x, 0.005, wallZ + 1.5]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[x, 0.005, MAT_END - 0.1]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[0.46, 0.03]} />
           <meshBasicMaterial color="#ffffff" />
         </mesh>
@@ -220,14 +224,16 @@ function NightPieces({ night, x, scoreY, wallZ, lite }: { night: DartsNightRoom;
 export const BOARD_Y = 1.25
 export const BOARD_RADIUS = 0.16
 export const CABINET = { x: 0.42, xByFire: 0.86, w: 0.36, h: 0.62, d: 0.16 }
+/** The board's middle and the cabinet's, from the case's side; closer to the computer's case, whose wall stands nearer to her (D-0166). */
+export const dartsAt = (builtIn: boolean): { x: number; xByFire: number } => (builtIn ? { x: 0.265, xByFire: 0.65 } : { x: CABINET.x, xByFire: CABINET.xByFire })
 /** The tournament sign's strip and the scoreboard, straight under the board (Hanna, 29 November). */
 export const SIGN_H = 0.05
 export const SCORE_H = 0.17
 
 /** The top of the trophy cabinet when it stands in the fireplace's place: for the Advent wreath. */
-export function cabinetTop(caseWidth: number, lite: boolean): [number, number, number] {
+export function cabinetTop(caseWidth: number, lite: boolean, builtIn = false): [number, number, number] {
   const scale = lite ? 0.8 : 1
-  return [caseWidth / 2 + CABINET.x, CABINET.h * scale, -SHELF.depth / 2 - 0.02 + CABINET.d / 2 + 0.02]
+  return [caseWidth / 2 + dartsAt(builtIn).x, CABINET.h * scale, wallFront(builtIn) + CABINET.d / 2 + 0.02]
 }
 
 /** Heights under the board: the sign's middle, then the scoreboard's middle. */
@@ -293,7 +299,7 @@ const BULB_COLOURS = ['#f7e08a', '#f6c6d6', '#b5e3d0', '#bcdcf5', '#c8b6e2']
  * the board, the crowd's signs on the wall beside it and two coloured stage lights. A handful of
  * draws: the bulbs are one instanced mesh, the signs one banner; a phone gets no extra lights (D-0045).
  */
-function FestivePieces({ signs, x, wallZ, lite }: { signs: readonly string[]; x: number; wallZ: number; lite: boolean }) {
+function FestivePieces({ signs, x, wallZ, lite, k = 1 }: { signs: readonly string[]; x: number; wallZ: number; lite: boolean; /** how wide it all is */ k?: number }) {
   const texture = useMemo(() => crowdTexture(signs), [signs.join('|')]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => texture.dispose(), [texture])
   const BULBS = 15
@@ -304,13 +310,13 @@ function FestivePieces({ signs, x, wallZ, lite }: { signs: readonly string[]; x:
     for (let i = 0; i < BULBS; i++) {
       const t = i / (BULBS - 1)
       // a soft sag between two hooks
-      o.position.set(x - 0.55 + t * 1.1, BOARD_Y + 0.36 - Math.sin(t * Math.PI) * 0.07, wallZ + 0.03)
+      o.position.set(x + (t - 0.5) * 1.1 * k, BOARD_Y + 0.36 - Math.sin(t * Math.PI) * 0.07, wallZ + 0.03)
       o.updateMatrix()
       m.setMatrixAt(i, o.matrix)
       m.setColorAt(i, col.set(BULB_COLOURS[i % BULB_COLOURS.length]))
     }
     return m
-  }, [x, wallZ])
+  }, [x, wallZ, k])
   useEffect(
     () => () => {
       bulbs.geometry.dispose()
@@ -323,7 +329,7 @@ function FestivePieces({ signs, x, wallZ, lite }: { signs: readonly string[]; x:
       <primitive object={bulbs} />
       {/* the crowd's signs, on the wall above the cabinet */}
       <mesh position={[x, BOARD_Y + 0.26, wallZ + 0.011]}>
-        <planeGeometry args={[0.9, 0.11]} />
+        <planeGeometry args={[0.9 * k, 0.11 * k]} />
         <meshBasicMaterial map={texture} toneMapped={false} transparent />
       </mesh>
       {!lite && (
@@ -358,6 +364,7 @@ export function DartsRoom({
   onTrophy,
   night,
   fireplace = false,
+  builtIn = false,
   sign = null,
   festive = null,
 }: {
@@ -365,6 +372,8 @@ export function DartsRoom({
   festive?: readonly string[] | null
   /** the sign under the board on a darts day: the tournament's name, or "Darts night" (dartsDaySign) */
   sign?: string | null
+  /** a computer: the case stands in its alcove, the wall before it (D-0166) */
+  builtIn?: boolean
   /** the cosy room's fireplace is on (T-0144): it takes the spot right of the case */
   fireplace?: boolean
   /** a darts night from 18:00 (T-0152): the oche mat, the lit scoreboard, a soft light */
@@ -384,7 +393,8 @@ export function DartsRoom({
   useEffect(() => () => texture.dispose(), [texture])
   const scale = lite ? 0.8 : 1
   const side = caseWidth / 2
-  const wallZ = -SHELF.depth / 2 - 0.02
+  const wallZ = wallFront(builtIn)
+  const at = dartsAt(builtIn)
   const shelves = cabinetShelves(trophies, lite)
   const W = 0.36
   const H = 0.62
@@ -403,11 +413,11 @@ export function DartsRoom({
   })
   return (
     <group>
-      {night && <NightPieces night={night} x={side + CABINET.x} scoreY={underBoard(scale).score} wallZ={wallZ} lite={lite} />}
-      {sign && <Sign text={sign} x={side + CABINET.x} y={underBoard(scale).sign} wallZ={wallZ} />}
-      {festive && festive.length > 0 && <FestivePieces signs={festive} x={side + CABINET.x} wallZ={wallZ} lite={lite} />}
+      {night && <NightPieces night={night} x={side + at.x} scoreY={underBoard(scale).score} wallZ={wallZ} lite={lite} />}
+      {sign && <Sign text={sign} x={side + at.x} y={underBoard(scale).sign} wallZ={wallZ} />}
+      {festive && festive.length > 0 && <FestivePieces signs={festive} x={side + (builtIn ? 0.42 : at.x)} wallZ={wallZ} lite={lite} k={builtIn ? 0.55 : 1} />}
       <mesh
-        position={[side + CABINET.x, BOARD_Y, wallZ + 0.012]}
+        position={[side + at.x, BOARD_Y, wallZ + 0.012]}
         scale={scale}
         onClick={(e) => {
           e.stopPropagation()
@@ -419,7 +429,7 @@ export function DartsRoom({
         <meshStandardMaterial map={texture} roughness={0.9} />
       </mesh>
       {/* beside the fireplace when it is on (it stands right of the case too), so the cabinet never hides in it */}
-      <group position={[side + (fireplace ? CABINET.xByFire : CABINET.x), 0, wallZ + D / 2 + 0.02]} scale={scale}>
+      <group position={[side + (fireplace ? at.xByFire : at.x), 0, wallZ + D / 2 + 0.02]} scale={scale}>
         <mesh
           position={[0, H / 2, 0]}
           onClick={(e) => {

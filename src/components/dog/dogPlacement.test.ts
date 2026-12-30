@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { CASE } from '#/lib/bookcase'
 import { SHELF } from '#/lib/shelfLayout'
-import { LAMP_AT, LAMP_FOOT, LEMON_DECEMBER_FLOOR, LEMON_DECEMBER_FLOOR_SCALE } from '../RoomExtras'
+import { LAMP_AT, lampFoot, LEMON_DECEMBER_FLOOR, LEMON_DECEMBER_FLOOR_SCALE } from '../RoomExtras'
 import { SHOE_PLAIN } from '../CelebrationRoom'
 import { lemonTreeGeometry } from '../LemonTree'
 import { BASKET_RX, BASKET_RZ, BASKET_TURN, DESK_PROPS, LOGGED_FACING, basketHome, loggedFrame } from './DogInRoom'
@@ -40,7 +40,7 @@ for (const side of [0.55, 0.9, 1.4]) {
   })
   const inCase = (x: number, z: number, m = 0) => x > -side - m && x < side + m && z < front + m
   const [lx, , lz] = LAMP_AT(side, front)
-  const nearLamp = (x: number, z: number, m = GAP) => Math.hypot(x - lx, z - lz) < LAMP_FOOT + m
+  const nearLamp = (x: number, z: number, m = GAP) => Math.hypot(x - lx, z - lz) < lampFoot(false) + m
   const bowl: [number, number] = [hx + DESK_PROPS.bowl[0], hz + DESK_PROPS.bowl[1]]
   const toysAt: [number, number] = [hx + DESK_PROPS.toys[0], hz + DESK_PROPS.toys[1]]
   /** every vertex of the toys (with five found toys and the envelope) on the floor, as placed */
@@ -80,7 +80,7 @@ for (const side of [0.55, 0.9, 1.4]) {
         expect(z).toBeGreaterThan(WALL + GAP)
         expect(nearLamp(x, z)).toBe(false)
       }
-      expect(inBasket(lx, lz, LAMP_FOOT + GAP)).toBe(false)
+      expect(inBasket(lx, lz, lampFoot(false) + GAP)).toBe(false)
     })
 
     it('the lemon tree in December stands beside it, clear of the basket, the lamp, the case and the wall', () => {

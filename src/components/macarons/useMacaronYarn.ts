@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Painted, Painter } from '#/lib/blanket/painter'
+import type { Painter } from '#/lib/blanket/painter'
 import type { MacaronModel } from '#/lib/macaron/paintMacaron'
 import type { Macaron } from '#/lib/macarons'
 
@@ -81,14 +81,14 @@ export function useMacaronYarn(): Yarn {
       const [{ borrowPainter }, { breather }] = await Promise.all([import('#/lib/blanket/painter'), import('#/lib/blanket/loadArt')])
       if (gone) return
       const p = (painter.current ??= borrowPainter())
-      const done = await Promise.allSettled(todo.map(({ macaron, model, px }) => p.paint({ do: 'macaron', model, px, colours: macaron.colours, face: macaron.face })))
+      const done = await Promise.allSettled(todo.map(({ macaron, model, px }) => p.macaron({ model, px, colours: macaron.colours, face: macaron.face })))
       const made = done.map((d) => (d.status === 'fulfilled' ? d.value : null))
       // a year comes as a whole or not at all
-      if (gone || made.includes(null)) return made.forEach((m) => m?.bitmap.close())
+      if (gone || made.includes(null)) return
       const pause = breather()
       const put: [string, HTMLCanvasElement][] = []
-      for (const [i, m] of (made as Painted[]).entries()) {
-        put.push([todo[i].key, canvasWith(m.bitmap)])
+      for (const [i, m] of (made as ImageData[]).entries()) {
+        put.push([todo[i].key, canvasWith(m)])
         await pause()
       }
       if (gone) return
@@ -114,12 +114,12 @@ export function useMacaronYarn(): Yarn {
   return { canvasOf: (key) => kept.current.get(key), isNew: (key) => fresh.has(key), want }
 }
 
-/** The painted picture moves into a canvas as it is, without a copy. */
-function canvasWith(bitmap: ImageBitmap): HTMLCanvasElement {
+/** The painted spots put into an ordinary see-through canvas; not through an ImageBitmap (T-0311, painter.ts). */
+function canvasWith(spots: ImageData): HTMLCanvasElement {
   const c = document.createElement('canvas')
-  c.width = bitmap.width
-  c.height = bitmap.height
-  c.getContext('bitmaprenderer')!.transferFromImageBitmap(bitmap)
+  c.width = spots.width
+  c.height = spots.height
+  c.getContext('2d')!.putImageData(spots, 0, 0)
   return c
 }
 

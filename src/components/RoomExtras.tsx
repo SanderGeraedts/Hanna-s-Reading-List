@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { SHELF, crownHeight } from '#/lib/shelfLayout'
+import { CASE_BACK, MANTEL_TOP, WALL_FIRE, wallFront } from '#/lib/roomWall'
 import type { Room } from '#/lib/room'
 import { lampLightOn } from '#/lib/roomExtras'
 import type { Season } from '#/lib/roomExtras'
@@ -64,6 +65,9 @@ export const LAMP_GLOW = { evening: 1.1, warm: 1.3 } as const
 /** how strongly the shade glows: not by day; 1.1 in the evening, 1.3 with Fairy lights & candles on */
 export const lampShadeGlow = (night: boolean, glow: boolean) => (night ? (glow ? LAMP_GLOW.warm : LAMP_GLOW.evening) : 0)
 
+/** the shade's radii and height, before lampScale */
+export const LAMP_SHADE = { top: 0.1, bottom: 0.13, h: 0.17 } as const
+
 function ReadingLamp({ night, glow = false }: { night: boolean; glow?: boolean }) {
   const g = useMemo(() => {
     // a slim pole on a disc
@@ -71,7 +75,7 @@ function ReadingLamp({ night, glow = false }: { night: boolean; glow?: boolean }
       { geometry: cyl(0.1, 0.02, 14), position: [0, 0.01, 0] },
       { geometry: cyl(0.012, 1.1, 8), position: [0, 0.56, 0] },
     ])
-    const shade = new THREE.CylinderGeometry(0.1, 0.13, 0.17, 14, 1, true)
+    const shade = new THREE.CylinderGeometry(LAMP_SHADE.top, LAMP_SHADE.bottom, LAMP_SHADE.h, 14, 1, true)
     shade.translate(0, LAMP_SHADE_Y, 0)
     shade.deleteAttribute('uv')
     return { pole, shade }
@@ -106,13 +110,20 @@ function ReadingLamp({ night, glow = false }: { night: boolean; glow?: boolean }
 /**
  * Where the floor lamp stands: where it stood beside the armchair, at the case's left shoulder
  * near the wall, now behind her dog's basket (the armchair went, Hanna 30 Nov). Its size as before.
+ * Beside the computer's alcove (D-0166) between the wall and her basket, right of the album shelf.
  */
-export const LAMP_AT = (side: number, front: number): [number, number, number] => [-side - 0.31, 0, front - 0.27]
-export const LAMP_SCALE = 0.88
-/** the shade's middle above the lamp's foot, before LAMP_SCALE */
+export const LAMP_AT = (side: number, front: number, builtIn = false): [number, number, number] => (builtIn ? [-side - 0.19, 0, wallFront(true) + 0.122] : [-side - 0.31, 0, front - 0.27])
+/** a little smaller beside the computer's alcove, so wall shows between its shade and the edge (T-0285 review) */
+export const lampScale = (builtIn: boolean): number => (builtIn ? 0.8 : 0.88)
+/**
+ * The lamp's own light in the evening: how strong, and how far before its pole. Beside the alcove it is
+ * softer and stands further out in the room: 12 cm from the wall it would wash out the alcove's edge.
+ */
+export const lampLight = (builtIn: boolean): { intensity: number; out: number } => (builtIn ? { intensity: 0.22, out: 0.3 } : { intensity: 0.9, out: 0 })
+/** the shade's middle above the lamp's foot, before lampScale */
 export const LAMP_SHADE_Y = 1.18
 /** the lamp disc's radius on the floor, as drawn */
-export const LAMP_FOOT = 0.1 * LAMP_SCALE
+export const lampFoot = (builtIn: boolean): number => 0.1 * lampScale(builtIn)
 
 // ---------------------------------------------------------------------------
 // The plant that grows with the books she finished this year
@@ -123,10 +134,16 @@ export const LAMP_FOOT = 0.1 * LAMP_SCALE
  * it); on a darts day, when the darts corner has the fireplace's place, right of the trophy
  * cabinet; with no fireplace, on the floor by the case's right front corner as before.
  */
-export function plantSpot(caseWidth: number, o: { fireplace: boolean; dartsCorner: boolean; dayRoom: boolean }): { at: [number, number, number]; scale: number } {
+export function plantSpot(caseWidth: number, o: { fireplace: boolean; dartsCorner: boolean; dayRoom: boolean; builtIn?: boolean }): { at: [number, number, number]; scale: number } {
   const side = caseWidth / 2
   const front = SHELF.depth / 2
-  if (o.fireplace) return { at: [side + 0.17, 0.53, -SHELF.depth / 2 - 0.02 + 0.1], scale: 0.75 }
+  if (o.builtIn) {
+    // on the floor clear of the computer's wall (D-0166)
+    const wall = wallFront(true)
+    if (o.fireplace) return { at: [side + WALL_FIRE.x - 0.11, MANTEL_TOP, wall + 0.085], scale: 0.75 }
+    return { at: [side + (o.dartsCorner && o.dayRoom ? 0.64 : 0.16), 0, wall + 0.18], scale: 1 }
+  }
+  if (o.fireplace) return { at: [side + 0.17, MANTEL_TOP, CASE_BACK + 0.1], scale: 0.75 }
   if (o.dartsCorner && o.dayRoom) return { at: [side + 0.88, 0, front + 0.04], scale: 1 }
   return { at: [side + 0.14, 0, front + 0.04], scale: 1 }
 }
@@ -139,15 +156,15 @@ export function plantSpot(caseWidth: number, o: { fireplace: boolean; dartsCorne
  * of view, a small one on top of the case at the left, opposite the little tabletop tree.
  * lemonTreeSpot.test.ts checks it against all of them.
  */
-export const LEMON_DECEMBER_FLOOR = (side: number, front: number): [number, number, number] => [-side - 0.94, 0, front - 0.13]
+export const LEMON_DECEMBER_FLOOR = (side: number, front: number, builtIn = false): [number, number, number] => (builtIn ? [-side - 0.865, 0, wallFront(true) + 0.135] : [-side - 0.94, 0, front - 0.13])
 export const LEMON_DECEMBER_FLOOR_SCALE = 0.9
 export const LEMON_DECEMBER_TOP_SCALE = 0.32
 /** the small tree's half width on top of the case and a little air: nothing else stands there */
 export const LEMON_TOP_ROOM = 0.05
-export function lemonDecemberSpot(caseWidth: number, caseHeight: number, portrait: boolean): { at: [number, number, number]; scale: number } {
+export function lemonDecemberSpot(caseWidth: number, caseHeight: number, portrait: boolean, builtIn = false): { at: [number, number, number]; scale: number } {
   const side = caseWidth / 2
   if (portrait) return { at: [-side + 0.05, caseHeight + crownHeight(false), 0.06], scale: LEMON_DECEMBER_TOP_SCALE }
-  return { at: LEMON_DECEMBER_FLOOR(side, SHELF.depth / 2), scale: LEMON_DECEMBER_FLOOR_SCALE }
+  return { at: LEMON_DECEMBER_FLOOR(side, SHELF.depth / 2, builtIn), scale: LEMON_DECEMBER_FLOOR_SCALE }
 }
 
 // ---------------------------------------------------------------------------
@@ -273,6 +290,7 @@ export function RoomExtras({
   lite,
   /** the reading corner fits beside the case: false on an upright phone, where only slivers of it showed (T-0120) */
   corner = true,
+  builtIn = false,
   christmas = false,
   plantAt = null,
 }: {
@@ -288,6 +306,8 @@ export function RoomExtras({
   season: Season
   lite: boolean
   corner?: boolean
+  /** a computer: the case stands in its alcove, the wall before it (D-0166) */
+  builtIn?: boolean
 }) {
   const side = caseWidth / 2
   const front = SHELF.depth / 2
@@ -296,10 +316,10 @@ export function RoomExtras({
       {/* the reading lamp at the case's left shoulder, behind her dog's basket (the armchair went,
           Hanna 30 Nov; the basket stands where it stood) */}
       {room.readingCorner && corner && (
-        <group position={LAMP_AT(side, front)} scale={LAMP_SCALE}>
+        <group position={LAMP_AT(side, front, builtIn)} scale={lampScale(builtIn)}>
           <ReadingLamp night={night} glow={room.eveningGlow} />
           {/* on a computer the lamp lights its corner at night; never on a phone */}
-          {lampLightOn({ night, readingCorner: true, lite }) && <pointLight position={[0, 1.14, 0]} intensity={0.9} distance={2.2} decay={2} color="#ffd79a" />}
+          {lampLightOn({ night, readingCorner: true, lite }) && <pointLight position={[0, 1.14, lampLight(builtIn).out]} intensity={lampLight(builtIn).intensity} distance={2.2} decay={2} color="#ffd79a" />}
         </group>
       )}
       {/* the lemon tree in the plant's pot (D-0131); in December plantAt moves it aside for the Christmas tree */}

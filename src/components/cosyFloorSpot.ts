@@ -1,7 +1,9 @@
 import { SHELF } from '#/lib/shelfLayout'
 import { cosyLayout } from './CosyFloor'
 import type { CosyLayout, Keep } from './CosyFloor'
-import { DESK_PROPS, basketHome } from './dog/DogInRoom'
+import { BUILT_IN_PROPS, DESK_PROPS, basketHome } from './dog/DogInRoom'
+import type { BasketProps } from './dog/DogInRoom'
+import { plantSpot } from './RoomExtras'
 import { buildToys } from './dog/dogProps'
 import { TREE_REACH, treeSpot } from './ChristmasRoom'
 import { SUITCASE, suitcaseSpot } from './HolidaySuitcase'
@@ -12,10 +14,11 @@ import { SUITCASE, suitcaseSpot } from './HolidaySuitcase'
  * circle per 1 cm cell it touches, so a toy reads at most 7 mm bigger than it is.
  */
 export const TOY_CELL = 0.01
-let toyCells: Keep[] | null = null
-export function toysKeep(): Keep[] {
-  if (toyCells) return toyCells
-  const mesh = buildToys('low', 3, { found: ['a', 'b', 'c', 'd', 'e'], envelope: true, envelopeAt: DESK_PROPS.envelope })
+const toyCells = new Map<BasketProps, Keep[]>()
+export function toysKeep(props: BasketProps = DESK_PROPS): Keep[] {
+  const known = toyCells.get(props)
+  if (known) return known
+  const mesh = buildToys('low', 3, { found: ['a', 'b', 'c', 'd', 'e'], envelope: true, envelopeAt: props.envelope })
   const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry
   const p = g.attributes.position
   const cells = new Map<string, Keep>()
@@ -37,8 +40,9 @@ export function toysKeep(): Keep[] {
   }
   if (g !== mesh.geometry) g.dispose()
   mesh.geometry.dispose()
-  toyCells = [...cells.values()]
-  return toyCells
+  const list = [...cells.values()]
+  toyCells.set(props, list)
+  return list
 }
 
 /**
@@ -48,31 +52,33 @@ export function toysKeep(): Keep[] {
  * cluster lies in the same place every day. The basket, lamp, bedtime tray and pillow stand
  * further left, beside the case. cosyFloor.test.ts checks the real shapes against it.
  */
-export function cosyKeep(caseWidth: number, caseHeight = 2): Keep[] {
+export function cosyKeep(caseWidth: number, caseHeight = 2, builtIn = false): Keep[] {
   const side = caseWidth / 2
   const front = SHELF.depth / 2
-  const [hx, , hz] = basketHome(side, front)
+  const [hx, , hz] = basketHome(side, front, builtIn)
+  const at = builtIn ? BUILT_IN_PROPS : DESK_PROPS
+  const plant = plantSpot(caseWidth, { fireplace: false, dartsCorner: false, dayRoom: false, builtIn }).at
   const season = { x: side - 0.16, z: front + 0.3 }
-  const tree = treeSpot(caseWidth, caseHeight, false)
+  const tree = treeSpot(caseWidth, caseHeight, false, builtIn)
   const suitcase = suitcaseSpot(caseWidth, front)
   return [
-    { x: hx + DESK_PROPS.bowl[0], z: hz + DESK_PROPS.bowl[1], r: 0.08 },
-    ...toysKeep().map((k) => ({ ...k, x: hx + DESK_PROPS.toys[0] + k.x, z: hz + DESK_PROPS.toys[1] + k.z })),
-    { x: hx + 0.2, z: hz + 0.2, r: 0.05 },
+    { x: hx + at.bowl[0], z: hz + at.bowl[1], r: 0.08 },
+    ...toysKeep(at).map((k) => ({ ...k, x: hx + at.toys[0] + k.x, z: hz + at.toys[1] + k.z })),
+    { x: hx + at.ball[0], z: hz + at.ball[1], r: 0.05 },
     // the season's pieces: the pumpkins (the widest), the tree, the flower pots
     { x: season.x - 0.16, z: season.z, r: 0.09 },
     { x: season.x, z: season.z + 0.03, r: 0.11 },
     { x: season.x + 0.16, z: season.z + 0.06, r: 0.06 },
     { x: season.x - 0.14, z: season.z + 0.02, r: 0.06 },
     { x: tree.x, z: tree.z, r: TREE_REACH * tree.k },
-    { x: side + 0.14, z: front + 0.04, r: 0.17 },
+    { x: plant[0], z: plant[2], r: 0.17 },
     { x: suitcase.x, z: suitcase.z, r: Math.hypot(SUITCASE.w, SUITCASE.d) / 2 },
   ]
 }
 
 /** Where the cosy floor lies on a computer, for this case (cosyLayout). */
-export function cosyFloorLayout(caseWidth: number): CosyLayout {
+export function cosyFloorLayout(caseWidth: number, builtIn = false): CosyLayout {
   const side = caseWidth / 2
-  const [hx] = basketHome(side, SHELF.depth / 2)
-  return cosyLayout(cosyKeep(caseWidth), hx + DESK_PROPS.bowl[0])
+  const [hx] = basketHome(side, SHELF.depth / 2, builtIn)
+  return cosyLayout(cosyKeep(caseWidth, 2, builtIn), hx + (builtIn ? BUILT_IN_PROPS : DESK_PROPS).bowl[0])
 }

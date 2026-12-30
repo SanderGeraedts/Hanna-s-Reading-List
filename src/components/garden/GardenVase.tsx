@@ -5,17 +5,21 @@ import { useCreaturesApi } from '../creatures/CreaturesContext'
 
 /**
  * The flower she picked in the garden today (handover TODO LIST part 2, item 10a), in a little
- * vase on top of the bookcase at its left end: only on the day she picked it, and a sprig of holly
- * in winter. Scenery: a tap goes through it.
+ * vase: only on the day she picked it, and a sprig of holly in winter. On a phone on top of the
+ * bookcase at its left end; on a computer on the mantel or the little ledge (D-0166), `at` says where.
+ * Scenery: a tap goes through it.
  */
-export function GardenVase({ caseWidth, top }: { caseWidth: number; top: number }) {
+export function useVaseToday() {
   const { choices } = useCreaturesApi()
   const today = localDay()
-  const what = useMemo(() => vaseToday(choices.log, today), [choices.log, today])
+  return useMemo(() => vaseToday(choices.log, today), [choices.log, today])
+}
+
+export function GardenVase({ what, at }: { what: ReturnType<typeof useVaseToday>; at: [number, number, number] }) {
   if (!what) return null
   const holly = what === 'holly'
   return (
-    <group name="garden-vase" position={[-caseWidth / 2 + 0.09, top, 0]}>
+    <group name="garden-vase" position={at}>
       {/* the vase: a small glazed jar */}
       <mesh position={[0, 0.04, 0]} raycast={() => null}>
         <cylinderGeometry args={[0.022, 0.03, 0.08, 10]} />

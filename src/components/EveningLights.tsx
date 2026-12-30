@@ -2,7 +2,8 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { SHELF, crownHeight } from '#/lib/shelfLayout'
+import { crownHeight } from '#/lib/shelfLayout'
+import { NICHE, ceilingAt, wallFront } from '#/lib/roomWall'
 import { mergePainted } from './CosyExtras'
 import type { Piece } from './CosyExtras'
 
@@ -17,9 +18,6 @@ import type { Piece } from './CosyExtras'
  */
 
 type V3 = [number, number, number]
-
-/** the wall's front, where the fairy lights hang (as CosyExtras' WALL_Z) */
-const WALL_Z = -SHELF.depth / 2 - 0.02
 
 /** The fairy lights on the wall (Design: wire, pins, sag, tails, bulbs). */
 export const WALL_LIGHTS = {
@@ -37,28 +35,38 @@ export const WALL_LIGHTS = {
   bulbDay: '#efe6d0',
   bulbLit: '#ffcf8a',
   /** in front of the wall, so nothing flickers into it */
-  z: WALL_Z + 0.008,
+  offWall: 0.008,
+  /** on a computer (D-0166): past the alcove's corners, and just under the ceiling, before the cornice */
+  builtIn: { out: 0.1, under: 0.012 },
 } as const
 
-/** The wire's path on the wall, from the left tail's end to the right tail's end, and its pins. */
+/**
+ * The wire's path on the wall, from the left tail's end to the right tail's end, and its pins. On a
+ * computer it runs along the ceiling before the cornice, or over the alcove of a lower case, and its
+ * tails hang down the wall at the alcove's corners (D-0166).
+ */
 export function wallLightsPath(caseWidth: number, caseHeight: number, builtIn = false): { points: THREE.Vector3[]; pins: number[]; pinY: number } {
   const L = WALL_LIGHTS
-  const x0 = -caseWidth / 2 - L.out
-  const x1 = caseWidth / 2 + L.out
-  const pinY = caseHeight + crownHeight(builtIn) + L.pinUp
+  const out = builtIn ? L.builtIn.out : L.out
+  const z = wallFront(builtIn) + L.offWall
+  const x0 = -caseWidth / 2 - out
+  const x1 = caseWidth / 2 + out
+  const crownTop = caseHeight + crownHeight(builtIn)
+  const ceiling = ceilingAt(crownTop, builtIn)
+  const pinY = ceiling !== null ? ceiling - L.builtIn.under : crownTop + (builtIn ? NICHE.splay : 0) + L.pinUp
   const spans = Math.max(1, Math.round((x1 - x0) / L.pinEvery))
   const pins = Array.from({ length: spans + 1 }, (_, i) => x0 + ((x1 - x0) * i) / spans)
   const points: THREE.Vector3[] = []
   // the left tail, hanging straight down the wall to the first pin
   const tailSteps = 4
-  for (let i = 0; i < tailSteps; i++) points.push(new THREE.Vector3(x0, pinY - L.tail * (1 - i / tailSteps), L.z))
+  for (let i = 0; i < tailSteps; i++) points.push(new THREE.Vector3(x0, pinY - L.tail * (1 - i / tailSteps), z))
   const per = 12
   for (let s = 0; s < spans; s++)
     for (let i = 0; i < per; i++) {
       const u = i / per
-      points.push(new THREE.Vector3(pins[s] + (pins[s + 1] - pins[s]) * u, pinY - Math.sin(u * Math.PI) * L.sag, L.z))
+      points.push(new THREE.Vector3(pins[s] + (pins[s + 1] - pins[s]) * u, pinY - Math.sin(u * Math.PI) * L.sag, z))
     }
-  for (let i = 0; i <= tailSteps; i++) points.push(new THREE.Vector3(x1, pinY - L.tail * (i / tailSteps), L.z))
+  for (let i = 0; i <= tailSteps; i++) points.push(new THREE.Vector3(x1, pinY - L.tail * (i / tailSteps), z))
   return { points, pins, pinY }
 }
 
@@ -227,11 +235,13 @@ const HALO_COLOUR = '#ffb866'
 /** The patches: a band behind each span of the fairy lights, a round one under each candle, a bigger one behind the lamp. */
 export function halos(o: { caseWidth: number; caseHeight: number; candles: V3[]; lamp: V3 | null; builtIn?: boolean }): Halo[] {
   const { pins, pinY } = wallLightsPath(o.caseWidth, o.caseHeight, o.builtIn)
+  const wall = wallFront(!!o.builtIn)
   const out: Halo[] = []
   for (let i = 0; i + 1 < pins.length; i++)
-    out.push({ at: [(pins[i] + pins[i + 1]) / 2, pinY - WALL_LIGHTS.sag / 2, WALL_Z + 0.004], w: (pins[i + 1] - pins[i]) * 1.25, h: 0.12, facing: 'wall', strength: 0.55 })
+    out.push({ at: [(pins[i] + pins[i + 1]) / 2, pinY - WALL_LIGHTS.sag / 2, wall + 0.004], w: (pins[i + 1] - pins[i]) * 1.25, h: 0.12, facing: 'wall', strength: 0.55 })
   for (const c of o.candles) out.push({ at: [c[0], 0.0075, c[2]], w: 0.36, h: 0.36, facing: 'floor', strength: 0.5 })
-  if (o.lamp) out.push({ at: [o.lamp[0], o.lamp[1], WALL_Z + 0.003], w: 0.7, h: 0.7, facing: 'wall', strength: 0.35 })
+  // (softer beside the computer's alcove, whose edge it would wash out: T-0285 review)
+  if (o.lamp) out.push({ at: [o.lamp[0], o.lamp[1], wall + 0.003], w: 0.7, h: 0.7, facing: 'wall', strength: o.builtIn ? 0.15 : 0.35 })
   return out
 }
 
