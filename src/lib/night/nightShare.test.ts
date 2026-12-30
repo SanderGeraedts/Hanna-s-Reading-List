@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '../library'
 import { addDays } from '../creatures/days'
-import { SHARE_SCENE, SHARE_SIZE, nightShareSpec, renderNightImage, shareLayer } from './nightShare'
+import { SHARE_SCENE, SHARE_SIZE, nightShareSpec, renderNightImage, shareLayer, sharePieces, withPieces } from './nightShare'
 
 const nights = (from: string, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i))
 
@@ -137,5 +137,46 @@ describe('the sheep in the share picture (T-0276)', () => {
     asked[2].onerror?.()
     await expect(drawing).rejects.toThrow('Could not draw the sheep')
     expect(done).toEqual([])
+  })
+})
+
+describe('the toys in the share picture (T-0304)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const scene = () => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    el.innerHTML = '<g><g class="night-plain-places"></g><image class="night-hill-picture" data-src="/night/hill.webp"></image></g><g><circle class="night-star-plain"/><image class="s" data-src="/night/star.webp"></image></g><g><circle class="night-star-plain"/><image class="s" data-src="/night/star.webp"></image></g><image class="dog" href="data:dog"></image>'
+    return el
+  }
+
+  it('fetches each file once and puts it in as data; the plain fence and stage make way for the hill', async () => {
+    const fetched = vi.fn(async (_src: string) => new Response(new Blob(['x'], { type: 'image/webp' })))
+    vi.stubGlobal('fetch', fetched)
+    const svg = scene()
+    const pieces = await sharePieces(svg)
+    expect(fetched.mock.calls.map((c) => c[0]).sort()).toEqual(['/night/hill.webp', '/night/star.webp'])
+    const done = withPieces(svg, pieces)
+    const hrefs = [...done.querySelectorAll('image')].map((i) => i.getAttribute('href'))
+    expect(hrefs).toHaveLength(4)
+    for (const h of hrefs) expect(h).toMatch(/^data:/)
+    expect(done.querySelector('[data-src], .night-plain-places, .night-star-plain')).toBeNull()
+    // the page's own copy keeps everything for the next time
+    expect(svg.querySelectorAll('[data-src]')).toHaveLength(3)
+    expect(svg.querySelectorAll('.night-star-plain')).toHaveLength(2)
+    expect(svg.querySelector('.night-plain-places')).toBeTruthy()
+  })
+
+  it('without a signal keeps the plain hill with its fence and stage, and leaves no hole', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('offline')
+    })
+    const done = withPieces(scene(), await sharePieces(scene()))
+    expect([...done.querySelectorAll('image')].map((i) => i.getAttribute('class'))).toEqual(['dog'])
+    expect(done.querySelector('.night-plain-places')).toBeTruthy()
+    expect(done.querySelectorAll('.night-star-plain')).toHaveLength(2)
+  })
+
+  it('takes a web page that comes instead of a picture for no picture', async () => {
+    vi.stubGlobal('fetch', async () => new Response(new Blob(['<html>'], { type: 'text/html' })))
+    expect((await sharePieces(scene())).size).toBe(0)
   })
 })

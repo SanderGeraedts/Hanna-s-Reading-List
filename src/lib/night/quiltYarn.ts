@@ -9,6 +9,7 @@ import type { SheepKind } from '../garden/sheep'
 
 /** Squares side by side. */
 export const QUILT_COLS = 4
+export const quiltRows = (n: number) => Math.ceil(n / QUILT_COLS)
 
 /** The yarn of the joins and the border, the same as the blanket's. */
 export { CREAM } from '../blanket/yarnColours'

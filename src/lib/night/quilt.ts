@@ -2,7 +2,7 @@ import type { Book } from '../library'
 import { localDay } from '../library'
 import { allSheep } from '../garden/sheep'
 import type { Sheep } from '../garden/sheep'
-import { QUILT_COLS, stitchSpots } from './quiltYarn'
+import { QUILT_COLS, quiltRows, stitchSpots } from './quiltYarn'
 
 /**
  * The patchwork quilt (Night page, Hanna, 4 December 2026): the hill holds only THIS MONTH's
@@ -62,8 +62,7 @@ export function quiltAlbum(books: readonly Book[], today = localDay()): Quilt[] 
 export const quiltLine = (q: Quilt) => `${q.year} · ${q.squares.length} ${q.squares.length === 1 ? 'square' : 'squares'} · ${q.sheep} sheep`
 
 /** The quilt's layout: four squares wide, as many rows as it needs. */
-export { QUILT_COLS, stitchSpots }
-export const quiltRows = (n: number) => Math.ceil(n / QUILT_COLS)
+export { QUILT_COLS, quiltRows, stitchSpots }
 
 /** The month (1–12) of a quilt square. */
 export const squareMonth = (sq: { month: string }) => Number(sq.month.slice(5, 7))

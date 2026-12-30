@@ -1,7 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Painted } from '#/lib/blanket/painter'
+import type { Season } from '#/lib/garden/seasons'
 import type { NightHill } from '#/lib/night/flockSpots'
 import type { Quilt } from '#/lib/night/quilt'
+import { tuftSrc } from '#/lib/night/scenePictures'
+import { Piece } from './HillPicture'
 import { PlainQuilt, quiltOutline, tuftSpots } from './QuiltDrawing'
 import { deviceScale, useQuiltYarn } from './useQuiltYarn'
 
@@ -94,23 +97,15 @@ export function QuiltOnGrass({ quilt, hill, blur, yarn = null, plain }: OnGrass 
   )
 }
 
-export function QuiltTufts({ quilt, hill }: { quilt: Quilt; hill: NightHill }) {
+/** A few of the hill's own tufts (or a bit of snow) in front of its hem. */
+export function QuiltTufts({ quilt, hill, season, share }: { quilt: Quilt; hill: NightHill; season: Season; share: boolean }) {
   const [a, , c, d, e, f] = quiltMatrix(hill)
+  const size = hill.phone ? 8 : 10
   return (
-    <path
-      className="night-quilt-tufts"
-      aria-hidden="true"
-      d={tuftSpots(quilt.squares.length)
-        .map(({ x, y }) => {
-          const at = `M${(a * x + c * y + e).toFixed(1)} ${(d * y + f + 1.2).toFixed(1)}l`
-          return `${at}-1.5 -3.2${at}1.5 -3.2`
-        })
-        .join('')}
-      fill="none"
-      stroke="#8fb59a"
-      strokeWidth={0.9}
-      strokeLinecap="round"
-      opacity={0.7}
-    />
+    <g className="night-quilt-tufts" aria-hidden="true">
+      {tuftSpots(quilt.squares.length).map(({ x, y }, i) => (
+        <Piece key={i} src={tuftSrc(season)} share={share} x={a * x + c * y + e - size / 2} y={d * y + f + 1.2 - size * 0.72} width={size} height={size} />
+      ))}
+    </g>
   )
 }
