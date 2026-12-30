@@ -106,6 +106,10 @@ export const CELEBRATION_PREVIEWS: Record<
   'nook-blanket-january': { at: [2027, 1, 3, 10, 0] },
   'nook-blanket-all': { at: [2027, 10, 10, 10, 0] },
   'nook-blanket-dog': { at: [2027, 9, 20, 10, 0] },
+  // 🧵 the Night page's crocheted sheep quilt (T-0302, nightQuiltDemo.ts): eleven months, every kind of sheep, January
+  'night-quilt': { at: [2027, 12, 30, 22, 0] },
+  'night-quilt-kinds': { at: [2027, 12, 30, 22, 0] },
+  'night-quilt-january': { at: [2027, 1, 20, 22, 0] },
   // 🍭 the Sweet shop (T-0265): today, with made-up jars this year and before, or an empty year
   sweets: { todayAt: [12, 0] },
   'sweets-empty': { todayAt: [12, 0] },

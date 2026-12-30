@@ -13,6 +13,8 @@ const FIBRE = fibre()
 reseed(7)
 const RINGS = [1, 2, 3, 4, 5].map(ring)
 const JOINS = joins()
+/** The blanket's square: its rings, each in one or more parts, and the cream join on the odd ring 5. The quilt has its own (night.js). */
+const BLANKET = { rings: RINGS, joins: JOINS, joinOdd: true }
 
 const ren = new T.WebGLRenderer({ antialias: false })
 ren.shadowMap.enabled = true
@@ -43,7 +45,7 @@ function add(o, geo, mats) {
 }
 
 /** The average of many lights, one after the other: a soft window at the top left plus the whole sky. */
-function light(sc, px, view, cx = 0, cy = 0, lights = LIGHTS) {
+export function light(sc, px, view, cx = 0, cy = 0, lights = LIGHTS) {
   ren.setSize(8, 8)
   const cam = new T.OrthographicCamera(-view / 2, view / 2, view / 2, -view / 2, 0.1, 200)
   cam.position.set(cx, cy, 50)
@@ -119,46 +121,49 @@ const BESIDE = { all: [1, 1], none: [0, 0], row: [1, 0], column: [0, 1] }
 
 /** The square, with the neighbours in `field`; `over` lies on it (a shape), only its shadow counts.
  * `part` = the ring that is being crocheted and which of its sides there are. */
-function square(pass, field, over, part) {
+function square(pass, field, over, part, set = BLANKET) {
   const sc = new T.Scene()
   const [across, down] = BESIDE[field]
   for (let x = -across; x <= across; x++)
     for (let y = -down; y <= down; y++) {
       const o = new T.Group()
       o.position.set(x * SIDE, y * SIDE, 0)
-      RINGS.forEach((sides, i) =>
+      set.rings.forEach((sides, i) =>
         sides.forEach((g, q) => (part ? i + 1 > part.ring || (i + 1 === part.ring && !part.sides.includes(q)) : false) || add(o, g, paint(pass, pass === 'where' ? [1, 1, 1] : i % 2 ? EVEN : ODD))),
       )
-      if (!part) add(o, JOINS, paint(pass, pass === 'where' ? [1, 0, 0] : ODD))
+      if (!part) add(o, set.joins, paint(pass, pass === 'where' ? [1, 0, 0] : set.joinOdd ? ODD : EVEN))
       sc.add(o)
     }
   const back = new T.Mesh(new T.PlaneGeometry(400, 400), paint(pass, pass === 'where' ? [0, 0, 0] : HOLE)[0])
   back.position.z = -0.32
   back.receiveShadow = true
   sc.add(back)
-  if (over) {
-    const ghost = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
-    for (const g of over.geos) {
-      const m = new T.Mesh(g.g, ghost)
-      m.castShadow = true
-      m.position.copy(over.at)
-      m.scale.set(over.mirror ? -over.scale : over.scale, over.scale, over.scale)
-      m.rotation.z = over.turn
-      sc.add(m)
-    }
-  }
+  if (over) for (const g of over.geos) sc.add(ghost(g, over))
   return sc
 }
 
-/** A shape by itself, in its one or two parts. */
-function shape(pass, o) {
+function place(m, o) {
+  m.position.copy(o.at)
+  m.scale.set(o.mirror ? -o.scale : o.scale, o.scale, o.scale)
+  m.rotation.z = o.turn
+}
+const UNSEEN = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
+/** Throws its shadow without being seen itself. */
+export function ghost(geo, o) {
+  const m = new T.Mesh(geo.g, UNSEEN)
+  m.castShadow = true
+  place(m, o)
+  return m
+}
+
+/** A shape by itself, in its one or two parts. `under`: what lies on it later, of which it only gets the shadow. */
+export function shape(pass, o) {
   const sc = new T.Scene()
   const g = new T.Group()
   o.geos.forEach((geo, i) => add(g, geo, paint(pass, pass === 'where' ? [1, 1, 1] : i ? EVEN : ODD)))
-  g.position.copy(o.at)
-  g.scale.set(o.mirror ? -o.scale : o.scale, o.scale, o.scale)
-  g.rotation.z = o.turn
+  place(g, o)
   sc.add(g)
+  for (const geo of o.under ?? []) sc.add(ghost(geo, o))
   return sc
 }
 
@@ -176,7 +181,7 @@ export const SHAPES = {
 }
 
 /** Spots per square, and the strip outside it that holds the outer half of its join. */
-const LARGE = 1008
+export const LARGE = 1008
 const SMALL = 288
 const RIM = 49
 // a few spots more of everything, so that the picture's compression doesn't touch the seams
@@ -186,7 +191,7 @@ const PAD = 14
 const bare = (lit, gloss) => Math.max(0, lit - gloss)
 
 /** Light, share and cover of a render, as bytes. */
-function measure(lit, gloss, where, px) {
+export function measure(lit, gloss, where, px) {
   const art = emptyArt(px, px)
   for (let p = 0, i = 0; p < px * px; p++, i += 4) {
     const g = gloss[i]
@@ -202,13 +207,14 @@ function measure(lit, gloss, where, px) {
   return art
 }
 
-const views = { px: LARGE + 2 * RIM, view: (SIDE * (LARGE + 2 * RIM)) / LARGE }
+const viewOf = (rim) => ({ px: LARGE + 2 * rim, view: (SIDE * (LARGE + 2 * rim)) / LARGE })
+const views = viewOf(RIM)
 
-function measureSquare() {
-  const { px, view } = views
-  const [field, alone, inRow, inColumn] = ['all', 'none', 'row', 'column'].map((f) => measure(light(square('light', f), px, view), light(square('gloss', f), px, view), light(square('where', f), px, view), px))
+export function measureSquare(set = BLANKET, rim = RIM, pad = PAD) {
+  const { px, view } = viewOf(rim)
+  const [field, alone, inRow, inColumn] = ['all', 'none', 'row', 'column'].map((f) => measure(light(square('light', f, undefined, undefined, set), px, view), light(square('gloss', f, undefined, undefined, set), px, view), light(square('where', f, undefined, undefined, set), px, view), px))
   // the square as it lies among others, and round it the outer half of its join when nothing lies beside it
-  const deep = RIM + PAD
+  const deep = rim + pad
   // along an edge the joins of the neighbours run on into it; only at the blanket's corners it stands alone
   const edge = (name, from, x, y, w, h, [ix, iy, iw, ih]) => {
     const out = cutOut(alone, px, x, y, w, h)
@@ -217,12 +223,12 @@ function measureSquare() {
     return [name, out]
   }
   return {
-    square: cutOut(field, px, RIM - PAD, RIM - PAD, LARGE + 2 * PAD, LARGE + 2 * PAD),
+    square: cutOut(field, px, rim - pad, rim - pad, LARGE + 2 * pad, LARGE + 2 * pad),
     ...Object.fromEntries([
-      edge('rim-top', inRow, 0, 0, px, deep, [RIM, 0, LARGE, deep]),
-      edge('rim-bottom', inRow, 0, px - deep, px, deep, [RIM, px - deep, LARGE, deep]),
-      edge('rim-left', inColumn, 0, 0, deep, px, [0, RIM, deep, LARGE]),
-      edge('rim-right', inColumn, px - deep, 0, deep, px, [px - deep, RIM, deep, LARGE]),
+      edge('rim-top', inRow, 0, 0, px, deep, [rim, 0, LARGE, deep]),
+      edge('rim-bottom', inRow, 0, px - deep, px, deep, [rim, px - deep, LARGE, deep]),
+      edge('rim-left', inColumn, 0, 0, deep, px, [0, rim, deep, LARGE]),
+      edge('rim-right', inColumn, px - deep, 0, deep, px, [px - deep, rim, deep, LARGE]),
     ]),
   }
 }
@@ -279,7 +285,7 @@ function measureEnds(ring) {
 }
 
 /** Puts the pieces beside each other, and gives the two pictures: light, and where which yarn is. */
-function sheet(pieces, quality) {
+export function sheet(pieces, quality) {
   const names = Object.keys(pieces).sort((a, b) => pieces[b].h - pieces[a].h)
   const width = Math.max(...names.map((n) => pieces[n].w)) * 1.4 + 8
   const at = {}
@@ -367,4 +373,7 @@ window.artwork = async () => {
   }
 }
 
-window.ready = true
+import('./night.js').then(({ nightArtwork }) => {
+  window.nightArtwork = nightArtwork
+  window.ready = true
+})

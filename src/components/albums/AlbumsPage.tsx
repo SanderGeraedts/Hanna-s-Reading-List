@@ -29,7 +29,8 @@ import { BingoAlbum } from '../BingoAlbum'
 import { PostcardAlbum } from '../dog/DogWalks'
 import { useDog } from '../dog/DogContext'
 import { ConstellationStory } from '../StarSky'
-import { QuiltPicture } from '../night/QuiltDrawing'
+import { QuiltPicture } from '../night/QuiltPicture'
+import { nightQuiltDemo, nightQuiltPreview } from '#/lib/nightQuiltDemo'
 import { Trophies } from '../darts/Sections'
 import { ShelfTreasuresCollection } from '../ShelfTreasuresCollection'
 import { CelebrationsCollection } from '../CelebrationsCollection'
@@ -113,7 +114,8 @@ export function AlbumsPage({ books, accountId = null, start = null, onShowBook, 
 
   const sky = useMemo(() => starSky(books, today), [books, today])
   const sheep = useMemo(() => allSheep(books, today), [books, today])
-  const quilts = useMemo(() => quiltAlbum(books, today).filter((q) => q.sheep > 0), [books, today])
+  const [quiltDemo] = useState(() => nightQuiltDemo(nightQuiltPreview()))
+  const quilts = useMemo(() => (quiltDemo?.quilt ? [quiltDemo.quilt] : quiltAlbum(quiltDemo?.books ?? books, today).filter((q) => q.sheep > 0)), [quiltDemo, books, today])
   // the nook's blankets (T-0293): its dev previews have made-up books, here too
   const preview = nookPreview()
   const crocheted = useMemo(() => (isBlanketPreview(preview) ? blanketDemoBooks(preview) : books), [preview, books])
@@ -210,7 +212,7 @@ export function AlbumsPage({ books, accountId = null, start = null, onShowBook, 
               title: `The ${q.year} quilt`,
               node: (
                 <div className="album-quilt">
-                  <QuiltPicture quilt={q} size={56} labels label={`The ${q.year} quilt, ${quiltLine(q)}`} />
+                  <QuiltPicture quilt={q} label={`The ${q.year} quilt, ${quiltLine(q)}`} />
                   <p className="small-text">{quiltLine(q)}</p>
                 </div>
               ),

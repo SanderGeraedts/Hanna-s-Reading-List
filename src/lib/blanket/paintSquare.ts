@@ -1,6 +1,6 @@
 import type { Slice, YarnArt } from './yarnArt'
 import { LIGHT_OF } from './yarnArt'
-import type { Light, YarnColours } from './yarnColours'
+import type { Light } from './yarnColours'
 import { CREAM, lightOf } from './yarnColours'
 
 /**
@@ -8,10 +8,20 @@ import { CREAM, lightOf } from './yarnColours'
  * linear light; the only per-spot work is looking up "this ring, this much light" in a small table.
  */
 
-/** One square's side in the render's own units, and where one odd or even ring passes into the next. */
+/** One square's side in the render's own units. */
 export const SIDE = 11.02
-const ODD_ENDS = [1.8, 3.8]
-const EVEN_ENDS = [2.8]
+/** How the yarns of a square lie: where one odd or even ring passes into the next, from the middle out, and how many there are with the cream. */
+export interface Lay {
+  odd: readonly number[]
+  even: readonly number[]
+  yarns: number
+  /** So much darker than in the blanket the rings look, in Lab lightness. */
+  darker?: number
+  /** Its holes are only small specks: dark all over, and never lighter than their colour. */
+  specks?: boolean
+}
+/** Four rings and the cream one. */
+export const BLANKET_LAY: Lay = { odd: [1.8, 3.8], even: [2.8], yarns: 5 }
 
 const STEPS = 16383
 /** Linear light to an sRGB byte. */
@@ -173,27 +183,36 @@ export function yarnTable(hex: string, count: LightCount, least = 1.5, tint = TI
   return { ready, linear }
 }
 
+/** What shows through a hole that is hardly more than a speck: from half of its colour in the dark to all of it. */
+function speckTable(hex: string): YarnTable {
+  const colour = lightOf(hex)
+  const linear = Float32Array.from({ length: 256 * 3 }, (_, i) => colour[i % 3] * (0.5 + 0.5 * Math.min(1, LIGHT_OF[(i / 3) | 0] / 0.3)))
+  return { linear, ready: Uint32Array.from({ length: 256 }, (_, i) => pack(linear[i * 3], linear[i * 3 + 1], linear[i * 3 + 2])) }
+}
+
 /** Artwork of the square at one size, with what painting needs to know of it. */
 export interface SquareArt extends YarnArt {
-  /** Per spot: 0 a hole, 1 to 5 one ring, 6 more than one of these. */
+  lay: Lay
+  /** Per spot: 0 a hole, 1 to `lay.yarns` one ring, one more: several of these. */
   kind: Uint8Array
   counts: LightCount[]
 }
 
-const nth = (d: number, ends: number[]) => {
+const nth = (d: number, ends: readonly number[]) => {
   let n = 0
   while (n < ends.length && d > ends[n]) n++
   return n
 }
 /** The odd and the even ring that can lie at a spot, by its distance from the middle. */
-export const oddRing = (d: number) => 1 + 2 * nth(d, ODD_ENDS)
-export const evenRing = (d: number) => 2 + 2 * nth(d, EVEN_ENDS)
+export const oddRing = (d: number, lay = BLANKET_LAY) => 1 + 2 * nth(d, lay.odd)
+export const evenRing = (d: number, lay = BLANKET_LAY) => 2 + 2 * nth(d, lay.even)
 
 /** `at` = where the art's top left lies in the square, in spots; `side` = the square's side in spots. */
-export async function squareArt(art: YarnArt, side: number, at = { x: 0, y: 0 }, pause?: Slice): Promise<SquareArt> {
+export async function squareArt(art: YarnArt, side: number, at = { x: 0, y: 0 }, pause?: Slice, lay = BLANKET_LAY): Promise<SquareArt> {
   const { w, h } = art
+  const many = lay.yarns + 1
   const kind = new Uint8Array(w * h)
-  const counts = Array.from({ length: 6 }, () => new Float32Array(256))
+  const counts = Array.from({ length: many }, () => new Float32Array(256))
   const unit = SIDE / side
   for (let y = 0, p = 0; y < h; y++) {
     if (pause && y % 32 === 31) await pause()
@@ -201,20 +220,20 @@ export async function squareArt(art: YarnArt, side: number, at = { x: 0, y: 0 },
     for (let x = 0; x < w; x++, p++) {
       const d = Math.max(dy, Math.abs((x + at.x + 0.5) * unit - SIDE / 2))
       const [c, o] = [art.cover[p], art.odd[p]]
-      const k = c === 0 ? 0 : c < 255 || (o > 0 && o < 255) ? 6 : o ? oddRing(d) : evenRing(d)
+      const k = c === 0 ? 0 : c < 255 || (o > 0 && o < 255) ? many : o ? oddRing(d, lay) : evenRing(d, lay)
       kind[p] = k
-      if (k < 6) counts[k][art.light[p]]++
+      if (k < many) counts[k][art.light[p]]++
       else {
-        counts[oddRing(d)][art.light[p]] += (c * o) / 65025
-        counts[evenRing(d)][art.light[p]] += (c * (255 - o)) / 65025
+        counts[oddRing(d, lay)][art.light[p]] += (c * o) / 65025
+        counts[evenRing(d, lay)][art.light[p]] += (c * (255 - o)) / 65025
       }
     }
   }
-  return { ...art, kind, counts }
+  return { ...art, lay, kind, counts }
 }
 
 export interface Paint {
-  /** Rings 1 to 4, the cream one, and at 0 what shows through the holes. */
+  /** The rings, the cream one, and at 0 what shows through the holes. */
   tables: YarnTable[]
   /** All of them after each other, for the spots that are one thing. */
   ready: Uint32Array
@@ -229,14 +248,14 @@ function tableOf(art: SquareArt, ring: number, hex: string): YarnTable {
   let t = map.get(key)
   if (!t) {
     if (map.size > 4000) map.clear()
-    map.set(key, (t = yarnTable(hex, art.counts[ring], ring ? 1.5 : 1)))
+    map.set(key, (t = !ring && art.lay.specks ? speckTable(hex) : yarnTable(hex, art.counts[ring], ring ? 1.5 : 1, TINT, ring && ring < art.lay.yarns ? art.lay.darker : 0)))
   }
   return t
 }
 
-export function paintOf(art: SquareArt, colours: Pick<YarnColours, 'rings' | 'backing'>): Paint {
+export function paintOf(art: SquareArt, colours: { rings: readonly string[]; backing: string }): Paint {
   const tables = [colours.backing, ...colours.rings, CREAM].map((hex, r) => tableOf(art, r, hex))
-  const ready = new Uint32Array(6 * 256)
+  const ready = new Uint32Array(tables.length * 256)
   tables.forEach((t, r) => ready.set(t.ready, r * 256))
   return { tables, ready }
 }
@@ -246,7 +265,8 @@ export function paintOf(art: SquareArt, colours: Pick<YarnColours, 'rings' | 'ba
  * behind the holes. With `see` the holes are left open instead (for an edge that lies on something else).
  */
 export function paintRows(out: Uint32Array, art: SquareArt, paint: Paint, from = 0, to = art.h, place = { side: art.w, x: 0, y: 0 }, see = false): void {
-  const { w, kind, light, odd, cover } = art
+  const { w, kind, light, odd, cover, lay } = art
+  const many = lay.yarns + 1
   const { ready, tables } = paint
   const unit = SIDE / place.side
   const backing = tables[0].linear
@@ -263,13 +283,13 @@ export function paintRows(out: Uint32Array, art: SquareArt, paint: Paint, from =
     for (let x = 0, p = y * w; x < w; x++, p++) {
       const k = kind[p]
       const l = light[p]
-      if (k < 6) {
+      if (k < many) {
         out[p] = see && !k ? 0 : ready[(k << 8) | l]
         continue
       }
       const d = Math.max(dy, Math.abs((x + place.x + 0.5) * unit - SIDE / 2))
-      const a = tables[oddRing(d)].linear
-      const b = tables[evenRing(d)].linear
+      const a = tables[oddRing(d, lay)].linear
+      const b = tables[evenRing(d, lay)].linear
       const c = cover[p] / 255
       const f = (odd[p] / 255) * (see ? 1 : c)
       const g = (1 - odd[p] / 255) * (see ? 1 : c)
@@ -298,8 +318,8 @@ export function shapeArt(art: YarnArt, shade: Uint8Array): ShapeArt {
 
 const shapeTables = new WeakMap<ShapeArt, Map<string, YarnTable[]>>()
 
-/** Lays a shape in its two colours on a painted square of width `w`, its top left at `x`, `y`. */
-export function paintShape(out: Uint32Array, w: number, shape: ShapeArt, colours: readonly [string, string], x: number, y: number): void {
+/** Lays a shape in its two colours on a painted square of width `w`, its top left at `x`, `y`; without its shade when what lies under it has that already. */
+export function paintShape(out: Uint32Array, w: number, shape: ShapeArt, colours: readonly [string, string], x: number, y: number, shaded = true): void {
   let map = shapeTables.get(shape)
   if (!map) shapeTables.set(shape, (map = new Map()))
   const key = colours.join()
@@ -310,7 +330,7 @@ export function paintShape(out: Uint32Array, w: number, shape: ShapeArt, colours
   for (let sy = 0, p = 0; sy < shape.h; sy++)
     for (let sx = 0; sx < shape.w; sx++, p++) {
       const c = shape.cover[p] / 255
-      const s = shape.shade[p] / 255
+      const s = shaded ? shape.shade[p] / 255 : 1
       if ((c === 0 && s === 1) || x + sx < 0 || x + sx >= w || y + sy < 0 || y + sy >= h) continue
       const q = (y + sy) * w + x + sx
       const under = out[q]

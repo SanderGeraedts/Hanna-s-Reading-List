@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Book } from '../library'
 import { addDays } from '../creatures/days'
-import { SHARE_SCENE, SHARE_SIZE, nightShareSpec, renderNightImage } from './nightShare'
+import { SHARE_SCENE, SHARE_SIZE, nightShareSpec, renderNightImage, shareLayer } from './nightShare'
 
 const nights = (from: string, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i))
 
@@ -73,6 +73,7 @@ describe('the sheep in the share picture (T-0276)', () => {
       restore() {},
       translate() {},
       scale() {},
+      transform() {},
     }
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as never)
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => cb(new Blob(['x'])))
@@ -100,6 +101,32 @@ describe('the sheep in the share picture (T-0276)', () => {
     asked[2].onload?.()
     await drawing
     expect(done).toEqual(['fill', 'scene', '/a.webp', '/b.webp', '/a.webp', 'fill', 'the line'])
+  })
+
+  /** A scene with something under the quilt, the quilt, and her dog and a sheep's shadow over it. */
+  const scene = () => {
+    const el = svg()
+    el.innerHTML = '<defs><filter id="f"></filter></defs><rect class="hill"/><g class="night-quilt-on-grass"><path class="shadow"/><g class="night-quilt-plain"><path/></g></g><path class="tufts"/><g class="dog"/>'
+    return el
+  }
+
+  it('paints her crocheted quilt between the hill and her dog (T-0302)', async () => {
+    const { asked, done } = paper()
+    const quilt = { image: { src: 'yarn' } as never, at: -0.1, w: 4.2, h: 3.2, matrix: [1, 0, 0, 1, 0, 0] as const }
+    const drawing = renderNightImage(scene(), 'square', spec, [flock[0]], quilt)
+    for (const img of asked) img.onload?.()
+    await drawing
+    expect(done).toEqual(['fill', 'scene', 'yarn', 'scene', '/a.webp', 'fill', 'the line'])
+  })
+
+  it('splits the scene there: the hill and the shadow below, the tufts and her dog above, and no plain quilt under the yarn', () => {
+    const el = scene()
+    const names = (part: SVGSVGElement) => [...part.querySelectorAll('[class]')].map((x) => x.getAttribute('class'))
+    expect(names(shareLayer(el, 'under'))).toEqual(['hill', 'night-quilt-on-grass', 'shadow'])
+    expect(names(shareLayer(el, 'over'))).toEqual(['tufts', 'dog'])
+    // both can still use the scene's filters, and the scene itself keeps everything
+    for (const part of ['under', 'over'] as const) expect(shareLayer(el, part).querySelector('#f')).toBeTruthy()
+    expect(el.querySelector('.night-quilt-plain')).toBeTruthy()
   })
 
   it('gives no picture at all when one sheep fails to load, so the button says "Try again"', async () => {

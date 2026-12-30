@@ -2,15 +2,19 @@
 // models in scripts/blanket-art/ into public/blanket/, and writes its measures to
 // src/lib/blanket/blanketArt.ts. Dev only: `node scripts/render-blanket.mjs`. Run it again after a model
 // changes. Nothing here is per book: the app gives the yarn its colours (src/lib/blanket/).
+// `node scripts/render-blanket.mjs night` renders only the yarn of the Night page's sheep quilt (T-0302):
+// its own two files and src/lib/night/nightArt.ts. The blanket's stay as they are, and the other way round.
 import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { deflateRawSync } from 'node:zlib'
 import { createServer } from 'vite'
 import { chromium } from 'playwright'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const out = join(root, 'public', 'blanket')
+const night = process.argv[2] === 'night'
 // a graphics card makes it in a minute; ANGLE=swiftshader works everywhere, slowly
 const ARGS = [`--use-angle=${process.env.ANGLE ?? (process.platform === 'win32' ? 'd3d11' : 'swiftshader')}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 
@@ -29,23 +33,50 @@ try {
   page.on('pageerror', (e) => console.error('page error:', e.message))
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/blanket-art/index.html`)
   await page.waitForFunction(() => window.ready === true, null, { timeout: 120_000 })
-  const { files, table, counts } = await page.evaluate(() => window.artwork())
   mkdirSync(out, { recursive: true })
   const hash = createHash('sha256')
   const sizes = {}
-  for (const [name, url] of Object.entries(files)) {
-    if (!url.startsWith('data:image/webp;base64,')) throw new Error(`${name}: the browser did not make a WebP`)
-    const b = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')
-    writeFileSync(join(out, `${name}.webp`), b)
-    hash.update(name).update(b)
-    sizes[name] = b.length
+  const write = (files) => {
+    for (const [name, url] of Object.entries(files)) {
+      if (!url.startsWith('data:image/webp;base64,')) throw new Error(`${name}: the browser did not make a WebP`)
+      const b = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')
+      writeFileSync(join(out, `${name}.webp`), b)
+      hash.update(name).update(b)
+      sizes[name] = b.length
+    }
+    return hash.digest('hex').slice(0, 10)
   }
-  writeFileSync(
-    join(root, 'src', 'lib', 'blanket', 'blanketArt.ts'),
-    `// Written by scripts/render-blanket.mjs. Don't edit it by hand.
+  await (night ? renderNight() : renderBlanket())
+
+  async function renderNight() {
+    const { files, sheet, sample } = await page.evaluate((q) => window.nightArtwork(q), Number(process.env.QUALITY ?? 0.75))
+    const version = write(files)
+    writeFileSync(
+      join(root, 'src', 'lib', 'night', 'nightArt.ts'),
+      `// Written by scripts/render-blanket.mjs night. Don't edit it by hand.
+import type { Sheet } from '../blanket/blanketArt'
 
 /** Changes with every new render: the pictures are kept for good on her device, so a new one needs a new address. */
-export const BLANKET_ART = '${hash.digest('hex').slice(0, 10)}'
+export const NIGHT_ART = '${version}'
+
+export const NIGHT_SHEET: Sheet = ${JSON.stringify(sheet)}
+`,
+    )
+    // what the test of the rare sheep paints from (quiltYarn.test.ts)
+    const { bytes, ...rest } = sample
+    writeFileSync(join(root, 'src', 'lib', 'night', 'nightArt.sample.json'), JSON.stringify({ art: version, ...rest, bytes: deflateRawSync(Buffer.from(bytes, 'base64'), { level: 9 }).toString('base64') }) + '\n')
+    console.log(sizes, { together: Object.values(sizes).reduce((s, n) => s + n, 0) })
+  }
+
+  async function renderBlanket() {
+    const { files, table, counts } = await page.evaluate(() => window.artwork())
+    const version = write(files)
+    writeFileSync(
+      join(root, 'src', 'lib', 'blanket', 'blanketArt.ts'),
+      `// Written by scripts/render-blanket.mjs. Don't edit it by hand.
+
+/** Changes with every new render: the pictures are kept for good on her device, so a new one needs a new address. */
+export const BLANKET_ART = '${version}'
 
 type Box = readonly [x: number, y: number, w: number, h: number]
 export interface Sheet {
@@ -63,10 +94,11 @@ export const SHEETS: Record<'small' | 'large', Sheet> = ${JSON.stringify(table.s
 /** Where the basket and the hook stand in the basket's picture (PICTURE in basketFold.ts), in px. */
 export const BASKET = ${JSON.stringify(table.basket ?? {}, null, 2)} as const
 `,
-  )
-  writeFileSync(join(root, 'src', 'lib', 'blanket', 'lightCounts.json'), JSON.stringify(counts) + '\n')
-  const sum = (part) => Object.entries(sizes).filter(([n]) => n.startsWith('large') === part).reduce((s, [, b]) => s + b, 0)
-  console.log(sizes, { small: sum(false), large: sum(true) })
+    )
+    writeFileSync(join(root, 'src', 'lib', 'blanket', 'lightCounts.json'), JSON.stringify(counts) + '\n')
+    const sum = (part) => Object.entries(sizes).filter(([n]) => n.startsWith('large') === part).reduce((s, [, b]) => s + b, 0)
+    console.log(sizes, { small: sum(false), large: sum(true) })
+  }
 } finally {
   await browser.close()
   await server.close()

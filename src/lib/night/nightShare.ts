@@ -60,6 +60,17 @@ export interface SharePicture {
   flip: boolean
 }
 
+/** Her quilt, painted for this picture: it goes in between the hill and her dog (T-0302). */
+export interface ShareQuilt {
+  image: CanvasImageSource
+  /** its place in squares, from the first one's top left */
+  at: number
+  w: number
+  h: number
+  /** from squares to the scene's own units */
+  matrix: readonly [number, number, number, number, number, number]
+}
+
 const SERIF = "'Iowan Old Style', Georgia, serif"
 
 const load = (src: string, trouble: string) =>
@@ -69,6 +80,20 @@ const load = (src: string, trouble: string) =>
     img.onerror = () => reject(new Error(trouble))
     img.src = src
   })
+
+/**
+ * The scene without what lies on the quilt (`under`), or only that (`over`), so a painted quilt can come
+ * between: a drawing inside a picture can't hold it (T-0276). The plain quilt goes: the painted one takes its place.
+ */
+export function shareLayer(svg: SVGSVGElement, part: 'under' | 'over'): SVGSVGElement {
+  const copy = svg.cloneNode(true) as SVGSVGElement
+  const quilt = copy.querySelector('.night-quilt-on-grass')
+  const all = [...copy.children]
+  const at = all.indexOf(quilt as Element)
+  all.forEach((el, i) => el.tagName !== 'defs' && (part === 'under' ? i > at : i <= at) && el.remove())
+  quilt?.querySelector('.night-quilt-plain')?.remove()
+  return copy
+}
 
 /** The scene's SVG as an image of the given size (a data URL: nothing is fetched). */
 function svgImage(svg: SVGSVGElement, w: number, h: number): Promise<HTMLImageElement> {
@@ -81,14 +106,15 @@ function svgImage(svg: SVGSVGElement, w: number, h: number): Promise<HTMLImageEl
 }
 
 /**
- * Draws the picture: the scene filling it, the sheep on their shadows, the one line in gold over a
+ * Draws the picture: the scene filling it, her crocheted quilt (without one the plain quilt is in the scene), the sheep on their shadows, the one line in gold over a
  * soft dark band at the bottom. Everything is loaded first and one missing sheep fails it all, so
  * there is never a picture without its sheep.
  */
-export async function renderNightImage(svg: SVGSVGElement, shape: ShareShape, spec: NightShareSpec, sheep: readonly SharePicture[]): Promise<Blob> {
+export async function renderNightImage(svg: SVGSVGElement, shape: ShareShape, spec: NightShareSpec, sheep: readonly SharePicture[], quilt: ShareQuilt | null = null): Promise<Blob> {
   const { w, h } = SHARE_SIZE[shape]
   const files = [...new Set(sheep.map((s) => s.src))]
-  const [img, ...loaded] = await Promise.all([svgImage(svg, w, h), ...files.map((src) => load(src, 'Could not draw the sheep'))])
+  const scene = quilt ? [shareLayer(svg, 'under'), shareLayer(svg, 'over')] : [svg]
+  const [parts, ...loaded] = await Promise.all([Promise.all(scene.map((part) => svgImage(part, w, h))), ...files.map((src) => load(src, 'Could not draw the sheep'))])
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
@@ -96,8 +122,18 @@ export async function renderNightImage(svg: SVGSVGElement, shape: ShareShape, sp
   if (!ctx) throw new Error('Could not draw the picture')
   ctx.fillStyle = '#0e1640'
   ctx.fillRect(0, 0, w, h)
-  ctx.drawImage(img, 0, 0, w, h)
   const scale = w / SHARE_SCENE[shape].w
+  parts.forEach((part, i) => {
+    if (i && quilt) {
+      ctx.save()
+      ctx.scale(scale, scale)
+      ctx.transform(...quilt.matrix)
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(quilt.image, quilt.at, quilt.at, quilt.w, quilt.h)
+      ctx.restore()
+    }
+    ctx.drawImage(part, 0, 0, w, h)
+  })
   for (const s of sheep) {
     ctx.save()
     ctx.translate((s.flip ? s.x + s.size : s.x) * scale, s.y * scale)
@@ -119,6 +155,6 @@ export async function renderNightImage(svg: SVGSVGElement, shape: ShareShape, sp
 }
 
 /** Draws the picture and shares it, or downloads it where sharing files isn't possible. */
-export async function shareNight(svg: SVGSVGElement, shape: ShareShape, spec: NightShareSpec, sheep: readonly SharePicture[]) {
-  return shareBlob(await renderNightImage(svg, shape, spec, sheep), spec.title, spec.line)
+export async function shareNight(svg: SVGSVGElement, shape: ShareShape, spec: NightShareSpec, sheep: readonly SharePicture[], quilt: ShareQuilt | null = null) {
+  return shareBlob(await renderNightImage(svg, shape, spec, sheep, quilt), spec.title, spec.line)
 }

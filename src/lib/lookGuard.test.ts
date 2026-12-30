@@ -57,6 +57,8 @@ const SCENES: Array<[RegExp, string]> = [
   [/^\.sleep-moon/, 'scene: the twelve moons on their strip of night, on Stats'],
   [/^\.nook-(?:room|tap|spot|bed)|nook-pulse/, 'scene: the room in its frame, and the rings round its places'],
   [/^\.(?:yarn|blanket|basket)-/, 'scene: the crocheted blanket and the wool basket, with the small pieces that lie on them'],
+  [/^\.quilt-grass$/, 'scene: the grass her sheep quilt lies on in its album and card'],
+  [/^\.quilt-months$/, 'the months under her quilt are never smaller than 13 px (docs/task-notes/T-0302.md)'],
   [/^\.nook-frame/, 'scene: a past year’s corner in its little wooden frame'],
   [/^\.passport-(?:standing|shelf-board|cover|book|leaf|sparkles|stamp|ink)/, 'scene: her felt passports on their shelf, with their paper pages and stamps'],
   [/^\.wg-(?:board|cell|empty|top|selected|twin|picture|planting|placed|ghost)/, 'scene: the walled garden’s board of grass, and the garden behind its wall'],

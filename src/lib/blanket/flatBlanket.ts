@@ -3,6 +3,7 @@ import type { Square } from './paintBook'
 import { lookOf, paintBook } from './paintBook'
 import { paintOf, paintRows } from './paintSquare'
 import type { Slice } from './yarnArt'
+import { CREAM } from './yarnColours'
 
 /** Lays painted squares side by side as a flat blanket, with the outer half of the border where it ends (T-0293). */
 
@@ -39,13 +40,14 @@ export class SquareStore {
   }
 }
 
-const rimPictures = new WeakMap<SizedArt, Promise<Record<RimName, { w: number; h: number; x: number; y: number; data: Uint32Array }>>>()
+type AnyArt = Pick<SizedArt, 'side' | 'rim' | 'square' | 'rims'>
+const rimPictures = new WeakMap<AnyArt, Promise<Record<RimName, { w: number; h: number; x: number; y: number; data: Uint32Array }>>>()
 /** The strips of cream outside a square, see-through beyond the yarn. */
-export function rimsOf(art: SizedArt) {
+export function rimsOf(art: AnyArt) {
   let p = rimPictures.get(art)
   if (!p) {
     p = art.rims().then((rims) => {
-      const paint = paintOf(art.square, { rings: ['#efe4cd', '#efe4cd', '#efe4cd', '#efe4cd'], backing: '#4a3a3b' })
+      const paint = paintOf(art.square, { rings: Array<string>(art.square.lay.yarns - 1).fill(CREAM), backing: '#4a3a3b' })
       return Object.fromEntries(
         Object.entries(rims).map(([name, r]) => {
           const data = new Uint32Array(r.art.w * r.art.h)
@@ -62,11 +64,15 @@ export function rimsOf(art: SizedArt) {
 /** Which square lies at a column and row, if any. */
 export type At = (col: number, row: number) => Square | undefined
 
+/** Paints `cols` x `rows` squares from (`col0`, `row0`) on. */
+export const paintFlat = (art: SizedArt, at: At, col0: number, row0: number, cols: number, rows: number, store: SquareStore, pause?: Slice, sparkles = 10): Promise<ImageData> =>
+  layFlat(art, (c, r) => at(col0 + c, row0 + r), cols, rows, (s) => store.get(art, s, pause, sparkles), pause)
+
 /**
- * Paints `cols` x `rows` squares from (`col0`, `row0`) on, with a strip of `art.rim` px round them. In the
- * strip there is yarn only where the blanket itself ends.
+ * Lays `cols` x `rows` painted squares beside each other, with a strip of `art.rim` px round them. In the
+ * strip there is yarn only where the work itself ends: `at` is also asked for what lies just outside.
  */
-export async function paintFlat(art: SizedArt, at: At, col0: number, row0: number, cols: number, rows: number, store: SquareStore, pause?: Slice, sparkles = 10): Promise<ImageData> {
+export async function layFlat<S extends { open?: boolean }>(art: AnyArt, at: (col: number, row: number) => S | undefined, cols: number, rows: number, painted: (s: S) => Promise<Uint32Array>, pause?: Slice): Promise<ImageData> {
   const n = art.side
   const m = art.rim
   const image = new ImageData(cols * n + 2 * m, rows * n + 2 * m)
@@ -75,14 +81,13 @@ export async function paintFlat(art: SizedArt, at: At, col0: number, row0: numbe
   let rims: Awaited<ReturnType<typeof rimsOf>> | undefined
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++) {
-      const [col, row] = [col0 + c, row0 + r]
-      const s = at(col, row)
+      const s = at(c, r)
       if (!s) continue
-      const px = await store.get(art, s, pause, sparkles)
+      const px = await painted(s)
       if (pause) await pause()
       const [x, y] = [m + c * n, m + r * n]
       for (let i = 0; i < n; i++) out.set(px.subarray(i * n, (i + 1) * n), (y + i) * w + x)
-      const none = (dc: number, dr: number) => !at(col + dc, row + dr)
+      const none = (dc: number, dr: number) => !at(c + dc, r + dr)
       const names: RimName[] = []
       for (const [name, dc, dr] of [['top', 0, -1], ['bottom', 0, 1], ['left', -1, 0], ['right', 1, 0]] as const) if (none(dc, dr)) names.push(name)
       for (const [name, dc, dr] of [['top-left', -1, -1], ['top-right', 1, -1], ['bottom-left', -1, 1], ['bottom-right', 1, 1]] as const)
@@ -94,7 +99,7 @@ export async function paintFlat(art: SizedArt, at: At, col0: number, row0: numbe
       if (s.open && names.includes('right')) lay(out, w, rims!.right, x, y, 0.5)
       if (pause) await pause()
     }
-  goOn(out, w, art, (c, r) => !!at(col0 + c, row0 + r), cols, rows)
+  goOn(out, w, art, (c, r) => !!at(c, r), cols, rows)
   return image
 }
 
@@ -102,7 +107,7 @@ export async function paintFlat(art: SizedArt, at: At, col0: number, row0: numbe
  * Two px of the neighbours round a piece: when the browser fits it a little smaller, its edge would
  * otherwise fade into nothing and show as a line. The cream there is the same in every square.
  */
-function goOn(out: Uint32Array, w: number, { side: n, rim: m }: SizedArt, there: (c: number, r: number) => boolean, cols: number, rows: number) {
+function goOn(out: Uint32Array, w: number, { side: n, rim: m }: AnyArt, there: (c: number, r: number) => boolean, cols: number, rows: number) {
   const e = Math.min(2, m)
   for (let r = 0; r < rows; r++)
     for (const [c, x, from] of [[-1, m - e, n], [cols, m + cols * n, -n]]) {

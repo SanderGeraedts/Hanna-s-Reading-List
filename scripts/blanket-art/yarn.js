@@ -133,13 +133,13 @@ export function chain(G, path, w, R, z) {
   }
 }
 
-const rot = (p, q) => {
+export const rot = (p, q) => {
   for (let i = 0; i < q; i++) p = V(-p.y, p.x, p.z)
   return p
 }
 
 /** One stitch of a cluster, from b up to t, on side q. */
-function stitch(G, b, t, q, R) {
+export function stitch(G, b, t, q, R) {
   const dir = t.clone().sub(b)
   const s = V(dir.y, -dir.x).normalize()
   const at = (u, o, z) => rot(b.clone().addScaledVector(dir, u).addScaledVector(s, o).add(V(j(0.018), j(0.018), z)), q)
@@ -186,7 +186,7 @@ export function joins() {
   return G.build()
 }
 
-function coil(G, r, R, z) {
+export function coil(G, r, R, z) {
   const p = []
   const turns = Math.max(1, r / (R * 1.75))
   for (let i = 0; i <= turns * 18; i++) {
