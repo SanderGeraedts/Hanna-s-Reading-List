@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
-import { CROWN_HEIGHT } from '#/lib/shelfLayout'
 import type { BookBody, BookDims } from '#/lib/shelfLayout'
 import { cleanEdges } from '#/lib/edges'
 import { stackSpan } from '#/lib/shelfNudges'
@@ -24,7 +23,7 @@ export function ReadingStack({
   bodies,
   books: byId,
   lite,
-  caseHeight,
+  top,
   innerWidth,
   detailed,
   shared,
@@ -42,7 +41,8 @@ export function ReadingStack({
   bodies: ReadonlyMap<string, BookBody>
   books: ReadonlyMap<string, Book>
   lite: boolean
-  caseHeight: number
+  /** the crown's top, where the stack lies when it has no `base` */
+  top: number
   innerWidth: number
   detailed: boolean
   shared: Map<string, THREE.Material[]>
@@ -56,7 +56,7 @@ export function ReadingStack({
   // left of the middle, but never past the crown's left end; on the ladder's tray, where the tray says
   const x = base ? base.x : stackSpan(innerWidth, books.map((b) => b.d))!.x
   // from the bottom up: the last one lies at the bottom
-  let y = base ? base.y : caseHeight + CROWN_HEIGHT
+  let y = base ? base.y : top
   const placed = [...books].reverse().map((b, i) => {
     const at = { ...b, x: x + JITTER[i % JITTER.length], y: y + b.d.t / 2, yaw: YAW[i % YAW.length] }
     y += b.d.t

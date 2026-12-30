@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { CROWN_HEIGHT, SHELF } from '#/lib/shelfLayout'
+import { SHELF, crownHeight } from '#/lib/shelfLayout'
 import { MUG_COLOURS } from '#/lib/room'
 import type { Room, Wood } from '#/lib/room'
 import type { WindowView } from '#/lib/weather'
@@ -102,10 +102,10 @@ export type WindowDims = { w: number; h: number; glassW: number; glassH: number;
  * dog's basket where the armchair stood (Hanna, 29 and 30 November); else above the case, right
  * of the middle, as T-0144 designed it.
  */
-export function weatherWindowSpot(caseWidth: number, caseHeight: number, corner: boolean): { x: number; sill: number; aboveCase: boolean } {
+export function weatherWindowSpot(caseWidth: number, caseHeight: number, corner: boolean, builtIn = false): { x: number; sill: number; aboveCase: boolean } {
   const side = caseWidth / 2
   if (corner) return { x: -side - 0.52, sill: 1.23, aboveCase: false }
-  return { x: Math.min(side * 0.5, side - WINDOW.w / 2 - 0.05), sill: caseHeight + CROWN_HEIGHT + WINDOW.sillGap, aboveCase: true }
+  return { x: Math.min(side * 0.5, side - WINDOW.w / 2 - 0.05), sill: caseHeight + crownHeight(builtIn) + WINDOW.sillGap, aboveCase: true }
 }
 
 /**
@@ -113,8 +113,8 @@ export function weatherWindowSpot(caseWidth: number, caseHeight: number, corner:
  * fireplace; on a darts day without the fireplace (the dartboard hangs there) where the framed
  * favourites hung (framesSpot).
  */
-export function gallerySpot(caseWidth: number, caseHeight: number, o: { dartsNoFire: boolean; windowBesideCase: boolean }): [number, number] {
-  if (o.dartsNoFire) return framesSpot(caseWidth, caseHeight, o.windowBesideCase)
+export function gallerySpot(caseWidth: number, caseHeight: number, o: { dartsNoFire: boolean; windowBesideCase: boolean; builtIn?: boolean }): [number, number] {
+  if (o.dartsNoFire) return framesSpot(caseWidth, caseHeight, o.windowBesideCase, o.builtIn)
   return [caseWidth / 2 + 0.37, 1.26]
 }
 
@@ -122,10 +122,10 @@ export function gallerySpot(caseWidth: number, caseHeight: number, o: { dartsNoF
  * Where the framed favourites hang on a computer: left of the case as before, or, when the window
  * hangs there, on the wall above the case right of the middle, where the window used to be.
  */
-export function framesSpot(caseWidth: number, caseHeight: number, windowBesideCase: boolean): [number, number] {
+export function framesSpot(caseWidth: number, caseHeight: number, windowBesideCase: boolean, builtIn = false): [number, number] {
   const side = caseWidth / 2
   if (!windowBesideCase) return [-side - 0.42, 1.34]
-  return [Math.min(side * 0.5, side - 0.3), caseHeight + CROWN_HEIGHT + WINDOW.sillGap + 0.17 / 2 + 0.02]
+  return [Math.min(side * 0.5, side - 0.3), caseHeight + crownHeight(builtIn) + WINDOW.sillGap + 0.17 / 2 + 0.02]
 }
 
 const CREAM = '#f5efe6'
@@ -630,6 +630,7 @@ export function CosyExtras({
   mugAt,
   gallery,
   portrait,
+  builtIn,
   lite,
   still,
   corner,
@@ -658,6 +659,8 @@ export function CosyExtras({
   /** the gallery wall (T-0239): her best-rated covers, her dog's felt colours (null: not met yet), what a tap opens */
   gallery: { covers: readonly Book[]; dog: readonly [string, string, string] | null; onOpen: ((id: string) => void) | null; dartsNoFire: boolean }
   portrait: boolean
+  /** the computer's built-in case, with its higher crown (D-0161) */
+  builtIn: boolean
   /** a phone: no light is ever added */
   lite: boolean
   /** a phone or reduced motion: nothing moves */
@@ -666,14 +669,14 @@ export function CosyExtras({
   corner: boolean
 }) {
   const side = caseWidth / 2
-  const top = caseHeight + CROWN_HEIGHT + WINDOW.sillGap
+  const top = caseHeight + crownHeight(builtIn) + WINDOW.sillGap
   const aboveX = Math.min(side * 0.5, side - WINDOW.w / 2 - 0.05)
   // the window above the reading corner while it is in view (Hanna, 29 November)
   const besideCase = corner && room.readingCorner
-  const win = weatherWindowSpot(caseWidth, caseHeight, besideCase)
+  const win = weatherWindowSpot(caseWidth, caseHeight, besideCase, builtIn)
   // beside the computer's case it is a tall window that grows with the shelf (Hanna, 2 December, D-0134)
-  const winDims: WindowDims = besideCase ? tallWindow(caseHeight + CROWN_HEIGHT) : WINDOW
-  const galleryAt = gallerySpot(caseWidth, caseHeight, { dartsNoFire: gallery.dartsNoFire, windowBesideCase: besideCase && room.weatherWindow })
+  const winDims: WindowDims = besideCase ? tallWindow(caseHeight + crownHeight(builtIn)) : WINDOW
+  const galleryAt = gallerySpot(caseWidth, caseHeight, { dartsNoFire: gallery.dartsNoFire, windowBesideCase: besideCase && room.weatherWindow, builtIn })
   // with no current book the mug stands at the end of the top shelf's free space: the armchair
   // whose arm it stood on went (Hanna, 30 November)
   const mugPos: V3 | null = mugAt ? [mugAt.x, mugAt.y, mugAt.z] : null

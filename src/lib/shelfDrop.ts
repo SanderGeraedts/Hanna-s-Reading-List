@@ -1,6 +1,6 @@
 import type { Book } from './library'
-import { SHELF, footprint, rowFloorY } from './shelfLayout'
-import type { ShelfLayout } from './shelfLayout'
+import { SHELF, computeLayout, footprint, rowFloorY } from './shelfLayout'
+import type { DecorKind, ShelfFit, ShelfLayout } from './shelfLayout'
 
 /** Where a dragged book lands, and whether it lands on a pile. */
 export interface Drop {
@@ -11,6 +11,13 @@ export interface Drop {
   /** on the To read bookcase (T-0259): the part it lands in, by its index in the layout's parts */
   part?: number
 }
+
+/**
+ * Her arrangement without the dragged book, laid out in the case as it stands: the same width and
+ * middle post (D-0161), so a drop is read off the places she sees. `rows`: the shelves it has now.
+ */
+export const dropLayout = (others: Book[], fit: ShelfFit, rows: number, decor?: DecorKind[], parts: ReadonlyArray<readonly string[]> | null = null) =>
+  computeLayout(others, { ...fit, minRows: rows }, undefined, decor, null, parts)
 
 /** Which shelf (row, 0 = top) a height `y` above the case's floor is over. */
 export function rowAt(layout: Pick<ShelfLayout, 'rows'>, y: number): number {

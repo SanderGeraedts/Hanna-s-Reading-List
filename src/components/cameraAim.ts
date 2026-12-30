@@ -98,7 +98,7 @@ export function frameCase(
     tan,
     BOTTOM_ROOM,
   )
-  const scroll = tallScroll(caseTopY(caseHeight, room.stack, viewH, topShareFor(headerShare)), floorY)
+  const scroll = tallScroll(caseTopY(caseHeight + (room.crown ?? 0), room.stack, viewH, topShareFor(headerShare)), floorY)
   return { toCase, viewH, viewW, xMax, fitsH: scroll.min === scroll.max, x, scroll, floorY }
 }
 
@@ -109,6 +109,8 @@ export function frameCase(
 export interface RoomView {
   /** the Now-reading stack's height above the crown (0 when it doesn't show): the view's top moves up by it */
   stack: number
+  /** how much of the case's crown the top of the scroll takes in: the computer's carved cornice (D-0161); left out, none */
+  crown?: number
   /** the view's width in pixels: the round 📖 button at the bottom left is that many pixels wide */
   widthPx: number
   /** in December the lemon tree stands left of her basket (D-0131) */

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useFrame, useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
+import { CASE } from '#/lib/bookcase'
 import { SHELF } from '#/lib/shelfLayout'
 import { LADDER, TRAY, besideWood, holdLadder, ladderDragX, ladderOutAt, ladderShape, ladderStep, newLadderMind, stepLadder, trayHeight } from '#/lib/libraryLadder'
 import type { LadderSight, Spot } from '#/lib/libraryLadder'
@@ -61,6 +62,19 @@ function merged(pieces: Array<[THREE.BufferGeometry, number, number, number]>): 
 const bar = (r: number, w: number, sides: number) => new THREE.CylinderGeometry(r, r, w, sides).rotateZ(Math.PI / 2)
 
 /**
+ * The two brass hooks over the rail, in the ladder's own space (its top at the rail). No deeper than
+ * the stiles: aside, they hang in front of the column's top block (T-0285).
+ */
+export const ladderHooks = (): THREE.BufferGeometry =>
+  merged([-1, 1].map((s) => [new THREE.BoxGeometry(0.02, 0.05, 0.032), (s * (LADDER.w - LADDER.stile)) / 2, 0.01, 0]))
+
+/** The rail's two brackets, from the columns, a little to the outside so the ladder aside passes them (T-0285). */
+export const railBrackets = (innerWidth: number): THREE.BufferGeometry => {
+  const deep = LADDER.railOut - CASE.round.out + 0.003
+  return merged([-1, 1].map((s) => [new THREE.BoxGeometry(0.007, 0.015, deep), s * (innerWidth / 2 + CASE.columnAt + 0.0035), 0, -deep / 2]))
+}
+
+/**
  * The rolling library ladder on the computer's bookcase (D-0134 §4, D-0160): a brass rail across the
  * case's top and a wooden ladder hooked on it, leaning out to the floor. Where it stands is
  * `stepLadder`'s to say: aside when it covers the books she wants, rolling with the scroll otherwise.
@@ -109,16 +123,16 @@ export function LibraryLadder({
     const rungs = shape.rungs.map((y) => -(shape.top - y) / Math.cos(shape.angle))
     const both = [-1, 1]
     return {
-      // the brass rail across the case's top, on two small brackets
+      // the brass rail across the case's top, on two small brackets from its columns
       rail: merged([
         [bar(LADDER.railR, innerWidth + SHELF.side * 2, 8), 0, 0, 0],
-        ...both.map((s): [THREE.BufferGeometry, number, number, number] => [new THREE.BoxGeometry(0.015, 0.015, LADDER.railOut), s * (innerWidth / 2 - 0.02), 0, -LADDER.railOut / 2]),
+        [railBrackets(innerWidth), 0, 0, 0],
       ]),
       wood: merged([
         ...both.map((s): [THREE.BufferGeometry, number, number, number] => [new THREE.BoxGeometry(LADDER.stile, shape.length, LADDER.stileDepth), s * half, -shape.length / 2, 0]),
         ...rungs.map((y): [THREE.BufferGeometry, number, number, number] => [bar(LADDER.rungR, inner, 6), 0, y, 0]),
       ]),
-      hooks: merged(both.map((s) => [new THREE.BoxGeometry(0.02, 0.05, 0.05), s * half, 0.01, -0.01])),
+      hooks: ladderHooks(),
       trayBase: new THREE.BoxGeometry(TRAY.w, TRAY.h * 0.4, TRAY.d),
       // a flat board, no raised edge, so every spine in the stack shows (Hanna, 2 December); a thin
       // brass rail at the back, on two posts, keeps it looking safe

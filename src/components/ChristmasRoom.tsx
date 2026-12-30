@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { CROWN_HEIGHT, SHELF } from '#/lib/shelfLayout'
+import { CASE } from '#/lib/bookcase'
+import { SHELF, crownHeight } from '#/lib/shelfLayout'
 import type { ChristmasDecoration, DecorShape } from '#/lib/christmasBatches'
 import { DOORS } from '#/lib/christmas'
 import { WINDOW, weatherWindowSpot } from './CosyExtras'
@@ -208,6 +209,8 @@ export interface ChristmasRoomProps {
   fireplace: boolean
   weatherWindow: boolean
   portrait: boolean
+  /** the computer's built-in case, with its higher crown (D-0161) */
+  builtIn?: boolean
   /** the reading corner is in view (a computer with Reading corner on): the window hangs above it, left of the case */
   corner?: boolean
   /** a darts day from 14:00 (Hanna, 29 November): no fireplace, the stockings put away */
@@ -247,13 +250,14 @@ const TREE_CAMERA = 3.5
  */
 export function treeSpot(caseWidth: number, caseHeight: number, portrait: boolean): { k: number; x: number; y: number; z: number } {
   const side = caseWidth / 2
-  if (portrait) return { k: 0.28, x: side - 0.05, y: caseHeight + CROWN_HEIGHT, z: 0.08 }
+  if (portrait) return { k: 0.28, x: side - 0.05, y: caseHeight + crownHeight(false), z: 0.08 }
   const k = 0.85
-  const z = SHELF.depth / 2 + 0.07
+  // its branches just before the case's column and plinth (D-0161), never in them
+  const z = SHELF.depth / 2 + CASE.plinth.out + TREE_REACH * k + 0.005
   // seen from the camera (about 3.5 m off), what stands nearer looks further out: keep the tree's
-  // right edge, as seen, left of the opening; on a very wide case it leans onto the side panel
+  // right edge, as seen, left of the opening; on a very wide case it stands before the column
   const seenClear = ((side + FIRE_X - FIRE_OPEN_HALF) * (TREE_CAMERA - z)) / (TREE_CAMERA + 0.01) - TREE_REACH * k - 0.01
-  return { k, x: Math.max(side + 0.02, Math.min(side + 0.05, seenClear)), y: 0, z }
+  return { k, x: Math.max(side, Math.min(side + 0.02, seenClear)), y: 0, z }
 }
 
 /** The fireplace opening's left edge, from the case's middle (for the tree's test). */
@@ -305,11 +309,12 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
   const glow: Piece[] = []
   const side = p.caseWidth / 2
   const front = SHELF.depth / 2
-  const top = p.caseHeight + CROWN_HEIGHT
+  const crown = crownHeight(!!p.builtIn)
+  const top = p.caseHeight + crown
   // the window above the case right of the middle, and on an upright phone its twin the frame on the left
   const aboveX = Math.min(side * 0.5, side - WINDOW.w / 2 - 0.05)
   // where the window hangs: above the reading corner when it is in view, else above the case (Hanna, 29 November)
-  const win = weatherWindowSpot(p.caseWidth, p.caseHeight, !p.portrait && !!p.corner)
+  const win = weatherWindowSpot(p.caseWidth, p.caseHeight, !p.portrait && !!p.corner, p.builtIn)
   const stack = p.stack ?? null
   const inStack = (x: number, room: number) => !!stack && x + room > stack.left && x - room < stack.right
   const wreathX = wreathTopX(p)
@@ -408,11 +413,12 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
     }
   })
 
-  // ---- the garland, along the front of the crown only, in three gentle swags
+  // ---- the garland, along the front of the crown only, in three gentle swags; over the middle of the
+  // computer's carved frieze, and just before the wood (D-0161)
   const swags = 3
   const pts: THREE.Vector3[] = []
-  const gy = p.caseHeight + CROWN_HEIGHT * 0.75
-  const gz = front + 0.012
+  const gy = p.caseHeight + (p.builtIn ? 0.09 : crown * 0.75)
+  const gz = front + 0.03
   for (let i = 0; i <= 36; i++) {
     const u = i / 36
     const x = -side + u * p.caseWidth
@@ -452,7 +458,7 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
 }
 
 export function ChristmasRoom(props: ChristmasRoomProps) {
-  const key = `${props.caseWidth}|${props.caseHeight}|${props.christmas}|${props.doorsOpen}|${props.decorations.map((d) => d.id).join(',')}|${props.candles}|${props.fireplace}|${props.weatherWindow}|${props.portrait}|${props.corner}|${props.dartsDay}|${props.cabinetTop?.join(',')}|${props.wreathShelf?.x}|${props.wreathShelf?.y}|${props.stack?.left}|${props.stack?.right}|${props.lemonTop}`
+  const key = `${props.caseWidth}|${props.caseHeight}|${props.christmas}|${props.doorsOpen}|${props.decorations.map((d) => d.id).join(',')}|${props.candles}|${props.fireplace}|${props.weatherWindow}|${props.portrait}|${props.builtIn}|${props.corner}|${props.dartsDay}|${props.cabinetTop?.join(',')}|${props.wreathShelf?.x}|${props.wreathShelf?.y}|${props.stack?.left}|${props.stack?.right}|${props.lemonTop}`
   const g = useMemo(() => {
     const { solid, glow } = christmasPieces(props)
     return { solid: paint(solid), glow: paint(glow) }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { CROWN_HEIGHT, bookDims, computeLayout, fitShelf, shelfFitFor, topGap } from './shelfLayout'
+import { bookDims, caseHeightOf, computeLayout, crownHeight, fitShelf, rowFloorY, rowTopY, SHELF, shelfFitFor, topGap } from './shelfLayout'
 import { AVG_SPINE, BOOKS_PER_SHELF } from './tallCase'
 import { arrangementSeparators } from './separators'
 
@@ -160,9 +160,9 @@ describe('on a phone the header covers no books (#181)', () => {
     const headerPx = 170
     const gap = topGap(viewH, worldPerPx, headerPx)
     // what the header covers, plus the crown on top of the case
-    expect(gap).toBeGreaterThanOrEqual(headerPx * worldPerPx + CROWN_HEIGHT)
+    expect(gap).toBeGreaterThanOrEqual(headerPx * worldPerPx + crownHeight(false))
     // the old fixed 14 % left the top of the case under such a header
-    expect(viewH * 0.14).toBeLessThan(headerPx * worldPerPx + CROWN_HEIGHT)
+    expect(viewH * 0.14).toBeLessThan(headerPx * worldPerPx + crownHeight(false))
   })
 
   it('leaves desktops (no header height given) as before', () => {
@@ -171,5 +171,21 @@ describe('on a phone the header covers no books (#181)', () => {
 
   it('never comes closer to the top than before', () => {
     expect(topGap(viewH, worldPerPx, 10)).toBeCloseTo(viewH * 0.14)
+  })
+})
+
+describe('the plinth and the crown (T-0285)', () => {
+  it('every shelf stands on the plinth, one shelf height apart, and the case ends a board above the top one', () => {
+    for (const rows of [1, 3, 9]) {
+      expect(rowFloorY(rows - 1, rows)).toBeCloseTo(SHELF.base + SHELF.board, 9)
+      for (let r = 1; r < rows; r++) expect(rowFloorY(r - 1, rows) - rowFloorY(r, rows)).toBeCloseTo(SHELF.rowHeight, 9)
+      expect(rowTopY(0, rows)).toBeCloseTo(caseHeightOf(rows) - SHELF.board, 9)
+    }
+    expect(computeLayout([], { innerWidth: 0.95, minRows: 4 }).caseHeight).toBeCloseTo(caseHeightOf(4), 9)
+  })
+
+  it('the computer’s cornice is higher than the phone’s crown', () => {
+    expect(crownHeight(true)).toBe(0.17)
+    expect(crownHeight(false)).toBe(0.08)
   })
 })

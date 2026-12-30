@@ -6,6 +6,7 @@ import { useFrame } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { Book } from '#/lib/library'
 import { hasMedal, localDay, timesRead } from '#/lib/library'
+import { woodShift } from '#/lib/shelfLayout'
 import type { BookBody, BookDims, Slot } from '#/lib/shelfLayout'
 import { METALS, caseEdgeTexture, clothTexture, coverWearSheet, fabricTexture, shade, medalFaceTexture, medalLayout, medalTier, pageTextures, paintBack, paintEdges, onPhone, paintFallbackCover, paintSpine, plainTexture, toTexture } from './textures'
 import { EREADER_STRAP_Y } from './textures'
@@ -75,6 +76,8 @@ export interface BookMeshProps {
   shelfLight?: number
   /** souvenirs tucked in books (souvenirs.ts), from the 🎨 panel's switch */
   souvenirs?: boolean
+  /** the case's inner width and middle post, which a souvenir stays out of */
+  wood?: { innerWidth: number; post?: number }
   /** the digital look (Hanna, 2 Dec): an e-book as an e-reader, an audiobook as CD cases; off, a paper book */
   digital?: boolean
   /**
@@ -362,6 +365,7 @@ export function BookMesh(props: BookMeshProps) {
     series,
     shelfLight = 0,
     souvenirs = false,
+    wood,
     digital = true,
     tip = 0,
     drop,
@@ -784,7 +788,7 @@ export function BookMesh(props: BookMeshProps) {
       )}
       {/* BOOKS B: a book she didn't finish keeps an old bookmark sticking out where she stopped */}
       {book.status === 'dnf' && kind === 'paper' && <OldBookmark dims={dims} progress={book.progress ?? 0} />}
-      {souvenir && <TuckedSouvenir dims={dims} kind={souvenir.kind} country={souvenir.country} seed={book.id} />}
+      {souvenir && <TuckedSouvenir dims={dims} kind={souvenir.kind} country={souvenir.country} seed={book.id} place={slot.pose === 'standing' && wood ? { x: slot.x, ...wood } : undefined} />}
       {ribbon && <UpNextRibbon dims={dims} pinned={pinned} color={book.color} on={upNext} onGone={() => setRibbon(false)} />}
       {hasClip(book) && (
         <Bookmark ribbon={kind === 'paper' ? satinRibbonColour(book.color) : undefined} dims={dims} progress={book.progress ?? 0} color={props.clipColor ?? RAINBOW[0]} flight={darts?.flight} checkout={bookCheckout(book)} />
@@ -1087,7 +1091,25 @@ function paintSouvenir(g: CanvasRenderingContext2D, kind: SouvenirKind, country?
  * A souvenir tucked between the pages (souvenirs.ts), sticking out above them so it shows over
  * the row, a little crooked and in its own spot for each book.
  */
-function TuckedSouvenir({ dims, kind, country, seed }: { dims: BookDims; kind: SouvenirKind; country?: string; seed: string }) {
+function TuckedSouvenir({ dims, kind, country, seed, place }: { dims: BookDims; kind: SouvenirKind; country?: string; seed: string; place?: SouvenirPlace }) {
+  const { x, y, z, tilt } = souvenirSpot(dims, kind, seed, place)
+  const s = SOUVENIR[kind]
+  return (
+    <mesh material={souvenirMaterial(kind, country)} position={[x, y, z]} rotation={[0, Math.PI / 2, tilt]} raycast={() => null}>
+      <planeGeometry args={[s.w, s.h]} />
+    </mesh>
+  )
+}
+
+/** Where a standing book stands along the shelf, and the wood its souvenir keeps out of. */
+export interface SouvenirPlace {
+  x: number
+  innerWidth: number
+  post?: number
+}
+
+/** A souvenir's middle in its book, its tilt, and how far it reaches to either side along the shelf. */
+export function souvenirSpot(dims: BookDims, kind: SouvenirKind, seed: string, place?: SouvenirPlace) {
   const s = SOUVENIR[kind]
   let h = 0
   for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0
@@ -1095,11 +1117,11 @@ function TuckedSouvenir({ dims, kind, country, seed }: { dims: BookDims; kind: S
   const span = Math.max(0, dims.t / 2 - 0.004)
   const z = THREE.MathUtils.lerp(span, -span, 0.3 + r * 0.4)
   const x = THREE.MathUtils.clamp(dims.w * (0.05 + r * 0.25), -dims.w / 2 + s.w / 2, dims.w / 2 - s.w / 2)
-  return (
-    <mesh material={souvenirMaterial(kind, country)} position={[x, dims.h / 2 - s.h / 2 + s.out, z]} rotation={[0, Math.PI / 2, (r - 0.5) * 0.25]} raycast={() => null}>
-      <planeGeometry args={[s.w, s.h]} />
-    </mesh>
-  )
+  const tilt = (r - 0.5) * 0.25
+  const half = (s.w / 2) * Math.cos(tilt) + (s.h / 2) * Math.sin(Math.abs(tilt))
+  // a card wider than a thin book beside the middle post slides along the shelf, out of the wood (D-0161)
+  const shift = place ? woodShift(place.x + z, half, place.innerWidth, place.post) : 0
+  return { x, y: dims.h / 2 - s.h / 2 + s.out, z: z + shift, tilt, half }
 }
 
 /** How long the Up next ribbon takes to untie when she starts the book (seconds). */

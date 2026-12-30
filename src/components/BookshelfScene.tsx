@@ -1,19 +1,20 @@
 import { ZOOM_MAX, clampZoom } from '#/lib/sceneMath'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode, RefObject } from 'react'
+import type { RefObject } from 'react'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { Book, SortKey } from '#/lib/library'
-import { SHELF, bookBodies, computeLayout, fitShelf, rowFloorY, sagAt, topGap } from '#/lib/shelfLayout'
-import { dropOrder } from '#/lib/shelfDrop'
+import { SHELF, bookBodies, computeLayout, crownHeight, fitShelf, rowFloorY, rowTopY, topGap } from '#/lib/shelfLayout'
+import { dropLayout, dropOrder } from '#/lib/shelfDrop'
 import type { Drop } from '#/lib/shelfDrop'
 import type { BookPose } from '#/lib/pose'
 import { HAND_SIZE } from '#/lib/bookBuild'
 import type { BookDims, DecorKind } from '#/lib/shelfLayout'
 import { searchGlide } from '#/lib/searchGlide'
 import { FOV, aimCamera, cameraZ, frameCase, newAim, parallaxTarget, topShareFor } from './cameraAim'
-import { rowMiddleY, rowsToFill, shelfScrollY } from '#/lib/tallCase'
+import { rowMiddleY, rowsToFill, shelfScrollY, viewStart } from '#/lib/tallCase'
 import { LibraryLadder, ladderGrab } from './LibraryLadder'
 import type { LadderAsks } from './LibraryLadder'
 import { DROP_HALF, LADDER, bookSpot, ladderShows, ladderTarget, trayOrder } from '#/lib/libraryLadder'
@@ -53,9 +54,11 @@ import { useSkyDots } from './StarSky'
 import { SeriesDividers } from './SeriesDivider'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import type { InspectTarget } from './BookMesh'
-import { FLOOR_TILE_METRES, FLOOR_TINT, WALLPAPER_REPEAT_M, WALL_TILE_M, floorTexture, wallColourAt, wallPatternTexture, woodColour, woodTexture } from './textures'
+import { FLOOR_TILE_METRES, FLOOR_TINT, WALLPAPER_REPEAT_M, WALL_TILE_M, floorTexture, wallColourAt, wallPatternTexture, woodColour } from './textures'
 import { ROOM_LIGHTS, daylight, isNight, keyLightPosition, roomLight, roomLightColours, seasonOf, shelfLightLevel } from '#/lib/roomExtras'
 import type { Daylight } from '#/lib/roomExtras'
+import { CLOUD_PUFFS, bookShelfLight, cloudSpot, halves } from '#/lib/bookcase'
+import { Bookcase } from './Bookcase'
 import { ShelfLightStrips } from './ShelfLight'
 import { LAMP_AT, LAMP_SCALE, LAMP_SHADE_Y, RoomExtras, lemonDecemberSpot, plantSpot } from './RoomExtras'
 import { AlbumWallShelf, albumShelfSpot } from './AlbumWallShelf'
@@ -99,7 +102,7 @@ import type { DartsNightRoom, RoomTrophy } from './darts/DartsRoom'
 import { DartsLookContext } from './darts/DartsLook'
 import type { DartsLookState } from './darts/DartsLook'
 import type { Board } from '#/lib/darts/board'
-import type { Room as RoomChoice, WallPattern, Wallpaper, Wood } from '#/lib/room'
+import type { Room as RoomChoice, WallPattern, Wallpaper } from '#/lib/room'
 import { CassetteContext } from './podcasts/CassetteCorner'
 import type { CassetteShows } from './podcasts/CassetteCorner'
 import type { ToReadPart } from '#/lib/toRead'
@@ -486,6 +489,11 @@ function Scene({
   const size = useThree((s) => s.size)
   const aspect = size.width / Math.max(1, size.height)
   const portrait = aspect < UPRIGHT_ASPECT
+  // the phone's narrow case, or the case built against the wall wherever the ladder may stand (D-0160, D-0161)
+  const phone = usePhoneRoom() || portrait
+  const builtIn = !phone
+  /** the cornice the computer's view takes in; a phone's framing leaves its low crown out, as before */
+  const crownInView = builtIn ? crownHeight(true) : 0
   // one object, updated in place every frame as the sheet is dragged
   const inspectFrame = useMemo<InspectFrame>(() => ({ ...DEFAULT_INSPECT }), [])
   const headerShare = headerShareOf(topInset, size.height)
@@ -536,12 +544,12 @@ function Scene({
   // (25–30 books a shelf), with at least as many shelves as fill the view from the floor strip to
   // the header; more books add shelves, never width (D-0134)
   const fit = useMemo(() => {
-    const base = fitShelf(ordered, aspect, separators, digital, size.width)
+    const base = fitShelf(ordered, aspect, separators, digital, size.width, builtIn)
     if (portrait) return { ...base, digital, bodies }
     const f = frameCase(base.innerWidth + SHELF.side * 2, 0, aspect, false, 1, topInset / Math.max(1, size.height), { stack: 0, widthPx: size.width, lemonLeft })
-    const minRows = rowsToFill({ floorY: f.floorY ?? 0, viewH: f.viewH, topShare: topShareFor(topInset / Math.max(1, size.height)), rowHeight: SHELF.rowHeight, board: SHELF.board, least: base.minRows })
+    const minRows = rowsToFill({ floorY: f.floorY ?? 0, viewH: f.viewH, topShare: topShareFor(topInset / Math.max(1, size.height)), rowHeight: SHELF.rowHeight, board: SHELF.board, base: SHELF.base, crown: crownInView, least: base.minRows })
     return { ...base, minRows, digital, bodies }
-  }, [ordered, aspect, separators, digital, bodies, size.width, size.height, portrait, topInset, lemonLeft])
+  }, [ordered, aspect, separators, digital, bodies, size.width, size.height, portrait, topInset, lemonLeft, builtIn, crownInView])
   // the decorations only (not the wood or Detailed books), so switching those moves nothing
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // her podcasts' cassette player comes right after the shelf pet, so it always gets a shelf
@@ -631,7 +639,6 @@ function Scene({
   // the rolling ladder (D-0134 §4): with her switch on, and never on a phone, where it stood in front
   // of her books (D-0160). Her Now-reading books ride on its tray, most recently read on top, so
   // no stack lies on top of the case: not with the switch off, and not on a phone either
-  const phone = usePhoneRoom() || portrait
   const ladderOn = ladderShows(room.ladder !== false, phone)
   const trayIds = useMemo(() => (ladderOn ? trayOrder(books, nudges.stack) : []), [ladderOn, books, nudges.stack])
   const pileHeight = useMemo(() => trayIds.reduce<number | null>((h, id) => (h ?? 0) + (layout.dims.get(id)?.t ?? 0), null), [trayIds, layout.dims])
@@ -709,10 +716,12 @@ function Scene({
   if (!drag) stableLayout.current = layout
   const caseLayout = drag ? stableLayout.current : layout
   // on an upright phone in December the small lemon tree stands on top of the case: kept free there
+  /** the crown's top, where things stand on the case */
+  const crownTop = caseLayout.caseHeight + crownHeight(builtIn)
   const lemonTop = room.plant && xmas && portrait ? lemonDecemberSpot(caseLayout.caseWidth, caseLayout.caseHeight, true).at[0] : null
   // the Now-reading stack's edges on the crown: the mug and the Christmas pieces keep clear of it (T-0153)
   const stackEdges = useMemo(() => (crownStack.length > 0 ? stackSpan(caseLayout.innerWidth, stackDims) : null), [crownStack.length, caseLayout.innerWidth, stackDims])
-  const mugAt = useMemo(() => (room.mug ? mugSpot(caseLayout, reading, stackEdges) : null), [room.mug, caseLayout, reading, stackEdges])
+  const mugAt = useMemo(() => (room.mug ? mugSpot(caseLayout, reading, stackEdges, builtIn) : null), [room.mug, caseLayout, reading, stackEdges, builtIn])
   // on an upright phone the Advent wreath lies on a shelf, clear of the books and the mug (Hanna, 29 November)
   const wreathShelf = useMemo(() => (portrait && candles !== null ? wreathShelfSpot(caseLayout, mugAt && mugAt.kind !== 'top' ? mugAt : null) : null), [portrait, candles, caseLayout, mugAt])
   // on an upright phone the camera leaves room above the case for the window or the single frame (T-0144 Design)
@@ -742,6 +751,8 @@ function Scene({
     stackOffset: cameraLift(stackOffset, aboveCase),
     // on a computer the view also takes in her basket's corner and the floor in front of the case (Hanna, 30 Nov)
     lemonLeft: !!room.plant && xmas,
+    crown: crownInView,
+    builtIn,
   })
   // the shelves in her first view (the tall computer case's bottom ones, an upright phone's top
   // ones), clear of the header and the page bar, and on a computer above the bottom one, which the
@@ -749,22 +760,23 @@ function Scene({
   const firstViewRows = (() => {
     const sc = scroll.current
     const viewH = sc.worldPerPx * size.height
-    const y = portrait ? sc.max : sc.min
+    const y = portrait ? sc.max : viewStart(sc.min, sc.max, builtIn)
     return rowsInView(layout.rows, y - viewH / 2 + bottomInset * sc.worldPerPx, y + viewH / 2 - topInset * sc.worldPerPx, (r) => rowFloorY(r, layout.rows), portrait ? undefined : PEPERNOOT_FLOOR_CLEAR).join(',')
   })()
   const pepernootRows = useMemo(() => firstViewRows.split(',').map(Number), [firstViewRows])
   // …and not where something covers them in that view: the rolling ladder on a computer (it starts
-  // at the case's left end), the round buttons along an upright phone's edges
+  // at the case's left end, or at its right when the view starts at the top of a short scroll), the round buttons along an upright phone's edges
+  const startsAtTop = scroll.current.max > scroll.current.min && viewStart(scroll.current.min, scroll.current.max, builtIn) === scroll.current.max
   const halfViewW = Math.round((scroll.current.worldPerPx * size.width * 500)) / 1000
   const pxW = scroll.current.worldPerPx
   const pepernootHidden = useMemo<Array<[number, number]>>(() => {
     if (portrait) return [[-Infinity, -halfViewW + PHONE_LEFT_COVER_PX * pxW], [halfViewW - PHONE_RIGHT_COVER_PX * pxW, Infinity]]
     if (!ladderOn) return []
-    const x = ladderTarget({ innerWidth: caseLayout.innerWidth, share: 0 })
+    const x = ladderTarget({ innerWidth: caseLayout.innerWidth, share: startsAtTop ? 1 : 0 })
     return [[x - LADDER.w / 2 - 0.04, x + LADDER.w / 2 + 0.04]]
     // the stretches only change with the view's width
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [portrait, halfViewW, ladderOn, caseLayout.innerWidth])
+  }, [portrait, halfViewW, ladderOn, caseLayout.innerWidth, startsAtTop])
   // the zoom as the input handlers see it, without re-adding them on every change
   const zoomRef = useRef(zoom)
   zoomRef.current = zoom
@@ -910,7 +922,7 @@ function Scene({
   useFrame(() => {
     const s = scroll.current
     const scrolls = s.max > s.min
-    const next = { portrait, scrolls, atFloor: scrolls && s.y !== null && s.y <= s.min + (s.max - s.min) * 0.05 }
+    const next = { portrait, scrolls, atFloor: scrolls && s.y !== null && s.y <= Math.max(s.min + (s.max - s.min) * 0.05, portrait ? s.min : viewStart(s.min, s.max, builtIn)) }
     const was = floorRef.current
     if (was.portrait === next.portrait && was.scrolls === next.scrolls && was.atFloor === next.atFloor) return
     floorRef.current = next
@@ -983,7 +995,7 @@ function Scene({
     (id: string, x: number, y: number): Drop => {
       const others = books.filter((b) => b.id !== id)
       const without = toRead ? toRead.parts.map((p) => p.ids.filter((x) => x !== id)) : null
-      const layout = computeLayout(others, { innerWidth: fit.innerWidth, minRows: caseLayout.rows, digital, bodies }, undefined, decorKinds, null, without)
+      const layout = dropLayout(others, fit, caseLayout.rows, decorKinds, without)
       const drop = dropOrder(others, layout, id, x, y)
       if (!layout.parts) return drop
       // which part of To read the pointer is over (T-0259)
@@ -991,7 +1003,7 @@ function Scene({
       const part = layout.parts.findIndex((p) => row >= p.from && row <= p.to)
       return { ...drop, part: part < 0 ? layout.parts.length - 1 : part }
     },
-    [books, bodies, caseLayout.rows, fit.innerWidth, decorKinds, digital, toRead],
+    [books, caseLayout.rows, fit, decorKinds, toRead],
   )
 
   const onPointerDown = useCallback(
@@ -1340,6 +1352,7 @@ function Scene({
           fireplace={room.fireplace}
           weatherWindow={room.weatherWindow}
           portrait={portrait}
+          builtIn={builtIn}
           corner={!portrait && room.readingCorner}
           cabinetTop={cabinetTopAt}
           dartsDay={dayRoom || cabinetAtFire}
@@ -1354,6 +1367,7 @@ function Scene({
           caseWidth={caseLayout.caseWidth}
           caseHeight={caseLayout.caseHeight}
           portrait={portrait}
+          builtIn={builtIn}
           fireplace={room.fireplace}
           christmas={xmas}
           dartsDay={dayRoom || cabinetAtFire}
@@ -1378,6 +1392,7 @@ function Scene({
           mugAt={mugAt}
           gallery={{ covers: galleryBooks, dog: dogColours, onOpen: selectedId || drag || arrange ? null : onSelect, dartsNoFire: !!darts?.room && !room.fireplace }}
           portrait={portrait}
+          builtIn={builtIn}
           lite={lite}
           still={lite || reducedMotion.current}
           corner={!portrait}
@@ -1387,11 +1402,12 @@ function Scene({
           candle={candle}
         />
       )}
-      <Bookcase layout={caseLayout} wood={room.wood} dreamy={dreamy} />
+      <Bookcase layout={caseLayout} wood={room.wood} night={night} dreamy={dreamy} />
+      {dreamy && <DreamyTop width={caseLayout.caseWidth} top={crownTop} depth={SHELF.depth} />}
       {toRead && caseLayout.parts && (
         <ToReadParts layout={caseLayout} parts={toRead.parts} lifted={!!drag} />
       )}
-      <ShelfLightStrips rows={caseLayout.rows} innerWidth={caseLayout.innerWidth} night={night} />
+      <ShelfLightStrips rows={caseLayout.rows} innerWidth={caseLayout.innerWidth} post={caseLayout.post} night={night} />
       {/* her dog (T-0154): the basket where the armchair stood, left of the case (in front of its left foot on an upright phone) */}
       {/* she stays in her basket on a darts day too (Hanna, 11 December 2026, T-0193): no longer by the oche */}
       <DogInRoom
@@ -1426,6 +1442,7 @@ function Scene({
       <EveningLights
         caseWidth={caseLayout.caseWidth}
         caseHeight={caseLayout.caseHeight}
+        builtIn={builtIn}
         lit={glowLit}
         still={lite || reducedMotion.current}
         candles={candleFlames}
@@ -1435,7 +1452,7 @@ function Scene({
       {/* holiday mode (30 November 2026): a suitcase by the case's right foot while a holiday is on */}
       <HolidaySuitcase caseWidth={caseLayout.caseWidth} front={SHELF.depth / 2} />
       {/* the flower she picked in the garden today, in a vase on top of the case (TODO LIST part 2, item 10a) */}
-      <GardenVase caseWidth={caseLayout.caseWidth} top={caseLayout.caseHeight} />
+      <GardenVase caseWidth={caseLayout.caseWidth} top={crownTop} />
       {/* not on an upright phone, like the reading corner: nobody could see them there */}
       {darts?.room && !portrait && (
         <DartsRoom
@@ -1467,7 +1484,7 @@ function Scene({
       {layout.treasures && <ShelfTreasures items={layout.treasures} arrange={arrange} />}
       {pepernoten.length > 0 && sint && <ShelfPepernoten list={pepernoten} books={ordered} layout={layout} rows={pepernootRows} hidden={pepernootHidden} lite={lite} onCollect={(i) => sint.onCollect(sintDay, i)} />}
       {layout.companions && layout.companions.length > 0 && <SlimCases items={layout.companions} books={byId} onOpen={selectedId || drag || arrange ? null : onSelect} />}
-        <FairyLights width={caseLayout.innerWidth} top={caseLayout.caseHeight} night={night} />
+        <FairyLights width={caseLayout.innerWidth} post={caseLayout.post} top={caseLayout.caseHeight} night={night} />
       </StillDecorations.Provider>
 
       {crownStack.length > 0 && (
@@ -1477,7 +1494,7 @@ function Scene({
           bodies={layout.bodies}
           books={byId}
           lite={lite}
-          caseHeight={caseLayout.caseHeight}
+          top={crownTop}
           innerWidth={caseLayout.innerWidth}
           detailed={detailed}
           shared={sharedMaterials}
@@ -1506,7 +1523,7 @@ function Scene({
                 bodies={layout.bodies}
                 books={byId}
                 lite={lite}
-                caseHeight={caseLayout.caseHeight}
+                top={crownTop}
                 innerWidth={caseLayout.innerWidth}
                 detailed={detailed}
                 shared={sharedMaterials}
@@ -1532,8 +1549,9 @@ function Scene({
             clipColor={clipColors.get(book.id)}
             sleep={sleepIds.has(book.id)}
             series={layout.series?.get(book.id)}
-            shelfLight={shelfLightLevel(night)}
+            shelfLight={bookShelfLight(shelfLightLevel(night))}
             souvenirs={room.souvenirs}
+            wood={layout}
             digital={digital}
             dims={dims}
             body={layout.bodies.get(book.id)}
@@ -1617,6 +1635,10 @@ function useCameraRig(
     stackOffset: number
     /** in December the lemon tree stands left of her basket: the computer's view takes it in */
     lemonLeft?: boolean
+    /** how much of the crown the top of the scroll takes in */
+    crown?: number
+    /** the computer's case against the wall: a short scroll starts at its top (viewStart) */
+    builtIn: boolean
   },
 ) {
   const camera = useThree((s) => s.camera)
@@ -1642,7 +1664,7 @@ function useCameraRig(
   const headerShare = opts.portrait ? 0 : opts.topInset / Math.max(1, size.height)
   // on a computer the room round the case is in view too: her basket (and in December the lemon tree) on the
   // left, the bowl, toys and suitcase on the floor, with the Now-reading stack's lift (Hanna, 30 Nov)
-  const roomView = opts.portrait ? undefined : { stack: opts.stackOffset, widthPx: size.width, lemonLeft: !!opts.lemonLeft }
+  const roomView = opts.portrait ? undefined : { stack: opts.stackOffset, crown: opts.crown, widthPx: size.width, lemonLeft: !!opts.lemonLeft }
   const { toCase, viewH, xMax, fitsH, x: roomX, scroll: tallRange } = frameCase(caseWidth, caseHeight, aspect, opts.portrait, opts.zoom, headerShare, roomView)
   // the camera at her zoom; while a book is out it may step back from here (T-0026)
   const zoomZ = cameraZ(toCase)
@@ -1697,8 +1719,8 @@ function useCameraRig(
   lastPortrait.current = opts.portrait
   // the first view: an upright phone at the top shelf; a computer at the bottom shelves, with her
   // basket and the room on the floor in view (D-0134), kept there while the shelf loads and grows
-  // until she moves the view herself
-  if (tallRange && !s.moved) s.y = s.min
+  // until she moves the view herself; a small library whose scroll is short starts at its top
+  if (tallRange && !s.moved) s.y = viewStart(s.min, s.max, opts.builtIn)
   s.y = s.y === null ? s.max : THREE.MathUtils.clamp(s.y, s.min, s.max)
   base.set(s.x + roomX, s.y, base.z)
 
@@ -1929,109 +1951,6 @@ function Room({ wallpaper, pattern }: { wallpaper: Wallpaper; pattern: WallPatte
   )
 }
 
-/**
- * A shelf board, bent down a few millimetres in the middle when the row on it is heavy (BOOKS B:
- * "barely, never looks broken"); a plain box otherwise, as before.
- */
-function SagBoard({ y, width, depth, sag, innerWidth, children }: { y: number; width: number; depth: number; sag: number; innerWidth: number; children: ReactNode }) {
-  const bent = sag > 0.0003 ? Math.round(sag * 1e4) / 1e4 : 0
-  const geometry = useMemo(() => {
-    const g = new THREE.BoxGeometry(width, SHELF.board, depth, bent ? 24 : 1, 1, 1)
-    if (!bent) return g
-    const pos = g.attributes.position
-    for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - sagAt(bent, pos.getX(i), innerWidth))
-    g.computeVertexNormals()
-    return g
-  }, [width, depth, bent, innerWidth])
-  useEffect(() => () => geometry.dispose(), [geometry])
-  return (
-    <mesh position={[0, y, 0]} geometry={geometry} castShadow receiveShadow>
-      {children}
-    </mesh>
-  )
-}
-
-function Bookcase({ layout, wood: woodKind, dreamy = false }: { layout: ShelfLayout; wood: Wood; dreamy?: boolean }) {
-  const wood = useMemo(() => woodTexture(woodKind), [woodKind])
-  // the texture tile is 1.6 m x 0.4 m of wood; repeat it on the tall back panel so grain isn't stretched
-  const backWood = useMemo(() => {
-    const t = wood.clone()
-    t.repeat.set(1, layout.caseHeight / 0.4)
-    return t
-  }, [wood, layout.caseHeight])
-  useEffect(() => () => wood.dispose(), [wood])
-  useEffect(() => () => backWood.dispose(), [backWood])
-  const { rows, caseHeight } = layout
-  const W = layout.innerWidth
-  const D = SHELF.depth
-  const outer = W + SHELF.side * 2
-
-  // satin oil finish on walnut: fairly matte with a soft sheen
-  // the Someday bookcase: the same grain, tinted a soft lilac (T-0186)
-  const mat = <meshStandardMaterial map={wood} color={dreamy ? '#d9c8ff' : '#f3ece4'} roughness={0.55} />
-  // the crown on top: stepped mouldings, a little wider each step (no moulding
-  // at the bottom: it stood in front of the bottom row of books)
-  const crown: Array<[number, number, number]> = [
-    // [extra width, height, extra depth]
-    [0.03, 0.022, 0.02],
-    [0.07, 0.016, 0.045],
-    [0.1, 0.03, 0.06],
-    [0.075, 0.012, 0.04],
-  ]
-  let crownY = caseHeight
-  return (
-    <group>
-      {crown.map(([w, h, d], i) => {
-        const y = crownY + h / 2
-        crownY += h
-        return (
-          <mesh key={`crown-${i}`} position={[0, y, d / 2 - 0.005]} castShadow receiveShadow>
-            <boxGeometry args={[outer + w, h, D + d]} />
-            {mat}
-          </mesh>
-        )
-      })}
-      {/* a thin gilded line along the crown, which catches the lamp */}
-      <mesh position={[0, caseHeight + 0.045, D / 2 + 0.034]}>
-        <boxGeometry args={[outer + 0.07, 0.004, 0.003]} />
-        <meshStandardMaterial color="#d9a85b" metalness={0.8} roughness={0.32} />
-      </mesh>
-      {/* sides */}
-      {[-1, 1].map((s) => (
-        <mesh
-          key={s}
-          position={[s * (W / 2 + SHELF.side / 2), caseHeight / 2, 0]}
-          castShadow
-          receiveShadow
-        >
-          <boxGeometry args={[SHELF.side, caseHeight, D]} />
-          {mat}
-        </mesh>
-      ))}
-      {/* boards: bottom, one under each shelf, and the top */}
-      {Array.from({ length: rows + 1 }, (_, i) => (
-        <SagBoard
-          key={i}
-          y={i * SHELF.rowHeight + SHELF.board / 2}
-          width={i === rows ? outer + 0.03 : W}
-          depth={i === rows ? D + 0.02 : D}
-          // board i is the floor of row rows-1-i; the top board carries nothing
-          sag={i < rows ? (layout.sag?.[rows - 1 - i] ?? 0) : 0}
-          innerWidth={W}
-        >
-          {mat}
-        </SagBoard>
-      ))}
-      {/* back panel */}
-      <mesh position={[0, caseHeight / 2, -D / 2 + 0.005]} receiveShadow>
-        <boxGeometry args={[W, caseHeight, 0.01]} />
-        <meshStandardMaterial map={backWood} color={dreamy ? '#b4d4f7' : '#c9b6a3'} roughness={0.75} />
-      </mesh>
-      {dreamy && <DreamyTop width={outer} top={crown.reduce((y, [, h]) => y + h, caseHeight)} depth={D} />}
-    </group>
-  )
-}
-
 /** The back of each To read part (T-0259): her own wood for the pile, a night sky for the sleep reads, a pale sky for Someday. */
 const PART_BACK: Record<ToReadPart, string | null> = { pile: null, sleep: '#2b3566', someday: '#cfe3fa' }
 /** Someday's shelves: the dreamy lilac (T-0186), about 15 % paler */
@@ -2092,9 +2011,14 @@ function PartSign({ text, x, y, z, height, maxWidth, lit, warm }: { text: string
  * of plain meshes, no lights, no shadows, no animation.
  */
 function ToReadParts({ layout, parts, lifted }: { layout: ShelfLayout; parts: ToReadShelf['parts']; lifted: boolean }) {
-  const { rows, innerWidth: W } = layout
+  const { rows, innerWidth: W, post } = layout
   const D = SHELF.depth
-  const rh = SHELF.rowHeight
+  // the lilac shelf edges and the planks between the parts: one piece per half, clear of the middle post (D-0161)
+  const lips = useMemo(() => {
+    const lip = (h: number, d: number) => mergeGeometries(halves(W, post).map(([l, r]) => new THREE.BoxGeometry(r - l, h, d).translate((l + r) / 2, 0, 0)), false)
+    return { edge: lip(SHELF.board + 0.001, 0.004), plank: lip(SHELF.board * 1.8, 0.012) }
+  }, [W, post])
+  useEffect(() => () => Object.values(lips).forEach((g) => g.dispose()), [lips])
   const puff = useMemo(() => new THREE.SphereGeometry(1, 10, 6), [])
   const star = useMemo(() => new THREE.OctahedronGeometry(1, 0), [])
   useEffect(() => () => puff.dispose(), [puff])
@@ -2112,8 +2036,8 @@ function ToReadParts({ layout, parts, lifted }: { layout: ShelfLayout; parts: To
         const p = parts[i]
         if (!p) return null
         // the part's inside: from the floor of its last shelf up to the board over its first
-        const bottom = (rows - 1 - range.to) * rh + SHELF.board
-        const top = (rows - range.from) * rh
+        const bottom = rowFloorY(range.to, rows)
+        const top = rowTopY(range.from, rows)
         const back = PART_BACK[p.part]
         const shelvesIn = Array.from({ length: range.to - range.from + 1 }, (_, k) => range.from + k)
         return (
@@ -2126,7 +2050,7 @@ function ToReadParts({ layout, parts, lifted }: { layout: ShelfLayout; parts: To
             )}
             {p.part === 'sleep' &&
               shelvesIn.map((r) => {
-                const shelfTop = (rows - r) * rh
+                const shelfTop = rowTopY(r, rows)
                 return NIGHT_STARS.map(([share, down], k) => (
                   <mesh key={`star-${r}-${k}`} geometry={star} material={starMat} position={[share * W, shelfTop - down, -D / 2 + 0.014]} scale={[0.008, 0.012, 0.002]} />
                 ))
@@ -2147,35 +2071,35 @@ function ToReadParts({ layout, parts, lifted }: { layout: ShelfLayout; parts: To
             {p.part === 'someday' &&
               shelvesIn.map((r) => (
                 // the shelves' front edges in the pale dreamy lilac
-                <mesh key={`edge-${r}`} position={[0, (rows - 1 - r) * rh + SHELF.board / 2, D / 2 + 0.002]}>
-                  <boxGeometry args={[W, SHELF.board + 0.001, 0.004]} />
+                <mesh key={`edge-${r}`} position={[0, rowFloorY(r, rows) - SHELF.board / 2, D / 2 + 0.002]} geometry={lips.edge}>
                   <meshStandardMaterial color={SOMEDAY_EDGE} roughness={0.7} />
                 </mesh>
               ))}
             {i > 0 && (
               // a thicker divider plank over the part: a lip on the board's front
-              <mesh position={[0, top + SHELF.board / 2, D / 2 + 0.006]}>
-                <boxGeometry args={[W, SHELF.board * 1.8, 0.012]} />
+              <mesh position={[0, top + SHELF.board / 2, D / 2 + 0.006]} geometry={lips.plank}>
                 <meshStandardMaterial color={p.part === 'someday' ? SOMEDAY_EDGE : '#a27a55'} roughness={0.6} />
               </mesh>
             )}
             {i > 0 &&
               p.part === 'someday' &&
-              CLOUD_PUFFS.map(([share, puffs], c) =>
-                // DreamyTop's little clouds, small, along the divider plank's front
-                puffs.map(([radius, dx, dy], k) => {
+              CLOUD_PUFFS.map(([share, puffs], c) => {
+                // DreamyTop's little clouds, small, along the divider plank's front, clear of the middle post
+                const at = cloudSpot(share, puffs, W, post)
+                return puffs.map(([radius, dx, dy], k) => {
                   const r = radius * 0.45
-                  return <mesh key={`cloud-${c}-${k}`} geometry={puff} material={cloudMat} position={[share * W + dx * 0.5, top + SHELF.board + dy * 0.5, D / 2 + 0.014]} scale={[r, r * 0.8, r * 0.6]} />
-                }),
-              )}
+                  return <mesh key={`cloud-${c}-${k}`} geometry={puff} material={cloudMat} position={[at + dx * 0.5, top + SHELF.board + dy * 0.5, D / 2 + 0.014]} scale={[r, r * 0.8, r * 0.6]} />
+                })
+              })}
             <PartSign
               text={p.sign}
               x={-W / 2 + 0.012}
               // the pile's sign hangs a little lower: the rolling ladder's rail runs along the top
-              y={top - (i === 0 ? 0.03 : 0.002)}
+              y={top - (i === 0 ? 0.045 : 0.002)}
               z={D / 2 + 0.016}
               height={signH}
-              maxWidth={W * 0.7}
+              // on a computer it stays in its half, before the middle post (D-0161)
+              maxWidth={post ? (W - post) / 2 - 0.04 : W * 0.7}
               lit={lifted}
               warm={!!p.full}
             />
@@ -2186,12 +2110,6 @@ function ToReadParts({ layout, parts, lifted }: { layout: ShelfLayout; parts: To
   )
 }
 
-/** each cloud: its x as a share of the width, and its puffs as [radius, dx, dy] */
-const CLOUD_PUFFS: Array<[number, Array<[number, number, number]>]> = [
-  [-0.34, [[0.045, -0.05, 0], [0.06, 0, 0.012], [0.042, 0.052, 0]]],
-  [0.04, [[0.038, -0.045, 0], [0.052, 0, 0.01], [0.04, 0.046, 0]]],
-  [0.36, [[0.05, -0.055, 0], [0.065, 0.005, 0.014], [0.046, 0.062, 0]]],
-]
 /** [x as a share of the width, height above the crown] for each little star */
 const DREAM_STARS: Array<[number, number]> = [
   [-0.44, 0.1],

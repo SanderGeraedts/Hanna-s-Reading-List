@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useFrame } from '@react-three/fiber'
+import { halves } from '#/lib/bookcase'
 import type { DecorKind, DecorSlot } from '#/lib/shelfLayout'
 import { SHELF } from '#/lib/shelfLayout'
 import { toTexture } from './textures'
@@ -682,27 +684,30 @@ function TrailingIvy() {
 export const BULB_DAY: [number, number, number] = [1, 0.83, 0.54]
 export const BULB_NIGHT: [number, number, number] = [1, 0.6, 0.2]
 
-export function FairyLights({ width, top, night = false }: { width: number; top: number; night?: boolean }) {
+export function FairyLights({ width, post, top, night = false }: { width: number; post?: number; top: number; night?: boolean }) {
   const tint = night ? BULB_NIGHT : BULB_DAY
   const { wire, points } = useMemo(() => {
-    // pinned at both sides and every ~40 cm, drooping a little in between
-    const spans = Math.max(2, Math.round(width / 0.4))
+    // pinned at both sides and every ~40 cm, drooping a little in between; on a computer at both ends
+    // of each half, so the wire goes through the middle post and no bulb hangs behind it (D-0161)
+    const parts = halves(width, post)
     const z = SHELF.depth / 2 + 0.006
     const y = top - SHELF.board - 0.006
-    const pts: THREE.Vector3[] = []
     const per = 24
-    for (let i = 0; i <= spans * per; i++) {
-      const u = i / per
-      const within = u - Math.floor(u)
-      pts.push(new THREE.Vector3(-width / 2 + (u / spans) * width, y - Math.sin(within * Math.PI) * 0.035, z))
-    }
-    const curve = new THREE.CatmullRomCurve3(pts)
-    const n = spans * 7
-    return {
-      wire: new THREE.TubeGeometry(curve, spans * per, 0.0009, 4, false),
-      points: Array.from({ length: n }, (_, i) => curve.getPointAt((i + 0.5) / n)),
-    }
-  }, [width, top])
+    const strings = parts.map(([l, r]) => {
+      const spans = Math.max(parts.length > 1 ? 1 : 2, Math.round((r - l) / 0.4))
+      const pts: THREE.Vector3[] = []
+      for (let i = 0; i <= spans * per; i++) {
+        const u = i / per
+        const within = u - Math.floor(u)
+        pts.push(new THREE.Vector3(l + (u / spans) * (r - l), y - Math.sin(within * Math.PI) * 0.035, z))
+      }
+      return { curve: new THREE.CatmullRomCurve3(pts), spans }
+    })
+    const tubes = strings.map((s) => new THREE.TubeGeometry(s.curve, s.spans * per, 0.0009, 4, false))
+    const wire = mergeGeometries(tubes, false)
+    tubes.forEach((t) => t.dispose())
+    return { wire, points: strings.flatMap(({ curve, spans }) => Array.from({ length: spans * 7 }, (_, i) => curve.getPointAt((i + 0.5) / (spans * 7)))) }
+  }, [width, post, top])
   const m = useMemo(
     () => ({
       wire: new THREE.MeshStandardMaterial({ color: '#b08d57', metalness: 0.6, roughness: 0.4 }),

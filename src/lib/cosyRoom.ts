@@ -1,7 +1,7 @@
 import type { Book } from './library'
 import { isNight } from './roomExtras'
 import type { WindowView } from './weather'
-import { CROWN_HEIGHT, DECOR, SHELF, SHOP_DECOR, footprint } from './shelfLayout'
+import { DECOR, SHELF, SHOP_DECOR, crownHeight, footprint, rowFloorY } from './shelfLayout'
 import { BOOKEND } from './shelfLife'
 import type { ShelfLayout } from './shelfLayout'
 
@@ -87,6 +87,8 @@ export interface MugSpot {
 /** What stands in a row, as [left, right] spans along the shelf, sorted. */
 function rowSpans(layout: ShelfLayout, row: number): Array<[number, number]> {
   const out: Array<[number, number]> = []
+  // the middle post of the computer's case (D-0161)
+  if (layout.post) out.push([-layout.post / 2, layout.post / 2])
   for (const [id, s] of layout.slots) {
     if (s.row !== row) continue
     const d = layout.dims.get(id)
@@ -118,7 +120,7 @@ export const WREATH_SHELF_ROOM = 0.2
 export function wreathShelfSpot(layout: ShelfLayout, mug: { x: number; y: number } | null = null): { x: number; y: number; z: number } | null {
   const half = layout.innerWidth / 2
   for (let row = 0; row < layout.rows; row++) {
-    const y = (layout.rows - 1 - row) * SHELF.rowHeight + SHELF.board
+    const y = rowFloorY(row, layout.rows)
     const taken = rowSpans(layout, row)
     if (mug && Math.abs(mug.y - y) < 1e-6) taken.push([mug.x - MUG.reach / 2 - MUG_GAP, mug.x + MUG.reach / 2 + MUG_GAP])
     taken.sort((a, b) => a[0] - b[0])
@@ -134,14 +136,14 @@ export function wreathShelfSpot(layout: ShelfLayout, mug: { x: number; y: number
 /**
  * Where the mug stands. `stack`: the Now-reading stack's edges on the crown when it shows (T-0138);
  * a mug on the case top then stands left of the stack, or right of it when the crown has no room
- * there (T-0153), never in it.
+ * there (T-0153), never in it. `builtIn`: the computer's case, whose crown is higher (D-0161).
  */
-export function mugSpot(layout: ShelfLayout, bookId: string | undefined, stack: { left: number; right: number } | null = null): MugSpot {
+export function mugSpot(layout: ShelfLayout, bookId: string | undefined, stack: { left: number; right: number } | null = null, builtIn = false): MugSpot {
   const slot = bookId ? layout.slots.get(bookId) : undefined
   const dims = bookId ? layout.dims.get(bookId) : undefined
   const half = layout.innerWidth / 2
   const front = SHELF.depth / 2
-  const rowFloor = (row: number) => (layout.rows - 1 - row) * SHELF.rowHeight + SHELF.board
+  const rowFloor = (row: number) => rowFloorY(row, layout.rows)
   const spans = (row: number) => rowSpans(layout, row)
   // the free gaps in a row, wide enough for the mug, nearest to `x` first
   const gaps = (row: number, x: number) => {
@@ -169,7 +171,7 @@ export function mugSpot(layout: ShelfLayout, bookId: string | undefined, stack: 
     if (stack.left - crownLeft >= MUG.reach + MUG_GAP * 2) return stack.left - MUG_GAP - MUG.reach / 2
     return stack.right + MUG_GAP + MUG.reach / 2
   }
-  const onTop: MugSpot = { kind: 'top', x: topX(), y: layout.caseHeight + CROWN_HEIGHT, z: 0.04 }
+  const onTop: MugSpot = { kind: 'top', x: topX(), y: layout.caseHeight + crownHeight(builtIn), z: 0.04 }
   const nearest = (row: number, x: number) => {
     const rows = Array.from({ length: layout.rows }, (_, r) => r).sort((a, b) => Math.abs(a - row) - Math.abs(b - row) || a - b)
     for (const r of rows) {

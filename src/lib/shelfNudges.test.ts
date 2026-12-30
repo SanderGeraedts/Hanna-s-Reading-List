@@ -145,7 +145,7 @@ describe("the stack's camera offset (D-0106 §6)", () => {
 })
 
 describe('the stack stays clear of the header on a phone (T-0138 send-back)', async () => {
-  const { bookDims, topGap, CROWN_HEIGHT } = await import('./shelfLayout')
+  const { bookDims, topGap, crownHeight } = await import('./shelfLayout')
   // 390 × 844: the view at the case is 1.486 m tall; the header is 228 px once its fonts and filter row are in
   const viewH = 1.486
   const perPx = viewH / 844
@@ -159,7 +159,7 @@ describe('the stack stays clear of the header on a phone (T-0138 send-back)', as
       expect(offset).toBeCloseTo(dims.reduce((h, d) => h + d.t, 0))
       // scrolled to the top: the header's bottom edge, in the world, against the top of the stack
       const headerBottom = top(228, offset) + viewH / 2 - 228 * perPx
-      expect(caseHeight + CROWN_HEIGHT + offset).toBeLessThanOrEqual(headerBottom)
+      expect(caseHeight + crownHeight(false) + offset).toBeLessThanOrEqual(headerBottom)
     })
   }
 

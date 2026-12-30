@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { CROWN_HEIGHT, SHELF } from '#/lib/shelfLayout'
+import { SHELF, crownHeight } from '#/lib/shelfLayout'
 import { mergePainted } from './CosyExtras'
 import type { Piece } from './CosyExtras'
 
@@ -41,11 +41,11 @@ export const WALL_LIGHTS = {
 } as const
 
 /** The wire's path on the wall, from the left tail's end to the right tail's end, and its pins. */
-export function wallLightsPath(caseWidth: number, caseHeight: number): { points: THREE.Vector3[]; pins: number[]; pinY: number } {
+export function wallLightsPath(caseWidth: number, caseHeight: number, builtIn = false): { points: THREE.Vector3[]; pins: number[]; pinY: number } {
   const L = WALL_LIGHTS
   const x0 = -caseWidth / 2 - L.out
   const x1 = caseWidth / 2 + L.out
-  const pinY = caseHeight + CROWN_HEIGHT + L.pinUp
+  const pinY = caseHeight + crownHeight(builtIn) + L.pinUp
   const spans = Math.max(1, Math.round((x1 - x0) / L.pinEvery))
   const pins = Array.from({ length: spans + 1 }, (_, i) => x0 + ((x1 - x0) * i) / spans)
   const points: THREE.Vector3[] = []
@@ -63,9 +63,9 @@ export function wallLightsPath(caseWidth: number, caseHeight: number): { points:
 }
 
 /** The wire and its bulbs as one painted geometry: bulbs pale cream by day, warm amber when `lit`. */
-export function wallLightsGeometry(caseWidth: number, caseHeight: number, lit: boolean): THREE.BufferGeometry {
+export function wallLightsGeometry(caseWidth: number, caseHeight: number, lit: boolean, builtIn = false): THREE.BufferGeometry {
   const L = WALL_LIGHTS
-  const { points } = wallLightsPath(caseWidth, caseHeight)
+  const { points } = wallLightsPath(caseWidth, caseHeight, builtIn)
   const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.1)
   const length = curve.getLength()
   const pieces: Piece[] = [{ geometry: new THREE.TubeGeometry(curve, points.length * 2, 0.0012, 3, false), color: L.wire }]
@@ -225,8 +225,8 @@ export interface Halo {
 const HALO_COLOUR = '#ffb866'
 
 /** The patches: a band behind each span of the fairy lights, a round one under each candle, a bigger one behind the lamp. */
-export function halos(o: { caseWidth: number; caseHeight: number; candles: V3[]; lamp: V3 | null }): Halo[] {
-  const { pins, pinY } = wallLightsPath(o.caseWidth, o.caseHeight)
+export function halos(o: { caseWidth: number; caseHeight: number; candles: V3[]; lamp: V3 | null; builtIn?: boolean }): Halo[] {
+  const { pins, pinY } = wallLightsPath(o.caseWidth, o.caseHeight, o.builtIn)
   const out: Halo[] = []
   for (let i = 0; i + 1 < pins.length; i++)
     out.push({ at: [(pins[i] + pins[i + 1]) / 2, pinY - WALL_LIGHTS.sag / 2, WALL_Z + 0.004], w: (pins[i + 1] - pins[i]) * 1.25, h: 0.12, facing: 'wall', strength: 0.55 })
@@ -291,6 +291,7 @@ function Glow({ list }: { list: Halo[] }) {
 export function EveningLights({
   caseWidth,
   caseHeight,
+  builtIn,
   lit,
   still,
   candles,
@@ -298,6 +299,8 @@ export function EveningLights({
 }: {
   caseWidth: number
   caseHeight: number
+  /** the computer's built-in case, with its higher crown (D-0161) */
+  builtIn: boolean
   /** the evening, with Fairy lights & candles on: bulbs lit, flames burning, the glow on */
   lit: boolean
   /** a phone or reduced motion: the flames burn without flickering */
@@ -307,7 +310,7 @@ export function EveningLights({
   /** the floor lamp shade's middle (world), when the lamp stands in view */
   lamp: V3 | null
 }) {
-  const wire = useMemo(() => wallLightsGeometry(caseWidth, caseHeight, lit), [caseWidth, caseHeight, lit])
+  const wire = useMemo(() => wallLightsGeometry(caseWidth, caseHeight, lit, builtIn), [caseWidth, caseHeight, lit, builtIn])
   useEffect(() => () => wire.dispose(), [wire])
   // not tone-mapped when lit, so the bulbs read as lights
   const wireMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: !lit }), [lit])
@@ -315,7 +318,7 @@ export function EveningLights({
   const candleKey = candles.map((c) => c.map((v) => v.toFixed(3)).join(',')).join(';')
   const lampKey = lamp?.map((v) => v.toFixed(3)).join(',') ?? ''
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const list = useMemo(() => halos({ caseWidth, caseHeight, candles, lamp }), [caseWidth, caseHeight, candleKey, lampKey])
+  const list = useMemo(() => halos({ caseWidth, caseHeight, candles, lamp, builtIn }), [caseWidth, caseHeight, builtIn, candleKey, lampKey])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const spots = useMemo(() => candles, [candleKey])
   return (
