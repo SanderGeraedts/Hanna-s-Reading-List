@@ -1,0 +1,73 @@
+// Renders the shared artwork of the crocheted blanket and the wool basket (T-0293, D-0157) from the
+// models in scripts/blanket-art/ into public/blanket/, and writes its measures to
+// src/lib/blanket/blanketArt.ts. Dev only: `node scripts/render-blanket.mjs`. Run it again after a model
+// changes. Nothing here is per book: the app gives the yarn its colours (src/lib/blanket/).
+import { createHash } from 'node:crypto'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
+import { chromium } from 'playwright'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const out = join(root, 'public', 'blanket')
+// a graphics card makes it in a minute; ANGLE=swiftshader works everywhere, slowly
+const ARGS = [`--use-angle=${process.env.ANGLE ?? (process.platform === 'win32' ? 'd3d11' : 'swiftshader')}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+
+const server = await createServer({
+  root,
+  configFile: false,
+  logLevel: 'warn',
+  cacheDir: 'node_modules/.vite-blanket',
+  optimizeDeps: { entries: ['scripts/blanket-art/index.html'], include: ['three', 'three/addons/environments/RoomEnvironment.js'] },
+  server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false, watch: null },
+})
+await server.listen()
+const browser = await chromium.launch({ headless: true, args: ARGS }).catch(() => chromium.launch({ channel: 'chrome', headless: true, args: ARGS }))
+try {
+  const page = await browser.newPage()
+  page.on('pageerror', (e) => console.error('page error:', e.message))
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/blanket-art/index.html`)
+  await page.waitForFunction(() => window.ready === true, null, { timeout: 120_000 })
+  const { files, table, counts } = await page.evaluate(() => window.artwork())
+  mkdirSync(out, { recursive: true })
+  const hash = createHash('sha256')
+  const sizes = {}
+  for (const [name, url] of Object.entries(files)) {
+    if (!url.startsWith('data:image/webp;base64,')) throw new Error(`${name}: the browser did not make a WebP`)
+    const b = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')
+    writeFileSync(join(out, `${name}.webp`), b)
+    hash.update(name).update(b)
+    sizes[name] = b.length
+  }
+  writeFileSync(
+    join(root, 'src', 'lib', 'blanket', 'blanketArt.ts'),
+    `// Written by scripts/render-blanket.mjs. Don't edit it by hand.
+
+/** Changes with every new render: the pictures are kept for good on her device, so a new one needs a new address. */
+export const BLANKET_ART = '${hash.digest('hex').slice(0, 10)}'
+
+type Box = readonly [x: number, y: number, w: number, h: number]
+export interface Sheet {
+  /** Spots per side of one square. */
+  side: number
+  /** The strip round the square with the outer half of its join. */
+  rim: number
+  /** What the pieces of the square hold beyond their own edge. */
+  pad: number
+  at: Record<string, Box>
+}
+
+export const SHEETS: Record<'small' | 'large', Sheet> = ${JSON.stringify(table.sheets, null, 2)}
+
+/** Where the basket and the hook stand in the basket's picture (PICTURE in basketFold.ts), in px. */
+export const BASKET = ${JSON.stringify(table.basket ?? {}, null, 2)} as const
+`,
+  )
+  writeFileSync(join(root, 'src', 'lib', 'blanket', 'lightCounts.json'), JSON.stringify(counts) + '\n')
+  const sum = (part) => Object.entries(sizes).filter(([n]) => n.startsWith('large') === part).reduce((s, [, b]) => s + b, 0)
+  console.log(sizes, { small: sum(false), large: sum(true) })
+} finally {
+  await browser.close()
+  await server.close()
+}

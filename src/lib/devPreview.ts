@@ -98,6 +98,14 @@ export const CELEBRATION_PREVIEWS: Record<
   nook: { at: [2027, 5, 12, 10, 0] },
   'nook-full': { at: [2027, 12, 20, 10, 0] },
   'nook-next': { at: [2028, 1, 3, 10, 0] },
+  // 🛏️ the granny blanket and the wool basket (T-0293): made-up books, from nothing to 412 squares
+  'nook-blanket-first': { at: [2027, 1, 5, 10, 0] },
+  'nook-blanket-one': { at: [2027, 1, 20, 10, 0] },
+  'nook-blanket-year': { at: [2027, 9, 20, 10, 0] },
+  'nook-blanket-full': { at: [2027, 12, 20, 10, 0] },
+  'nook-blanket-january': { at: [2027, 1, 3, 10, 0] },
+  'nook-blanket-all': { at: [2027, 10, 10, 10, 0] },
+  'nook-blanket-dog': { at: [2027, 9, 20, 10, 0] },
   // 🍭 the Sweet shop (T-0265): today, with made-up jars this year and before, or an empty year
   sweets: { todayAt: [12, 0] },
   'sweets-empty': { todayAt: [12, 0] },

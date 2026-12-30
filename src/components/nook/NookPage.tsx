@@ -3,6 +3,7 @@ import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import {
   PIECES,
+  SLEEPING_DOG,
   SPOTS,
   basketOf,
   closePast,
@@ -24,17 +25,24 @@ import {
   withCorner,
 } from '#/lib/nook'
 import type { Corner, NookLook } from '#/lib/nook'
+import { allFinishes, blanketOnBed, onTheHook, opensOn, pastBlanket } from '#/lib/blanket/finishes'
+import type { Shown } from '#/lib/blanket/finishes'
+import { isBlanketPreview, previewHasDog } from '#/lib/blanketDemo'
 import { nookDemoBooks } from '#/lib/nookDemo'
 import { useKeptDays } from '../KeptDaysContext'
 import { Dialog, DialogFoot } from '../Dialog'
 import { PlushFelt } from '../PlushFelt'
 import { useNook, nookPreview } from '../useNook'
 import { NookScene, PieceArt, pieceLower } from './NookArt'
-import { Daybed, QuiltDialog } from './NookQuilt'
+import { BasketDialog } from '../blanket/BasketDialog'
+import { BedCard } from '../blanket/BedCard'
+import { BlanketDialog } from '../blanket/BlanketDialog'
+import { DEFAULT_COLOURS, useDog } from '../dog/DogContext'
 
 interface Props {
   books: Book[]
   accountId?: string | null
+  onShowBook?: (id: string) => void
   /** for tests: the page's clock */
   now?: Date
 }
@@ -65,7 +73,7 @@ const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
  * three for every piece she earned, the Basket and the Past corners. Before 1 January 2027 the bare
  * room waits behind a felt curtain.
  */
-export function NookPage({ books: realBooks, accountId = null, now }: Props) {
+export function NookPage({ books: realBooks, accountId = null, onShowBook, now }: Props) {
   const preview = nookPreview()
   const keptDays = useKeptDays()
   const books = useMemo(() => (preview ? nookDemoBooks(preview) : realBooks), [preview, realBooks])
@@ -89,7 +97,17 @@ export function NookPage({ books: realBooks, accountId = null, now }: Props) {
   const [popped, setPopped] = useState<number | null>(null)
   const [pulse, setPulse] = useState<number | null>(null)
   const [live, setLive] = useState('')
-  const [quiltYear, setQuiltYear] = useState<number | null>(null)
+  const [blanket, setBlanket] = useState<Shown | null>(null)
+  /** The wool basket: open, or open at one book. */
+  const [wool, setWool] = useState<{ book?: string } | null>(null)
+
+  const finishes = useMemo(() => allFinishes(books), [books])
+  const bed = useMemo(() => blanketOnBed(finishes, year), [finishes, year])
+  const hook = useMemo(() => onTheHook(books), [books])
+  const met = useDog()
+  const lent = isBlanketPreview(preview) && previewHasDog(preview) ? { name: 'Luna', colours: DEFAULT_COLOURS } : null
+  // while her earned Sleeping dog lies by the chair, she isn't on the bed too
+  const dog = corner.spots[spotOf(SLEEPING_DOG)] === SLEEPING_DOG ? null : (lent ?? (met?.met ? met : null))
 
   useEffect(() => {
     if (popped === null) return
@@ -127,7 +145,9 @@ export function NookPage({ books: realBooks, accountId = null, now }: Props) {
   const full = corner.kept.length >= PIECES.length
   const past = pastYears(today)
 
-  const quiltDialog = quiltYear !== null && <QuiltDialog books={books} year={quiltYear} kept={days} felt={felt} today={today} onClose={() => setQuiltYear(null)} />
+  const blanketDialog = blanket !== null && (
+    <BlanketDialog books={books} all={finishes} first={blanket} today={today} accountId={accountId} preview={preview} kept={days} onShowBook={onShowBook} onClose={() => setBlanket(null)} />
+  )
 
   if (viewing !== null) {
     const c = cornerOf(nook, viewing)
@@ -145,9 +165,9 @@ export function NookPage({ books: realBooks, accountId = null, now }: Props) {
             <NookScene corner={c} look={WINTER_DAY} felt={felt} outlines={false} label={describeCorner(viewing, c)} />
           </div>
           <p className="dash-card nook-past-text">{describeCorner(viewing, c)}</p>
-          <Daybed books={books} year={viewing} kept={days} felt={felt} onOpen={() => setQuiltYear(viewing)} />
+          <BedCard bed={pastBlanket(finishes, viewing)} year={viewing} past onOpen={() => setBlanket(opensOn(finishes, viewing))} />
         </div>
-        {quiltDialog}
+        {blanketDialog}
       </div>
     )
   }
@@ -182,7 +202,7 @@ export function NookPage({ books: realBooks, accountId = null, now }: Props) {
             />
           </div>
 
-          {open && <Daybed books={books} year={year} kept={days} felt={felt} onOpen={() => setQuiltYear(year)} />}
+          {open && <BedCard bed={bed} year={year} hook={hook} dog={dog} onOpen={() => setBlanket(opensOn(finishes, year))} onBasket={() => setWool({})} onBook={(book) => setWool({ book })} />}
 
           {open && (
             <div className="dash-card nook-side">
@@ -246,7 +266,8 @@ export function NookPage({ books: realBooks, accountId = null, now }: Props) {
           onClose={() => setPicking(null)}
         />
       )}
-      {quiltDialog}
+      {blanketDialog}
+      {wool && <BasketDialog hook={hook} waiting={bed.waiting} year={year} first={wool.book} onShowBook={onShowBook} onClose={() => setWool(null)} />}
       {sheet !== null && <SpotSheet spot={sheet} corner={corner} felt={felt} onPlace={(p) => place(sheet, p)} onClose={() => setSheet(null)} />}
     </div>
   )
@@ -335,7 +356,10 @@ function SpotSheet({ spot, corner, felt, onPlace, onClose }: { spot: number; cor
       {now !== null ? (
         <div className="nook-sheet-now">
           <PieceArt piece={now} felt={felt} />
-          <span>{PIECES[now]} is here now</span>
+          <span>
+            {PIECES[now]} is here now
+            {now === SLEEPING_DOG && <small className="nook-sheet-dog">While your dog sleeps here, she isn't on the daybed.</small>}
+          </span>
         </div>
       ) : (
         <p className="nook-sheet-now">Nothing here yet</p>

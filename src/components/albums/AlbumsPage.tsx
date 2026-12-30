@@ -18,6 +18,7 @@ import { village } from '#/lib/cottage'
 import type { Treasure } from '#/lib/shelfTreasures'
 import type { Match } from '#/lib/darts/game'
 import { useCreatures } from '../creatures/CreaturesContext'
+import { useMedia } from '../creatures/pageHooks'
 import { useSay } from '../creatures/parts'
 import { Album } from '../creatures/Album'
 import { GardenAlbum } from '../garden/GardenAlbum'
@@ -39,6 +40,12 @@ import type { Treehouse } from '#/lib/podcasts/treehouse'
 import type { Podcast } from '#/lib/podcasts/store'
 import { newestTreehousePodcasts, villageTreehouse } from '#/lib/villagePage'
 import { RainbowBow } from './RainbowBow'
+import { BlanketDialog } from '../blanket/BlanketDialog'
+import { BlanketPage } from '../blanket/BlanketPicture'
+import { useKeptDays } from '../KeptDaysContext'
+import { nookPreview } from '../useNook'
+import { allFinishes, finishYears } from '#/lib/blanket/finishes'
+import { blanketDemoBooks, isBlanketPreview } from '#/lib/blanketDemo'
 import { ConcertTickets } from '../ConcertTickets'
 import { concertTickets } from '#/lib/concerts'
 import type { Concert } from '#/lib/concerts'
@@ -55,6 +62,8 @@ import type { FeltColour, PatchShape } from '#/lib/feltPatch'
 
 interface Props {
   books: Book[]
+  /** whose blanket squares this device has seen */
+  accountId?: string | null
   /** open at this album (from an "In your albums →" link or ?album=) */
   start?: AlbumId | null
   onShowBook?: (id: string) => void
@@ -93,7 +102,7 @@ const ALL_FINDS = (['spring', 'summer', 'autumn', 'winter'] as const).reduce((n,
  * one with something new since she last opened it (this device). An album opens like a book, page
  * by page with ‹ › or a swipe; its pages are the album cards that used to sit on their own pages.
  */
-export function AlbumsPage({ books, start = null, onShowBook, darts = null, treasures, swaps, concerts, villageNote, treehouse, podcasts, bind, bookPost, today = localDay() }: Props) {
+export function AlbumsPage({ books, accountId = null, start = null, onShowBook, darts = null, treasures, swaps, concerts, villageNote, treehouse, podcasts, bind, bookPost, today = localDay() }: Props) {
   const { c } = useCreatures(books)
   const { garden } = useGarden(books)
   const more = useGardenMore(books, garden)
@@ -105,6 +114,12 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
   const sky = useMemo(() => starSky(books, today), [books, today])
   const sheep = useMemo(() => allSheep(books, today), [books, today])
   const quilts = useMemo(() => quiltAlbum(books, today).filter((q) => q.sheep > 0), [books, today])
+  // the nook's blankets (T-0293): its dev previews have made-up books, here too
+  const preview = nookPreview()
+  const crocheted = useMemo(() => (isBlanketPreview(preview) ? blanketDemoBooks(preview) : books), [preview, books])
+  const finishes = useMemo(() => allFinishes(crocheted), [crocheted])
+  const kept = useKeptDays()
+  const [blanket, setBlanket] = useState<number | null>(null)
   const bingo = useMemo(() => bingoAlbum(books, today, swaps), [books, today, swaps])
   const keepsakes = useMemo(() => celebrationCollection(christmasDays(books), today, celebrations), [books, today, celebrations])
   const homes = useMemo(() => village(books, today), [books, today])
@@ -128,6 +143,7 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
       stars: { have: new Set(sky.finished.map((l) => l.c.id)).size, total: CONSTELLATIONS.length, mark: sky.finished.length },
       sheep: { have: new Set(rare.map((s) => s.kind)).size, total: RARE_SHEEP.length, mark: rare.length },
       quilts: { have: quilts.reduce((n, q) => n + q.squares.length, 0) },
+      blankets: { have: finishes.filter((f) => f.day).length },
       trophies: { have: won },
       souvenirs: { have: treasures?.all.length ?? 0 },
       finds: { have: more.treasures.found.size, total: ALL_FINDS },
@@ -136,7 +152,7 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
       editions: { have: specials.length },
       bookpost: { have: bookPost?.c?.length ?? 0 },
     }
-  }, [bookPost,c.found.size, pictures, bingo.length, dog, sky.finished, sheep, quilts, darts, treasures, more.treasures.found.size, keepsakes, tickets.length, homes.done.length, specials.length, blindDates.length])
+  }, [bookPost,c.found.size, pictures, bingo.length, dog, sky.finished, sheep, quilts, finishes, darts, treasures, more.treasures.found.size, keepsakes, tickets.length, homes.done.length, specials.length, blindDates.length])
 
   const [seen, setSeen] = useState<SeenAlbums>(() => readSeenAlbums())
   const shelf = useMemo(() => albumShelf(counts, seen), [counts, seen])
@@ -200,6 +216,12 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
               ),
             }))
           : empty("Every month's sheep become a square of the year's quilt on the 1st of the next month.")
+      case 'blankets': {
+        const years = finishYears(finishes)
+        return years.length
+          ? years.map((y) => ({ key: String(y), title: `The ${y} blanket`, node: <BlanketPage year={y} all={finishes} onOpen={() => setBlanket(y)} /> }))
+          : empty('Finish a book and its square starts your first blanket.')
+      }
       case 'trophies':
         return darts
           ? [{ key: 'shelf', title: '', node: <Trophies matches={darts.matches} nick={darts.nick} worm={darts.worm} books={new Map(books.map((b) => [b.id, b]))} onShowBook={onShowBook} /> }]
@@ -250,6 +272,19 @@ export function AlbumsPage({ books, start = null, onShowBook, darts = null, trea
         ) : (
           <AlbumShelf albums={shelf} onOpen={setOpen} />
         )}
+        {blanket !== null && (
+          <BlanketDialog
+            books={crocheted}
+            all={finishes}
+            first={blanket}
+            today={today}
+            accountId={accountId}
+            preview={preview}
+            kept={isBlanketPreview(preview) ? undefined : kept}
+            onShowBook={onShowBook}
+            onClose={() => setBlanket(null)}
+          />
+        )}
         {said && (
           <p className="small-text album-said" role="status">
             {said}
@@ -269,6 +304,7 @@ const STICKER_FELT: Record<AlbumId, [PatchShape, FeltColour]> = {
   stars: ['circle', 'slate'],
   sheep: ['scallop', 'oat'],
   quilts: ['heart', 'sage'],
+  blankets: ['circle', 'rose'],
   trophies: ['star', 'oat'],
   souvenirs: ['circle', 'rose'],
   finds: ['scallop', 'rose'],
@@ -299,9 +335,11 @@ function FairyLights() {
   )
 }
 
-/** The book nook: fairy lights, two shelves of albums, cushions on the window seat. */
+/** The book nook: fairy lights, two shelves of albums (three on a phone), cushions on the window seat. */
 function AlbumShelf({ albums, onOpen }: { albums: ShelfAlbum[]; onOpen: (id: AlbumId) => void }) {
-  const rows = [albums.slice(0, 6), albums.slice(6)]
+  // fifteen spines: on a phone five on each of three shelves, so none is cut off and each can be tapped
+  const phone = useMedia('(max-width: 560px)')
+  const rows = phone ? [albums.slice(0, 5), albums.slice(5, 10), albums.slice(10)] : [albums.slice(0, 7), albums.slice(7)]
   return (
     <section className="album-nook" aria-label="Your albums">
       <FeltDefs />

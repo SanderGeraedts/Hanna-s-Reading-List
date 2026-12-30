@@ -56,6 +56,7 @@ const SCENES: Array<[RegExp, string]> = [
   [/^\.popup-(?:stage|boards|cast|glue|pull-(?:slot|tab)|leaf)/, 'scene: the desk and the paper pop-up book with its tabs'],
   [/^\.sleep-moon/, 'scene: the twelve moons on their strip of night, on Stats'],
   [/^\.nook-(?:picture|hit)|nook-pulse/, 'scene: the room in its frame, and the rings round its spots'],
+  [/^\.(?:yarn|blanket|basket)-/, 'scene: the crocheted blanket and the wool basket, with the small pieces that lie on them'],
   [/^\.nook-frame/, 'scene: a past year’s corner in its little wooden frame'],
   [/^\.passport-(?:standing|shelf-board|cover|book|leaf|sparkles|stamp|ink)/, 'scene: her felt passports on their shelf, with their paper pages and stamps'],
   [/^\.wg-(?:board|cell|empty|top|selected|twin|picture|planting|placed|ghost)/, 'scene: the walled garden’s board of grass, and the garden behind its wall'],
@@ -124,7 +125,7 @@ describe('the shared set (D-0149)', () => {
 
   it('no loose value in the style={{…}} of a normal page', () => {
     // the drawings, the worlds, the games and Darts have folders and files of their own
-    const NORMAL = /^(?:AuthorsPage|SeriesPage|Stats\w*|CalendarPage|Challenge\w*|Dashboard\w*|DayStrip|LookBack\w*|NewBlocks|PictureBlocks|ReadingTodayCard|WaitingCard|YourWeekCard|MoreGoals|RoomPanel|ShelfBar|SearchRow|BookPanel|HolidaySetting|AzPlanPage|AlphabetCard|SignIn|PageTabs|UpNext|TreatsBlock|MyYearCard|WelcomeCard|MonthStamps|WrapUpCard|common|PageBack|GardenPage|garden\/(?:GardenStage|Greenhouse|SheepCard)|CreaturesPage|creatures\/(?:PetsCard|EggsCard|Shop|Reveal|parts|bits|Album)|ValleyPage|VillagePage|VillageSuggestion|VillageAlbum|MuseumPage|PassportPage|PassportStamp|nook\/Nook(?:Page|Quilt)|popup\/PopupBookPage|night\/NightPage|night\/SleepMonth|music\/(?:OrchestraPage|ConcertsCard|SeatChoice|NightStage|PracticeLine)|CottagePlot|AquariumPage|tree\/ChoiceOffer|tree\/ChoiceTreePage|games\/(?:GamesPage|GamesWaiting|GardenGame|PackingGame)|bookshop\/(?:BookshopCard|BookshopShop)|veg\/VegPatchPage|sweetshop\/\w+|macarons\/\w+|settings\/\w+|darts\/\w+|darts\/predict\/\w+)\.tsx$/
+    const NORMAL = /^(?:AuthorsPage|SeriesPage|Stats\w*|CalendarPage|Challenge\w*|Dashboard\w*|DayStrip|LookBack\w*|NewBlocks|PictureBlocks|ReadingTodayCard|WaitingCard|YourWeekCard|MoreGoals|RoomPanel|ShelfBar|SearchRow|BookPanel|HolidaySetting|AzPlanPage|AlphabetCard|SignIn|PageTabs|UpNext|TreatsBlock|MyYearCard|WelcomeCard|MonthStamps|WrapUpCard|common|PageBack|GardenPage|garden\/(?:GardenStage|Greenhouse|SheepCard)|CreaturesPage|creatures\/(?:PetsCard|EggsCard|Shop|Reveal|parts|bits|Album)|ValleyPage|VillagePage|VillageSuggestion|VillageAlbum|MuseumPage|PassportPage|PassportStamp|nook\/NookPage|popup\/PopupBookPage|night\/NightPage|night\/SleepMonth|music\/(?:OrchestraPage|ConcertsCard|SeatChoice|NightStage|PracticeLine)|CottagePlot|AquariumPage|tree\/ChoiceOffer|tree\/ChoiceTreePage|games\/(?:GamesPage|GamesWaiting|GardenGame|PackingGame)|bookshop\/(?:BookshopCard|BookshopShop)|veg\/VegPatchPage|sweetshop\/\w+|macarons\/\w+|settings\/\w+|darts\/\w+|darts\/predict\/\w+)\.tsx$/
     const dir = join(process.cwd(), 'src', 'components')
     const files = (readdirSync(dir, { recursive: true }) as string[]).map((f) => f.replace(/\\/g, '/')).filter((f) => NORMAL.test(f) && !f.includes('.test.'))
     expect(files.length).toBeGreaterThan(20)

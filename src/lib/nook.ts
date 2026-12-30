@@ -84,6 +84,9 @@ export function pieceOf(c: string): number | null {
   const i = ALPHABET.indexOf(c)
   return c.length === 1 && i >= 0 && i < PIECE_COUNT ? i : null
 }
+/** While this piece stands in its spot, her dog sleeps there and not on the daybed (T-0293): never two of her. */
+export const SLEEPING_DOG = PIECES.indexOf('Sleeping dog')
+
 export const spotOf = (piece: number) => Math.floor(piece / PIECES_PER_SPOT)
 export const spotName = (spot: number) => SPOTS[spot].name
 
