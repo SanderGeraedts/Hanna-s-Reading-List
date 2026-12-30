@@ -192,8 +192,11 @@ function Head({ id, title, emoji, onBack, backLabel, onClose, closeLabel = 'Clos
 
 const useName = () => `d${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 
+/** The focus still on something in a step that is hidden now: a moment later the browser drops it. */
+const isHidden = () => !!document.activeElement?.closest('[hidden]')
+
 /**
- * After a step the button she pressed may be gone: the focus goes to the title, for the new step.
+ * After a step the button she pressed may be gone, or hidden: the focus goes to the title, for the new step.
  * A pop-up looks after every change (nothing outside it can have the focus), a panel at its own steps.
  */
 function useStep(ref: RefObject<HTMLElement | null>, ...steps: unknown[]) {
@@ -203,7 +206,7 @@ function useStep(ref: RefObject<HTMLElement | null>, ...steps: unknown[]) {
       first.current = false
       return
     }
-    if (isFree()) (ref.current?.querySelector<HTMLElement>('[data-frame-title]') ?? ref.current)?.focus({ preventScroll: true })
+    if (isFree() || isHidden()) (ref.current?.querySelector<HTMLElement>('[data-frame-title]') ?? ref.current)?.focus({ preventScroll: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, steps.length ? steps : undefined)
 }

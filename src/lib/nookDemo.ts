@@ -1,5 +1,6 @@
+import { BLANKET_PREVIEWS, blanketDemoBooks, isBlanketPreview } from './blanketDemo'
 import type { Book } from './library'
-import { PIECES_PER_SPOT, PIECE_COUNT, SPOT_COUNT, emptyCorner, keepPiece, packCorner } from './nook'
+import { PIECES_PER_SPOT, PIECE_COUNT, SLEEPING_DOG, SPOT_COUNT, emptyCorner, keepPiece, packCorner } from './nook'
 import type { Corner, Nook } from './nook'
 
 /**
@@ -10,12 +11,13 @@ import type { Corner, Nook } from './nook'
  * - `nook`: 12 May 2027, 9 earned, 6 kept and placed, 3 waiting.
  * - `nook-full`: 20 December 2027, every piece kept.
  * - `nook-next`: 3 January 2028, an empty 2028 corner, 2 picks still waiting from 2027.
+ * - `nook-blanket-…`: the granny blanket and the wool basket (blanketDemo.ts, T-0293).
  */
-export const NOOK_PREVIEWS = ['nook-empty', 'nook', 'nook-full', 'nook-next'] as const
+export const NOOK_PREVIEWS = ['nook-empty', 'nook', 'nook-full', 'nook-next', ...BLANKET_PREVIEWS] as const
 export type NookPreview = (typeof NOOK_PREVIEWS)[number]
 export const isNookPreview = (x: unknown): x is NookPreview => typeof x === 'string' && (NOOK_PREVIEWS as readonly string[]).includes(x)
 
-/** made-up cover colours, so the quilt's 'Cover colours' look (T-0264) has something to show */
+/** made-up cover colours, for the blanket and the 'Cover colours' of its days */
 const COVERS = ['#b5838d', '#4f7cac', '#6a994e', '#e09f3e', '#7b2cbf', '#2a9d8f', '#d1495b', '#8d6e63']
 
 const book = (n: number, pages: number, finished: string[], log: Record<string, number> = {}): Book => ({
@@ -45,6 +47,7 @@ function nineIn(year: number): Book[] {
 const keepAll = (pieces: readonly number[]): Corner => pieces.reduce((c, p) => keepPiece(c, p).corner, emptyCorner())
 
 export function nookDemoBooks(p: NookPreview): Book[] {
+  if (isBlanketPreview(p)) return blanketDemoBooks(p)
   if (p === 'nook-empty') return []
   if (p === 'nook') return nineIn(2027)
   if (p === 'nook-next') return nineIn(2027)
@@ -53,7 +56,9 @@ export function nookDemoBooks(p: NookPreview): Book[] {
 }
 
 export function nookDemoNook(p: NookPreview): Nook | undefined {
-  if (p === 'nook-empty') return undefined
+  if (p === 'nook-empty' || p === 'nook-blanket-first') return undefined
+  // a rocking chair, and for one of them a rag rug and the `Sleeping dog` by the chair
+  if (isBlanketPreview(p)) return { at: 1, y: { 2027: packCorner(keepAll(p === 'nook-blanket-dog' ? [0, 15, SLEEPING_DOG] : [0])) } }
   // a rocking chair, heart cushion, rag rug, floor lamp, cup of tea and a sleepy cat
   if (p === 'nook') return { at: 1, y: { 2027: packCorner(keepAll([0, 5, 15, 20, 25, 32])) } }
   if (p === 'nook-next') return { at: 1, y: { 2027: packCorner(keepAll([1, 6, 17, 22, 26, 30, 42])) } }

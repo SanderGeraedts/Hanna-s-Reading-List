@@ -25977,7 +25977,7 @@ button.past-bracket-btn:hover {
     transform: scale(0.94);
   }
 }
-/* the reading quilt on the daybed (T-0262) */
+/* the daybed with the granny blanket and the wool basket (T-0293): a drawn scene of separate layers */
 .nook-daybed {
   display: grid;
   gap: var(--space-1);
@@ -25986,41 +25986,649 @@ button.past-bracket-btn:hover {
   border-radius: var(--radius-card);
   background: var(--paper);
   color: var(--text);
-  font: inherit;
-  font-weight: 600;
   text-align: center;
-  cursor: pointer;
   box-shadow: var(--shadow-card);
 }
-.nook-daybed svg {
-  display: block;
+.nook-bed-stage {
+  position: relative;
   width: 100%;
-  max-width: 520px;
-  height: auto;
+  max-width: 720px;
   justify-self: center;
+  line-height: 0;
 }
-.nook-daybed:hover {
-  border-color: var(--accent);
-}
-.nook-quilt-big {
-  display: block;
+.nook-bed-layer {
+  overflow: visible;
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
+  height: 100%;
+}
+.nook-bed-blanket,
+.nook-basket-picture {
+  position: absolute;
+  pointer-events: none;
+}
+.nook-bed-blanket {
+  inset: 0;
+  /* its contact shadow on mattress and wood */
+  filter: drop-shadow(1px 2px 3px rgba(70, 35, 25, 0.5));
+}
+.nook-bed-dog {
+  pointer-events: none;
+}
+.nook-bed-tap {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: none;
   cursor: pointer;
 }
-.nook-quilt-day {
-  display: grid;
+.nook-basket-tap {
+  border-radius: 34px 34px 45% 45%;
+}
+.nook-bed-tap:hover {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.nook-bed-tap:focus-visible {
+  outline: 3px solid #2d2038;
+  outline-offset: 0;
+  box-shadow: 0 0 0 5px #fffaf0;
+}
+.nook-basket-more {
+  position: absolute;
+  padding: 0 var(--space-2);
+  border: 1px solid #c9b48f;
+  border-radius: 9px;
+  background: #fbf3e2;
+  color: #2d2038;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 24px;
+  transform: rotate(6deg);
+  box-shadow: 0 1px 3px rgba(70, 35, 25, 0.4);
+  pointer-events: none;
+}
+.nook-bed-caption {
+  margin: var(--space-2) 0 0;
+  font-weight: 600;
+}
+.nook-bed-small {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+.nook-daybed .album-link {
+  min-height: var(--tap);
+}
+.nook-sheet-dog {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+/* yarn: flat shapes first, then the painted picture over them */
+.yarn-flat {
+  transition: opacity 0.2s ease-out 0.05s;
+}
+.yarn-canvas {
+  position: absolute;
+  max-width: none;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+.there > .yarn-canvas {
+  opacity: 1;
+}
+.there > .yarn-flat {
+  opacity: 0;
+}
+.yarn-square {
+  position: relative;
+  display: block;
+}
+.yarn-square > .yarn-flat {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.yarn-sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.yarn-sparkles > i {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background-size: 100% 100%;
+  opacity: var(--shine);
+}
+.yarn-sparkles.lying > i {
+  scale: 1 0.55;
+}
+.yarn-sparkles > i.on {
+  animation: yarn-twinkle 2.4s ease-in-out infinite;
+}
+@keyframes yarn-twinkle {
+  50% {
+    opacity: calc(var(--shine) * 0.35);
+  }
+}
+.yarn-ball {
+  position: absolute;
+  border-radius: 50%;
+  filter: drop-shadow(2px 4px 4px rgba(60, 25, 20, 0.45));
+}
+.yarn-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.yarn-on-hook {
+  position: relative;
+  display: block;
+}
+.yarn-on-hook .yarn-canvas {
+  filter: drop-shadow(2px 3px 3px rgba(60, 25, 20, 0.45));
+}
+/* the blanket opened big: the window takes the height that is left; a square's details have their own height and scroll */
+.blanket-dialog > .dialog-body:has(> .blanket-open:not([hidden])) {
+  grid-template-rows: minmax(0, 1fr);
+  grid-auto-rows: auto;
+}
+.blanket-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 100%;
+}
+.blanket-open[hidden],
+.basket-open[hidden] {
+  display: none;
+}
+.blanket-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+.blanket-choices .segmented button {
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+.blanket-year {
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-2);
 }
-.nook-quilt-day ul {
-  margin: 0;
-  padding-left: var(--space-4);
+.blanket-year .input {
+  width: auto;
+  min-height: var(--tap);
 }
-.nook-quilt-nav {
+.blanket-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+.blanket-rose {
+  background: #b98f86;
+}
+.blanket-window {
+  position: relative;
+  flex: 1 1 280px;
+  min-height: 280px;
+  border-radius: var(--radius-picture);
+  overflow: hidden;
+}
+.blanket-paper {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--paper);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.blanket-paper p {
+  margin: 0;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .blanket-window {
+    flex-basis: 200px;
+    min-height: 200px;
+  }
+}
+.blanket-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  /* one finger moves; two are the window's own zoom, never the page's */
+  touch-action: pan-x pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.blanket-scroll::-webkit-scrollbar {
+  display: none;
+}
+.blanket-scroll.dragging,
+.blanket-scroll.dragging button {
+  cursor: grabbing;
+}
+.blanket-content {
+  position: relative;
+  overflow: hidden;
+}
+.blanket-flat,
+.blanket-shines,
+.blanket-squares {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  transform-origin: 0 0;
+}
+.blanket-plain,
+.blanket-yarn {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.blanket-plain {
+  width: calc(var(--s) * var(--w));
+  height: calc(var(--s) * var(--h));
+  image-rendering: pixelated;
+  transition: visibility 0s 0.25s;
+}
+.blanket-yarn {
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+.blanket-flat.there > .blanket-yarn {
+  opacity: 1;
+}
+.blanket-flat.there > .blanket-plain {
+  visibility: hidden;
+}
+.blanket-shadow {
+  position: absolute;
+  left: 0;
+  top: calc(var(--s) * var(--r));
+  width: calc(var(--s) * var(--w));
+  height: calc(var(--s) * var(--h));
+  box-shadow: 5px 7px 12px 4px rgba(60, 25, 20, 0.5);
+}
+.blanket-shine {
+  position: absolute;
+}
+.blanket-busy {
+  position: absolute;
+  left: calc(var(--s) * var(--c));
+  top: calc(var(--s) * var(--r));
+  width: var(--s);
+  height: var(--s);
+}
+.blanket-squares {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--s));
+  grid-auto-rows: var(--s);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.blanket-squares li {
+  display: contents;
+}
+.blanket-squares button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: inherit;
+}
+.blanket-squares button:focus-visible {
+  outline: 0;
+  box-shadow:
+    inset 0 0 0 3px #2d2038,
+    inset 0 0 0 5px #fffaf0;
+}
+.blanket-bar {
+  display: none;
+  position: absolute;
+  right: 3px;
+  top: 6px;
+  width: 6px;
+  border-radius: 3px;
+  background: rgba(255, 250, 240, 0.75);
+  box-shadow: 0 0 0 1px rgba(60, 25, 20, 0.35);
+}
+@media (pointer: fine) {
+  .blanket-bar:not([hidden]) {
+    display: block;
+  }
+}
+.blanket-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  display: flex;
+  gap: var(--space-2);
+}
+.blanket-zoom .btn {
+  border-color: var(--border-strong);
+  background: var(--surface-raised);
+}
+/* a very long title scrolls by itself, so the square and Open book keep their room on a small phone */
+.dialog:has(.blanket-details) > .dialog-head h2 {
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+.blanket-details {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+}
+.blanket-large {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4) 0;
+  border-radius: var(--radius-picture);
+  /* the blanket's shadow ends with the rose */
+  overflow: hidden;
+}
+.blanket-large .yarn-square > .yarn-canvas {
+  filter: drop-shadow(4px 6px 6px rgba(60, 25, 20, 0.45));
+}
+.blanket-about {
+  display: flex;
+  gap: var(--space-4);
+  justify-self: stretch;
+}
+.blanket-about .dash-cover {
+  width: 96px;
+}
+.blanket-lines {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.blanket-lines p,
+.basket-open :is(p, h3, ul) {
+  margin: 0;
+}
+.blanket-stars {
+  color: var(--gold-ink);
+}
+@media (min-width: 600px) {
+  .blanket-details {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .blanket-large {
+    width: auto;
+    padding: var(--space-4);
+  }
+}
+/* the wool basket opened */
+.basket-open,
+.basket-open section {
+  display: grid;
+  gap: var(--space-3);
+}
+.basket-open {
+  gap: var(--space-5);
+}
+.basket-books,
+.basket-waiting {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.basket-waiting {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+@media (min-width: 600px) {
+  .basket-books {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .basket-waiting {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.basket-open li > button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-2) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-picture);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.basket-open li > button:hover {
+  border-color: var(--accent);
+}
+.basket-waiting li > button {
+  border-color: transparent;
+  background: none;
+}
+.basket-title {
+  display: -webkit-box;
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.basket-read {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+.basket-nothing {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+.basket-wool {
+  position: relative;
+  display: block;
+  width: 260px;
+  height: 160px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .yarn-sparkles > i.on {
+    animation: none;
+  }
+  .yarn-flat,
+  .yarn-canvas,
+  .blanket-yarn,
+  .blanket-plain {
+    transition: none;
+  }
+}
+/* a new square sewn on: it comes from the lower right, settles, and a thread runs round it */
+.blanket-sewn {
+  /* its shadow while it hangs above the others */
+  --above: rgba(60, 25, 20, 0.5);
+  position: absolute;
+  left: calc(var(--s) * var(--c));
+  top: calc(var(--s) * var(--r));
+}
+.blanket-sewn.waits {
+  visibility: hidden;
+}
+.blanket-sewn.sews {
+  animation: blanket-sewn var(--time) ease-out var(--wait) both;
+}
+.blanket-sewn.lies > svg {
+  display: none;
+}
+.blanket-sewn rect {
+  fill: none;
+  stroke: #efe4cd;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  animation: blanket-thread var(--time) ease-in-out var(--wait) both;
+}
+.blanket-sewn rect:first-child {
+  stroke: #a98a63;
+  stroke-width: 7;
+}
+@keyframes blanket-sewn {
+  0% {
+    opacity: 0;
+    transform: translate(28%, 28%) scale(1.12);
+    filter: drop-shadow(5px 9px 6px var(--above));
+  }
+  14% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    transform: none;
+    filter: drop-shadow(0 0 0 transparent);
+  }
+}
+@keyframes blanket-thread {
+  0%,
+  45% {
+    stroke-dashoffset: 1.02;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+/* the days she read, a month at a time */
+.blanket-month {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+}
+.blanket-looks {
+  align-self: flex-start;
+}
+.blanket-looks button {
+  min-height: var(--tap);
+}
+.blanket-scroll-days {
+  cursor: auto;
+  scrollbar-width: thin;
+}
+.blanket-patches button {
+  position: relative;
+  color: #2d2038;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.blanket-patches button[aria-pressed='true'] {
+  z-index: 1;
+  box-shadow:
+    0 0 0 3px #fffaf0,
+    0 0 0 4px rgba(60, 25, 20, 0.55),
+    0 0 9px 5px rgba(60, 25, 20, 0.35);
+}
+.blanket-patches button[aria-pressed='true']:focus-visible {
+  box-shadow:
+    inset 0 0 0 3px #2d2038,
+    0 0 0 3px #fffaf0,
+    0 0 0 4px rgba(60, 25, 20, 0.55);
+}
+.blanket-patches svg {
+  position: absolute;
+  top: 3%;
+  right: 3%;
+  width: 30%;
+}
+.blanket-patches path {
+  fill: #ffd75e;
+  stroke: #7a4a14;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.blanket-key {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.blanket-key span {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+.blanket-day {
+  /* in view also when the pop-up is too high for a small phone */
+  position: sticky;
+  bottom: calc(-1 * var(--card-pad));
+  z-index: 1;
+  min-height: 3em;
+  margin-bottom: calc(-1 * var(--card-pad));
+  padding: var(--space-1) 0 var(--card-pad);
+  background: var(--surface-solid);
+}
+.blanket-day ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 600px) {
+  .blanket-patches button {
+    font-size: 18px;
+  }
+}
+/* a year's blanket in the Blankets album */
+.blanket-page {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+/* clear of the page's dashed stitching, also on a phone */
+.album-page:has(.blanket-page) {
+  padding-inline: var(--space-4);
+}
+.blanket-page p {
+  margin: 0;
+}
+.blanket-page .btn {
+  min-height: var(--tap);
+}
+.blanket-page-picture {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 520px;
+  padding: var(--space-3) 0 var(--space-4);
+  border-radius: var(--radius-picture);
+  overflow: hidden;
+  cursor: pointer;
+}
+.blanket-page-flat {
+  position: relative;
+  margin: 0 auto;
 }
 @media (min-width: 1100px) {
   .nook-layout {
@@ -26031,7 +26639,7 @@ button.past-bracket-btn:hover {
   .nook-daybed {
     grid-column: 1;
   }
-  /* T-0269: Pick a piece / Basket beside the picture, not beside the quilt */
+  /* T-0269: Pick a piece / Basket beside the picture, not beside the daybed */
   .nook-side {
     grid-column: 2;
     grid-row: 1 / span 2;

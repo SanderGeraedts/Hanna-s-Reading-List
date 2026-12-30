@@ -2141,6 +2141,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             <PageWhileLoading>
               <AlbumsPage
                 books={books}
+                accountId={account?.id ?? null}
                 start={search.album ?? null}
                 onShowBook={showBook}
                 darts={dartsGame ? { matches: dartsGame.matches, nick: nickOf(dartsState.darts), worm: opponentOf(dartsState.darts) } : null}
@@ -2180,7 +2181,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         {view === 'nook' && (
           <ClientOnly fallback={null}>
             <PageWhileLoading>
-              <NookPage books={books} accountId={account?.id ?? null} />
+              <NookPage books={books} accountId={account?.id ?? null} onShowBook={showBook} />
             </PageWhileLoading>
           </ClientOnly>
         )}

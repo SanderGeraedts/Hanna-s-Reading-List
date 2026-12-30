@@ -15,7 +15,7 @@ export function usePageVisible() {
   return visible
 }
 
-function useMedia(query: string) {
+export function useMedia(query: string) {
   const [on, setOn] = useState(false)
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return

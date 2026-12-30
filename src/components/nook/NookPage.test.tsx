@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Book } from '#/lib/library'
 import { NookPage } from './NookPage'
@@ -11,7 +11,13 @@ const fin = (n: number, day: string, pages = 50): Book => ({ id: `b${n}`, title:
 const THREE = [fin(1, '2027-02-01'), fin(2, '2027-03-01'), fin(3, '2027-04-01')]
 const MAY = new Date(2027, 4, 12, 10, 0)
 
+// the yarn stays away here, as when she is offline
+vi.mock('#/lib/blanket/painter', () => ({ borrowPainter: () => ({ paint: () => Promise.reject(new Error('no yarn')), load: () => Promise.reject(new Error('no yarn')), close: () => {} }) }))
+/** a dev preview, as devPreview.ts lends it */
+const lent = (name?: string) => void ((window as unknown as Record<string, unknown>).__hrlDevPreview = name)
+
 afterEach(() => {
+  lent(undefined)
   cleanup()
   localStorage.clear()
 })
@@ -125,42 +131,47 @@ describe('the Reading nook page', () => {
     fireEvent.click(screen.getByRole('button', { name: '← Back to 2028' }))
     expect(screen.getByRole('button', { name: 'Chair: empty' })).toBeTruthy()
   })
-  it('the daybed quilt: a square per reading day, a star on finish days, big on a tap with the day and what she read (T-0262)', () => {
-    const books = [{ ...fin(1, '2027-05-10', 300), readingLog: { '2027-05-09': 0.1, '2027-05-10': 0.2 } }]
-    render(<NookPage books={books} now={MAY} />)
-    fireEvent.click(screen.getByRole('button', { name: '2027 quilt: 2 reading days, 1 star. Show the quilt big' }))
-    const dialog = screen.getByRole('dialog', { name: 'Your 2027 quilt' })
-    expect(within(dialog).getByText('Monday 10 May')).toBeTruthy()
+
+  it('the daybed opens the blanket with her days, and its link opens the Blankets album', () => {
+    const asked: unknown[] = []
+    const on = (e: Event) => asked.push((e as CustomEvent).detail)
+    window.addEventListener('hrl:open-album', on)
+    render(<NookPage books={[{ ...fin(1, '2027-05-10', 300), readingLog: { '2027-05-09': 0.1, '2027-05-10': 0.2 } }]} now={MAY} />)
+    fireEvent.click(screen.getByRole('button', { name: /Open it big$/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Your 2027 blanket' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Days' }))
+    expect(within(dialog).getByText('2 days with reading')).toBeTruthy()
     expect(within(dialog).getByText('B1 · 60 pages, finished ⭐')).toBeTruthy()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Day before' }))
-    expect(within(dialog).getByText('B1 · 30 pages')).toBeTruthy()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Day before' }))
-    expect(within(dialog).getByText('No reading this day')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Blankets: in your albums' }))
+    window.removeEventListener('hrl:open-album', on)
+    expect(asked).toEqual(['blankets'])
   })
 
-  it('the quilt switches to cover colours, remembered on this device, and the daybed follows (T-0264)', () => {
-    const books = [{ ...fin(1, '2027-05-10', 300), color: '#c03030', readingLog: { '2027-05-09': 0.1, '2027-05-10': 0.2 } }]
-    const felt = '#ce6660' // #c03030 a third of the way to the fabric
-    const daybed = () => screen.getByRole('button', { name: /Show the quilt big/ })
-    const { unmount } = render(<NookPage books={books} now={MAY} />)
-    expect(daybed().querySelector(`path[fill="${felt}"]`)).toBeNull()
-    fireEvent.click(daybed())
-    const dialog = screen.getByRole('dialog', { name: 'Your 2027 quilt' })
-    const amount = within(dialog).getByRole('button', { name: 'How much I read' })
-    expect(amount.getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cover colours' }))
-    expect(within(dialog).getByRole('button', { name: 'Cover colours' }).getAttribute('aria-pressed')).toBe('true')
-    expect(dialog.querySelector(`path[fill="${felt}"]`)).toBeTruthy()
-    // the finish day keeps its stitched star
-    expect(dialog.querySelector('path[fill="#fff6d8"]')).toBeTruthy()
-    expect(localStorage.getItem('hrl-quilt-look')).toBe('covers')
-    unmount()
-    render(<NookPage books={books} now={MAY} />)
-    expect(daybed().querySelector(`path[fill="${felt}"]`)).toBeTruthy()
-  })
-
-  it('before the nook opens there is no quilt', () => {
+  it('before the nook opens there is no daybed', () => {
     render(<NookPage books={THREE} now={new Date(2026, 11, 24, 10)} />)
-    expect(screen.queryByRole('button', { name: /quilt/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /blanket|basket/ })).toBeNull()
+  })
+
+  it('a past corner shows the blanket of its year, without the basket or the dog', () => {
+    render(<NookPage books={[...THREE, { ...fin(4, '2027-04-01'), id: 'now', status: 'reading', finished: undefined }]} now={new Date(2028, 0, 10, 10)} />)
+    expect(screen.getByText('🛏️ 2027 blanket · 3 squares')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Your 2027 corner.*Show it large/ }))
+    expect(screen.getByRole('button', { name: 'Your 2027 blanket, 3 squares. Open it big' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /wool basket/ })).toBeNull()
+  })
+
+  it('her dog is on the bed, but not while her earned Sleeping dog lies by the chair, and its spot says so', () => {
+    lent('nook-blanket-year')
+    const year = render(<NookPage books={[]} now={MAY} />)
+    expect(screen.getByRole('button', { name: 'Your 2027 blanket, 43 squares. Luna lies on it. Open it big' })).toBeTruthy()
+    expect(year.container.querySelector('.nook-bed-dog')).toBeTruthy()
+    year.unmount()
+    lent('nook-blanket-dog')
+    const { container } = render(<NookPage books={[]} now={MAY} />)
+    expect(screen.getByRole('button', { name: 'Your 2027 blanket, 43 squares. Open it big' })).toBeTruthy()
+    expect(container.querySelector('.nook-bed-dog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Floor by the chair: sleeping dog/i }))
+    expect(screen.getByText("While your dog sleeps here, she isn't on the daybed.")).toBeTruthy()
+    lent(undefined)
   })
 })

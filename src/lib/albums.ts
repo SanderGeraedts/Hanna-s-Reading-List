@@ -17,6 +17,8 @@ export const ALBUM_IDS = [
   'stars',
   'sheep',
   'quilts',
+  // the crocheted blankets of the Reading nook (Hanna, 29 Dec 2026, T-0293)
+  'blankets',
   'trophies',
   'souvenirs',
   'finds',
@@ -54,6 +56,7 @@ export const ALBUMS: readonly AlbumInfo[] = [
   { id: 'stars', icon: '✨', name: 'Stars', cover: '#cdd3f2', pattern: 'dots', sticker: '🌙', holds: 0, unit: ['constellation', 'constellations'] },
   { id: 'sheep', icon: '🐑', name: 'Rare sheep', cover: '#e3d6f4', pattern: 'linen', sticker: '💤', holds: 0, unit: ['rare sheep', 'rare sheep'] },
   { id: 'quilts', icon: '🧵', name: 'Quilts', cover: '#f7d0e0', pattern: 'gingham', sticker: '🪡', holds: 12, unit: ['square', 'squares'] },
+  { id: 'blankets', icon: '🧶', name: 'Blankets', cover: '#fae0c8', pattern: 'dots', sticker: '🌼', holds: 100, unit: ['square', 'squares'] },
   { id: 'trophies', icon: '🏆', name: 'Trophies', cover: '#c9e6ee', pattern: 'stripes', sticker: '🎯', holds: 12, unit: ['trophy', 'trophies'] },
   { id: 'souvenirs', icon: '🗝️', name: 'Souvenirs', cover: '#efe0c8', pattern: 'paper', sticker: '📚', holds: 24, unit: ['souvenir', 'souvenirs'] },
   { id: 'finds', icon: '🐚', name: 'Garden finds', cover: '#d4ecdf', pattern: 'linen', sticker: '🍄', holds: 0, unit: ['find', 'finds'] },

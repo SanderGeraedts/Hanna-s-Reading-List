@@ -138,7 +138,10 @@ export const POPUPS = [
   { name: 'postcard', page: 'albums&album=postcards', storage: DOG, open: (p) => p.locator('.album-card').first().click(), full: true },
   { name: 'jar-label', page: 'sweets', open: (p) => p.locator('.sweet-jar').nth(1).click(), views: ['phone', 'small'] },
   { name: 'jar-label-panel', page: 'sweets', open: (p) => p.locator('.sweet-jar').nth(1).click(), views: ['desktop'], panel: true },
-  { name: 'quilt', page: 'nook', preview: 'nook', open: press(/Show the quilt big/) },
+  { name: 'blanket', page: 'nook', preview: 'nook-blanket-year', open: press(/Open it big$/) },
+  { name: 'blanket-days', page: 'nook', preview: 'nook-blanket-year', open: inTurn(press(/Open it big$/), press('Days', 'dialog')) },
+  // by key: over the middle of the basket hangs the square of a book she is reading, with its own button
+  { name: 'wool-basket', page: 'nook', preview: 'nook-blanket-january', open: (p) => p.getByRole('button', { name: /^Your wool basket/ }).press('Enter') },
   { name: 'nook-pick', page: 'nook', preview: 'nook', open: press(/Pick a piece/) },
   { name: 'nook-spot', page: 'nook', preview: 'nook', open: (p) => p.getByRole('button', { name: /^Rug/ }).click() },
 ]
