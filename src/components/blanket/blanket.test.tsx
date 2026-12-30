@@ -3,13 +3,14 @@ import { join } from 'node:path'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { allFinishes, blanketOnBed, onTheHook } from '#/lib/blanket/finishes'
+import { allFinishes, onTheHook } from '#/lib/blanket/finishes'
 import type { Shown } from '#/lib/blanket/finishes'
 import { seenKey } from '#/lib/blanket/seen'
 import type { Book } from '#/lib/library'
 import { writeDaysLook } from '#/lib/nookQuilt'
 import { BasketDialog } from './BasketDialog'
-import { BedCard } from './BedCard'
+import { TALL } from '#/lib/blanket/bedShape'
+import { BasketButtons, WoolBasket } from './BedLayers'
 import { BlanketDialog } from './BlanketDialog'
 
 /** The granny blanket opened big and the wool basket (T-0293, §5, §6 and §10 of the design). The yarn itself never comes here: it stays away as when offline. */
@@ -478,7 +479,13 @@ describe('the wool basket', () => {
   ])('with %i books in progress its name counts them, and at most three can be tapped on the edge', (n, said, edge) => {
     const onBook = vi.fn()
     const books = READING.slice(0, n)
-    render(<BedCard bed={blanketOnBed([], 2027)} year={2027} hook={onTheHook(books)} onOpen={() => {}} onBook={onBook} />)
+    const basket = { hook: onTheHook(books), waiting: [], layout: TALL, k: 1 / 3 }
+    render(
+      <>
+        <WoolBasket {...basket} />
+        <BasketButtons {...basket} onBook={onBook} />
+      </>,
+    )
     expect(screen.getByRole('button', { name: `Your wool basket, ${said} in progress. Open it` })).toBeTruthy()
     const squares = screen.queryAllByRole('button', { name: /^Reading/ })
     expect(squares).toHaveLength(edge)

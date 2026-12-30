@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import {
@@ -10,6 +11,7 @@ import {
   cornerOf,
   describeCorner,
   earnedIn,
+  emptyCorner,
   forSpot,
   graceYear,
   headerLine,
@@ -18,6 +20,7 @@ import {
   nookLook,
   nookOpen,
   offerFor,
+  pieceSlug,
   pastYears,
   placePiece,
   spotOf,
@@ -26,18 +29,20 @@ import {
 } from '#/lib/nook'
 import type { Corner, NookLook } from '#/lib/nook'
 import { allFinishes, blanketOnBed, onTheHook, opensOn, pastBlanket } from '#/lib/blanket/finishes'
-import type { Shown } from '#/lib/blanket/finishes'
+import type { OnTheBed, Shown } from '#/lib/blanket/finishes'
+import { bedCaption } from '#/lib/blanket/words'
+import { ownIn, pieceLower } from '#/lib/nook/pictures'
 import { isBlanketPreview, previewHasDog } from '#/lib/blanketDemo'
 import { nookDemoBooks } from '#/lib/nookDemo'
 import { useKeptDays } from '../KeptDaysContext'
 import { Dialog, DialogFoot } from '../Dialog'
-import { PlushFelt } from '../PlushFelt'
 import { useNook, nookPreview } from '../useNook'
-import { NookScene, PieceArt, pieceLower } from './NookArt'
+import { AlbumLink } from '../albums/openAlbum'
 import { BasketDialog } from '../blanket/BasketDialog'
-import { BedCard } from '../blanket/BedCard'
 import { BlanketDialog } from '../blanket/BlanketDialog'
 import { DEFAULT_COLOURS, useDog } from '../dog/DogContext'
+import { NookRoom, useRoomLayout } from './NookRoom'
+import { PiecePicture } from './RoomPictures'
 
 interface Props {
   books: Book[]
@@ -48,6 +53,8 @@ interface Props {
 }
 
 const WINTER_DAY: NookLook = { evening: false, season: 'winter' }
+/** The bed before the nook opens. */
+const PLAIN: OnTheBed = { year: null, squares: [], waiting: [] }
 
 /** The clock and the look, checked every minute (starts from `now` in tests). */
 function useClock(given?: Date): { today: string; look: NookLook } {
@@ -69,9 +76,9 @@ function useClock(given?: Date): { today: string; look: NookLook } {
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /**
- * The 🛋️ Reading nook page (Hanna, 24 December 2026, T-0254): this year's felt corner, the pick of
- * three for every piece she earned, the Basket and the Past corners. Before 1 January 2027 the bare
- * room waits behind a felt curtain.
+ * The 🛋️ Reading nook page (Hanna, 24 December 2026, T-0254): this year's room (T-0278), the pick of
+ * three for every piece she earned, the Basket and the Past corners. Before 1 January 2027 the room is
+ * there already, with nothing to do in it.
  */
 export function NookPage({ books: realBooks, accountId = null, onShowBook, now }: Props) {
   const preview = nookPreview()
@@ -83,7 +90,9 @@ export function NookPage({ books: realBooks, accountId = null, onShowBook, now }
   const grace = graceYear(today)
   const store = useNook(accountId)
   const nook = useMemo(() => closePast(store.nook, today), [store.nook, today])
-  const felt = `nook-felt-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const pastTitle = useId()
+  const place = useRef<HTMLDivElement>(null)
+  const layout = useRoomLayout(place)
 
   const corner = cornerOf(nook, year)
   const earned = useMemo(() => earnedIn(books, year, days), [books, year, days])
@@ -95,8 +104,16 @@ export function NookPage({ books: realBooks, accountId = null, onShowBook, now }
   const [sheet, setSheet] = useState<number | null>(null)
   const [viewing, setViewing] = useState<number | null>(null)
   const [popped, setPopped] = useState<number | null>(null)
-  const [pulse, setPulse] = useState<number | null>(null)
+  const [arranging, setArranging] = useState(false)
+  /** The Basket piece whose sheet is open: only its spot shows in the room. */
+  const [placing, setPlacing] = useState<number | null>(null)
   const [live, setLive] = useState('')
+  /** The room is complete, or has had its time. */
+  const [complete, setComplete] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setComplete(true), 5000)
+    return () => clearTimeout(t)
+  }, [])
   const [blanket, setBlanket] = useState<Shown | null>(null)
   /** The wool basket: open, or open at one book. */
   const [wool, setWool] = useState<{ book?: string } | null>(null)
@@ -111,14 +128,23 @@ export function NookPage({ books: realBooks, accountId = null, onShowBook, now }
 
   useEffect(() => {
     if (popped === null) return
-    const t = window.setTimeout(() => setPopped(null), 700)
+    // it may still have to be fetched
+    const t = window.setTimeout(() => setPopped(null), 3000)
     return () => clearTimeout(t)
   }, [popped])
+  const spotButton = (spot: number) => place.current?.querySelector<HTMLElement>(`[data-spot="${spot}"]`)
   useEffect(() => {
-    if (pulse === null) return
-    const t = window.setTimeout(() => setPulse(null), 1400)
-    return () => clearTimeout(t)
-  }, [pulse])
+    // on the phone the sheet comes from below: to just under the tabs, clear of it
+    if (placing !== null) spotButton(placing)?.scrollIntoView?.({ block: layout === 'tall' ? 'start' : 'center' })
+  }, [placing, layout])
+  useEffect(() => {
+    if (!arranging) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) arrange(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  })
 
   const save = (y: number, c: Corner) => store.change((n) => withCorner(closePast(n, today), y, c, Date.now()))
 
@@ -134,16 +160,34 @@ export function NookPage({ books: realBooks, accountId = null, onShowBook, now }
     } else setLive(`${name} is in your ${y === year ? '' : `${y} `}basket`)
   }
 
-  const place = (spot: number, piece: number | null) => {
+  const closeSheet = () => {
+    const spot = placing
+    setSheet(null)
+    setPlacing(null)
+    // the Basket piece she came from may have left the Basket: then on to its spot
+    if (spot !== null) setTimeout(() => (!document.activeElement || document.activeElement === document.body || document.activeElement.tagName === 'H1') && spotButton(spot)?.focus({ preventScroll: true }), 0)
+  }
+  const put = (spot: number, piece: number | null) => {
     save(year, placePiece(corner, spot, piece))
     const name = SPOTS[spot].name.toLowerCase()
-    setLive(piece === null ? `The ${name} is empty` : `${PIECES[piece]} is in the ${name}`)
-    setSheet(null)
+    const own = ownIn(spot)
+    setLive(piece !== null ? `${PIECES[piece]} is in the ${name}` : own ? `The room's own ${own.name} ${own.many ? 'are' : 'is'} back` : `The ${name} is empty`)
+    if (piece !== null) setPopped(spot)
+    closeSheet()
+  }
+  const arrange = (on: boolean) => {
+    setArranging(on)
+    const n = corner.spots.filter((p) => p === null).length
+    setLive(on ? `Arranging. ${n} free ${n === 1 ? 'place' : 'places'}.` : 'Done arranging.')
   }
 
   const open = nookOpen(today)
   const full = corner.kept.length >= PIECES.length
   const past = pastYears(today)
+
+  // the Sleeping dog wears her own dog's colours too
+  const colours = (lent ?? (met?.met ? met : null))?.colours
+  const picture: Picture = (p) => <PiecePicture key={p} slug={pieceSlug(p)} colours={colours} />
 
   const blanketDialog = blanket !== null && (
     <BlanketDialog books={books} all={finishes} first={blanket} today={today} accountId={accountId} preview={preview} kept={days} onShowBook={onShowBook} onClose={() => setBlanket(null)} />
@@ -151,21 +195,23 @@ export function NookPage({ books: realBooks, accountId = null, onShowBook, now }
 
   if (viewing !== null) {
     const c = cornerOf(nook, viewing)
+    const its = pastBlanket(finishes, viewing)
     return (
       <div className="dashboard">
         <div className="nook-page">
-          <FeltDefs id={felt} />
           <button type="button" className="btn page-back" onClick={() => setViewing(null)} autoFocus>
             ← Back to {year}
           </button>
           <header className="challenges-head">
             <h1>🛋️ Your {viewing} corner</h1>
           </header>
-          <div className="nook-picture nook-picture-past">
-            <NookScene corner={c} look={WINTER_DAY} felt={felt} outlines={false} label={describeCorner(viewing, c)} />
+          <div key="place" ref={place} className="nook-place">
+            {layout && <NookRoom corner={c} layout={layout} look={WINTER_DAY} label={describeCorner(viewing, c)} bed={its} colours={colours} onOpen={() => setBlanket(opensOn(finishes, viewing))} />}
           </div>
           <p className="dash-card nook-past-text">{describeCorner(viewing, c)}</p>
-          <BedCard bed={pastBlanket(finishes, viewing)} year={viewing} past onOpen={() => setBlanket(opensOn(finishes, viewing))} />
+          <div className="dash-card nook-bar">
+            <Caption {...bedCaption(its, viewing, true)} />
+          </div>
         </div>
         {blanketDialog}
       </div>
@@ -175,7 +221,6 @@ export function NookPage({ books: realBooks, accountId = null, onShowBook, now }
   return (
     <div className="dashboard">
       <div className="nook-page">
-        <FeltDefs id={felt} />
         <header className="challenges-head">
           <h1>🛋️ Reading nook</h1>
         </header>
@@ -183,74 +228,110 @@ export function NookPage({ books: realBooks, accountId = null, onShowBook, now }
           <>
             <p className="nook-line">{headerLine(year, corner, waiting)}</p>
             <p className="nook-explain">A piece for every book you finish, every 300 pages and every 3 reading days.</p>
+            {((!full && waiting > 0) || graceWaiting > 0) && (
+              <div className="nook-picks">
+                {!full && waiting > 0 && (
+                  <button type="button" className="btn primary" onClick={() => setPicking(year)}>
+                    ✨ Pick a piece ({waiting} waiting)
+                  </button>
+                )}
+                {grace !== null && graceWaiting > 0 && (
+                  <button type="button" className="btn" onClick={() => setPicking(grace)}>
+                    ✨ {graceWaiting} {graceWaiting === 1 ? 'piece' : 'pieces'} waiting from {grace}
+                  </button>
+                )}
+              </div>
+            )}
           </>
         ) : (
           <p className="nook-line">Your reading nook opens on 1 January 2027.</p>
         )}
 
-        <div className="nook-layout">
-          <div className="nook-picture">
-            <NookScene
-              corner={open ? corner : { kept: [], spots: corner.spots.map(() => null) }}
+        <div key="place" ref={place} className="nook-place">
+          {!layout ? null : open ? (
+            <NookRoom
+              corner={corner}
+              layout={layout}
               look={look}
-              felt={felt}
-              curtain={!open}
-              onSpot={open ? (s) => setSheet(s) : undefined}
+              label={`Your ${year} reading nook`}
+              bed={bed}
+              hook={hook}
+              colours={colours}
+              dog={dog ? dog.name : null}
               popped={popped}
-              pulse={pulse}
-              label={open ? `Your ${year} reading nook` : 'Your reading nook, behind a curtain'}
+              arranging={arranging}
+              placing={placing}
+              onReady={() => setComplete(true)}
+              onSpot={setSheet}
+              onOpen={() => setBlanket(opensOn(finishes, year))}
+              onBasket={() => setWool({})}
+              onBook={(book) => setWool({ book })}
             />
-          </div>
-
-          {open && <BedCard bed={bed} year={year} hook={hook} dog={dog} onOpen={() => setBlanket(opensOn(finishes, year))} onBasket={() => setWool({})} onBook={(book) => setWool({ book })} />}
-
-          {open && (
-            <div className="dash-card nook-side">
-              {corner.kept.length === 0 && waiting === 0 && (
-                <p className="nook-empty-text">Your {year} corner is empty. Finish a book, read 300 pages or read on 3 days, and you pick your first piece.</p>
-              )}
-              {full && <p className="nook-full-text">Your corner has every piece of {year} 🧶</p>}
-              {!full && waiting > 0 && (
-                <button type="button" className="btn primary nook-pick" onClick={() => setPicking(year)}>
-                  ✨ Pick a piece ({waiting} waiting)
-                </button>
-              )}
-              {grace !== null && graceWaiting > 0 && (
-                <button type="button" className="btn nook-pick" onClick={() => setPicking(grace)}>
-                  ✨ {graceWaiting} {graceWaiting === 1 ? 'piece' : 'pieces'} waiting from {grace}
-                </button>
-              )}
-              <Basket
-                corner={corner}
-                felt={felt}
-                onPiece={(p) => {
-                  setPulse(spotOf(p))
-                  setSheet(spotOf(p))
-                }}
-              />
-              {!full && <p className="nook-next">{nextPieceText(earned)}</p>}
-            </div>
-          )}
-
-          {past.length > 0 && (
-            <section className="nook-past" aria-labelledby={`${felt}-past`}>
-              <h2 id={`${felt}-past`}>Past corners</h2>
-              <ul className="nook-past-row">
-                {past.map((y) => {
-                  const c = cornerOf(nook, y)
-                  return (
-                    <li key={y}>
-                      <button type="button" className="nook-frame" onClick={() => setViewing(y)} aria-label={`${describeCorner(y, c)} Show it large`}>
-                        <NookScene corner={c} look={WINTER_DAY} outlines={false} label={`${y}`} />
-                        <span>{y}</span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
+          ) : (
+            <NookRoom corner={emptyCorner()} layout={layout} look={look} label="Your reading nook" bed={PLAIN} />
           )}
         </div>
+
+        {open && (
+          <div className="dash-card nook-bar">
+            {arranging ? (
+              <div className="nook-caption">
+                <p>Tap a place to put something there.</p>
+              </div>
+            ) : (
+              <Caption {...bedCaption(bed, year)} />
+            )}
+            <button
+              type="button"
+              className="btn nook-arrange"
+              aria-pressed={arranging}
+              onClick={(e) => {
+                // the second press of a double tap would undo the first
+                if (e.detail < 2) arrange(!arranging)
+              }}
+            >
+              {arranging ? '✓ Done' : '🪑 Arrange'}
+            </button>
+          </div>
+        )}
+
+        {open && (
+          <div className="dash-card nook-side">
+            {corner.kept.length === 0 && waiting === 0 && (
+              <p className="nook-empty-text">Nothing of yours in your {year} nook yet. Finish a book, read 300 pages or read on 3 days, and you pick your first piece.</p>
+            )}
+            {full && <p className="nook-full-text">Your corner has every piece of {year} 🧶</p>}
+            <Basket
+              corner={corner}
+              // up to 48 pictures: after the room and its yarn, which would wait for them on a slow line
+              picture={(p) => (complete ? picture(p) : <span className="nook-piece-art" aria-hidden="true" />)}
+              onPiece={(p) => {
+                setPlacing(spotOf(p))
+                setSheet(spotOf(p))
+              }}
+            />
+            {!full && <p className="nook-next">{nextPieceText(earned)}</p>}
+          </div>
+        )}
+
+        {past.length > 0 && (
+          <section className="nook-past" aria-labelledby={pastTitle}>
+            <h2 id={pastTitle}>Past corners</h2>
+            <ul className="nook-past-row">
+              {past.map((y) => {
+                const c = cornerOf(nook, y)
+                return (
+                  <li key={y}>
+                    <button type="button" className="nook-frame" onClick={() => setViewing(y)} aria-label={`${describeCorner(y, c)} Show it large`}>
+                      {layout && <NookRoom corner={c} layout={layout} look={WINTER_DAY} label={`${y}`} bed={pastBlanket(finishes, y)} colours={colours} small />}
+                      <span>{y}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
         <p className="visually-hidden" aria-live="polite">
           {live}
         </p>
@@ -261,29 +342,32 @@ export function NookPage({ books: realBooks, accountId = null, onShowBook, now }
           year={picking}
           corner={cornerOf(nook, picking)}
           waiting={picking === year ? waiting : graceWaiting}
-          felt={felt}
+          picture={picture}
           onKeep={(p) => keep(picking, p)}
           onClose={() => setPicking(null)}
         />
       )}
       {blanketDialog}
       {wool && <BasketDialog hook={hook} waiting={bed.waiting} year={year} first={wool.book} onShowBook={onShowBook} onClose={() => setWool(null)} />}
-      {sheet !== null && <SpotSheet spot={sheet} corner={corner} felt={felt} onPlace={(p) => place(sheet, p)} onClose={() => setSheet(null)} />}
+      {sheet !== null && <SpotSheet spot={sheet} corner={corner} picture={picture} onPlace={(p) => put(sheet, p)} onClose={closeSheet} />}
     </div>
   )
 }
 
-function FeltDefs({ id }: { id: string }) {
+/** Under the room: which blanket lies on the bed, and the way to her album of them. */
+function Caption({ line, small }: { line: string; small?: string }) {
   return (
-    <svg className="nook-defs" width="0" height="0" aria-hidden="true" focusable="false">
-      <defs>
-        <PlushFelt id={id} shadow={0.28} />
-      </defs>
-    </svg>
+    <div className="nook-caption">
+      <p>{line}</p>
+      {small && <p className="nook-caption-small">{small}</p>}
+      <AlbumLink id="blankets" label="Blankets" />
+    </div>
   )
 }
 
-function Basket({ corner, felt, onPiece }: { corner: Corner; felt: string; onPiece: (p: number) => void }) {
+type Picture = (piece: number) => ReactNode
+
+function Basket({ corner, picture, onPiece }: { corner: Corner; picture: Picture; onPiece: (p: number) => void }) {
   const items = basketOf(corner)
   return (
     <section className="nook-basket" aria-label="Basket">
@@ -295,7 +379,7 @@ function Basket({ corner, felt, onPiece }: { corner: Corner; felt: string; onPie
           {items.map((p) => (
             <li key={p}>
               <button type="button" className="nook-basket-piece" onClick={() => onPiece(p)} aria-label={`${PIECES[p]}, ${forSpot(spotOf(p))}`}>
-                <PieceArt piece={p} felt={felt} />
+                {picture(p)}
                 <span>{PIECES[p]}</span>
               </button>
             </li>
@@ -306,7 +390,7 @@ function Basket({ corner, felt, onPiece }: { corner: Corner; felt: string; onPie
   )
 }
 
-function PickDialog({ year, corner, waiting, felt, onKeep, onClose }: { year: number; corner: Corner; waiting: number; felt: string; onKeep: (p: number) => void; onClose: () => void }) {
+function PickDialog({ year, corner, waiting, picture, onKeep, onClose }: { year: number; corner: Corner; waiting: number; picture: Picture; onKeep: (p: number) => void; onClose: () => void }) {
   const offer = offerFor(year, corner)
   const first = useRef<HTMLButtonElement>(null)
   const [picked, setPicked] = useState(0)
@@ -331,7 +415,7 @@ function PickDialog({ year, corner, waiting, felt, onKeep, onClose }: { year: nu
                 onKeep(p)
               }}
             >
-              <PieceArt piece={p} felt={felt} />
+              {picture(p)}
               <span className="nook-offer-name">
                 {PIECES[p]} · {forSpot(spotOf(p))}
               </span>
@@ -348,28 +432,29 @@ function PickDialog({ year, corner, waiting, felt, onKeep, onClose }: { year: nu
   )
 }
 
-function SpotSheet({ spot, corner, felt, onPlace, onClose }: { spot: number; corner: Corner; felt: string; onPlace: (p: number | null) => void; onClose: () => void }) {
+function SpotSheet({ spot, corner, picture, onPlace, onClose }: { spot: number; corner: Corner; picture: Picture; onPlace: (p: number | null) => void; onClose: () => void }) {
   const now = corner.spots[spot]
+  const own = ownIn(spot)
   const options = basketOf(corner).filter((p) => spotOf(p) === spot)
   return (
     <Dialog title={SPOTS[spot].name} accent="peach" onClose={onClose} className="nook-dialog">
       {now !== null ? (
         <div className="nook-sheet-now">
-          <PieceArt piece={now} felt={felt} />
+          {picture(now)}
           <span>
             {PIECES[now]} is here now
             {now === SLEEPING_DOG && <small className="nook-sheet-dog">While your dog sleeps here, she isn't on the daybed.</small>}
           </span>
         </div>
       ) : (
-        <p className="nook-sheet-now">Nothing here yet</p>
+        <p className="nook-sheet-now">{own ? `The room's own ${own.name} ${own.many ? 'are' : 'is'} here now` : 'Nothing here yet'}</p>
       )}
       {options.length > 0 ? (
         <ul className="nook-offer">
           {options.map((p) => (
             <li key={p}>
               <button type="button" className="nook-offer-card" onClick={() => onPlace(p)} aria-label={`Put in ${pieceLower(p)}`}>
-                <PieceArt piece={p} felt={felt} />
+                {picture(p)}
                 <span className="nook-offer-name">{PIECES[p]}</span>
               </button>
             </li>
@@ -381,7 +466,7 @@ function SpotSheet({ spot, corner, felt, onPlace, onClose }: { spot: number; cor
       {now !== null && (
         <DialogFoot>
           <button type="button" className="btn" onClick={() => onPlace(null)}>
-            Leave empty
+            {own ? `Put the room's own ${own.name} back` : 'Leave empty'}
           </button>
         </DialogFoot>
       )}

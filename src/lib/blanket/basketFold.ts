@@ -133,15 +133,17 @@ export function layMesh(under: number, scale: number): Mesh {
 }
 
 /** Where the squares on the edge hang, in px of the picture: the part of them outside the basket. */
-export function foldBoxes(): { x: number; y: number; w: number; h: number }[] {
-  return FOLDS.map((f) => {
+export function foldBoxes(): readonly { x: number; y: number; w: number; h: number }[] {
+  // always the same, and the page asks at every change of the nook
+  return (boxes ??= FOLDS.map((f) => {
     const m = foldMesh(f, 1)
     const from = m.inner * m.cols
     const [x, y] = [m.x.subarray(from), m.y.subarray(from)]
     const [x0, y0] = [Math.min(...x), Math.min(...y)]
     return { x: x0, y: y0, w: Math.max(...x) - x0, h: Math.max(...y) - y0 }
-  })
+  }))
 }
+let boxes: { x: number; y: number; w: number; h: number }[] | undefined
 
 /** The front half of the basket's inner edge, left to right: the wool inside stays behind it. */
 export function innerEdge(scale: number): { x: number; y: number }[] {
