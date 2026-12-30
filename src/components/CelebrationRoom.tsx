@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { CROWN_HEIGHT, SHELF } from '#/lib/shelfLayout'
+import { SHELF, crownHeight } from '#/lib/shelfLayout'
 import type { RoomTouch } from '#/lib/celebrations'
 import { WREATH_ROOM, paint, treeSpot, wreathPlaceOf, wreathTopX } from './ChristmasRoom'
 import { LEMON_TOP_ROOM } from './RoomExtras'
@@ -19,6 +19,8 @@ export interface CelebrationRoomProps {
   caseWidth: number
   caseHeight: number
   portrait: boolean
+  /** the computer's built-in case, with its higher crown and its columns (D-0161) */
+  builtIn?: boolean
   fireplace: boolean
   /** the Christmas room is up: its garland has the crown's front, so no bunting */
   christmas?: boolean
@@ -174,7 +176,8 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
   if (!t.size) return { solid, glow }
   const side = p.caseWidth / 2
   const front = SHELF.depth / 2
-  const top = p.caseHeight + CROWN_HEIGHT
+  const crown = crownHeight(!!p.builtIn)
+  const top = p.caseHeight + crown
   // spots on top of the case, clear of the reading stack and the mug; set back a little, behind
   // where the Christmas decorations stand. On a computer from the left end inwards; on an upright
   // phone from the right end inwards, where the first view shows them beside the stack (UX review)
@@ -255,7 +258,7 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
               : null
   if (bunting && !p.christmas) {
     const flags = Math.max(7, Math.round(p.caseWidth / 0.14))
-    const y = p.caseHeight + CROWN_HEIGHT * 0.7
+    const y = p.caseHeight + crown * 0.7
     // just in front of the crown's widest moulding (it reaches 0.055 past the shelf's front), so it shows (UX review)
     const z = front + BUNTING_OUT
     solid.push({ geometry: box(p.caseWidth + 0.1, 0.003, 0.003), color: '#d8cbb8', position: [0, y + 0.014, z] })
@@ -460,7 +463,8 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
     piet(solid, p.portrait ? [-side + 0.07, top, front - 0.035] : [side - 0.14, top, front - 0.05], p.portrait ? 0.75 : PIET_K, PIET_OUTFITS[0], 'sit')
     if (!p.portrait) {
       // low enough on the case's side to be in the first view of the tall computer case
-      piet(solid, [-side - 0.03, Math.min(p.caseHeight * 0.52, 0.78), front - 0.08], PIET_K, PIET_OUTFITS[1], 'climb')
+      // (on the built-in case he climbs its column, D-0161)
+      piet(solid, [-side - (p.builtIn ? 0.055 : 0.03), Math.min(p.caseHeight * 0.52, 0.78), front - 0.08], PIET_K, PIET_OUTFITS[1], 'climb')
       if (p.fireplace && !p.dartsDay) piet(solid, [side + FIRE_X + 0.06, FIRE_TOP, WALL_Z + 0.06], PIET_K, PIET_OUTFITS[2], 'peek')
       else piet(solid, [side - 0.4, top, -0.11], PIET_K, PIET_OUTFITS[2], 'peek')
     }
@@ -504,7 +508,7 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
 }
 
 export function CelebrationRoom(props: CelebrationRoomProps) {
-  const key = `${props.touches.join(',')}|${props.caseWidth}|${props.caseHeight}|${props.portrait}|${props.fireplace}|${props.christmas}|${props.dartsDay}|${props.cabinetTop?.join(',')}|${props.stack?.left}|${props.stack?.right}|${props.mugX}|${props.lemonTop}|${props.wreath}|${props.wreathShelf}|${props.stackTop}`
+  const key = `${props.touches.join(',')}|${props.caseWidth}|${props.caseHeight}|${props.portrait}|${props.builtIn}|${props.fireplace}|${props.christmas}|${props.dartsDay}|${props.cabinetTop?.join(',')}|${props.stack?.left}|${props.stack?.right}|${props.mugX}|${props.lemonTop}|${props.wreath}|${props.wreathShelf}|${props.stackTop}`
   const g = useMemo(() => {
     const { solid, glow } = celebrationPieces(props)
     return { solid: paint(solid), glow: paint(glow) }

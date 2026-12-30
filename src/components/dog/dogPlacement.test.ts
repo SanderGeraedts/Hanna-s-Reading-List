@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
+import { CASE } from '#/lib/bookcase'
 import { SHELF } from '#/lib/shelfLayout'
 import { LAMP_AT, LAMP_FOOT, LEMON_DECEMBER_FLOOR, LEMON_DECEMBER_FLOOR_SCALE } from '../RoomExtras'
 import { SHOE_PLAIN } from '../CelebrationRoom'
@@ -108,7 +109,8 @@ for (const side of [0.55, 0.9, 1.4]) {
     it('her toys and the envelope lie outside the basket, the bowl, the case, the wall and the lamp', () => {
       for (const [x, z] of toys) {
         expect(inBasket(x, z, 0), `in the basket at ${x.toFixed(3)}, ${z.toFixed(3)}`).toBe(false)
-        expect(inCase(x, z), `in the case at ${(x + side).toFixed(3)}, ${(z - front).toFixed(3)}`).toBe(false)
+        // the built-in case stands on a plinth that comes out a little (T-0285)
+        expect(z < front + CASE.plinth.out && Math.abs(x) < side + CASE.plinth.out, `in the case at ${(x + side).toFixed(3)}, ${(z - front).toFixed(3)}`).toBe(false)
         expect(z).toBeGreaterThan(WALL)
         expect(nearLamp(x, z)).toBe(false)
       }

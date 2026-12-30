@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SHELF, rowFloorY } from './shelfLayout'
+import { SHELF, caseHeightOf, rowFloorY } from './shelfLayout'
 import {
   AVG_SPINE,
   BOOKS_PER_SHELF,
@@ -16,6 +16,7 @@ import {
   tallCaseInnerWidth,
   tallScroll,
   tallWindow,
+  viewStart,
 } from './tallCase'
 
 describe('the tall computer bookcase (D-0134)', () => {
@@ -32,6 +33,15 @@ describe('the tall computer bookcase (D-0134)', () => {
     }
     expect(booksPerShelf(1024)).toBe(BOOKS_PER_SHELF.min)
     expect(booksPerShelf(3840)).toBe(BOOKS_PER_SHELF.max)
+  })
+
+  it('the view starts at the floor, but at the top of a short scroll of the built-in case (T-0285 Review)', () => {
+    expect(viewStart(0.8, 3, true)).toBe(0.8)
+    expect(viewStart(0.8, 1.05, true)).toBe(1.05)
+    expect(viewStart(0.8, 1.06, true)).toBe(0.8)
+    expect(viewStart(0.8, 0.8, true)).toBe(0.8)
+    // a phone on its side keeps starting at the floor
+    expect(viewStart(0.8, 1, false)).toBe(0.8)
   })
 
   it('a width in 5 cm steps', () => {
@@ -64,9 +74,9 @@ describe('the tall computer bookcase (D-0134)', () => {
   })
 
   it('fills the view with shelves: no half screen of empty floor', () => {
-    const o = { floorY: 0.8, viewH: 1.8, topShare: 0.14, rowHeight: SHELF.rowHeight, board: SHELF.board, least: 3 }
+    const o = { floorY: 0.8, viewH: 1.8, topShare: 0.14, rowHeight: SHELF.rowHeight, board: SHELF.board, base: SHELF.base, crown: 0.17, least: 3 }
     const rows = rowsToFill(o)
-    const caseHeight = rows * SHELF.rowHeight + SHELF.board
+    const caseHeight = caseHeightOf(rows) + o.crown
     // at that height the top of the scroll is within half a shelf of its bottom
     expect(Math.abs(caseTopY(caseHeight, 0, o.viewH, o.topShare) - o.floorY)).toBeLessThanOrEqual(SHELF.rowHeight / 2 + 1e-9)
     expect(rowsToFill({ ...o, viewH: 0.5, floorY: 0.1 })).toBe(3)
@@ -79,7 +89,7 @@ describe('the tall computer bookcase (D-0134)', () => {
         expect(mid).toBeGreaterThan(rowFloorY(r, rows))
         expect(mid).toBeLessThan(rowFloorY(r, rows) + SHELF.rowHeight)
       }
-    expect(rowMiddleY(0, 4, SHELF.rowHeight, SHELF.board)).toBe(rowMiddleY(0, 4))
+    expect(rowMiddleY(0, 4, SHELF.rowHeight, SHELF.board, SHELF.base)).toBe(rowMiddleY(0, 4))
     expect(shelfScrollY(5, 0.8, 3)).toBe(3)
     expect(shelfScrollY(0.1, 0.8, 3)).toBe(0.8)
     expect(shelfScrollY(2, 0.8, 3)).toBe(2)

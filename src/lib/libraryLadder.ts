@@ -24,7 +24,7 @@ export const LADDER = {
   /** the brass rail: its radius, how far in front of the case's front it runs, and below the top */
   railR: 0.011,
   railOut: 0.05,
-  railDown: 0.06,
+  railDown: 0.07,
   /** how far the foot stands out from the case per metre of ladder height (a gentle lean) */
   lean: 0.12,
   /** kept from the case's sides */

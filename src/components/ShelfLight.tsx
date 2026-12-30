@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { SHELF } from '#/lib/shelfLayout'
+import { halves } from '#/lib/bookcase'
+import { SHELF, rowTopY } from '#/lib/shelfLayout'
 import { SHELF_LIGHT } from '#/lib/roomExtras'
 
 /** The LED strip's size: a slim bar along the front of each board's underside. */
@@ -9,16 +10,18 @@ export const STRIP = { height: 0.005, depth: 0.012, inset: 0.025, fromFront: 0.0
 
 /**
  * Where the strips go: one under every board that has a row of books below it
- * (row 0 is the top shelf, under the case's top board). Pure, for the test.
+ * (row 0 is the top shelf, under the case's top board), and on a computer one in
+ * each half beside the middle post (D-0161). Pure, for the test.
  */
-export function stripSpots(rows: number, innerWidth: number) {
-  return Array.from({ length: rows }, (_, row) => ({
+export function stripSpots(rows: number, innerWidth: number, post = 0) {
+  return Array.from({ length: rows }, (_, row) => halves(innerWidth, post).map(([l, r]) => ({
     row,
+    x: (l + r) / 2,
     // the underside of the board above this row
-    y: (rows - row) * SHELF.rowHeight - STRIP.height / 2,
+    y: rowTopY(row, rows) - STRIP.height / 2,
     z: SHELF.depth / 2 - STRIP.fromFront,
-    width: Math.max(0.05, innerWidth - STRIP.inset * 2),
-  }))
+    width: Math.max(0.05, r - l - STRIP.inset * 2),
+  }))).flat()
 }
 
 /**
@@ -27,13 +30,13 @@ export function stripSpots(rows: number, innerWidth: number) {
  * evening. The light they give the books is the books' own emissive lift
  * (shelfLight on BookMesh), so there is no extra light for the phone to work out.
  */
-export function ShelfLightStrips({ rows, innerWidth, night }: { rows: number; innerWidth: number; night: boolean }) {
+export function ShelfLightStrips({ rows, innerWidth, post, night }: { rows: number; innerWidth: number; post?: number; night: boolean }) {
   const geometry = useMemo(() => {
-    const pieces = stripSpots(rows, innerWidth).map((s) => new THREE.BoxGeometry(s.width, STRIP.height, STRIP.depth).translate(0, s.y, s.z))
+    const pieces = stripSpots(rows, innerWidth, post).map((s) => new THREE.BoxGeometry(s.width, STRIP.height, STRIP.depth).translate(s.x, s.y, s.z))
     const merged = mergeGeometries(pieces, false)
     pieces.forEach((p) => p.dispose())
     return merged
-  }, [rows, innerWidth])
+  }, [rows, innerWidth, post])
   useEffect(() => () => geometry.dispose(), [geometry])
   const material = useMemo(() => new THREE.MeshBasicMaterial({ color: SHELF_LIGHT.colour, toneMapped: false }), [])
   useEffect(() => () => material.dispose(), [material])

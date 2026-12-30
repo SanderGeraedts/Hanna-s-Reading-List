@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { SHELF } from '#/lib/shelfLayout'
 import type { Book } from '#/lib/library'
-import { LAMP_AT, LAMP_FOOT, plantSpot, seasonGeometry } from './RoomExtras'
+import { CASE } from '#/lib/bookcase'
+import { LAMP_AT, LAMP_FOOT, plantSpot, seasonGeometry, seasonSpot } from './RoomExtras'
 import { lemonTreeGeometry } from './LemonTree'
 import { TREE_REACH, treeSpot } from './ChristmasRoom'
 import { SUITCASE, suitcaseSpot } from './HolidaySuitcase'
@@ -227,5 +228,22 @@ describe("her dog's toys as the cosy floor sees them (T-0239 review)", () => {
     // no bigger than they are: the circles are 1 cm cells, not 5 cm ones
     expect(TOY_CELL).toBe(0.01)
     for (const k of keep) expect(k.r).toBeLessThan(0.0075)
+  })
+})
+
+describe("the season's piece by the case's foot (T-0285, tester)", () => {
+  it.each([['on an upright phone', false], ['on a computer', true]] as const)('stands clear of the plinth and the shelves %s', (_, corner) => {
+    for (const season of ['pumpkins', 'tree', 'flowers', 'sunflowers'] as const) {
+      const g = seasonGeometry(season)
+      for (const part of [g.body, g.trim]) {
+        const p = part.attributes.position
+        const [low, high]: [number[], number[]] = [[], []]
+        for (let i = 0; i < (p?.count ?? 0); i++) (p.getY(i) <= SHELF.base ? low : high).push(seasonSpot(0.35, 0.15, corner)[2] + p.getZ(i) - 0.15)
+        // the pumpkins are round and widest just above the plinth: measured whole; a tree's branches hang above it
+        if (season === 'pumpkins') low.push(...high)
+        expect(Math.min(...low, 1), season).toBeGreaterThan(CASE.plinth.out)
+        expect(Math.min(...high, 1), season).toBeGreaterThan(0)
+      }
+    }
   })
 })

@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { CROWN_HEIGHT, SHELF } from '#/lib/shelfLayout'
+import { SHELF, crownHeight } from '#/lib/shelfLayout'
 import type { Room } from '#/lib/room'
 import { lampLightOn } from '#/lib/roomExtras'
 import type { Season } from '#/lib/roomExtras'
@@ -146,7 +146,7 @@ export const LEMON_DECEMBER_TOP_SCALE = 0.32
 export const LEMON_TOP_ROOM = 0.05
 export function lemonDecemberSpot(caseWidth: number, caseHeight: number, portrait: boolean): { at: [number, number, number]; scale: number } {
   const side = caseWidth / 2
-  if (portrait) return { at: [-side + 0.05, caseHeight + CROWN_HEIGHT, 0.06], scale: LEMON_DECEMBER_TOP_SCALE }
+  if (portrait) return { at: [-side + 0.05, caseHeight + crownHeight(false), 0.06], scale: LEMON_DECEMBER_TOP_SCALE }
   return { at: LEMON_DECEMBER_FLOOR(side, SHELF.depth / 2), scale: LEMON_DECEMBER_FLOOR_SCALE }
 }
 
@@ -155,6 +155,13 @@ export function lemonDecemberSpot(caseWidth: number, caseHeight: number, portrai
 // ---------------------------------------------------------------------------
 
 /** Each season as two merged pieces: the body and its trim. */
+/**
+ * Where the season's piece stands: by the case's right-hand foot. On an upright phone closer to the
+ * case, behind her basket's line, so the basket in front of it stays in view (T-0154 review), but
+ * clear of the plinth (T-0285).
+ */
+export const seasonSpot = (side: number, front: number, corner: boolean): [number, number, number] => [side - 0.16, 0, front + (corner ? 0.3 : 0.125)]
+
 /** exported for the holiday suitcase's spot test (clear of the season's piece) */
 export function seasonGeometry(season: Season): { body: THREE.BufferGeometry; trim: THREE.BufferGeometry } {
   if (season === 'pumpkins') {
@@ -304,9 +311,7 @@ export function RoomExtras({
       {/* the season's pieces are low and stand on the strip of floor in front of the case's
           right-hand foot, so they are never in front of a spine */}
       {room.seasonal && !christmas && (
-        // on an upright phone (no corner) they stand closer to the case, behind her basket's line,
-        // so the basket in front of them stays in view (T-0154 review)
-        <group position={[side - 0.16, 0, front + (corner ? 0.3 : 0.1)]}>
+        <group position={seasonSpot(side, front, corner)}>
           <SeasonDecor season={season} room={room} />
         </group>
       )}

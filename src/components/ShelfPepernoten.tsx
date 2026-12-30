@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
-import { SHELF, rowFloorY } from '#/lib/shelfLayout'
+import { SHELF, clearOfPost, rowFloorY } from '#/lib/shelfLayout'
 import type { ShelfLayout } from '#/lib/shelfLayout'
 import type { Book } from '#/lib/library'
 import { pepernootBooks, pepernootCandidates } from '#/lib/sinterklaasShoe'
@@ -47,23 +47,30 @@ export function ShelfPepernoten({
   const shown = useMemo(() => {
     // her standing books in shelf order: a pepernoot hides right of one (any book, when none stands)
     // only on the shelves in her first view (Hanna, 5 December 2026)
-    const placed = pepernootCandidates(
+    const candidates = pepernootCandidates(
       books.filter((b) => layout.slots.has(b.id) && layout.dims.has(b.id)).map((b) => ({ id: b.id, row: layout.slots.get(b.id)!.row, x: layout.slots.get(b.id)!.x })),
       rows,
       hidden,
     )
+    // right of a standing book's spine; beside a lying or face-out book, past its cover
+    const besideX = (id: string, i: number) => {
+      const slot = layout.slots.get(id)!
+      const dims = layout.dims.get(id)!
+      const half = slot.pose === 'standing' ? dims.t / 2 : Math.max(dims.w, dims.h) / 2
+      // two by the same pile lie side by side
+      return slot.x + half + R * 0.6 + i * R * 2.4
+    }
+    // never where the middle post stands (D-0161)
+    const last = Math.max(0, ...list.map((p) => p.i))
+    const placed = candidates.filter((b) => clearOfPost(besideX(b.id, 0) - R, besideX(b.id, last) + R, layout.post))
     const standing = placed.filter((b) => layout.slots.get(b.id)!.pose === 'standing')
     const ids = (standing.length ? standing : placed).map((b) => b.id)
     const where = pepernootBooks(list, ids)
     return list.flatMap((p) => {
       const id = where.get(p.i)
       const slot = id ? layout.slots.get(id) : undefined
-      const dims = id ? layout.dims.get(id) : undefined
-      if (!slot || !dims) return []
-      // right of a standing book's spine; beside a lying or face-out book, past its cover
-      const half = slot.pose === 'standing' ? dims.t / 2 : Math.max(dims.w, dims.h) / 2
-      // two by the same pile lie side by side
-      const at: [number, number, number] = [slot.x + half + R * 0.6 + p.i * R * 2.4, rowFloorY(slot.row, layout.rows) + R * 0.7, PEPERNOOT_Z]
+      if (!id || !slot) return []
+      const at: [number, number, number] = [besideX(id, p.i), rowFloorY(slot.row, layout.rows) + R * 0.7, PEPERNOOT_Z]
       return [{ i: p.i, at }]
     })
   }, [list, books, layout, rows, hidden])

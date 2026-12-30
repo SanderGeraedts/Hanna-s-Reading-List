@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { SAG, computeLayout, fitShelf, footprint, rowFloorY, sagAt, shelfSag, stackRoom } from './shelfLayout'
+import { computeLayout, fitShelf, footprint, rowFloorY, stackRoom } from './shelfLayout'
 import type { ShelfLayout, ShelfLife } from './shelfLayout'
 import { BOOKEND, CD_LEAN_SHARE, PILE, PULLED_OUT, SLIM_CD } from './shelfLife'
 
@@ -61,9 +61,7 @@ function expectTidy(l: ShelfLayout) {
     const floor = rowFloorY(row, l.rows)
     for (const s of list) {
       // on its shelf, inside the case, below the shelf above
-      // (a sagging board lowers its floor a few millimetres in the middle)
-      const sagged = floor - sagAt(l.sag?.[row] ?? 0, Math.min(...s.poly.map((p) => p.x)), l.innerWidth) - sagAt(l.sag?.[row] ?? 0, Math.max(...s.poly.map((p) => p.x)), l.innerWidth)
-      expect(Math.min(...s.poly.map((p) => p.y))).toBeGreaterThanOrEqual(sagged - 1e-6)
+      expect(Math.min(...s.poly.map((p) => p.y))).toBeGreaterThanOrEqual(floor - 1e-6)
       expect(Math.max(...s.poly.map((p) => p.y))).toBeLessThanOrEqual(floor + stackRoom() + 1e-6)
       expect(Math.min(...s.poly.map((p) => p.x))).toBeGreaterThanOrEqual(-l.innerWidth / 2 - 1e-6)
       expect(Math.max(...s.poly.map((p) => p.x))).toBeLessThanOrEqual(l.innerWidth / 2 + 1e-6)
@@ -251,38 +249,6 @@ describe('the just-read face-out and the book she is reading', () => {
     expect(Math.abs(layoutOf(books).slots.get('b2')!.z - plain.slots.get('b2')!.z)).toBeLessThan(PULLED_OUT / 2)
     // at most the hair off upright every standing book may have
     expect(Math.abs(layoutOf(books).slots.get('b2')!.lean ?? 0)).toBeLessThanOrEqual(0.004)
-  })
-})
-
-describe('shelf boards sag a little under heavy rows', () => {
-  it('barely: nothing under a row of ordinary books, at most 4 mm under the thickest, less on a short board', () => {
-    const light = layoutOf(shelf(14))
-    expect(light.sag!.every((v) => v === 0)).toBe(true)
-    const thick = shelf(40, () => ({ pages: 1200, coverAspect: 0.8 }))
-    const heavy = layoutOf(thick, 1.6)
-    expect(Math.max(...heavy.sag!)).toBeGreaterThan(0)
-    expect(Math.max(...heavy.sag!)).toBeLessThanOrEqual(SAG.max)
-    const phone = layoutOf(thick, 0.5)
-    expect(Math.max(...phone.sag!)).toBeLessThan(Math.max(...heavy.sag!) / 4)
-  })
-  it('is deepest in the middle and nothing at the ends, and the books sit lower with it', () => {
-    expect(sagAt(0.004, 0, 1.6)).toBeCloseTo(0.004, 9)
-    expect(sagAt(0.004, 0.8, 1.6)).toBeCloseTo(0, 9)
-    expect(sagAt(0.004, -0.8, 1.6)).toBeCloseTo(0, 9)
-    const thick = shelf(40, () => ({ pages: 1200, coverAspect: 0.8 }))
-    const heavy = layoutOf(thick, 1.6)
-    const plain = layoutOf(thick, 1.6, null)
-    const mid = [...heavy.slots.entries()].filter(([, s]) => s.row === 0).sort((a, b) => Math.abs(a[1].x) - Math.abs(b[1].x))[0][0]
-    expect(heavy.sag![0]).toBeGreaterThan(0.001)
-    expect(heavy.slots.get(mid)!.y).toBeLessThan(plain.slots.get(mid)!.y - heavy.sag![0] * 0.8)
-  })
-  it('weighs a row by its books, row by row', () => {
-    const dims = new Map([['a', { w: 0.25, h: 0.36, t: 0.075 }]])
-    const placed = Array.from({ length: 30 }, () => ({ id: 'a', row: 1 }))
-    const sag = shelfSag(placed, dims, 3, 1.6)
-    expect(sag[0]).toBe(0)
-    expect(sag[1]).toBeGreaterThan(0)
-    expect(sag[2]).toBe(0)
   })
 })
 

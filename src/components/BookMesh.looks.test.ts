@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { glowColour, shelfBlock } from './BookMesh'
+import { glowColour, shelfBlock, souvenirSpot } from './BookMesh'
 import { plainLook, shelfPiece } from './bookGeometry'
 import { GOLD, contrastRatio, spineColours, spineTone } from './textures'
 import { SHELF_LIGHT, shelfLightLevel } from '#/lib/roomExtras'
@@ -36,6 +36,32 @@ describe('the warm shelf light', () => {
       expect(s.width).toBeLessThan(1.2)
       expect(s.z).toBeLessThan(SHELF.depth / 2)
     }
+  })
+  it('has one strip per half on a computer, none of it behind the middle post (T-0285)', () => {
+    const spots = stripSpots(4, 1.2, 0.05)
+    expect(spots).toHaveLength(8)
+    for (const s of spots) expect(Math.abs(s.x) - s.width / 2).toBeGreaterThan(0.025)
+  })
+})
+
+describe('a souvenir in a thin book beside the middle post (T-0285, tester)', () => {
+  it('stays out of the post and the sides, and keeps its place elsewhere', () => {
+    const dims = { w: 0.12, h: 0.19, t: 0.014 }
+    const wood = { innerWidth: 1.03, post: 0.05 }
+    for (const kind of ['postcard', 'map', 'flower', 'receipt'] as const)
+      for (let i = 0; i < 40; i++) {
+        const seed = `book-${i}`
+        const free = souvenirSpot(dims, kind, seed)
+        for (const x of [0.025 + 0.004 + dims.t / 2, -0.025 - 0.004 - dims.t / 2, 0.515 - dims.t / 2, -0.515 + dims.t / 2]) {
+          const s = souvenirSpot(dims, kind, seed, { x, ...wood })
+          const at = x + s.z
+          expect(Math.abs(at) - s.half).toBeGreaterThanOrEqual(0.025 - 1e-9)
+          expect(Math.abs(at) + s.half).toBeLessThanOrEqual(0.515 + 1e-9)
+          // still in its book
+          expect(Math.abs(s.z)).toBeLessThan(s.half + dims.t / 2)
+        }
+        expect(souvenirSpot(dims, kind, seed, { x: 0.25, ...wood }).z).toBeCloseTo(free.z, 12)
+      }
   })
 })
 

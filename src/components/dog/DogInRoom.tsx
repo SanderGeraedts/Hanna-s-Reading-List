@@ -760,7 +760,7 @@ export const PHONE_PROPS: BasketProps = {
  * forward the bottom of the screen cuts them off at 1280×800), and the envelope standing up
  * between the basket and the bowl, just in front of the case's left corner.
  */
-export const DESK_PROPS: BasketProps = { bowl: [0.52, 0.06], toys: [0.8, 0.06], envelope: [-0.45, -0.09] }
+export const DESK_PROPS: BasketProps = { bowl: [0.52, 0.06], toys: [0.8, 0.06], envelope: [-0.45, -0.07] }
 /** On an upright phone: how far right of the case's left side the basket's centre stands at least. */
 export const BASKET_IN = 0.12
 /** On an upright phone: how far in front of the case's front the basket stands (its back clears the case's foot). */

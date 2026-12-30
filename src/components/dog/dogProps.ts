@@ -260,7 +260,8 @@ export function buildToys(quality: DogQuality, count = 3, extra: { found?: strin
     const bone = (g: THREE.BufferGeometry, pos: [number, number, number], rot?: [number, number, number], sc?: [number, number, number]) => {
       const p = part(g, BABY_BLUE, pos, rot, sc)
       p.rotateY(-0.7)
-      p.translate(0.12, 0, -0.05)
+      // clear of the bookcase's plinth behind it (T-0285)
+      p.translate(0.12, 0, -0.006)
       return p
     }
     parts.push(bone(new THREE.CapsuleGeometry(0.015, 0.08, 3, s), [0, 0.017, 0], [0, 0, Math.PI / 2], [1, 1, 1.15]))

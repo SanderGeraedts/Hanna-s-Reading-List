@@ -2003,13 +2003,13 @@ interface OakPalette {
   flecks: string
 }
 
-/** Warm dark walnut, for the bookcase. */
+/** Warm brown walnut, for the bookcase. */
 const WALNUT: OakPalette = {
-  base: ['#6b4630', '#61402b', '#734c34', '#5a3a26', '#684530'],
-  late: '42, 24, 14',
-  early: '138, 96, 64',
-  pores: '34, 20, 11',
-  flecks: '156, 112, 78',
+  base: ['#976b4c', '#8d6346', '#a07252', '#855c40', '#94694b'],
+  late: '88, 52, 30',
+  early: '184, 134, 94',
+  pores: '74, 44, 26',
+  flecks: '200, 152, 108',
 }
 
 /** Warm honey European oak (used for the floor). */

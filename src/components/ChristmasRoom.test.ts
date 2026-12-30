@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { CASE } from '#/lib/bookcase'
 import { BATCH_2026 } from '#/lib/christmasBatches'
+import { SHELF } from '#/lib/shelfLayout'
 import { christmasPieces } from './ChristmasRoom'
 import type { ChristmasRoomProps } from './ChristmasRoom'
 
@@ -98,6 +100,8 @@ describe("Hanna's local test, 29 November (T-0153)", () => {
       expect(seen(t.x + TREE_REACH * t.k, t.z)).toBeLessThan(fireOpeningLeft(caseWidth))
       // the pot (0.075 across at scale 1) stays in front of the case
       expect(t.z - 0.075 * t.k).toBeGreaterThanOrEqual(0.15)
+      // and its branches in front of the built-in case's column and plinth (T-0285)
+      expect(t.z - TREE_REACH * t.k).toBeGreaterThanOrEqual(SHELF.depth / 2 + CASE.plinth.out)
     }
   })
   it('an unlit bulb is a soft pastel bauble, never grey', async () => {

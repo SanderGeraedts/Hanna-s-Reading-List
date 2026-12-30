@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { CROWN_HEIGHT, SHELF } from '#/lib/shelfLayout'
+import { SHELF, crownHeight } from '#/lib/shelfLayout'
 import { BLANKET, COSY_MAX_H, RUG_H, RUG_LIFT, TRAY, blanketCandles, candleStand, cosyCandidates, cosyFloorGeometry } from './CosyFloor'
 import { LAMP_GLOW, lampShadeGlow } from './RoomExtras'
 import { isNight, roomLight } from '#/lib/roomExtras'
@@ -26,7 +26,7 @@ describe('the fairy lights on the wall above the case', () => {
       const b = g.boundingBox!
       expect(b.min.x).toBeCloseTo(-caseWidth / 2 - 0.08, 2)
       expect(b.max.x).toBeCloseTo(caseWidth / 2 + 0.08, 2)
-      const pinY = caseHeight + CROWN_HEIGHT + 0.035
+      const pinY = caseHeight + crownHeight(false) + 0.035
       expect(b.max.y).toBeCloseTo(pinY, 2)
       // the tails hang 12 cm (and a bulb's width) down the wall
       expect(b.min.y).toBeLessThan(pinY - 0.12 + 0.001)
@@ -41,7 +41,7 @@ describe('the fairy lights on the wall above the case', () => {
       const { points } = wallLightsPath(caseWidth, caseHeight)
       const onWire = points.filter((p) => p.x > pins[0] + 1e-6 && p.x < pins[pins.length - 1] - 1e-6)
       expect(Math.min(...onWire.map((p) => p.y))).toBeGreaterThanOrEqual(pinY - WALL_LIGHTS.sag - 1e-9)
-      expect(Math.min(...onWire.map((p) => p.y))).toBeGreaterThan(caseHeight + CROWN_HEIGHT)
+      expect(Math.min(...onWire.map((p) => p.y))).toBeGreaterThan(caseHeight + crownHeight(false))
     })
   }
 

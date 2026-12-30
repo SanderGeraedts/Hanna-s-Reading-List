@@ -9,7 +9,7 @@ import type { BookPose } from './pose'
 import { BOOKEND, CD_LEAN_SHARE, JITTER, LEAN, PILE, PULLED_OUT, SLIM_CD, bookendMix, hasListenCopy, hash as lifeHash, jitterOf, leanAngle, leaned } from './shelfLife'
 import type { BookendKind, EarnedBookend } from './shelfLife'
 import { treasureAnchors } from './shelfTreasures'
-import { tallCaseInnerWidth } from './tallCase'
+import { BUILT_IN_MIN_ROWS, POST_ROOM, POST_W, tallCaseInnerWidth } from './tallCase'
 import type { TreasureKind, TreasurePlace } from './shelfTreasures'
 
 /** World units: 1 unit ≈ 1 metre. */
@@ -17,6 +17,8 @@ export const SHELF = {
   innerWidth: 1.6,
   rowHeight: 0.44,
   board: 0.03,
+  /** the plinth the lowest shelf lies on, on every device (T-0285) */
+  base: 0.06,
   side: 0.04,
   depth: 0.3,
   gap: 0.004,
@@ -310,14 +312,14 @@ export interface ShelfLayout {
   companions?: CompanionSlot[]
   /** her shelf treasures (only with ShelfLife and treasures to show) */
   treasures?: TreasureSlot[]
-  /** BOOKS B: how far each row's board sags in the middle (metres, by row), 0 for most (only with ShelfLife) */
-  sag?: number[]
   /**
    * A bookcase in parts (T-0259: the To read case's pile, sleep reads and Someday): each part's
    * first and last row (row 0 = top), in the order the parts were given. Only with `parts`.
    */
   parts?: Array<{ from: number; to: number }>
   innerWidth: number
+  /** the middle post's width (D-0161): it stands in the case's middle and nothing touches it; none on a phone */
+  post?: number
   rows: number
   caseWidth: number
   caseHeight: number
@@ -325,8 +327,28 @@ export interface ShelfLayout {
 
 /** y of the top surface of the board books in `row` stand on (row 0 = top). */
 export function rowFloorY(row: number, rows: number) {
-  return (rows - 1 - row) * SHELF.rowHeight + SHELF.board
+  return SHELF.base + (rows - 1 - row) * SHELF.rowHeight + SHELF.board
 }
+
+/**
+ * How far something centred at `x` (from the case's middle), reaching `half` to either side, moves along the
+ * shelf to stay out of the middle post and the case's sides (D-0161); 0 when it stands clear already.
+ */
+export function woodShift(x: number, half: number, innerWidth: number, post = 0): number {
+  const end = Math.max(0, innerWidth / 2 - half)
+  let at = Math.min(end, Math.max(-end, x))
+  if (post && Math.abs(at) < post / 2 + half) at = (x < 0 ? -1 : 1) * (post / 2 + half)
+  return at - x
+}
+
+/** Whether something from `left` to `right` (from the case's middle) is clear of the middle post (D-0161). */
+export const clearOfPost = (left: number, right: number, post = 0) => !post || right <= -post / 2 || left >= post / 2
+
+/** The underside of the board above `row`: where its light strip and its part's back end. */
+export const rowTopY = (row: number, rows: number) => rowFloorY(row, rows) + SHELF.rowHeight - SHELF.board
+
+/** How tall a case with `rows` shelves is, without its crown. */
+export const caseHeightOf = (rows: number) => SHELF.base + rows * SHELF.rowHeight + SHELF.board
 
 export interface ShelfFit {
   innerWidth: number
@@ -339,13 +361,18 @@ export interface ShelfFit {
   digital?: boolean
   /** every paper book's shape and size, worked out from her whole library (bookBodies); left out, from the books given */
   bodies?: ReadonlyMap<string, BookBody>
+  /** the middle post's width on the computer's built-in case (D-0161); left out on a phone */
+  post?: number
 }
 
 /** Header room and side margin the camera keeps around the bookcase. */
 export const FRAME = { vertical: 1.28, horizontal: 1.12 }
 
-/** height of the crown moulding on top of the bookcase (BookshelfScene's Bookcase) */
-export const CROWN_HEIGHT = 0.08
+/**
+ * How high the crown stands on top of the bookcase (D-0161): the carved cornice of the computer's
+ * built-in case, or the low mouldings of the phone's narrow one. What stands on the case asks here.
+ */
+export const crownHeight = (builtIn: boolean) => (builtIn ? 0.17 : 0.08)
 
 /**
  * Scrolled to the top, how far the top of the view is above the top of the
@@ -356,7 +383,7 @@ export const CROWN_HEIGHT = 0.08
 export function topGap(viewH: number, worldPerPx: number, headerPx: number) {
   const base = viewH * 0.14
   if (!(headerPx > 0)) return base
-  return Math.max(base, (headerPx + 8) * worldPerPx + CROWN_HEIGHT)
+  return Math.max(base, (headerPx + 8) * worldPerPx + crownHeight(false))
 }
 
 /**
@@ -378,10 +405,10 @@ export function shelfFitFor(aspect: number): ShelfFit {
   const pairedHeight = ((target + sides) * FRAME.horizontal) / (aspect * FRAME.vertical)
   const minRows = Math.max(
     SHELF.minRows,
-    Math.round((pairedHeight - SHELF.board) / SHELF.rowHeight),
+    Math.round((pairedHeight - SHELF.base - SHELF.board) / SHELF.rowHeight),
   )
   // now pick the width that makes exactly `minRows` shelves fill the screen
-  const caseHeight = minRows * SHELF.rowHeight + SHELF.board
+  const caseHeight = caseHeightOf(minRows)
   const fitted = (caseHeight * FRAME.vertical * aspect) / FRAME.horizontal - sides
   const innerWidth = clamp(Math.floor(fitted * 20) / 20, 0.6, SHELF.innerWidth)
   return { innerWidth, minRows }
@@ -460,7 +487,7 @@ interface SepPlaced {
 /** Packs books left-to-right, top shelf first, wrapping to the next shelf. */
 export function computeLayout(
   books: Book[],
-  { innerWidth = SHELF.innerWidth, minRows = SHELF.minRows, digital = true, bodies: known }: Partial<ShelfFit> = {},
+  { innerWidth = SHELF.innerWidth, minRows = SHELF.minRows, digital = true, bodies: known, post = 0 }: Partial<ShelfFit> = {},
   /** book id -> what stands just before that book */
   separators: Map<string, Separator> = new Map(),
   /** the decorations she picked, in shelf order (Make the room yours); all of them (except the optional shelf-pet) by default */
@@ -501,6 +528,11 @@ export function computeLayout(
    * shelf's cat or mug down to the next one instead of standing on it (D-0073 §1).
    */
   const poseRoom = innerWidth - DECOR_MARGIN * 2
+  // the middle post (D-0161), from the shelf's left inner side: a thing that would touch it starts right after it
+  const postLeft = post ? (innerWidth - post) / 2 : Infinity
+  const afterPost = post ? (innerWidth + post) / 2 + SHELF.gap : 0
+  /** whether something from `x`, this wide, would be in the post */
+  const inPost = (x: number, width: number) => x < afterPost && x + width > postLeft
   // the depth of a book's centre, so every pose's front face sits on the shelf's front line
   const depthZ = (deep: number) => SHELF.depth / 2 - deep / 2 - 0.012
 
@@ -513,7 +545,7 @@ export function computeLayout(
     const own = poseOf(b)
     const want = own === 'standing' ? (plan.drawnPose.get(b.id) ?? own) : own
     if (want === 'standing') return want
-    return footprint(dims.get(b.id)!, want).along <= poseRoom ? want : 'standing'
+    return footprint(dims.get(b.id)!, want).along <= Math.min(poseRoom, postLeft) ? want : 'standing'
   }
 
   const pack = (list: Book[], plan: Plan) => {
@@ -539,15 +571,30 @@ export function computeLayout(
         partFrom.push(row)
       }
     }
-    const fit = (width: number, roomy = false) => {
-      if (x > 0 && x + width > (roomy ? poseRoom : roomFor(row))) {
+    /** past the post, when something this wide would touch it here */
+    const hop = (width: number) => {
+      if (!inPost(x, width)) return
+      x = afterPost
+      prevTop = 0
+    }
+    /** `core`: the part that stays together, for something wider than half a shelf (a nook, a wide cover, its CD case and its treasures) */
+    const fit = (width: number, roomy = false, core = width) => {
+      const whole = width <= postLeft
+      const at = whole ? (inPost(x, width) ? afterPost : x) : x
+      const end = whole ? at + width : x + width + post + SHELF.gap
+      if (x > 0 && end > (roomy ? poseRoom : roomFor(row))) {
         row++
         x = 0
         prevTop = 0
       }
+      hop(whole ? width : core)
     }
+    /** nothing stands left of it: the first on its shelf, or right after the post */
+    const isFirst = () => x === 0 || x === afterPost
     const bookendAfter = (id: string, leaning: boolean) => {
       if (!plan.bookendAfter.has(id)) return
+      // where the post stands it is left out
+      if (inPost(x, BOOKEND.gap + BOOKEND.w)) return
       // a book leaning onto it touches it; otherwise it stands a little clear of the row
       const left = leaning ? x + 0.001 : x + BOOKEND.gap
       ends.push({ row, x: left + BOOKEND.w / 2 })
@@ -570,6 +617,28 @@ export function computeLayout(
       else items.push({ books: [b], pose, ...(pile !== undefined && { pile }) })
     }
 
+    /** what stands with a book: its slim CD case and its treasures, and how far they and its lean reach */
+    const roomOf = (b: Book, pose: BookPose) => {
+      const f = footprint(dims.get(b.id)!, pose)
+      const compRoom = plan.companions.has(b.id) ? leaned(SLIM_CD.t, SLIM_CD.h, SLIM_CD.lean, f.up).end + 0.003 : 0
+      const gemRoom = (plan.treasures.get(b.id) ?? []).length * (TREASURE.gap + TREASURE.w + SHELF.gap)
+      return { f, compRoom, gemRoom }
+    }
+    /** the first stack of a run of flat books: a stack never grows through the shelf above */
+    const stackOf = (rest: Book[]) => {
+      const stack: Book[] = []
+      let height = 0
+      for (const b of rest) {
+        const up = footprint(dims.get(b.id)!, 'flat').up
+        if (stack.length && height + up > stackRoom()) break
+        stack.push(b)
+        height += up
+      }
+      const along = Math.max(...stack.map((b) => footprint(dims.get(b.id)!, 'flat').along))
+      // every book but the bottom one is nudged a little: beside the post that counts too
+      return { stack, height, along, need: post && stack.length > 1 ? along + STACK_SHIFT : along }
+    }
+
     for (const item of items) {
       const first = item.books[0]
       const inPart = partOf.get(first.id)
@@ -578,7 +647,14 @@ export function computeLayout(
       if (sep) {
         const { width, gap, height } = sep.kind === 'nook' ? NOOK : DIVIDER
         // keep the marker on the same shelf as the book it introduces
-        fit(width + gap * 2 + footprint(dims.get(first.id)!, poseFor(first, plan)).along)
+        const book = footprint(dims.get(first.id)!, poseFor(first, plan)).along
+        if (!post) fit(width + gap * 2 + book)
+        else {
+          // the post never stands between them either, whatever comes with the book
+          const r = roomOf(first, item.pose)
+          const all = item.pose === 'flat' ? stackOf(item.books).need : book + r.compRoom + r.gemRoom
+          fit(width + gap * 2 + all, false, width + gap * 2 + (item.pose === 'flat' ? all : book + r.compRoom))
+        }
         sepPlaced.push({
           before: first.id,
           label: sep.label,
@@ -595,19 +671,21 @@ export function computeLayout(
       }
       if (item.pose !== 'flat') {
         // a single standing or face-out book
-        const d = dims.get(first.id)!
-        const f = footprint(d, item.pose)
+        const { f, compRoom, gemRoom } = roomOf(first, item.pose)
         const comp = plan.companions.has(first.id)
-        const compRoom = comp ? leaned(SLIM_CD.t, SLIM_CD.h, SLIM_CD.lean, f.up).end + 0.003 : 0
         const gemKinds = plan.treasures.get(first.id) ?? []
-        const gemRoom = gemKinds.length * (TREASURE.gap + TREASURE.w + SHELF.gap)
         const want = item.pose === 'standing' ? (plan.lean.get(first.id) ?? 0) : 0
         // leaning right only ever onto a bookend
-        const angle = want < 0 && !plan.bookendAfter.has(first.id) ? 0 : want
+        let angle = want < 0 && !plan.bookendAfter.has(first.id) ? 0 : want
+        if (post && angle !== 0) {
+          // a lean (or the bookend it leans on) that would touch the post is not drawn, nor one of the first book after it
+          const leans = f.along + compRoom + gemRoom + Math.abs(angle) * f.up + (angle < 0 ? BOOKEND.w + SHELF.gap : 0)
+          if (inPost(x, leans) || (angle > 0 && isFirst())) angle = 0
+        }
         // a leaning book was planned into room this shelf has (planRows): it may use the decoration's end
-        fit(f.along + compRoom + gemRoom + Math.abs(angle) * f.up, item.pose === 'faceout' || angle !== 0)
+        fit(f.along + compRoom + gemRoom + Math.abs(angle) * f.up, item.pose === 'faceout' || angle !== 0, f.along + compRoom)
         const z = depthZ(f.deep)
-        if (angle > 0 && x > 0) {
+        if (angle > 0 && !isFirst()) {
           // leaning on its left neighbour (what stood just before it on this shelf)
           const start = x - SHELF.gap + 0.0015
           const l = leaned(f.along, f.up, angle, prevTop)
@@ -621,9 +699,9 @@ export function computeLayout(
           x += l.end
         } else {
           const pulled = plan.pulled.has(first.id)
-          // (the first book of a shelf stands straight against the case's side)
+          // (the first book of a shelf stands straight against the case's side, or the post)
           // (nor one that ends exactly at the other side: a hair off upright, its top would be in the wood)
-          const j = plan.jitter && item.pose === 'standing' && !pulled && x > 0 && x + f.along + (f.up / 2) * JITTER.tilt <= innerWidth ? jitterOf(first.id) : null
+          const j = plan.jitter && item.pose === 'standing' && !pulled && !isFirst() && x + f.along + (f.up / 2) * JITTER.tilt <= innerWidth && !inPost(x, f.along + (f.up / 2) * JITTER.tilt) ? jitterOf(first.id) : null
           placed.push({
             id: first.id,
             row,
@@ -649,7 +727,8 @@ export function computeLayout(
           prevTop = SLIM_CD.h * Math.cos(SLIM_CD.lean)
         }
         for (const gem of gemKinds) {
-          // a shelf treasure, a little clear of what it stands next to
+          // a shelf treasure, a little clear of what it stands next to (and past the post)
+          hop(TREASURE.gap + TREASURE.w)
           gems.push({ kind: gem.kind, key: gem.key ?? gem.kind, id: first.id, row, x: x + TREASURE.gap + TREASURE.w / 2 })
           x += TREASURE.gap + TREASURE.w + SHELF.gap
           prevTop = TREASURE.h
@@ -660,17 +739,8 @@ export function computeLayout(
       // a run of flat books: one or more stacks, each as wide as its widest book
       let rest = item.books
       while (rest.length) {
-        const stack: Book[] = []
-        let height = 0
-        for (const b of rest) {
-          const up = footprint(dims.get(b.id)!, 'flat').up
-          // a stack never grows through the shelf above
-          if (stack.length && height + up > stackRoom()) break
-          stack.push(b)
-          height += up
-        }
-        const along = Math.max(...stack.map((b) => footprint(dims.get(b.id)!, 'flat').along))
-        fit(along, true)
+        const { stack, height, along, need } = stackOf(rest)
+        fit(need, true)
         const centre = x + along / 2
         let up = 0
         stack.forEach((b, i) => {
@@ -847,13 +917,22 @@ export function computeLayout(
       let free = (roomy.has(r) ? poseRoom : roomFor(r)) - first.usedEnd(r) - 0.012
       if (free <= 0) continue
       const standing = (id: string) => at.get(id)!.pose === 'standing'
+      // beside the middle post (D-0161): what a half has left, and which half a book stands in
+      const isLeft = (id: string) => at.get(id)!.x < postLeft
+      const leftEnd = post ? Math.max(0, ...ids.filter(isLeft).map((id) => at.get(id)!.right)) : 0
+      const endsLeft = post > 0 && ids.every(isLeft)
+      if (endsLeft) free = Math.min(free, postLeft - first.usedEnd(r) - SHELF.gap)
+      if (free <= 0) continue
+      /** whether the book's half has this much room beside the post */
+      const besidePost = (id: string, room: number) => !post || endsLeft || !isLeft(id) || leftEnd + room + SHELF.gap <= postLeft
       // 1. the gap pile: the last few books of the row, lying down instead
       const candidates: string[] = []
       for (let i = ids.length - 1; i >= 0 && candidates.length < PILE.max; i--) {
         const id = ids[i]
         const b = byId.get(id)!
         const ok = standing(id) && poseOf(b) === 'standing' && bookKind(b) === 'paper' && !base.pulled.has(id) && !base.companions.has(id) && !base.treasures.has(id) && !separators.has(id) && id !== life?.justRead
-        if (!ok) break
+        // a gap pile never takes books from both sides of the post
+        if (!ok || (post && isLeft(id) !== isLeft(ids[ids.length - 1]))) break
         candidates.unshift(id)
       }
       let pile: string[] = []
@@ -890,7 +969,7 @@ export function computeLayout(
       const leanId = leanAt >= 0 ? ids[leanAt] : undefined
       // never one with a treasure after it, nor one that would lean over a treasure
       const leaner =
-        leanId && standing(leanId) && !base.pulled.has(leanId) && !base.companions.has(leanId) && !base.treasures.has(leanId) && !(leanAt > 0 && base.treasures.has(ids[leanAt - 1])) && (leanAt > 0 || separators.has(leanId))
+        leanId && standing(leanId) && !base.pulled.has(leanId) && !base.companions.has(leanId) && !base.treasures.has(leanId) && !(leanAt > 0 && base.treasures.has(ids[leanAt - 1])) && (leanAt > 0 || separators.has(leanId)) && besidePost(leanId, dims.get(leanId)!.h * LEAN.max + 0.004)
           ? leanId
           : undefined
       const leanRoom = leaner ? dims.get(leaner)!.h * LEAN.max + 0.004 : 0
@@ -908,6 +987,7 @@ export function computeLayout(
         if (lifeHash(`cd-lean:${id}`) >= CD_LEAN_SHARE) continue
         const room = dims.get(id)!.h * LEAN.max + 0.004
         if (free - leanRoom < room) break
+        if (!besidePost(id, room)) continue
         plan.lean.set(id, leanAngle(id, 1))
         free -= room
         break
@@ -947,9 +1027,6 @@ export function computeLayout(
     rows++
     decor = placeDecor(rows, usedEnd)
   }
-  // the boards sag a little under the heaviest rows (BOOKS B), and everything on them with them
-  const sag = life ? shelfSag(placed, dims, rows, innerWidth) : null
-  const dip = (row: number, x: number) => (sag ? sagAt(sag[row] ?? 0, x, innerWidth) : 0)
   const placedOf = (kind: Separator['kind']) =>
     sepPlaced
       .filter((n) => n.kind === kind)
@@ -962,14 +1039,14 @@ export function computeLayout(
         ...(theme && { theme, variant }),
         row,
         x: -innerWidth / 2 + x,
-        floorY: rowFloorY(row, rows) - dip(row, -innerWidth / 2 + x),
+        floorY: rowFloorY(row, rows),
       }))
   const slots = new Map<string, Slot>()
   for (const p of placed) {
     slots.set(p.id, {
       row: p.row,
       x: -innerWidth / 2 + p.x,
-      y: rowFloorY(p.row, rows) + p.yUp - dip(p.row, -innerWidth / 2 + p.x),
+      y: rowFloorY(p.row, rows) + p.yUp,
       z: p.z,
       pose: p.pose,
       ...(p.lean && { lean: p.lean }),
@@ -978,56 +1055,29 @@ export function computeLayout(
   const kinds = bookendMix(life?.earned ?? [], ends.length)
   return {
     slots,
-    decor: decor.map((d) => ({ ...d, floorY: rowFloorY(d.row, rows) - dip(d.row, d.x) })),
+    decor: decor.map((d) => ({ ...d, floorY: rowFloorY(d.row, rows) })),
     nooks: placedOf('nook'),
     dividers: placedOf('divider'),
     dims,
     bodies,
     series: new Map([...series].map(([id, g]) => [id, { key: g.key, ...(g.index !== undefined && { index: g.index }), ...(seriesLook.get(g.key) && { base: seriesLook.get(g.key) }) }])),
     ...(life && {
-      bookends: ends.map((e, i) => ({ kind: kinds[i], row: e.row, x: -innerWidth / 2 + e.x, floorY: rowFloorY(e.row, rows) - dip(e.row, -innerWidth / 2 + e.x), z: depthZ(BOOKEND.d) })),
-      companions: comps.map((c) => ({ id: c.id, row: c.row, x: -innerWidth / 2 + c.x, y: rowFloorY(c.row, rows) + c.yUp - dip(c.row, -innerWidth / 2 + c.x), z: c.z, lean: c.lean })),
+      bookends: ends.map((e, i) => ({ kind: kinds[i], row: e.row, x: -innerWidth / 2 + e.x, floorY: rowFloorY(e.row, rows), z: depthZ(BOOKEND.d) })),
+      companions: comps.map((c) => ({ id: c.id, row: c.row, x: -innerWidth / 2 + c.x, y: rowFloorY(c.row, rows) + c.yUp, z: c.z, lean: c.lean })),
       ...(gems.length > 0 && {
-        treasures: gems.map((g) => ({ kind: g.kind, key: g.key, id: g.id, row: g.row, x: -innerWidth / 2 + g.x, floorY: rowFloorY(g.row, rows) - dip(g.row, -innerWidth / 2 + g.x), z: depthZ(TREASURE.d) })),
+        treasures: gems.map((g) => ({ kind: g.kind, key: g.key, id: g.id, row: g.row, x: -innerWidth / 2 + g.x, floorY: rowFloorY(g.row, rows), z: depthZ(TREASURE.d) })),
       }),
-      sag: sag!,
     }),
     ...(parts && { parts: partFrom.map((from, i) => ({ from, to: i + 1 < partFrom.length ? partFrom[i + 1] - 1 : rows - 1 })) }),
     innerWidth,
+    ...(post && { post }),
     rows,
     caseWidth: innerWidth + SHELF.side * 2,
-    caseHeight: rows * SHELF.rowHeight + SHELF.board,
+    caseHeight: caseHeightOf(rows),
   }
 }
 
 const sorted = (pile: string[], reorder: Map<string, string[]>) => reorder.get(pile[0]) ?? pile
-
-/**
- * The sag of a shelf board (BOOKS B, Hanna: "barely — only noticeable under the thickest rows,
- * never looks broken"): at most 4 mm in the middle of a full desktop board, starting only when a
- * row is fuller of thick books than usual, and much less on a phone's short board.
- */
-export const SAG = { max: 0.004, from: 0.055, full: 0.07 }
-
-/** How heavy each row is (the books' volume per metre of board), as a sag in metres by row. */
-export function shelfSag(placed: ReadonlyArray<{ id: string; row: number }>, dims: ReadonlyMap<string, BookDims>, rows: number, innerWidth: number): number[] {
-  const load = Array.from({ length: rows }, () => 0)
-  for (const p of placed) {
-    const d = dims.get(p.id)
-    if (d && p.row < rows) load[p.row] += d.w * d.h * d.t
-  }
-  const span = Math.min(1, (innerWidth / SHELF.innerWidth) ** 2)
-  return load.map((l) => {
-    const heavy = Math.min(1, Math.max(0, (l / innerWidth - SAG.from) / (SAG.full - SAG.from)))
-    return heavy * SAG.max * span
-  })
-}
-
-/** How far a board that sags `sag` in the middle dips at `x` (0 at its ends). */
-export const sagAt = (sag: number, x: number, innerWidth: number) => {
-  const u = Math.min(1, Math.abs((2 * x) / innerWidth))
-  return sag * (1 - u * u)
-}
 
 /**
  * The bookcase for this screen. Phones held upright keep the narrow, scrolling case (#39). On a
@@ -1035,9 +1085,11 @@ export const sagAt = (sag: number, x: number, innerWidth: number) => {
  * readable, about 25 to 30 average books a shelf for a screen `widthPx` wide (tallCase), and grows
  * taller with more books instead of wider; the view scrolls up and down it. This replaces the case
  * that widened on big screens (#39's desktop part). `minRows` here is the least; BookshelfScene
- * raises it so the case fills the view (rowsToFill). The books no longer change the width.
+ * raises it so the case fills the view (rowsToFill). The books no longer change the width. `builtIn`:
+ * the computer's case against the wall, with its post in the middle (D-0161); not on a phone's side.
  */
-export function fitShelf(_books: Book[], aspect: number, _separators: Map<string, Separator> = new Map(), _digital = true, widthPx = 1920): ShelfFit {
+export function fitShelf(_books: Book[], aspect: number, _separators: Map<string, Separator> = new Map(), _digital = true, widthPx = 1920, builtIn = false): ShelfFit {
   if (aspect < 0.8) return shelfFitFor(aspect)
-  return { innerWidth: tallCaseInnerWidth(widthPx), minRows: SHELF.minRows }
+  if (!builtIn) return { innerWidth: tallCaseInnerWidth(widthPx), minRows: SHELF.minRows }
+  return { innerWidth: tallCaseInnerWidth(widthPx, POST_ROOM), minRows: BUILT_IN_MIN_ROWS, post: POST_W }
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { CROWN_HEIGHT, SHELF } from '#/lib/shelfLayout'
+import { SHELF, crownHeight } from '#/lib/shelfLayout'
 import { BATCH_2026 } from '#/lib/christmasBatches'
 import { LEMON_STEPS } from '#/lib/lemonTree'
 import { LEMON_DECEMBER_FLOOR_SCALE, LEMON_DECEMBER_TOP_SCALE, LEMON_TOP_ROOM, lemonDecemberSpot, plantSpot } from './RoomExtras'
@@ -90,7 +90,7 @@ describe('the lemon tree in December on an upright phone', () => {
     const side = caseWidth / 2
     const caseHeight = 2.67
     const { at, scale } = lemonDecemberSpot(caseWidth, caseHeight, true)
-    const top = caseHeight + CROWN_HEIGHT
+    const top = caseHeight + crownHeight(false)
     const full = box('lemons')
 
     it(`stands small on top of the case at the left, opposite the tabletop tree (case ${caseWidth} m)`, () => {

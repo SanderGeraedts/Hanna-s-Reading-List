@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { CROWN_HEIGHT, SHELF, computeLayout, fitShelf } from '#/lib/shelfLayout'
-import { AVG_SPINE, READABLE_SPINE_PX, ROOM_BESIDE, rowsToFill } from '#/lib/tallCase'
+import { SHELF, caseHeightOf, computeLayout, crownHeight, fitShelf } from '#/lib/shelfLayout'
+import { AVG_SPINE, READABLE_SPINE_PX, ROOM_BESIDE, rowsToFill, viewStart } from '#/lib/tallCase'
 import { demoShelf } from '#/lib/devDemo'
 import { CABINET, cabinetTop } from './darts/DartsRoom'
 import { TREE_REACH, treeSpot } from './ChristmasRoom'
@@ -80,7 +80,7 @@ const corners = (b: THREE.Box3) => {
  * (where the view starts, D-0134), or up to the case's top.
  */
 function cameraFor(caseWidth: number, caseHeight: number, w: number, h: number, headerShare: number, stack: number, at: 'floor' | 'top' = 'floor') {
-  const f = frameCase(caseWidth, caseHeight, w / h, false, 1, headerShare, { stack, widthPx: w, lemonLeft: true })
+  const f = frameCase(caseWidth, caseHeight, w / h, false, 1, headerShare, { stack, crown: crownHeight(true), widthPx: w, lemonLeft: true })
   const cam = new THREE.PerspectiveCamera(35, w / h, 0.05, 60)
   const y = at === 'floor' ? f.scroll!.min : f.scroll!.max
   cam.position.set(f.x, y, cameraZ(f.toCase))
@@ -147,9 +147,8 @@ describe('the room in view on a computer (Hanna, 30 November)', () => {
               expect(px(new THREE.Vector3(-side, caseHeight / 2, FRONT), cam, w, h).x, `left side, ${where}, ${at}`).toBeGreaterThanOrEqual(0)
             }
             const { cam: top } = cameraFor(caseWidth, caseHeight, w, h, headerShare, stack, 'top')
-            // the case's top board and the stack on it clear of the header (the crown's moulding may reach a touch above, as always)
-            expect(px(new THREE.Vector3(0, caseHeight + stack, 0), top, w, h).y, `top, ${at}`).toBeGreaterThanOrEqual(headerShare * h - 0.5)
-            expect(px(new THREE.Vector3(0, caseHeight + CROWN_HEIGHT + stack, 0), top, w, h).y, `crown, ${at}`).toBeGreaterThan(0)
+            // the whole carved cornice and a stack on it clear of the header (D-0161)
+            expect(px(new THREE.Vector3(0, caseHeight + crownHeight(true) + stack, 0), top, w, h).y, `cornice, ${at}`).toBeGreaterThanOrEqual(headerShare * h - 0.5)
             const { cam: floor } = cameraFor(caseWidth, caseHeight, w, h, headerShare, stack, 'floor')
             expect(px(new THREE.Vector3(side, 0, FRONT), floor, w, h).y, `foot, ${at}`).toBeLessThanOrEqual(h)
           }
@@ -160,14 +159,21 @@ describe('the room in view on a computer (Hanna, 30 November)', () => {
       [1280, 800, 0.23],
       [1920, 1080, 0.119],
     ]) {
-      const fit = fitShelf([], w / h, new Map(), true, w)
+      const fit = fitShelf([], w / h, new Map(), true, w, true)
       const caseWidth = fit.innerWidth + SHELF.side * 2
+      const crown = crownHeight(true)
       const f0 = frameCase(caseWidth, 0, w / h, false, 1, headerShare, { stack: 0, widthPx: w, lemonLeft: false })
-      const rows = rowsToFill({ floorY: f0.floorY!, viewH: f0.viewH, topShare: topShareFor(headerShare), rowHeight: SHELF.rowHeight, board: SHELF.board, least: fit.minRows })
-      const filled = frameCase(caseWidth, rows * SHELF.rowHeight + SHELF.board, w / h, false, 1, headerShare, { stack: 0, widthPx: w, lemonLeft: false })
-      // the scroll is at most half a shelf (a shelf when the three-shelf least is taller than the view): the case reaches from the floor strip to the header
-      expect(filled.scroll!.max - filled.scroll!.min, `${w}×${h}`).toBeLessThanOrEqual((rows > fit.minRows ? SHELF.rowHeight / 2 : SHELF.rowHeight) + 1e-9)
-      const full = frameCase(caseWidth, 9 * SHELF.rowHeight + SHELF.board, w / h, false, 1, headerShare, { stack: 0, widthPx: w, lemonLeft: false })
+      const rows = rowsToFill({ floorY: f0.floorY!, viewH: f0.viewH, topShare: topShareFor(headerShare), rowHeight: SHELF.rowHeight, board: SHELF.board, base: SHELF.base, crown, least: fit.minRows })
+      const filled = frameCase(caseWidth, caseHeightOf(rows), w / h, false, 1, headerShare, { stack: 0, crown, widthPx: w, lemonLeft: false })
+      // the scroll is at most half a shelf: the case reaches from the floor strip to the header
+      expect(filled.scroll!.max - filled.scroll!.min, `${w}×${h}`).toBeLessThanOrEqual(SHELF.rowHeight / 2 + 1e-9)
+      // so it starts at the top (T-0285 Review), with the whole case in view: the cornice under the header, the plinth above the bottom edge
+      const { min, max } = filled.scroll!
+      const y = viewStart(min, max, true)
+      expect(y).toBe(max)
+      expect(y + filled.viewH / 2 - headerShare * filled.viewH, `cornice ${w}×${h}`).toBeGreaterThanOrEqual(caseHeightOf(rows) + crown)
+      expect(y - filled.viewH / 2, `plinth ${w}×${h}`).toBeLessThan(0)
+      const full = frameCase(caseWidth, caseHeightOf(9), w / h, false, 1, headerShare, { stack: 0, crown, widthPx: w, lemonLeft: false })
       expect(full.scroll!.max - full.scroll!.min, `${w}×${h}`).toBeGreaterThan(1)
       // the camera stands as far back for nine shelves as for three: the books keep their size
       expect(full.toCase).toBeCloseTo(filled.toCase, 9)

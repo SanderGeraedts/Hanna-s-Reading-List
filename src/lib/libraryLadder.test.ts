@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ASIDE_S, LADDER, LET_GO, TRAY, asideReach, besideWood, bookSpot, holdLadder, ladderAside, ladderCovers, ladderDragX, ladderGap, ladderOutAt, ladderReach, ladderShape, ladderShows, ladderStep, ladderTarget, newLadderMind, putHolds, scrollShare, stepLadder, trayHeight, trayOrder } from './libraryLadder'
 import type { Eye, LadderBody, LadderSight, Spot } from './libraryLadder'
-import { BOOK_HEIGHT, MAX_COVER_W, SHELF } from './shelfLayout'
+import { BOOK_HEIGHT, MAX_COVER_W, SHELF, caseHeightOf } from './shelfLayout'
 import { frameCase } from '#/components/cameraAim'
 import { rowMiddleY } from './tallCase'
 import { STACK_JITTER } from './shelfNudges'
@@ -112,8 +112,8 @@ describe('the tray on the ladder: her Now-reading books (Hanna, 2 December)', ()
 // The rule (D-0160)
 
 const WIDTH = 0.95
-const HEIGHT = 3.11
 const ROWS = 7
+const HEIGHT = caseHeightOf(ROWS)
 /** the camera of a 1280 × 800 computer screen */
 const eyeAt = (y: number, zoom = 1, x = 0): Eye => ({ x, y, d: frameCase(WIDTH + SHELF.side * 2, HEIGHT, 1.6, false, zoom, 0.12, { stack: 0, widthPx: 1280, lemonLeft: true }).toCase })
 const bodyAt = (y: number, pile: number | null = 0.14): LadderBody => ({ caseHeight: HEIGHT, trayY: trayHeight(y, HEIGHT - LADDER.railDown), pile })
@@ -149,7 +149,7 @@ describe('does the ladder cover it, as the camera sees it (D-0160)', () => {
 
   it('from one of the two ends every standing and face-out book is clear: any shelf, scroll and zoom', () => {
     const worst = { spine: Infinity, cover: Infinity, widest: Infinity }
-    for (const width of [0.95, 1.1])
+    for (const width of [1, 1.15])
       for (const zoom of [1, 2])
         for (const viewY of [0.9, 1.5, 2.2])
           for (const pan of zoom === 1 ? [-0.2, 0] : [-0.3, 0, 0.3])
