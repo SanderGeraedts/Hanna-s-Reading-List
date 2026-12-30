@@ -170,6 +170,27 @@ describe('the frame of a pop-up (T-0291)', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
+  it('a slow second tap at the place of + Add does not close it either; one elsewhere, or the next one, does (T-0310)', async () => {
+    const onClose = vi.fn()
+    const open = async () => {
+      const r = render(<Page onClose={onClose} />)
+      fireEvent.click(screen.getByText('Open it'), { detail: 1, clientX: 300, clientY: 40 })
+      await settle(700)
+      return r
+    }
+    const close = (clientX: number) => fireEvent.click(screen.getByLabelText('Close'), { detail: 1, clientX, clientY: 44 })
+    await open()
+    close(305)
+    expect(onClose).not.toHaveBeenCalled()
+    await settle(520)
+    close(305)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    cleanup()
+    await open()
+    close(200)
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
   it('the browser asking to close it (cancel) closes it; "no file chosen" inside does not', () => {
     const onClose = vi.fn()
     render(

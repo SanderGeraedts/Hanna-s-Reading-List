@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { CSSProperties } from 'react'
 import type { Book } from '#/lib/library'
 import { jarsIn, shade, shelvesOf } from '#/lib/sweetShop'
-import { LabelCard, YearSign, besideOf, useOpenLabel, useYearFlip } from './yearShop'
+import { LabelCard, YearSign, besideOf, placeLabel, roomBeside, useOpenLabel, useYearFlip } from './yearShop'
 import type { Jar, JarSize, Sweet } from '#/lib/sweetShop'
 import { isSweetPreview, sweetDemoBooks } from '#/lib/sweetShopDemo'
 import type { SweetPreview } from '#/lib/sweetShopDemo'
@@ -145,13 +145,15 @@ export function SweetShopPage({ books: realBooks, onShowBook, now }: Props) {
   /** on a wide screen the label stands next to the tapped jar: its left edge on the shelf, in px */
   const [beside, setBeside] = useState<number | null>(null)
   const itemRef = useRef<HTMLButtonElement>(null)
-  // on the last shelves the label moves up, so all of it stands inside the shop
+  // it begins at the top of its shelf, and moves so that all of it stands inside the shop, in sight
+  // between the page's tabs and the window's bottom (T-0303)
   useLayoutEffect(() => {
     const card = cardRef.current
-    const shop = card?.closest('.sweet-shop')
-    if (!card || !shop) return
-    const over = card.getBoundingClientRect().bottom - shop.getBoundingClientRect().bottom + 8
-    if (over > 0) card.style.top = `${-over}px`
+    const shop = card?.closest<HTMLElement>('.sweet-shop')
+    const shelf = card?.closest('.sweet-shelf-wrap')
+    if (!card || !shop || !shelf) return
+    const top = shelf.getBoundingClientRect().top - shop.getBoundingClientRect().top
+    card.style.top = `${placeLabel({ left: beside ?? 0, top }, card, shop) - top}px`
   }, [open, beside, cardRef])
 
   return (
@@ -181,7 +183,7 @@ export function SweetShopPage({ books: realBooks, onShowBook, now }: Props) {
                   aria-expanded={open === jar.book.id}
                   onClick={(e) => {
                     itemRef.current = e.currentTarget
-                    setBeside(besideOf(e.currentTarget, '.sweet-shelf-wrap')?.left ?? null)
+                    setBeside(roomBeside() ? (besideOf(e.currentTarget, '.sweet-shelf-wrap')?.left ?? null) : null)
                     setOpen((o) => (o === jar.book.id ? null : jar.book.id))
                   }}
                 >

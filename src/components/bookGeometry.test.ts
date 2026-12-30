@@ -230,6 +230,62 @@ describe('every side looks outward', () => {
   })
 })
 
+describe('no slit in a book to look through (T-0309)', () => {
+  /** What is drawn: only front faces stop the eye. The first face met, front or back, must be a front one. */
+  const paint = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
+  const whole = (parts: Record<string, THREE.BufferGeometry>) => Object.values(parts).map((g) => new THREE.Mesh(g, [paint, paint]))
+  const pieces = (dims: typeof SIZES.pocket, look: BodyLook) => ({
+    phone: whole({ shelf: shelfPiece(dims, look, true) }),
+    computer: whole({ shelf: shelfPiece(dims, look, false) }),
+    hand: whole(handParts(dims, look)),
+  })
+  const meets = (meshes: THREE.Mesh[], from: THREE.Vector3, dir: THREE.Vector3) => {
+    const hit = new THREE.Raycaster(from, dir).intersectObjects(meshes)[0]
+    return hit?.face ? hit.face.normal.dot(dir) : undefined
+  }
+
+  it('the edges of both covers are there, at the head, the foot and the fore-edge', () => {
+    for (const { name, dims, look } of every) {
+      const s = bodySizes(dims, look.shape, look.tier)
+      for (const [detail, meshes] of Object.entries(pieces(dims, look)))
+        for (const side of [1, -1])
+          for (const [edge, dir] of [['head', [0, -1, 0]], ['foot', [0, 1, 0]], ['fore-edge', [-1, 0, 0]]] as const) {
+            // halfway through the board, a little off the middle of the book; the covers open towards the fore-edge
+            const open = (x: number) => 1 + (2 * s.fan * (x / dims.w + 0.5) ** 2) / s.spineT
+            const x = edge === 'fore-edge' ? dims.w / 2 : 0.0213
+            const at = new THREE.Vector3(x, 0.0131, side * (s.spineT / 2 - s.board / 2) * open(x))
+            const v = new THREE.Vector3(...dir)
+            expect(meets(meshes, at.addScaledVector(v, -1), v), `${name} ${detail} ${edge} ${side}`).toBeLessThan(-0.5)
+          }
+    }
+  })
+
+  it('from every side the first thing met faces the eye', () => {
+    // the same looks every run, but other ones for every book: half from anywhere, half skimming along one side of it
+    let seed = 7
+    const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5
+    for (const { name, dims, look } of every) {
+      // a ribbon hanging out is a thin strip beside the book, and the same book without it is here too
+      if (look.tail) continue
+      for (const [detail, meshes] of Object.entries(pieces(dims, look))) {
+        let through = 0
+        for (let i = 0; i < 120; i++) {
+          const dir = new THREE.Vector3(r(), r(), r())
+          if (i % 2) dir.setComponent(i % 3, dir.getComponent(i % 3) < 0 ? -1.5 : 1.5)
+          dir.normalize()
+          const at = new THREE.Vector3(r() * dims.w, r() * dims.h, r() * dims.t)
+          at.addScaledVector(dir, -1)
+          const inside = (dx: number, dy: number) => (meets(meshes, at.clone().add(new THREE.Vector3(dx, dy, 0)), dir) ?? -1) > 1e-6
+          // a hole has some width: two edges a thousandth of a millimetre apart show nothing
+          const hair = 0.00005
+          if (inside(0, 0) && [[hair, 0], [-hair, 0], [0, hair], [0, -hair]].filter(([dx, dy]) => inside(dx, dy)).length > 1) through++
+        }
+        expect(through, `${name} ${detail}`).toBe(0)
+      }
+    }
+  }, 20_000)
+})
+
 describe('what is painted lies where it belongs', () => {
   it('no frame line of a painted cover lies in the hinge or its shade, on the narrowest stiff cover too (T-0283)', () => {
     const frame = COVER_FRAME.clear / COVER_FRAME.w

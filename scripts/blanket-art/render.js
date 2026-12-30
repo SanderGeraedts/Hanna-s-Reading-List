@@ -373,7 +373,8 @@ window.artwork = async () => {
   }
 }
 
-import('./night.js').then(({ nightArtwork }) => {
+Promise.all([import('./night.js'), import('./macaron.js')]).then(([{ nightArtwork }, { macaronArtwork }]) => {
   window.nightArtwork = nightArtwork
+  window.macaronArtwork = macaronArtwork
   window.ready = true
 })

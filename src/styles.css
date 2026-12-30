@@ -28092,8 +28092,12 @@ button.past-bracket-btn:hover {
 
 /* ---- 🧁 the Macarons page ---- */
 /* 🧁 the Macarons page (T-0266): a vintage cake stand of crocheted macarons on a gingham cloth */
+/* not clipped: in a low window the tabs can push the label past the page's foot */
 .macaron-page {
   position: relative;
+  color: #4a3a2e;
+}
+.macaron-scene {
   display: grid;
   padding: var(--space-2) 0 0;
   border-radius: var(--radius-card);
@@ -28101,7 +28105,6 @@ button.past-bracket-btn:hover {
   background:
     radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.35) 0 2px, transparent 3px) 0 0 / 26px 26px,
     #f6e3e4;
-  color: #4a3a2e;
 }
 /* the stand and, on a wide screen, the label standing next to the tapped macaron */
 .macaron-frame {
@@ -28112,6 +28115,8 @@ button.past-bracket-btn:hover {
 }
 .macaron-stage {
   position: relative;
+  /* what lies in front of what stays inside the stand */
+  isolation: isolate;
 }
 .macaron-stand-art {
   display: block;
@@ -28128,34 +28133,197 @@ button.past-bracket-btn:hover {
   background: none;
   cursor: pointer;
   line-height: 0;
+  /* the outline of the toy: a press beside it is for the one behind */
+  aspect-ratio: 1 / 0.9;
+  border-radius: 50% 50% 50% 50% / 38% 38% 33% 33%;
+  transform: rotate(var(--turn, 0deg));
+  transform-origin: 50% 95%;
   transition: transform 0.2s ease;
 }
+/* its shadow, which doesn't turn with it */
+.macaron::before {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: -8%;
+  height: 18%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(70, 40, 30, 0.34), rgba(70, 40, 30, 0));
+  transform: rotate(calc(-1 * var(--turn, 0deg)));
+  transform-origin: 50% 28%;
+  pointer-events: none;
+}
 .macaron.is-open {
-  transform: translateY(-6px);
-  z-index: 2;
+  transform: translateY(-6px) rotate(var(--turn, 0deg));
 }
 .macaron:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 50%;
 }
-.macaron-art {
+/* the square picture of a macaron, plain or yarn, with a little room round it */
+.macaron-toy {
+  position: absolute;
+  left: 0;
+  top: -5%;
+  width: 100%;
+  height: 111.1%;
+  pointer-events: none;
+}
+.macaron-toy > *,
+.macaron-yarn > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.macaron-yarn.is-new {
+  animation: macaron-yarn-in 0.2s ease-out;
+}
+@keyframes macaron-yarn-in {
+  from {
+    opacity: 0;
+  }
+}
+/* the tapped one, large, on top of its label: pink, so that a black macaron shows on a dark card too */
+.macaron-portrait {
+  position: relative;
+  height: 136px;
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-picture);
+  overflow: hidden;
+  background: #f6e3e4;
+}
+.macaron-portrait > .macaron-toy {
+  left: calc(50% - 72px);
+  top: -5px;
+  width: 144px;
+  height: 144px;
+}
+.macaron-portrait.is-beside {
+  height: 114px;
+}
+.macaron-portrait.is-beside > .macaron-toy {
+  left: calc(50% - 60px);
+  top: -4px;
+  width: 120px;
+  height: 120px;
+}
+@media (max-height: 479px) {
+  .macaron-portrait {
+    display: none;
+  }
+}
+/* the gift boxes (D-0165): one open box per month in front of the stand, on the same cloth */
+.macaron-frame.has-boxes {
+  margin-bottom: 0;
+}
+.mbox-table {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: end;
+  /* GiftBoxes.tsx reckons with these */
+  gap: 14px 10px;
+  padding: 0 10px 20px;
+  /* the cloth is paler here, so the boxes stand out */
+  background: linear-gradient(rgba(255, 249, 244, 0), rgba(255, 249, 244, 0.62) 60px);
+}
+.mbox {
+  position: relative;
+  display: block;
+  width: var(--box-w);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #4a3a2e;
+  cursor: pointer;
+  line-height: 0;
+}
+.mbox > svg {
   display: block;
   width: 100%;
   height: auto;
   overflow: visible;
-  transform-origin: 50% 90%;
 }
-.macaron-glitter {
-  animation: macaron-glitter 2.8s ease-in-out infinite;
+.mbox > .mbox-front {
+  position: absolute;
+  left: 0;
+  bottom: 0;
 }
-@keyframes macaron-glitter {
-  0%,
-  100% {
-    opacity: 1;
+.mbox-one {
+  position: absolute;
+  aspect-ratio: 1 / 0.9;
+}
+.mbox-tag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--box-w) * 0.115);
+  transform: translate(-50%, 50%);
+  padding: 0 6px;
+  border-radius: 5px;
+  background: #fffaf0;
+  box-shadow: 0 1px 2px rgba(90, 60, 40, 0.3);
+  font: 400 clamp(0.8rem, calc(var(--box-w) * 0.135), 1.15rem) / 1.3 'Patrick Hand', 'Segoe Print', var(--title-font);
+  white-space: nowrap;
+}
+.mbox:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+.mbox-tray {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  gap: 10px 4px;
+  padding: 16px 10px 14px;
+  border: 9px solid var(--paper);
+  border-radius: 14px;
+  background: #fffaf2 radial-gradient(circle, rgba(214, 160, 150, 0.18) 0 2px, transparent 2.5px) 0 0 / 16px 16px;
+  box-shadow:
+    inset 0 5px 9px rgba(90, 60, 40, 0.22),
+    0 2px 5px rgba(90, 60, 40, 0.25);
+}
+.mbox-pick {
+  display: grid;
+  place-items: end center;
+  height: 66px;
+  padding: 0 0 4px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: pointer;
+}
+.mbox-pick > span {
+  position: relative;
+  display: block;
+  aspect-ratio: 1 / 0.9;
+}
+.mbox-pick > span::before {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -8%;
+  height: 18%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(70, 40, 30, 0.34), rgba(70, 40, 30, 0));
+}
+.mbox-pick:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.mbox-note {
+  color: var(--muted);
+}
+@media (min-width: 900px) {
+  .macaron-frame.has-boxes {
+    max-width: 430px;
   }
-  50% {
-    opacity: 0.2;
+  .mbox-table {
+    gap: 16px 20px;
   }
 }
 .macaron-tag {
@@ -28173,7 +28341,7 @@ button.past-bracket-btn:hover {
   transform-origin: 0 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .macaron-glitter {
+  .macaron-yarn.is-new {
     animation: none;
   }
   .macaron {

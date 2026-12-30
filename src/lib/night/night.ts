@@ -39,8 +39,15 @@ const BOUNDS: Record<Season, [string, string]> = {
 export const seasonStart = (s: SeasonStep) => `${s.year}-${BOUNDS[s.season][0]}`
 export const seasonEnd = (s: SeasonStep) => `${s.year}-${BOUNDS[s.season][1]}`
 
+/**
+ * A season's last day so far. From March to November this year's winter is the January and February
+ * behind her: it lies before spring, and only goes on in December.
+ */
+const lastDay = (s: SeasonStep, today: string) =>
+  s.season === 'winter' && s.year === Number(today.slice(0, 4)) && stepOf(today).season !== 'winter' ? addDays(`${s.year}-03-01`, -1) : seasonEnd(s)
+
 /** The day a season is shown as: its last day, or today while it is still going on. */
-export const viewDay = (s: SeasonStep, today: string) => (seasonEnd(s) < today ? seasonEnd(s) : today)
+export const viewDay = (s: SeasonStep, today: string) => (lastDay(s, today) < today ? lastDay(s, today) : today)
 
 export const stepLabel = (s: SeasonStep) => `${SEASON_LABEL[s.season]} ${s.year}`
 
@@ -52,7 +59,7 @@ export const stepOf = (day: string): SeasonStep => ({ year: Number(day.slice(0, 
 /**
  * The seasons the switch goes through, oldest first: from the season of her first sleep-read
  * night to the season of today (always there, last). Ordered by their last day, so a year's
- * winter (which ends in December) comes after its autumn.
+ * winter (which ends in December) comes after its autumn, and this year's before its spring until then.
  */
 export function seasonSteps(books: readonly Book[], today = localDay()): SeasonStep[] {
   const now = stepOf(today)
@@ -60,17 +67,16 @@ export function seasonSteps(books: readonly Book[], today = localDay()): SeasonS
   if (!first) return [now]
   const out: SeasonStep[] = []
   const firstYear = Number(first.slice(0, 4))
-  const from = stepOf(first)
   for (let year = firstYear; year <= now.year; year++) {
     for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
       const step = { year, season }
       if (seasonStart(step) > today) continue
-      if (seasonEnd(step) < seasonEnd(from)) continue
+      if (lastDay(step, today) < first) continue
       out.push(step)
     }
   }
   if (!out.some((s) => sameStep(s, now))) out.push(now)
-  return out.sort((a, b) => seasonEnd(a).localeCompare(seasonEnd(b)))
+  return out.sort((a, b) => lastDay(a, today).localeCompare(lastDay(b, today)))
 }
 
 // ---- tonight's listening ----------------------------------------------------------------------

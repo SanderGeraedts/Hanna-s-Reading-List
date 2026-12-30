@@ -193,7 +193,7 @@ export function shelvesOf<T>(jars: readonly T[], perShelf: number, min = 3): T[]
   return out
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 /** "Finished 12 March 2026" */
 export function finishedLabel(day: string): string {

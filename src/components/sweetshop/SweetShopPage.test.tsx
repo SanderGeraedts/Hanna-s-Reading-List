@@ -106,6 +106,48 @@ describe('the Sweet shop page', () => {
     }
   })
 
+  it.each([[667, 375], [844, 390], [1024, 600], [900, 619]])('in a low window (%i x %i) the label is the pop-up, clear of the page’s tabs (T-0303)', (w, h) => {
+    const [width, height] = [window.innerWidth, window.innerHeight]
+    try {
+      ;[window.innerWidth, window.innerHeight] = [w, h]
+      render(<SweetShopPage books={BOOKS} now={NOW} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Circe' }))
+      expect(screen.getByRole('dialog', { name: 'Circe' }).tagName).toBe('DIALOG')
+    } finally {
+      ;[window.innerWidth, window.innerHeight] = [width, height]
+    }
+  })
+
+  it.each([
+    ['close under the tabs it moves down', 100, 158 + 8 - 100],
+    ['in the middle it begins at the top of its shelf', 300, 0],
+    ['low in the window it moves up', 600, 720 - 260 - 8 - 600],
+  ])('beside a jar the label stays between the tabs and the window’s bottom: %s (T-0303)', (_, shelf, want) => {
+    const [width, height, measure] = [window.innerWidth, window.innerHeight, Element.prototype.getBoundingClientRect]
+    const rect = (top: number, h: number) => ({ left: 0, top, width: 900, height: h, right: 900, bottom: top + h, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
+    const card = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(260)
+    const page = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(1400)
+    try {
+      ;[window.innerWidth, window.innerHeight] = [1280, 720]
+      Element.prototype.getBoundingClientRect = function () {
+        return this.matches('.hub-tabs') ? rect(114, 44) : this.matches('.sweet-shelf-wrap') ? rect(shelf, 200) : rect(-300, 1400)
+      }
+      render(
+        <>
+          <div className="hub-tabs" />
+          <SweetShopPage books={BOOKS} now={NOW} />
+        </>,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Circe' }))
+      expect(document.querySelector<HTMLElement>('.sweet-label')!.style.top).toBe(`${want}px`)
+    } finally {
+      ;[window.innerWidth, window.innerHeight] = [width, height]
+      Element.prototype.getBoundingClientRect = measure
+      card.mockRestore()
+      page.mockRestore()
+    }
+  })
+
   it("a sleep read's moon is a real crescent: its inner arc is flatter than the outer one, so it has an area", () => {
     // M0 -r A r r 0 1 0 0 r A R R 0 0 1 0 -r Z: with R ≤ r the inner arc retraces the outer half and nothing shows
     const m = /^M0 -4A4 4 0 1 0 0 4A([\d.]+) ([\d.]+) 0 0 1 0 -4Z$/.exec(moonPath(4))

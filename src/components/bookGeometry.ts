@@ -157,11 +157,11 @@ function addSpine(m: Pieces, dims: BookDims, s: BodySizes, detail: Detail, face:
   const worn = isWorn(s)
   const behind = (end: number): P3[] => cols.map((z) => [back, end * (top - (worn ? cornerDrop(z, s) : 0)), z])
   for (const end of [1, -1]) m.grid(rest, [line(end, 0, bevel * 0.6), behind(end)], restUv('y'), end < 0)
-  // its two sides, and on a stiff book its inside, which shows above the sunken pages
+  // its two sides, and its inside, which shows above the sunken pages
   const low = top - cornerDrop(half, s)
   const lowBack = worn ? low : top
   for (const k of [1, -1]) m.grid(rest, [[[x0, low, k * half], [back, lowBack, k * half]], [[x0, -low, k * half], [back, -lowBack, k * half]]], restUv('z'), k > 0)
-  if (s.boards) m.grid(rest, worn ? [behind(1), behind(-1)] : [[[back, top, -half], [back, top, half]], [[back, -top, -half], [back, -top, half]]], restUv('x'))
+  m.grid(rest, worn ? [behind(1), behind(-1)] : [[[back, top, -half], [back, top, half]], [[back, -top, -half], [back, -top, half]]], restUv('x'))
 }
 
 /** The free front corner (bottom, fore-edge) of a soft cover curls out a little, in the hand only. */
@@ -238,13 +238,13 @@ function addBoard(m: Pieces, dims: BookDims, s: BodySizes, detail: Detail, at: B
   }
   const grid = (z: number, dip: boolean) => ys.map((y) => xs.map((x) => place(x, y, bevel, z - (dip ? hinge(x) : 0))))
   m.grid(face, grid(out, true), faceUv, side < 0)
-  // the inside shows only past the pages: a soft cover is flush with them
-  if (s.boards || detail === 'hand') m.grid(rest, grid(out - s.board, false), restUv('z'), side > 0)
+  // the inside, which shows past the pages: a soft cover's too, where they are cut or worn short
+  m.grid(rest, grid(out - s.board, false), restUv('z'), side > 0)
   // round the edge: along the top, down the fore-edge, back along the bottom
   const [nx, ny] = [xs.length - 1, ys.length - 1]
   const rim: P2[] = [...xs.map((x): P2 => [x, ys[ny]]), ...backwards(ys.slice(0, ny)).map((y): P2 => [xs[nx], y]), ...backwards(xs.slice(0, nx)).map((x): P2 => [x, ys[0]])]
   const rings: P2[] = bevel ? [[bevel, out], [0, out - bevel], [0, out - s.board + bevel], [bevel, out - s.board]] : [[0, out], [0, out - s.board]]
-  m.grid(rest, rings.map(([inset, z]) => rim.map(([x, y]) => place(x, y, inset, z))), restUv('y'), side > 0)
+  m.grid(rest, rings.map(([inset, z]) => rim.map(([x, y]) => place(x, y, inset, z))), restUv('y'), side < 0)
 }
 
 /** The pages: their fore-edge, top and bottom, in groups of pages cut a little unevenly. */
@@ -275,6 +275,7 @@ function addPages(m: Pieces, dims: BookDims, s: BodySizes, detail: Detail, look:
     const gx = x1 - g.short
     const gy = y1 - g.low
     m.quad(ends, [x0, gy - down(g.to), g.to], [gx, gy, g.to], [gx, gy, g.from], [x0, gy - down(g.from), g.from], topUv)
+    m.quad(ends, [x0, down(g.from) - y1, g.from], [gx, -y1, g.from], [gx, -y1, g.to], [x0, down(g.to) - y1, g.to], topUv)
     m.quad(fore, [gx, -y1, g.to], [gx, -y1, g.from], [gx, gy, g.from], [gx, gy, g.to], sideUv)
     const next = groups[i + 1]
     if (!next) return
@@ -288,13 +289,19 @@ function addPages(m: Pieces, dims: BookDims, s: BodySizes, detail: Detail, look:
     }
     const [near, far] = [Math.min(gx, nx), Math.max(gx, nx)]
     if (far - near > 1e-6) {
-      const b: P3[] = [[near, -y1, g.to], [far, -y1, g.to], [far, lo, g.to], [near, lo, g.to]]
+      // as high as the group that sticks out, or the corner between the two steps stays open
+      const up = gx > nx ? gy : nyy
+      const b: P3[] = [[near, -y1, g.to], [far, -y1, g.to], [far, up, g.to], [near, up, g.to]]
       gx > nx ? m.quad(fore, b[0], b[1], b[2], b[3], sideUv) : m.quad(fore, b[1], b[0], b[3], b[2], sideUv)
     }
   })
-  const flat = s.spineT / 2 - s.corner
-  const across0 = isWorn(s) && flat < zp ? [-zp, -flat, flat, zp] : [-zp, zp]
-  m.grid(ends, across0.map((pz): P3[] => [[x0, -y1 + down(pz), pz], [x1, -y1, pz]]), topUv)
+  // in the hand a soft cover's corner curls away from the pages: their first and last leaf show there
+  if (detail === 'hand' && !s.boards)
+    for (const k of [1, -1]) {
+      const { short, low } = groups[k > 0 ? n - 1 : 0]
+      const d = down(zp)
+      m.grid(ends, [[[x0, d - y1, k * zp], [x1 - short, -y1, k * zp]], [[x0, y1 - low - d, k * zp], [x1 - short, y1 - low, k * zp]]], topUv, k < 0)
+    }
   // the head band: a thin bar in the ribbon's colours where the pages meet the spine
   if (look.colour !== undefined) {
     const band = ribbonUv(look.colour)

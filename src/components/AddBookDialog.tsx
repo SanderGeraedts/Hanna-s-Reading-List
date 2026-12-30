@@ -246,6 +246,8 @@ function SearchTab({
   /** the result she tapped, while the cover step is open; nothing is added yet */
   const [choosing, setChoosing] = useState<SearchResult | null>(null)
   useEffect(() => onChoosing?.(!!choosing), [choosing, onChoosing])
+  // the cover step comes up under the finger on Add, on the wishlist with By hand below it
+  useNoTapThrough(choosing && `cover ${choosing.workKey}`)
 
   useEffect(() => {
     const q = query.trim()
