@@ -3,6 +3,7 @@ import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, RefObject, Sy
 import { createPortal } from 'react-dom'
 import type { Accent } from '#/lib/look'
 import { popupOpened } from '#/lib/popups'
+import { lastPress, samePlace } from './useSecondTap'
 
 /**
  * The one frame of every pop-up (T-0291, D-0151): title at the top left, × at the top right, only
@@ -236,7 +237,7 @@ export function Dialog({ title, emoji, size = 'medium', tall, onBack, backLabel,
   const id = useName()
   const { close } = useFrame(ref, { modal: true, onClose, returnFocus, foot })
   useStep(ref)
-  const tooSoon = useTooSoon()
+  const tooSoon = useTooSoon(true)
   const press = usePressBeside(ref, close, tooSoon)
   return createPortal(
     <dialog
@@ -260,19 +261,27 @@ export function Dialog({ title, emoji, size = 'medium', tall, onBack, backLabel,
 
 /** So long after opening a press may still be the second tap of the one that opened it. */
 const PAUSE = 500
+/** A slow second tap, at the place of the first: the × of Add a book stands where + Add stood (T-0310). */
+const SLOW_PAUSE = 1000
 
 /**
  * Whether a press came too soon after opening to be meant: a double tap lands on what has just come
  * up under the finger. Goes by when she pressed, not by when a slow phone gets to it; each press too
- * soon starts the pause again, so tapping on and on doesn't get through.
+ * soon starts the pause again, so tapping on and on doesn't get through. `slow` waits longer for the
+ * first press, when it lands where the one before the opening did.
  */
-function useTooSoon(): (e: SyntheticEvent) => boolean {
+function useTooSoon(slow = false): (e: SyntheticEvent) => boolean {
   const since = useRef(Infinity)
+  const opener = useRef<{ x: number; y: number } | null>(null)
   useLayoutEffect(() => {
     since.current = performance.now()
-  }, [])
+    opener.current = slow ? lastPress() : null
+  }, [slow])
   return (e) => {
-    if (e.timeStamp - since.current >= PAUSE) return false
+    const { clientX: x, clientY: y } = e.nativeEvent as globalThis.MouseEvent
+    const pause = opener.current && samePlace(opener.current, { x, y }) ? SLOW_PAUSE : PAUSE
+    opener.current = null
+    if (e.timeStamp - since.current >= pause) return false
     since.current = Math.max(since.current, e.timeStamp)
     return true
   }

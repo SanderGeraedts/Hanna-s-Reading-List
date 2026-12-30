@@ -14,6 +14,18 @@ export const creaturesSeenKey = (accountId: string | null) => `hannas-reading-li
 
 type Store = () => Storage | undefined
 
+/**
+ * What a browser that refuses storage could not keep, for the rest of the visit (T-0310): beside the
+ * storage it was meant for, so every page that reads it has it. Gone as soon as it can be kept after all.
+ */
+const unkept = new WeakMap<object, Map<string, string>>()
+const NO_STORAGE = {}
+const unkeptIn = (s: Storage | undefined) => {
+  const at = s ?? NO_STORAGE
+  if (!unkept.has(at)) unkept.set(at, new Map())
+  return unkept.get(at)!
+}
+
 function read(st: Store, key: string): string | null {
   try {
     return st()?.getItem(key) ?? null
@@ -23,19 +35,29 @@ function read(st: Store, key: string): string | null {
 }
 
 function write(st: Store, key: string, value: string) {
+  const s = st()
   try {
-    st()?.setItem(key, value)
+    s?.setItem(key, value)
   } catch {
     /* storage blocked: it still holds for this visit */
+    return void unkeptIn(s).set(key, value)
   }
+  if (s) unkeptIn(s).delete(key)
+  else unkeptIn(s).set(key, value)
 }
 
 function readLog(st: Store, key: string): ChoiceEvent[] {
-  try {
-    return cleanLog(JSON.parse(read(st, key) ?? '[]'))
-  } catch {
-    return []
+  const log = (text: string | null | undefined): ChoiceEvent[] => {
+    try {
+      return cleanLog(JSON.parse(text ?? '[]'))
+    } catch {
+      return []
+    }
   }
+  const kept = log(read(st, key))
+  const visit = unkeptIn(st()).get(key)
+  // another tab may have kept something since: both count
+  return visit === undefined ? kept : mergeLogs(log(visit), kept)
 }
 
 export interface CreatureChoices {
@@ -225,7 +247,7 @@ export function useSeenLevels(accountId: string | null, storage?: Storage) {
   const st = useCallback<Store>(() => storage ?? deviceStorage(), [storage])
   const [seen, setSeen] = useState<Record<string, number>>(() => {
     try {
-      const v: unknown = JSON.parse(read(st, key) ?? '{}')
+      const v: unknown = JSON.parse(unkeptIn(st()).get(key) ?? read(st, key) ?? '{}')
       if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
       return Object.fromEntries(Object.entries(v).filter(([, n]) => typeof n === 'number')) as Record<string, number>
     } catch {

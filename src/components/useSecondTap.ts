@@ -22,6 +22,13 @@ export function useSecondTap(): (e: MouseEvent) => boolean {
   }, [])
 }
 
+/** Where the last press on the page was, for a pop-up that wants to know what is under the finger. */
+let pressed: { x: number; y: number } | null = null
+if (typeof window !== 'undefined')
+  window.addEventListener('click', (e) => void (pressed = e.detail > 0 ? { x: e.clientX, y: e.clientY } : null), true)
+export const lastPress = () => pressed
+export const samePlace = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y) < NEAR
+
 const PRESSES = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'] as const
 
 /**

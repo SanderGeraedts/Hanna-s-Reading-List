@@ -9,6 +9,7 @@ import { paintBed } from './paintBed'
 import type { Square } from './paintBook'
 import { paintBall, paintProgress } from './paintBook'
 import type { Slice } from './yarnArt'
+import type { MacaronJob } from '../macaron/paintMacaron'
 import type { QuiltJob } from '../night/paintQuilt'
 
 /**
@@ -36,6 +37,8 @@ export type Job =
   | { do: 'ball'; size: ArtSize; px: number; colour: string; which: 'ball' | 'ball2' | 'ball3' }
   /** The Night page's sheep quilt, whole; its artwork and its part of the painter are only fetched for it. */
   | ({ do: 'quilt' } & QuiltJob)
+  /** One macaron of the Macarons page, fetched in the same way. */
+  | ({ do: 'macaron' } & MacaronJob)
 
 export interface Painted {
   bitmap: ImageBitmap
@@ -101,6 +104,10 @@ export function painting(pause?: Slice) {
         // a page that moves lets a file wait for seconds, a worker makes it at once
         const file = job.file && 'convertToBlob' in picture ? await picture.convertToBlob() : undefined
         return { ...(await done(picture, -rim, -rim, side, rim)), file }
+      }
+      case 'macaron': {
+        const { paintMacaron } = await import('../macaron/paintMacaron')
+        return done(await paintMacaron(job, pause))
       }
     }
   }

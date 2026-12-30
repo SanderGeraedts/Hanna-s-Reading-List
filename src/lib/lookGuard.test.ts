@@ -39,7 +39,8 @@ const ALLOWED: Array<[RegExp, string]> = [
 /** The scene of a world, which keeps its own colours and letters whatever the look around it does (D-0152). */
 const SCENES: Array<[RegExp, string]> = [
   [/^\.sweet-(?:shop|awning|sign|plank|empty-sign)$/, 'scene: the shop front with its awning, sign and planks'],
-  [/^\.macaron-(?:page|tag)$/, 'scene: the pink wallpaper behind the cake stand, and the paper tag on it'],
+  [/^\.macaron(?:-(?:page|scene|tag|portrait)|::before)?$/, 'scene: the pink wallpaper behind the cake stand (also in the label, where a black macaron needs it), the paper tag on it, and the outline and shadow of a crocheted macaron'],
+  [/^\.mbox(?!-note)/, 'scene: the cardboard gift boxes with their paper and handwritten labels, on the table and opened'],
   [/^\.valley-(?:scroll|hit|label|sign)/, 'scene: the felt valley and the name tags sewn on it'],
   [/^\.aq-/, 'scene: the tanks with their water, plants and fish'],
   [/^\.tree-(?:art|crown)/, 'scene: the tree in its light sky'],

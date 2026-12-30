@@ -4,6 +4,8 @@
 // changes. Nothing here is per book: the app gives the yarn its colours (src/lib/blanket/).
 // `node scripts/render-blanket.mjs night` renders only the yarn of the Night page's sheep quilt (T-0302):
 // its own two files and src/lib/night/nightArt.ts. The blanket's stay as they are, and the other way round.
+// `node scripts/render-blanket.mjs macaron` renders the crocheted macaron with its faces (T-0303): two pairs
+// of files, for the cake stand and for the label, and src/lib/macaron/macaronArt.ts.
 import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -14,7 +16,7 @@ import { chromium } from 'playwright'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const out = join(root, 'public', 'blanket')
-const night = process.argv[2] === 'night'
+const what = process.argv[2] ?? 'blanket'
 // a graphics card makes it in a minute; ANGLE=swiftshader works everywhere, slowly
 const ARGS = [`--use-angle=${process.env.ANGLE ?? (process.platform === 'win32' ? 'd3d11' : 'swiftshader')}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 
@@ -46,7 +48,38 @@ try {
     }
     return hash.digest('hex').slice(0, 10)
   }
-  await (night ? renderNight() : renderBlanket())
+  const jobs = { blanket: renderBlanket, night: renderNight, macaron: renderMacaron }
+  if (!jobs[what]) throw new Error(`nothing to render called ${what}`)
+  await jobs[what]()
+
+  async function renderMacaron() {
+    const { files, table, sample } = await page.evaluate(() => window.macaronArtwork({ stand: 0.8, card: 0.75 }))
+    const version = write(files)
+    writeFileSync(
+      join(root, 'src', 'lib', 'macaron', 'macaronArt.ts'),
+      `// Written by scripts/render-blanket.mjs macaron. Don't edit it by hand.
+import type { Sheet } from '../blanket/blanketArt'
+
+/** Changes with every new render: the pictures are kept for good on her device, so a new one needs a new address. */
+export const MACARON_ART = '${version}'
+
+export interface MacaronSheet {
+  /** Spots per side of the whole macaron's picture: it can be painted at this size and any smaller one. */
+  side: number
+  /** Where each piece lies in the files. */
+  at: Sheet['at']
+  /** Where its top left belongs on the macaron. */
+  off: Record<string, readonly [x: number, y: number]>
+}
+
+/** For the cake stand, and large for the label. */
+export const MACARON_SHEETS: Record<'stand' | 'card', MacaronSheet> = ${JSON.stringify(table)}
+`,
+    )
+    const packed = (s) => deflateRawSync(Buffer.from(s, 'base64'), { level: 9 }).toString('base64')
+    writeFileSync(join(root, 'src', 'lib', 'macaron', 'macaronArt.sample.json'), JSON.stringify({ art: version, px: sample.px, stand: packed(sample.stand), card: packed(sample.card) }) + '\n')
+    console.log(sizes, { stand: sizes['macaron-stand-light'] + sizes['macaron-stand-where'], card: sizes['macaron-card-light'] + sizes['macaron-card-where'] })
+  }
 
   async function renderNight() {
     const { files, sheet, sample } = await page.evaluate((q) => window.nightArtwork(q), Number(process.env.QUALITY ?? 0.75))

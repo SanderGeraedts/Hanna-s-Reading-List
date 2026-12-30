@@ -8,7 +8,7 @@ import type { Book } from '#/lib/library'
  * book and in Quick update, where it answered a question or moved a book on by ten pages.
  */
 
-vi.mock('#/server/openLibrary', () => ({ searchBooks: async () => [], getWorkDetails: async () => null, getCoverChoices: async () => [], lookupIsbn: async () => null }))
+vi.mock('#/server/openLibrary', () => ({ searchBooks: async () => [{ workKey: '/works/OL1W', title: 'Zebra Tales', authors: ['Ann Bee'] }], getWorkDetails: async () => null, getCoverChoices: async () => [], lookupIsbn: async () => null }))
 vi.mock('#/server/storytel', () => ({
   forgetStorytelLogin: async () => ({ saved: false }),
   importStorytelLibrary: async () => [],
@@ -62,6 +62,37 @@ describe('a double tap in Add a book', () => {
     fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Zebra Tales' } })
     press(named('Add book'), 1000)
   }
+  /** what a real second tap does: the browser folds a summary open unless the click is stopped */
+  const stopped = (el: Element, at: number, detail: number) => {
+    const e = new MouseEvent('click', { bubbles: true, cancelable: true, detail, clientX: 10, clientY: 10 })
+    Object.defineProperty(e, 'timeStamp', { value: opened + at })
+    return !fireEvent(el, e)
+  }
+  const result = async (tab: string, label: string) => {
+    render(<Page />)
+    fireEvent.click(screen.getByRole('tab', { name: tab }))
+    fireEvent.change(screen.getByPlaceholderText('Title, author or both…'), { target: { value: 'zebra' } })
+    press(await screen.findByRole('button', { name: label }, { timeout: 2000 }), 1000)
+    return screen.findByText('📷 Take a photo')
+  }
+
+  it('on Add in the search results presses nothing in the cover step (T-0310)', async () => {
+    const under = await result('Search', 'Add')
+    expect(stopped(under, 1200, 2)).toBe(true)
+    // and ‹ Back shows the results again, where its second tap chooses no book
+    press(named(/Back/), 2100)
+    press(named('Add'), 2300, 2)
+    expect(screen.queryByText('📷 Take a photo')).toBeNull()
+    press(named('Add'), 3200)
+    expect(screen.queryByText('📷 Take a photo')).toBeTruthy()
+  })
+
+  it('on Add to wishlist leaves By hand folded, and a tap she means opens it (T-0310)', async () => {
+    await result('Wishlist', 'Add to wishlist')
+    expect(stopped(screen.getByText('By hand'), 1200, 2)).toBe(true)
+    expect(stopped(screen.getByText('By hand'), 2100, 1)).toBe(false)
+  })
+
   const asks = () => screen.queryByText('How I have it') !== null
 
   it('on Add book leaves the first question open', () => {
