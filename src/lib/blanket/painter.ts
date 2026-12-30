@@ -37,8 +37,8 @@ export type Job =
   | { do: 'ball'; size: ArtSize; px: number; colour: string; which: 'ball' | 'ball2' | 'ball3' }
   /** The Night page's sheep quilt, whole; its artwork and its part of the painter are only fetched for it. */
   | ({ do: 'quilt' } & QuiltJob)
-  /** One macaron of the Macarons page, fetched in the same way. */
-  | ({ do: 'macaron' } & MacaronJob)
+/** One macaron of the Macarons page is fetched in the same way, but answered differently: see Painter.macaron. */
+type AnyJob = Job | ({ do: 'macaron' } & MacaronJob)
 
 export interface Painted {
   bitmap: ImageBitmap
@@ -51,9 +51,16 @@ export interface Painted {
   /** The same picture as a file, when the job asks for one and it is painted in the worker. */
   file?: Blob
 }
+/** What a job gives: a macaron's bare spots, of everything else a picture. */
+type Made = Painted | ImageData
 export interface Painter {
   load: (size: ArtSize) => Promise<unknown>
   paint: (job: Job) => Promise<Painted>
+  /**
+   * One macaron as bare spots, not as an ImageBitmap (T-0311): on Hanna's iPhone one came out on a solid
+   * black square. Small enough to copy, and how see-through each spot is can't get lost on the way.
+   */
+  macaron: (job: MacaronJob) => Promise<ImageData>
   close: () => void
 }
 
@@ -73,7 +80,7 @@ export function painting(pause?: Slice) {
     }
     return art
   }
-  return async (job: Job): Promise<Painted> => {
+  return async (job: AnyJob): Promise<Made> => {
     const done = async (from: ImageBitmapSource, x = 0, y = 0, side = 0, rim = 0) => ({ bitmap: await createImageBitmap(from), x, y, side, rim })
     switch (job.do) {
       case 'piece': {
@@ -107,25 +114,30 @@ export function painting(pause?: Slice) {
       }
       case 'macaron': {
         const { paintMacaron } = await import('../macaron/paintMacaron')
-        return done(await paintMacaron(job, pause))
+        return paintMacaron(job, pause)
       }
     }
   }
 }
 
-export type Ask = { id: number; job?: Job; load?: ArtSize }
-export type Answer = { id: number; painted?: Painted; failed?: string }
+export type Ask = { id: number; job?: AnyJob; load?: ArtSize }
+export type Answer = { id: number; painted?: Made; failed?: string }
 
-const onPage = (): Painter => ({ load: loadArtwork, paint: painting(breather()), close: () => {} })
+/** The two kinds of answers, told apart by what was asked. */
+const asking = (make: (job: AnyJob) => Promise<Made>): Pick<Painter, 'paint' | 'macaron'> => ({
+  paint: (job) => make(job) as Promise<Painted>,
+  macaron: (job) => make({ do: 'macaron', ...job }) as Promise<ImageData>,
+})
+
 
 export function makePainter(): Painter {
-  if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return onPage()
+  if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return { load: loadArtwork, ...asking(painting(breather())), close: () => {} }
   const worker = new Worker(new URL('./painter.worker.ts', import.meta.url), { type: 'module' })
-  const waiting = new Map<number, { what: Omit<Ask, 'id'>; done: (p?: Painted) => void; fail: (e: Error) => void }>()
+  const waiting = new Map<number, { what: Omit<Ask, 'id'>; done: (p?: Made) => void; fail: (e: Error) => void }>()
   let id = 0
   /** Set when the worker itself is broken: from then on the page paints. */
-  let page: Painter | undefined
-  const here = ({ job, load }: Omit<Ask, 'id'>): Promise<Painted | undefined> => (job ? page!.paint(job) : page!.load(load!).then(() => undefined))
+  let page: ((job: AnyJob) => Promise<Made>) | undefined
+  const here = ({ job, load }: Omit<Ask, 'id'>): Promise<Made | undefined> => (job ? page!(job) : loadArtwork(load!).then(() => undefined))
   worker.onmessage = ({ data }: MessageEvent<Answer>) => {
     const w = waiting.get(data.id)
     waiting.delete(data.id)
@@ -134,7 +146,7 @@ export function makePainter(): Painter {
   }
   worker.onerror = (e) => {
     e.preventDefault()
-    page ??= onPage()
+    page ??= painting(breather())
     worker.terminate()
     for (const w of waiting.values()) here(w.what).then(w.done, w.fail)
     waiting.clear()
@@ -142,11 +154,11 @@ export function makePainter(): Painter {
   const ask = (what: Omit<Ask, 'id'>) =>
     page
       ? here(what)
-      : new Promise<Painted | undefined>((done, fail) => {
+      : new Promise<Made | undefined>((done, fail) => {
           waiting.set(++id, { what, done, fail })
           worker.postMessage({ id, ...what } satisfies Ask)
         })
-  return { load: (load) => ask({ load }), paint: async (job) => (await ask({ job }))!, close: () => worker.terminate() }
+  return { load: (load) => ask({ load }), ...asking(async (job) => (await ask({ job }))!), close: () => worker.terminate() }
 }
 
 let shared: { painter: Painter; users: number; timer?: ReturnType<typeof setTimeout> } | undefined
@@ -165,6 +177,7 @@ export function borrowPainter(): Painter {
   return {
     load: now.painter.load,
     paint: now.painter.paint,
+    macaron: now.painter.macaron,
     close: () => {
       if (closed) return
       closed = true

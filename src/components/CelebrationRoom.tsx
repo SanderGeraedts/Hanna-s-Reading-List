@@ -1,6 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { SHELF, crownHeight } from '#/lib/shelfLayout'
+import { CASE_BACK, MANTEL_TOP, WALL_FIRE, wallFront, wallSky } from '#/lib/roomWall'
+import type { LedgePlan } from '#/lib/roomWall'
 import type { RoomTouch } from '#/lib/celebrations'
 import { WREATH_ROOM, paint, treeSpot, wreathPlaceOf, wreathTopX } from './ChristmasRoom'
 import { LEMON_TOP_ROOM } from './RoomExtras'
@@ -38,6 +40,16 @@ export interface CelebrationRoomProps {
   wreathShelf?: boolean
   /** how tall the reading stack stands above the top of the case */
   stackTop?: number
+  /** on a computer: who stands where on the little ledge, since nothing stands on its crown (D-0166) */
+  ledge?: LedgePlan | null
+}
+
+/** How many pieces stand somewhere (on the crown, or the computer's ledge) for these touches: the others hang, float or stand by the fire. */
+export function standingPieces(touches: readonly RoomTouch[]): number {
+  const t = new Set(touches)
+  const two: RoomTouch[] = ['birthday', 'easter', 'summer-holiday', 'autumn-cosy']
+  const one: RoomTouch[] = ['kings-day', 'mothers-day', 'fathers-day', 'summer-start', 'pride', 'kinderboekenweek', 'halloween', 'sint-letter', 'winter-start', 'oliebollen']
+  return two.filter((x) => t.has(x)).length * 2 + one.filter((x) => t.has(x)).length + (t.has('book-week') || t.has('world-book-day') ? 1 : 0)
 }
 
 /** Room the little tree takes on top of the case on an upright phone, from its middle. */
@@ -45,6 +57,10 @@ const PHONE_TREE_ROOM = 0.06
 
 /** The pieces on top of the case are drawn this much bigger than their sizes below (UX review: about 1.5x). */
 export const TOP_SCALE = 1.5
+/** …and this much on the computer's ledge, which hangs nearer to her (D-0166) */
+const LEDGE_SCALE = 1.2
+/** One Piet peeks out over the fireplace, the chimney; on a darts day he has another place. */
+export const peeksAtFire = (p: { fireplace: boolean; dartsDay?: boolean }): boolean => p.fireplace && !p.dartsDay
 /** Room each piece on top of the case takes, from its middle. */
 const SPOT_ROOM = 0.075
 /** …and on an upright phone, where the case is narrow. */
@@ -68,7 +84,6 @@ const FLAME = '#ffe08a'
 
 /** The Sinterklaas shoe stands by the fireplace (CosyExtras' fireplace: its middle 0.34 right of the case). */
 const FIRE_X = 0.34
-const WALL_Z = -SHELF.depth / 2 - 0.02
 /**
  * With no fireplace and no trophy cabinet, the shoe stands on the floor in front of the case's
  * left foot, right of her dog's toys: its old spot by the case's left corner is where her bowl
@@ -81,17 +96,15 @@ export const SHOE_PLAIN = (side: number, front: number): V3 => [-side + 0.85, 0,
  * corner (December), always by the left foot: by the fireplace her dog, sitting beside the shoe,
  * stood in the tree (Hanna, 5 December 2026).
  */
-export function shoeSpot(p: Pick<CelebrationRoomProps, 'caseWidth' | 'fireplace' | 'dartsDay' | 'cabinetTop' | 'christmas'>): V3 {
+export function shoeSpot(p: Pick<CelebrationRoomProps, 'caseWidth' | 'fireplace' | 'dartsDay' | 'cabinetTop' | 'christmas' | 'builtIn'>): V3 {
   const side = p.caseWidth / 2
   if (p.christmas) return SHOE_PLAIN(side, SHELF.depth / 2)
-  if (p.fireplace && !p.dartsDay) return [side + FIRE_X - 0.12, 0, WALL_Z + 0.22]
+  if (p.fireplace && !p.dartsDay) return p.builtIn ? [side + WALL_FIRE.x - 0.09, 0, wallFront(true) + 0.2] : [side + FIRE_X - 0.12, 0, CASE_BACK + 0.22]
   if (p.dartsDay && p.cabinetTop) return [p.cabinetTop[0] - 0.14, 0, p.cabinetTop[2] + 0.08]
   return SHOE_PLAIN(side, SHELF.depth / 2)
 }
 /** The Pieten on a computer are drawn this much bigger, so they read in the room. */
 const PIET_K = 1.5
-/** The top of the fireplace's mantel (CosyExtras' FIRE: 0.5 tall and a 0.03 mantel). */
-const FIRE_TOP = 0.53
 
 /** The Pieten's colourful outfits: suit, cap, feather (soot smudges only, Hanna's choice). */
 export const PIET_OUTFITS: ReadonlyArray<readonly [string, string, string]> = [
@@ -225,6 +238,13 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
   }
   const spot = (): V3 => {
     end()
+    // on a computer nothing stands on the crown: on the little ledge (D-0166)
+    if (p.ledge) {
+      const places = p.ledge.big
+      const at: V3 = [...(places[next++ % places.length] ?? wallSky(p.caseWidth))]
+      group = { at, s: solid.length, g: glow.length, k: LEDGE_SCALE }
+      return at
+    }
     // no free spot at all (a phone with a wide stack and the mug on top): at the front edge of the
     // top at the right end, where it shows in front of what stands behind it
     const at: V3 = onStack
@@ -240,7 +260,7 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
   // of the middle (the weather window hangs right of it), and
   // never above the reading stack, which stands tall there (UX review)
   const skyX = -side * 0.55
-  const sky: V3 = [stack && skyX + 0.2 > stack.left && skyX - 0.2 < stack.right ? stack.right + 0.16 : skyX, top + 0.24, 0]
+  const sky: V3 = p.builtIn ? wallSky(p.caseWidth) : [stack && skyX + 0.2 > stack.left && skyX - 0.2 < stack.right ? stack.right + 0.16 : skyX, top + 0.24, 0]
 
   // ---- bunting along the front of the crown: one string, from the first celebration that has one
   const bunting = t.has('birthday')
@@ -300,7 +320,7 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
     const at = spot()
     ;['#c9b1ea', '#bfe8d4', '#f6c1d1'].forEach((c, i) => solid.push({ geometry: box(0.09 - i * 0.01, 0.018, 0.065), color: c, position: [at[0], at[1] + 0.009 + i * 0.018, at[2]], rotation: [0, i * 0.2, 0] }))
     end()
-    if (t.has('world-book-day')) solid.push({ geometry: box(0.3, 0.05, 0.004), color: '#fffaf0', position: [0, top + 0.12, -0.06] })
+    if (t.has('world-book-day')) solid.push({ geometry: box(0.3, 0.05, 0.004), color: '#fffaf0', position: p.builtIn ? sky : [0, top + 0.12, -0.06] })
   }
 
   // ---- Easter: tulips in a vase and a small basket of pastel eggs
@@ -460,13 +480,13 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
   end()
   if (t.has('sint-pieten')) {
     // on top, at the end the other pieces don't start from (a computer fills from the left, a phone from the right)
-    piet(solid, p.portrait ? [-side + 0.07, top, front - 0.035] : [side - 0.14, top, front - 0.05], p.portrait ? 0.75 : PIET_K, PIET_OUTFITS[0], 'sit')
+    piet(solid, p.ledge?.piet ? p.ledge.piet : p.portrait ? [-side + 0.07, top, front - 0.035] : [side - 0.14, top, front - 0.05], p.portrait ? 0.75 : PIET_K, PIET_OUTFITS[0], 'sit')
     if (!p.portrait) {
       // low enough on the case's side to be in the first view of the tall computer case
-      // (on the built-in case he climbs its column, D-0161)
-      piet(solid, [-side - (p.builtIn ? 0.055 : 0.03), Math.min(p.caseHeight * 0.52, 0.78), front - 0.08], PIET_K, PIET_OUTFITS[1], 'climb')
-      if (p.fireplace && !p.dartsDay) piet(solid, [side + FIRE_X + 0.06, FIRE_TOP, WALL_Z + 0.06], PIET_K, PIET_OUTFITS[2], 'peek')
-      else piet(solid, [side - 0.4, top, -0.11], PIET_K, PIET_OUTFITS[2], 'peek')
+      // (on a computer he climbs the alcove's edge, D-0166)
+      piet(solid, p.builtIn ? [-side - 0.1, Math.min(p.caseHeight * 0.52, 0.74), wallFront(true) + 0.042] : [-side - 0.03, Math.min(p.caseHeight * 0.52, 0.78), front - 0.08], PIET_K, PIET_OUTFITS[1], 'climb')
+      if (peeksAtFire(p)) piet(solid, p.builtIn ? [side + WALL_FIRE.x + 0.06, MANTEL_TOP, wallFront(true) + 0.05] : [side + FIRE_X + 0.06, MANTEL_TOP, CASE_BACK + 0.06], PIET_K, PIET_OUTFITS[2], 'peek')
+      else piet(solid, p.builtIn ? (p.cabinetTop ? [p.cabinetTop[0] + 0.1, p.cabinetTop[1], p.cabinetTop[2] - 0.03] : p.ledge!.peek!) : [side - 0.4, top, -0.11], PIET_K, PIET_OUTFITS[2], 'peek')
     }
   }
 
@@ -508,7 +528,7 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
 }
 
 export function CelebrationRoom(props: CelebrationRoomProps) {
-  const key = `${props.touches.join(',')}|${props.caseWidth}|${props.caseHeight}|${props.portrait}|${props.builtIn}|${props.fireplace}|${props.christmas}|${props.dartsDay}|${props.cabinetTop?.join(',')}|${props.stack?.left}|${props.stack?.right}|${props.mugX}|${props.lemonTop}|${props.wreath}|${props.wreathShelf}|${props.stackTop}`
+  const key = `${props.touches.join(',')}|${props.caseWidth}|${props.caseHeight}|${props.portrait}|${props.builtIn}|${props.fireplace}|${props.christmas}|${props.dartsDay}|${props.cabinetTop?.join(',')}|${props.stack?.left}|${props.stack?.right}|${props.mugX}|${props.lemonTop}|${props.wreath}|${props.wreathShelf}|${props.stackTop}|${JSON.stringify(props.ledge ?? null)}`
   const g = useMemo(() => {
     const { solid, glow } = celebrationPieces(props)
     return { solid: paint(solid), glow: paint(glow) }

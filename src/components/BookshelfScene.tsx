@@ -54,13 +54,17 @@ import { useSkyDots } from './StarSky'
 import { SeriesDividers } from './SeriesDivider'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import type { InspectTarget } from './BookMesh'
-import { FLOOR_TILE_METRES, FLOOR_TINT, WALLPAPER_REPEAT_M, WALL_TILE_M, floorTexture, wallColourAt, wallPatternTexture, woodColour } from './textures'
+import { CASE_FRONT, fireHole, ledgePlan, mantelAt, mugPlace, wallFront } from '#/lib/roomWall'
+import type { WallHole } from '#/lib/roomWall'
+import { WALL_PATTERN_H, WALL_WIDE, roomWallGeometry } from './roomWallGeometry'
+import { WallLedge } from './WallLedge'
+import { FLOOR_TILE_METRES, FLOOR_TINT, WALLPAPER_REPEAT_M, WALL_TILE_M, floorTexture, wallPatternTexture, woodColour } from './textures'
 import { ROOM_LIGHTS, daylight, isNight, keyLightPosition, roomLight, roomLightColours, seasonOf, shelfLightLevel } from '#/lib/roomExtras'
 import type { Daylight } from '#/lib/roomExtras'
 import { CLOUD_PUFFS, bookShelfLight, cloudSpot, halves } from '#/lib/bookcase'
 import { Bookcase } from './Bookcase'
 import { ShelfLightStrips } from './ShelfLight'
-import { LAMP_AT, LAMP_SCALE, LAMP_SHADE_Y, RoomExtras, lemonDecemberSpot, plantSpot } from './RoomExtras'
+import { LAMP_AT, LAMP_SHADE_Y, RoomExtras, lampScale, lemonDecemberSpot, plantSpot } from './RoomExtras'
 import { AlbumWallShelf, albumShelfSpot } from './AlbumWallShelf'
 import { openAlbum } from './albums/openAlbum'
 import { DogInRoom, dogGrab } from './dog/DogInRoom'
@@ -70,7 +74,7 @@ import { EveningLights, eveningLook, flameSpots } from './EveningLights'
 import { cosyFloorLayout } from './cosyFloorSpot'
 import { galleryCovers, upNextPile } from '#/lib/gallery'
 import { HolidaySuitcase } from './HolidaySuitcase'
-import { GardenVase } from './garden/GardenVase'
+import { GardenVase, useVaseToday } from './garden/GardenVase'
 import { ReadingStack } from './ReadingStack'
 import { cameraLift, shelfNudges, stackCameraOffset, stackScrollY, stackSpan } from '#/lib/shelfNudges'
 import { DEFAULT_ROOM, drawnDecor } from '#/lib/room'
@@ -89,7 +93,7 @@ import { ShelfTreasures } from './ShelfTreasures'
 import type { TreasurePlace } from '#/lib/shelfTreasures'
 import type { ShelfArrangeMode } from './ShelfTreasures'
 import { ChristmasRoom, cabinetInFireplaceSpot } from './ChristmasRoom'
-import { CelebrationRoom, shoeSpot } from './CelebrationRoom'
+import { CelebrationRoom, peeksAtFire, shoeSpot, standingPieces } from './CelebrationRoom'
 import { ShelfPepernoten } from './ShelfPepernoten'
 import { sintPreviewRead } from './SintCorner'
 import { PEPERNOOT_FLOOR_CLEAR, pepernotenToday, rowsInView, sintRoomTouches } from '#/lib/sinterklaasShoe'
@@ -672,7 +676,7 @@ function Scene({
   const dogColours = dogApi?.met ? dogApi.colours : null
   // the cosy floor (T-0239): her first Up next books lie in a pile in front of the case
   // where it lies on a computer: clear of her dog's things and the season's pieces (cosyFloorSpot)
-  const cosyAt = useMemo(() => cosyFloorLayout(Math.round(layout.caseWidth * 100) / 100), [layout.caseWidth])
+  const cosyAt = useMemo(() => cosyFloorLayout(Math.round(layout.caseWidth * 100) / 100, builtIn), [layout.caseWidth, builtIn])
   const pile = useMemo(() => (room.cosyFloor ? upNextPile(whole, portrait ? PILE_MAX.phone : PILE_MAX.desk) : []), [room.cosyFloor, whole, portrait])
   // warm evenings (T-0240): candles on the tea tray (three, two on a phone; on the blanket's right
   // end when there is no tray; the upright phone has neither, so no candles), lit with the fairy lights
@@ -684,9 +688,9 @@ function Scene({
   const candleFlames = useMemo(() => (stand ? flameSpots(stand, candleN) : []), [stand, candleN])
   const lampShade = useMemo((): [number, number, number] | null => {
     if (!room.readingCorner || portrait) return null
-    const [x, , z] = LAMP_AT(layout.caseWidth / 2, SHELF.depth / 2)
-    return [x, LAMP_SHADE_Y * LAMP_SCALE, z]
-  }, [room.readingCorner, portrait, layout.caseWidth])
+    const [x, , z] = LAMP_AT(layout.caseWidth / 2, SHELF.depth / 2, builtIn)
+    return [x, LAMP_SHADE_Y * lampScale(builtIn), z]
+  }, [room.readingCorner, portrait, layout.caseWidth, builtIn])
   // Christmas (D-0113): the doors, decorations and wreath from her reading days and the room's clock
   const xmasDay = localDay(clock)
   const xmas = room.seasonal && christmasRoom(clock)
@@ -721,15 +725,51 @@ function Scene({
   const lemonTop = room.plant && xmas && portrait ? lemonDecemberSpot(caseLayout.caseWidth, caseLayout.caseHeight, true).at[0] : null
   // the Now-reading stack's edges on the crown: the mug and the Christmas pieces keep clear of it (T-0153)
   const stackEdges = useMemo(() => (crownStack.length > 0 ? stackSpan(caseLayout.innerWidth, stackDims) : null), [crownStack.length, caseLayout.innerWidth, stackDims])
-  const mugAt = useMemo(() => (room.mug ? mugSpot(caseLayout, reading, stackEdges, builtIn) : null), [room.mug, caseLayout, reading, stackEdges, builtIn])
+  const mugSpotAt = useMemo(() => (room.mug ? mugSpot(caseLayout, reading, stackEdges, builtIn) : null), [room.mug, caseLayout, reading, stackEdges, builtIn])
+  // the trophy cabinet in the fireplace's place (a darts day, or her fireplace off): the Advent wreath
+  // stands on it and the stockings are put away, darts day or not (Hanna, 30 November)
+  const cabinetAtFire = cabinetInFireplaceSpot({ dartsCorner: !!darts?.room, portrait, fireplace: !!room.fireplace })
+  const cabinetTopAt = useMemo(() => (cabinetAtFire ? cabinetTop(caseLayout.caseWidth, lite, builtIn) : null), [cabinetAtFire, caseLayout.caseWidth, lite, builtIn])
+  // nothing stands on the computer's crown (D-0166): what stood there has the mantel or a small ledge
+  const vase = useVaseToday()
+  const vaseOnLedge = !room.fireplace && !cabinetTopAt
+  const pieten = touches.includes('sint-pieten')
+  const pietAtFire = peeksAtFire({ fireplace: !!room.fireplace, dartsDay: dayRoom || cabinetAtFire })
+  // the mug without room on the shelves (with a current book or without one): the crown's height tells
+  const mugStands = mugPlace({ onTop: builtIn && !!mugSpotAt && mugSpotAt.y >= caseLayout.caseHeight, wreath: candles !== null, fireplace: !!room.fireplace, cabinet: !!cabinetTopAt, peekingPiet: pieten && pietAtFire })
+  const ledge = useMemo(
+    () =>
+      builtIn
+        ? ledgePlan(caseLayout.caseWidth, {
+            big: standingPieces(touches),
+            small: xmas ? xmasDecor.filter((d) => d.kind === 'stand').length : 0,
+            piet: pieten,
+            peek: pieten && !pietAtFire && !cabinetTopAt,
+            wreath: candles !== null && !room.fireplace && !cabinetTopAt,
+            mug: mugStands === 'ledge',
+            vase: !!vase && vaseOnLedge,
+          })
+        : null,
+    [builtIn, caseLayout.caseWidth, touches, xmas, xmasDecor, candles, room.fireplace, cabinetTopAt, pieten, pietAtFire, mugStands, vase, vaseOnLedge],
+  )
+  const mugAt = useMemo(() => {
+    const at = mugStands === 'mantel' ? mantelAt(caseLayout.caseWidth, true) : mugStands === 'cabinet' ? cabinetTopAt : mugStands === 'ledge' ? ledge?.mug : null
+    return at && mugSpotAt ? { ...mugSpotAt, x: at[0], y: at[1], z: at[2] } : mugSpotAt
+  }, [mugStands, caseLayout.caseWidth, cabinetTopAt, ledge, mugSpotAt])
+  const wallHole = useMemo(() => (builtIn && room.fireplace ? fireHole(caseLayout.caseWidth) : null), [builtIn, room.fireplace, caseLayout.caseWidth])
+  const vaseAt = useMemo((): [number, number, number] => {
+    if (!builtIn) return [-caseLayout.caseWidth / 2 + 0.09, crownTop, 0]
+    if (room.fireplace) {
+      const [x, y, z] = mantelAt(caseLayout.caseWidth, true)
+      return [x + 0.135, y, z]
+    }
+    if (cabinetTopAt) return [cabinetTopAt[0] - 0.13, cabinetTopAt[1], cabinetTopAt[2]]
+    return ledge?.vase ?? mantelAt(caseLayout.caseWidth, true)
+  }, [builtIn, caseLayout.caseWidth, crownTop, room.fireplace, cabinetTopAt, ledge])
   // on an upright phone the Advent wreath lies on a shelf, clear of the books and the mug (Hanna, 29 November)
   const wreathShelf = useMemo(() => (portrait && candles !== null ? wreathShelfSpot(caseLayout, mugAt && mugAt.kind !== 'top' ? mugAt : null) : null), [portrait, candles, caseLayout, mugAt])
   // on an upright phone the camera leaves room above the case for the window or the single frame (T-0144 Design)
   const aboveCase = portrait && (room.weatherWindow || room.frames) ? ABOVE_CASE : 0
-  // the trophy cabinet in the fireplace's place (a darts day, or her fireplace off): the Advent wreath
-  // stands on it and the stockings are put away, darts day or not (Hanna, 30 November)
-  const cabinetAtFire = cabinetInFireplaceSpot({ dartsCorner: !!darts?.room, portrait, fireplace: !!room.fireplace })
-  const cabinetTopAt = useMemo(() => (cabinetAtFire ? cabinetTop(caseLayout.caseWidth, lite) : null), [cabinetAtFire, caseLayout.caseWidth, lite])
 
   const scroll = useRef<ScrollState>({ y: null, min: 0, max: 0, worldPerPx: 0, x: 0, xMax: 0, viewW: 0, roomX: 0, camZ: 0 })
   // books put back and still flying home (BookMesh keeps it): with reduced motion the camera waits for them
@@ -1324,7 +1364,7 @@ function Scene({
   return (
     <DartsLookContext.Provider value={darts?.look ?? null}>
       <Lights caseHeight={caseLayout.caseHeight} caseWidth={caseLayout.caseWidth} cameraBase={cameraBase} lite={lite} night={night} sun={sun} glow={room.eveningGlow} />
-      <Room wallpaper={room.wallpaper} pattern={room.wallPattern} />
+      <Room wallpaper={room.wallpaper} pattern={room.wallPattern} crownTop={crownTop} innerWidth={builtIn ? caseLayout.innerWidth : null} hole={wallHole} />
       {anyExtra && (
         <RoomExtras
           room={room}
@@ -1333,14 +1373,15 @@ function Scene({
           season={season}
           lite={lite}
           corner={!portrait}
+          builtIn={builtIn}
           christmas={xmas}
           tree={tree}
           // in December the Christmas tree has its spot: the lemon tree moves aside and stays in view (Hanna, 2 Dec)
-          plantAt={xmas ? lemonDecemberSpot(caseLayout.caseWidth, caseLayout.caseHeight, portrait) : plantSpot(caseLayout.caseWidth, { fireplace: !!room.fireplace, dartsCorner: !!darts?.room, dayRoom })}
+          plantAt={xmas ? lemonDecemberSpot(caseLayout.caseWidth, caseLayout.caseHeight, portrait, builtIn) : plantSpot(caseLayout.caseWidth, { fireplace: !!room.fireplace, dartsCorner: !!darts?.room, dayRoom, builtIn })}
         />
       )}
       {/* her album shelf on the left wall (Hanna, 5 Dec 2026): a tap opens the 📚 Albums page; on a computer only */}
-      {!portrait && <AlbumWallShelf at={albumShelfSpot(caseLayout.caseWidth)} onOpen={() => openAlbum()} lite={lite} />}
+      {!portrait && <AlbumWallShelf at={albumShelfSpot(caseLayout.caseWidth, builtIn)} onOpen={() => openAlbum()} lite={lite} />}
       {(xmas || candles !== null) && (
         <ChristmasRoom
           caseWidth={caseLayout.caseWidth}
@@ -1359,6 +1400,7 @@ function Scene({
           wreathShelf={wreathShelf}
           stack={stackEdges}
           lemonTop={lemonTop}
+          ledge={ledge}
         />
       )}
       {touches.length > 0 && (
@@ -1378,6 +1420,7 @@ function Scene({
           wreath={candles !== null}
           wreathShelf={!!wreathShelf}
           stackTop={stackDims.reduce((n, d) => n + d.t, 0)}
+          ledge={ledge}
         />
       )}
       {anyCosy && (
@@ -1403,7 +1446,8 @@ function Scene({
         />
       )}
       <Bookcase layout={caseLayout} wood={room.wood} night={night} dreamy={dreamy} />
-      {dreamy && <DreamyTop width={caseLayout.caseWidth} top={crownTop} depth={SHELF.depth} />}
+      {dreamy && <DreamyTop width={caseLayout.caseWidth} top={crownTop} depth={SHELF.depth} builtIn={builtIn} />}
+      {ledge && ledge.boards.length > 0 && <WallLedge caseWidth={caseLayout.caseWidth} wallZ={wallFront(true)} plan={ledge} />}
       {toRead && caseLayout.parts && (
         <ToReadParts layout={caseLayout} parts={toRead.parts} lifted={!!drag} />
       )}
@@ -1415,12 +1459,13 @@ function Scene({
         caseWidth={caseLayout.caseWidth}
         front={SHELF.depth / 2}
         portrait={portrait}
+        builtIn={builtIn}
         lite={lite}
         night={night}
         onOpenBook={onSelect}
         // bedtime (T-0226): the small lamp on the tray only where the reading corner's floor lamp isn't in view
         bedtime={bed.on ? { book: bed.pillow?.color || (bed.pillow ? '#8e6b54' : null), lamp: portrait || !room.readingCorner } : null}
-        shoe={sintEve && !portrait ? shoeSpot({ caseWidth: caseLayout.caseWidth, fireplace: room.fireplace, dartsDay: dayRoom || cabinetAtFire, cabinetTop: cabinetTopAt, christmas: xmas }) : null}
+        shoe={sintEve && !portrait ? shoeSpot({ caseWidth: caseLayout.caseWidth, fireplace: room.fireplace, dartsDay: dayRoom || cabinetAtFire, cabinetTop: cabinetTopAt, christmas: xmas, builtIn }) : null}
       />
       {/* the cosy floor (T-0239): rug, blanket, tea and her Up next pile in front of the case */}
       {room.cosyFloor && (
@@ -1451,8 +1496,8 @@ function Scene({
       )}
       {/* holiday mode (30 November 2026): a suitcase by the case's right foot while a holiday is on */}
       <HolidaySuitcase caseWidth={caseLayout.caseWidth} front={SHELF.depth / 2} />
-      {/* the flower she picked in the garden today, in a vase on top of the case (TODO LIST part 2, item 10a) */}
-      <GardenVase caseWidth={caseLayout.caseWidth} top={crownTop} />
+      {/* the flower she picked in the garden today, in a vase (TODO LIST part 2, item 10a) */}
+      <GardenVase what={vase} at={vaseAt} />
       {/* not on an upright phone, like the reading corner: nobody could see them there */}
       {darts?.room && !portrait && (
         <DartsRoom
@@ -1466,6 +1511,7 @@ function Scene({
           onTrophy={darts.onTrophy}
           night={darts.room.night}
           fireplace={!!room.fireplace}
+          builtIn={builtIn}
           sign={darts.room.sign ?? null}
           festive={darts.room.festive ?? null}
         />
@@ -1877,29 +1923,7 @@ function Lights({
   )
 }
 
-/** must match WALL_HEIGHT_M in textures.ts so the gradient stops land at real heights */
-const WALL_HEIGHT = 8
-const WALL_WIDTH = 30
-const FLOOR_SIZE = 30
-
-/** rows of the wall's vertices, 10 cm apart, so the gradient's stops (0.9, 2 and 3.2 m) land on a row */
-const WALL_ROWS = WALL_HEIGHT * 10
-
-/**
- * The wall (T-0239 Design §1): its colour gradient as vertex colours, with the pattern tile
- * repeating over it both ways, so stars and petals stay crisp. Still one draw.
- */
-export function wallGeometry(wallpaper: Wallpaper): THREE.BufferGeometry {
-  const g = new THREE.PlaneGeometry(WALL_WIDTH, WALL_HEIGHT, 1, WALL_ROWS)
-  const pos = g.attributes.position
-  const colors = new Float32Array(pos.count * 3)
-  for (let i = 0; i < pos.count; i++) {
-    const c = wallColourAt(wallpaper, pos.getY(i) + WALL_HEIGHT / 2)
-    colors.set([c.r, c.g, c.b], i * 3)
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-  return g
-}
+const FLOOR_SIZE = 2 * WALL_WIDE
 
 /** A standard material that lays the tile's motifs over the vertex colours (the tile is see-through between them). */
 function wallMaterial(tile: THREE.Texture): THREE.MeshStandardMaterial {
@@ -1915,11 +1939,12 @@ function wallMaterial(tile: THREE.Texture): THREE.MeshStandardMaterial {
   return m
 }
 
-function Room({ wallpaper, pattern }: { wallpaper: Wallpaper; pattern: WallPattern }) {
-  const wallGeo = useMemo(() => wallGeometry(wallpaper), [wallpaper])
+/** The floor and the wall; on a computer (`innerWidth`: the case's) the wall has the bookcase's alcove and the ceiling in it, still one draw (D-0166). */
+function Room({ wallpaper, pattern, crownTop, innerWidth, hole }: { wallpaper: Wallpaper; pattern: WallPattern; crownTop: number; innerWidth: number | null; hole: WallHole | null }) {
+  const wallGeo = useMemo(() => roomWallGeometry({ wallpaper, crownTop, innerWidth, hole }), [wallpaper, crownTop, innerWidth, hole])
   const wallMat = useMemo(() => {
     const t = wallPatternTexture(wallpaper, pattern)
-    t.repeat.set(WALL_WIDTH / WALL_TILE_M, WALL_HEIGHT / WALL_TILE_M)
+    t.repeat.set((2 * WALL_WIDE) / WALL_TILE_M, WALL_PATTERN_H / WALL_TILE_M)
     return wallMaterial(t)
   }, [wallpaper, pattern])
   useEffect(
@@ -1946,7 +1971,7 @@ function Room({ wallpaper, pattern }: { wallpaper: Wallpaper; pattern: WallPatte
         {/* warm floorboards (T-0239 Design §2) */}
         <meshStandardMaterial map={floor} color={FLOOR_TINT} roughness={0.55} />
       </mesh>
-      <mesh position={[0, WALL_HEIGHT / 2, -SHELF.depth / 2 - 0.02]} receiveShadow geometry={wallGeo} material={wallMat} />
+      <mesh name="room-wall" receiveShadow geometry={wallGeo} material={wallMat} />
     </>
   )
 }
@@ -2119,10 +2144,11 @@ const DREAM_STARS: Array<[number, number]> = [
 ]
 
 /**
- * Little clouds and stars on top of the Someday bookcase (Hanna, 10 December 2026, T-0186). Cheap
+ * Little clouds and stars on top of the Someday bookcase (Hanna, 10 December 2026, T-0186); on a computer,
+ * whose case reaches the ceiling, they hang before its frieze (D-0166). Cheap
  * for her phone: one geometry and one material each for the clouds and the stars, no shadows, no animation.
  */
-function DreamyTop({ width, top, depth }: { width: number; top: number; depth: number }) {
+function DreamyTop({ width, top, depth, builtIn }: { width: number; top: number; depth: number; builtIn: boolean }) {
   const puff = useMemo(() => new THREE.SphereGeometry(1, 12, 8), [])
   const star = useMemo(() => new THREE.OctahedronGeometry(1, 0), [])
   useEffect(() => () => puff.dispose(), [puff])
@@ -2131,16 +2157,19 @@ function DreamyTop({ width, top, depth }: { width: number; top: number; depth: n
   const starMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffe28a', emissive: '#ffd34d', emissiveIntensity: 0.8, roughness: 0.4 }), [])
   useEffect(() => () => cloudMat.dispose(), [cloudMat])
   useEffect(() => () => starMat.dispose(), [starMat])
-  const z = depth * 0.05
+  // before the frieze: smaller, and flat against the wood
+  const k = builtIn ? 0.62 : 1
+  const base = builtIn ? top - 0.135 : top
+  const z = builtIn ? CASE_FRONT + 0.04 : depth * 0.05
   return (
     <group>
       {CLOUD_PUFFS.map(([share, puffs], c) =>
         puffs.map(([r, dx, dy], i) => (
-          <mesh key={`cloud-${c}-${i}`} geometry={puff} material={cloudMat} position={[share * width + dx, top + r * 0.75 + dy, z]} scale={[r, r * 0.8, r * 0.9]} />
+          <mesh key={`cloud-${c}-${i}`} geometry={puff} material={cloudMat} position={[share * width + dx * k, base + (r * 0.75 + dy) * k, z]} scale={[r * k, r * 0.8 * k, r * (builtIn ? 0.45 : 0.9)]} />
         )),
       )}
       {DREAM_STARS.map(([share, h], i) => (
-        <mesh key={`star-${i}`} geometry={star} material={starMat} position={[share * width, top + h, z]} scale={[0.016, 0.026, 0.008]} />
+        <mesh key={`star-${i}`} geometry={star} material={starMat} position={[share * width, base + h * k, z]} scale={[0.016, 0.026, 0.008]} />
       ))}
     </group>
   )

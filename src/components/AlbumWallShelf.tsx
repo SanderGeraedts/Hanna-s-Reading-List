@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { SHELF } from '#/lib/shelfLayout'
+import { wallFront } from '#/lib/roomWall'
 
 /**
  * Her album shelf in the book room (Hanna, 5 December 2026): a little wall shelf on the left wall,
@@ -13,11 +13,9 @@ import { SHELF } from '#/lib/shelfLayout'
  * view.
  */
 
-const WALL_Z = -SHELF.depth / 2 - 0.02
-
-/** Where it hangs: its middle along the left wall, and the plank's height. */
-export function albumShelfSpot(caseWidth: number): [number, number, number] {
-  return [-caseWidth / 2 - 0.95, 0.96, WALL_Z + 0.06]
+/** Where it hangs: its middle along the left wall, and the plank's height; `builtIn`: on the computer's wall (D-0166). */
+export function albumShelfSpot(caseWidth: number, builtIn = false): [number, number, number] {
+  return [-caseWidth / 2 - 0.95, 0.96, wallFront(builtIn) + 0.06]
 }
 
 const ALBUM_COLOURS = ['#f6c9c4', '#cfe8c6', '#fde7a9', '#cdd3f2', '#e3d6f4']

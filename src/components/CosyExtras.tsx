@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { SHELF, crownHeight } from '#/lib/shelfLayout'
+import { crownHeight } from '#/lib/shelfLayout'
+import { CASE_BACK, WALL_FIRE, ceilingAt, wallFront } from '#/lib/roomWall'
 import { MUG_COLOURS } from '#/lib/room'
 import type { Room, Wood } from '#/lib/room'
 import type { WindowView } from '#/lib/weather'
@@ -78,8 +79,6 @@ const disc = (r: number, seg = 14) => new THREE.CircleGeometry(r, seg)
 const plane = (w: number, h: number) => new THREE.PlaneGeometry(w, h)
 const ball = (r: number, seg = 8) => new THREE.SphereGeometry(r, seg, Math.max(4, seg - 2))
 
-/** The front of the wall, where things hang. */
-const WALL_Z = -SHELF.depth / 2 - 0.02
 
 // ---------------------------------------------------------------------------
 // The weather window
@@ -94,7 +93,7 @@ export const WINDOW = { w: 0.2, h: 0.26, glassW: 0.16, glassH: 0.22, sillGap: 0.
 export const ABOVE_CASE = WINDOW.h + WINDOW.sillGap
 
 /** A window's size: the small square one, or the tall one beside the computer's case (tallWindow); `panes` from bottom to top. */
-export type WindowDims = { w: number; h: number; glassW: number; glassH: number; panes?: number }
+export type WindowDims = { w: number; h: number; glassW: number; glassH: number; panes?: number; /** the curtains reach at most this far over the frame: under the ceiling (D-0166) */ curtainTop?: number }
 
 /**
  * Where the weather window hangs (its middle along the wall and its sill's height). With the
@@ -104,7 +103,8 @@ export type WindowDims = { w: number; h: number; glassW: number; glassH: number;
  */
 export function weatherWindowSpot(caseWidth: number, caseHeight: number, corner: boolean, builtIn = false): { x: number; sill: number; aboveCase: boolean } {
   const side = caseWidth / 2
-  if (corner) return { x: -side - 0.52, sill: 1.23, aboveCase: false }
+  // over the computer's case is the ceiling, or the wall that closes over its alcove: always beside it (D-0166)
+  if (corner || builtIn) return { x: -side - 0.52, sill: 1.23, aboveCase: false }
   return { x: Math.min(side * 0.5, side - WINDOW.w / 2 - 0.05), sill: caseHeight + crownHeight(builtIn) + WINDOW.sillGap, aboveCase: true }
 }
 
@@ -114,6 +114,11 @@ export function weatherWindowSpot(caseWidth: number, caseHeight: number, corner:
  * favourites hung (framesSpot).
  */
 export function gallerySpot(caseWidth: number, caseHeight: number, o: { dartsNoFire: boolean; windowBesideCase: boolean; builtIn?: boolean }): [number, number] {
+  if (o.dartsNoFire && o.builtIn && o.windowBesideCase) {
+    // nothing hangs over the computer's case (D-0166): over the dartboard, or right of it under a low ceiling
+    const ceiling = ceilingAt(caseHeight + crownHeight(true), true)
+    return ceiling === null || ceiling >= 2.2 ? [caseWidth / 2 + 0.37, 1.93] : [caseWidth / 2 + 0.75, 1.34]
+  }
   if (o.dartsNoFire) return framesSpot(caseWidth, caseHeight, o.windowBesideCase, o.builtIn)
   return [caseWidth / 2 + 0.37, 1.26]
 }
@@ -290,10 +295,12 @@ function frameGeometry(view: WindowView, sillSnow = view.sky === 'snow', dims: W
   // window's sizes times its own)
   const sx = W / WINDOW.w
   const sy = H / WINDOW.h
+  // how far the upper curtains reach over the frame
+  const upTop = Math.min(0.015 * sy, dims.curtainTop ?? Infinity)
   for (const s of [-1, 1]) {
     const x = s * (W / 2 + 0.012 * sx)
     pieces.push(
-      { geometry: box(0.05 * sx, 0.12 * sy, 0.012), color: LILAC, position: [x, H / 2 - 0.045 * sy, 0.024] },
+      { geometry: box(0.05 * sx, upTop + 0.105 * sy, 0.012), color: LILAC, position: [x, H / 2 + (upTop - 0.105 * sy) / 2, 0.024] },
       { geometry: box(0.026 * sx, 0.05 * sy, 0.014), color: LILAC, position: [x + s * 0.008 * sx, H / 2 - 0.13 * sy, 0.024] },
       { geometry: box(0.046 * sx, 0.12 * sy, 0.012), color: LILAC, position: [x + s * 0.004 * sx, -H / 2 + 0.07 * sy, 0.024], rotation: [0, 0, s * 0.06] },
       { geometry: box(0.03 * sx, 0.008 * Math.min(sy, 2), 0.018), color: CREAM, position: [x + s * 0.008 * sx, H / 2 - 0.13 * sy, 0.026] },
@@ -356,7 +363,7 @@ function WeatherWindow({
   // the Christmas room's snow (D-0113 §3): on the sill always, falling flakes in grey weather
   const sill = snow?.sill ?? view.sky === 'snow'
   const flakes = snow?.flakes ?? view.sky === 'snow'
-  const dimsKey = `${dims.w}|${dims.h}|${dims.panes ?? 0}`
+  const dimsKey = `${dims.w}|${dims.h}|${dims.panes ?? 0}|${dims.curtainTop ?? ''}`
   const starsKey = (stars ?? []).map((s) => (s.lit ? 1 : 0)).join('') + (stars?.length ? `|${stars[0].u.toFixed(3)}` : '')
   const frame = useMemo(() => frameGeometry(view, sill, dims), [view.sky, sill, dimsKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const seasonKey = season ? `${season.falling}|${season.sun}|${season.fireflies}|${season.colours.join()}` : ''
@@ -544,6 +551,34 @@ function Mug({ colour, drink, steam, still }: { colour: string; drink: Drink; st
 /** The mantel in her chosen wood (the 🎨 swatches' colours). */
 const WOOD_COLOUR: Record<Wood, string> = { walnut: '#6b4630', honey: '#bda283', whitewash: '#e6e0d6', ebony: '#2a211c', cherry: '#8a4a32' }
 
+/**
+ * The computer's fireplace, let into the wall (D-0166): a flat face, a mantel to stand things on, and the
+ * fire behind the wall's front, in the hole roomWallGeometry leaves. From its middle on the floor, z 0 at the wall.
+ */
+export function wallFireplaceGeometry(wood: Wood): THREE.BufferGeometry {
+  const { w, h, face, openW, openH, deep, mantel, hearth } = WALL_FIRE
+  const stone = '#efe6dc'
+  const soot = '#231a16'
+  const jamb = (w - openW) / 2
+  const d = face + 0.01
+  const z = face / 2 - 0.005
+  return mergePainted([
+    ...[-1, 1].map((s): Piece => ({ geometry: box(jamb, h, d), color: stone, position: [s * (w / 2 - jamb / 2), h / 2, z] })),
+    { geometry: box(openW, h - openH, d), color: stone, position: [0, openH + (h - openH) / 2, z] },
+    // the firebox behind the wall
+    { geometry: box(openW + 0.02, openH + 0.01, 0.01), color: soot, position: [0, openH / 2, -deep] },
+    ...[-1, 1].map((s): Piece => ({ geometry: box(0.01, openH + 0.01, deep), color: '#3a2c25', position: [s * (openW / 2 + 0.005), openH / 2, -deep / 2] })),
+    { geometry: box(openW + 0.02, 0.01, deep), color: soot, position: [0, openH + 0.005, -deep / 2] },
+    { geometry: box(openW, 0.01, deep + face), color: '#2d221d', position: [0, 0.005, (face - deep) / 2] },
+    // the hearthstone, the mantel and its two brackets
+    { geometry: box(hearth.w, 0.02, hearth.out), color: '#e2d6c8', position: [0, 0.01, face + hearth.out / 2] },
+    { geometry: box(mantel.w, mantel.h, mantel.out), color: WOOD_COLOUR[wood], position: [0, h + mantel.h / 2, mantel.out / 2] },
+    ...[-1, 1].map((s): Piece => ({ geometry: box(0.025, 0.06, 0.07), color: WOOD_COLOUR[wood], position: [s * (w / 2 - 0.03), h - 0.03, 0.05] })),
+    { geometry: cyl(0.02, openW * 0.8, 8), color: '#6b4630', position: [0, 0.03, -0.055], rotation: [0, 0.15, Math.PI / 2] },
+    { geometry: cyl(0.017, openW * 0.7, 8), color: '#5a3a26', position: [0.01, 0.062, -0.07], rotation: [0, -0.3, Math.PI / 2] },
+  ])
+}
+
 const FIRE = { w: 0.48, h: 0.5, d: 0.16, openW: 0.24, openH: 0.24 }
 
 function fireplaceGeometry(wood: Wood): THREE.BufferGeometry {
@@ -578,8 +613,8 @@ function flameGeometry(): THREE.BufferGeometry {
   ])
 }
 
-function Fireplace({ wood, lit, still, light }: { wood: Wood; lit: boolean; still: boolean; light: boolean }) {
-  const g = useMemo(() => fireplaceGeometry(wood), [wood])
+function Fireplace({ wood, lit, still, light, inWall }: { wood: Wood; lit: boolean; still: boolean; light: boolean; inWall: boolean }) {
+  const g = useMemo(() => (inWall ? wallFireplaceGeometry(wood) : fireplaceGeometry(wood)), [wood, inWall])
   useEffect(() => () => g.dispose(), [g])
   const f = useMemo(flameGeometry, [])
   useEffect(() => () => f.dispose(), [f])
@@ -599,15 +634,15 @@ function Fireplace({ wood, lit, still, light }: { wood: Wood; lit: boolean; stil
     if (still) return
     const t = clock.elapsedTime
     const k = 1 + 0.08 * Math.sin(t * 9) + 0.05 * Math.sin(t * 15.7)
-    if (flames.current) flames.current.scale.set(1, k, 1)
+    if (flames.current) flames.current.scale.y = k
     if (glow.current) glow.current.intensity = 0.5 * k
   })
   return (
     <group>
       <mesh geometry={g} material={m.stone} castShadow receiveShadow />
-      {lit && <mesh ref={flames} geometry={f} material={m.flame} />}
+      {lit && <mesh ref={flames} geometry={f} material={m.flame} position={[0, 0, inWall ? -0.06 : 0]} scale={[inWall ? 0.83 : 1, 1, 1]} />}
       {/* one small warm light on a computer; never on a phone (D-0111 §5) */}
-      {lit && light && <pointLight ref={glow} position={[0, 0.16, 0.18]} intensity={0.5} distance={1.6} decay={2} color="#ffb070" />}
+      {lit && light && <pointLight ref={glow} position={[0, 0.16, inWall ? 0.265 : 0.18]} intensity={0.5} distance={1.6} decay={2} color="#ffb070" />}
     </group>
   )
 }
@@ -672,10 +707,11 @@ export function CosyExtras({
   const top = caseHeight + crownHeight(builtIn) + WINDOW.sillGap
   const aboveX = Math.min(side * 0.5, side - WINDOW.w / 2 - 0.05)
   // the window above the reading corner while it is in view (Hanna, 29 November)
-  const besideCase = corner && room.readingCorner
+  const besideCase = builtIn || (corner && room.readingCorner)
+  const WALL_Z = wallFront(builtIn)
   const win = weatherWindowSpot(caseWidth, caseHeight, besideCase, builtIn)
   // beside the computer's case it is a tall window that grows with the shelf (Hanna, 2 December, D-0134)
-  const winDims: WindowDims = besideCase ? tallWindow(caseHeight + crownHeight(builtIn)) : WINDOW
+  const winDims: WindowDims = besideCase ? { ...tallWindow(caseHeight + crownHeight(builtIn)), ...(builtIn ? { curtainTop: 0.045 } : {}) } : WINDOW
   const galleryAt = gallerySpot(caseWidth, caseHeight, { dartsNoFire: gallery.dartsNoFire, windowBesideCase: besideCase && room.weatherWindow, builtIn })
   // with no current book the mug stands at the end of the top shelf's free space: the armchair
   // whose arm it stood on went (Hanna, 30 November)
@@ -707,8 +743,8 @@ export function CosyExtras({
       )}
       {/* not in frame on an upright phone (like the reading corner): its glow shows instead */}
       {room.fireplace && !portrait && (
-        <group position={[side + 0.1 + FIRE.w / 2, 0, WALL_Z + FIRE.d / 2 + 0.005]}>
-          <Fireplace wood={room.wood} lit={fire} still={still} light={!lite} />
+        <group position={builtIn ? [side + WALL_FIRE.x, 0, WALL_Z] : [side + 0.1 + FIRE.w / 2, 0, CASE_BACK + FIRE.d / 2 + 0.005]}>
+          <Fireplace inWall={builtIn} wood={room.wood} lit={fire} still={still} light={!lite} />
         </group>
       )}
     </>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { wallFront } from '#/lib/roomWall'
 import { useFrame, useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -146,11 +147,136 @@ function heartTexture(): THREE.Texture | null {
 const HEART_COLOURS = ['#f4b6cf', '#c8b1ee', '#f4b6cf', '#c8b1ee']
 const BUBBLE_COLOURS = ['#f4b6cf', '#a6dfc4', '#a8cbf2', '#c8b1ee']
 
+/** Where she runs to fetch her ball, on the floor before the case. */
+export const fetchSpot = (home: { x: number; z: number }) => new THREE.Vector3(Math.min(0, home.x + 0.9), 0, home.z + 0.15)
+
+const ROOMY = new THREE.Vector3(-0.02, 0, 0.035)
+
+export interface DogPlace {
+  /** where she rests: her basket, or by the oche or the shoe */
+  rest: THREE.Vector3
+  home: THREE.Vector3
+  /** where she does her tricks */
+  out: THREE.Vector3
+  at: BasketProps
+  /** reduce motion */
+  still: boolean
+  /** the evening beside the alcove: her pillow and tea tray lie where she would step out, so she stays where she rests */
+  inside: boolean
+  idle: DogFrame
+  /** the tub stands in the basket's place */
+  tubAtBasket: boolean
+  atOche: boolean
+  hasBook: boolean
+}
+
+/** Where she should be, how she is turned and what she does, `k` (0 to 1) into an act. Pure, so dogClear.test.ts can walk every act. */
+export function dogMove(a: ActIn, k: number, t: number, p: DogPlace): { target: THREE.Vector3; facing: number; frame: DogFrame } {
+  const { rest, home, out, at, still, inside, idle, atOche } = p
+  let target = rest
+  let facing = atOche ? OCHE_FACING : 0.35
+  let frame = idle
+  const wagging: DogFrame = { ...idle, wag: 1, wagT: t }
+  // walking between two spots: trot there, do something, trot back; in the evening she does it in her basket
+  const trip = (spot: THREE.Vector3, k: number, there: DogFrame, go = 0.2): DogFrame => {
+    if (still || (inside && rest === home)) return there
+    if (k < go) {
+      target = rest.clone().lerp(spot, k / go)
+      facing = Math.atan2(spot.x - rest.x, spot.z - rest.z)
+      return { pose: 'trot', t, wag: 0.6, wagT: t }
+    }
+    if (k > 1 - go) {
+      target = spot.clone().lerp(rest, (k - (1 - go)) / go)
+      facing = Math.atan2(rest.x - spot.x, rest.z - spot.z)
+      return { pose: 'trot', t, wag: 0.6, wagT: t }
+    }
+    target = spot
+    facing = 0.2
+    return there
+  }
+  switch (a.kind) {
+    case 'trick':
+      frame = still ? wagging : trip(out, k, trickFrame(a.trick, Math.min(1, Math.max(0, (k - 0.12) / 0.76)), t), 0.12)
+      break
+    case 'logged':
+      // she stays in her basket: sits up, turns towards the books (the case is on her left, +x)
+      // and wags; the armchair she used to trot to is gone (Hanna, 30 Nov)
+      frame = still ? wagging : loggedFrame(k, t, idle.pose)
+      // by the oche the case is on her right (−x)
+      if (!still) facing = atOche ? -LOGGED_FACING : LOGGED_FACING
+      break
+    case 'cheer':
+      frame = still ? wagging : trip(out, k, a.big && k > 0.5 ? { pose: 'hind', t, wag: 1, wagT: t } : { pose: 'spin', t, wag: 1, wagT: t }, 0.12)
+      break
+    case 'perk':
+      frame = still ? wagging : trip(out, k, { pose: 'stand', earsUp: 1, wag: 1, wagT: t, t, lookPitch: Math.abs(Math.sin(k * 12)) * 0.2 }, 0.15)
+      break
+    case 'arrive':
+      if (still) break
+      if (k < 0.5) {
+        target = new THREE.Vector3(rest.x - 0.7, 0, rest.z + 0.1).lerp(rest, k / 0.5)
+        facing = Math.PI / 2
+        frame = { pose: 'trot', t, wag: 0.8, wagT: t }
+      } else frame = k < 0.75 ? { pose: 'stand', t, lookPitch: 0.5, wag: 0.8, wagT: t } : { pose: 'stand', to: 'lie', mix: (k - 0.75) * 4, wag: 0.8, wagT: t, t }
+      break
+    case 'book':
+      if (!p.hasBook) break
+      if (!still && k < 0.6) {
+        const carry: DogFrame = { pose: 'stand', mouth: 'carry', wag: 0.8, wagT: t, t }
+        // beside the alcove she lays it down next to her basket without stepping out: right of it lie pillow and tray
+        frame = p.tubAtBasket ? carry : trip(new THREE.Vector3(home.x + at.book[0], 0, home.z + at.book[1]), (k / 0.6) * 0.5, carry, 0.4)
+        frame.mouth = 'carry'
+      } else frame = { pose: 'sit', wag: 1, wagT: t, t }
+      break
+    case 'pet':
+      frame = { pose: 'lie', to: a.roll && !still && k > 0.5 ? 'belly' : undefined, mix: a.roll ? Math.min(1, (k - 0.5) * 4) : 0, eyesClosed: 1, lean: still ? 0 : p.tubAtBasket ? 0.4 : 0.8, wag: 1, wagT: t, t }
+      break
+    case 'care':
+      if (a.action === 'fetch') frame = still ? wagging : trip(fetchSpot(home), k, inside && rest === home ? { pose: 'stand', earsUp: 1, wag: 1, wagT: t, t } : { pose: 'stand', mouth: 'carry', wag: 1, wagT: t, t })
+      else if (a.action === 'biscuit') {
+        frame = { pose: 'stand', lookPitch: -0.6, mouth: (k * 8) % 1 > 0.5 ? 'open' : 'closed', wag: 1, wagT: t, t }
+        target = inside ? rest : new THREE.Vector3(home.x + at.biscuit[0], 0, home.z + at.biscuit[1])
+      } else if (a.action === 'brush') {
+        frame = { pose: 'stand', eyesClosed: 0.7, wag: 0.8, wagT: t, t }
+        target = inside ? rest : out
+      } else {
+        frame = k < 0.7 ? { pose: 'stand', t, wag: 0.6, wagT: t } : { pose: 'shake', t, wag: 0.6, wagT: t }
+        target = p.tubAtBasket ? home : out
+      }
+      break
+  }
+  // on her back or stretched out in her basket she is longest: a little forward, off the wall and the lamp's pole
+  if (p.tubAtBasket && !atOche && target === rest && (a.kind === 'pet' || (a.kind === 'trick' && (a.trick === 'rollOver' || a.trick === 'peekaboo')))) target = rest.clone().add(ROOMY)
+  return { target, facing, frame }
+}
+
+/**
+ * How she is set down in a frame: her size, the shift that centres her over the cushion and her height.
+ * `share`: 1 in her basket, 0 on the floor. In her basket the felt toy is drawn a little smaller, so she
+ * fits in it (Hanna, 5 December 2026); a sit moves her middle backwards.
+ */
+export function settle(lows: Record<string, Support>, f: DogFrame, turn: number, share: number, bedY: number): { size: number; x: number; y: number; z: number } {
+  const none: Support = { low: 0, x: 0, z: 0 }
+  const a = lows[f.pose] ?? none
+  const b = f.to ? (lows[f.to] ?? none) : a
+  const k = f.to ? (f.mix ?? 0) : 0
+  const size = 1 - (1 - BASKET_DOG_SIZE) * share
+  const at = (key: 'low' | 'x' | 'z') => (a[key] + (b[key] - a[key]) * k) * size
+  const [c, n] = [Math.cos(turn), Math.sin(turn)]
+  return {
+    size,
+    x: -(at('x') * c + at('z') * n) * share,
+    z: -(-at('x') * n + at('z') * c) * share,
+    y: liftFor(at('low'), bedY + 0.004) * share + Math.max(0, -at('low')) * (1 - share),
+  }
+}
+
 export function DogInRoom({
   books,
   caseWidth,
   front,
   portrait,
+  builtIn = false,
   lite,
   night,
   onOpenBook,
@@ -170,6 +296,8 @@ export function DogInRoom({
   front: number
   /** an upright phone: the basket stands in front of the case's left foot, clear of the 📖 button */
   portrait: boolean
+  /** a computer: the case stands in its alcove, the wall before it (D-0166) */
+  builtIn?: boolean
   lite: boolean
   night: boolean
   onOpenBook: (id: string) => void
@@ -183,7 +311,9 @@ export function DogInRoom({
   // phone, where that spot is out of frame, in front of the case's left foot as before (T-0154
   // review): it moves right until it is clear of the round 📖 button and is drawn smaller.
   const scale = portrait ? PHONE_SCALE : 1
-  const desk = basketHome(side, front)
+  const desk = basketHome(side, front, builtIn)
+  // where her bowl, toys and envelope stand around the basket: beside the case on a computer, as before on a phone
+  const at = portrait ? PHONE_PROPS : builtIn ? BUILT_IN_PROPS : DESK_PROPS
   // drawn smaller on a phone, it can stand a little closer to the case (its back still clears the foot)
   const homeZ = portrait ? front + BASKET_BACK_PHONE : desk[2]
   const [phoneX, setPhoneX] = useState<number | null>(null)
@@ -206,7 +336,11 @@ export function DogInRoom({
     () => (byOche ? new THREE.Vector3(ocheX, 0, ocheZ) : byShoe ? new THREE.Vector3(shoeX! + SHOE_DOG[0], 0, shoeZ! + SHOE_DOG[1]) : home),
     [byOche, ocheX, ocheZ, byShoe, shoeX, shoeZ, home],
   )
-  const out = useMemo(() => rest.clone().add(new THREE.Vector3(0.06, 0, 0.26)), [rest])
+  // by the shoe or the oche she steps out in front of them, as before
+  const out = useMemo(() => rest.clone().add(new THREE.Vector3(...(rest === home ? [at.out[0], 0, at.out[1]] : [AROUND.out[0], 0, AROUND.out[1]]))), [rest, home, at])
+
+  // in the evening her pillow and tea tray lie where she would step out (beside the alcove only)
+  const inside = builtIn && !!bedtime
 
   const rig = useMemo(() => buildDog(quality), [quality])
   // each pose's lowest point, so she rests on the cushion or the floor, never in it
@@ -227,8 +361,6 @@ export function DogInRoom({
   const fav = dog?.dog.h?.t ?? ''
   const found = ((dog?.dog.y ?? '').replace(fav, '') + fav).slice(portrait ? -3 : -5)
   const envelope = !!dog?.met && (dog.walk.unseen.length ?? 0) > 0
-  // where her bowl, toys and envelope stand around the basket: beside the case on a computer, as before on a phone
-  const at = portrait ? PHONE_PROPS : DESK_PROPS
   const toys = useMemo(() => buildToys(quality, 3, { found: [...found], envelope, envelopeAt: at.envelope }), [quality, found, envelope, at])
   useEffect(
     () => () => {
@@ -512,7 +644,7 @@ export function DogInRoom({
     const t = now
     // her resting spot: the basket, or by the oche on a darts day (sitting, watching the board)
     const atOche = rest !== home
-    let target = rest
+    let target: THREE.Vector3 = rest
     let facing = atOche ? OCHE_FACING : 0.35
     let frame: DogFrame
     // resting, she breathes slowly (her middle swells and settles; slower asleep)
@@ -526,124 +658,48 @@ export function DogInRoom({
           ? { pose: 'lie', lookPitch: 0.8, wag: 0.25, breathe: 1, t, wagT: t }
           : { pose: 'sleep', eyesClosed: 1, wag: 0.08, breathe: 1, t, wagT: t }
     frame = idle
-    // walking between two spots: trot there, do something, trot back
-    const trip = (spot: THREE.Vector3, k: number, there: DogFrame, go = 0.2) => {
-      if (still) return there
-      if (k < go) {
-        target = tmp.copy(rest).lerp(spot, k / go)
-        facing = Math.atan2(spot.x - rest.x, spot.z - rest.z)
-        return { pose: 'trot' as DogPose, t, wag: 0.6, wagT: t }
-      }
-      if (k > 1 - go) {
-        target = tmp.copy(spot).lerp(rest, (k - (1 - go)) / go)
-        facing = Math.atan2(rest.x - spot.x, rest.z - spot.z)
-        return { pose: 'trot' as DogPose, t, wag: 0.6, wagT: t }
-      }
-      target = spot
-      facing = 0.2
-      return there
-    }
     props.tub.visible = props.brush.visible = props.biscuit.visible = false
     if (a) {
-      switch (a.kind) {
-        case 'trick':
-          frame = still ? { ...idle, wag: 1, wagT: t } : trip(out, k, trickFrame(a.trick, Math.min(1, Math.max(0, (k - 0.12) / 0.76)), t), 0.12)
-          break
-        case 'logged':
-          // she stays in her basket: sits up, turns towards the books (the case is on her left, +x)
-          // and wags; the armchair she used to trot to is gone (Hanna, 30 Nov)
-          frame = still ? { ...idle, wag: 1, wagT: t } : loggedFrame(k, t, idle.pose)
-          // by the oche the case is on her right (−x)
-          if (!still) facing = atOche ? -LOGGED_FACING : LOGGED_FACING
-          break
-        case 'cheer':
-          frame = still ? { ...idle, wag: 1, wagT: t } : trip(out, k, a.big && k > 0.5 ? { pose: 'hind', t, wag: 1, wagT: t } : { pose: 'spin', t, wag: 1, wagT: t }, 0.12)
-          break
-        case 'perk':
-          frame = still ? { ...idle, wag: 1, wagT: t } : trip(out, k, { pose: 'stand', earsUp: 1, wag: 1, wagT: t, t, lookPitch: Math.abs(Math.sin(k * 12)) * 0.2 }, 0.15)
-          break
-        case 'arrive': {
-          const from = tmp.set(rest.x - 0.7, 0, rest.z + 0.1)
-          if (still) break
-          if (k < 0.5) {
-            target = from.lerp(rest, k / 0.5)
-            facing = Math.PI / 2
-            frame = { pose: 'trot', t, wag: 0.8, wagT: t }
-          } else frame = k < 0.75 ? { pose: 'stand', t, lookPitch: 0.5, wag: 0.8, wagT: t } : { pose: 'stand', to: 'lie', mix: (k - 0.75) * 4, wag: 0.8, wagT: t, t }
-          break
+      const move = dogMove(a, k, t, { rest, home, out, at, still, inside, idle, tubAtBasket: builtIn, atOche, hasBook: !!nextBook.current })
+      ;({ target, facing, frame } = move)
+      if (a.kind === 'book') {
+        const b = nextBook.current
+        if (b && !still && k < 0.6) {
+          if (b.mesh.parent !== rig.mouth) rig.mouth.add(b.mesh)
+          b.mesh.position.set(0, 0, 0)
+          b.mesh.rotation.set(0, Math.PI / 2, 0)
+        } else if (b && b.mesh.parent !== floor.current) {
+          floor.current?.add(b.mesh)
+          b.mesh.position.set(home.x + at.book[0], 0.016, home.z + at.book[1])
+          b.mesh.rotation.set(-Math.PI / 2, 0, 0.4)
         }
-        case 'book': {
-          const b = nextBook.current
-          const by = tmp.set(home.x + 0.3, 0, home.z + 0.08)
-          if (b && !still && k < 0.6) {
-            if (b.mesh.parent !== rig.mouth) rig.mouth.add(b.mesh)
-            b.mesh.position.set(0, 0, 0)
-            b.mesh.rotation.set(0, Math.PI / 2, 0)
-            frame = trip(by, k / 0.6 * 0.5, { pose: 'stand', mouth: 'carry', wag: 0.8, wagT: t, t }, 0.4)
-            frame.mouth = 'carry'
-          } else if (b) {
-            if (b.mesh.parent !== floor.current) {
-              floor.current?.add(b.mesh)
-              b.mesh.position.set(by.x, 0.016, by.z)
-              b.mesh.rotation.set(-Math.PI / 2, 0, 0.4)
-            }
-            frame = { pose: 'sit', wag: 1, wagT: t, t }
-          }
-          break
-        }
-        case 'pet':
-          frame = { pose: 'lie', to: a.roll && !still && k > 0.5 ? 'belly' : undefined, mix: a.roll ? Math.min(1, (k - 0.5) * 4) : 0, eyesClosed: 1, lean: still ? 0 : 0.8, wag: 1, wagT: t, t }
-          break
-        case 'care': {
-          if (a.action === 'fetch') {
-            const far = tmp.set(Math.min(0, home.x + 0.9), 0, home.z + 0.15)
-            frame = still ? { ...idle, wag: 1, wagT: t } : trip(far, k, { pose: 'stand', mouth: 'carry', wag: 1, wagT: t, t })
-            const bk = still ? 0 : Math.sin(Math.min(1, k * 2) * Math.PI)
-            props.ball.position.set(home.x + 0.2 + (far.x - home.x - 0.2) * bk, 0.03, home.z + 0.2)
-          } else if (a.action === 'biscuit') {
-            props.biscuit.visible = k < 0.6
-            frame = { pose: 'stand', lookPitch: -0.6, mouth: k * 8 % 1 > 0.5 ? 'open' : 'closed', wag: 1, wagT: t, t }
-            target = tmp.set(home.x + 0.12, 0, home.z + 0.3)
-          } else if (a.action === 'brush') {
-            props.brush.visible = true
-            const sweep = (k * 3) % 1
-            props.brush.position.set(pos.x - 0.15 + sweep * 0.3, 0.38, pos.z)
-            frame = { pose: 'stand', eyesClosed: 0.7, wag: 0.8, wagT: t, t }
-            target = out
-          } else {
-            props.tub.visible = k < 0.7
-            frame = k < 0.7 ? { pose: 'stand', t, wag: 0.6, wagT: t } : { pose: 'shake', t, wag: 0.6, wagT: t }
-            target = out
-          }
-          break
-        }
+      } else if (a.kind === 'care') {
+        if (a.action === 'fetch') {
+          const bk = still ? 0 : Math.sin(Math.min(1, k * 2) * Math.PI)
+          // from her basket in the evening the ball rolls a little and back by itself; else as far as she runs
+          const roll = inside && rest === home ? 0.12 : fetchSpot(home).x - home.x - at.ball[0]
+          props.ball.position.set(home.x + at.ball[0] + roll * bk, 0.03, home.z + at.ball[1])
+        } else if (a.action === 'biscuit') props.biscuit.visible = k < 0.6
+        else if (a.action === 'brush') {
+          props.brush.visible = true
+          props.brush.position.set(pos.x - 0.15 + ((k * 3) % 1) * 0.3, 0.38, pos.z)
+        } else props.tub.visible = k < 0.7
       }
     }
+    // beside the computer's alcove the tub stands in the basket's place while she is washed
+    basket.root.visible = !(builtIn && props.tub.visible)
     // move and turn smoothly towards where she should be
     pos.lerp(target, 1 - Math.exp(-dt * 10))
     g.position.copy(pos)
     // in her basket she rests on its cushion; on the floor, on the floor
     const inBasket = Math.max(0, 1 - pos.distanceTo(home) / 0.15)
-    const NONE: Support = { low: 0, x: 0, z: 0 }
-    const supOf = (f: DogFrame): Support => {
-      const a = lows[f.pose] ?? NONE
-      const b = f.to ? (lows[f.to] ?? NONE) : a
-      const k = f.to ? (f.mix ?? 0) : 0
-      return { low: a.low + (b.low - a.low) * k, x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }
-    }
     // the cushion's top: a hair above the bed point, so her paws press into it a little, never float
     const settleY = (f: DogFrame, basketShare: number) => {
-      // in her basket the felt toy is drawn a little smaller, so she fits in it (Hanna, 5 December 2026)
-      const size = 1 - (1 - BASKET_DOG_SIZE) * basketShare
-      g.scale.setScalar(size)
-      const s0 = supOf(f)
-      const sp = { low: s0.low * size, x: s0.x * size, z: s0.z * size }
-      // centred over the cushion while in the basket (a sit moves her middle backwards)
-      const c = Math.cos(g.rotation.y)
-      const sn = Math.sin(g.rotation.y)
-      g.position.x -= (sp.x * c + sp.z * sn) * basketShare
-      g.position.z -= (-sp.x * sn + sp.z * c) * basketShare
-      return liftFor(sp.low, basket.bed.y + 0.004) * basketShare + Math.max(0, -sp.low) * (1 - basketShare)
+      const p = settle(lows, f, g.rotation.y, basketShare, basket.bed.y)
+      g.scale.setScalar(p.size)
+      g.position.x += p.x
+      g.position.z += p.z
+      return p.y
     }
     g.position.y = settleY(frame, inBasket)
     g.rotation.y += (facing - g.rotation.y) * (1 - Math.exp(-dt * 8))
@@ -696,17 +752,17 @@ export function DogInRoom({
     <group ref={floor}>
       <group position={home} rotation={[0, BASKET_TURN, 0]}>
         <primitive object={basket.root} onClick={onBasket} />
-        <primitive object={props.tub} position={[0.06, 0, 0.26]} />
+        <primitive object={props.tub} position={[at.tub[0], 0, at.tub[1]]} scale={builtIn ? TUB_AT_BASKET : 1} />
       </group>
       <primitive object={props.bowl} position={[home.x + at.bowl[0], 0, home.z + at.bowl[1]]} rotation={[0, BASKET_TURN, 0]} />
       <primitive object={props.biscuit} position={[home.x + at.bowl[0], 0.03, home.z + at.bowl[1]]} />
       {/* the toys lie beside the basket: on a computer in front of the case's left foot, right of the bowl */}
       <primitive object={toys} position={[home.x + at.toys[0], 0, home.z + at.toys[1]]} onClick={onToy} />
-      <primitive object={props.ball} position={[home.x + 0.2, 0.03, home.z + 0.2]} onClick={onToy} />
+      <primitive object={props.ball} position={[home.x + at.ball[0], 0.03, home.z + at.ball[1]]} onClick={onToy} />
       <primitive object={props.brush} />
       {bedtime && (
         <group position={home}>
-          <BedtimeCorner book={bedtime.book} lamp={bedtime.lamp} portrait={portrait} />
+          <BedtimeCorner book={bedtime.book} lamp={bedtime.lamp} portrait={portrait} builtIn={builtIn} />
         </group>
       )}
       <group ref={group} visible={false} onPointerDown={onDogDown} onClick={(e) => e.stopPropagation()}>
@@ -735,11 +791,15 @@ export function DogInRoom({
  */
 /** Where she sits on 5 December from the Sinterklaas shoe (x, z): left of it and a little in front, so the shoe shows beside her (Hanna, 5 December 2026). */
 export const SHOE_DOG: readonly [number, number] = [-0.2, 0.16]
-export const basketHome = (side: number, front: number): [number, number, number] => [-side - 0.38, 0, front + 0.06]
+/** On a computer beside the alcove, clear of the wall that stands further forward there (D-0166); on a phone on its side as before. */
+export const basketHome = (side: number, front: number, builtIn = false): [number, number, number] =>
+  builtIn ? [-side - 0.445, 0, wallFront(true) + 0.36] : [-side - 0.38, 0, front + 0.06]
 /** the basket's turn towards the room, and its oval's half sizes (buildBasket) */
 export const BASKET_TURN = 0.35
 /** How big she is drawn while in her basket (she grows back to 1 as she steps out), so her big felt head and paws stay inside it. */
 export const BASKET_DOG_SIZE = 0.88
+/** The tub in the basket's place, beside the alcove: as much smaller as she is there, and clear of the wall. */
+export const TUB_AT_BASKET = 0.8
 export const BASKET_RX = 0.25
 export const BASKET_RZ = 0.19
 /** Where her things stand around the basket: offsets from its centre on the floor (x, z), the envelope's in the toys' own space. */
@@ -747,9 +807,22 @@ export interface BasketProps {
   bowl: readonly [number, number]
   toys: readonly [number, number]
   envelope: readonly [number, number]
+  /** her ball */
+  ball: readonly [number, number]
+  /** where she does her tricks, is brushed and washed */
+  out: readonly [number, number]
+  /** the tub, in the basket's turned frame */
+  tub: readonly [number, number]
+  /** where she stands to eat her biscuit */
+  biscuit: readonly [number, number]
+  /** where she lays down the book she brings */
+  book: readonly [number, number]
 }
+/** her own small places around the basket, as they were before the alcove */
+const AROUND = { ball: [0.2, 0.2], out: [0.06, 0.26], tub: [0.06, 0.26], biscuit: [0.12, 0.3], book: [0.3, 0.08] } as const
 /** On an upright phone, as T-0154/T-0155 placed them: the bowl at (0.32, 0.12) in the basket's turned frame. */
 export const PHONE_PROPS: BasketProps = {
+  ...AROUND,
   bowl: [0.32 * Math.cos(0.35) + 0.12 * Math.sin(0.35), -0.32 * Math.sin(0.35) + 0.12 * Math.cos(0.35)],
   toys: [0.42, 0.06],
   envelope: [ENVELOPE_AT[0], ENVELOPE_AT[2]],
@@ -760,7 +833,14 @@ export const PHONE_PROPS: BasketProps = {
  * forward the bottom of the screen cuts them off at 1280×800), and the envelope standing up
  * between the basket and the bowl, just in front of the case's left corner.
  */
-export const DESK_PROPS: BasketProps = { bowl: [0.52, 0.06], toys: [0.8, 0.06], envelope: [-0.45, -0.07] }
+export const DESK_PROPS: BasketProps = { ...AROUND, bowl: [0.52, 0.06], toys: [0.8, 0.06], envelope: [-0.45, -0.07] }
+/**
+ * Beside the computer's alcove (D-0166): the basket stands further forward, so its things lie right of
+ * it instead of before it, where the bottom of the screen would cut them off. The bowl and the toys
+ * keep their places in front of the case's left foot. By day she steps out right of her basket, before the
+ * lamp; in the evening her pillow and tray lie there and she stays in it (dogMove's `inside`).
+ */
+export const BUILT_IN_PROPS: BasketProps = { bowl: [0.585, -0.32], toys: [0.865, -0.32], envelope: [-0.415, 0.102], ball: [0.69, -0.07], out: [0.32, 0.14], tub: [0, 0], biscuit: [0.32, 0.14], book: [-0.33, 0.075] }
 /** On an upright phone: how far right of the case's left side the basket's centre stands at least. */
 export const BASKET_IN = 0.12
 /** On an upright phone: how far in front of the case's front the basket stands (its back clears the case's foot). */

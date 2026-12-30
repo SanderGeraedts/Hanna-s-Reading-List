@@ -22,6 +22,12 @@ export const BEDTIME_SPOTS = { tray: [-0.56, 0.12] as const, pillow: [-0.22, 0.3
 /** On an upright phone, where the round buttons cover the floor either side: in front of the basket. */
 export const BEDTIME_SPOTS_PHONE = { tray: [-0.17, 0.36] as const, pillow: [0.14, 0.38] as const }
 
+/**
+ * Beside the computer's alcove (D-0166): right of the basket, the pillow and the tray before it, so both
+ * stay in view although the wall and the basket came forward.
+ */
+export const BEDTIME_SPOTS_BUILT_IN = { tray: [0.355, 0.09] as const, pillow: [0.375, -0.035] as const }
+
 export const TEA = { cup: '#f4ede2', tea: '#a5652c', saucer: '#e9dfd0', tray: '#9a6b47' }
 export const PILLOW = '#d9cbef'
 
@@ -73,8 +79,8 @@ export function lampShade(at: readonly [number, number]): THREE.BufferGeometry {
   return g
 }
 
-export function BedtimeCorner({ book, lamp, portrait = false }: { book: string | null; lamp: boolean; portrait?: boolean }) {
-  const spots = portrait ? BEDTIME_SPOTS_PHONE : BEDTIME_SPOTS
+export function BedtimeCorner({ book, lamp, portrait = false, builtIn = false }: { book: string | null; lamp: boolean; portrait?: boolean; builtIn?: boolean }) {
+  const spots = portrait ? BEDTIME_SPOTS_PHONE : builtIn ? BEDTIME_SPOTS_BUILT_IN : BEDTIME_SPOTS
   const geometry = useMemo(() => mergePainted([...trayPieces(spots.tray, lamp), ...pillowPieces(spots.pillow, book)]), [book, lamp, spots])
   useEffect(() => () => geometry.dispose(), [geometry])
   const shade = useMemo(() => (lamp ? lampShade(spots.tray) : null), [lamp, spots])

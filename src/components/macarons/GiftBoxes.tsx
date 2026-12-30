@@ -8,6 +8,7 @@ import { LabelBody } from '../sweetshop/yearShop'
 import { useNoTapThrough } from '../useSecondTap'
 import { MacaronPortrait, MacaronToy } from './MacaronToy'
 import type { Wanted, Yarn } from './useMacaronYarn'
+import { yarnKey } from './useMacaronYarn'
 
 /**
  * The year's older macarons (T-0303, D-0165): in open cardboard gift boxes in front of the stand, one per
@@ -186,7 +187,13 @@ export function BoxOpen({ box, year, yarn, wordsId, onClose, onShowBook, itemOf 
   const one = box.macarons.find((m) => m.book.id === picked) ?? null
   const { want } = yarn
   useNoTapThrough(one?.book.id)
-  useEffect(() => want(box.macarons.map((macaron) => ({ macaron, model: 'stand', place: 'open', width: OPEN_W[macaron.size] }))), [box, want])
+  // like the stand: her books are made anew all the time, and each time the painting would start over (T-0311)
+  const looks = box.macarons.map((m) => yarnKey(m, 'stand', 'open') + m.size).join('|')
+  useEffect(
+    () => want(box.macarons.map((macaron) => ({ macaron, model: 'stand', place: 'open', width: OPEN_W[macaron.size] }))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [looks, want],
+  )
   const name = MONTHS[box.month - 1]
   return (
     <Dialog

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { SHELF } from '#/lib/shelfLayout'
 import type { Book } from '#/lib/library'
 import { CASE } from '#/lib/bookcase'
-import { LAMP_AT, LAMP_FOOT, plantSpot, seasonGeometry, seasonSpot } from './RoomExtras'
+import { LAMP_AT, lampFoot, plantSpot, seasonGeometry, seasonSpot } from './RoomExtras'
 import { lemonTreeGeometry } from './LemonTree'
 import { TREE_REACH, treeSpot } from './ChristmasRoom'
 import { SUITCASE, suitcaseSpot } from './HolidaySuitcase'
@@ -87,7 +87,7 @@ for (const side of [0.45, 0.55, 0.6, 0.7, 0.8, 0.9, 1.1, 1.4]) {
       })
       expect(clear(rim)).toBe(true)
       const [lx, , lz] = LAMP_AT(side, front)
-      expect(gapTo([lx, lz])).toBeGreaterThan(LAMP_FOOT + COSY_GAP)
+      expect(gapTo([lx, lz])).toBeGreaterThan(lampFoot(false) + COSY_GAP)
       // the tray (0.2 x 0.13) and the pillow (0.26 x 0.19) at their spots from the basket
       const box = ([cx, cz]: readonly [number, number], hw: number, hd: number): Array<[number, number]> =>
         footPoints({ x: hx + cx, z: hz + cz, hw, hd, turn: 0 }, 8)

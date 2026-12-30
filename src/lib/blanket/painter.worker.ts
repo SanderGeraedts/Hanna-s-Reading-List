@@ -10,7 +10,7 @@ self.onmessage = async ({ data }: MessageEvent<Ask>) => {
   try {
     if (data.load) await loadArtwork(data.load)
     const painted = data.job && (await paint(data.job))
-    reply({ id: data.id, painted }, painted ? [painted.bitmap] : [])
+    reply({ id: data.id, painted }, painted && 'bitmap' in painted ? [painted.bitmap] : [])
   } catch (e) {
     reply({ id: data.id, failed: e instanceof Error ? e.message : 'painting failed' })
   }
