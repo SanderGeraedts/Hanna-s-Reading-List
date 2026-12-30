@@ -1,5 +1,5 @@
 import type { Sheep } from '../garden/sheep'
-import { QUILT_COLS, quiltRows } from './quilt'
+import { QUILT_COLS, quiltRows } from './quiltYarn'
 
 /**
  * Where everything on the 🌙 Night page's hill stands, in the scene's own units (T-0276 Design §5).

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import type { ComponentType } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
 import { SEASON_LABEL } from '#/lib/garden/seasons'
@@ -38,6 +39,9 @@ import { Cover } from './common'
  */
 
 const done = (l: LitConstellation) => l.nights.length === l.c.stars.length
+
+/** How a star she earned is drawn, instead of a dot: the Night page brings its golden one, so its picture stays out of the first load. */
+type StarDrawing = ComponentType<{ x: number; y: number; size: number; a: number }>
 
 /** The sky's points for the garden and the room window: 0–1 across and down, lit or still to come. */
 export function skyDots(list: readonly LitConstellation[]): Array<{ u: number; v: number; lit: boolean; size: number }> {
@@ -87,6 +91,7 @@ export function SkyPicture({
   outline = false,
   className = '',
   figures = false,
+  Star,
 }: {
   list: readonly LitConstellation[]
   bonus?: readonly Bonus[]
@@ -98,6 +103,7 @@ export function SkyPicture({
   className?: string
   /** a finished constellation's figure drawing (the Night page's card only, 4 Dec 2026) */
   figures?: boolean
+  Star?: StarDrawing
 }) {
   // with figures (the Night card) each constellation fills its box, figure and all; otherwise each in its real place
   const chart = useMemo(() => (figures ? chartLayout(list.map((l) => l.c), { x: 6, y: 6, w: width - 12, h: height - 12 }, undefined, 0.94) : null), [figures, list, width, height])
@@ -153,6 +159,14 @@ export function SkyPicture({
             {l.c.stars.map((st, j) => {
               const on = j < l.nights.length
               if (!on && !outline) return null
+              if (on && Star) {
+                const size = r * starSize(st.mag) * (finished ? 1.15 : 1)
+                return (
+                  <g key={st.name} className={finished ? 'sky-star glow' : 'sky-star'}>
+                    <Star x={at[j].x} y={at[j].y} size={size} a={size * 3.4} />
+                  </g>
+                )
+              }
               return (
                 <circle
                   key={st.name}
@@ -198,6 +212,7 @@ export function ConstellationStory({
   onShowBook,
   onClose,
   figure = false,
+  Star,
 }: {
   l: LitConstellation
   books: Book[]
@@ -205,6 +220,7 @@ export function ConstellationStory({
   onClose?: () => void
   /** draw its figure once it is finished (the Night page's card) */
   figure?: boolean
+  Star?: StarDrawing
 }) {
   const behind = constellationBooks(books, l)
   return (
@@ -216,6 +232,7 @@ export function ConstellationStory({
           width={figure ? 320 : 160}
           height={figure ? 230 : 110}
           figures={figure}
+          Star={Star}
         />
         <div>
           {/* on the Night page the panel already has the name as its title */}

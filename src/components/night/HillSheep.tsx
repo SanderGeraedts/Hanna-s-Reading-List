@@ -29,6 +29,8 @@ export const SheepShadow = ({ w, fill }: { w: number; fill: string }) => (
 export const SheepTap = ({ w }: { w: number }) => (
   <>
     <rect className="night-sheep-tap" x={-w / 2} y={-w * 0.85} width={w} height={w * 0.85} fill="transparent" />
+    {/* a dark edge under the light ring: on snow the light one alone is hard to see */}
+    <rect className="night-sheep-ring edge" x={-w * 0.6} y={-w * 1.24} width={w * 1.2} height={w * 1.36} rx={w * 0.14} fill="none" />
     <rect className="night-sheep-ring" x={-w * 0.6} y={-w * 1.24} width={w * 1.2} height={w * 1.36} rx={w * 0.14} fill="none" />
   </>
 )

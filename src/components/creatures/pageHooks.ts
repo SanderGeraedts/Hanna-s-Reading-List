@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { PHONE_OR_TOUCH_QUERY } from '#/lib/phoneLayout'
 
 // ---- page hooks -------------------------------------------------------------------------
@@ -30,6 +30,18 @@ export function useMedia(query: string) {
 
 /** A phone (Design §12): narrower than 600 px, or a finger for a pointer. */
 export const usePhone = () => useMedia(PHONE_OR_TOUCH_QUERY)
+
+const phoneMedia = () => (typeof window.matchMedia === 'function' ? window.matchMedia(PHONE_OR_TOUCH_QUERY) : null)
+const watchPhone = (tell: () => void) => {
+  const m = phoneMedia()
+  m?.addEventListener('change', tell)
+  return () => m?.removeEventListener('change', tell)
+}
+/**
+ * The same, but right from the first render on: for a page that fetches other files on a phone, where
+ * `usePhone`'s first "no" would fetch the computer's too (T-0304).
+ */
+export const usePhoneAtOnce = () => useSyncExternalStore(watchPhone, () => !!phoneMedia()?.matches, () => false)
 
 /** Reduce motion is on: nothing idles, hops or bobs; the crack is a fade. */
 export const useReducedMotion = () => useMedia('(prefers-reduced-motion: reduce)')

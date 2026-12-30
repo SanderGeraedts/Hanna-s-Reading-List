@@ -3,7 +3,7 @@ import { buildDog } from '../../src/components/dog/dogModel.ts'
 import { T, into, part, ink, tube } from './kit.js'
 
 /** `colours` red, green and blue show the page where her coat, feathering and nose are. */
-const dog = (pose, size, colours, more = {}) => {
+export const dog = (pose, size, colours, more = {}) => {
   const rig = buildDog('high', colours && { colours })
   rig.apply({ pose, t: 0, mouth: 'closed', ...more })
   rig.root.scale.multiplyScalar(size)
@@ -26,7 +26,7 @@ function shut(root, map) {
     eye.scale.setScalar(0.001)
   }
 }
-const MAP = { coat: '#ff0000', feather: '#00ff00', nose: '#0000ff' }
+export const MAP = { coat: '#ff0000', feather: '#00ff00', nose: '#0000ff' }
 export const asleep = (L, _lit, map) => part(L.floor[0] + (L.tall ? 0.07 : 0), L.floor[1], L.floor[2], (g) => g.add(dog('sleep', 0.98, map && MAP, { lookPitch: 0.3, headTilt: -0.2 })), { r: [0, L.tall ? 0.3 : -0.1, 0] })
 /** On the blanket at the foot, her head to the left. */
 export const onBlanket = (_L, lit, map) =>

@@ -17,7 +17,7 @@ import type { LitConstellation } from '#/lib/stars/starSky'
 import { moonPhase } from '#/lib/night/moon'
 import { lieAfter } from '#/lib/night/flockMoves'
 import { moversOf, nightHill, placeFlock } from '#/lib/night/flockSpots'
-import { SHARE_SCENE, SHARE_SIZE, nightShareSpec, shareNight } from '#/lib/night/nightShare'
+import { SHARE_SCENE, SHARE_SIZE, nightShareSpec, shareNight, sharePieces } from '#/lib/night/nightShare'
 import type { ShareShape } from '#/lib/night/nightShare'
 import { SEASONS } from '#/lib/garden/seasons'
 import { constellationsOf } from '#/lib/stars/constellations'
@@ -41,10 +41,12 @@ import type { Milestone } from '#/lib/night/night'
 import { Cover } from '../common'
 import { ROUND, SidePanel } from '../Dialog'
 import { DEFAULT_COLOURS, useDog } from '../dog/DogContext'
-import { usePhone, useReducedMotion, webglAvailable } from '../creatures/pageHooks'
+import { usePhoneAtOnce, useReducedMotion, webglAvailable } from '../creatures/pageHooks'
 import { playLullaby } from '../music/playLullaby'
 import { ConstellationStory } from '../StarSky'
-import { NightScene, PHONE_SCENE, WIDE_SCENE } from './NightScene'
+import { GoldenStar } from './HillPicture'
+import { NightScene } from './NightScene'
+import { PHONE_SCENE, SHARE_HILL, WIDE_SCENE } from '#/lib/night/sceneSizes'
 import { sharePictures } from './HillSheep'
 import { SHEEP_STILL_SIZE, daySheep } from '../sheep/sheepStillPaths'
 import { QuiltPicture } from './QuiltPicture'
@@ -65,7 +67,7 @@ import { SleepMonthShelf } from './SleepMonth'
  * up for whatever she taps, and below it Tonight's listening, the star list and Counting sheep.
  * Nothing plays by itself: only ▶ Lullaby, and an instrument's own ▶ in its card. Worked out
  * from her books; nothing new is saved (only the jump's "seen today" mark on this device).
- * The felt shelf of sleep reads of the month (T-0258) saves her picks in the games room.
+ * The shelf of sleep reads of the month (T-0258) saves her picks in the games room.
  */
 
 export const NIGHT_JUMP_KEY = 'hannas-reading-list:night-sheep-jumped'
@@ -169,7 +171,7 @@ export function NightPage({ books: own, today = localDay(), soundVolume = DEFAUL
   // ?preview=night-quilt… on the dev server: made-up nights and her dog
   const [demo] = useState(() => nightQuiltDemo(nightQuiltPreview()))
   const books = demo?.books ?? own
-  const phone = usePhone()
+  const phone = usePhoneAtOnce()
   const reduce = useReducedMotion()
   const dogApi = useDog()
   const steps = useMemo(() => seasonSteps(books, today), [books, today])
@@ -275,7 +277,7 @@ export function NightPage({ books: own, today = localDay(), soundVolume = DEFAUL
   const shareRef = useRef<HTMLDivElement>(null)
   const shareScene = useMemo(() => {
     const { shown: sheep, more: rest } = newestSheep(hillFlock, shape === 'tall' ? 20 : 24)
-    const on = nightHill({ ...SHARE_SCENE[shape], skyPart: shape === 'tall' ? 0.74 : 0.54, foot: 52, squares })
+    const on = nightHill({ ...SHARE_HILL[shape], squares })
     return { hill: on, sheep: placeFlock(on, sheep).flock, more: rest }
   }, [hillFlock, shape, squares])
   // the hidden copy gets the plain quilt only when it is needed: as a rule the yarn is painted into the picture
@@ -283,11 +285,14 @@ export function NightPage({ books: own, today = localDay(), soundVolume = DEFAUL
   const share = async () => {
     setShareState('busy')
     try {
+      const drawn = shareRef.current?.querySelector('svg')
+      // the toys' pictures, asked for together with the yarn
+      const pieces = drawn ? sharePieces(drawn) : undefined
       const painted = await shareYarn(quilt, shareScene.hill, SHARE_SIZE[shape].w / SHARE_SCENE[shape].w)
       flushSync(() => setSharePlain(!painted))
       const svg = shareRef.current?.querySelector('svg')
       if (!svg) return setShareState('idle')
-      const how = await shareNight(svg, shape, nightShareSpec(books, step, today), sharePictures(shareScene.sheep), painted)
+      const how = await shareNight(svg, shape, nightShareSpec(books, step, today), sharePictures(shareScene.sheep), painted, await pieces)
       painted?.image.close()
       setShareState(how === 'downloaded' ? 'saved' : 'idle')
     } catch {
@@ -346,6 +351,7 @@ export function NightPage({ books: own, today = localDay(), soundVolume = DEFAUL
           hill={hill}
           constellations={skyList}
           moon={moon}
+          season={step.season}
           sheep={placed.flock}
           quilt={quilt}
           more={more}
@@ -404,6 +410,7 @@ export function NightPage({ books: own, today = localDay(), soundVolume = DEFAUL
           hill={shareScene.hill}
           constellations={skyList}
           moon={moon}
+          season={step.season}
           sheep={shareScene.sheep}
           more={shareScene.more}
           quilt={quilt}
@@ -540,7 +547,7 @@ function NightCard({
     title = l.c.name
     body = (
       <>
-        <ConstellationStory l={l} books={books} onShowBook={onShowBook} figure />
+        <ConstellationStory l={l} books={books} onShowBook={onShowBook} figure Star={GoldenStar} />
         <Milestones list={milestonesOn(milestones, l.nights, ['stars'])} />
       </>
     )

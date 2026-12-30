@@ -1,5 +1,5 @@
 /**
- * The small felt filter for the Night page's sheep (T-0229): `PlushFelt`'s steps (a wobbly
+ * The small felt filter of the Passport's pages (made for the Night page, T-0229, which has 3D toys since T-0304): `PlushFelt`'s steps (a wobbly
  * hand-cut edge, fine fibres, a soft light from the top left, a soft shadow) scaled down for
  * pieces of 15–25 units, so a sheep's wool bumps, legs and head read as felt without blurring
  * away. One per scene, in the scene's own defs (the share copy carries its own).

@@ -6,6 +6,7 @@ import { allSheep, sheepKind } from '#/lib/garden/sheep'
 import type { SheepKind } from '#/lib/garden/sheep'
 import { daySheep, nightSheep } from '../sheep/sheepStillPaths'
 import { CREAM, PLAIN_SHADE, SHEEP_YARN } from '#/lib/night/quiltYarn'
+import { groundColour, hillSrc, starSrc } from '#/lib/night/scenePictures'
 import { NIGHT_JUMP_KEY, NightPage } from './NightPage'
 
 /** The 🌙 Night page (Hanna, 4 Dec 2026). */
@@ -179,14 +180,14 @@ describe('the Night page', () => {
     expect(asked).toEqual(['quilts'])
   })
 
-  it('draws the night in felt (T-0229) with the toy sheep on it (T-0276): one felt filter per scene, never on a sheep', () => {
+  it('draws the night without felt (T-0304) with the toy sheep on it (T-0276): one filter per scene, never on a sheep', () => {
     const { container } = render(<NightPage books={[sleepy('a', [...nights('2026-01-01', 31), ...nights('2026-10-01', 3), ...nights('2026-12-01', 4)])]} today={TODAY} />)
     const scenes = [...container.querySelectorAll('svg.night-scene')]
-    // the visible scene and the hidden share copy, each with its own filters (felt, and the soft shadow of the quilt) and its own shadow
+    // the visible scene and the hidden share copy, each with its own filter (the soft shadow of the quilt) and its own shadow
     expect(scenes).toHaveLength(2)
     const ids = scenes.map((svg) => [...svg.querySelectorAll('filter')].map((f) => f.id))
-    for (const own of ids) expect(own).toHaveLength(2)
-    expect(new Set(ids.flat()).size).toBe(4)
+    for (const own of ids) expect(own).toHaveLength(1)
+    expect(new Set(ids.flat()).size).toBe(2)
     for (const svg of scenes) {
       // every filter used in a scene is its own
       const own = [...svg.querySelectorAll('filter')].map((f) => `url(#${f.id})`)
@@ -209,8 +210,12 @@ describe('the Night page', () => {
       expect(asleep).toBe(nightSheep(kind, 'sleep'))
       expect(rest).toEqual([])
     }
-    // a drawing inside a picture loads no pictures: the share copy has none, `nightShare` paints them
-    expect(scenes[1].querySelector('image')).toBeNull()
+    // a drawing inside a picture loads no pictures: the share copy only names them, and `nightShare` fetches them on her tap
+    expect(scenes[1].querySelector('image[href]')).toBeNull()
+    const wanted = [...scenes[1].querySelectorAll('image')].map((i) => i.getAttribute('data-src'))
+    expect(wanted).toContain(hillSrc('square', 'winter'))
+    expect(wanted).toContain(starSrc)
+    expect(wanted.some((w) => w?.includes('/sheep/'))).toBe(false)
     // until its yarn comes the quilt is a plain drawing (T-0302), its patches by month: January slate, October mustard, each with its picture
     const quilt = scenes[0].querySelector('.night-quilt-on-grass') as Element
     expect(quilt.querySelector('[data-month="2026-01"]')?.getAttribute('data-patch')).toBe('#9fb1c4')
@@ -226,6 +231,17 @@ describe('the Night page', () => {
     // no felt on it, and few elements: the page holds it twice
     for (const el of quilt.querySelectorAll('[filter]')) expect(el.closest('.night-quilt-plain')).toBeNull()
     expect(quilt.querySelectorAll('*').length).toBeLessThanOrEqual(150)
+  })
+
+  it('lets the hill follow the season she is looking at (T-0304)', () => {
+    const { container } = render(<NightPage books={[sleepy('a', [...nights('2026-07-01', 3), ...nights('2026-12-01', 4)])]} today={TODAY} />)
+    const ground = () => container.querySelector('.night-stage-wrap .night-hill-plain')!.getAttribute('fill')
+    expect(ground()).toBe(groundColour('winter'))
+    fireEvent.click(screen.getByRole('button', { name: 'The season before' }))
+    expect(ground()).toBe(groundColour('autumn'))
+    fireEvent.click(screen.getByRole('button', { name: 'The season before' }))
+    expect(ground()).toBe(groundColour('summer'))
+    expect(container.querySelector('.night-share-scene .night-hill-picture')?.getAttribute('data-src')).toBe(hillSrc('square', 'summer'))
   })
 
   it('has each kind of sheep in its own colour on the plain quilt, a rare one with its edge, and few elements for a full year', () => {
