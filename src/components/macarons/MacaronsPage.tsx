@@ -129,6 +129,11 @@ export function MacaronsPage({ books: realBooks, onShowBook, now }: Props) {
   const boxW = useBoxWidth(table, boxes.length)
   useNoTapThrough(openBox ? `${openBox.month}` : null)
   useEffect(() => setBox(null), [shown])
+  // a box that a sync emptied is closed for good: filled again later, it doesn't open by itself (T-0313)
+  const boxGone = box !== null && !openBox
+  useEffect(() => {
+    if (boxGone) setBox(null)
+  }, [boxGone])
   const { open, setOpen, cardRef } = useOpenLabel('.macaron', shown)
   const openOne = newest.find((m) => m.book.id === open) ?? null
   const ids = useId().replace(/[^a-zA-Z0-9_-]/g, '')

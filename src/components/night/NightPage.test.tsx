@@ -8,6 +8,9 @@ import { daySheep, nightSheep } from '../sheep/sheepStillPaths'
 import { CREAM, PLAIN_SHADE, SHEEP_YARN } from '#/lib/night/quiltYarn'
 import { groundColour, hillSrc, starSrc } from '#/lib/night/scenePictures'
 import { NIGHT_JUMP_KEY, NightPage } from './NightPage'
+import { sheepArrive } from './sheepArrive.testing'
+
+sheepArrive()
 
 /** The 🌙 Night page (Hanna, 4 Dec 2026). */
 

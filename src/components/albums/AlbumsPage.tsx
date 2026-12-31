@@ -28,6 +28,7 @@ import { SheepCard } from '../garden/SheepCard'
 import { BingoAlbum } from '../BingoAlbum'
 import { PostcardAlbum } from '../dog/DogWalks'
 import { useDog } from '../dog/DogContext'
+import { GoldenStar } from '../night/HillPicture'
 import { ConstellationStory } from '../StarSky'
 import { QuiltPicture } from '../night/QuiltPicture'
 import { nightQuiltDemo, nightQuiltPreview } from '#/lib/nightQuiltDemo'
@@ -193,10 +194,10 @@ export function AlbumsPage({ books, accountId = null, start = null, onShowBook, 
         const pages: Page[] = list.map((l) => ({
           key: `${l.c.id}-${l.doneOn}`,
           title: '',
-          node: <ConstellationStory l={l} books={books} onShowBook={onShowBook} figure />,
+          node: <ConstellationStory l={l} books={books} onShowBook={onShowBook} figure Star={GoldenStar} />,
         }))
         if (now.filling && now.lit > 0)
-          pages.push({ key: 'filling', title: 'Being lit now', node: <ConstellationStory l={now.filling} books={books} onShowBook={onShowBook} figure /> })
+          pages.push({ key: 'filling', title: 'Being lit now', node: <ConstellationStory l={now.filling} books={books} onShowBook={onShowBook} figure Star={GoldenStar} /> })
         return pages.length ? pages : empty('Your first sleep read lights the first star.')
       }
       case 'sheep': {

@@ -3289,9 +3289,9 @@ html[data-night='on'] .sync-dot:is(.offline, .too-big) {
   min-width: 6em;
   max-width: 10em;
   padding: 0.25rem 0.45rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--card);
+  background: var(--surface-raised);
   color: var(--text);
 }
 .day-editor-actions {
@@ -3308,9 +3308,9 @@ html[data-night='on'] .sync-dot:is(.offline, .too-big) {
 .day-add {
   margin-top: 0.75rem;
   padding: 0.6rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--card-soft, var(--card));
+  background: var(--surface-raised);
 }
 .day-add-head {
   display: flex;
@@ -3321,9 +3321,9 @@ html[data-night='on'] .sync-dot:is(.offline, .too-big) {
 .day-add-search {
   flex: 1;
   padding: 0.3rem 0.5rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--card);
+  background: var(--surface-raised);
   color: var(--text);
 }
 .day-add-group {
@@ -8734,7 +8734,7 @@ button.today-item:hover {
 }
 .challenge-fits-why {
   font-size: var(--fs-small);
-  color: var(--ink-soft);
+  color: var(--muted);
   text-align: center;
   line-height: 1.15;
   overflow-wrap: anywhere;

@@ -23,7 +23,7 @@ const fold = (s: string) =>
  * reading status and the back text (what the book is about). Title matches
  * come first; a match only in the back text shows the words around it.
  */
-export function searchShelf(books: Book[], query: string, detected?: Map<string, SeriesInfo>): SearchHit[] {
+export function searchShelf(books: Book[], query: string, detected?: ReadonlyMap<string, SeriesInfo>): SearchHit[] {
   const terms = fold(query).split(/\s+/).filter(Boolean)
   if (!terms.length) return []
   const hits: Array<SearchHit & { score: number }> = []

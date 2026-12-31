@@ -27,6 +27,7 @@ vi.mock('./SheepStage', () => {
 vi.mock('../creatures/pageHooks', async (load) => ({ ...(await load<object>()), webglAvailable: () => stage.has3d }))
 
 const { NIGHT_JUMP_KEY, NightPage } = await import('./NightPage')
+;(await import('./sheepArrive.testing')).sheepArrive()
 
 const TODAY = '2026-12-29'
 const book = (n: number): Book => ({

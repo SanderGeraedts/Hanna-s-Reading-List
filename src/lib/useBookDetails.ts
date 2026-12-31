@@ -10,6 +10,12 @@ import { needsPlaces, placesPatch } from './places'
 
 const WORKERS = 3
 
+type Patch = (now: Book) => Partial<Book>
+
+/** What was found, without the fields that changed on the shelf since the looking up started: hers stay. */
+const unlessChanged = (then: Book, found: Partial<Book>): Patch => (now) =>
+  Object.fromEntries(Object.entries(found).filter(([k]) => now[k as keyof Book] === then[k as keyof Book]))
+
 const surname = (name?: string) =>
   (name ?? '')
     .toLowerCase()
@@ -105,6 +111,8 @@ export function useBookDetails(
   const borrowed = useRef(new Set<string>())
   const queue = useRef<Array<{ book: Book; genres: boolean; facts: boolean; places?: boolean }>>([])
   const running = useRef(0)
+  const shelf = useRef(books)
+  shelf.current = books
 
   useEffect(() => {
     if (!loaded) return
@@ -126,16 +134,28 @@ export function useBookDetails(
       if (genres || facts || places) queue.current.push({ book: b, genres, facts, places })
     }
 
+    // Straight away, never saved up to redraw less often (T-0312): each change makes the whole book
+    // the newest one, and what she changed on it on another device in the meantime would be lost.
+    // For the same reason a book that needs nothing any more is left alone.
+    const putOn = (id: string, patch: Patch) => {
+      const now = shelf.current.find((b) => b.id === id)
+      if (now && Object.keys(patch(now)).length) updateBook(id, patch)
+    }
+
     const work = async () => {
       running.current++
       try {
         for (let job = queue.current.shift(); job; job = queue.current.shift()) {
           const b = job.book
           try {
-            if (job.genres) updateBook(b.id, { genres: await lookUpGenres(b) })
-            if (job.facts) updateBook(b.id, await lookUpFacts(b))
+            if (job.genres) putOn(b.id, unlessChanged(b, { genres: await lookUpGenres(b) }))
+            if (job.facts) {
+              const facts = unlessChanged(b, await lookUpFacts(b))
+              // another ISBN typed meanwhile gets its own look-up; these facts are of the old one
+              putOn(b.id, (now) => (now.isbn === b.isbn ? facts(now) : {}))
+            }
             // written only if she hasn't set or emptied the places meanwhile (D-0023)
-            if (job.places) updateBook(b.id, placesPatch(await lookUpPlaces(b)))
+            if (job.places) putOn(b.id, placesPatch(await lookUpPlaces(b)))
           } catch {
             /* Open Library unreachable: try again on the next visit */
           }

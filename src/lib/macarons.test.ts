@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
 import { contrast } from './blanket/yarnColours'
-import { MACARON_W, STAGE_W, STAND_HOLDS, apart, faceOf, faceWords, macaronColours, macaronOf, macaronsIn, mix, shareOut, standOf } from './macarons'
+import { MACARON_W, STAGE_W, STAND_HOLDS, apart, faceOf, faceWords, lookOver, macaronColours, macaronOf, macaronsIn, mix, shareOut, standOf } from './macarons'
 import type { Placed } from './macarons'
 import { PASTELS, shopYearList } from './sweetShop'
 import { COVERS, macaronDemoBooks } from './macaronDemo'
@@ -344,6 +344,35 @@ describe('the cake stand', () => {
       }
     }
     expect(bad).toEqual([])
+  })
+
+  describe('one with an eye behind another goes a little aside (T-0313)', () => {
+    const macaron = year(1)[0]
+    const plates = [{ y: 0, rx: 120 }]
+    const at = (x: number, y: number, w = 50) => ({ macaron, x, y, w, tilt: 0, tier: 0 })
+    const look = (...placed: ReturnType<typeof at>[]) => {
+      lookOver(placed, plates)
+      const order = [...placed].sort((a, b) => a.y - b.y)
+      return placed.map((p) => ({ ...p, z: order.indexOf(p) }))
+    }
+    const CX = STAGE_W / 2
+
+    it('until both its eyes show, on its plate, while the one in front stays where it is', () => {
+      const [back, front] = [at(CX + 4, -4), at(CX, 6)]
+      const before = { ...front }
+      const all = look(back, front)
+      expect(front).toEqual(before)
+      expect([back.x, back.y]).not.toEqual([CX + 4, -4])
+      for (const eye of EYES) expect(seen(all[0], all, eye)).toBeGreaterThan(0.5)
+      expect(Math.hypot((back.x - CX) / 120, back.y / (0.17 * 120))).toBeLessThanOrEqual(1)
+    })
+
+    it('and nobody moves when everyone can be seen', () => {
+      const all = [at(CX - 50, -4), at(CX + 50, -4), at(CX, 10)]
+      const before = structuredClone(all.map(({ x, y }) => ({ x, y })))
+      look(...all)
+      expect(all.map(({ x, y }) => ({ x, y }))).toEqual(before)
+    })
   })
 
   it('an empty year is the empty stand', () => {

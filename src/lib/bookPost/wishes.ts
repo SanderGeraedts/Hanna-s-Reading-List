@@ -86,7 +86,7 @@ export interface Ctx {
   finished: Book[]
   /** authors (folded) she finished two or more books by */
   loved: Set<string>
-  series: Map<string, SeriesInfo>
+  series: ReadonlyMap<string, SeriesInfo>
   season: Season
 }
 

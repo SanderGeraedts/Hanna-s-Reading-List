@@ -67,6 +67,18 @@ describe('the boxes on the table', () => {
 })
 
 describe('an opened box', () => {
+  it('that a sync empties is closed for good: filled again later, it stays closed (T-0313)', () => {
+    const page = (months: number[]) => <MacaronsPage books={yearOf(months)} now={NOW} />
+    const { rerender } = render(page([2, 20]))
+    fireEvent.click(boxes()[0])
+    expect(screen.getByRole('dialog', { name: 'January 2026' })).toBeTruthy()
+    rerender(page([0, 20]))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    rerender(page([2, 20]))
+    expect(names(boxes())).toEqual(['January: a box with 2 macarons'])
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('shows every macaron of it in finish order, says how many, and what a face says', () => {
     show(yearOf([15, 20], 2026, (k) => (k === 1 ? { rating: 5 } : k === 2 ? { sleepRead: true } : {})))
     fireEvent.click(boxes()[0])

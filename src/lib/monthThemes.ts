@@ -99,7 +99,8 @@ export function monthStamp(
   // the fitting books finished in this month, each once, on its first finish that month
   const first = new Map<string, { book: Book; day: string }>()
   for (const b of books) {
-    if (sleep.has(b.id) || !fitsTheme(b, theme)) continue
+    // the days first: whether it fits compares many words, and few books were finished in this month (T-0312)
+    if (sleep.has(b.id) || !b.finished?.some((day) => day.startsWith(`${month}-`)) || !fitsTheme(b, theme)) continue
     for (const day of b.finished ?? []) {
       if (!day.startsWith(`${month}-`) || day > today) continue
       const had = first.get(b.id)

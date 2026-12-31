@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -169,5 +169,20 @@ describe('the five tabs of My books (T-0294)', () => {
   it('show only their names up to 540 px, where a finger’s bigger tabs with emoji would stick out of the pill', () => {
     expect(css).toMatch(/@media \(max-width: 540px\) \{\n  \.hub-tabs-books \.hub-emoji \{\n    display: none;/)
     expect(css).toMatch(/@media \(max-width: 350px\) \{\n  \.hub-tabs-books \.tab \{\n    padding-inline: 0\.35rem;/)
+  })
+})
+
+describe('the colours of styles.css (T-0313)', () => {
+  it('every variable used without a second choice is set somewhere', () => {
+    // set by the page itself: the Sweet shop's painted pieces (SweetShopPage.tsx)
+    const fromThePage = /^--shop-/
+    const setInCss = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]))
+    const inSource = (function read(dir: string): string {
+      return readdirSync(dir, { withFileTypes: true })
+        .map((f) => (f.isDirectory() ? read(join(dir, f.name)) : /\.tsx?$/.test(f.name) && !f.name.includes('.test.') ? readFileSync(join(dir, f.name), 'utf8') : ''))
+        .join('\n')
+    })(join(process.cwd(), 'src'))
+    const used = [...new Set([...css.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]))]
+    expect(used.filter((name) => !setInCss.has(name) && !fromThePage.test(name) && !new RegExp(`['"\`]${name}['"\`]`).test(inSource))).toEqual([])
   })
 })

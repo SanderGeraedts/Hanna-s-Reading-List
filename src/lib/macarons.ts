@@ -272,7 +272,7 @@ const STEPS = Array.from({ length: 21 }, (_, i) => i * 2 - 20)
   .sort((a, b) => Math.hypot(a.dx, a.dy * 1.5) - Math.hypot(b.dx, b.dy * 1.5))
 
 /** Whoever has an eye behind someone else goes a little aside, from the front one to the back, no further than its plate's rim. */
-function lookOver(placed: Standing[], plates: readonly Plate[]) {
+export function lookOver(placed: Standing[], plates: readonly Plate[]) {
   const left = [...placed]
   const front: Standing[] = []
   while (left.length) {
