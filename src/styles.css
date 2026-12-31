@@ -29476,20 +29476,24 @@ button.past-bracket-btn:hover {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.about-suggest,
-.about-added {
+.about-list {
+  display: grid;
+  gap: var(--space-3);
+}
+.about-suggest {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-}
-.about-suggest {
   padding: 0 var(--space-1) var(--space-2);
 }
-.about-added:empty {
-  display: none;
+/* on a phone the button has its own line, so it stays under her finger when the words change */
+@media (max-width: 540px) {
+  .about-suggest > span {
+    flex: 1 0 100%;
+  }
 }
-.about-page .dash-card > .link-btn {
+.about-list > .link-btn {
   justify-self: start;
 }
 .about-fold summary {

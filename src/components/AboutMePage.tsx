@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
-import { NEED_BOOKS, NEED_YEAR, NO_PAGES, addStart, dropStart, kindCovers, paceShown, readerLine, readerOf, slowStarsLine, usableBooks, usableLine, yearsSide } from '#/lib/aboutMe'
-import type { Kind, Reader, Unusable, YearPart, YearsSide } from '#/lib/aboutMe'
+import { NEED_BOOKS, NEED_YEAR, NO_PAGES, addStart, dropStart, latestFirst, kindCovers, paceShown, readerLine, readerOf, slowStarsLine, usableBooks, usableLine, yearsSide } from '#/lib/aboutMe'
+import type { Kind, Reader, StartSuggestion, Unusable, YearPart, YearsSide } from '#/lib/aboutMe'
 import type { seriesGroups } from '#/lib/series'
 import { longDay } from '#/lib/bookBirthdays'
 import { sleepReadIds } from '#/lib/sleepSeries'
@@ -43,7 +43,11 @@ export function AboutMePage({ books, groups, slow, onShowBook, onOpenHere, onUpd
   const usable = useMemo(() => usableBooks(books, sleep, today), [books, sleep, today])
   const n = reader.measured.length
   const enough = n >= NEED_BOOKS
-  // kept here: with the 12th book the list moves down the page, and stays as she left it
+  // busy in the list before the 12th book: it stays where it is, unfolded, until she leaves the page
+  const [stay, setStay] = useState(false)
+  /** she did something in the list: a folded one doesn't close by itself */
+  const [busy, setBusy] = useState(false)
+  const folded = enough && !stay
   const [all, setAll] = useState(false)
   const [opened, setOpened] = useState<string | null>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -54,30 +58,40 @@ export function AboutMePage({ books, groups, slow, onShowBook, onOpenHere, onUpd
       (list.current?.querySelector<HTMLElement>(`[data-book="${CSS.escape(opened)}"]`) ?? list.current)?.focus({ preventScroll: true })
     wasOpen.current = panelOpen
   }, [panelOpen, opened])
-  const [added, setAdded] = useState<{ id: string; title: string; day: string } | null>(null)
-  const missing = (usable.missing.length > 0 || added) && (
+  // start dates added on this visit: their rows stay where they are, with an Undo, so nothing moves under her finger
+  const [added, setAdded] = useState<Record<string, { row: Unusable; day: string }>>({})
+  const kept = books.flatMap((book) => {
+    const a = Object.hasOwn(added, book.id) ? added[book.id] : undefined
+    return a && book.started?.includes(a.day) ? [{ ...a, book }] : []
+  })
+  const days = new Map(kept.map((a) => [a.book.id, a.day]))
+  const still = new Set(usable.missing.map((m) => m.book.id))
+  const rows = [...usable.missing, ...kept.filter((a) => !still.has(a.book.id)).map((a) => ({ ...a.row, book: a.book, lacks: [] }))].sort(latestFirst)
+  const missing = rows.length > 0 && (
     <Missing
-      added={added && `${added.title}: started on ${longDay(added.day)}.`}
-      onUndo={() => {
-        if (added) onUpdate(added.id, dropStart(added.day))
-        setAdded(null)
-        list.current?.focus({ preventScroll: true })
+      rows={rows}
+      count={usable.missing.length}
+      days={days}
+      onStart={(row, day) => {
+        if (!enough) setStay(true)
+        setBusy(true)
+        onUpdate(row.book.id, addStart(day))
+        setAdded((now) => ({ ...now, [row.book.id]: { row, day } }))
       }}
-      onStart={(book, day) => {
-        onUpdate(book.id, addStart(day))
-        setAdded({ id: book.id, title: book.title, day })
-        // the row goes away under her finger
-        list.current?.focus({ preventScroll: true })
+      onUndo={(row, day) => {
+        onUpdate(row.book.id, dropStart(day))
+        setAdded(({ [row.book.id]: _, ...rest }) => rest)
       }}
-      missing={usable.missing}
-      folded={enough}
-      open={opened !== null || added !== null}
+      folded={folded}
+      open={busy}
       all={all}
       onAll={setAll}
       list={list}
       onOpen={({ book, lacks }) => {
         // the dates are on Reading, the pages under More
         openNextBookOn(lacks.some((l) => l !== NO_PAGES) ? 'reading' : 'more')
+        if (!enough) setStay(true)
+        setBusy(true)
         setOpened(book.id)
         onOpenHere(book.id)
       }}
@@ -95,10 +109,10 @@ export function AboutMePage({ books, groups, slow, onShowBook, onOpenHere, onUpd
           )}
         </header>
         {enough ? <Kinds reader={reader} onShowBook={onShowBook} /> : <TooFew n={n} />}
-        {!enough && missing}
+        {!folded && missing}
         {(enough || years.enough) && <Years years={years} />}
         {!enough && <Soon years={years.enough} />}
-        {enough && missing}
+        {folded && missing}
         <p className="small-text about-foot">
           {footLine(slowOn(slow, 'h'), slowOn(slow, 'q'))}{' '}
           <button type="button" className="link-btn" onClick={onSettings}>
@@ -266,7 +280,7 @@ function TooFew({ n }: { n: number }) {
     <section className="dash-card" aria-labelledby="about-few">
       <h2 id="about-few">Getting to know you as a reader</h2>
       <p>
-        This page needs {NEED_BOOKS} finished books with a start day and a page count, so that what it says is really true. {n === 0 ? 'You have none yet.' : `You have ${n}.`}
+        This page needs {NEED_BOOKS} finished books with a start date and a page count, so that what it says is really true. {n === 0 ? 'You have none yet.' : `You have ${n}.`}
       </p>
       <span className="progress-bar" role="progressbar" aria-label="Books so far" aria-valuenow={n} aria-valuemin={0} aria-valuemax={NEED_BOOKS}>
         <BarFill pct={(n / NEED_BOOKS) * 100} />
@@ -283,18 +297,23 @@ const FIRST = 10
 
 /** The finished books the page can't use yet, each with what it is missing; a tap opens the book. */
 function Missing({
-  missing,
+  rows,
+  count,
+  days,
   folded,
   open,
   all,
   onAll,
   list: ref,
   onOpen,
-  added,
   onUndo,
   onStart,
 }: {
-  missing: Unusable[]
+  /** what is missing something, and the books just given a start date */
+  rows: Unusable[]
+  count: number
+  /** the start dates added on this visit, by book */
+  days: ReadonlyMap<string, string>
   folded: boolean
   /** folded, but she was busy in it */
   open: boolean
@@ -302,27 +321,21 @@ function Missing({
   onAll: (all: boolean) => void
   list: RefObject<HTMLUListElement | null>
   onOpen: (m: Unusable) => void
-  /** the start date just added, in words */
-  added: string | null
-  onUndo: () => void
-  onStart: (book: Book, day: string) => void
+  onUndo: (row: Unusable, day: string) => void
+  onStart: (row: Unusable, day: string) => void
 }) {
-  const title = missing.length ? `${booksText(missing.length)} missing something` : 'Nothing is missing any more'
+  const title = count ? `${booksText(count)} missing something` : 'Nothing is missing any more'
+  const [said, setSaid] = useState('')
   const list = (
-    <>
-      {missing.length > 0 && <p className="muted small-text">Tap a book to fill it in. It counts straight away.</p>}
-      <div className="about-added" role="status">
-        {added && (
-          <>
-            <span>{added}</span>
-            <button type="button" className="btn small" onClick={onUndo}>
-              Undo
-            </button>
-          </>
-        )}
-      </div>
+    <div className="about-list">
+      {count > 0 && <p className="muted small-text">Tap a book to fill it in. It counts straight away.</p>}
+      <p className="visually-hidden" role="status">
+        {said}
+      </p>
       <ul className="about-missing" ref={ref} tabIndex={-1}>
-        {(all ? missing : missing.slice(0, FIRST)).map(({ book, lacks, suggest }) => (
+        {(all ? rows : rows.slice(0, FIRST)).map((row) => {
+          const { book, lacks, suggest } = row
+          return (
           <li key={book.id}>
             <button type="button" data-book={book.id} onClick={() => onOpen({ book, lacks })}>
               <Cover book={book} small />
@@ -330,26 +343,29 @@ function Missing({
                 <span>{book.title}</span> <span className="muted small-text">{lacks.join(' · ')}</span>
               </span>
             </button>
-            {suggest && (
-              <div className="about-suggest">
-                <span className="small-text">
-                  First in your calendar on {longDay(suggest.day)}
-                  {suggest.before !== undefined && `, with ${Math.round(suggest.before * 100)}% already read, so you began earlier`}
-                </span>
-                <button type="button" className="btn small" aria-label={`Use ${longDay(suggest.day)} as the start date of ${book.title}`} onClick={() => onStart(book, suggest.day)}>
-                  Use as start date
-                </button>
-              </div>
-            )}
+            <StartDate
+              title={book.title}
+              suggest={suggest}
+              added={days.get(book.id)}
+              onStart={(day) => {
+                onStart(row, day)
+                setSaid(`${book.title}: started on ${longDay(day)}.`)
+              }}
+              onUndo={(day) => {
+                onUndo(row, day)
+                setSaid(`${book.title}: start date taken back.`)
+              }}
+            />
           </li>
-        ))}
+          )
+        })}
       </ul>
-      {missing.length > FIRST && (
+      {rows.length > FIRST && (
         <button type="button" className="link-btn" aria-expanded={all} onClick={() => onAll(!all)}>
-          {all ? 'Show fewer' : `Show all ${missing.length}`}
+          {all ? 'Show fewer' : `Show all ${rows.length}`}
         </button>
       )}
-    </>
+    </div>
   )
   if (folded)
     return (
@@ -363,6 +379,38 @@ function Missing({
       <h2 id="about-missing">{title}</h2>
       {list}
     </section>
+  )
+}
+
+/** A second tap this soon after the first is the same tap. */
+const SAME_TAP = 600
+
+/** A suggested start date and its Undo: one button in one place, so a double tap does one thing. */
+function StartDate({ title, suggest, added, onStart, onUndo }: { title: string; suggest?: StartSuggestion; added?: string; onStart: (day: string) => void; onUndo: (day: string) => void }) {
+  const last = useRef(-Infinity)
+  const day = added ?? suggest?.day
+  if (!day) return null
+  const before = !added && suggest?.before
+  return (
+    <div className="about-suggest">
+      <span className="small-text">
+        {added ? 'Started on' : 'First in your calendar on'} {longDay(day)}
+        {before && `, with ${Math.round(before * 100)}% already read, so you began earlier`}
+      </span>
+      <button
+        type="button"
+        className="btn small"
+        aria-label={added ? `Undo the start date of ${title}` : `Use as start date of ${title}: ${longDay(day)}`}
+        onClick={(e) => {
+          if (e.timeStamp - last.current < SAME_TAP) return
+          last.current = e.timeStamp
+          if (added) onUndo(day)
+          else onStart(day)
+        }}
+      >
+        {added ? 'Undo' : 'Use as start date'}
+      </button>
+    </div>
   )
 }
 

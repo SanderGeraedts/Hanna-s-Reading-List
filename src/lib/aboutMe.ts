@@ -161,6 +161,8 @@ function lacksOf(b: Book, today: string): string[] {
   return out
 }
 
+export const latestFirst = (a: Unusable, b: Unusable) => (b.last ?? '').localeCompare(a.last ?? '') || a.book.title.localeCompare(b.book.title)
+
 /** Her finished books, sorted into what the page can use, sleep reads, and what is missing something. */
 export function usableBooks(books: readonly Book[], sleep: ReadonlySet<string>, today = localDay()): Usable {
   const out: Usable = { finished: 0, usable: 0, sleep: 0, missing: [] }
@@ -182,7 +184,7 @@ export function usableBooks(books: readonly Book[], sleep: ReadonlySet<string>, 
       })
     else out.usable++
   }
-  out.missing.sort((a, b) => (b.last ?? '').localeCompare(a.last ?? '') || a.book.title.localeCompare(b.book.title))
+  out.missing.sort(latestFirst)
   return out
 }
 
