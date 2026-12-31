@@ -1,5 +1,5 @@
 import type { Book, ReadingStatus } from './library'
-import { formatsOf, withFormats } from './library'
+import { RESUMED, formatsOf, withFormats } from './library'
 import { tidyTitle } from './titles'
 
 /**
@@ -71,6 +71,8 @@ export function mergeBooks(keep: Book, other: Book): Book {
     sleepRead: keep.sleepRead || other.sleepRead || undefined,
     sleepSeries: keep.sleepSeries ?? other.sleepSeries,
     seriesAsked: keep.seriesAsked || other.seriesAsked || undefined,
+    // "Still in the mood?" (T-0294): the kept copy's answer, else the other's; an answer before a resume
+    stillAsked: [keep.stillAsked, other.stillAsked].find((a) => a && !a.startsWith(RESUMED)) ?? keep.stillAsked ?? other.stillAsked,
     ratingAsked: [keep.ratingAsked, other.ratingAsked].filter(Boolean).sort().at(-1),
     challengeMonth: keep.challengeMonth ?? other.challengeMonth,
     // her passport stamp choice (T-0255): the kept copy's, else the other's

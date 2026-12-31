@@ -30,7 +30,7 @@ import { joinSeries, markSleepSeries, notInSeries, readingDay, seriesQuestions, 
 import type { Face } from '#/components/BookPanel'
 import { nearestTurn } from '#/lib/sceneMath'
 import type { InspectTarget } from '#/components/BookMesh'
-import { SORT_LABELS, inStatusOrder, localDay, statusPatch, timesRead, useLibrary } from '#/lib/library'
+import { SORT_LABELS, inStatusOrder, localDay, statusByHand, statusPatch, timesRead, useLibrary } from '#/lib/library'
 import { progressPatch } from '#/lib/readingLog'
 import type { SortKey, SyncStatus } from '#/lib/library'
 import { useSession } from '#/lib/session'
@@ -139,8 +139,10 @@ import type { View } from '#/components/PageTabs'
 import { shelfLine } from '#/lib/shelfHeader'
 import { MissingDetails } from '#/components/MissingDetails'
 const SeriesPage = lazy(() => import('#/components/SeriesPage').then((m) => ({ default: m.SeriesPage })))
+const AboutMePage = lazy(() => import('#/components/AboutMePage').then((m) => ({ default: m.AboutMePage })))
 const AuthorsPage = lazy(() => import('#/components/AuthorsPage').then((m) => ({ default: m.AuthorsPage })))
 import { authorNameKey } from '#/lib/authors'
+import { setSlow, slowOn } from '#/lib/slowBooksStore'
 import { MissingWalk, openForWalk } from '#/components/MissingWalk'
 import { isCategory, ownedDecor } from '#/lib/creatures/shop'
 import type { ShopCategory } from '#/lib/creatures/shop'
@@ -242,7 +244,7 @@ export const Route = createFileRoute('/')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'lookback' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons' | 'settings'
+    view?: 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'lookback' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'about' | 'sweets' | 'macarons' | 'settings'
     section?: SettingsSection
     game?: GameId
     year?: number
@@ -285,6 +287,8 @@ export const Route = createFileRoute('/')({
       search.view === 'passport' ||
       // ✍️ Authors (T-0260)
       search.view === 'authors' ||
+      // 🪞 About me (T-0294)
+      search.view === 'about' ||
       // 🍭 the Sweet shop (T-0265)
       search.view === 'sweets' ||
       // 🧁 the Macarons page (T-0266)
@@ -2025,6 +2029,12 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             <AuthorsPage books={books} author={authorPage} onAuthor={setAuthorPage} onShowBook={select} onAddUpNext={addUpNext} panelOpen={!!selected} />
           </PageWhileLoading>
         )}
+        {/* 🪞 which books she takes slowly, and how she is changing (T-0294) */}
+        {view === 'about' && (
+          <PageWhileLoading>
+            <AboutMePage books={books} groups={groups} slow={treatExtras.slow} onShowBook={showBook} onSettings={() => openSettings('reminders')} />
+          </PageWhileLoading>
+        )}
         {view === 'stats' && (
           <PageWhileLoading>
           <StatsPage
@@ -2303,6 +2313,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                       }
                     : undefined
                 }
+                slow={treatExtras.slow}
+                onSlow={(which, on) => updateExtras((now) => ({ ...now, slow: setSlow(now.slow, which, on) }))}
                 known={extrasKnown}
                 account={account && onSignOut ? { email: account.email, sync: shownSync, onSignOut } : undefined}
                 // the router leaves an unknown &section= in place: it is ignored here
@@ -2505,7 +2517,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           // finishing a book counts as a read, finishing it again as one more (#53)
           onStatus={(status) => {
             // no pop-up: a finished book waits under "Waiting for you" on the dashboard
-            updateBook(selected.id, statusPatch(selected, status, readingDay(selected, books)))
+            updateBook(selected.id, statusByHand(selected, status, readingDay(selected, books)))
             // a little magic when she finishes it, and the party and the next book (T-0134)
             if (status === 'read' && selected.status !== 'read') {
               sparkle()
@@ -2526,6 +2538,17 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           genreOptions={genreOptions}
           onChangeCover={() => setPickingCover(true)}
           shelf={books}
+          // the hint before a slow kind of book (T-0294), once her switches are known
+          {...(extrasKnown !== 'waiting' &&
+            slowOn(treatExtras.slow, 'h') && {
+              slowHint: {
+                groups,
+                onAbout: () => {
+                  select(null)
+                  navigate({ search: { view: 'about' } })
+                },
+              },
+            })}
           {...(selectedGroup?.key && {
             sleepSeries: { name: selectedGroup.name, on: sleepKeys.has(selectedGroup.key) },
             onSleepSeries: (on: boolean) => {

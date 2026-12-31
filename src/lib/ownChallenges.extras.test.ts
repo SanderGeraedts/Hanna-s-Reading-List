@@ -160,13 +160,15 @@ describe('the extras entry in her challenges', () => {
       colour: 'butter',
     }))
     const treats = Array.from({ length: TREATS_KEPT + 5 }, (_, i) => fullTreat(i))
-    const saved = cleanChallenges(withExtras([...monthly, ...ordinary], { treatEvery: 100, treatsFrom: MADE, treats, dog: WORST_DOG }, 2026))
+    const saved = cleanChallenges(withExtras([...monthly, ...ordinary], { treatEvery: 100, treatsFrom: MADE, treats, dog: WORST_DOG, slow: { h: 0, q: 0, u: MADE } }, 2026))
     expect(withoutExtras(saved)).toHaveLength(49)
     const extras = saved.find((c) => c.kind === 'extras')!
     // D-0120: 10 full treats and a full dog key all fit
     expect(TREATS_KEPT).toBe(10)
     expect(extras.treats!.length).toBe(TREATS_KEPT)
     expect(extras.dog).toEqual(WORST_DOG)
+    expect(extras.slow).toEqual({ h: 0, q: 0, u: MADE })
+    expect(byteSize(extras.slow)).toBeLessThan(35)
     expect(byteSize(extras)).toBeLessThan(EXTRAS_BUDGET)
     expect(byteSize(saved)).toBeLessThan(20 * 1024)
   })

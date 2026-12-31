@@ -101,6 +101,12 @@ export interface Book {
   seriesAsked?: boolean
   /** the finish day (yyyy-mm-dd) the rating pop-up last asked about, so no finish is asked twice */
   ratingAsked?: string
+  /**
+   * answered "Still in the mood for this one?" (T-0294): the start day of the read it was answered
+   * for, so it is asked once per read. Not answered, but set back to Reading after a pause:
+   * "resumed:" and that day, and the 10 days count from it. Left out = never (D-0002). See lyingStill.ts
+   */
+  stillAsked?: string
   /** the month ("2027-03") this book is the monthly challenge for (#144); see monthChallenge.ts */
   challengeMonth?: string
   /** the reading journal: a short note per day she read it (yyyy-mm-dd → note); see journal.ts */
@@ -357,6 +363,9 @@ export function hasMedal(book: Book) {
   return book.status === 'read' || (book.status === 'dnf' && timesRead(book) > 0)
 }
 
+/** What `stillAsked` starts with when it holds the day a paused book was picked up again (T-0294). */
+export const RESUMED = 'resumed:'
+
 /**
  * A new reading status, keeping count of the times read (#53): starting a
  * finished book again keeps its count, finishing it again adds one. Each
@@ -375,6 +384,16 @@ export function statusPatch(book: Book, status: ReadingStatus, day = localDay())
     ...(book.status === 'read' && { readCount: reads }),
     ...(starts && { started: [...(book.started ?? []), day].sort() }),
   }
+}
+
+/**
+ * The same, when she picks the status herself. A paused book set back to Reading has no progress that
+ * day, so the day is noted: "Still in the mood?" counts from it, unless she answered it for this read (T-0294).
+ */
+export function statusByHand(book: Book, status: ReadingStatus, day = localDay()): Partial<Book> {
+  const resumes = status === 'reading' && (book.status === 'paused' || book.status === 'dnf')
+  const answered = book.stillAsked === ([...(book.started ?? [])].sort().at(-1) ?? '-')
+  return { ...statusPatch(book, status, day), ...(resumes && !answered && { stillAsked: RESUMED + day }) }
 }
 
 function loadBooks(key: string): Book[] {

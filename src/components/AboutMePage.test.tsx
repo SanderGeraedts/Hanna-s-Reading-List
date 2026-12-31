@@ -1,0 +1,195 @@
+import { useState } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import type { Book } from '#/lib/library'
+import type { SlowBooks } from '#/lib/slowBooksStore'
+import { seriesGroups } from '#/lib/series'
+import { AboutMePage } from './AboutMePage'
+import { BookPanel } from './BookPanel'
+import { ReadingTodayCard } from './ReadingTodayCard'
+
+/** 🪞 About me on the page, the hint in the book panel, the question in Reading today (T-0294). */
+
+const DAY = 86_400_000
+const add = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
+let n = 0
+const book = (over: Partial<Book> = {}): Book => ({ id: `b${n++}`, title: `Book ${n}`, authors: [`Author ${n}`], color: '#123456', status: 'want', addedAt: 1, ...over })
+const read = (pages: number, pace: number, over: Partial<Book> = {}, end = '2026-06-30') => book({ status: 'read', readCount: 1, pages, started: [add(end, 1 - pages / pace)], finished: [end], ...over })
+const many = (k: number, make: () => Book) => Array.from({ length: k }, make)
+const normal = () => [...many(8, () => read(600, 20, { rating: 4.5 })), ...many(7, () => read(300, 60, { genres: ['Mystery'] })), ...many(8, () => read(300, 30, { rating: 4 }, '2025-06-30'))]
+
+const page = (books: Book[], slow?: SlowBooks) => {
+  const on = { show: vi.fn(), settings: vi.fn() }
+  render(<AboutMePage books={books} groups={seriesGroups(books)} slow={slow} onShowBook={on.show} onSettings={on.settings} />)
+  return on
+}
+const text = () => document.body.textContent!
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T12:00:00') })
+  localStorage.clear()
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+describe('the page', () => {
+  it('says which books are slow and fast, and compares the years', () => {
+    const on = page(normal())
+    expect(text()).toContain('From 23 finished books. Sleep reads are left out.')
+    expect(text()).toContain('You take your time with long books, and mysteries fly by.')
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(expect.arrayContaining(['About me', 'Books you take slowly', 'Books that fly by', 'This year next to last year']))
+    expect(screen.getByText('Long books, 450 or more pages, from 8 books: 20 pages a day')).toBeTruthy()
+    expect(text()).toContain('Nice to have one of these ready after a long book.')
+    expect(text()).toContain('Up to 31 December in both years: 15 books in 2026, 8 in 2025')
+    const slow = screen.getByRole('region', { name: 'Books you take slowly' })
+    const covers = within(slow).getAllByRole('button', { name: /^Open / })
+    expect(covers).toHaveLength(4)
+    fireEvent.click(covers[0])
+    expect(on.show).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Change this in Settings' }))
+    expect(on.settings).toHaveBeenCalled()
+  })
+  it('with 11 books only gets to know her; with 12 the page is there', () => {
+    const shelf = [...many(6, () => read(600, 10)), ...many(6, () => read(300, 30))]
+    page(shelf.slice(1))
+    expect(text()).toContain('You have 11.')
+    expect(screen.getByRole('progressbar', { name: 'Books so far' }).getAttribute('aria-valuenow')).toBe('11')
+    expect(screen.queryByText('Books you take slowly')).toBeNull()
+    cleanup()
+    page(shelf)
+    expect(screen.queryByText('Getting to know you as a reader')).toBeNull()
+    expect(screen.getByText('Books you take slowly')).toBeTruthy()
+    expect(text()).toContain('Up to 31 December: 0 in 2025 · 12 in 2026')
+  })
+  it('an empty shelf', () => {
+    page([])
+    expect(text()).toContain('You have none yet.')
+  })
+  it('few books with a start day, but two full years: the years show', () => {
+    page([...many(8, () => read(300, 30, { started: undefined })), ...many(8, () => read(300, 30, { started: undefined }, '2025-06-30'))])
+    expect(text()).toContain('Getting to know you as a reader')
+    expect(text()).toContain('Book length: about the same')
+    expect(text()).not.toContain('once both years')
+  })
+  it('on 1 January the last two whole years stand next to each other, named', () => {
+    vi.setSystemTime(new Date('2027-01-01T09:00:00'))
+    page(normal())
+    expect(screen.getByRole('heading', { name: '2026 next to 2025' })).toBeTruthy()
+    expect(text()).toContain('Both whole years: 15 books in 2026, 8 in 2025')
+    expect(text()).toContain('2027 next to 2026 comes here by itself, once both have 8 finished books up to the same day.')
+    expect(text()).not.toContain('This year next to last year')
+  })
+  it('on 1 January without two full years it does not say she read nothing last year', () => {
+    vi.setSystemTime(new Date('2027-01-01T09:00:00'))
+    page(normal().slice(0, 15))
+    expect(text()).toContain('This shows up once both years have 8 finished books up to the same day.')
+    expect(text()).toContain('Up to 1 January: 0 in 2026 · 0 in 2027')
+  })
+  it('the foot follows the switches', () => {
+    page([], { h: 0, q: 0, u: 1 })
+    expect(text()).toContain('Hints and questions are off.')
+    cleanup()
+    page([], { h: 0, u: 1 })
+    expect(text()).toContain('You get a small question when a book lies still.')
+  })
+})
+
+describe('the hint in the book panel', () => {
+  const panel = (b: Book, shelf: Book[], hint = true) => {
+    const onAbout = vi.fn()
+    const nothing = () => {}
+    render(
+      <BookPanel book={b} onFace={nothing} onStatus={nothing} onProgress={nothing} onUpdate={nothing} genreOptions={[]} onChangeCover={nothing} shelf={[b, ...shelf]} onMerge={nothing} onRemove={nothing} onClose={nothing}
+        {...(hint && { slowHint: { groups: seriesGroups([b, ...shelf]), onAbout } })}
+      />,
+    )
+    return onAbout
+  }
+  it('stands under Status for a long book, and leads to About me', () => {
+    const onAbout = panel(book({ pages: 700 }), normal())
+    expect(screen.getByText('One to take slowly')).toBeTruthy()
+    expect(text()).toContain('this one maybe 5 weeks. You often love them, with 4½ stars on average.')
+    fireEvent.click(screen.getByRole('button', { name: 'See About me' }))
+    expect(onAbout).toHaveBeenCalled()
+  })
+  it('not when she turned it off, not for another kind, not once she reads it', () => {
+    panel(book({ pages: 700 }), normal(), false)
+    panel(book({ pages: 300 }), normal())
+    panel(book({ pages: 700, status: 'reading' }), normal())
+    expect(screen.queryByText('One to take slowly')).toBeNull()
+  })
+})
+
+describe('the question in Reading today', () => {
+  const still = (id: string, over: Partial<Book> = {}) => book({ id, title: id, status: 'reading', pages: 400, progress: 0.3, started: ['2026-12-01'], readingLog: { '2026-12-05': 0.3 }, ...over })
+  const other = () => book({ id: 'other', title: 'Other', status: 'reading', pages: 300, progress: 0.1, started: ['2026-12-01'], readingLog: { '2026-12-30': 0.1 } })
+  let shelf: Book[] = []
+  function Card({ first, ask = true }: { first: Book[]; ask?: boolean }) {
+    const [books, setBooks] = useState(first)
+    shelf = books
+    return <ReadingTodayCard books={books} onShowBook={() => {}} onUpdate={(id, p) => setBooks((all) => all.map((b) => (b.id === id ? { ...b, ...(typeof p === 'function' ? p(b) : p) } : b)))} askStill={ask} />
+  }
+  const asked = () => screen.queryByRole('group', { name: / is lying still$/ })
+  const get = (id: string) => shelf.find((b) => b.id === id)!
+  const titles = () => [...document.querySelectorAll('.reading-row strong:first-child')].map((e) => e.textContent).filter((t) => t !== 'Still in the mood for this one?')
+
+  it('stands under the book itself, on top, without a word about days', () => {
+    render(<Card first={[other(), still('Winter')]} />)
+    expect(asked()!.closest('li')!.textContent).toContain('Winter')
+    expect(titles()).toEqual(['Winter', 'Other'])
+    expect(asked()!.textContent).toBe('Still in the mood for this one?Putting it aside for a while is fine. Your place is kept.Keep it herePause it')
+  })
+  it('Pause it: paused with the progress kept, said, and the focus on its title', () => {
+    render(<Card first={[other(), still('Winter'), still('Summer', { readingLog: { '2026-12-06': 0.1 } })]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Pause it' }))
+    expect(get('Winter')).toMatchObject({ status: 'paused', progress: 0.3, stillAsked: '2026-12-01' })
+    expect(screen.getByText('Paused').getAttribute('role')).toBe('status')
+    // "Paused: Winter" stands right below: only one of the two is seen
+    expect(screen.getByText('Paused').className).toBe('visually-hidden')
+    expect(document.activeElement?.textContent).toBe('Winter')
+    // one at a time: the next one waits for another visit
+    expect(asked()).toBeNull()
+    cleanup()
+    render(<Card first={shelf} />)
+    expect(asked()!.getAttribute('aria-label')).toBe('Summer is lying still')
+  })
+  it('Keep it here only closes it, for good', () => {
+    render(<Card first={[other(), still('Winter')]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Keep it here' }))
+    expect(get('Winter')).toMatchObject({ status: 'reading', stillAsked: '2026-12-01' })
+    expect(screen.getByText('It stays on Reading.').className).not.toContain('visually-hidden')
+    expect(titles()).toEqual(['Winter', 'Other'])
+    cleanup()
+    render(<Card first={shelf} />)
+    expect(asked()).toBeNull()
+  })
+  it('reading on is an answer too, here or elsewhere', () => {
+    render(<Card first={[other(), still('Winter')]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Winter: 10 pages on' }))
+    expect(asked()).toBeNull()
+    expect(get('Winter').stillAsked).toBe('2026-12-01')
+    expect(titles()).toEqual(['Winter', 'Other'])
+    cleanup()
+    // progress in the book panel after the question was shown; still again 10 days later
+    render(<Card first={[other(), still('Winter')]} />)
+    expect(asked()).toBeTruthy()
+    cleanup()
+    render(<Card first={[other(), still('Winter', { readingLog: { '2026-12-05': 0.3, '2026-12-15': 0.1 } })]} />)
+    expect(asked()).toBeNull()
+  })
+  it('not with the switch off, and it works in a browser that refuses storage', () => {
+    render(<Card first={[other(), still('Winter')]} ask={false} />)
+    expect(asked()).toBeNull()
+    cleanup()
+    const real = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')!
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get: () => { throw new Error('refused') } })
+    try {
+      render(<Card first={[other(), still('Winter')]} />)
+      expect(asked()).toBeTruthy()
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', real)
+    }
+  })
+})

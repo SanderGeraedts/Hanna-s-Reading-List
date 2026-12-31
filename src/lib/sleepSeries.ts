@@ -49,8 +49,7 @@ export function isSleepRead(book: Book, books: Book[], groups: Groups = seriesGr
 }
 
 /** The ids of every sleep read on the shelf, ticked itself or through its series. */
-export function sleepReadIds(books: Book[]): Set<string> {
-  const groups = seriesGroups(books)
+export function sleepReadIds(books: Book[], groups: Groups = seriesGroups(books)): Set<string> {
   const keys = sleepSeriesKeys(books, groups)
   return new Set(books.filter((b) => b.sleepRead || keys.has(groups.get(b.id)?.key ?? '')).map((b) => b.id))
 }

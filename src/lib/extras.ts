@@ -45,6 +45,8 @@ import type { Tree } from './tree/store'
 import { cleanSdMonth } from './somedayMonth/store'
 import type { SdMonth } from './somedayMonth/store'
 import { cleanSeat } from './music/seat'
+import { cleanSlow } from './slowBooksStore'
+import type { SlowBooks } from './slowBooksStore'
 
 /**
  * The extras entry (D-0107): small settings that ride in her own challenges, so the server at
@@ -69,6 +71,8 @@ import { cleanSeat } from './music/seat'
  *
  * And her seat in the orchestra (T-0281, D-0150): one `seat` key, the years she changed between
  * oboe and clarinet, 40 bytes at most (music/seat.ts, no imports).
+ *
+ * And the two switches of Slow books (T-0294): one `slow` key, under 35 bytes (slowBooksStore.ts, no imports).
  *
  * And her real concerts (5 December 2026): one `concerts` key, at most 16 entries (concerts.ts).
  * And her podcasts (5 December 2026): one `podcasts` key, a bookmark per podcast, at most 6 and
@@ -167,6 +171,8 @@ export interface Extras {
   sdMonth?: SdMonth
   /** her seat in the orchestra: '26c27o', the years she changed instrument (T-0281, D-0150), 40 bytes at most */
   seat?: string
+  /** Slow books: the hint and the question, off or on (T-0294), under 35 bytes */
+  slow?: SlowBooks
 }
 
 /** at most 10 treats waiting at once (Hanna's cap, D-0120 §1; 7 from 19 to 24 Dec 2026 for 🐨 Home, D-0143, back to 10 when Home went, D-0145) */
@@ -219,6 +225,7 @@ export function extrasOf(list: readonly OwnChallenge[]): Extras {
     ...(e.tree !== undefined && { tree: e.tree }),
     ...(e.sdMonth !== undefined && { sdMonth: e.sdMonth }),
     ...(e.seat !== undefined && { seat: e.seat }),
+    ...(e.slow !== undefined && { slow: e.slow }),
   }
 }
 
@@ -226,7 +233,7 @@ export const extrasEmpty = (x: Extras) =>
   x.treatEvery === undefined && !x.treats?.length && !Object.keys(x.keptDays ?? {}).length && !Object.keys(x.darts ?? {}).length &&
   !Object.keys(x.dog ?? {}).length && !Object.keys(x.practice ?? {}).length && !Object.keys(x.repaired ?? {}).length &&
   !Object.keys(x.holiday ?? {}).length && !Object.keys(x.goals ?? {}).length && !Object.keys(x.awards ?? {}).length &&
-  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen && !x.village?.length && !x.garden && !x.pack?.length && !x.attic && !x.bind && !x.post && !x.veg && !x.tree && !x.sdMonth && !x.seat
+  !Object.keys(x.checkout ?? {}).length && !x.sint && !x.concerts?.length && !x.arrange && !x.podcasts?.length && !x.treehouse && !x.listen && !x.village?.length && !x.garden && !x.pack?.length && !x.attic && !x.bind && !x.post && !x.veg && !x.tree && !x.sdMonth && !x.seat && !x.slow
 
 /** The entry that carries the extras, with its filler fields (D-0107 §1). */
 export function extrasEntry(x: Extras, year: number): OwnChallenge {
@@ -264,6 +271,7 @@ export function extrasEntry(x: Extras, year: number): OwnChallenge {
     ...(x.tree && { tree: x.tree }),
     ...(x.sdMonth && { sdMonth: x.sdMonth }),
     ...(x.seat && { seat: x.seat }),
+    ...(x.slow && { slow: x.slow }),
   }
 }
 
@@ -327,7 +335,7 @@ export function cleanTreat(raw: unknown): Treat | null {
  */
 export function cleanExtras(raw: Record<string, unknown>, year: number): Extras {
   const out: Extras = {}
-  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen, village, garden, pack, bind, post, veg, tree, sdMonth, seat } = raw
+  const { treatEvery, treatsFrom, treats, keptDays, darts, dog, practice, repaired, holiday, goals, awards, checkout, sint, concerts, arrange, podcasts, treehouse, listen, village, garden, pack, bind, post, veg, tree, sdMonth, seat, slow } = raw
   if (
     isInt(treatEvery, TREAT_EVERY_MIN, TREAT_EVERY_MAX) &&
     typeof treatsFrom === 'number' &&
@@ -411,6 +419,9 @@ export function cleanExtras(raw: Record<string, unknown>, year: number): Extras 
   // her seat in the orchestra (T-0281): 40 bytes at most, kept before the treats
   const seatClean = cleanSeat(seat)
   if (seatClean) out.seat = seatClean
+  // the switches of Slow books (T-0294): under 35 bytes, kept before the treats
+  const slowClean = cleanSlow(slow)
+  if (slowClean) out.slow = slowClean
   if (Array.isArray(treats)) {
     const seen = new Set<string>()
     const list: Treat[] = []

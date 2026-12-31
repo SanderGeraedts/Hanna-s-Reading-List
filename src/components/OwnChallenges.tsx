@@ -56,6 +56,7 @@ import { mergeSdMonth, sdMonthToSaveBack } from '#/lib/somedayMonth/store'
 import type { PendingPractice } from '#/lib/practice'
 import { cleanPendingSeat, seatIn, seatToSaveBack } from '#/lib/music/seat'
 import type { PendingSeat } from '#/lib/music/seat'
+import { mergeSlow, slowToSaveBack } from '#/lib/slowBooksStore'
 import { loadChallenges, saveChallenges } from '#/server/shelf'
 
 const localKey = (accountId: string | null) => `hannas-reading-list:own-challenges:${accountId ?? 'local'}`
@@ -191,12 +192,14 @@ export function useOwnChallenges(accountId: string | null) {
           const sdBack = sdMonthToSaveBack(fromServer.sdMonth, mergeSdMonth(extrasOf(local).sdMonth, device.sdMonth))
           // a pick of her instrument that never reached the server (T-0281): laid on the server's seat, saved back
           const seatBack = seatToSaveBack(fromServer.seat, readPendingSeat(key))
+          // the Slow books switches (T-0294): the newest change wins, also when an older app dropped them
+          const slowBack = slowToSaveBack(fromServer.slow, mergeSlow(extrasOf(local).slow, device.slow))
           writeLocal(key, remote)
           setList(remote)
           if (!tick) writePending(key, null)
           if (!seatBack) writePendingSeat(key, null)
-          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack || gardenBack || packBack || bindBack || postBack || vegBack || treeBack || sdBack || seatBack) {
-            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }), ...(gardenBack && { garden: gardenBack }), ...(packBack && { pack: packBack }), ...(postBack && { post: postBack }), ...(bindBack && { bind: bindBack }), ...(vegBack && { veg: vegBack }), ...(treeBack && { tree: treeBack }), ...(sdBack && { sdMonth: sdBack }) }
+          if (back || dogBack || tick || repairBack || checkoutBack || sintBack || concertsBack || arrangeBack || gardenBack || packBack || bindBack || postBack || vegBack || treeBack || sdBack || seatBack || slowBack) {
+            const x: Extras = { ...fromServer, ...(back && { keptDays: back }), ...(dogBack && { dog: dogBack }), ...(repairBack && { repaired: repairBack }), ...(checkoutBack && { checkout: checkoutBack }), ...(sintBack && { sint: sintBack }), ...(concertsBack && { concerts: concertsBack }), ...(arrangeBack && { arrange: arrangeBack }), ...(gardenBack && { garden: gardenBack }), ...(packBack && { pack: packBack }), ...(postBack && { post: postBack }), ...(bindBack && { bind: bindBack }), ...(vegBack && { veg: vegBack }), ...(treeBack && { tree: treeBack }), ...(sdBack && { sdMonth: sdBack }), ...(slowBack && { slow: slowBack }) }
             if (tick) {
               if (tick.practice) x.practice = tick.practice
               else delete x.practice
@@ -311,6 +314,10 @@ export function useOwnChallenges(accountId: string | null) {
     const sdMonth = mergeSdMonth(next.sdMonth, before.sdMonth)
     if (sdMonth) x.sdMonth = sdMonth
     else delete x.sdMonth
+    // the Slow books switches (T-0294): the newest change, also against a view that loaded before it
+    const slow = mergeSlow(before.slow, next.slow)
+    if (slow) x.slow = slow
+    else delete x.slow
     // her seat (T-0281) changes only through `updateExtras`: a view that loaded before a pick never undoes it
     if (!fresh) {
       if (before.seat) x.seat = before.seat

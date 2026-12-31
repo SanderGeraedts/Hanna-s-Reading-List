@@ -268,6 +268,8 @@ export const HUBS: readonly Hub[] = [
     subs: [
       { view: 'series', label: '🗂️ Series' },
       { view: 'stats', label: '📈 Stats' },
+      // 🪞 About me (T-0294): how she reads, worked out from her books
+      { view: 'about', label: '🪞 About me' },
       { view: 'albums', label: '🖼️ Albums' },
       // ✍️ Authors (T-0260; a tab here since Hanna, 27 Dec 2026)
       { view: 'authors', label: '✍️ Authors' },

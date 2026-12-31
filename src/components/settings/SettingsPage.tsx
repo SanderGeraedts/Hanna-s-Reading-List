@@ -5,6 +5,8 @@ import { FONTS } from '#/lib/look'
 import { NIGHT_MODES } from '#/lib/room'
 import type { Room } from '#/lib/room'
 import type { Holiday } from '#/lib/holidayStore'
+import { slowOn } from '#/lib/slowBooksStore'
+import type { SlowBooks, SlowSwitch } from '#/lib/slowBooksStore'
 import { SETTINGS_SECTIONS } from '#/lib/settingsSections'
 import type { SettingsSection } from '#/lib/settingsSections'
 import type { AccountData } from '../OwnChallenges'
@@ -30,6 +32,9 @@ export interface SettingsPageProps {
   dartsLook: { note: string | null } | null
   holiday: Holiday | undefined
   onHoliday: (change: (now: Holiday | undefined) => Holiday | undefined) => void
+  /** Slow books (T-0294): the hint and the question, on unless she turned them off */
+  slow: SlowBooks | undefined
+  onSlow: (which: SlowSwitch, on: boolean) => void
   companion?: CompanionChoice
   /** whether her account's saved settings are in */
   known: AccountData
@@ -62,7 +67,7 @@ function goTo(id: string) {
  * ☰ menu, 🎨 Your room and Darts › More as they were, and are stored where they always were (this
  * device or her account); 🎨 keeps the decorating (D-0148).
  */
-export function SettingsPage({ books, room, onRoom, darts, dartsLook, holiday, onHoliday, companion, known, account, section, asked = 0, onStorytel, onDecorate }: SettingsPageProps) {
+export function SettingsPage({ books, room, onRoom, darts, dartsLook, holiday, onHoliday, slow, onSlow, companion, known, account, section, asked = 0, onStorytel, onDecorate }: SettingsPageProps) {
   const [picking, setPicking] = useState(false)
   const everywhere = !!account
   // the page moved: taps and clicks do nothing for a moment (the keyboard always works)
@@ -169,6 +174,20 @@ export function SettingsPage({ books, room, onRoom, darts, dartsLook, holiday, o
             <WhenKnown known={known}>{null}</WhenKnown>
           </SettingsGroup>
         )}
+        {/* the hint and the question of 🪞 About me (T-0294) */}
+        <SettingsGroup label="Slow books">
+          <WhenKnown known={known}>
+            <label className="room-toggle">
+              <input type="checkbox" checked={slowOn(slow, 'h')} onChange={(e) => onSlow('h', e.target.checked)} />
+              <span>A hint before a slow kind of book</span>
+            </label>
+            <label className="room-toggle">
+              <input type="checkbox" checked={slowOn(slow, 'q')} onChange={(e) => onSlow('q', e.target.checked)} />
+              <span>A question when a book lies still</span>
+            </label>
+            <Kept everywhere={everywhere} />
+          </WhenKnown>
+        </SettingsGroup>
       </SettingsCard>
     ),
     darts: (

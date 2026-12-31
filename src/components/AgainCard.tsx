@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Book } from '#/lib/library'
-import { localDay, statusPatch } from '#/lib/library'
+import { localDay, statusByHand } from '#/lib/library'
 import { bookOfTheDay, stoppedAtText } from '#/lib/didNotFinish'
 import { Cover } from './common'
 
@@ -33,7 +33,7 @@ export function AgainCard({ books, onShowBook, onUpdate, day }: Props) {
 
   const tryAgain = (b: Book) => {
     // keeps the progress: back under Currently reading, with its bookmark
-    onUpdate(b.id, (current) => statusPatch(current, 'reading'))
+    onUpdate(b.id, (current) => statusByHand(current, 'reading'))
     setBackTitle(b.title)
     setMoveFocus(true)
   }
