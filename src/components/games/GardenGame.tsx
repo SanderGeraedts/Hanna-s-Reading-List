@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
 import type { Book } from '#/lib/library'
 import {
@@ -22,9 +22,12 @@ import {
 } from '#/lib/walledGarden'
 import type { Code, Garden } from '#/lib/walledGarden'
 import { playChime, playPop } from './gameSound'
-import { GardenThing, WalledBackdrop, fromLawn, lawnPoint } from './GardenArt'
-import { PlushFelt } from '../PlushFelt'
+import { useGamePicturesSoon } from '#/lib/gameArt/pictures'
+import { GARDEN_VIEWS, UNIT, backToFront, freeSpot, fromLawn, lawnPoint } from '#/lib/gameArt/lawn'
+import type { GardenView } from '#/lib/gameArt/lawn'
+import { EmptyLine, GardenThing, WalledBackdrop, middleAbove, thingFile } from './GardenArt'
 import { useSecondTap } from '../useSecondTap'
+import { useStillTouch } from './useStillTouch'
 
 interface Props {
   books: readonly Book[]
@@ -47,6 +50,20 @@ interface Drag {
   moved: boolean
 }
 
+/** A phone has a taller picture of its own,. */
+const TALL = '(max-width: 599px)'
+function watchTall(tell: () => void) {
+  const m = globalThis.matchMedia?.(TALL)
+  m?.addEventListener?.('change', tell)
+  return () => m?.removeEventListener?.('change', tell)
+}
+const useGardenView = (): GardenView =>
+  useSyncExternalStore(
+    watchTall,
+    () => (globalThis.matchMedia?.(TALL).matches ? 'tall' : 'wide'),
+    () => 'wide',
+  )
+
 /** "acorn" -> "Acorn", for a line that starts with the name (UX review, T-0176) */
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const a = (code: Code) => (/^[aeiou]/.test(nameOf(code)) ? `an ${nameOf(code)}` : `a ${nameOf(code)}`)
@@ -67,16 +84,27 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
   const cells = cellsOf(garden)
   const waiting = packetsWaiting(garden, earned)
   const placed = (garden?.p ?? []).map(readPlaced)
-  // the scene's one felt filter (T-0230 round 2), shared by the board, the picture and the dragged thing
-  const felt = `wg-felt-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const view = useGardenView()
+  const { w: wide, h: high } = GARDEN_VIEWS[view]
   const [selected, setSelected] = useState<Sel | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const [said, setSaid] = useState('')
   const justDragged = useRef(false)
   const svgRef = useRef<SVGSVGElement>(null)
+  useStillTouch(svgRef, '.wg-placed')
+  // "Place it" by keyboard: the button goes, so the focus goes on to the thing it placed
+  const focusPlaced = useRef<number | null>(null)
+  useEffect(() => {
+    if (focusPlaced.current === null) return
+    svgRef.current?.querySelector<SVGGElement>(`[data-placed="${focusPlaced.current}"]`)?.focus()
+    focusPlaced.current = null
+  }, [garden?.p.length])
   const cellRefs = useRef<(HTMLButtonElement | null)[]>([])
   const now = () => Date.now()
   const next = earned[garden?.o ?? 0]
+  // what two twins on the board grow into, and what is in the next packet: their pictures are there before they are
+  const twins = cells.map((code, i) => (cells.indexOf(code) < i ? mergeOf(code, code) : null))
+  useGamePicturesSoon([...twins, ...(waiting > 0 && next ? packetItems(next) : [])].flatMap((c) => (c ? [thingFile(c)] : [])))
   // the button stays where it is with the next packet behind it: a double tap opens one (T-0307)
   const secondTap = useSecondTap()
 
@@ -116,6 +144,9 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
     setSaid(`The ${nameOf(code)} is in the garden. Drag it to move it.`)
   }
 
+  /** Where a new thing can be seen and pressed: as near as can be to this spot, or to the next one in turn. */
+  const freeFor = (code: Code, near = spotFor(placed.length)) => freeSpot(placed, code, near)
+
   const svgPoint = (clientX: number, clientY: number) => {
     const svg = svgRef.current
     const m = svg?.getScreenCTM?.()
@@ -124,7 +155,7 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
     pt.x = clientX
     pt.y = clientY
     const p = pt.matrixTransform(m.inverse())
-    return fromLawn(p.x, p.y)
+    return { px: p.x, py: p.y }
   }
 
   const onCellClick = (i: number) => {
@@ -178,18 +209,28 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
     if (d.from.kind === 'cell') {
       if (cellEl) moveTo(d.from.i, Number(cellEl.getAttribute('data-cell')))
       else if (onPicture) {
-        const p = svgPoint(e.clientX, e.clientY)
+        const at = svgPoint(e.clientX, e.clientY)
         const code = cells[d.from.i]
-        if (p && code && isTop(code)) plantAt(d.from.i, p.x, p.y)
+        if (at && code && isTop(code)) {
+          // it hangs by its middle: its feet come down under that
+          const p = fromLawn(view, at.px, at.py + middleAbove(view, code))
+          plantAt(d.from.i, p.x, p.y)
+        }
         else if (code) setSaid(`The ${nameOf(code)} can grow more first: find its twin.`)
       }
     } else if (onPicture) {
-      const p = svgPoint(e.clientX, e.clientY)
-      if (p) onChange((g) => movePlaced(g, d.from.i, p.x, p.y, now()))
+      // as far as it was dragged from where it stood: put back where it was, it stands there exactly
+      const [from, to, was] = [svgPoint(d.sx, d.sy), svgPoint(e.clientX, e.clientY), placed[d.from.i]]
+      if (from && to && was) {
+        const feet = lawnPoint(view, was.x, was.y)
+        const p = fromLawn(view, feet.px + to.px - from.px, feet.py + to.py - from.py)
+        if (Math.round(p.x) !== was.x || Math.round(p.y) !== was.y) onChange((g) => movePlaced(g, d.from.i, p.x, p.y, now()))
+      }
     }
   }
 
-  const onPictureClick = (e: ReactMouseEvent<SVGSVGElement>) => {
+  /** A tap in the picture while something of the board is picked up; `onThing`: on something that stands there already. */
+  const onPictureClick = (e: ReactMouseEvent<SVGElement>, onThing = false) => {
     if (selected?.kind !== 'cell') return
     const code = cells[selected.i]
     if (!code) return
@@ -197,7 +238,10 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
       setSaid(`The ${nameOf(code)} can grow more first: find its twin.`)
       return
     }
-    const p = svgPoint(e.clientX, e.clientY) ?? spotFor(garden?.p.length ?? 0)
+    const at = svgPoint(e.clientX, e.clientY)
+    const tapped = at ? fromLawn(view, at.px, at.py) : undefined
+    // on the lawn exactly there; on a thing beside it, or the new one would vanish behind it
+    const p = tapped && !onThing ? tapped : freeFor(code, tapped)
     plantAt(selected.i, p.x, p.y)
   }
 
@@ -215,11 +259,6 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
 
   return (
     <div className="wg">
-      <svg className="felt-defs" width="0" height="0" aria-hidden focusable="false">
-        <defs>
-          <PlushFelt id={felt} />
-        </defs>
-      </svg>
       <div className="wg-basket">
         <svg viewBox="-24 -20 48 40" className="wg-basket-art" aria-hidden>
           <path d="M-20 -2 H20 L16 16 H-16 Z" fill="#d9b48c" />
@@ -275,7 +314,7 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
                     >
                       {code && (
                         <svg viewBox="-22 -22 44 44" aria-hidden className={drag?.moved && drag.from.kind === 'cell' && drag.from.i === i ? 'wg-lifted' : ''}>
-                          <GardenThing code={code} felt={felt} />
+                          <GardenThing code={code} />
                         </svg>
                       )}
                     </button>
@@ -287,17 +326,18 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
         </div>
 
         <div className="wg-garden">
-          <svg ref={svgRef} className={`wg-picture${sel && isTop(sel) ? ' wg-planting' : ''}`} viewBox="0 0 400 260" role="group" aria-label={`The walled garden: ${placed.filter(Boolean).length} things placed`} onClick={onPictureClick}>
-            <WalledBackdrop felt={felt} />
-            {placed.map((p, i) => {
-              if (!p) return null
-              const { px, py } = lawnPoint(p.x, p.y)
+          <svg ref={svgRef} className={`wg-picture${sel && isTop(sel) ? ' wg-planting' : ''}`} viewBox={`0 0 ${wide * UNIT} ${high * UNIT}`} role="group" aria-label={`The walled garden: ${placed.filter(Boolean).length} things placed`} onClick={(e) => onPictureClick(e)}>
+            <WalledBackdrop view={view} />
+            {/* the nearest stands in front: only the drawing's order, what is saved keeps its own */}
+            {backToFront(placed).map(({ p, i }) => {
+              const { px, py } = lawnPoint(view, p.x, p.y)
               const lifted = drag?.moved && drag.from.kind === 'placed' && drag.from.i === i
               return (
                 <g
                   key={i}
+                  data-placed={i}
                   className={`wg-placed${lifted ? ' wg-lifted' : ''}`}
-                  transform={`translate(${px} ${py}) scale(1.5)`}
+                  transform={`translate(${px} ${py})`}
                   role="button"
                   tabIndex={0}
                   aria-label={`${nameOf(p.code)}: drag, or use the arrow keys, to move it`}
@@ -309,26 +349,27 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
                   onPointerMove={onMove}
                   onPointerUp={onUp}
                   onPointerCancel={() => setDrag(null)}
-                  onClick={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (justDragged.current) justDragged.current = false
+                    else onPictureClick(e, true)
+                  }}
                 >
                   <g className={isAnimal(p.code) ? `wg-wander wg-wander-${i % 3}` : undefined}>
-                    <GardenThing code={p.code} felt={felt} />
+                    <GardenThing code={p.code} view={view} />
                   </g>
                 </g>
               )
             })}
-            {placed.length === 0 && (
-              <text x={200} y={140} textAnchor="middle" className="wg-empty-text">
-                Grow something big to place here
-              </text>
-            )}
+            {placed.length === 0 && <EmptyLine view={view}>Grow something big to place here</EmptyLine>}
           </svg>
           {sel && isTop(sel) && selected?.kind === 'cell' && (
             <button
               type="button"
               className="btn primary"
-              onClick={() => {
-                const s = spotFor(garden?.p.length ?? 0)
+              onClick={(e) => {
+                const s = freeFor(sel)
+                if (e.detail === 0) focusPlaced.current = placed.length
                 plantAt(selected.i, s.x, s.y)
               }}
             >
@@ -343,7 +384,7 @@ export function GardenGame({ books, days, garden, onChange, volume }: Props) {
       </p>
       {drag?.moved && dragCode && (
         <svg className="wg-ghost" viewBox="-22 -22 44 44" aria-hidden style={{ left: drag.x, top: drag.y }}>
-          <GardenThing code={dragCode} felt={felt} />
+          <GardenThing code={dragCode} size={44} />
         </svg>
       )}
     </div>

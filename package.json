@@ -18,6 +18,7 @@
     "render:nook": "node scripts/render-nook.mjs",
     "render:night": "node scripts/render-night.mjs",
     "render:sweets": "node scripts/render-sweets.mjs",
+    "render:games": "node scripts/render-games.mjs",
     "render:toys": "node scripts/render-toys.mjs",
     "preinstall": "node -e \"if(!/^pnpm\\//.test(process.env.npm_config_user_agent||'')){console.error('Use pnpm (G-0016): pnpm install');process.exit(1)}\"",
     "prepare": "harness hooks"

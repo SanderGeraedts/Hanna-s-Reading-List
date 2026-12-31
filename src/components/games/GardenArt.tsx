@@ -1,13 +1,15 @@
-import type { ReactElement, ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { WALLED_SIZES } from '#/lib/gameArt/gameArt'
+import { GARDEN_VIEWS, UNIT, downAt, grabBox, lawnPoint } from '#/lib/gameArt/lawn'
+import type { GardenView } from '#/lib/gameArt/lawn'
+import { gardenFile } from '#/lib/gameArt/names'
+import { useGamePicture } from '#/lib/gameArt/pictures'
 import type { Code } from '#/lib/walledGarden'
-import { THREAD, THREAD_DARK, stitch } from '../PlushFelt'
 
 /**
- * The walled garden's things (Hanna, 5 December 2026), as little felt toys (T-0230 round 2,
- * Hanna 24 Dec 2026): each drawn around 0,0 in about 40 × 40, in muted felt with a running stitch
- * on the bigger pieces. The felt is the page's one `PlushFelt` filter, named by `felt`; the bead
- * eyes sit on top of it, crisp. Without `felt` the drawing is plain (tests, nothing else).
- * Our own drawings.
+ * The walled garden's things (Hanna, 5 December 2026): pictures of round 3D toys (T-0280, D-0172; Hanna, 31 December
+ * 2026: "Pic look goed"). Under each is a plain drawing, around 0,0 in about 40 × 40: it stands there until the
+ * picture is in, and stays when it can't come.
  */
 
 const STEM = '#7f9c78'
@@ -27,9 +29,6 @@ const CREAM_D = '#d8c7a8'
 const BEAK = '#d99a6c'
 const BEAD = '#3a2e2a'
 
-/** The lawn's main felt, where the empty-garden line sits (colours test). */
-export const LAWN = '#bad4a8'
-
 function Flower({ x = 0, y = 0, s = 1, c = PETAL }: { x?: number; y?: number; s?: number; c?: string }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
@@ -37,7 +36,6 @@ function Flower({ x = 0, y = 0, s = 1, c = PETAL }: { x?: number; y?: number; s?
         <ellipse key={a} cx={0} cy={-5} rx={3.6} ry={5} fill={c} transform={`rotate(${a})`} />
       ))}
       <circle r={3} fill={HEART} />
-      <circle r={1.9} {...stitch(THREAD_DARK, 0.5, '0.9 0.8', 0.7)} />
     </g>
   )
 }
@@ -49,7 +47,6 @@ function Tree({ x = 0, y = 0, s = 1, apples = false }: { x?: number; y?: number;
       <circle cx={0} cy={-4} r={12} fill={CROWN} />
       <circle cx={-7} cy={0} r={7} fill={CROWN} />
       <circle cx={7} cy={0} r={7} fill={CROWN} />
-      <path d="M-9 -6 A10 10 0 0 1 9 -9" {...stitch()} />
       {apples && [[-5, -6], [5, -2], [0, 2], [6, -9], [-7, 1]].map(([ax, ay]) => <circle key={`${ax}${ay}`} cx={ax} cy={ay} r={2.1} fill={APPLE} />)}
     </g>
   )
@@ -65,14 +62,13 @@ function Bead({ x, y, r = 1.1 }: { x: number; y: number; r?: number }) {
   )
 }
 
-/** The felt of a thing: everything but its eyes. */
+/** A thing drawn plainly: everything but its eyes. */
 function body(code: Code): ReactNode {
   switch (code) {
     case 'f0':
       return (
         <g transform="rotate(25)">
           <ellipse rx={5} ry={7} fill="#a88466" />
-          <ellipse rx={3} ry={4.8} {...stitch(THREAD, 0.6, '1.2 1')} />
         </g>
       )
     case 'f1':
@@ -81,7 +77,6 @@ function body(code: Code): ReactNode {
           <path d="M0 14 V-2" stroke={STEM} strokeWidth={3} strokeLinecap="round" />
           <ellipse cx={-6} cy={-4} rx={6} ry={3.5} fill={LEAF} transform="rotate(-25 -6 -4)" />
           <ellipse cx={6} cy={-6} rx={6} ry={3.5} fill={LEAF} transform="rotate(25 6 -6)" />
-          <path d="M-10 -2.5 L-2 -5.5 M10 -4.5 L2 -7.5" {...stitch(THREAD, 0.6, '1.2 1')} />
         </g>
       )
     case 'f2':
@@ -90,7 +85,6 @@ function body(code: Code): ReactNode {
           <path d="M0 16 V-2" stroke={STEM} strokeWidth={3} strokeLinecap="round" />
           <ellipse cx={-5} cy={6} rx={5} ry={2.6} fill={LEAF} transform="rotate(-25 -5 6)" />
           <path d="M-6 -2 Q0 -18 6 -2 Q0 2 -6 -2 Z" fill={PETAL} />
-          <path d="M-3.6 -2.4 Q0 -12 3.6 -2.4" {...stitch(THREAD, 0.6, '1.2 1')} />
         </g>
       )
     case 'f3':
@@ -106,7 +100,6 @@ function body(code: Code): ReactNode {
         <g>
           <path d="M-8 18 L0 2 L8 18 Z" fill={LEAF} />
           <path d="M-5 10 H5" stroke={PETAL2} strokeWidth={4} />
-          <path d="M-5.5 16 L0 5.5 L5.5 16" {...stitch(THREAD, 0.6, '1.2 1')} />
           <Flower x={-7} y={-4} s={0.9} />
           <Flower x={7} y={-4} s={0.9} c={PETAL2} />
           <Flower x={0} y={-10} s={1} c={BUTTER} />
@@ -125,14 +118,12 @@ function body(code: Code): ReactNode {
       return (
         <g>
           <ellipse rx={9} ry={6} fill={STONE} stroke={STONE_D} strokeWidth={1} />
-          <ellipse rx={6.4} ry={3.8} {...stitch(THREAD_DARK, 0.6, '1.2 1', 0.6)} />
         </g>
       )
     case 's1':
       return (
         <g>
           <ellipse rx={14} ry={7} fill={STONE} stroke={STONE_D} strokeWidth={1.5} />
-          <ellipse rx={11} ry={4.6} {...stitch(THREAD_DARK, 0.6, '1.4 1.1', 0.6)} />
         </g>
       )
     case 's2':
@@ -141,7 +132,6 @@ function body(code: Code): ReactNode {
           {[[-9, 8], [2, 0], [11, -9]].map(([sx, sy]) => (
             <g key={sx}>
               <ellipse cx={sx} cy={sy} rx={8} ry={4} fill={STONE} stroke={STONE_D} />
-              <ellipse cx={sx} cy={sy} rx={5.6} ry={2.2} {...stitch(THREAD_DARK, 0.5, '1.1 0.9', 0.6)} />
             </g>
           ))}
         </g>
@@ -152,7 +142,6 @@ function body(code: Code): ReactNode {
           <rect x={-3.5} y={-2} width={7} height={16} fill={STONE} />
           <rect x={-8} y={13} width={16} height={4} rx={2} fill={STONE_D} />
           <path d="M-15 -6 H15 Q12 4 0 4 Q-12 4 -15 -6 Z" fill={STONE} stroke={STONE_D} />
-          <path d="M-11 -2.5 Q0 3 11 -2.5" {...stitch(THREAD_DARK, 0.6, '1.2 1', 0.6)} />
           <ellipse cx={0} cy={-6} rx={13} ry={2.6} fill={WATER} />
         </g>
       )
@@ -160,7 +149,6 @@ function body(code: Code): ReactNode {
       return (
         <g>
           <path d="M-18 8 H18 Q16 18 0 18 Q-16 18 -18 8 Z" fill={STONE} stroke={STONE_D} />
-          <path d="M-14 12 Q0 17 14 12" {...stitch(THREAD_DARK, 0.6, '1.2 1', 0.6)} />
           <ellipse cx={0} cy={8} rx={17} ry={3} fill={WATER} />
           <rect x={-2.5} y={-8} width={5} height={16} fill={STONE} />
           <path d="M-9 -10 H9 Q7 -4 0 -4 Q-7 -4 -9 -10 Z" fill={STONE} stroke={STONE_D} />
@@ -173,7 +161,6 @@ function body(code: Code): ReactNode {
           <ellipse cy={3} rx={6} ry={7} fill="#c49a72" />
           <path d="M-7 -2 Q0 -10 7 -2 Z" fill="#86664c" />
           <path d="M0 -6 V-10" stroke="#86664c" strokeWidth={2} />
-          <path d="M-5.5 -2.6 Q0 -0.6 5.5 -2.6" {...stitch(THREAD, 0.6, '1.2 1')} />
         </g>
       )
     case 't1':
@@ -183,7 +170,6 @@ function body(code: Code): ReactNode {
           <ellipse cx={-6} cy={-6} rx={6} ry={3.5} fill={CROWN} transform="rotate(-30 -6 -6)" />
           <ellipse cx={6} cy={-9} rx={6} ry={3.5} fill={CROWN} transform="rotate(30 6 -9)" />
           <ellipse cx={0} cy={-13} rx={3.5} ry={6} fill={CROWN} />
-          <path d="M0 -8 V-17" {...stitch(THREAD, 0.6, '1.2 1')} />
         </g>
       )
     case 't2':
@@ -202,7 +188,6 @@ function body(code: Code): ReactNode {
       return (
         <g>
           <ellipse rx={7} ry={9} fill={CREAM} stroke={CREAM_D} strokeWidth={1.2} />
-          <ellipse rx={4.6} ry={6.4} {...stitch(THREAD_DARK, 0.6, '1.2 1', 0.55)} />
         </g>
       )
     case 'e1':
@@ -211,7 +196,6 @@ function body(code: Code): ReactNode {
           <circle cy={3} r={9} fill={BUTTER} />
           <circle cy={-7} r={6} fill={BUTTER} />
           <path d="M5 -7 L9 -6 L5 -5 Z" fill={BEAK} />
-          <path d="M-6 3 A6.4 6.4 0 0 0 6 3" {...stitch(THREAD_DARK, 0.6, '1.2 1', 0.6)} />
         </g>
       )
     case 'e2':
@@ -223,7 +207,6 @@ function body(code: Code): ReactNode {
           <circle cx={9} cy={-6} r={6} fill={CREAM} stroke={CREAM_D} />
           <path d="M7 -12 Q9 -16 11 -12 Q13 -15 13 -10 Z" fill={APPLE} />
           <path d="M15 -6 L19 -5 L15 -4 Z" fill={BEAK} />
-          <path d="M-9 2 Q-2 10 8 4" {...stitch(THREAD_DARK, 0.6, '1.2 1', 0.6)} />
         </g>
       )
     case 'b0':
@@ -239,7 +222,6 @@ function body(code: Code): ReactNode {
       return (
         <g>
           <path d="M-14 16 H14 V8 Q14 -16 0 -16 Q-14 -16 -14 8 Z" fill="#dcb874" />
-          <path d="M-14 8 H14 M-13 0 H13 M-10 -8 H10" {...stitch(THREAD_DARK, 1, '1.6 1.2', 0.7)} />
           <path d="M-4 16 V10 A4 4 0 0 1 4 10 V16 Z" fill="#76583d" />
         </g>
       )
@@ -248,7 +230,7 @@ function body(code: Code): ReactNode {
   }
 }
 
-/** The bead eyes of the animals, on top of the felt. */
+/** The bead eyes of the animals. */
 function eyes(code: Code): ReactNode {
   if (code === 'e1') return <Bead x={2} y={-8} />
   if (code === 'e2') return <Bead x={10} y={-7} />
@@ -256,71 +238,75 @@ function eyes(code: Code): ReactNode {
   return null
 }
 
-export function GardenThing({ code, felt }: { code: Code; felt?: string }) {
-  const b = body(code)
-  if (b === null) return null
+/** The file of a thing's picture. */
+export const thingFile = (code: Code) => `walled-${code}`
+/** A plain drawing in the garden: this much larger than on the board, its feet this far under its middle. */
+const PLAIN = { scale: 1.5, feet: 17 }
+
+/** On the board: `size` is the square its picture fits in, round 0,0. In the garden (`view`) every thing has its own size and stands with its feet at 0,0. */
+export function GardenThing({ code, size = 38, view }: { code: Code; size?: number; view?: GardenView }) {
+  const own = Object.hasOwn(WALLED_SIZES, code) ? WALLED_SIZES[code] : null
+  const src = useGamePicture(own && thingFile(code))
+  if (!own) return null
+  const plain = (
+    <>
+      {body(code)}
+      {eyes(code)}
+    </>
+  )
+  if (!view) return <g data-toy={src ? 'picture' : 'plain'}>{src ? <image href={src} x={-size / 2} y={-size / 2} width={size} height={size} /> : plain}</g>
+  const { scale } = GARDEN_VIEWS[view]
+  const [w, h] = [own[0] * UNIT * scale, own[1] * UNIT * scale]
+  const top = -own[2] * h
+  const grab = grabBox(view, code)
+  return (
+    <g data-toy={src ? 'picture' : 'plain'}>
+      {src ? <image href={src} x={-w / 2} y={top} width={w} height={h} /> : <g transform={`scale(${PLAIN.scale * scale}) translate(0 ${-PLAIN.feet})`}>{plain}</g>}
+      <rect className="wg-grab" x={grab.x} y={grab.y} width={grab.w} height={grab.h} />
+    </g>
+  )
+}
+/** How far a placed thing's middle is above its feet: what she drops lands where she holds it. */
+export const middleAbove = (view: GardenView, code: Code) => (WALLED_SIZES[code] ? (WALLED_SIZES[code][2] - 0.5) * WALLED_SIZES[code][1] * UNIT * GARDEN_VIEWS[view].scale : 0)
+
+/** The line in an empty garden stands on paper: over the lawn and the paths it would be hard to read. */
+export const EMPTY_PAPER = '#fbf3e4'
+export function EmptyLine({ view, children }: { view: GardenView; children: string }) {
+  const { px, py } = lawnPoint(view, 50, 50)
   return (
     <g>
-      <g filter={felt ? `url(#${felt})` : undefined}>{b}</g>
-      {eyes(code)}
+      <rect x={px - 118} y={py - 17} width={236} height={28} rx={14} fill={EMPTY_PAPER} />
+      <text x={px} y={py + 1.5} textAnchor="middle" className="wg-empty-text">
+        {children}
+      </text>
     </g>
   )
 }
 
 /**
- * The garden picture's backdrop: a brick wall all round, a lawn, a little gate. viewBox 0 0 400
- * 260. Stitched felt (T-0230 round 2): the wall and lawn are big flat felt with fibres (a pattern,
- * no filter, like the Night page's hill), the mortar and the lawn's edge running stitches, grass
- * little "V" stitches; only the small gate and the ivy go under the felt filter `felt`.
+ * The garden behind its wall (Hanna, 31 December 2026: "Pic look goed"): a brick wall with a green door, two paths and the
+ * place where they cross. The same plainly, with the ground in the same places, until the picture is in or when it can't come.
  */
-export function WalledBackdrop({ felt }: { felt?: string }) {
-  const bricks: ReactElement[] = []
-  for (let y = 10; y < 260; y += 10) bricks.push(<path key={`h${y}`} d={`M0 ${y} H400`} />)
-  for (let y = 0; y < 260; y += 10) {
-    const off = (y / 10) % 2 ? 10 : 0
-    for (let x = off; x < 400; x += 20) if (x > 0) bricks.push(<path key={`v${y}-${x}`} d={`M${x} ${y + 1.5} V${y + 8.5}`} />)
-  }
-  const fibre = felt ? `${felt}-fibre` : 'wg-fibre'
+export function WalledBackdrop({ view }: { view: GardenView }) {
+  const src = useGamePicture(gardenFile(view))
+  const { w, h, d } = GARDEN_VIEWS[view]
+  const [W, H] = [w * UNIT, h * UNIT]
+  if (src) return <image className="wg-ground" data-ground="picture" href={src} width={W} height={H} />
+  const at = (z: number) => downAt(view, z)
+  const foot = at(-d / 2)
+  const wall = 50
   return (
-    <g>
-      <defs>
-        <pattern id={fibre} width={7} height={7} patternUnits="userSpaceOnUse">
-          <path d="M1 2 l1.2 -0.7" stroke="#fbf5ea" strokeOpacity={0.22} strokeWidth={0.6} strokeLinecap="round" />
-          <path d="M4 5.6 l1.3 0.5" stroke="#3a2a22" strokeOpacity={0.12} strokeWidth={0.6} strokeLinecap="round" />
-        </pattern>
-      </defs>
-      <rect width={400} height={260} fill="#d4a296" />
-      <g {...stitch(THREAD, 0.8, '2.2 1.8', 0.5)}>{bricks}</g>
-      <rect x={18} y={18} width={364} height={224} rx={12} fill="#9fb98f" />
-      <rect x={22} y={22} width={356} height={216} rx={10} fill="#c6dcb6" />
-      <path d="M22 70 Q120 54 210 72 T378 66 V238 H22 Z" fill={LAWN} />
-      <rect width={400} height={260} fill={`url(#${fibre})`} />
-      <rect x={27} y={27} width={346} height={206} rx={7} {...stitch(THREAD, 0.9, '3 2.4', 0.6)} />
-      <path d="M22 76 Q120 60 210 78 T378 72" {...stitch('#eef3e4', 0.8, '2.6 2', 0.5)} />
-      <g stroke="#7f9c78" strokeWidth={0.9} strokeLinecap="round" opacity={0.6} fill="none">
-        {[[60, 100], [96, 196], [150, 130], [236, 210], [282, 118], [330, 180], [352, 96], [120, 226], [196, 104], [262, 160]].map(([x, y]) => (
-          <path key={`${x}-${y}`} d={`M${x} ${y} l-1.5 -3.2 M${x} ${y} l1.5 -3.2`} />
-        ))}
-      </g>
-      <g filter={felt ? `url(#${felt})` : undefined}>
-        <rect x={180} y={232} width={40} height={28} rx={2} fill="#bf9f7c" />
-        <path d="M180 240 H220 M180 250 H220" stroke="#9c7c5a" strokeWidth={1.6} />
-        <path d="M190 233 V260 M200 233 V260 M210 233 V260" {...stitch(THREAD, 0.8, '1.8 1.4', 0.75)} />
-      </g>
-      {/* ivy on the wall */}
-      <g filter={felt ? `url(#${felt})` : undefined} fill={LEAF}>
-        {[40, 120, 300, 350].map((x) => (
-          <g key={x}>
-            <circle cx={x} cy={14} r={5} />
-            <circle cx={x + 7} cy={18} r={4} />
-            <circle cx={x - 6} cy={20} r={4} />
-          </g>
-        ))}
+    <g className="wg-ground" data-ground="plain">
+      <rect width={W} height={H} fill="#dcecef" />
+      <rect y={foot - wall} width={W} height={wall} fill="#d99a87" />
+      <rect y={foot - wall - 6} width={W} height={8} fill="#e9dccb" />
+      <rect x={W / 2 - 18} y={foot - wall + 4} width={36} height={wall - 4} rx={8} fill="#8fb0a2" />
+      <rect y={foot} width={W} height={H - foot} fill="#b5d29b" />
+      <g fill="#ecdcc0">
+        <rect x={W / 2 - 0.52 * UNIT} y={foot} width={1.04 * UNIT} height={H - foot} />
+        <rect y={at(0.05)} width={W} height={at(1.05) - at(0.05)} />
+        <ellipse cx={W / 2} cy={at(0.55)} rx={UNIT} ry={at(0.95) - at(0)} />
       </g>
     </g>
   )
 }
-
-/** Where a placed thing sits on the picture: x, y in % of the lawn. */
-export const lawnPoint = (x: number, y: number) => ({ px: 40 + x * 3.2, py: 50 + y * 1.7 })
-export const fromLawn = (px: number, py: number) => ({ x: (px - 40) / 3.2, y: (py - 50) / 1.7 })
