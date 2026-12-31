@@ -29443,6 +29443,48 @@ button.past-bracket-btn:hover {
   grid-template-columns: 1.6rem 1fr;
   gap: 6px;
 }
+.about-missing {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.about-missing button {
+  width: 100%;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-picture);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.about-missing:focus {
+  outline: none;
+}
+.about-missing button:hover {
+  background: var(--pastel-lilac-soft);
+}
+.about-missing button > :last-child {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.about-page .dash-card > .link-btn {
+  justify-self: start;
+}
+.about-fold summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: var(--tap);
+  align-content: center;
+}
 .about-page > .about-foot {
   margin: 0;
   text-align: center;

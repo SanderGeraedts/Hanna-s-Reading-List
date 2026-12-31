@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { halfStars, kindsOf, measuredBooks, readerLine, readerOf, slowHint, slowStarsLine, timeText, timedFinishes, yearsSide } from './aboutMe'
+import { halfStars, kindsOf, measuredBooks, readerLine, readerOf, slowHint, slowStarsLine, timeText, timedFinishes, usableBooks, usableLine, yearsSide } from './aboutMe'
 import { sleepReadIds } from './sleepSeries'
 
 /** 🪞 About me (T-0294): every claim on small, normal and lopsided shelves. */
@@ -301,5 +301,41 @@ describe('this year next to last year', () => {
     const shelf = [...year(8, '2025-03-10', 300, 30), ...year(8, '2026-03-10', 300, 30), ...year(5, '2026-03-10', 300, 30, { sleepRead: true })]
     shelf[8] = { ...shelf[8], finished: ['2026-03-10', '2026-08-01'], readCount: 2 }
     expect(yearsSide(shelf, sleepReadIds(shelf), TODAY).now).toBe(8)
+  })
+})
+
+describe('which finished books can be used', () => {
+  const lacks = (over: Partial<Book>) => usableBooks([read(300, 30, over)], NO, TODAY).missing[0]?.lacks
+  it('says what each one is missing', () => {
+    expect(lacks({})).toBeUndefined()
+    expect(lacks({ started: undefined })).toEqual(['No start date'])
+    expect(lacks({ finished: undefined })).toEqual(['No finish date'])
+    expect(lacks({ pages: undefined })).toEqual(['No page count'])
+    expect(lacks({ started: undefined, finished: undefined, pages: undefined })).toEqual(['No start date', 'No finish date', 'No page count'])
+    expect(lacks({ started: ['2026-07-02'] })).toEqual(['Start date is after the finish date'])
+    expect(lacks({ finished: ['2027-02-01'] })).toEqual(['Finish date is in the future'])
+    // being read again: the start is of this time, the one before has none
+    expect(lacks({ started: ['2026-12-20'], status: 'reading' })).toEqual(['No start date'])
+  })
+  it('counts add up, usable is what the page measures, wishes and unread books are out', () => {
+    const shelf = [
+      ...normal(),
+      read(300, 30, { sleepRead: true, started: undefined }),
+      read(300, 30, { wish: true }),
+      book(),
+      book({ status: 'reading', started: ['2026-12-01'] }),
+      read(300, 30, { title: 'Zebra', finished: undefined }),
+      read(300, 30, { title: 'Apple', finished: undefined }),
+      read(300, 30, { title: 'Early', started: undefined }, '2025-01-01'),
+      read(300, 30, { title: 'Late', started: undefined }, '2026-12-01'),
+    ]
+    const u = usableBooks(shelf, sleepReadIds(shelf), TODAY)
+    expect(u.usable).toBe(measuredBooks(shelf, sleepReadIds(shelf), TODAY).length)
+    expect(u.finished).toBe(u.usable + u.sleep + u.missing.length)
+    expect(u.missing.map((m) => m.book.title)).toEqual(['Late', 'Early', 'Apple', 'Zebra'])
+    expect(usableLine(u)).toBe('You finished 28 books. 23 can be used, 4 are missing something, and 1 is a sleep read.')
+  })
+  it('the line with one book, and without sleep reads', () => {
+    expect(usableLine(usableBooks([read(300, 30, { pages: undefined })], NO, TODAY))).toBe('You finished 1 book. 0 can be used and 1 is missing something.')
   })
 })

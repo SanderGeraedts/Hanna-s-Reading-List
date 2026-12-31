@@ -1,12 +1,14 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
-import { NEED_BOOKS, NEED_YEAR, kindCovers, paceShown, readerLine, readerOf, slowStarsLine, yearsSide } from '#/lib/aboutMe'
-import type { Kind, Reader, YearPart, YearsSide } from '#/lib/aboutMe'
+import { NEED_BOOKS, NEED_YEAR, NO_PAGES, kindCovers, paceShown, readerLine, readerOf, slowStarsLine, usableBooks, usableLine, yearsSide } from '#/lib/aboutMe'
+import type { Kind, Reader, Unusable, YearPart, YearsSide } from '#/lib/aboutMe'
 import type { seriesGroups } from '#/lib/series'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import { slowOn } from '#/lib/slowBooksStore'
 import type { SlowBooks } from '#/lib/slowBooksStore'
+import { openNextBookOn } from './bookPanelTab'
 import { BarFill, Cover } from './common'
 
 interface Props {
@@ -16,6 +18,10 @@ interface Props {
   /** her two switches, for the line at the foot */
   slow: SlowBooks | undefined
   onShowBook: (id: string) => void
+  /** opens a book over this page, so she keeps her place in the list */
+  onOpenHere: (id: string) => void
+  /** a book is open: when it closes, focus goes back to its row */
+  panelOpen?: boolean
   /** Settings, at the card with the switches */
   onSettings: () => void
 }
@@ -26,23 +32,57 @@ const booksText = (n: number) => `${n} ${n === 1 ? 'book' : 'books'}`
  * 🪞 About me, a tab of My books (T-0294): which books she takes slowly, which fly by, and this year
  * next to last year. It only says what enough books support (aboutMe.ts), and nothing is saved.
  */
-export function AboutMePage({ books, groups, slow, onShowBook, onSettings }: Props) {
+export function AboutMePage({ books, groups, slow, onShowBook, onOpenHere, panelOpen = false, onSettings }: Props) {
   const today = localDay()
   const sleep = useMemo(() => sleepReadIds(books, groups), [books, groups])
   const reader = useMemo(() => readerOf(books, sleep, today), [books, sleep, today])
   const years = useMemo(() => yearsSide(books, sleep, today), [books, sleep, today])
+  const usable = useMemo(() => usableBooks(books, sleep, today), [books, sleep, today])
   const n = reader.measured.length
   const enough = n >= NEED_BOOKS
+  // kept here: with the 12th book the list moves down the page, and stays as she left it
+  const [all, setAll] = useState(false)
+  const [opened, setOpened] = useState<string | null>(null)
+  const list = useRef<HTMLUListElement>(null)
+  const wasOpen = useRef(panelOpen)
+  useEffect(() => {
+    // a filled in book has left the list: then the list itself takes the focus
+    if (wasOpen.current && !panelOpen && opened)
+      (list.current?.querySelector<HTMLElement>(`[data-book="${CSS.escape(opened)}"]`) ?? list.current)?.focus({ preventScroll: true })
+    wasOpen.current = panelOpen
+  }, [panelOpen, opened])
+  const missing = usable.missing.length > 0 && (
+    <Missing
+      missing={usable.missing}
+      folded={enough}
+      open={opened !== null}
+      all={all}
+      onAll={setAll}
+      list={list}
+      onOpen={({ book, lacks }) => {
+        // the dates are on Reading, the pages under More
+        openNextBookOn(lacks.some((l) => l !== NO_PAGES) ? 'reading' : 'more')
+        setOpened(book.id)
+        onOpenHere(book.id)
+      }}
+    />
+  )
   return (
     <div className="dashboard">
       <div className="stats-page about-page">
         <header className="challenges-head">
           <h1>About me</h1>
-          {enough && <p className="muted">From {n} finished books. Sleep reads are left out.</p>}
+          {usable.missing.length > 0 ? (
+            <p className="muted">{usableLine(usable)}</p>
+          ) : (
+            enough && <p className="muted">From {n} finished books. Sleep reads are left out.</p>
+          )}
         </header>
         {enough ? <Kinds reader={reader} onShowBook={onShowBook} /> : <TooFew n={n} />}
+        {!enough && missing}
         {(enough || years.enough) && <Years years={years} />}
         {!enough && <Soon years={years.enough} />}
+        {enough && missing}
         <p className="small-text about-foot">
           {footLine(slowOn(slow, 'h'), slowOn(slow, 'q'))}{' '}
           <button type="button" className="link-btn" onClick={onSettings}>
@@ -218,6 +258,66 @@ function TooFew({ n }: { n: number }) {
       <p className="muted small-text">
         {n} of {NEED_BOOKS} books. It counts by itself when you start and finish a book here. Sleep reads are left out.
       </p>
+    </section>
+  )
+}
+
+/** Rows shown before "Show all N". */
+const FIRST = 10
+
+/** The finished books the page can't use yet, each with what it is missing; a tap opens the book. */
+function Missing({
+  missing,
+  folded,
+  open,
+  all,
+  onAll,
+  list: ref,
+  onOpen,
+}: {
+  missing: Unusable[]
+  folded: boolean
+  /** folded, but she was busy in it */
+  open: boolean
+  all: boolean
+  onAll: (all: boolean) => void
+  list: RefObject<HTMLUListElement | null>
+  onOpen: (m: Unusable) => void
+}) {
+  const title = `${booksText(missing.length)} missing something`
+  const list = (
+    <>
+      <p className="muted small-text">Tap a book to fill it in. It counts straight away.</p>
+      <ul className="about-missing" ref={ref} tabIndex={-1}>
+        {(all ? missing : missing.slice(0, FIRST)).map(({ book, lacks }) => (
+          <li key={book.id}>
+            <button type="button" data-book={book.id} onClick={() => onOpen({ book, lacks })}>
+              <Cover book={book} small />
+              <span>
+                <span>{book.title}</span> <span className="muted small-text">{lacks.join(' · ')}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {missing.length > FIRST && (
+        <button type="button" className="link-btn" aria-expanded={all} onClick={() => onAll(!all)}>
+          {all ? 'Show fewer' : `Show all ${missing.length}`}
+        </button>
+      )}
+    </>
+  )
+  if (folded)
+    return (
+      <details className="dash-card about-fold" open={open || undefined}>
+        <summary>{title}</summary>
+        {list}
+      </details>
+    )
+  return (
+    <section className="dash-card" aria-labelledby="about-missing">
+      <h2 id="about-missing">{title}</h2>
+      {list}
     </section>
   )
 }
