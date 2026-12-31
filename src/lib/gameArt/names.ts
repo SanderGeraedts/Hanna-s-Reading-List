@@ -32,13 +32,15 @@ export const packFile = (kind: FillerKind, w: number, h: number) => `pack-${kind
 
 /** The garden behind its wall, for a computer and for a phone. */
 export const gardenFile = (view: GardenView) => `walled-garden-${view}`
+/** The ground of each area (T-0301), by its letter in walledAreas.ts. */
+export const GROUNDS = { w: 'walled', o: 'orchard', p: 'pond', m: 'meadow' } as const
+export const groundFile = (area: keyof typeof GROUNDS, view: GardenView) => (area === 'w' ? gardenFile(view) : `${GROUNDS[area]}-${view}`)
 
 type Job = [name: string, job: 'book' | 'part' | 'thing' | 'garden', ...args: unknown[]]
 /** Every picture there is, with what renders it (`scripts/games-art/render.js`); `codes`: the walled garden's things. */
 export function gameJobs(codes: readonly string[]): Job[] {
   return [
-    [gardenFile('wide'), 'garden', 'wide'],
-    [gardenFile('tall'), 'garden', 'tall'],
+    ...(['w', 'o', 'p', 'm'] as const).flatMap((a) => (['wide', 'tall'] as const).map((v): Job => [groundFile(a, v), 'garden', v, GROUNDS[a]])),
     ...codes.map((c): Job => [`walled-${c}`, 'thing', c]),
     ...BOOK_SHAPES.map(([w, h]): Job => [bookFile(w, h), 'book', w, h]),
     ...(Object.keys(PACK_SHAPES) as FillerKind[]).flatMap((k) => PACK_SHAPES[k].map(([w, h]): Job => [packFile(k, w, h), 'part', k, w, h, FILLER[k].colour])),

@@ -203,6 +203,7 @@ import { bracketOf, bracketsOn, bracketTrophies, picksForTomorrow, tidyPredict, 
 import { decodeWindows } from '#/lib/darts/tournaments'
 import { usePredict, usePredictSync } from '#/components/darts/predict/usePredict'
 import { useGamesRoom, useGamesRoomSync } from '#/components/games/useGamesRoom'
+import { openedIn, useWalledGarden } from '#/components/games/useWalledGarden'
 const BracketPage = lazy(() => import('#/components/darts/predict/BracketPage').then((m) => ({ default: m.BracketPage })))
 const TourPcPage = lazy(() => import('#/components/darts/predict/TourPcPage').then((m) => ({ default: m.TourPcPage })))
 import { PC } from '#/lib/darts/tour'
@@ -607,6 +608,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const treatExtrasRef = useRef(treatExtras)
   treatExtrasRef.current = treatExtras
   useGamesRoomSync(account?.id ?? null, treatExtras, updateExtras)
+  // the walled garden with areas (T-0301, D-0173), in the same field under a key of its own; the old `garden` is only read
+  const walled = useWalledGarden(account?.id ?? null, treatExtras.garden, extrasHeard, extrasKnown !== 'waiting')
   // her games (Hanna, 5 Dec 2026): the walled garden and packed months, saved with her shelf
   const gamesChange = useCallback(
     (change: (now: GamesState) => GamesState) => {
@@ -1977,6 +1980,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             soundVolume={room.soundVolume}
             onOpenNight={() => showView('night')}
             onOpenGames={() => showView('games')}
+            packetsOpened={openedIn(walled)}
             onOpenVeg={() => showView('veg')}
             onOpenVillage={() => showView('village')}
             onOpenStats={openStats}
@@ -2257,6 +2261,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
                 days={gameDays}
                 games={games}
                 onGamesChange={gamesChange}
+                walled={walled}
                 today={holidayToday}
                 game={search.game ?? null}
                 onOpen={(game) => navigate({ search: game ? { view: 'games', game } : { view: 'games' } })}

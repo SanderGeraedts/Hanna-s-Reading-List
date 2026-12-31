@@ -132,7 +132,7 @@ describe('the garden behind its wall', () => {
       SlowImage.all = []
       const { container } = render(
         <svg>
-          <art.WalledBackdrop view={view} />
+          <art.AreaBackdrop area="w" view={view} />
         </svg>,
       )
       const ground = () => container.querySelector('.wg-ground')!.getAttribute('data-ground')
@@ -219,6 +219,6 @@ describe('the first load', () => {
     const users = (readdirSync(src, { recursive: true }) as string[])
       .map((f) => f.replace(/\\/g, '/'))
       .filter((f) => /\.tsx?$/.test(f) && !f.includes('.test.') && !f.startsWith('lib/gameArt/') && readFileSync(join(src, f), 'utf8').includes('/gameArt/'))
-    expect(users.sort()).toEqual(['components/games/GardenArt.tsx', 'components/games/GardenGame.tsx', 'components/games/PackingGame.tsx'])
+    expect(users.sort()).toEqual(['components/games/GardenAreas.tsx', 'components/games/GardenArt.tsx', 'components/games/GardenGame.tsx', 'components/games/PackingGame.tsx'])
   })
 })

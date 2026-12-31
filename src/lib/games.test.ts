@@ -15,6 +15,13 @@ describe('the Games page (Hanna, 5 Dec 2026)', () => {
     expect(isGameId('kitchen')).toBe(false)
   })
 
+  it('counts the packets of the garden with areas: none while it is still being read (T-0301)', () => {
+    const waiting = (opened?: number | null) => gamesWaiting([book('a', ['2026-11-10'])], ['2026-12-05', '2026-12-06'], { opened }, '2026-12-07').garden
+    const all = waiting()
+    expect(all).toBeGreaterThan(1)
+    expect([waiting(0), waiting(1), waiting(all + 5), waiting(null)]).toEqual([all, all - 1, 0, 0])
+  })
+
   it('knows what waits in each game', () => {
     const books = [book('a', ['2026-11-10']), book('b', ['2026-12-06'])]
     const w = gamesWaiting(books, ['2026-12-05', '2026-12-06'], {}, '2026-12-07')

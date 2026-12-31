@@ -41,10 +41,14 @@ export interface Waiting {
   pack: number
 }
 
-/** What waits in each game. `days` are her reading days (readingDays). */
-export function gamesWaiting(books: readonly Book[], days: Iterable<string>, x: GamesState, _today?: string): Waiting {
+/**
+ * What waits in each game. `days` are her reading days (readingDays). `opened`: the packets opened in the garden with
+ * areas (T-0301), null while that isn't known yet; without it the old garden counts.
+ */
+export function gamesWaiting(books: readonly Book[], days: Iterable<string>, x: GamesState & { opened?: number | null }, _today?: string): Waiting {
+  const earned = packetsEarned(days, books)
   return {
-    garden: packetsWaiting(x.garden, packetsEarned(days, books)),
+    garden: x.opened === undefined ? packetsWaiting(x.garden, earned) : x.opened === null ? 0 : Math.max(0, earned.length - x.opened),
     pack: 0,
   }
 }

@@ -6,6 +6,8 @@ import type { Holiday } from '#/lib/holidayStore'
 import { ACCENT_OF, GAME_ACCENT } from '#/lib/look'
 import { GardenGame } from './GardenGame'
 import { PackingGame } from './PackingGame'
+import { openedIn } from './useWalledGarden'
+import type { WalledPlay } from './useWalledGarden'
 
 interface Props {
   books: readonly Book[]
@@ -14,6 +16,8 @@ interface Props {
   games: GamesState
   /** a change to her games' saved state, made on it as it is now (saved with her shelf) */
   onGamesChange: (change: (now: GamesState) => GamesState) => void
+  /** the walled garden with areas (T-0301); without it the garden is as it was before them */
+  walled?: WalledPlay
   today: string
   /** the game in the address (?game=), or null for the playroom */
   game: GameId | null
@@ -37,8 +41,9 @@ const PAGE_TILES = [
  * The 🎲 Games page (Hanna, 5 December 2026): the playroom with a card per game and a dot where
  * something waits, and the game she opened.
  */
-export function GamesPage({ books, days, games, onGamesChange, today, game, onOpen, volume = 0, onShowBook, holiday, onOpenPage }: Props) {
-  const waiting = useMemo(() => gamesWaiting(books, days, games, today), [books, days, games, today])
+export function GamesPage({ books, days, games, onGamesChange, walled, today, game, onOpen, volume = 0, onShowBook, holiday, onOpenPage }: Props) {
+  const opened = walled && openedIn(walled)
+  const waiting = useMemo(() => gamesWaiting(books, days, { ...games, opened }, today), [books, days, games, opened, today])
   const info = GAMES.find((g) => g.id === game)
 
   if (info) {
@@ -58,7 +63,7 @@ export function GamesPage({ books, days, games, onGamesChange, today, game, onOp
       <div className="dashboard">
         <div className="games-page">
           {game === 'garden' && head}
-          {game === 'garden' && <GardenGame books={books} days={days} garden={games.garden} onChange={(f) => onGamesChange((now) => withKey(now, 'garden', f(now.garden)))} volume={volume} />}
+          {game === 'garden' && <GardenGame books={books} days={days} garden={games.garden} walled={walled} onChange={(f) => onGamesChange((now) => withKey(now, 'garden', f(now.garden)))} volume={volume} />}
           {game === 'pack' && <PackingGame head={head} books={books} pack={games.pack} today={today} onChange={(f) => onGamesChange((now) => withKey(now, 'pack', f(now.pack)))} volume={volume} onShowBook={onShowBook} holiday={holiday} />}
         </div>
       </div>

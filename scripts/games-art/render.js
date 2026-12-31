@@ -1,7 +1,7 @@
 // The studio of the games' things (T-0280, D-0172): each job answers one picture as a WebP address.
 import { GARDEN_VIEWS, LOW, UP } from '/src/lib/gameArt/lawn.ts'
 import { GAME_LIGHT, sheetOf } from '/src/lib/gameArt/sheet.ts'
-import { THINGS, ground, thing } from './garden.js'
+import { SKY, THINGS, ground, thing } from './garden.js'
 import { cam, picture, shoot, T } from './kit.js'
 import { book, part } from './pack.js'
 
@@ -33,15 +33,15 @@ const jobs = {
   part: (kind, w, h, colour) => url(packed(part(kind, w, h, colour), w, h, kind === 'bookmark' ? 100 : CELL), kind === 'bookmark' ? 0.78 : 0.84),
   thing: (code) => {
     const [, w = 1.05, h = 1.15, y = 0.36] = THINGS[code]
-    return url(picture(thing(code), { w, h, px: UNIT, up: UP, at: [0, y, 0], samples, floor: code === 'f5' ? false : [w * 0.95, w * 0.62], much: code === 'b0' ? 0.2 : 0.36 }))
+    return url(picture(thing(code), { w, h, px: UNIT, up: UP, at: [0, y, 0], samples, floor: ['f5', 'f6', 's5'].includes(code) ? false : [w * 0.95, w * 0.62], much: code === 'b0' ? 0.2 : 0.36 }))
   },
-  // the garden behind its wall, seen from where its things are seen, with a pale sky
-  garden: (view) => {
+  // an area of the garden, seen from where its things are seen, with a pale sky
+  garden: (view, name) => {
     const { w, h, d, px } = GARDEN_VIEWS[view]
-    const s = new T.Scene().add(ground(w, d), new T.HemisphereLight('#fffaf2', '#e6d9c4', 1.25))
+    const s = new T.Scene().add(ground(w, d, name), new T.HemisphereLight('#fffaf2', '#e6d9c4', 1.25))
     const shot = shoot(s, cam(w, h, UP, [0, LOW, 0]), Math.round(w * px), Math.round(h * px), { samples: Math.min(samples, 48), size: w * 0.75, map: 4096, keyMuch: 2.2, domeMuch: 1.5, soft: 0.25 })
     const c = canvas(shot.width, shot.height), g = c.getContext('2d'), sky = g.createLinearGradient(0, 0, 0, c.height * 0.3)
-    sky.addColorStop(0, '#d9ecf3')
+    sky.addColorStop(0, SKY[name])
     sky.addColorStop(1, '#fbf5e8')
     g.fillStyle = sky
     g.fillRect(0, 0, c.width, c.height)
