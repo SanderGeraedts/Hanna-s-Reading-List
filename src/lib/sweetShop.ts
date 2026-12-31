@@ -4,7 +4,7 @@ import { feltOf } from './nookQuilt'
 import { sleepReadIds } from './sleepSeries'
 
 /**
- * 🍬 The Sweet shop (Hanna, 25 December 2026, T-0265): one shop per year, a felt sweet jar on its
+ * 🍬 The Sweet shop (Hanna, 25 December 2026, T-0265): one shop per year, a sweet jar on its
  * shelves for every book she finished that year, sized by its length and filled with sweets in its
  * cover colour. A sleep read's jar holds stars and crescent moons. Worked out from her books only,
  * never saved.
@@ -28,7 +28,7 @@ export interface Sweet {
   /** turn in degrees */
   rot: number
   fill: string
-  /** a darker edge in the same hue, so it reads as felt */
+  /** a darker edge in the same hue */
   edge: string
   /** a sleep read's few sweets that twinkle softly */
   twinkle?: boolean
@@ -126,7 +126,7 @@ export function sweetColour(book: Pick<Book, 'id' | 'color'>): string {
 const ACROSS: Record<JarSize, number> = { S: 3, M: 4, L: 4, XL: 5 }
 
 /**
- * A jar's sweets, random but the same for the same book: a loose pile filling the lower 70–85 %
+ * A plain jar's sweets (its picture has a heap of its own, src/lib/sweets/pictures.ts), random but the same for the same book: a loose pile filling the lower 70–85 %
  * of the jar. Day reads mix drops, humbugs, hearts, gems and twists in shades of the cover colour;
  * a sleep read gets only stars and crescent moons in pale gold and lavender, a few twinkling.
  */

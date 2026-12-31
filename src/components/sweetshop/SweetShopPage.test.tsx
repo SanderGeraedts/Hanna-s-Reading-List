@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Book } from '#/lib/library'
-import { SweetShopPage, moonPath } from './SweetShopPage'
+import { moonPath } from './PlainJar'
+import { SweetShopPage } from './SweetShopPage'
 
 /** 🍭 The Sweet shop page (T-0265): this year's jars, flipping years, the label card, the empty shop. */
 

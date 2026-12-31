@@ -97,6 +97,12 @@ describe('the first load (T-0271)', () => {
     expect(heavy).toEqual([])
   })
 
+  it('paints the Sweet shop without three.js: its toys are pictures (T-0279, D-0169)', () => {
+    const { files, heavy } = reach('components/sweetshop/SweetShopPage.tsx')
+    expect(files).toBeGreaterThan(8)
+    expect(heavy).toEqual([])
+  })
+
   it('shows the Night page and its share picture without three.js: only the moving sheep load it, later (T-0276, D-0153)', () => {
     const { files, heavy } = reach('components/night/NightPage.tsx')
     expect(files).toBeGreaterThan(40)

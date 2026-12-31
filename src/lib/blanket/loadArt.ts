@@ -4,6 +4,7 @@ import type { Lay, ShapeArt, SquareArt } from './paintSquare'
 import { shapeArt, squareArt } from './paintSquare'
 import type { Slice, YarnArt } from './yarnArt'
 import { emptyArt, resample } from './yarnArt'
+import { breather } from '../breather'
 import { CORNERS, endName, endsAt } from './unfinished'
 import type { Ends } from './unfinished'
 import type { Season } from '../garden/seasons'
@@ -14,6 +15,8 @@ export type ArtSize = 'small' | 'large'
 /** `winter` is the approved shape; `winter2` the same one turned, for a version of §2 of the design. */
 export type Shape = Season | 'winter2' | 'spring3' | 'summer2' | 'autumn2' | 'autumn3' | 'moon'
 const SHAPES: readonly Shape[] = ['winter', 'winter2', 'spring', 'spring3', 'summer', 'summer2', 'autumn', 'autumn2', 'autumn3', 'moon']
+
+export { breather }
 
 /** What squares are painted from. The Night page's quilt has a sheet of its own with other shapes (night/paintQuilt.ts). */
 export interface SquareSheet<Name extends string> {
@@ -51,23 +54,6 @@ export interface SizedArt<Name extends string = Shape> {
 export type Edge = 'top' | 'bottom' | 'left' | 'right'
 export type RimName = 'top' | 'right' | 'bottom' | 'left' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'end-left' | 'end-right'
 export type Rims = Record<RimName, { art: SquareArt; x: number; y: number }>
-
-/** The browser gets a turn when the last one is more than a few milliseconds ago. */
-export function breather(most = 8): Slice {
-  let last = performance.now()
-  return () => {
-    if (performance.now() - last < most) return
-    return new Promise<void>((done) => {
-      const { port1, port2 } = new MessageChannel()
-      port1.onmessage = () => {
-        port1.close()
-        last = performance.now()
-        done()
-      }
-      port2.postMessage(0)
-    })
-  }
-}
 
 const loading = new Map<ArtSize, Promise<Artwork>>()
 /** One download per size; a failed one is tried again the next time. */
