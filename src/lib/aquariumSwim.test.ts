@@ -45,6 +45,33 @@ describe('the fish swim calmly across the tank (T-0185)', () => {
     expect(minX).toBe(SWIM.left)
   })
 
+  it('turns in time to stay whole on a phone, a big one or a long tail sooner; on a computer where it always did (T-0315)', () => {
+    // a phone's tank is 374 px wide and 640 high, a fish of size 1 about 50 px
+    for (const [w, h, px] of [[374, 640, 50], [1098, 520, 66]]) {
+      const wide = (px / h) * 100
+      const big = { ...fish('big', { x: 90 }), size: 1.25 }
+      const long = { ...fish('long', { x: 10, y: 60, left: true, kind: 'betta' }), size: 1.2 }
+      const school = [1, 2, 3].map((i) => ({ ...fish(`s${i}`, { x: 88 + i * 3, y: 25, school: 'tide' }), size: 1 }))
+      const sw = swimmersOf([big, long, ...school, fish('pal', { x: 95, y: 50 })])
+      settle(sw, w / h, wide)
+      const half = (s: (typeof sw)[number]) => s.size * px * (s.key === 'long' ? 0.68 : 0.5)
+      let ends = [100, 0]
+      const flakes = [{ id: 1, x: 1, y: 40 }]
+      const eaten: number[] = []
+      for (let i = 0; i < 150 * 30; i++) {
+        eaten.push(...swimStep(sw, i < 60 * 30 || eaten.length ? [] : flakes, 1 / 30, i / 30, w / h, { wide }))
+        for (const s of sw) {
+          expect((s.x / 100) * w - half(s), s.key).toBeGreaterThanOrEqual(0)
+          expect((s.x / 100) * w + half(s), s.key).toBeLessThanOrEqual(w)
+        }
+        ends = [Math.min(ends[0], sw[0].x), Math.max(ends[1], sw[0].x)]
+      }
+      // food close to the glass is still eaten
+      expect(eaten).toEqual([1])
+      if (w > 1000) expect(ends).toEqual([SWIM.left, SWIM.right])
+    }
+  })
+
   it('swims slowly: no more than a tenth of the tank in a second', () => {
     const sw = swimmersOf([fish('a', { x: 30 })])
     run(sw, 1)

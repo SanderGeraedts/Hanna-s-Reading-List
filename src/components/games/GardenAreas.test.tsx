@@ -7,7 +7,7 @@ import type { GardenView } from '#/lib/gameArt/lawn'
 import { AREAS, MAX_AREA, cleanWalled, layTogether, newWalled, thingsIn, thingsOf } from '#/lib/walledAreas'
 import type { AreaId, Walled } from '#/lib/walledAreas'
 import type { Garden } from '#/lib/walledGarden'
-import { boxAround, cardSpot, hangSpot } from './GardenAreas'
+import { boxAround, cardSpot, hangSpot, lowSpot } from './GardenAreas'
 import { GardenGame } from './GardenGame'
 import type { WalledPlay } from './useWalledGarden'
 
@@ -327,6 +327,54 @@ describe('growing further', () => {
           expect(l >= 0 && t >= 0 && l + w <= 400 && t + h <= 260).toBe(true)
         }
     expect(beside).toBeGreaterThan(300)
+  })
+
+  it('in a low window it comes right under the two instead of under the picture, so all of it fits (T-0315)', () => {
+    // 1024 x 500: a picture of 543 px, 370 px between the header and the bottom
+    const [dot, room] = [543 / 400, 370]
+    const around = boxAround('wide', 'b1', [lawnPoint('wide', 20, 2), lawnPoint('wide', 35, 5)], 1)
+    expect(cardSpot('wide', around, dot)).toBeNull()
+    const spot = lowSpot('wide', around, dot, room, 440)!
+    const [left, top] = [(spot.left / 100) * 543, (spot.top / 100) * 260 * dot]
+    expect(top).toBeGreaterThan(around.b * dot)
+    expect(top + 200 - around.t * dot).toBeLessThan(room)
+    expect(left >= 0 && left + 322 <= 543).toBe(true)
+    // room enough: it stays under the picture, as it was
+    expect(lowSpot('wide', around, dot, 900, 440)).toBeNull()
+    expect(lowSpot('tall', boxAround('tall', 'b1', [lawnPoint('tall', 20, 60)], 1), 366 / 288, 660, 4)).toBeNull()
+    // a garden narrower than the question: out over the board, never past the window's edge
+    expect((lowSpot('wide', around, 220 / 400, 900, 440)!.left / 100) * 220).toBeCloseTo(220 - 322)
+    expect((lowSpot('wide', around, 220 / 400, 900, 50)!.left / 100) * 220).toBeCloseTo(-50)
+  })
+
+  it('on the narrowest phone it stays inside the window (T-0315)', () => {
+    const css = readFileSync('src/styles.css', 'utf8').replaceAll('\r\n', '\n')
+    expect(/\n\.wg-ask-beside \{[^}]*\}/.exec(css)![0]).toContain('max-width: calc(100vw - 16px)')
+    // 320 px wide: a picture of 296 px, 12 px from the edge
+    const dot = 296 / 288
+    const spot = lowSpot('tall', boxAround('tall', 'b1', [lawnPoint('tall', 0, 2), lawnPoint('tall', 12, 5)], 1), dot, 300, 4)!
+    const left = 12 + (spot.left / 100) * 296
+    expect(left).toBeGreaterThanOrEqual(8)
+    expect(left + (320 - 16)).toBeLessThanOrEqual(320 - 8)
+  })
+
+  it('and the page scrolls until the two and the question are in sight', () => {
+    const high = window.innerHeight
+    window.innerHeight = 500
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(2000)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const [t, b] = this.matches('.wg-ask') ? [100, 300] : this.matches('.wg-hangs, .wg-asked') ? [-60, 20] : [0, 0]
+      return { top: t, bottom: b, height: b - t, left: 0, right: 0, width: 0, x: 0, y: t, toJSON: () => null }
+    })
+    const page = render(<div className="scrolls" style={{ overflowY: 'auto' }}><Page start={make(1, { a1: rec('b1', 'w', 20, 2), a2: rec('b1', 'w', 35, 5) })} /></div>)
+    const box = page.container.querySelector('.scrolls')!
+    box.scrollTop = 400
+    fireEvent.keyDown(thing('hive'), { key: 'g' })
+    expect(document.querySelector('.wg-asked')).toBeTruthy()
+    // the two began 60 px above the window: 68 back
+    expect(box.scrollTop).toBe(332)
+    window.innerHeight = high
+    vi.restoreAllMocks()
   })
 })
 

@@ -100,6 +100,20 @@ describe('a sad or heavy book never gets a jolly line', () => {
   it('but a cosy crime may, and "warm", "award" and "toddler" are no war or Tod', () => {
     for (const [t, genres] of [['The Cat Next Door', ['Cosy crime']], ['A Warm Fox', ['Award winners']], ['The Toddler and the Owl', ['Fiction']]] as const) expect(heavy(read('x', t, D, { genres: [...genres] })), t).toBe(false)
   })
+  it('a children’s book with a sad word in what it is about gets the gentle line, a happy one keeps the playful one (T-0315)', () => {
+    const kid = (description?: string) => read('x', 'The Fox and the Island', D, { genres: ["Children's fiction"], ...(description && { description }) })
+    for (const d of [
+      'The old cat is dead tired and says goodbye.', 'War is coming, and the boy must leave his fox behind.', 'They flee from the destruction of their burrow.', 'Then the fox dies.', 'After she lost her best friend she runs away.',
+      'De vos neemt afscheid.', 'Opa is overleden.', 'Ein Abschied am Meer.', 'Der Fuchs ist gestorben.',
+    ]) {
+      expect(heavy(kid(d)), d).toBe(false)
+      expect(light(kid(d)), d).toBe(false)
+    }
+    for (const d of [undefined, 'A fox finds a warm scarf and a friend.', 'Der Fuchs war müde. Dies ist ein lustiges Buch, das die Kinder lieben.', 'De vos is in de war en zoekt tot de avond.', 'An award for a toddler who studies.']) expect(light(kid(d)), d ?? 'none').toBe(true)
+    expect(look([lucky('The Salt Island', D, { genres: ["Children's fiction"], description: 'A last goodbye.' })])!.answer.words).toBe('The Salt Island lies open on the sand. The fish came to look.')
+    // known ones, also without anything written about them
+    for (const t of ['Goodbye, Mog', 'Goodbye Mog', 'Pax', 'Watership Down']) expect(heavy(read('x', t, D, { genres: ["Children's fiction"] })), t).toBe(true)
+  })
   it('one whose genres nobody looked up yet waits with its answer', () => {
     expect(worldOf(lucky('The Salt Island', D, { genres: undefined }))).toBeNull()
     expect(worldOf(lucky('The Salt Island', D, { genres: [] }))).toBe('aquarium')
@@ -248,7 +262,7 @@ describe('today', () => {
 
 describe('the mark on this device', () => {
   beforeEach(() => localStorage.clear())
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => vi.unstubAllGlobals())
   it('is kept apart for every account, and nonsense in it is read as nothing', () => {
     writeMark('a', markSeen(NO_MARK, 'k', D))
     expect(readMark('a')).toEqual({ seen: ['k'], on: D })
@@ -266,8 +280,9 @@ describe('the mark on this device', () => {
     expect(mark.seen.at(-1)).toBe('k199')
   })
   it('with blocked storage it holds for this visit', () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    // a storage of its own, so the others keep the real one in any order
+    const blocked = () => { throw new Error('blocked') }
+    vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked })
     expect(readMark('z')).toEqual(NO_MARK)
     writeMark('z', markSeen(NO_MARK, 'k', D))
     expect(readMark('z').seen).toEqual(['k'])

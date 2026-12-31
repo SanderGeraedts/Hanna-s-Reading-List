@@ -143,6 +143,38 @@ export function cardSpot(view: GardenView, around: ReturnType<typeof boxAround>,
   return s ? { left: (s.x / W) * 100, top: (s.y / H) * 100 } : null
 }
 
+/** The part of the window between the page's header and a phone's row of pages at the bottom, in px. */
+export const roomInSight = () => {
+  const from = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0
+  const bar = document.querySelector('.bottom-bar')?.getBoundingClientRect()
+  return { from: from + 8, to: (bar?.height ? bar.top : window.innerHeight) - 8 }
+}
+/**
+ * In a window too low for the two things and a question under the picture (T-0315): then it comes right under the two, over
+ * the rest of the picture. `room`: how high the window is, `aside`: how far the question may stand out to the left, in px. In % of the picture.
+ */
+export function lowSpot(view: GardenView, around: ReturnType<typeof boxAround>, dot: number, room: number, aside: number): { left: number; top: number } | null {
+  const [W, H] = [GARDEN_VIEWS[view].w * UNIT * dot, GARDEN_VIEWS[view].h * UNIT * dot]
+  const { w, h, gap } = CARD
+  // in a garden narrower than the question it would be squeezed high under the picture
+  const squeezed = view === 'wide' && W < w
+  if (!W || (!squeezed && H - around.t * dot + gap + h <= room)) return null
+  const middle = ((around.l + around.r) / 2) * dot - w / 2
+  const x = W < w ? Math.max(W - w, -aside) : Math.max(0, Math.min(middle, W - w))
+  return { left: (x / W) * 100, top: ((around.b * dot + gap) / H) * 100 }
+}
+
+/** Scrolls so that the two things and the question are in sight together; when they don't fit, the question. */
+function bringTogether(card: HTMLElement) {
+  const boxes = [card, ...document.querySelectorAll('.wg-hangs, .wg-asked')].map((e) => e.getBoundingClientRect())
+  const [top, bottom] = [Math.min(...boxes.map((b) => b.top)), Math.max(...boxes.map((b) => b.bottom))]
+  const { from, to } = roomInSight()
+  const by = bottom - top > to - from ? boxes[0].bottom - to : top < from ? top - from : Math.max(0, bottom - to)
+  let page = card.parentElement
+  while (page && !(page.scrollHeight > page.clientHeight && /auto|scroll/.test(getComputedStyle(page).overflowY))) page = page.parentElement
+  if (page && by) page.scrollTop += by
+}
+
 interface AskProps {
   code: Code
   spot: { left: number; top: number } | null
@@ -159,6 +191,7 @@ export function GrowCard({ code, spot, onYes, onKeep }: AskProps) {
     // the two things, and then the question, may be off the screen; the frame doesn't scroll there itself
     document.querySelector('.wg-hangs')?.scrollIntoView?.({ block: 'nearest' })
     card.current?.scrollIntoView?.({ block: 'nearest' })
+    if (card.current) bringTogether(card.current)
     const beside = (e: PointerEvent) => !card.current?.contains(e.target as Node) && latest.current()
     document.addEventListener('pointerdown', beside)
     return () => document.removeEventListener('pointerdown', beside)

@@ -35,6 +35,8 @@ export interface Swimmer {
   hold?: boolean
   /** how big it is beside the others (its book's pages) */
   size: number
+  /** how far it reaches from its middle, in widths of the fish */
+  reach: number
   /** how it drifts aside for the ones close by, in % of the tank's height per second */
   aside: { x: number; y: number }
   /** her book lies open on the sand (T-0295): from here it looks at it */
@@ -75,6 +77,17 @@ export interface BookPlace {
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 
+/** How far a fish's picture reaches from its middle, in widths of the fish: some have a long tail (measured from public/toys). */
+const REACH: Partial<Record<Fish['kind'], number>> = { betta: 0.68, goldfish: 0.57, lanternfish: 0.55 }
+
+/** How far from the glass a fish turns, in % of the tank's width: on a narrow tank a big one sooner, so it stays whole. */
+const glassOf = (s: Pick<Swimmer, 'size' | 'reach'>, aspect: number, wide = 0) => Math.max(SWIM.left, Math.min(30, (s.size * wide * s.reach + 1) / aspect))
+/** A place across the tank where this fish is still whole. */
+const within = (x: number, s: Pick<Swimmer, 'size' | 'reach'>, aspect: number, wide?: number) => {
+  const edge = glassOf(s, aspect, wide)
+  return clamp(x, edge, 100 - edge)
+}
+
 /** Whether a fish is playing chase now (a few seconds, now and then). */
 export const chasing = (s: Pick<Swimmer, 'phase' | 'pal'>, t: number) => s.pal !== undefined && Math.sin(t * 0.045 + s.phase * 3) > 0.9
 /** Whether a fish is hiding in a plant now (a little while, now and then). */
@@ -97,6 +110,7 @@ export function swimmersOf(fish: readonly (Pick<Fish, 'key' | 'kind' | 'sleepy' 
       homeY: f.y,
       phase,
       size: f.size ?? 1,
+      reach: REACH[f.kind] ?? 0.5,
       aside: { x: 0, y: 0 },
     }
     if (f.sleepy) return s
@@ -172,9 +186,9 @@ export function swimStep(swimmers: Swimmer[], flakes: readonly Flake[], dt: numb
         }
       }
       if (best) {
-        const left = towards(s, best.x, clamp(best.y, top, bottom + 10), s.speed * 2.2, dt, aspect)
+        const left = towards(s, within(best.x, s, aspect, opts.wide), clamp(best.y, top, bottom + 10), s.speed * 2.2, dt, aspect)
         if (left < BITE) eaten.add(best.id)
-        s.x = clamp(s.x, SWIM.left, SWIM.right)
+        s.x = within(s.x, s, aspect, opts.wide)
         return
       }
     }
@@ -197,13 +211,13 @@ export function swimStep(swimmers: Swimmer[], flakes: readonly Flake[], dt: numb
     if (b) {
       // as far behind as the two are long, so none hides the other
       const off = opts.wide ? ((b.size + s.size) / 2) * opts.wide * (1.05 + (i % 3) * 0.1) / aspect : 6 + (i % 3) * 2
-      towards(s, clamp(b.x - b.dir * off, SWIM.left, SWIM.right), clamp(b.y + 3 + (i % 2) * 3, top, bottom), s.speed * aspect * 1.4, dt, aspect, opts.wide ? 9 : 0)
+      towards(s, within(b.x - b.dir * off, s, aspect, opts.wide), clamp(b.y + 3 + (i % 2) * 3, top, bottom), s.speed * aspect * 1.4, dt, aspect, opts.wide ? 9 : 0)
       return
     }
     // play: chase its playmate for a few seconds, or hide in a plant for a while
     if (!s.sleepy && s.pal !== undefined && chasing(s, t) && s.pal > i) {
       const p = swimmers[s.pal]
-      towards(s, clamp(p.x - p.dir * 5, SWIM.left, SWIM.right), clamp(p.y, top, bottom), s.speed * aspect * 1.5, dt, aspect)
+      towards(s, within(p.x - p.dir * 5, s, aspect, opts.wide), clamp(p.y, top, bottom), s.speed * aspect * 1.5, dt, aspect)
       return
     }
     if (!s.sleepy && opts.plants && opts.plants.length > 0 && hiding(s, t)) {
@@ -213,11 +227,12 @@ export function swimStep(swimmers: Swimmer[], flakes: readonly Flake[], dt: numb
     // cruising: across the tank, turning at the glass, bobbing gently around a slowly changing height
     const pace = s.sleepy && night ? s.speed * 1.4 : s.speed
     s.x += s.dir * pace * dt
-    if (s.x >= SWIM.right) {
-      s.x = SWIM.right
+    const edge = glassOf(s, aspect, opts.wide)
+    if (s.x >= 100 - edge) {
+      s.x = 100 - edge
       s.dir = -1
-    } else if (s.x <= SWIM.left) {
-      s.x = SWIM.left
+    } else if (s.x <= edge) {
+      s.x = edge
       s.dir = 1
     }
     const home = s.sleepy && night ? 20 + ((s.phase * 37) % 50) : s.homeY
@@ -320,7 +335,7 @@ function apart(swimmers: Swimmer[], dt: number, aspect: number, wide: number, ni
     s.aside.x += (x * much - s.aside.x) * quick
     s.aside.y += (y * much - s.aside.y) * quick
     if (s.hold || s.post) return
-    s.x = clamp(s.x + (s.aside.x * dt) / aspect, SWIM.left, SWIM.right)
+    s.x = within(s.x + (s.aside.x * dt) / aspect, s, aspect, wide)
     s.y = clamp(s.y + s.aside.y * dt, highest(s, night), lowest(s, night) + (s.sleepy || night ? 0 : 6))
   })
 }

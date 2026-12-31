@@ -12,6 +12,7 @@ import type { MoonPhase } from '#/lib/night/moon'
 import { NightHalo, NightInstrumentIcon } from '../music/NightStage'
 import type { Season } from '#/lib/garden/seasons'
 import type { Quilt } from '#/lib/night/quilt'
+import { instrumentSpots } from '#/lib/night/flockSpots'
 import type { NightHill, PlacedSheep } from '#/lib/night/flockSpots'
 import { lieAfter } from '#/lib/night/flockMoves'
 import { MOON_FILL, cloudSrc, moonSrc } from '#/lib/night/scenePictures'
@@ -109,9 +110,9 @@ export function NightScene({ hill, season, constellations, moon, sheep, more, ju
   // the scene's own ids: the page holds the visible scene and the hidden share copy
   const uid = `night-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const ids = { sky: `${uid}-sky`, haze: `${uid}-haze`, glow: `${uid}-glow`, shadow: `${uid}-shadow`, blur: `${uid}-blur` }
-  const { W, H, phone, skyPart, top: hillTop, stage } = hill
+  const { W, H, phone, skyPart, top: hillTop } = hill
   const { x: fenceX, y: fenceY, scale: fenceScale } = hill.fence
-  const { x: stageX, y: stageY, w: stageW } = stage
+  const places = instrumentSpots(hill, instruments.length)
   const { box: qBox, lean, squash, x: qx, y: qy } = hill.quilt
   const moonBox = phone ? 72 : 120
   const skyBottom = H * skyPart
@@ -248,17 +249,7 @@ export function NightScene({ hill, season, constellations, moon, sheep, more, ju
       {/* the night stage on the hill, beside the flock */}
       <g className="night-stage-spot" aria-hidden={instruments.length ? undefined : true}>
         {instruments.map((inst, i) => {
-          const n = instruments.length
-          const front = Math.min(n, phone ? 4 : 6)
-          const back = n - front
-          const inBack = i < back
-          const count = inBack ? back : front
-          const k = inBack ? i : i - back
-          const span = stageW * (inBack ? 0.55 : 0.8)
-          const s = (phone ? 0.85 : 1.25) * (inBack ? 0.8 : 1)
-          // a narrow scene cuts the shell off: the last instrument still stands in it whole
-          const x = Math.min(stageX + (count === 1 ? 0 : (k / (count - 1) - 0.5) * span), W - 15 * s)
-          const y = stageY + (inBack ? -10 : 2)
+          const { x, y, scale: s } = places[i]
           return (
             <g key={`${inst.id}-${i}`} transform={`translate(${x} ${y}) scale(${s})`} data-night-instrument={inst.id} {...named(inst.name)} {...tap(() => onPick({ kind: 'instrument', index: i }))}>
               <g className="night-stage-instrument" style={{ animationDelay: `${(i % 4) * 0.6}s` }}>
