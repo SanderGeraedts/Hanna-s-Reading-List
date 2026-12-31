@@ -1,11 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { STALE_AFTER_MS, skyOfCode, weatherWords, windowView } from './weather'
+import { STALE_AFTER_MS, shinesIn, skyOfCode, weatherWords, windowView } from './weather'
 import type { Weather } from './weather'
 
 /** The weather window (T-0144, D-0111 §2). */
 
 const town = { name: 'Utrecht', country: 'Netherlands', lat: 52.09, lon: 5.12 }
 const at = (d: string) => new Date(d)
+
+describe('sun and moon through the window (D-0168)', () => {
+  const now = at('2026-12-31T10:00')
+  const shines = (sky: Weather['sky'] | null, o: { picked?: boolean; hoursOld?: number } = {}) => {
+    const picked = o.picked === false ? undefined : town
+    const weather: Weather | null = sky && { sky, day: true, tempC: 9, at: now.getTime() - (o.hoursOld ?? 0) * 3600_000 }
+    return shinesIn(windowView({ town: picked, weather, now }), picked)
+  }
+  it('shine with a clear sky in her town, and with no town picked', () => {
+    expect(shines('clear')).toBe(true)
+    expect(shines(null, { picked: false })).toBe(true)
+  })
+  it('never with clouds, rain, snow or fog, nor while her town’s weather isn’t known', () => {
+    for (const sky of ['cloudy', 'rain', 'snow', 'fog'] as const) expect(shines(sky), sky).toBe(false)
+    expect(shines(null)).toBe(false)
+    expect(shines('clear', { hoursOld: 4 })).toBe(false)
+  })
+})
 
 describe('weather codes', () => {
   it('maps Open-Meteo weather codes to clear / cloudy / rain / snow / fog', () => {

@@ -11,6 +11,18 @@ export const WALL_PATTERN_H = 8
 /** a row of corners every 10 cm, so the gradient's stops (0.9, 2 and 3.2 m) land on a row */
 const ROW = 0.1
 
+/** A warm glow painted into the wall's own colours: round the lamp, the fire, the fairy lights (D-0168). */
+export interface WallGlow {
+  x: number
+  y: number
+  /** how far it reaches */
+  w: number
+  h: number
+  strength: number
+}
+/** the glow's columns of corners stand this far apart */
+const GLOW_COLUMN = 0.19
+
 interface Corner {
   p: [number, number, number]
   n: [number, number, number]
@@ -31,10 +43,13 @@ function rowsOf(y0: number, y1: number, also: number[] = []): number[] {
  * The room's wall (T-0239 Design §1): its colour by height as vertex colours, with the pattern tile
  * repeating over it. For a computer (`innerWidth`: the case's) with the bookcase's alcove in it, its
  * slanting plaster sides and the ceiling (D-0166). All of it is ONE geometry on the wall's own
- * material: one draw, no shadow of its own, no light. The soft shade in the corners is painted.
+ * material: one draw, no shadow of its own, no light. The soft shade in the corners is painted, and
+ * so is the glow round the evening's lights: see-through patches that wide made a frame slower.
  */
-export function roomWallGeometry(o: { wallpaper: Wallpaper; crownTop: number; innerWidth?: number | null; hole?: WallHole | null }): THREE.BufferGeometry {
-  const { wallpaper, crownTop, innerWidth = null, hole = null } = o
+export function roomWallGeometry(o: { wallpaper: Wallpaper; crownTop: number; innerWidth?: number | null; hole?: WallHole | null; glow?: readonly WallGlow[] }): THREE.BufferGeometry {
+  const { wallpaper, crownTop, innerWidth = null, hole = null, glow = [] } = o
+  // on midnight blue a share of almost nothing is nothing: there the glow is added
+  const lift = wallpaper === 'midnight' ? 0.03 : 0
   const pos: number[] = []
   const nor: number[] = []
   const uv: number[] = []
@@ -50,7 +65,9 @@ export function roomWallGeometry(o: { wallpaper: Wallpaper; crownTop: number; in
         nor.push(...k.n)
         uv.push(k.plain ? 0 : (x + WALL_WIDE) / (2 * WALL_WIDE), k.plain ? 0 : y / WALL_PATTERN_H)
         const own = k.colour ?? wallColourAt(wallpaper, y)
-        col.push(own.r * k.shade, own.g * k.shade, own.b * k.shade)
+        let warm = 0
+        for (const s of glow) if (k.n[2] > 0.9) warm += s.strength * Math.exp(-(((x - s.x) / s.w) ** 2) - ((y - s.y) / s.h) ** 2)
+        col.push((own.r + lift * warm) * k.shade * (1 + 0.62 * warm), (own.g + lift * 0.55 * warm) * k.shade * (1 + 0.4 * warm), (own.b + lift * 0.25 * warm) * k.shade * (1 + 0.1 * warm))
         return pos.length / 3 - 1
       }),
     )
@@ -78,8 +95,22 @@ export function roomWallGeometry(o: { wallpaper: Wallpaper; crownTop: number; in
       gap ? (i, j) => xs[j] >= gap.x0 - 1e-6 && xs[j + 1] <= gap.x1 + 1e-6 && ys[i + 1] <= gap.top + 1e-6 : undefined,
     )
 
-  if (innerWidth === null) flat([-WALL_WIDE, WALL_WIDE], rowsOf(0, wallHeight(crownTop)), CASE_BACK, () => 1)
-  else {
+  /** more columns where a glow lies, so it is round */
+  const finer = (xs: number[]) => {
+    if (!glow.length) return xs
+    const [from, to] = [Math.min(...glow.map((s) => s.x - s.w * 1.7)), Math.max(...glow.map((s) => s.x + s.w * 1.7))]
+    const extra: number[] = []
+    for (let x = from; x <= to; x += GLOW_COLUMN) if (x > xs[0] && x < xs[xs.length - 1] && xs.every((v) => Math.abs(v - x) > 0.02)) extra.push(x)
+    return [...xs, ...extra].sort((p, q) => p - q)
+  }
+
+  if (innerWidth === null) {
+    // with a glow's columns every row counts: away from the glow only every third, and the gradient's stops
+    const near = (y: number) => glow.some((s) => Math.abs(y - s.y) < s.h * 1.7)
+    const ys = rowsOf(0, wallHeight(crownTop)).filter((y, i, l) => !glow.length || near(y) || i === l.length - 1 || Math.round(y / ROW) % 3 === 0 || Math.abs(y - 2) < 1e-6 || Math.abs(y - 3.2) < 1e-6)
+    flat(finer([-WALL_WIDE, WALL_WIDE]), ys, CASE_BACK, () => 1)
+  }
+  if (innerWidth !== null) {
     const front = wallFront(true)
     const { deep, splay, corner } = NICHE
     const wood = openingHalf(innerWidth)
@@ -106,8 +137,8 @@ export function roomWallGeometry(o: { wallpaper: Wallpaper; crownTop: number; in
     const right = [from, from + 0.288, WALL_WIDE]
     const holed = hole ? [...right, hole.x0, hole.x1].sort((p, q) => p - q) : right
     const ys = rowsOf(0, sideTop, hole ? [hole.top] : [])
-    flat(right.map((x) => -x).reverse(), ys, front, shade)
-    flat(holed, ys, front, shade, hole)
+    flat(finer(right.map((x) => -x).reverse()), ys, front, shade)
+    flat(finer(holed), ys, front, shade, hole)
     for (const s of [-1, 1])
       grid(
         ys.map((y) =>

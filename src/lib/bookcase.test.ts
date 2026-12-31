@@ -45,7 +45,7 @@ describe('the painted shelf light', () => {
   })
 
   it('is stronger in the evening', () => {
-    expect(glowLevel(true)).toBeGreaterThan(glowLevel(false))
+    expect(glowLevel(1)).toBeGreaterThan(glowLevel(0))
   })
 
   it('gives every book the same light, a little more than before the case (at most 1.35 times)', () => {

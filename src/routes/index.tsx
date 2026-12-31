@@ -1133,7 +1133,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
     const v = windowView({ town: room.weatherTown, weather, now: new Date() })
     return v.live ? v.sky : null
   }, [room.weatherTown, weather])
-  const [fireGlow, setFireGlow] = useState<'off' | 'night' | 'cold'>('off')
+  const [fireGlow, setFireGlow] = useState(0)
 
   const select = useCallback((id: string | null) => {
     if (id) inspect.current = { rotY: 0, rotX: 0 }
@@ -1806,7 +1806,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           </Suspense>
         )}
         {/* the lit fire's still amber warmth at the lower right of the room: no light, no draw call */}
-        {!offShelf && !selected && fireGlow !== 'off' && <div className={`cosy-fire-glow${fireGlow === 'cold' ? ' cold-day' : ''}`} aria-hidden />}
+        {!offShelf && !selected && fireGlow > 0 && <div className="cosy-fire-glow" style={{ opacity: fireGlow }} aria-hidden />}
         {!offShelf && !selected && books.length > 0 && <ShelfPanButtons pan={pan} onStep={panStep} />}
         {!offShelf && !selected && books.length > 0 && (
           <div className="zoom-controls" role="group" aria-label="Zoom" {...{ [SHELF_CONTROLS_ATTR]: '' }}>

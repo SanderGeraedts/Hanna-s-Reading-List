@@ -54,13 +54,16 @@ import { useSkyDots } from './StarSky'
 import { SeriesDividers } from './SeriesDivider'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import type { InspectTarget } from './BookMesh'
-import { CASE_FRONT, fireHole, ledgePlan, mantelAt, mugPlace, wallFront } from '#/lib/roomWall'
+import { CASE_FRONT, WALL_FIRE, fireHole, ledgePlan, mantelAt, mugPlace, wallFront } from '#/lib/roomWall'
 import type { WallHole } from '#/lib/roomWall'
 import { WALL_PATTERN_H, WALL_WIDE, roomWallGeometry } from './roomWallGeometry'
+import type { WallGlow } from './roomWallGeometry'
 import { WallLedge } from './WallLedge'
 import { FLOOR_TILE_METRES, FLOOR_TINT, WALLPAPER_REPEAT_M, WALL_TILE_M, floorTexture, wallPatternTexture, woodColour } from './textures'
-import { ROOM_LIGHTS, daylight, isNight, keyLightPosition, roomLight, roomLightColours, seasonOf, shelfLightLevel } from '#/lib/roomExtras'
-import type { Daylight } from '#/lib/roomExtras'
+import { lampShare } from '#/lib/daylight'
+import { isNight, seasonOf, shelfLightLevel } from '#/lib/roomExtras'
+import { keyLightPosition, roomLook, roomMoment, sunBeams } from '#/lib/roomMoment'
+import type { RoomLook, RoomMoment } from '#/lib/roomMoment'
 import { CLOUD_PUFFS, bookShelfLight, cloudSpot, halves } from '#/lib/bookcase'
 import { Bookcase } from './Bookcase'
 import { ShelfLightStrips } from './ShelfLight'
@@ -70,7 +73,8 @@ import { openAlbum } from './albums/openAlbum'
 import { DogInRoom, dogGrab } from './dog/DogInRoom'
 import { useDog } from './dog/DogContext'
 import { CosyFloor, PILE_MAX, candleStand } from './CosyFloor'
-import { EveningLights, eveningLook, flameSpots } from './EveningLights'
+import { EveningLights, RoomGlow, eveningLook, firePatch, drawnPatches, flameSpots, halos, lampPatch, shareOf, sunPatches } from './EveningLights'
+import type { Halo } from './EveningLights'
 import { cosyFloorLayout } from './cosyFloorSpot'
 import { galleryCovers, upNextPile } from '#/lib/gallery'
 import { HolidaySuitcase } from './HolidaySuitcase'
@@ -79,8 +83,8 @@ import { ReadingStack } from './ReadingStack'
 import { cameraLift, shelfNudges, stackCameraOffset, stackScrollY, stackSpan } from '#/lib/shelfNudges'
 import { DEFAULT_ROOM, drawnDecor } from '#/lib/room'
 import { ABOVE_CASE, CosyExtras } from './CosyExtras'
-import { currentBook, fireLit, mugSpot, mugState, wreathShelfSpot } from '#/lib/cosyRoom'
-import { windowView } from '#/lib/weather'
+import { FIRE_BELOW_C, currentBook, fireLit, mugSpot, mugState, wreathShelfSpot } from '#/lib/cosyRoom'
+import { shinesIn, windowView } from '#/lib/weather'
 import { lookSeason, windowSeason } from '#/lib/seasonLook'
 import { christmasDays, christmasRoom, christmasYear, litCandles, openDoors, roomDecorations, windowSnow } from '#/lib/christmas'
 import { localDay } from '#/lib/library'
@@ -216,10 +220,10 @@ export interface BookshelfSceneProps {
    */
   arrange?: ShelfArrangeMode | null
   /**
-   * Whether the fire is lit, each time that changes: 'night' or 'cold' (a cold day, a weaker glow).
+   * How strongly the fire glows, each time that changes: 0 when it is out, 1 in the evening, weaker on a cold day.
    * The page lays the fire's still amber glow over the room with it (T-0144 Design).
    */
-  onFireGlow?: (glow: 'off' | 'night' | 'cold') => void
+  onFireGlow?: (glow: number) => void
   /** an upright phone that scrolls: whether the view is at the floor (her basket), called when that changes (T-0154 review) */
   onFloor?: (state: FloorState) => void
   /** the scene puts a function here that eases the shelf's scroll down to the floor or back up to the books */
@@ -344,7 +348,8 @@ export function BookshelfScene(props: BookshelfSceneProps) {
   const room = props.room ?? DEFAULT_ROOM
   // the cosy room extras (D-0045): the clock only ticks while Day & night or the season is on
   const clock = useRoomClock(room.dayNight || room.seasonal || room.plant || room.weatherWindow || room.mug || room.frames || room.fireplace || !!props.sint)
-  const night = room.dayNight && isNight(clock)
+  // the light follows the real day (D-0168); with Day & night off it is always the same
+  const moment = useMemo(() => (room.dayNight ? roomMoment(clock) : null), [room.dayNight, clock])
   return (
     <>
     <Canvas
@@ -360,9 +365,9 @@ export function BookshelfScene(props: BookshelfSceneProps) {
       <color attach="background" args={['#2a1f18']} />
       <fog attach="fog" args={['#2a1f18', 6, 14]} />
       <ContextLoss onLost={props.onContextLost} />
-      <Scene {...props} lite={lite} clock={clock} />
+      <Scene {...props} lite={lite} clock={clock} moment={moment} />
     </Canvas>
-    <EveningGlow night={night} />
+    <EveningGlow look={roomLook(moment)} phone={lite} />
     </>
   )
 }
@@ -434,7 +439,8 @@ function Scene({
   toRead = null,
   viewKey = '',
   sint = null,
-}: BookshelfSceneProps & { lite?: boolean; clock: Date }) {
+  moment,
+}: BookshelfSceneProps & { lite?: boolean; clock: Date; moment: RoomMoment | null }) {
   const [hovered, setHoveredState] = useState<string | null>(null)
   // a mouse drag on the empty wall is moving the shelf (T-0025); books don't lift under it meanwhile
   const [wallPanning, setWallPanningState] = useState(false)
@@ -626,9 +632,14 @@ function Scene({
   // Detailed books (D-0158): books in their own shapes, or the simple blocks, on any device
   const detailed = room.detailedBooks
   // the cosy room extras (D-0045): the clock comes from BookshelfScene, shared with the evening glow
-  const night = room.dayNight && isNight(clock)
-  // the light on the bookcase follows the time of day (T-0227), with Day & night on; the clock ticks every minute
-  const sun = room.dayNight && !night ? daylight(clock) : null
+  // how far the evening's lights are on: they come on in the last ten minutes before sunset (T-0286 review)
+  const lamps = moment?.lamps ?? 0
+  const night = lamps > 0
+  const quiet = moment?.night ?? 0
+  const look = useMemo(() => roomLook(moment), [moment])
+  const hour = moment?.part ?? roomMoment(clock).part
+  // bedtime (the tray and pillow, her dog asleep) keeps its own clock: from 19:00 to 07:00 (D-0168)
+  const bedtime = room.dayNight && isNight(clock)
   const anyExtra = room.readingCorner || room.plant || room.seasonal
   // the lemon tree grows with the months her pile shrank (D-0131): a sprout until it is told otherwise
   const tree = lemon ?? { stage: 'sprout' as const, lemons: 0 }
@@ -658,16 +669,19 @@ function Scene({
   // her star sky through the window at night (TODO LIST parts 12–13): tonight's season's stars
   const skyStars = useSkyDots(books)
   const fire = room.fireplace && fireLit({ now: clock, weatherWindow: room.weatherWindow, view })
-  const fireGlow = fire ? (isNight(clock) ? 'night' : 'cold') : 'off'
+  const colder = room.weatherWindow && view.live && view.tempC !== undefined && view.tempC < FIRE_BELOW_C
+  // on a cold day it already burns; else it flares up as it gets dark
+  const fireUp = colder ? 1 : Math.round(lampShare(clock) * 20) / 20
+  const fireGlow = fire ? Math.max(colder ? 0.6 : 0, Math.round(lampShare(clock) * 20) / 20) : 0
   const onFireGlowRef = useRef(onFireGlow)
   onFireGlowRef.current = onFireGlow
   useEffect(() => onFireGlowRef.current?.(fireGlow), [fireGlow])
-  useEffect(() => () => onFireGlowRef.current?.('off'), [])
+  useEffect(() => () => onFireGlowRef.current?.(0), [])
   const mug = mugState(clock)
   // bedtime (T-0226): every evening with Day & night on, by the room's own evening rule; the sleep read of the evening on a pillow
   const bedtimeKey = `${localDay(clock)}|${clock.getHours() >= 7}|${room.dayNight}`
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const bed = useMemo(() => bedtimeLook(shelf ?? books, clock, room.dayNight, bedtimePreviewRead()), [shelf, books, bedtimeKey, night])
+  const bed = useMemo(() => bedtimeLook(shelf ?? books, clock, room.dayNight, bedtimePreviewRead()), [shelf, books, bedtimeKey, bedtime])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // the gallery wall (T-0239): her best-rated covers from her whole shelf; they change when she rates or finishes one
   const whole = shelf ?? books
@@ -757,6 +771,24 @@ function Scene({
     return at && mugSpotAt ? { ...mugSpotAt, x: at[0], y: at[1], z: at[2] } : mugSpotAt
   }, [mugStands, caseLayout.caseWidth, cabinetTopAt, ledge, mugSpotAt])
   const wallHole = useMemo(() => (builtIn && room.fireplace ? fireHole(caseLayout.caseWidth) : null), [builtIn, room.fireplace, caseLayout.caseWidth])
+  // the light on wall and floor (D-0168), worked out as text first: it is only rebuilt when it really changes
+  const beams = room.weatherWindow && shinesIn(view, room.weatherTown) ? sunBeams(moment) : null
+  const lit = (h: Halo): Halo => ({ ...h, strength: shareOf(h.strength, lamps) })
+  const patchKey = JSON.stringify(drawnPatches([
+    ...(beams ? sunPatches({ beams, caseWidth: caseLayout.caseWidth, caseTop: crownTop, builtIn, portrait, darkWall: room.wallpaper === 'midnight' }) : []),
+    ...(glowLit ? halos({ caseWidth: caseLayout.caseWidth, caseHeight: caseLayout.caseHeight, candles: candleFlames, builtIn, quiet }).map(lit) : []),
+    ...(night && lampShade ? [lit(lampPatch(lampShade, builtIn, quiet))] : []),
+    ...(night && fire && !portrait ? [lit(firePatch(caseLayout.caseWidth, builtIn, quiet))] : []),
+  ]))
+  const patches = useMemo(() => JSON.parse(patchKey) as Halo[], [patchKey])
+  const soft = lamps * (1 - 0.58 * quiet)
+  const wallGlowKey = JSON.stringify([
+    ...(night && lampShade ? [{ x: lampShade[0], y: lampShade[1], w: 0.62, h: 0.62, strength: 0.9 * soft }] : []),
+    ...(night && fire && !portrait ? [{ x: caseLayout.caseWidth / 2 + (builtIn ? WALL_FIRE.x : 0.34), y: 0.8, w: 0.5, h: 0.55, strength: 0.6 * soft }] : []),
+    ...(glowLit && portrait ? [{ x: 0, y: crownTop + 0.06, w: 0.62, h: 0.3, strength: 0.5 * soft }] : []),
+    ...(beams && beams.afternoon > 0 && !portrait ? [{ x: -caseLayout.caseWidth / 2 - 0.62, y: 0.75, w: 0.6, h: 0.6, strength: 0.45 * beams.afternoon }] : []),
+  ].map((g) => ({ ...g, strength: Math.round(g.strength * 100) / 100 })))
+  const wallGlow = useMemo(() => JSON.parse(wallGlowKey) as WallGlow[], [wallGlowKey])
   const vaseAt = useMemo((): [number, number, number] => {
     if (!builtIn) return [-caseLayout.caseWidth / 2 + 0.09, crownTop, 0]
     if (room.fireplace) {
@@ -1363,13 +1395,14 @@ function Scene({
 
   return (
     <DartsLookContext.Provider value={darts?.look ?? null}>
-      <Lights caseHeight={caseLayout.caseHeight} caseWidth={caseLayout.caseWidth} cameraBase={cameraBase} lite={lite} night={night} sun={sun} glow={room.eveningGlow} />
-      <Room wallpaper={room.wallpaper} pattern={room.wallPattern} crownTop={crownTop} innerWidth={builtIn ? caseLayout.innerWidth : null} hole={wallHole} />
+      <Lights caseHeight={caseLayout.caseHeight} caseWidth={caseLayout.caseWidth} cameraBase={cameraBase} lite={lite} look={look} />
+      <Room wallpaper={room.wallpaper} pattern={room.wallPattern} crownTop={crownTop} innerWidth={builtIn ? caseLayout.innerWidth : null} hole={wallHole} glow={wallGlow} />
       {anyExtra && (
         <RoomExtras
           room={room}
           caseWidth={caseLayout.caseWidth}
-          night={night}
+          lamps={lamps}
+          quiet={quiet}
           season={season}
           lite={lite}
           corner={!portrait}
@@ -1429,8 +1462,13 @@ function Scene({
           caseWidth={caseLayout.caseWidth}
           caseHeight={caseLayout.caseHeight}
           view={view}
-          night={night}
+          hour={hour}
+          // the window's sky follows the sun also with Day & night off
+          dusk={Math.round(lampShare(clock) * 20) / 20}
+          quiet={Math.round(roomMoment(clock).night * 20) / 20}
+          tint={look.tint}
           fire={fire}
+          fireUp={fireUp}
           mug={mug}
           mugAt={mugAt}
           gallery={{ covers: galleryBooks, dog: dogColours, onOpen: selectedId || drag || arrange ? null : onSelect, dartsNoFire: !!darts?.room && !room.fireplace }}
@@ -1445,13 +1483,13 @@ function Scene({
           candle={candle}
         />
       )}
-      <Bookcase layout={caseLayout} wood={room.wood} night={night} dreamy={dreamy} />
+      <Bookcase layout={caseLayout} wood={room.wood} lamps={lamps} dreamy={dreamy} />
       {dreamy && <DreamyTop width={caseLayout.caseWidth} top={crownTop} depth={SHELF.depth} builtIn={builtIn} />}
       {ledge && ledge.boards.length > 0 && <WallLedge caseWidth={caseLayout.caseWidth} wallZ={wallFront(true)} plan={ledge} />}
       {toRead && caseLayout.parts && (
         <ToReadParts layout={caseLayout} parts={toRead.parts} lifted={!!drag} />
       )}
-      <ShelfLightStrips rows={caseLayout.rows} innerWidth={caseLayout.innerWidth} post={caseLayout.post} night={night} />
+      <ShelfLightStrips rows={caseLayout.rows} innerWidth={caseLayout.innerWidth} post={caseLayout.post} lamps={lamps} />
       {/* her dog (T-0154): the basket where the armchair stood, left of the case (in front of its left foot on an upright phone) */}
       {/* she stays in her basket on a darts day too (Hanna, 11 December 2026, T-0193): no longer by the oche */}
       <DogInRoom
@@ -1461,7 +1499,7 @@ function Scene({
         portrait={portrait}
         builtIn={builtIn}
         lite={lite}
-        night={night}
+        night={bedtime}
         onOpenBook={onSelect}
         // bedtime (T-0226): the small lamp on the tray only where the reading corner's floor lamp isn't in view
         bedtime={bed.on ? { book: bed.pillow?.color || (bed.pillow ? '#8e6b54' : null), lamp: portrait || !room.readingCorner } : null}
@@ -1488,12 +1526,13 @@ function Scene({
         caseWidth={caseLayout.caseWidth}
         caseHeight={caseLayout.caseHeight}
         builtIn={builtIn}
-        lit={glowLit}
+        lit={glowLit ? lamps : 0}
         still={lite || reducedMotion.current}
         candles={candleFlames}
-        lamp={lampShade}
       />
       )}
+      {/* the light on wall and floor (D-0168): sun or moon through the window, the lamp, the lights and the fire */}
+      {patches.length > 0 && <RoomGlow patches={patches} />}
       {/* holiday mode (30 November 2026): a suitcase by the case's right foot while a holiday is on */}
       <HolidaySuitcase caseWidth={caseLayout.caseWidth} front={SHELF.depth / 2} />
       {/* the flower she picked in the garden today, in a vase (TODO LIST part 2, item 10a) */}
@@ -1505,7 +1544,7 @@ function Scene({
           dart={darts.room.dart}
           trophies={darts.room.trophies}
           caseWidth={caseLayout.caseWidth}
-          wood={woodColour(room.wood)}
+          wood={room.wood}
           lite={lite}
           onBoard={darts.onBoard}
           onTrophy={darts.onTrophy}
@@ -1530,7 +1569,7 @@ function Scene({
       {layout.treasures && <ShelfTreasures items={layout.treasures} arrange={arrange} />}
       {pepernoten.length > 0 && sint && <ShelfPepernoten list={pepernoten} books={ordered} layout={layout} rows={pepernootRows} hidden={pepernootHidden} lite={lite} onCollect={(i) => sint.onCollect(sintDay, i)} />}
       {layout.companions && layout.companions.length > 0 && <SlimCases items={layout.companions} books={byId} onOpen={selectedId || drag || arrange ? null : onSelect} />}
-        <FairyLights width={caseLayout.innerWidth} post={caseLayout.post} top={caseLayout.caseHeight} night={night} />
+        <FairyLights width={caseLayout.innerWidth} post={caseLayout.post} top={caseLayout.caseHeight} lamps={lamps} />
       </StillDecorations.Provider>
 
       {crownStack.length > 0 && (
@@ -1595,7 +1634,7 @@ function Scene({
             clipColor={clipColors.get(book.id)}
             sleep={sleepIds.has(book.id)}
             series={layout.series?.get(book.id)}
-            shelfLight={bookShelfLight(shelfLightLevel(night))}
+            shelfLight={bookShelfLight(shelfLightLevel(lamps))}
             souvenirs={room.souvenirs}
             wood={layout}
             digital={digital}
@@ -1849,26 +1888,15 @@ function Lights({
   caseWidth,
   cameraBase,
   lite,
-  night,
-  sun = null,
-  glow = false,
+  look,
 }: {
   caseHeight: number
   caseWidth: number
   cameraBase: THREE.Vector3
   lite: boolean
-  /** Day & night (D-0045 §3): in the evening the room turns warmer and a little dimmer,
-      and the fairy lights and the lamp shade stand out. The spines must still read, on
-      the lower shelves too, so the fill stays well up and its ground light is lighter
-      (T-0140). The numbers live in roomExtras, where a test adds them up. */
-  night: boolean
-  /** by day, with Day & night on: the sun's place, strength and colour for the time of day (T-0227) */
-  sun?: Daylight | null
-  /** Fairy lights & candles (T-0240): in the evening the fill goes a little lower round the glowing lights; the key light stays */
-  glow?: boolean
+  /** what every light does at this moment (roomMoment, D-0168); the spines must still read, so a test adds the numbers up (T-0140) */
+  look: RoomLook
 }) {
-  const { dim, key, fill } = roomLight(night, glow)
-  const colours = roomLightColours(night)
   const keyLight = useRef<THREE.DirectionalLight>(null)
   // the shadow frustum follows the bookcase height; three.js needs telling when it changes
   useEffect(() => {
@@ -1876,13 +1904,13 @@ function Lights({
   }, [caseHeight])
   return (
     <>
-      <hemisphereLight args={[colours.sky, colours.ground, ROOM_LIGHTS.hemisphere.intensity * fill]} />
-      <ambientLight intensity={ROOM_LIGHTS.ambient.intensity * fill} color={colours.ambient} />
+      <hemisphereLight args={[look.sky.colour, look.sky.ground, look.sky.power]} />
+      <ambientLight intensity={look.ambient.power} color={look.ambient.colour} />
       <directionalLight
         ref={keyLight}
-        position={keyLightPosition(caseHeight, sun ?? undefined)}
-        intensity={ROOM_LIGHTS.key.intensity * key * (sun?.key ?? 1)}
-        color={sun?.colour ?? colours.key}
+        position={keyLightPosition(caseHeight, look)}
+        intensity={look.key.power}
+        color={look.key.colour}
         castShadow
         shadow-mapSize={lite ? [1024, 1024] : [2048, 2048]}
         // Bias is a fraction of the shadow camera's depth range, so keep that range
@@ -1905,17 +1933,17 @@ function Lights({
           <pointLight
             // never higher than over a five-shelf case: the tall computer case (D-0134) keeps its lower shelves lit
             position={[-caseWidth / 2 - 0.25, Math.min(caseHeight, 2.25) + 0.35, 1.1]}
-            intensity={2.2 * key}
+            intensity={look.lamp.power}
             distance={5}
             decay={1.6}
-            color="#ffc27a"
+            color={look.lamp.colour}
           />
           {/* soft light near the viewer so an inspected book is well lit */}
           <pointLight
             position={[cameraBase.x - 0.4, cameraBase.y + 0.5, cameraBase.z - 0.2]}
-            intensity={ROOM_LIGHTS.viewer.intensity * dim}
+            intensity={look.viewer.power}
             distance={4}
-            color={colours.viewer}
+            color={look.viewer.colour}
           />
         </>
       )}
@@ -1940,8 +1968,8 @@ function wallMaterial(tile: THREE.Texture): THREE.MeshStandardMaterial {
 }
 
 /** The floor and the wall; on a computer (`innerWidth`: the case's) the wall has the bookcase's alcove and the ceiling in it, still one draw (D-0166). */
-function Room({ wallpaper, pattern, crownTop, innerWidth, hole }: { wallpaper: Wallpaper; pattern: WallPattern; crownTop: number; innerWidth: number | null; hole: WallHole | null }) {
-  const wallGeo = useMemo(() => roomWallGeometry({ wallpaper, crownTop, innerWidth, hole }), [wallpaper, crownTop, innerWidth, hole])
+function Room({ wallpaper, pattern, crownTop, innerWidth, hole, glow }: { wallpaper: Wallpaper; pattern: WallPattern; crownTop: number; innerWidth: number | null; hole: WallHole | null; glow: readonly WallGlow[] }) {
+  const wallGeo = useMemo(() => roomWallGeometry({ wallpaper, crownTop, innerWidth, hole, glow }), [wallpaper, crownTop, innerWidth, hole, glow])
   const wallMat = useMemo(() => {
     const t = wallPatternTexture(wallpaper, pattern)
     t.repeat.set((2 * WALL_WIDE) / WALL_TILE_M, WALL_PATTERN_H / WALL_TILE_M)

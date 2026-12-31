@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import * as THREE from 'three'
+import { softBox } from './soft'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useFrame, useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
@@ -58,6 +59,8 @@ function merged(pieces: Array<[THREE.BufferGeometry, number, number, number]>): 
   parts.forEach((g) => g.dispose())
   return one
 }
+/** the ladder's wood has no picture on it: only the shape itself */
+const smooth = (g: THREE.BufferGeometry) => g.deleteAttribute('uv')
 /** a round bar lying along the case */
 const bar = (r: number, w: number, sides: number) => new THREE.CylinderGeometry(r, r, w, sides).rotateZ(Math.PI / 2)
 
@@ -125,20 +128,20 @@ export function LibraryLadder({
     return {
       // the brass rail across the case's top, on two small brackets from its columns
       rail: merged([
-        [bar(LADDER.railR, innerWidth + SHELF.side * 2, 8), 0, 0, 0],
+        [bar(LADDER.railR, innerWidth + SHELF.side * 2, 14), 0, 0, 0],
         [railBrackets(innerWidth), 0, 0, 0],
       ]),
       wood: merged([
-        ...both.map((s): [THREE.BufferGeometry, number, number, number] => [new THREE.BoxGeometry(LADDER.stile, shape.length, LADDER.stileDepth), s * half, -shape.length / 2, 0]),
-        ...rungs.map((y): [THREE.BufferGeometry, number, number, number] => [bar(LADDER.rungR, inner, 6), 0, y, 0]),
+        ...both.map((s): [THREE.BufferGeometry, number, number, number] => [smooth(softBox(LADDER.stile, shape.length, LADDER.stileDepth, 0.0085)), s * half, -shape.length / 2, 0]),
+        ...rungs.map((y): [THREE.BufferGeometry, number, number, number] => [smooth(bar(LADDER.rungR, inner, 12)), 0, y, 0]),
       ]),
       hooks: ladderHooks(),
-      trayBase: new THREE.BoxGeometry(TRAY.w, TRAY.h * 0.4, TRAY.d),
+      trayBase: softBox(TRAY.w, TRAY.h * 0.4, TRAY.d, 0.004),
       // a flat board, no raised edge, so every spine in the stack shows (Hanna, 2 December); a thin
       // brass rail at the back, on two posts, keeps it looking safe
       trayBrass: merged([
-        [bar(0.004, TRAY.w, 6), 0, TRAY.h * 0.4 + TRAY.lip, -TRAY.d / 2 + 0.004],
-        ...both.map((s): [THREE.BufferGeometry, number, number, number] => [new THREE.CylinderGeometry(0.003, 0.003, TRAY.lip, 6), s * (TRAY.w / 2 - 0.004), TRAY.h * 0.4 + TRAY.lip / 2, -TRAY.d / 2 + 0.004]),
+        [bar(0.004, TRAY.w, 10), 0, TRAY.h * 0.4 + TRAY.lip, -TRAY.d / 2 + 0.004],
+        ...both.map((s): [THREE.BufferGeometry, number, number, number] => [new THREE.CylinderGeometry(0.003, 0.003, TRAY.lip, 10), s * (TRAY.w / 2 - 0.004), TRAY.h * 0.4 + TRAY.lip / 2, -TRAY.d / 2 + 0.004]),
       ]),
       // for a finger only: invisible, a little fatter than the wood, so the thin stiles, rungs and board are easy to drag
       hit: merged([

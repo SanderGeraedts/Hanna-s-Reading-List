@@ -14,10 +14,10 @@ describe('bedtime in the room stays light on a phone (T-0226)', () => {
     shade.dispose()
   })
   it('the book lies on the pillow only after a sleep read', () => {
-    expect(pillowPieces(BEDTIME_SPOTS.pillow, null)).toHaveLength(3)
+    expect(pillowPieces(BEDTIME_SPOTS.pillow, null)).toHaveLength(1)
     const withBook = pillowPieces(BEDTIME_SPOTS.pillow, '#345')
-    expect(withBook).toHaveLength(6)
-    expect(withBook[4].color).toBe('#345')
+    expect(withBook).toHaveLength(4)
+    expect(withBook[2].color).toBe('#345')
     for (const p of withBook) p.geometry.dispose()
   })
   it('the tray and the pillow keep clear of each other and of the basket (its half sizes 0.25 × 0.19)', () => {

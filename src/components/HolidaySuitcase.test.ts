@@ -96,9 +96,8 @@ describe('the holiday suitcase (UX review)', () => {
     for (const caseWidth of WIDTHS)
       for (const season of seasons) {
         const g = seasonGeometry(season)
-        g.body.computeBoundingBox()
-        g.trim.computeBoundingBox()
-        const box = g.body.boundingBox!.clone().union(g.trim.boundingBox!)
+        g.computeBoundingBox()
+        const box = g.boundingBox!
         // on a computer the piece stands at (side − 0.16, front + 0.3) (RoomExtras)
         const piece = rectOf(box, caseWidth / 2 - 0.16, FRONT + 0.3)
         expect(apart(suitcaseRect(caseWidth), piece), `${season} at ${caseWidth}`).toBe(true)

@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { wallFront } from '#/lib/roomWall'
+import { BRASS, ball, brass, grain, mergePainted, plank, softBox, tube } from './soft'
+import type { Piece } from './soft'
 
 /**
  * Her album shelf in the book room (Hanna, 5 December 2026): a little wall shelf on the left wall,
  * below the weather window and above the lemon tree's December spot, with five pastel scrapbook
  * albums (one leaning) and a tiny rainbow knot on the first. A tap opens the 📚 Albums page.
  *
- * Light on purpose: a dozen boxes merged into one geometry with vertex colours, so it costs one
- * draw call and about 150 triangles. Only on a computer: on an upright phone this wall is out of
+ * Rounded boards and cloth albums painted into one geometry (soft.ts), so it costs one draw call and
+ * about 1,500 triangles. Only on a computer: on an upright phone this wall is out of
  * view.
  */
 
@@ -18,46 +19,39 @@ export function albumShelfSpot(caseWidth: number, builtIn = false): [number, num
   return [-caseWidth / 2 - 0.95, 0.96, wallFront(builtIn) + 0.06]
 }
 
-const ALBUM_COLOURS = ['#f6c9c4', '#cfe8c6', '#fde7a9', '#cdd3f2', '#e3d6f4']
-
-function box(w: number, h: number, d: number, colour: string, at: [number, number, number], tilt = 0): THREE.BufferGeometry {
-  const g = new THREE.BoxGeometry(w, h, d).toNonIndexed()
-  g.deleteAttribute('uv')
-  g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, tilt)), new THREE.Vector3(1, 1, 1)))
-  const c = new THREE.Color(colour)
-  const n = g.getAttribute('position').count
-  const colours = new Float32Array(n * 3)
-  for (let i = 0; i < n; i++) colours.set([c.r, c.g, c.b], i * 3)
-  g.setAttribute('color', new THREE.BufferAttribute(colours, 3))
-  return g
-}
+const ALBUM_COLOURS = ['#eeb9b4', '#bcd9b4', '#f3d88f', '#b9c1e8', '#d5c4ec']
 
 export function albumShelfGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [
-    // the plank and its two brackets
-    box(0.4, 0.022, 0.12, '#d3a67f', [0, 0, 0]),
-    box(0.02, 0.07, 0.02, '#c19070', [-0.15, -0.045, -0.04]),
-    box(0.02, 0.07, 0.02, '#c19070', [0.15, -0.045, -0.04]),
-  ]
-  // five albums standing, the last one leaning on its neighbour
+  const list: Piece[] = [{ geometry: plank(0.4, 0.022, 0.12, 0.008, 12), color: '#c58f60', shade: grain }]
+  // two curled brass brackets
+  for (const x of [-0.15, 0.15])
+    list.push(
+      { geometry: tube([[x, -0.075, -0.052], [x, -0.05, -0.046], [x, -0.022, -0.015], [x, -0.014, 0.035]], 0.0055, 8, 6), color: BRASS, shade: brass },
+      { geometry: softBox(0.018, 0.08, 0.007, 0.003), color: BRASS, position: [x, -0.05, -0.0555], shade: brass },
+    )
+  // five albums standing, the last one leaning on its neighbour: a cloth cover round cream pages
   const widths = [0.055, 0.06, 0.05, 0.058, 0.052]
   const heights = [0.2, 0.18, 0.21, 0.19, 0.17]
   let x = -0.16
   widths.forEach((w, i) => {
     const h = heights[i]
     const lean = i === widths.length - 1
-    parts.push(box(w, h, 0.09, ALBUM_COLOURS[i], [x + w / 2 + (lean ? 0.03 : 0), 0.011 + h / 2 - (lean ? 0.006 : 0), 0], lean ? 0.28 : 0))
-    // a cream label on each spine
-    if (!lean) parts.push(box(w * 0.6, h * 0.3, 0.004, '#fffaf0', [x + w / 2, 0.011 + h * 0.55, 0.046]))
+    const position: [number, number, number] = [x + w / 2 + (lean ? 0.03 : 0), 0.011 + h / 2 - (lean ? 0.006 : 0), 0]
+    const rotation: [number, number, number] = [0, 0, lean ? 0.28 : 0]
+    list.push({ geometry: softBox(w, h, 0.09, 0.009), color: ALBUM_COLOURS[i], position, rotation }, { geometry: softBox(w * 0.74, h + 0.001, 0.08, 0.002), color: '#fff6e4', position: [position[0], position[1] + 0.0005, -0.002], rotation })
+    // a cream label on each spine, and a gold line under it
+    if (!lean) list.push({ geometry: softBox(w * 0.6, h * 0.28, 0.003, 0.0014), color: '#fffaf0', position: [x + w / 2, 0.011 + h * 0.58, 0.0455] }, { geometry: softBox(w * 1.01, 0.003, 0.091, 0.001), color: '#c9a25c', position: [x + w / 2, 0.011 + h * 0.2, 0] })
     x += w + 0.006
   })
-  // a tiny pastel knot of a bow on the first album
-  parts.push(box(0.03, 0.018, 0.006, '#f9b8c8', [-0.16 + 0.0275, 0.011 + 0.2 - 0.03, 0.048]))
-  parts.push(box(0.012, 0.012, 0.008, '#b5e6d2', [-0.16 + 0.0275, 0.011 + 0.2 - 0.03, 0.05]))
-  const merged = mergeGeometries(parts, false)!
-  for (const p of parts) p.dispose()
-  merged.computeVertexNormals()
-  return merged
+  // a tiny pink bow on the first album
+  const [bx, by, bz] = [-0.1325, 0.181, 0.05]
+  for (const s of [-1, 1])
+    list.push(
+      { geometry: ball(0.008, 8, 6), color: '#f3a8bc', position: [bx + s * 0.009, by, bz], scale: [1.15, 0.8, 0.5], rotation: [0, 0, s * 0.3] },
+      { geometry: tube([[bx, by, bz], [bx + s * 0.006, by - 0.012, bz], [bx + s * 0.008, by - 0.022, bz]], 0.002, 4, 4), color: '#f3a8bc' },
+    )
+  list.push({ geometry: ball(0.004, 6, 5), color: '#e98aa5', position: [bx, by, bz + 0.002] })
+  return mergePainted(list)
 }
 
 export function AlbumWallShelf({ at, onOpen, lite }: { at: [number, number, number]; onOpen: () => void; lite: boolean }) {

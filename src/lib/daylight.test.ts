@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { IS_DARK_NOW, isDark } from './daylight'
+import { IS_DARK_NOW, dayShare, isDark, lampShare } from './daylight'
 
 /** The minute (world time) at which it turns dark or light between two moments. */
 function turn(from: string, to: string): string {
@@ -59,4 +59,32 @@ describe('when it is dark in the Netherlands (T-0275)', () => {
     // one sunrise and one sunset a day
     expect(turns).toBe(730)
   }, 30_000)
+})
+
+describe('the lamps at dusk (T-0286 review)', () => {
+  it('come on over about ten minutes, all the way at sunset, the whole year round', () => {
+    for (const month of [0, 2, 5, 8, 11]) {
+      const noon = Date.UTC(2026, month, 20, 12)
+      const share = Array.from({ length: 12 * 60 }, (_, i) => lampShare(new Date(noon + i * 60_000)))
+      const [first, full] = [share.findIndex((s) => s > 0), share.findIndex((s) => s === 1)]
+      const sunset = share.findIndex((_, i) => isDark(new Date(noon + i * 60_000)))
+      expect(full).toBe(sunset)
+      expect(full - first).toBeGreaterThanOrEqual(8)
+      expect(full - first).toBeLessThanOrEqual(12)
+      for (let i = 1; i < share.length; i++) expect(Math.abs(share[i] - share[i - 1])).toBeLessThan(0.16)
+    }
+  })
+})
+
+describe('how far the day is (D-0168)', () => {
+  it('runs from 0 at sunrise to 1 at sunset, half at the sun’s highest', () => {
+    expect(dayShare(new Date('2026-06-21T13:41+02:00'))).toBeCloseTo(0.5, 1)
+    let was = 0
+    for (let h = 9; h <= 16; h++) {
+      const now = dayShare(new Date(`2026-12-21T${String(h).padStart(2, '0')}:00+01:00`))
+      expect(now).toBeGreaterThan(was)
+      expect(now).toBeLessThanOrEqual(1)
+      was = now
+    }
+  })
 })

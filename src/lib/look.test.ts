@@ -193,6 +193,23 @@ describe('candlelight', () => {
   })
 })
 
+describe('the header at dusk (T-0286 review)', () => {
+  it('glides from the day’s own colours to the candle’s', () => {
+    const dusk = blockOf('html[data-dusk] :is(.topbar:not(.on-page), .bottom-bar, .zoom-controls, .shelf-pan)')
+    const names = namesIn(dusk).filter((n) => n !== 'candle')
+    expect(names.length).toBeGreaterThan(5)
+    for (const n of names) expect(tokenIn(n, dusk), n).toBe(`color-mix(in srgb, ${tokenIn(n, paperCandle)} var(--candle), ${tokenIn(n, root)})`)
+    for (const [sel, day, candle] of [
+      ["html[data-dusk]:not([data-wallpaper='midnight']) .topbar:not(.on-page)", root, "html[data-candle='on']:not([data-wallpaper='midnight'])"],
+      ["html[data-dusk][data-wallpaper='midnight'] .topbar:not(.on-page)", blockOf("html[data-wallpaper='midnight']"), "html[data-candle='on'][data-wallpaper='midnight']"],
+    ] as const) {
+      const at = (share: number) => [...tokenIn('header-fade', blockOf(sel)).matchAll(/calc\((\d+) ([+-]) (\d+) \* var\(--dusk\)\)/g)].map(([, a, s, b]) => Number(a) + (s === '-' ? -1 : 1) * Number(b) * share).join(', ')
+      expect(at(0)).toBe(tokenIn('header-fade', day))
+      expect(at(1)).toBe(tokenIn('header-fade', blockOf(candle)))
+    }
+  })
+})
+
 describe('the full-screen stories, dark with gold (T-0300)', () => {
   // a name the film block leaves alone would come from the page around it, light or dark
   const c = (name: string) => parse(tokenIn(name, film), film)

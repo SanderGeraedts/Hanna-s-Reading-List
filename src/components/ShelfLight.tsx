@@ -30,7 +30,7 @@ export function stripSpots(rows: number, innerWidth: number, post = 0) {
  * evening. The light they give the books is the books' own emissive lift
  * (shelfLight on BookMesh), so there is no extra light for the phone to work out.
  */
-export function ShelfLightStrips({ rows, innerWidth, post, night }: { rows: number; innerWidth: number; post?: number; night: boolean }) {
+export function ShelfLightStrips({ rows, innerWidth, post, lamps }: { rows: number; innerWidth: number; post?: number; /** how far the evening's lights are on, 0 to 1 */ lamps: number }) {
   const geometry = useMemo(() => {
     const pieces = stripSpots(rows, innerWidth, post).map((s) => new THREE.BoxGeometry(s.width, STRIP.height, STRIP.depth).translate(s.x, s.y, s.z))
     const merged = mergeGeometries(pieces, false)
@@ -42,7 +42,7 @@ export function ShelfLightStrips({ rows, innerWidth, post, night }: { rows: numb
   useEffect(() => () => material.dispose(), [material])
   useEffect(() => {
     // a little dimmer by day, so it reads as a soft strip rather than a bar of white
-    material.color.set(SHELF_LIGHT.colour).multiplyScalar(night ? 1.15 : 0.9)
-  }, [material, night])
+    material.color.set(SHELF_LIGHT.colour).multiplyScalar(0.9 + 0.25 * lamps)
+  }, [material, lamps])
   return <mesh geometry={geometry} material={material} raycast={() => null} />
 }

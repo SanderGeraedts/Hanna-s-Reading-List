@@ -8,9 +8,10 @@ import type { Wallpaper } from '#/lib/room'
 import { SHELF, bookDims } from '#/lib/shelfLayout'
 import type { BookBody } from '#/lib/shelfLayout'
 import { coverAtSize } from '#/lib/cover'
-import { STEAM_OPACITY, mergePainted, steamGeometry } from './CosyExtras'
-import type { Piece } from './CosyExtras'
-import { TEA } from './BedtimeCorner'
+import { STEAM_OPACITY, steamGeometry } from './CosyExtras'
+import { mergePainted, placed, plank, sheet } from './soft'
+import type { Piece } from './soft'
+import { teaCup, teaTray } from './BedtimeCorner'
 import { CANDLES, CANDLE_BASE, FLAME, candlePieces } from './EveningLights'
 import type { Candle, CandleStand } from './EveningLights'
 
@@ -22,8 +23,6 @@ import type { Candle, CandleStand } from './EveningLights'
  * (1 draw): her dog's basket, bowl, toys and the bedtime tray and pillow fill that strip of floor,
  * and the cluster had nowhere clear to go (T-0239 build, see the task's Log).
  */
-
-type V3 = [number, number, number]
 
 /** The rug's colours by wallpaper: main, cream and deep (Design §3). */
 export const RUG_COLOURS: Record<Wallpaper, { main: string; cream: string; deep: string }> = {
@@ -223,74 +222,57 @@ export function cosyLayout(keep: readonly Keep[], bowlX: number, front = SHELF.d
 // The painted mesh: rug, blanket, tray and cup
 // ---------------------------------------------------------------------------
 
-/** The braided rug: 7 rounded bands, each in short alternating twists, lying flat at (0, 0). */
+/**
+ * The braided rug: rings of soft plaits from the middle out, side by side without a gap, two to a band.
+ * Each ring is one strip, three corners across, darker between its twists. Lying flat at (0, 0).
+ */
 export function rugPieces(d: number, wallpaper: Wallpaper): Piece[] {
   const colours = RUG_COLOURS[wallpaper]
-  const band = d / 2 / RUG_BANDS.length
-  const out: Piece[] = []
-  RUG_BANDS.forEach((k, i) => {
-    const base = new THREE.Color(colours[k])
-    const r = band * (i + 0.5)
-    // the braid: short twists, a shade lighter and darker in turn
-    const twists = Math.max(6, Math.round((2 * Math.PI * r) / 0.05))
-    for (let t = 0; t < twists; t++) {
-      const shade = base.clone().offsetHSL(0, 0, t % 2 ? 0.025 : -0.025)
-      const g = new THREE.TorusGeometry(r, band / 2, 5, 4, (2 * Math.PI) / twists + 0.002)
-      g.rotateZ((t * 2 * Math.PI) / twists)
-      out.push({ geometry: g, color: `#${shade.getHexString()}`, position: [0, RUG_LIFT + RUG_H / 2, 0], rotation: [-Math.PI / 2, 0, 0], scale: [1, 1, RUG_H / band] })
+  const rings = RUG_BANDS.length * (d > 0.7 ? 2 : 1.5)
+  const n = Math.round(rings)
+  const w = d / 2 / n
+  return Array.from({ length: n }, (_, i): Piece => {
+    const r = w * (i + 0.5)
+    const twists = Math.max(6, Math.round((2 * Math.PI * r) / 0.034))
+    // how high the plait is here: up on a twist, down between two
+    const plait = (a: number, v: number) => 0.5 + 0.5 * Math.cos(a * twists + Math.abs(v) * 1.5)
+    return {
+      // a phone's small rug needs a corner less in each twist
+      geometry: sheet(twists * (d > 0.7 ? 3 : 2), 2, (u, k) => {
+        const a = -u * 2 * Math.PI
+        const v = 1 - k * 2
+        const out = r + v * w * 0.53
+        return [Math.cos(a) * out, RUG_LIFT + RUG_H * (Math.abs(v) > 0.5 ? 0.15 : 0.7 + 0.3 * plait(a, v)), Math.sin(a) * out]
+      }),
+      color: colours[RUG_BANDS[Math.min(RUG_BANDS.length - 1, Math.floor((i / n) * RUG_BANDS.length))]],
+      shade: (_c, x, _y, z) => {
+        const v = (Math.hypot(x, z) - r) / (w * 0.53)
+        return (0.72 + 0.32 * plait(Math.atan2(z, x), v) ** 0.55) * (1 - 0.2 * v * v)
+      },
     }
   })
-  return out
 }
 
-/** The folded knit blanket at (0, 0): cream, two stripes in the wallpaper's deep colour, its rounded fold towards her. */
+/** The folded knit blanket at (0, 0): cream, two stripes in the wallpaper's deep colour, folded over in soft rolls. */
 export function blanketPieces(wallpaper: Wallpaper, h: number = BLANKET.h): Piece[] {
   const { w, d, colour } = BLANKET
-  const deep = RUG_COLOURS[wallpaper].deep
-  const body = h * 0.62
+  const deep = new THREE.Color(RUG_COLOURS[wallpaper].deep)
   const y0 = RUG_LIFT + RUG_H
-  return [
-    { geometry: new THREE.BoxGeometry(w, body, d - body / 2), color: colour, position: [0, y0 + body / 2, -body / 4] },
-    // the rounded folded edge towards her
-    { geometry: new THREE.CylinderGeometry(body / 2, body / 2, w, 12), color: '#efe4d0', position: [0, y0 + body / 2, d / 2 - body / 2], rotation: [0, 0, Math.PI / 2] },
-    // the top fold, a little smaller, so it reads as folded
-    { geometry: new THREE.BoxGeometry(w * 0.96, h - body, d * 0.8), color: colour, position: [0, y0 + body + (h - body) / 2, -d * 0.05] },
-    // two stripes across it
-    ...[-0.09, 0.09].map((sx): Piece => ({ geometry: new THREE.BoxGeometry(0.025, h + 0.002, d * 0.82), color: deep, position: [sx, y0 + h / 2, -d * 0.04] })),
-  ]
+  const layer = h / 3
+  const knit: Piece['shade'] = (c, x, _y, z, ny) => {
+    if (Math.abs(Math.abs(x) - 0.09) < 0.015) c.copy(deep)
+    return c.multiplyScalar((0.95 + 0.05 * Math.cos(x * 260) * Math.cos(z * 90)) * (0.9 + 0.1 * Math.max(0, ny)))
+  }
+  return [0, 1, 2].map((i) => {
+    const deepness = d - i * 0.012
+    return { geometry: plank(w - i * 0.008, layer * 1.04, deepness, layer * 0.48, 26), color: colour, position: [0, y0 + layer * (i + 0.5), -i * 0.004], shade: knit }
+  })
 }
 
 /** The tray at (0, 0) and, unless it is bedtime, its cup of tea on a saucer (the candles: candlesOn). */
 export function teaPieces(cup: boolean): Piece[] {
   const { w, d } = TRAY
-  const out: Piece[] = [
-    { geometry: new THREE.BoxGeometry(w, 0.012, d), color: TEA.tray, position: [0, 0.006, 0] },
-    { geometry: new THREE.BoxGeometry(w, 0.014, 0.008), color: '#7d5436', position: [0, 0.017, d / 2 - 0.004] },
-    { geometry: new THREE.BoxGeometry(w, 0.014, 0.008), color: '#7d5436', position: [0, 0.017, -d / 2 + 0.004] },
-  ]
-  if (cup)
-    out.push(
-      { geometry: new THREE.CylinderGeometry(0.042, 0.036, 0.006, 16), color: TEA.saucer, position: [0, 0.015, 0] },
-      { geometry: new THREE.CylinderGeometry(0.03, 0.023, 0.042, 14), color: TEA.cup, position: [0, 0.039, 0] },
-      { geometry: new THREE.CylinderGeometry(0.027, 0.027, 0.002, 14), color: TEA.tea, position: [0, CUP_RIM - 0.004, 0] },
-      { geometry: new THREE.BoxGeometry(0.014, 0.022, 0.006), color: TEA.cup, position: [0.036, 0.04, 0] },
-    )
-  return out
-}
-
-const moved = (pieces: Piece[], at: V3, turn = 0): Piece[] => {
-  const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn)
-  const m = new THREE.Matrix4().compose(new THREE.Vector3(...at), q, new THREE.Vector3(1, 1, 1))
-  return pieces.map((p) => {
-    // fold the piece's own place, turn and size into its geometry, then the spot's
-    const own = new THREE.Matrix4().compose(
-      new THREE.Vector3(...(p.position ?? [0, 0, 0])),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(...(p.rotation ?? [0, 0, 0]))),
-      new THREE.Vector3(...(p.scale ?? [1, 1, 1])),
-    )
-    p.geometry.applyMatrix4(m.clone().multiply(own))
-    return { geometry: p.geometry, color: p.color }
-  })
+  return [...teaTray(w, d), ...(cup ? teaCup([0, 0.012, 0], CUP_RIM - 0.012) : [])]
 }
 
 // ---------------------------------------------------------------------------
@@ -504,13 +486,13 @@ export function cosyFloorGeometry(o: { portrait: boolean; wallpaper: Wallpaper; 
   const front = o.front ?? SHELF.depth / 2
   if (o.portrait) {
     const r = COSY_PHONE.rug
-    return mergePainted(moved(rugPieces(r.d, o.wallpaper), [r.x, 0, front + r.z]))
+    return mergePainted(placed(rugPieces(r.d, o.wallpaper), [r.x, 0, front + r.z]))
   }
   const l = o.layout
   return mergePainted([
-    ...moved(rugPieces(l.rug.d, o.wallpaper), [l.rug.x, 0, front + l.rug.z]),
-    ...(l.blanket ? moved(blanketPieces(o.wallpaper, l.blanket.h), [l.blanket.x, 0, front + l.blanket.z], l.blanket.turn) : []),
-    ...(l.tea ? moved(teaPieces(o.cup), [l.tea.x, RUG_LIFT + RUG_H, front + l.tea.z]) : []),
+    ...placed(rugPieces(l.rug.d, o.wallpaper), [l.rug.x, 0, front + l.rug.z]),
+    ...(l.blanket ? placed(blanketPieces(o.wallpaper, l.blanket.h), [l.blanket.x, 0, front + l.blanket.z], l.blanket.turn) : []),
+    ...(l.tea ? placed(teaPieces(o.cup), [l.tea.x, RUG_LIFT + RUG_H, front + l.tea.z]) : []),
     // the candles (T-0240): on the tray, or on the blanket's right end when there is no tray
     ...candlesOn(candleStand(l, front), o.candles ?? 0),
   ])
@@ -604,5 +586,5 @@ export function candleStand(l: CosyLayout, front = SHELF.depth / 2): CandleStand
 
 /** The candles' wax and wicks placed on their stand (they stay at bedtime; the flames are EveningLights' own mesh). */
 function candlesOn(stand: CandleStand | null, count: number): Piece[] {
-  return stand && count > 0 ? moved(candlePieces(count, stand.candles, stand.base), stand.at, stand.turn) : []
+  return stand && count > 0 ? placed(candlePieces(count, stand.candles, stand.base), stand.at, stand.turn) : []
 }

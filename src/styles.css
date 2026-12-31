@@ -316,6 +316,30 @@ html[data-candle='on'][data-wallpaper='midnight'] {
   --header-fade: 42, 45, 80;
 }
 
+/* the last ten minutes before sunset (and the first after sunrise): the shelf's header, its round
+   buttons and the bar at the bottom glide from the day's colours to the candle's with the lamps in the room, by --dusk, 0 to 1 (useRoom.ts) */
+html[data-dusk] :is(.topbar:not(.on-page), .bottom-bar, .zoom-controls, .shelf-pan) {
+  --candle: calc(var(--dusk) * 100%);
+  --pill-bg: color-mix(in srgb, #f6ead3 var(--candle), #fdfbff);
+  --pill-border: color-mix(in srgb, rgba(74, 52, 84, 0.35) var(--candle), rgba(40, 50, 90, 0.3));
+  --pill-hover: color-mix(in srgb, #faf0dc var(--candle), #f0e6fa);
+  --surface: color-mix(in srgb, #f1e3ca var(--candle), #fbf4e6);
+  --surface-solid: color-mix(in srgb, #f1e3ca var(--candle), #fbf4e6);
+  --surface-raised: color-mix(in srgb, #f7ecd8 var(--candle), #fffaf0);
+  --surface-hover: color-mix(in srgb, #e8d6b5 var(--candle), #f1e3c9);
+  --surface-sunken: color-mix(in srgb, #e7d6b8 var(--candle), #f3e8d3);
+  --border: color-mix(in srgb, #d6bf98 var(--candle), #e2d2b6);
+  --muted: color-mix(in srgb, #4d3c5e var(--candle), #54456a);
+  --button-fill: color-mix(in srgb, #c5afdc var(--candle), #cdb8ec);
+  --fill-lilac: color-mix(in srgb, #c5afdc var(--candle), #cdb8ec);
+}
+html[data-dusk]:not([data-wallpaper='midnight']) .topbar:not(.on-page) {
+  --header-fade: calc(246 - 19 * var(--dusk)), calc(248 - 34 * var(--dusk)), calc(255 - 32 * var(--dusk));
+}
+html[data-dusk][data-wallpaper='midnight'] .topbar:not(.on-page) {
+  --header-fade: calc(30 + 12 * var(--dusk)), calc(40 + 5 * var(--dusk)), calc(88 - 8 * var(--dusk));
+}
+
 /* ---- night mode (D-0085) -----------------------------------------------
    She reads in bed: a plain dark page and dark round buttons with light ink, all day while it is on
    (Always, or a dark phone on Follow my phone), with candlelit cards. The 3D room has its own
@@ -693,18 +717,14 @@ h1 {
 .stage canvas {
   display: block;
 }
-/* The evening's warm glow over the 3D room (Day & night, T-0140): amber, soft-light,
-   lightest over the middle of the shelves and a little stronger towards the top and the
-   corners. A layer over the drawing, not a light: no draw call (D-0045 §6), and taps go
-   through it. */
+/* The evening's glow over the 3D room (Day & night, T-0140, D-0168): cream, soft-light, lightest over
+   the middle of the shelves. A layer over the drawing, not a light: no draw call (D-0045 §6), and taps
+   go through it. Its colours come with the hour, from EveningGlow. */
 .evening-tint {
   position: absolute;
   inset: 0;
   pointer-events: none;
   mix-blend-mode: soft-light;
-  background:
-    linear-gradient(to bottom, rgba(255, 150, 80, 0.16), rgba(255, 150, 80, 0) 30%),
-    radial-gradient(ellipse 80% 65% at 50% 62%, rgba(255, 176, 112, 0.2), rgba(255, 168, 100, 0.3) 75%, rgba(255, 150, 80, 0.4));
 }
 /* and a touch of dusk, so the evening is dimmer than the day as well as warmer */
 .evening-dusk {
@@ -712,7 +732,6 @@ h1 {
   pointer-events: none;
   inset: 0;
   mix-blend-mode: multiply;
-  background: radial-gradient(ellipse 80% 65% at 50% 62%, rgba(235, 175, 125, 0.18), rgba(225, 160, 110, 0.3));
 }
 /* a page whose file is still on its way (D-0080 §1): the same quiet line the shelf
    uses while it is being built, so nothing jumps */
@@ -12298,9 +12317,6 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
   pointer-events: none;
   background: radial-gradient(ellipse 60% 45% at 100% 100%, rgba(255, 176, 112, 0.3), rgba(255, 176, 112, 0.1) 55%, transparent 80%);
   mix-blend-mode: screen;
-}
-.cosy-fire-glow.cold-day {
-  opacity: 0.6;
 }
 
 /* ---- The Advent calendar and the Christmas collection (T-0146 Design) ----------------------- */

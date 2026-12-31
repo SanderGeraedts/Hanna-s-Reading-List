@@ -208,7 +208,7 @@ describe('the fireplace in the wall', () => {
   })
 
   it('stands beside the alcove, its firebox behind the wall and wholly behind its own opening', () => {
-    const g = wallFireplaceGeometry('walnut')
+    const g = wallFireplaceGeometry()
     g.computeBoundingBox()
     for (const w of WIDTHS) expect(w / 2 + WALL_FIRE.x + g.boundingBox!.min.x).toBeGreaterThan(flatWallFrom(w))
     const p = g.attributes.position
@@ -297,7 +297,7 @@ describe('on the wall', () => {
       for (const rows of ROWS) {
         const h = caseHeightOf(rows)
         const crownTop = h + crownHeight(true)
-        const g = wallLightsGeometry(w, h, true, true)
+        const g = wallLightsGeometry(w, h, 1, true)
         outside(g, w, crownTop, 'fairy lights')
         g.computeBoundingBox()
         // before the cornice, which reaches 5.5 cm

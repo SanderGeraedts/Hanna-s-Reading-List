@@ -684,8 +684,8 @@ function TrailingIvy() {
 export const BULB_DAY: [number, number, number] = [1, 0.83, 0.54]
 export const BULB_NIGHT: [number, number, number] = [1, 0.6, 0.2]
 
-export function FairyLights({ width, post, top, night = false }: { width: number; post?: number; top: number; night?: boolean }) {
-  const tint = night ? BULB_NIGHT : BULB_DAY
+export function FairyLights({ width, post, top, lamps = 0 }: { width: number; post?: number; top: number; /** how far the evening's lights are on, 0 to 1 */ lamps?: number }) {
+  const tint = useMemo(() => BULB_DAY.map((v, i) => v + (BULB_NIGHT[i] - v) * lamps), [lamps])
   const { wire, points } = useMemo(() => {
     // pinned at both sides and every ~40 cm, drooping a little in between; on a computer at both ends
     // of each half, so the wire goes through the middle post and no bulb hangs behind it (D-0161)
@@ -734,7 +734,7 @@ export function FairyLights({ width, post, top, night = false }: { width: number
   }, [points, m])
   // day or evening colour, also on a phone, where the bulbs hold still
   useEffect(() => {
-    const c = new THREE.Color(...tint)
+    const c = new THREE.Color(tint[0], tint[1], tint[2])
     for (let i = 0; i < points.length; i++) bulbMesh.setColorAt(i, c)
     if (bulbMesh.instanceColor) bulbMesh.instanceColor.needsUpdate = true
   }, [bulbMesh, points, tint])
@@ -755,7 +755,8 @@ export function FairyLights({ width, post, top, night = false }: { width: number
     const t = clock.elapsedTime
     for (let i = 0; i < points.length; i++) {
       // in the evening they twinkle around a brighter level, so they read as the room's light
-      const glow = night ? 0.9 + 0.1 * Math.sin(t * (0.9 + (i % 5) * 0.23) + i * 1.7) : 0.78 + 0.22 * Math.sin(t * (0.9 + (i % 5) * 0.23) + i * 1.7)
+      const sway = 0.22 - 0.12 * lamps
+      const glow = 1 - sway + sway * Math.sin(t * (0.9 + (i % 5) * 0.23) + i * 1.7)
       bulbMesh.setColorAt(i, glowColor.setRGB(glow * tint[0], glow * tint[1], glow * tint[2]))
     }
     if (bulbMesh.instanceColor) bulbMesh.instanceColor.needsUpdate = true

@@ -5,7 +5,7 @@ import type { CaseWood } from '#/lib/bookcase'
 import type { ShelfLayout } from '#/lib/shelfLayout'
 import type { Wood } from '#/lib/room'
 import { bookcaseGeometry } from './bookcaseGeometry'
-import { woodTexture } from './textures'
+import { sharedWood } from './woodPaint'
 
 /**
  * The case's one material: the wood's picture and the shelf
@@ -13,7 +13,7 @@ import { woodTexture } from './textures'
  * light source (D-0161 §5).
  */
 function caseMaterial(wood: Wood): { material: THREE.MeshStandardMaterial; glow: { value: THREE.Color } } {
-  const material = new THREE.MeshStandardMaterial({ map: woodTexture(wood), vertexColors: true, roughness: 0.5 })
+  const material = new THREE.MeshStandardMaterial({ map: sharedWood(wood), vertexColors: true, roughness: 0.5 })
   const glow = { value: new THREE.Color(0) }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uGlow = glow
@@ -29,7 +29,7 @@ function caseMaterial(wood: Wood): { material: THREE.MeshStandardMaterial; glow:
 }
 
 /** The bookcase: one mesh, one material on every device (D-0161). Scenery: it never catches a pointer. */
-export function Bookcase({ layout, wood: kind, night, dreamy = false }: { layout: ShelfLayout; wood: Wood; night: boolean; dreamy?: boolean }) {
+export function Bookcase({ layout, wood: kind, lamps, dreamy = false }: { layout: ShelfLayout; wood: Wood; /** how far the evening's lights are on, 0 to 1 */ lamps: number; dreamy?: boolean }) {
   const { innerWidth, rows, post } = layout
   const wood: CaseWood = CASE_WOODS[kind]
   const geometry = useMemo(() => bookcaseGeometry({ innerWidth, rows, post, wood, dreamy }), [innerWidth, rows, post, wood, dreamy])
@@ -43,7 +43,7 @@ export function Bookcase({ layout, wood: kind, night, dreamy = false }: { layout
     [look],
   )
   useEffect(() => {
-    look.glow.value.set(wood.glowColour).multiplyScalar(glowLevel(night) * wood.glow)
-  }, [look, wood, night])
+    look.glow.value.set(wood.glowColour).multiplyScalar(glowLevel(lamps) * wood.glow)
+  }, [look, wood, lamps])
   return <mesh name="bookcase" geometry={geometry} material={look.material} castShadow receiveShadow raycast={() => null} />
 }
