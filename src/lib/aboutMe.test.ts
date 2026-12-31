@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Book } from './library'
-import { halfStars, kindsOf, measuredBooks, readerLine, readerOf, slowHint, slowStarsLine, timeText, timedFinishes, usableBooks, usableLine, yearsSide } from './aboutMe'
+import { halfStars, kindsOf, measuredBooks, readerLine, readerOf, addStart, dropStart, slowHint, slowStarsLine, suggestedStart, timeText, timedFinishes, usableBooks, usableLine, yearsSide } from './aboutMe'
 import { sleepReadIds } from './sleepSeries'
 
 /** 🪞 About me (T-0294): every claim on small, normal and lopsided shelves. */
@@ -337,5 +337,34 @@ describe('which finished books can be used', () => {
   })
   it('the line with one book, and without sleep reads', () => {
     expect(usableLine(usableBooks([read(300, 30, { pages: undefined })], NO, TODAY))).toBe('You finished 1 book. 0 can be used and 1 is missing something.')
+  })
+})
+
+describe('a start date from her calendar', () => {
+  const b = (over: Partial<Book>) => read(300, 30, { started: undefined, finished: ['2026-11-20'], ...over })
+  it('is the first day in the reading log before the finish', () => {
+    expect(suggestedStart(b({ progress: 0.8, readingLog: { '2026-11-12': 0.3, '2026-11-10': 0.2, '2026-11-20': 0.3 } }), TODAY)).toEqual({ day: '2026-11-10' })
+  })
+  it('says how much was read before it', () => {
+    const s = suggestedStart(b({ progress: 1, readingLog: { '2026-11-08': 0.2, '2026-11-20': 0.3 } }), TODAY)!
+    expect(s.day).toBe('2026-11-08')
+    expect(s.before).toBeCloseTo(0.5)
+  })
+  it('none without a log, a finish, or when only the finish day is there', () => {
+    expect(suggestedStart(b({}), TODAY)).toBeUndefined()
+    expect(suggestedStart(b({ finished: undefined, readingLog: { '2026-11-10': 0.2 } }), TODAY)).toBeUndefined()
+    expect(suggestedStart(b({ readingLog: { '2026-11-20': 0.2 } }), TODAY)).toBeUndefined()
+    expect(suggestedStart(b({ readingLog: { '2026-11-25': 0.2 } }), TODAY)).toBeUndefined()
+  })
+  it('a book read again: only days after the finish before', () => {
+    expect(suggestedStart(b({ finished: ['2026-11-15', '2026-12-20'], readingLog: { '2026-11-10': 0.2, '2026-12-01': 0.5 } }), TODAY)).toEqual({ day: '2026-12-01' })
+  })
+  it('her yes makes the book count, and can be taken back', () => {
+    const it = b({ progress: 1, readingLog: { '2026-11-10': 0.2 } })
+    const day = usableBooks([it], NO, TODAY).missing[0].suggest!.day
+    const yes = { ...it, ...addStart(day)(it) }
+    expect(usableBooks([yes], NO, TODAY)).toMatchObject({ usable: 1, missing: [] })
+    expect(addStart(day)(yes)).toEqual({})
+    expect({ ...yes, ...dropStart(day)(yes) }).toEqual(it)
   })
 })

@@ -29476,6 +29476,19 @@ button.past-bracket-btn:hover {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.about-suggest,
+.about-added {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.about-suggest {
+  padding: 0 var(--space-1) var(--space-2);
+}
+.about-added:empty {
+  display: none;
+}
 .about-page .dash-card > .link-btn {
   justify-self: start;
 }

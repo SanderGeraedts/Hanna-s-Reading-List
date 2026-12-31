@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
-import { NEED_BOOKS, NEED_YEAR, NO_PAGES, kindCovers, paceShown, readerLine, readerOf, slowStarsLine, usableBooks, usableLine, yearsSide } from '#/lib/aboutMe'
+import { NEED_BOOKS, NEED_YEAR, NO_PAGES, addStart, dropStart, kindCovers, paceShown, readerLine, readerOf, slowStarsLine, usableBooks, usableLine, yearsSide } from '#/lib/aboutMe'
 import type { Kind, Reader, Unusable, YearPart, YearsSide } from '#/lib/aboutMe'
 import type { seriesGroups } from '#/lib/series'
+import { longDay } from '#/lib/bookBirthdays'
 import { sleepReadIds } from '#/lib/sleepSeries'
 import { slowOn } from '#/lib/slowBooksStore'
 import type { SlowBooks } from '#/lib/slowBooksStore'
@@ -20,6 +21,8 @@ interface Props {
   onShowBook: (id: string) => void
   /** opens a book over this page, so she keeps her place in the list */
   onOpenHere: (id: string) => void
+  /** saves her yes to a suggested start date */
+  onUpdate: (id: string, patch: (book: Book) => Partial<Book>) => void
   /** a book is open: when it closes, focus goes back to its row */
   panelOpen?: boolean
   /** Settings, at the card with the switches */
@@ -32,7 +35,7 @@ const booksText = (n: number) => `${n} ${n === 1 ? 'book' : 'books'}`
  * 🪞 About me, a tab of My books (T-0294): which books she takes slowly, which fly by, and this year
  * next to last year. It only says what enough books support (aboutMe.ts), and nothing is saved.
  */
-export function AboutMePage({ books, groups, slow, onShowBook, onOpenHere, panelOpen = false, onSettings }: Props) {
+export function AboutMePage({ books, groups, slow, onShowBook, onOpenHere, onUpdate, panelOpen = false, onSettings }: Props) {
   const today = localDay()
   const sleep = useMemo(() => sleepReadIds(books, groups), [books, groups])
   const reader = useMemo(() => readerOf(books, sleep, today), [books, sleep, today])
@@ -51,11 +54,24 @@ export function AboutMePage({ books, groups, slow, onShowBook, onOpenHere, panel
       (list.current?.querySelector<HTMLElement>(`[data-book="${CSS.escape(opened)}"]`) ?? list.current)?.focus({ preventScroll: true })
     wasOpen.current = panelOpen
   }, [panelOpen, opened])
-  const missing = usable.missing.length > 0 && (
+  const [added, setAdded] = useState<{ id: string; title: string; day: string } | null>(null)
+  const missing = (usable.missing.length > 0 || added) && (
     <Missing
+      added={added && `${added.title}: started on ${longDay(added.day)}.`}
+      onUndo={() => {
+        if (added) onUpdate(added.id, dropStart(added.day))
+        setAdded(null)
+        list.current?.focus({ preventScroll: true })
+      }}
+      onStart={(book, day) => {
+        onUpdate(book.id, addStart(day))
+        setAdded({ id: book.id, title: book.title, day })
+        // the row goes away under her finger
+        list.current?.focus({ preventScroll: true })
+      }}
       missing={usable.missing}
       folded={enough}
-      open={opened !== null}
+      open={opened !== null || added !== null}
       all={all}
       onAll={setAll}
       list={list}
@@ -274,6 +290,9 @@ function Missing({
   onAll,
   list: ref,
   onOpen,
+  added,
+  onUndo,
+  onStart,
 }: {
   missing: Unusable[]
   folded: boolean
@@ -283,13 +302,27 @@ function Missing({
   onAll: (all: boolean) => void
   list: RefObject<HTMLUListElement | null>
   onOpen: (m: Unusable) => void
+  /** the start date just added, in words */
+  added: string | null
+  onUndo: () => void
+  onStart: (book: Book, day: string) => void
 }) {
-  const title = `${booksText(missing.length)} missing something`
+  const title = missing.length ? `${booksText(missing.length)} missing something` : 'Nothing is missing any more'
   const list = (
     <>
-      <p className="muted small-text">Tap a book to fill it in. It counts straight away.</p>
+      {missing.length > 0 && <p className="muted small-text">Tap a book to fill it in. It counts straight away.</p>}
+      <div className="about-added" role="status">
+        {added && (
+          <>
+            <span>{added}</span>
+            <button type="button" className="btn small" onClick={onUndo}>
+              Undo
+            </button>
+          </>
+        )}
+      </div>
       <ul className="about-missing" ref={ref} tabIndex={-1}>
-        {(all ? missing : missing.slice(0, FIRST)).map(({ book, lacks }) => (
+        {(all ? missing : missing.slice(0, FIRST)).map(({ book, lacks, suggest }) => (
           <li key={book.id}>
             <button type="button" data-book={book.id} onClick={() => onOpen({ book, lacks })}>
               <Cover book={book} small />
@@ -297,6 +330,17 @@ function Missing({
                 <span>{book.title}</span> <span className="muted small-text">{lacks.join(' · ')}</span>
               </span>
             </button>
+            {suggest && (
+              <div className="about-suggest">
+                <span className="small-text">
+                  First in your calendar on {longDay(suggest.day)}
+                  {suggest.before !== undefined && `, with ${Math.round(suggest.before * 100)}% already read, so you began earlier`}
+                </span>
+                <button type="button" className="btn small" aria-label={`Use ${longDay(suggest.day)} as the start date of ${book.title}`} onClick={() => onStart(book, suggest.day)}>
+                  Use as start date
+                </button>
+              </div>
+            )}
           </li>
         ))}
       </ul>

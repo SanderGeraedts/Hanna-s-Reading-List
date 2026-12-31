@@ -94,12 +94,44 @@ export function measuredBooks(books: readonly Book[], sleep: ReadonlySet<string>
 
 // ---- which finished books can be used ----------------------------------------------------------
 
+/** A start date to say yes to: the first day of this reading in her calendar. */
+export interface StartSuggestion {
+  day: string
+  /** how much was already read by then, 0..1, when that is a real part: she began earlier */
+  before?: number
+}
+
+/**
+ * The first day a finished book without a start date stands in her reading log, for its last finish
+ * (Hanna, 31 December 2026). Only a suggestion, never filled in by itself: the log began in November
+ * 2026, so a book may have been begun before it. The day she finished says nothing about the start.
+ */
+export function suggestedStart(b: Book, today = localDay()): StartSuggestion | undefined {
+  const ends = [...new Set((b.finished ?? []).filter((d) => isDay(d) && d <= today))].sort()
+  const end = ends.at(-1)
+  if (!end) return undefined
+  const after = ends.at(-2) ?? ''
+  const log = Object.entries(b.readingLog ?? {}).filter(([d, share]) => isDay(d) && share > 0 && d > after && d <= end)
+  const day = log.map(([d]) => d).sort()[0]
+  if (!day || day === end) return undefined
+  const before = b.status === 'read' ? (b.progress ?? 0) - log.reduce((sum, [, share]) => sum + share, 0) : 0
+  return before > 0.1 ? { day, before } : { day }
+}
+
+/** Her yes to a suggested start, and taking it back. */
+export const addStart = (day: string) => (b: Book): Partial<Book> => (b.started?.includes(day) ? {} : { started: [...(b.started ?? []), day].sort() })
+export const dropStart = (day: string) => (b: Book): Partial<Book> => {
+  const left = (b.started ?? []).filter((d) => d !== day)
+  return { started: left.length ? left : undefined }
+}
+
 /** A finished book the page can't use yet, and what it is missing, in words. */
 export interface Unusable {
   book: Book
   lacks: string[]
   /** its last known finish */
   last?: string
+  suggest?: StartSuggestion
 }
 
 export interface Usable {
@@ -112,6 +144,7 @@ export interface Usable {
 }
 
 export const NO_PAGES = 'No page count'
+const NO_START = 'No start date'
 
 function lacksOf(b: Book, today: string): string[] {
   const out: string[] = []
@@ -121,7 +154,7 @@ function lacksOf(b: Book, today: string): string[] {
     const starts = (b.started ?? []).some(isDay)
     // a start after the last finish is a slip, unless she is reading the book again now
     if (starts && past && b.status === 'read') out.push('Start date is after the finish date')
-    else if (!starts || past) out.push('No start date')
+    else if (!starts || past) out.push(NO_START)
     if (!past) out.push(ends.length ? 'Finish date is in the future' : 'No finish date')
   }
   if (!(bookPages(b) > 0)) out.push(NO_PAGES)
@@ -140,7 +173,13 @@ export function usableBooks(books: readonly Book[], sleep: ReadonlySet<string>, 
       continue
     }
     const lacks = lacksOf(book, today)
-    if (lacks.length) out.missing.push({ book, lacks, last: ends.filter((d) => d <= today).sort().at(-1) })
+    if (lacks.length)
+      out.missing.push({
+        book,
+        lacks,
+        last: ends.filter((d) => d <= today).sort().at(-1),
+        suggest: lacks.includes(NO_START) ? suggestedStart(book, today) : undefined,
+      })
     else out.usable++
   }
   out.missing.sort((a, b) => (b.last ?? '').localeCompare(a.last ?? '') || a.book.title.localeCompare(b.book.title))

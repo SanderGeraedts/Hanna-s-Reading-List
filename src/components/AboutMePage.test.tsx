@@ -20,8 +20,8 @@ const many = (k: number, make: () => Book) => Array.from({ length: k }, make)
 const normal = () => [...many(8, () => read(600, 20, { rating: 4.5 })), ...many(7, () => read(300, 60, { genres: ['Mystery'] })), ...many(8, () => read(300, 30, { rating: 4 }, '2025-06-30'))]
 
 const page = (books: Book[], slow?: SlowBooks) => {
-  const on = { show: vi.fn(), here: vi.fn(), settings: vi.fn() }
-  render(<AboutMePage books={books} groups={seriesGroups(books)} slow={slow} onShowBook={on.show} onOpenHere={on.here} onSettings={on.settings} />)
+  const on = { show: vi.fn(), here: vi.fn(), update: vi.fn(), settings: vi.fn() }
+  render(<AboutMePage books={books} groups={seriesGroups(books)} slow={slow} onShowBook={on.show} onOpenHere={on.here} onUpdate={on.update} onSettings={on.settings} />)
   return on
 }
 const text = () => document.body.textContent!
@@ -82,7 +82,7 @@ describe('the page', () => {
   })
   it('the 12th book: the list stays open, and the focus goes back to it when the panel closes', () => {
     const shelf = [...many(11, () => read(300, 30)), read(300, 30, { started: undefined }), read(300, 30, { pages: undefined })]
-    const at = (books: Book[], panelOpen: boolean) => <AboutMePage books={books} groups={seriesGroups(books)} slow={undefined} onShowBook={vi.fn()} onOpenHere={vi.fn()} panelOpen={panelOpen} onSettings={vi.fn()} />
+    const at = (books: Book[], panelOpen: boolean) => <AboutMePage books={books} groups={seriesGroups(books)} slow={undefined} onShowBook={vi.fn()} onOpenHere={vi.fn()} onUpdate={vi.fn()} panelOpen={panelOpen} onSettings={vi.fn()} />
     const { rerender } = render(at(shelf, false))
     fireEvent.click(screen.getByRole('button', { name: /No page count/ }))
     expect(peekWantedTab()).toBe('more')
@@ -92,6 +92,27 @@ describe('the page', () => {
     expect(screen.getByText('1 book missing something').closest('details')!.open).toBe(true)
     rerender(at(filled, false))
     expect(document.activeElement).toBe(document.querySelector('.about-missing'))
+  })
+  it('suggests the first day in her calendar; nothing is saved until she says yes, and Undo takes it back', () => {
+    const start = read(300, 30, { title: 'Circe', started: undefined, finished: ['2026-11-20'], progress: 1, readingLog: { '2026-11-08': 0.2, '2026-11-20': 0.3 } })
+    const saved = vi.fn()
+    function Shelf() {
+      const [books, setBooks] = useState([start])
+      const update = (id: string, patch: (b: Book) => Partial<Book>) => {
+        saved()
+        setBooks((all) => all.map((b) => (b.id === id ? { ...b, ...patch(b) } : b)))
+      }
+      return <AboutMePage books={books} groups={seriesGroups(books)} slow={undefined} onShowBook={vi.fn()} onOpenHere={vi.fn()} onUpdate={update} onSettings={vi.fn()} />
+    }
+    render(<Shelf />)
+    expect(text()).toContain('First in your calendar on 8 November 2026, with 50% already read, so you began earlier')
+    expect(saved).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Use 8 November 2026 as the start date of Circe' }))
+    expect(text()).toContain('You have 1.')
+    expect(screen.getByRole('status').textContent).toContain('Circe: started on 8 November 2026.')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(text()).toContain('You have none yet.')
+    expect(screen.getByRole('button', { name: /^Use 8 November/ })).toBeTruthy()
   })
   it('with enough books the list is folded; with nothing missing it is not there', () => {
     page([...normal(), read(300, 30, { pages: undefined })])
