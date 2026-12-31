@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, RefObject } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { ROUND } from './Dialog'
 import { PageBack } from './PageBack'
 import type { Book } from '#/lib/library'
@@ -55,6 +55,9 @@ import { treeGifts, villageGifts, villageKeepsakes } from '#/lib/tree/choiceTree
 import type { Tree } from '#/lib/tree/store'
 import { ShopArt, SignpostArt } from './ShopArt'
 import { laneOfYear } from '#/lib/valley'
+import type { Neighbour } from '#/lib/worldAnswers'
+import { AnswerButton } from './AnswerScene'
+import { useAnswerHere } from './useWorldAnswer'
 
 /** useLayoutEffect in the browser (no flash before the pop-in), useEffect on the server. */
 const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
@@ -178,10 +181,18 @@ export function VillagePage({ books, record, treehouse, podcasts, onNote, canNot
   const shopRow = useMemo(() => shopsOf(books, today, villageGifts(treeGiven)), [books, today, treeGiven])
   const shopPopped = useShopPop(shopRow, books.length > 0)
   const wholeLane = useMemo(() => villageLane(lane, forest, shopRow), [lane, forest, shopRow])
+  // a villager reads aloud the book she just finished (T-0295): at its own door, when that stands here
+  const answer = useAnswerHere('village')
+  const reader = answer?.answer.reader
+  const listener = answer?.answer.listener
   const stops = useMemo(() => {
     const one = year === null ? [] : laneOfYear(wholeLane, year)
-    return one.length > 0 ? one : wholeLane
-  }, [wholeLane, year])
+    if (one.length === 0) return wholeLane
+    // its door stands in an older street: with this year chosen the whole lane shows, or she would never find it
+    const elsewhere = reader && year === Number(today.slice(0, 4)) && !one.some((s) => livesAt(s, reader)) && wholeLane.some((s) => livesAt(s, reader))
+    return elsewhere ? wholeLane : one
+  }, [wholeLane, year, reader, today])
+  const readsHere = !!reader && stops.some((s) => livesAt(s, reader))
   // a festival week (T-0175): the day follows the village clock, so a preview day shows its festival
   const fest = festivalOn(clock.day)
   const festRead = useMemo(() => (fest ? (previewFestivalDays() ?? festivalReadDays(fest, readDays(books), clock.day)) : 0), [fest, books, clock.day])
@@ -269,7 +280,7 @@ export function VillagePage({ books, record, treehouse, podcasts, onNote, canNot
                 finishedTrees > 0 && `${finishedTrees} ${finishedTrees === 1 ? 'treehouse' : 'treehouses'}`,
               ]) + ', newest at the top. Tap a house to say hello.'}
         </p>
-        <div ref={scene} className={`vp-scene vp-${part} vp-${season}${xmas ? ' vp-xmas' : ''}${lit ? ' vp-lit' : ''}`} style={style} data-part={part} data-season={season}>
+        <div ref={scene} className={`vp-scene vp-${part} vp-${season}${xmas ? ' vp-xmas' : ''}${lit ? ' vp-lit' : ''}`} style={style} data-part={part} data-season={season} data-answers>
           <VillageSky part={part} season={season} xmas={xmas} />
           <div className="vp-news">
             <VillagerWelcome villagers={vs} where="on this hill" />
@@ -347,6 +358,20 @@ export function VillagePage({ books, record, treehouse, podcasts, onNote, canNot
                         snow={snow}
                         lit={lit}
                         xmas={xmas}
+                        out={readsHere && !!listener && livesAt(stop, listener)}
+                        scene={
+                          answer && livesAt(stop, reader) ? (
+                            <AnswerButton
+                              key={answer.answer.key}
+                              {...answer}
+                              className="vp-answer"
+                              onOpen={() => {
+                                setActive(null)
+                                setOpen(null)
+                              }}
+                            />
+                          ) : undefined
+                        }
                       />
                     ))}
                   </ul>
@@ -408,10 +433,16 @@ function Stop({
   lit,
   xmas,
   popPiece,
+  out,
+  scene,
 }: {
   stop: LaneStop
   /** a shop in progress: its newest piece pops in once */
   popPiece?: number
+  /** who lives here is out, listening to a neighbour */
+  out?: boolean
+  /** who lives here reads aloud before the door */
+  scene?: ReactNode
   side: 'left' | 'right'
   /** where it stands in the row as drawn, so its hello bubble stays inside the scene */
   edge: 'left' | 'middle' | 'right'
@@ -455,60 +486,69 @@ function Stop({
         : `${label}. ${active ? 'Tap again to close' : 'Tap to meet the shopkeeper'}`
       : ''
   return (
-    <li className={`vp-stop vp-${stop.kind}${inProgress ? ' vp-shop-building' : ''}${active ? ' active' : ''}`} data-stop={stop.key}>
+    <li className={`vp-stop vp-${stop.kind}${inProgress ? ' vp-shop-building' : ''}${active ? ' active' : ''}${scene ? ' vp-reads' : ''}`} data-stop={stop.key}>
       <DecoTree season={season} xmas={xmas} side={side} />
       {active && (
         <div className={`vp-hello vp-hello-${edge}`} role="status">
-          {!inProgress && <Resident stop={stop} pets={pets} />}
+          {!inProgress && !scene && <Resident stop={stop} pets={pets} />}
           <p>{hello}</p>
         </div>
       )}
-      <button
-        type="button"
-        className="vp-house"
-        aria-label={stop.kind === 'shop' ? shopLabel : `${label}. ${active ? 'Tap again for more' : 'Tap to say hello'}`}
-        aria-expanded={active ? open : undefined}
-        onClick={onTap}
-      >
-        <span className="vp-art">
-          {stop.kind === 'shop' ? (
-            <ShopArt
-              kind={stop.shop.kind}
-              round={stop.shop.round}
-              palette={stop.shop.palette}
-              pieces={stop.shop.pieces}
-              ghostNext={inProgress}
-              popPiece={popPiece}
-              size={86}
-              snow={snow}
-              lit={lit}
-              outside={stop.shop.done}
-            />
-          ) : stop.kind === 'treehouse' ? (
-            <MiniTreehouse animal={stop.tree.animal.emoji} snow={snow} />
-          ) : stop.cottage.surprise ? (
-            <MiniBuilding kind={stop.cottage.surprise.kind} palette={stop.cottage.palette} size={86} snow={snow} lit={lit} />
-          ) : (
-            <MiniCottage palette={stop.cottage.palette} size={74} snow={snow} lit={lit} />
-          )}
-          {/* who lives there stands beside the door, and comes out for the hello */}
-          {neighbour && !active && (
-            <span className="vp-neighbour">
-              <VillagerArt villager={neighbour} size={56} />
+      <span className="vp-spot">
+        <button
+          type="button"
+          className="vp-house"
+          aria-label={stop.kind === 'shop' ? shopLabel : `${label}. ${active ? 'Tap again for more' : 'Tap to say hello'}`}
+          aria-expanded={active ? open : undefined}
+          onClick={onTap}
+        >
+          <span className="vp-art">
+            {stop.kind === 'shop' ? (
+              <ShopArt
+                kind={stop.shop.kind}
+                round={stop.shop.round}
+                palette={stop.shop.palette}
+                pieces={stop.shop.pieces}
+                ghostNext={inProgress}
+                popPiece={popPiece}
+                size={86}
+                snow={snow}
+                lit={lit}
+                outside={stop.shop.done}
+              />
+            ) : stop.kind === 'treehouse' ? (
+              <MiniTreehouse animal={stop.tree.animal.emoji} snow={snow} />
+            ) : stop.cottage.surprise ? (
+              <MiniBuilding kind={stop.cottage.surprise.kind} palette={stop.cottage.palette} size={86} snow={snow} lit={lit} />
+            ) : (
+              <MiniCottage palette={stop.cottage.palette} size={74} snow={snow} lit={lit} />
+            )}
+            {/* who lives there stands beside the door, and comes out for the hello */}
+            {neighbour && !active && !scene && !out && (
+              <span className="vp-neighbour">
+                <VillagerArt villager={neighbour} size={56} />
+              </span>
+            )}
+          </span>
+          {gifts.length > 0 && (
+            <span className="village-gift-star vp-gift" aria-hidden="true">
+              ✦
             </span>
           )}
-        </span>
-        {gifts.length > 0 && (
-          <span className="village-gift-star vp-gift" aria-hidden="true">
-            ✦
-          </span>
-        )}
-      </button>
+        </button>
+        {scene}
+      </span>
       <span className="vp-pill vp-name" aria-hidden="true">
         {name}
       </span>
     </li>
   )
+}
+
+/** Whether this neighbour's own door is at this stop. */
+const livesAt = (stop: LaneStop, who: Neighbour | undefined) => {
+  const v = who && stop.key === who.stop ? villagerAt(stop) : undefined
+  return !!v && v.animal === who!.animal && v.first === who!.first
 }
 
 /** Who runs a finished shop or lives in a surprise building; nobody of the village's in the rest. */

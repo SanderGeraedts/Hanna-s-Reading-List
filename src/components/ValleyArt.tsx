@@ -99,7 +99,7 @@ export function Knot({ x, y, colour, r = 2.6 }: { x: number; y: number; colour: 
 }
 
 /** A felt name tag with a stitched edge, for the parts' names. */
-export function Tag({ x, y, text, className = 'valley-label' }: { x: number; y: number; text: string; className?: string }) {
+export function Tag({ x, y, text, className = 'valley-label', dot = false }: { x: number; y: number; text: string; className?: string; dot?: boolean }) {
   const w = text.length * 7.6 + 22
   return (
     <g className="valley-tag" aria-hidden="true">
@@ -108,6 +108,7 @@ export function Tag({ x, y, text, className = 'valley-label' }: { x: number; y: 
       <text x={x} y={y} className={className} textAnchor="middle">
         {text}
       </text>
+      {dot && <circle className="valley-gold-dot" cx={x + w / 2 - 5} cy={y - 14} r={6} />}
     </g>
   )
 }

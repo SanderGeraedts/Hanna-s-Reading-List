@@ -4,9 +4,10 @@ import { coated } from '#/lib/coated'
 import type { Season } from '#/lib/garden/seasons'
 import type { Corner } from '#/lib/nook'
 import { SLEEPING_DOG, SPOTS, pieceSlug } from '#/lib/nook'
-import { SMALL, glassOf, layersOf, pieceSrc, placeOf, roomSrc, sizeOf, smallSrc, viewSrc } from '#/lib/nook/pictures'
+import { GUEST, SMALL, glassOf, guestPlace, layersOf, pieceSrc, placeOf, roomSrc, sizeOf, smallSrc, viewSrc } from '#/lib/nook/pictures'
 import type { Layer, LayoutId, Light, Place } from '#/lib/nook/pictures'
 import { reducedMotion } from '../blanket/yarn'
+import { OpenBook, SleepingCat } from '../AnswerScene'
 
 /** The nook's room as she sees it: pictures over each other, without anything to tap (T-0278, §5, §6, §13). */
 
@@ -113,6 +114,8 @@ export interface RoomProps {
   /** Her dog's colours; `dogOnBed`: she lies there. */
   colours?: readonly string[]
   dogOnBed?: boolean
+  /** The colour of the book she just finished: it lies open on the bed, the cat asleep beside it (T-0295). */
+  guest?: string
   /** The spot of the piece she has just put down: it settles there. */
   popped?: number | null
   /** The blanket and the basket, for a light. */
@@ -128,8 +131,9 @@ export interface RoomProps {
 function InOneLight({ light, stage, onReady, ...p }: RoomProps & { light: Light; stage: string }) {
   const { corner, layout, season, small } = p
   const evening = light === 'evening'
-  const { behind, before, front } = useMemo(() => layersOf(corner, !!p.dogOnBed), [corner, p.dogOnBed])
-  const wanted = [...behind, ...before, ...front].map((l) => l.slug)
+  const { behind, before, front } = useMemo(() => layersOf(corner, !!p.dogOnBed, !!p.guest), [corner, p.dogOnBed, p.guest])
+  // the guests' pictures have a plain drawing of their own: the room doesn't wait for them
+  const wanted = [...behind, ...before, ...front].map((l) => l.slug).filter((s) => s !== GUEST)
   const [settled, setSettled] = useState<ReadonlySet<string>>(new Set())
   const [room, setRoom] = useState(!!small)
   /** The pieces come together: all there, or what is there a moment after the room. */
@@ -150,7 +154,14 @@ function InOneLight({ light, stage, onReady, ...p }: RoomProps & { light: Light;
     if (ready) tell.current?.()
   }, [ready])
 
+  // the cat lies nearer than her dog
+  const cat = p.guest && <SleepingCat key="cat" className="nook-guest" style={inPlace(guestPlace(layout, 'cat', !!p.dogOnBed))} />
   const layer = ({ spot, slug }: Layer) => {
+    if (slug === GUEST) return [<OpenBook key={slug} where="sofa" colour={p.guest!} className="nook-guest" style={inPlace(guestPlace(layout, 'book', !!p.dogOnBed))} />, !p.dogOnBed && cat]
+    if (slug === 'her-dog' && cat) return [dressed({ spot, slug }), cat]
+    return dressed({ spot, slug })
+  }
+  const dressed = ({ spot, slug }: Layer) => {
     const popped = spot !== undefined && spot === p.popped
     const own = {
       src: pieceSrc(layout, light, slug),

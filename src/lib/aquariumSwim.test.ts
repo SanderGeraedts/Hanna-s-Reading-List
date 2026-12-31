@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { SWIM, chasing, settle, swimStep, swimmersOf, toyScale } from './aquariumSwim'
+import { LOOKERS, SWIM, bookPlace, chasing, lookersOf, postOf, settle, stayClear, swimStep, swimmersOf, toyScale } from './aquariumSwim'
 import type { Flake, SwimOptions } from './aquariumSwim'
+import { FISH_NAMES } from './aquarium'
 import type { FishKind } from './aquarium'
 
 const fish = (key: string, extra: Partial<{ kind: FishKind; sleepy: boolean; x: number; y: number; left: boolean; school: string; speed: number }> = {}) => ({
@@ -180,5 +181,47 @@ describe('round fish are bigger: they keep apart (T-0277)', () => {
     expect(toyScale(44, true)).toBe(1)
     expect(toyScale(120, true)).toBeGreaterThanOrEqual(0.7)
     expect(toyScale(400, false)).toBe(0.7)
+  })
+})
+
+describe('her book lies open on the sand (T-0295)', () => {
+  /** `n` fish round the book for a minute, in a tank as measured in the app. */
+  const round = (n: number, w: number, h: number, wide: number, night = false) => {
+    const all = Array.from({ length: n }, (_, i) => ({ ...fish(`f${i}`, { x: 10 + ((i * 37) % 80), y: 14 + ((i * 23) % 52), left: i % 2 === 0, speed: 5 + (i % 4), sleepy: i % 7 === 3 }), delay: -i * 1.3, size: 1 }))
+    const sw = swimmersOf(all)
+    const book = bookPlace(w, h)
+    sw.slice(0, LOOKERS).forEach((s, i) => Object.assign(s, (s.post = postOf(i, w, h))))
+    settle(sw, w / h, wide)
+    stayClear(sw, book)
+    let inWay = 0
+    let off = 0
+    let jump = 0
+    for (let i = 0; i < 60 * 30; i++) {
+      const before = sw.map((s) => [s.x, s.y])
+      swimStep(sw, [], 1 / 30, i / 30, w / h, { wide, book, night, plants: [10, 30, 50, 70, 90] })
+      sw.forEach((s, k) => (jump = Math.max(jump, Math.hypot(((s.x - before[k][0]) * w) / h, s.y - before[k][1]))))
+      for (const s of sw.slice(0, LOOKERS)) off = Math.max(off, Math.hypot(((s.x - s.post!.x) * w) / h, s.y - s.post!.y))
+      // the pages themselves: nobody lies on them
+      if (sw.some((s) => Math.abs(s.x - 50) < book.half * 0.4 && s.y > 100 - (100 - book.top) * 0.45)) inWay++
+    }
+    return { inWay: inWay / 1800, off, jump }
+  }
+  it.each([[5, 1098, 290, 24], [44, 1098, 520, 13], [120, 1098, 520, 9], [44, 330, 640, 12], [120, 330, 640, 8]])('%i fish in %i px: five stay with it, the pages stay free, and nobody darts', (n, w, h, wide) => {
+    for (const night of [false, true]) {
+      const { inWay, off, jump } = round(n, w, h, wide, night)
+      expect(off).toBeLessThan(3)
+      expect(inWay).toBeLessThan(0.02)
+      expect(jump).toBeLessThan(2)
+    }
+  })
+  it('its own fish comes first, then one of every kind; in the evening the ones that are awake', () => {
+    const tank = Array.from({ length: 30 }, (_, i) => ({ key: `k${i}`, kind: (Object.keys(FISH_NAMES) as FishKind[])[i % 3], sleepy: i % 5 === 0, bookId: `b${i}` }))
+    const day = lookersOf(tank, 'b7', false)
+    expect(day).toHaveLength(LOOKERS)
+    expect(day[0].bookId).toBe('b7')
+    expect(new Set(day.map((f) => f.kind)).size).toBe(3)
+    expect(lookersOf(tank, 'b7', false)).toEqual(day)
+    expect(lookersOf(tank, 'b7', true).slice(1).every((f) => f.sleepy)).toBe(true)
+    expect(lookersOf([], 'b7', true)).toEqual([])
   })
 })

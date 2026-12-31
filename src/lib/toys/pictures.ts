@@ -15,6 +15,9 @@ export const villagerSrc = (animal: string, round: number, wave = false) => {
   return toySrc(`${a}-${round % VILLAGER_COLOURS[a].length}-${wave ? 'wave' : 'stand'}`)
 }
 
+/** A villager with a book in its paws; the cover's own picture lies over it in the book's colour. */
+export const readsSrc = (animal: string, round: number) => villagerSrc(animal, round).replace('-stand', '-reads')
+
 /** A fish's picture by its colours; none for colours the toys don't have. */
 export function fishSrc(kind: FishKind, { body, fin, accent }: FishColours, asleep = false): string | undefined {
   const same = (c: FishColours) => c.body === body && c.fin === fin && c.accent === accent
@@ -49,6 +52,11 @@ export function toyJobs(): Array<[name: string, job: string, ...args: unknown[]]
   const four = [0, 1, 2, 3]
   return [
     ...Object.entries(VILLAGER_COLOURS).flatMap(([animal, rounds]) => rounds.flatMap((_, r) => [false, true].map((wave): [string, string, ...unknown[]] => [`${animal}-${r}-${wave ? 'wave' : 'stand'}`, 'villager', animal, r, wave]))),
+    // a villager with her book, the cover that takes its colour, the book lying open and the cat beside it (T-0295)
+    ...Object.entries(VILLAGER_COLOURS).flatMap(([animal, rounds]) => rounds.map((_, r): [string, string, ...unknown[]] => [`${animal}-${r}-reads`, 'reads', animal, r])),
+    ['reads-cover', 'readscover'],
+    ...(['sand', 'sofa'] as const).flatMap((where) => [false, true].map((cover): [string, string, ...unknown[]] => [`book-${where}${cover ? '-cover' : ''}`, 'openbook', where, cover])),
+    ['cat-sofa', 'catsofa'],
     ...SHOP_ANIMALS.map((_, i): [string, string, number] => [`customer-${i}`, 'customer', i]),
     ['customer-sitting', 'sitting'],
     ['cat-nap', 'catnap'],

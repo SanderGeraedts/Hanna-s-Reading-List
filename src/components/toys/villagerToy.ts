@@ -223,7 +223,8 @@ function book(k: Kit, g: T.Object3D, c: string, p: V3, r: V3) {
   const b = G(p, r)
   g.add(b)
   if (k.still) {
-    k.add(b, k.block(0.2), satin(c), [0, 0, 0], [0.095, 0.125, 0.026])
+    // the pictures of who reads aloud take their cover's colour from her book (T-0295)
+    k.add(b, k.block(0.2), satin(c), [0, 0, 0], [0.095, 0.125, 0.026]).name = 'cover'
     k.add(b, k.block(0.2), felt('#f7eedc'), [0.008, 0, 0], [0.09, 0.115, 0.018])
     k.add(b, k.block(0.3), satin('#f3d9a0'), [0, 0.03, 0.025], [0.05, 0.012, 0.004])
   } else {

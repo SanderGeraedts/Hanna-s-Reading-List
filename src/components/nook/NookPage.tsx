@@ -41,6 +41,7 @@ import { AlbumLink } from '../albums/openAlbum'
 import { BasketDialog } from '../blanket/BasketDialog'
 import { BlanketDialog } from '../blanket/BlanketDialog'
 import { DEFAULT_COLOURS, useDog } from '../dog/DogContext'
+import { useAnswerHere } from '../useWorldAnswer'
 import { NookRoom, useRoomLayout } from './NookRoom'
 import { PiecePicture } from './RoomPictures'
 
@@ -182,6 +183,8 @@ export function NookPage({ books: realBooks, accountId = null, onShowBook, now }
   }
 
   const open = nookOpen(today)
+  // the cat found the book she just finished (T-0295)
+  const guest = useAnswerHere('nook')
   const full = corner.kept.length >= PIECES.length
   const past = pastYears(today)
 
@@ -258,6 +261,7 @@ export function NookPage({ books: realBooks, accountId = null, onShowBook, now }
               hook={hook}
               colours={colours}
               dog={dog ? dog.name : null}
+              guest={guest}
               popped={popped}
               arranging={arranging}
               placing={placing}

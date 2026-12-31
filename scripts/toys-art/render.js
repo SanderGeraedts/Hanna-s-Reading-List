@@ -8,7 +8,7 @@ import { softShadow, toyCamera, toyLights } from '/src/components/toys/toyStage.
 import { TOY_SHADOW, FISH_TILE, TOY_LIGHT, VILLAGER_TILE } from '/src/components/toys/toyTile.ts'
 import { villager } from '/src/components/toys/villagerToy.ts'
 import { T, shoot, sky } from '../sweets-art/stage.js'
-import { castle, chest, diver, napCat, napDog, plant, sand, shell, star, visitor } from './things.js'
+import { castle, chest, diver, napCat, napDog, openBook, plant, sand, shell, star, visitor } from './things.js'
 
 mirrorRoom(sky)
 const QUALITY = Number(new URLSearchParams(location.search).get('q') ?? 0.86)
@@ -25,10 +25,35 @@ function picture(obj, tile, px, { shadow = TOY_SHADOW, turn = tile.turn, samples
   return shoot(s, toyCamera(tile), Math.round(w * px), Math.round(h * px), { samples, size: Math.max(w, h), at: [0, h * 0.3, 0], map: 2048, key: TOY_LIGHT.key.from, keyColour: TOY_LIGHT.key.colour, keyMuch: TOY_LIGHT.key.much, domeColour: TOY_LIGHT.dome.colour, domeMuch: TOY_LIGHT.dome.much, soft: 0.3 })
 }
 const thing = (obj, w, h, y, px, turn = 0.2, shadow = null) => picture(obj, { w, h, up: 12, at: [0, y, 0], turn }, px, { shadow })
+/**
+ * The cover of a white book by itself, where nothing of the rest is in front of it: the page lays it over the
+ * picture in the colour of her own book (T-0295).
+ */
+const HIDDEN = new T.MeshBasicMaterial({ colorWrite: false })
+const onlyCover = (obj) => {
+  obj.traverse((m) => {
+    if (m.isMesh && m.name !== 'cover') m.material = HIDDEN
+  })
+  return obj
+}
+const reading = (animal, round) => {
+  const v = villager(animal, round, 'still', { stand: true, hold: '#ffffff' })
+  v.rotation.x = 0.03
+  return v
+}
+const READS = { turn: -0.18 }
 const coloursOfFish = (kind, look) => (look === 'gold' ? GOLDEN : FISH_PALETTES[kind][look])
 
 const jobs = {
   villager: (animal, round, wave) => picture(villager(animal, round, 'still', { stand: true, wave }), VILLAGER_TILE, 160),
+  reads: (animal, round) => picture(reading(animal, round), VILLAGER_TILE, 185, READS),
+  readscover: () => picture(onlyCover(reading('mouse', 0)), VILLAGER_TILE, 185, { ...READS, shadow: null }),
+  openbook: (where, cover) => {
+    const [turn, up, y] = where === 'sand' ? [0.2, 38, 0.06] : [-0.3, 24, 0.06]
+    const b = openBook('#ffffff')
+    return picture(cover ? onlyCover(b) : b, { w: 1.1, h: where === 'sand' ? 0.85 : 0.62, up, at: [0, y, 0], turn }, 300, { shadow: cover ? null : { w: 1.05, d: 0.8, much: 0.42 } })
+  },
+  catsofa: () => thing(napCat(), 1.2, 0.8, 0.2, 330, -0.1, TOY_SHADOW),
   customer: (i) => {
     const { animal, round, coat, pose, turn } = SHOP_ANIMALS[i]
     return picture(villager(animal, round, 'still', { stand: true, coat, ...pose }), VILLAGER_TILE, 160, { turn })
