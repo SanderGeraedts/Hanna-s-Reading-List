@@ -7,8 +7,9 @@ import type { Book } from './library'
  * - `sweets`: this year full of jars (every size, a sleep read, an audiobook, a book without a
  *   cover colour), and a few jars in the two years before.
  * - `sweets-empty`: nothing finished this year yet (the empty shop and its sign), jars before.
+ * - `sweets-many`: a hundred books this year, with very dark, very pale, grey and bright covers (T-0279).
  */
-export const SWEET_PREVIEWS = ['sweets', 'sweets-empty'] as const
+export const SWEET_PREVIEWS = ['sweets', 'sweets-empty', 'sweets-many'] as const
 export type SweetPreview = (typeof SWEET_PREVIEWS)[number]
 export const isSweetPreview = (x: unknown): x is SweetPreview => typeof x === 'string' && (SWEET_PREVIEWS as readonly string[]).includes(x)
 
@@ -56,7 +57,15 @@ function before(y: number): Book[] {
   ]
 }
 
+const HARD = ['#050505', '#ffffff', '#808080', '#0a0a2a', '#fff7d6', '#ff0000', '#ffee00', '#00c853', '#1a120b', '#c0c0c0', '#f5e4dc', '#ff4fa3', '#003b2f']
+function many(y: number): Book[] {
+  return Array.from({ length: 100 }, (_, i) => {
+    const day = new Date(Date.UTC(y, 0, 2 + i * 3)).toISOString().slice(0, 10)
+    return book(`Made-up Book ${i + 1}`, 'N. Obody', day, { pages: [120, 260, 410, 640, 330][(i * 7) % 5], ...(i % 2 ? {} : { color: HARD[(i / 2) % HARD.length] }), ...(i % 9 === 4 ? { sleepRead: true } : {}) })
+  })
+}
+
 export function sweetDemoBooks(p: SweetPreview, year: number): Book[] {
   n = 0
-  return p === 'sweets' ? [...thisYear(year), ...before(year)] : before(year)
+  return [...(p === 'sweets' ? thisYear(year) : p === 'sweets-many' ? many(year) : []), ...before(year)]
 }

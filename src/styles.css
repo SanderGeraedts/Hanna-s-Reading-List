@@ -27916,22 +27916,26 @@ button.past-bracket-btn:hover {
 }
 
 /* ---- 🍭 the Sweet shop ---- */
-/* 🍭 the Sweet shop (T-0265): a felt shop front, wooden shelves of sweet jars, a label card */
+/* 🍭 the Sweet shop (T-0265, T-0279): a shop front and wooden shelves of sweet jars, a label card. The plain
+   shop is drawn here; once its pictures of 3D toys have come (.is-painted) they stand in the same places.
+   --u is one unit of a jar, from the page (shopRoom); the pictures' own sizes are in sweetArt.ts. */
 .sweet-shop {
-  --jar-scale: 1;
+  --u: 1.32px;
   position: relative;
   display: grid;
   gap: 0;
-  padding: 0 0 var(--space-4);
+  padding: 0 0 calc(16.5 * var(--u));
   border-radius: var(--radius-card);
   overflow: hidden;
-  background: #f3e6d6;
+  /* not only hidden: a jar brought into view could scroll the shop up inside its frame, awning and all */
+  overflow: clip;
+  background: #f4e1d7;
   color: #4a3a2e;
 }
-@media (min-width: 640px) {
-  .sweet-shop {
-    --jar-scale: 1.35;
-  }
+.sweet-shop.is-painted {
+  background-image: var(--shop-wall);
+  background-position: 50% 0;
+  background-size: calc(38.5 * var(--u)) auto;
 }
 .sweet-defs {
   position: absolute;
@@ -27940,11 +27944,16 @@ button.past-bracket-btn:hover {
   overflow: hidden;
 }
 .sweet-awning {
-  height: 34px;
-  background:
-    radial-gradient(circle at 50% 0, transparent 13px, #f3e6d6 14px) 0 22px / 28px 14px repeat-x,
-    repeating-linear-gradient(90deg, #f2b8c6 0 28px, #fdf3ea 28px 56px);
-  box-shadow: inset 0 -2px 0 rgba(120, 80, 60, 0.08);
+  position: relative;
+  z-index: 1;
+  height: calc(17 * var(--u));
+  background: repeating-linear-gradient(90deg, #f7bccb 0 calc(22 * var(--u)), #f9f0e8 calc(22 * var(--u)) calc(44 * var(--u)));
+  pointer-events: none;
+}
+.sweet-shop.is-painted .sweet-awning {
+  margin-bottom: calc(-26 * var(--u));
+  height: calc(43 * var(--u));
+  background: var(--shop-awning) 0 0 / calc(44 * var(--u)) 100% round no-repeat;
 }
 .sweet-sign-row {
   display: flex;
@@ -27986,10 +27995,39 @@ button.past-bracket-btn:hover {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* the shop's name on its wooden board, on two cords from the awning */
+.sweet-shop .sweet-sign-row {
+  position: relative;
+  padding-top: 12px;
+}
+/* the cords hang behind the flaps; the name and the arrows stand clear of the awning's shadow */
+.sweet-shop .sweet-sign-row::before {
+  content: '';
+  position: absolute;
+  inset: -14px calc(50% - 86px) 50%;
+  border: solid #b98f63;
+  border-width: 0 2px;
+}
+.sweet-shop .sweet-sign-row > * {
+  position: relative;
+  z-index: 2;
+}
+.sweet-shop .sweet-sign {
+  padding: 1px var(--space-2);
+  border: 5px solid #c99a72;
+  border-radius: 7px;
+  background: #faf1e6;
+  box-shadow: 4px 6px 7px rgba(90, 60, 40, 0.22);
+}
+.sweet-shop.is-painted .sweet-sign,
+.sweet-shop.is-painted .sweet-empty-sign {
+  border-image: var(--shop-sign) 16 fill / 8px / 1.5px stretch;
+  background: none;
+}
 .sweet-shelves {
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3) 0;
+  padding: 0 calc(6 * var(--u));
+  isolation: isolate;
 }
 .sweet-shelf-wrap {
   position: relative;
@@ -28002,14 +28040,71 @@ button.past-bracket-btn:hover {
   grid-template-columns: repeat(var(--per-shelf, 5), minmax(0, 1fr));
   align-items: end;
   justify-items: center;
-  min-height: calc(84px * var(--jar-scale));
+  z-index: 1;
+  height: calc(88.5 * var(--u));
   padding: 0 6px;
+  isolation: isolate;
 }
+/* its top, 7.5 units deep, and its front; the jars stand on the top */
 .sweet-plank {
-  height: 12px;
-  border-radius: 4px;
-  background: linear-gradient(#c9a07a, #a97e5a);
-  box-shadow: 0 4px 6px rgba(90, 60, 40, 0.18);
+  position: relative;
+  display: flex;
+  height: calc(14 * var(--u));
+  margin-top: calc(-7.5 * var(--u));
+  border-radius: calc(2 * var(--u));
+  background: linear-gradient(#c08d63 0 52%, #dba57b 56%, #cf9a70 92%, #a9764f);
+  box-shadow: 0 calc(5 * var(--u)) calc(9 * var(--u)) rgba(90, 60, 50, 0.16);
+}
+/* painted: both ends, the wood between them, and the brackets, with the shelf's shadow on the wall */
+.sweet-shop.is-painted .sweet-plank {
+  background: none;
+  box-shadow: none;
+}
+.sweet-shop.is-painted .sweet-plank::before,
+.sweet-shop.is-painted .sweet-plank::after,
+.sweet-shop.is-painted .sweet-plank > span {
+  content: '';
+  flex: none;
+  position: relative;
+  width: calc(42 * var(--u));
+  margin-left: calc(-12 * var(--u));
+  height: calc(51 * var(--u));
+  margin-top: calc(-1.5 * var(--u));
+  background: var(--shop-ends) 0 0 / auto 100% no-repeat;
+  pointer-events: none;
+}
+.sweet-shop.is-painted .sweet-plank::after {
+  margin-right: calc(-12 * var(--u));
+  margin-left: 0;
+  background-position: 100% 0;
+}
+.sweet-shop.is-painted .sweet-plank > span {
+  flex: 1;
+  margin-left: 0;
+  background: var(--shop-plank) 0 0 / calc(210 * var(--u)) 100% round no-repeat;
+}
+.sweet-shop.is-painted .sweet-plank > span::before {
+  content: '';
+  position: absolute;
+  inset: calc(14.8 * var(--u)) 0 auto;
+  height: calc(13 * var(--u));
+  background:
+    var(--shop-bracket) 6% 0 / auto 100% no-repeat,
+    var(--shop-bracket) 94% 0 / auto 100% no-repeat;
+}
+@media (min-width: 640px) {
+  .sweet-shop.is-painted .sweet-plank > span::before {
+    background:
+      var(--shop-bracket) 9% 0 / auto 100% no-repeat,
+      var(--shop-bracket) 50% 0 / auto 100% no-repeat,
+      var(--shop-bracket) 91% 0 / auto 100% no-repeat;
+  }
+  /* the largest sleep read's moon would stand before the middle bracket, and hardly show */
+  .sweet-shop.is-painted .sweet-plank.is-over-moon > span::before {
+    background:
+      var(--shop-bracket) 9% 0 / auto 100% no-repeat,
+      var(--shop-bracket) 91% 0 / auto 100% no-repeat;
+  }
 }
 .sweet-jar {
   display: grid;
@@ -28023,13 +28118,79 @@ button.past-bracket-btn:hover {
   background: none;
   cursor: pointer;
   line-height: 0;
-  transition: transform 0.2s ease;
-}
-.sweet-jar.is-open {
-  transform: translateY(-8px);
 }
 .sweet-jar-art {
   display: block;
+  position: relative;
+}
+/* the shadow stays on the shelf when a jar is lifted, and lies behind every jar */
+.sweet-jar-lift {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  transition: transform 0.2s ease;
+}
+.sweet-jar.is-open .sweet-jar-lift {
+  transform: translateY(-8px);
+}
+.sweet-jar-plain,
+.sweet-jar-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sweet-jar-picture > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sweet-jar-shadow {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+.sweet-shelf.is-new .sweet-jar-picture,
+.sweet-shelf.is-new .sweet-jar-shadow,
+.sweet-shelf.is-new .sweet-glint {
+  animation: sweet-come 0.22s ease-out;
+}
+@keyframes sweet-come {
+  from {
+    opacity: 0;
+  }
+}
+/* a star that catches the light, on a picture */
+.sweet-glint {
+  position: absolute;
+  width: calc(9 * var(--u));
+  height: calc(9 * var(--u));
+  margin: calc(-4.5 * var(--u));
+  background: radial-gradient(#fff, #fffbe6 45%, rgba(255, 246, 200, 0));
+  clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%);
+  opacity: 0;
+  pointer-events: none;
+}
+.sweet-shelf:not(.is-new) .sweet-glint {
+  animation: sweet-glint 4.2s ease-in-out infinite;
+}
+.sweet-shelf:not(.is-new) .sweet-glint:nth-of-type(2n) {
+  animation-delay: 1.7s;
+}
+.sweet-shelf:not(.is-new) .sweet-glint:nth-of-type(3n) {
+  animation-delay: 2.9s;
+}
+@keyframes sweet-glint {
+  0%,
+  55%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  78% {
+    opacity: 0.95;
+    transform: none;
+  }
 }
 .sweet-twinkle {
   animation: sweet-twinkle 3.4s ease-in-out infinite;
@@ -28054,11 +28215,14 @@ button.past-bracket-btn:hover {
   transform: rotate(-2deg);
   padding: 6px 12px;
   max-width: 90%;
+  border: 5px solid #c99a72;
   border-radius: 8px;
   background: #fdf6ec;
-  box-shadow: 0 2px 4px rgba(90, 60, 40, 0.15);
+  box-shadow: 3px 5px 7px rgba(90, 60, 40, 0.2);
   font-family: 'Patrick Hand', 'Segoe Print', var(--title-font);
   font-size: 1.1rem;
+  line-height: 1.25;
+  text-wrap: balance;
   text-align: center;
 }
 /* the label beside a jar or a macaron, on a wide screen (its place comes from the item); on a phone it is a Dialog */
@@ -28094,10 +28258,13 @@ button.past-bracket-btn:hover {
   color: var(--gold);
 }
 @media (prefers-reduced-motion: reduce) {
-  .sweet-twinkle {
+  .sweet-twinkle,
+  .sweet-shelf .sweet-glint:nth-of-type(n),
+  .sweet-shelf.is-new .sweet-jar-picture,
+  .sweet-shelf.is-new .sweet-jar-shadow {
     animation: none;
   }
-  .sweet-jar {
+  .sweet-jar-lift {
     transition: none;
   }
 }

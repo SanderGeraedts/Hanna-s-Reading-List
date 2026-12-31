@@ -113,6 +113,7 @@ export const CELEBRATION_PREVIEWS: Record<
   // 🍭 the Sweet shop (T-0265): today, with made-up jars this year and before, or an empty year
   sweets: { todayAt: [12, 0] },
   'sweets-empty': { todayAt: [12, 0] },
+  'sweets-many': { todayAt: [12, 0] },
   // 🧁 the Macarons page (T-0266): today, with made-up macarons this year and before, a big year or an empty year
   macarons: { todayAt: [12, 0] },
   'macarons-28': { todayAt: [12, 0] },
