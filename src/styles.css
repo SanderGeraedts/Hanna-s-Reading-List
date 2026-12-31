@@ -29450,7 +29450,7 @@ button.past-bracket-btn:hover {
   display: grid;
   gap: var(--space-1);
 }
-.about-missing button {
+.about-missing li > button {
   width: 100%;
   min-height: var(--tap);
   display: flex;
@@ -29468,10 +29468,10 @@ button.past-bracket-btn:hover {
 .about-missing:focus {
   outline: none;
 }
-.about-missing button:hover {
+.about-missing li > button:hover {
   background: var(--pastel-lilac-soft);
 }
-.about-missing button > :last-child {
+.about-missing li > button > :last-child {
   display: grid;
   min-width: 0;
   overflow-wrap: anywhere;
