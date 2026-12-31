@@ -133,6 +133,18 @@ function readDay(item: StorytelBook, timeZone?: string, sleep = false) {
   return sleep ? nightDay(when, timeZone) : localDay(when, timeZone)
 }
 
+/** A new book this far in or less was only just begun. */
+const JUST_BEGUN = 0.1
+
+/**
+ * The start of a new Storytel book she had already begun there (Hanna, 31 December 2026): the day she
+ * last read or listened, when she is hardly in it. Further in, the day is not known and stays empty.
+ */
+function begunPatch(item: StorytelBook, timeZone?: string): Pick<Book, 'started'> {
+  const begun = item.status === 'reading' && item.progress !== undefined && item.progress > 0 && item.progress <= JUST_BEGUN
+  return begun ? { started: [readDay(item, timeZone)] } : {}
+}
+
 export interface ImportOptions {
   /** false: only bring the books already on the shelf up to date (the nightly sync, #77) */
   addNew?: boolean
@@ -217,7 +229,7 @@ export async function importStorytelBooks(
     for (let item = queue.shift(); item; item = queue.shift()) {
       try {
         // a new Storytel save she wants to read starts on Someday, and is asked about after 2 weeks (D-0133)
-        cb.addBook({ ...(await toNewBook(item)), ...(item.status === 'want' && storytelSavePatch(today)) })
+        cb.addBook({ ...(await toNewBook(item)), ...begunPatch(item, timeZone), ...(item.status === 'want' && storytelSavePatch(today)) })
         summary.added++
       } catch {
         cb.addBook({
@@ -225,6 +237,7 @@ export async function importStorytelBooks(
           authors: item.authors,
           status: item.status,
           progress: item.progress,
+          ...begunPatch(item, timeZone),
           storytelId: item.storytelId,
           language: item.language ?? guessLanguage(item.title),
           color: colorFromString(item.title),
