@@ -38,7 +38,7 @@ export interface BookDims {
  * A series shares a colour family whose base is the colour of its first book on this bookcase
  * (T-0227). Its shared shape and size come from the whole library instead (bookBodies).
  */
-export function seriesBase(books: Book[], series: Map<string, { key: string; index?: number }>, digital = true): Map<string, string> {
+export function seriesBase(books: Book[], series: ReadonlyMap<string, { key: string; index?: number }>, digital = true): Map<string, string> {
   const first = new Map<string, Book>()
   const at = (b: Book) => series.get(b.id)?.index ?? 1e9
   for (const b of books) {
@@ -305,7 +305,7 @@ export interface ShelfLayout {
   /** the shape of each paper book (none for a CD case or an e-reader) */
   bodies: Map<string, BookBody>
   /** each book's series (key '' for a standalone), for the series number and box-set spines */
-  series?: Map<string, { key: string; index?: number; base?: string }>
+  series?: ReadonlyMap<string, { key: string; index?: number; base?: string }>
   /** BOOKS B: the bookends at the ends of the rows (only with ShelfLife) */
   bookends?: BookendSlot[]
   /** BOOKS B: the slim CD cases next to paper books she also listens to (only with ShelfLife) */

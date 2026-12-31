@@ -7,7 +7,7 @@ import { SearchRow } from './SearchRow'
 
 interface Props {
   books: Book[]
-  detectedSeries: Map<string, SeriesInfo>
+  detectedSeries: ReadonlyMap<string, SeriesInfo>
   /** take the book off the shelf */
   onPick: (id: string) => void
   /** what matches the search, for the shelf to light up; null when there's no search */

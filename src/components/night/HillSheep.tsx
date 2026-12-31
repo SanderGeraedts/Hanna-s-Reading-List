@@ -3,12 +3,14 @@ import type { SheepKind } from '#/lib/garden/sheep'
 import type { FlockPose, PlacedSheep } from '#/lib/night/flockSpots'
 import type { SharePicture } from '#/lib/night/nightShare'
 import { SHEEP_TILE, nightSheep } from '../sheep/sheepStillPaths'
+import { Piece } from './HillPicture'
 
 /**
  * A toy sheep on the 🌙 Night page's hill (T-0276 Design §5 and §7): its moonlit picture, standing at
  * (0, 0), with the same picture asleep over it for the lullaby (`styles.css` fades one into the other)
  * and a soft shadow that keeps it on the grass. While the sheep itself moves (`SheepStage`), its
- * picture is faded out but stays here: it comes back when the 3D goes.
+ * picture is faded out but stays here: it comes back when the 3D goes. A picture that does not come
+ * (offline) is not drawn at all, like the other pieces of the scene (T-0313).
  */
 
 /** The shadow's own fill; one per drawing, in its defs. */
@@ -53,8 +55,8 @@ export function SheepPicture({ kind, w, pose, flip, live, sleeps, lie }: { kind:
   return (
     <g className={live ? 'night-sheep-picture live' : 'night-sheep-picture'} style={{ ['--lie' as string]: `${lie}s` } as CSSProperties} aria-hidden="true">
       <g transform={flip ? 'scale(-1 1)' : undefined}>
-        <image className="night-sheep-awake" href={nightSheep(kind, pose)} {...at} />
-        {sleeps && <image className="night-sheep-asleep" href={nightSheep(kind, 'sleep')} {...at} />}
+        <Piece share={false} className="night-sheep-awake" src={nightSheep(kind, pose)} {...at} />
+        {sleeps && <Piece share={false} className="night-sheep-asleep" src={nightSheep(kind, 'sleep')} {...at} />}
       </g>
     </g>
   )

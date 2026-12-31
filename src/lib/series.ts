@@ -22,12 +22,15 @@ export function seriesFromTitle(title: string): SeriesInfo | undefined {
   return found && { ...found, name: found.name.split(/\s[-–—]\s/).pop()!.trim() }
 }
 
+const NAME_THEN_NUMBER = new RegExp(String.raw`^(.+?),?\s+${NUMBER_WORD}\s*(\d+)\b`, 'i')
+const COLON_NAME_THEN_NUMBER = new RegExp(String.raw`:\s*(.+?),?\s+${NUMBER_WORD}\s*(\d+)\s*$`, 'i')
+
 function matchSeries(t: string): SeriesInfo | undefined {
   let m = t.match(/\(([^()]+?),?\s*#\s*(\d+(?:\.\d+)?)\)/)
   if (m) return { name: m[1].trim(), index: Number(m[2]) }
-  m = t.match(new RegExp(String.raw`^(.+?),?\s+${NUMBER_WORD}\s*(\d+)\b`, 'i'))
+  m = t.match(NAME_THEN_NUMBER)
   if (m && !m[1].includes(':')) return { name: m[1].trim(), index: Number(m[2]) }
-  m = t.match(new RegExp(String.raw`:\s*(.+?),?\s+${NUMBER_WORD}\s*(\d+)\s*$`, 'i'))
+  m = t.match(COLON_NAME_THEN_NUMBER)
   if (m) return { name: m[1].trim(), index: Number(m[2]) }
   m = t.match(/^(.+?)\s+(\d{1,2})\s*:/)
   if (m) return { name: m[1].trim(), index: Number(m[2]) }
@@ -42,12 +45,54 @@ function surname(b: Book) {
   return (b.authors[0] ?? '').trim().split(/\s+/).pop()?.toLowerCase() ?? ''
 }
 
+/** how many shelves (the whole one, without her wishes, one year's books …) are remembered at once */
+const REMEMBERED = 8
+
+/** the only things of a book its series is worked out from */
+const seriesFacts = (b: Book) => [b.id, b.title, b.series, b.seriesIndex, b.authors?.[0]]
+const FACTS = 5
+
+/**
+ * Remembers what `work` made of the last few shelves (T-0312). Nearly every sum in the app asks for
+ * the series, some once per book, so one redraw worked them out hundreds of times. A shelf counts as
+ * the same only when every book still has the same facts in the same place, compared by value: a
+ * shelf that was copied or filtered into the same books is recognised, one changed in place is not.
+ */
+function remembered<T>(work: (books: Book[]) => T): (books: Book[]) => T {
+  const known: Array<{ facts: unknown[]; result: T }> = []
+  const same = (facts: unknown[], books: Book[]) => {
+    if (facts.length !== books.length * FACTS) return false
+    for (let i = 0, k = 0; i < books.length; i++) {
+      const b = books[i]
+      if (
+        facts[k++] !== b.id ||
+        facts[k++] !== b.title ||
+        facts[k++] !== b.series ||
+        facts[k++] !== b.seriesIndex ||
+        facts[k++] !== b.authors?.[0]
+      )
+        return false
+    }
+    return true
+  }
+  return (books) => {
+    const at = known.findIndex((k) => same(k.facts, books))
+    // the last one asked for stands first; the one not asked for the longest makes room
+    const hit = at >= 0 ? known.splice(at, 1)[0] : { facts: books.flatMap(seriesFacts), result: work(books) }
+    known.unshift(hit)
+    if (known.length > REMEMBERED) known.pop()
+    return hit.result
+  }
+}
+
 /**
  * Series for every book: the one entered by hand, else one read from the title,
  * else a shared opening ("Harry Potter and the …", "Alcatraz Versus …") among
- * two or more books by the same author.
+ * two or more books by the same author. Shared between everyone who asks, so read-only.
  */
-export function detectSeries(books: Book[]): Map<string, SeriesInfo> {
+export const detectSeries: (books: Book[]) => ReadonlyMap<string, Readonly<SeriesInfo>> = remembered(workOutSeries)
+
+function workOutSeries(books: Book[]): Map<string, SeriesInfo> {
   const out = new Map<string, SeriesInfo>()
   const rest: Book[] = []
   for (const b of books) {
@@ -110,8 +155,11 @@ export interface ShelfGroup {
 /**
  * The group each book goes in when the shelf is arranged by series: a series
  * needs at least two of its books on the shelf, everything else is standalone.
+ * Shared between everyone who asks, so read-only.
  */
-export function seriesGroups(books: Book[]): Map<string, ShelfGroup> {
+export const seriesGroups: (books: Book[]) => ReadonlyMap<string, Readonly<ShelfGroup>> = remembered(workOutGroups)
+
+function workOutGroups(books: Book[]): Map<string, ShelfGroup> {
   const series = detectSeries(books)
   const keyOf = (name: string) => name.toLowerCase().replace(/[\s…]+/g, ' ').trim()
   const counts = new Map<string, number>()

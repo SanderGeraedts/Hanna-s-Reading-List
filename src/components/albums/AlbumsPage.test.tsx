@@ -34,6 +34,14 @@ beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
 describe('the 📚 Albums page (Hanna, 5 Dec 2026)', () => {
+  it('lights the Stars album with the golden stars of the Night page (T-0313)', () => {
+    const sleepy: Book = { ...five('s', '2026-12-01'), status: 'reading', finished: [], sleepRead: true, readingLog: { '2026-12-01': 10, '2026-12-02': 10, '2026-12-03': 10 } }
+    const { container } = page('stars', [sleepy])
+    // round until the star's picture has loaded, like on the Night page
+    expect(container.querySelectorAll('.night-star-plain').length).toBeGreaterThan(0)
+    expect(container.querySelector('.sky-picture circle:not(.night-star-plain)')).toBeNull()
+  })
+
   it('shows all fifteen albums on the shelf, each saying how full it is', () => {
     page()
     for (const name of ['Creatures', 'Garden pictures', 'Bingo', 'Postcards', 'Stars', 'Rare sheep', 'Quilts', 'Blankets', 'Trophies', 'Souvenirs', 'Garden finds', 'Celebrations', 'Village', 'Special editions', 'Thank-you postcards'])
