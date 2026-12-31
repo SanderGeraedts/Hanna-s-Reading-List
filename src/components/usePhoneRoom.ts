@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { isPhoneRoom } from '#/lib/phoneLayout'
+import { UPRIGHT_ASPECT, isPhoneRoom } from '#/lib/phoneLayout'
 
 const COARSE = '(pointer: coarse)'
 
@@ -18,5 +18,13 @@ export const usePhoneRoom = () =>
   useSyncExternalStore(
     subscribe,
     () => isPhoneRoom(window.innerWidth, window.innerHeight, !!window.matchMedia?.(COARSE).matches),
+    () => false,
+  )
+
+/** Whether the 3D room is the narrow upright one, which has no fireplace and no reading corner. */
+export const useUpright = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => window.innerWidth / Math.max(1, window.innerHeight) < UPRIGHT_ASPECT,
     () => false,
   )

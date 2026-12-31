@@ -39,12 +39,12 @@ export function fireLit(o: { now: Date; weatherWindow: boolean; view: WindowView
 
 export type Drink = 'tea' | 'chocolate'
 
-/** Tea by day; hot chocolate on winter evenings (December–February); steam every evening, from when it is dark. */
-export function mugState(now: Date): { drink: Drink; steam: boolean } {
+/** Tea by day; hot chocolate on winter evenings (December–February); steam every evening, coming with the lamps over the ten minutes before dark (0 to 1). */
+export function mugState(now: Date): { drink: Drink; steam: number } {
   const night = isDark(now)
   const m = now.getMonth() + 1
   const winter = m === 12 || m <= 2
-  return { drink: night && winter ? 'chocolate' : 'tea', steam: night }
+  return { drink: night && winter ? 'chocolate' : 'tea', steam: lampShare(now) }
 }
 
 /** The last day she started it (yyyy-mm-dd), or '' when it was never noted. */

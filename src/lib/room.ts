@@ -4,6 +4,7 @@ import { DECOR, SHOP_DECOR } from './shelfLayout'
 import type { DecorKind, ShopDecorKind } from './shelfLayout'
 import { DEFAULT_FONT, cleanFont } from './look'
 import type { FontId } from './look'
+import { cleanPins } from './roomSeason'
 
 /**
  * Make the room yours: the wood of the bookcase, the wallpaper (on every
@@ -103,6 +104,11 @@ export interface Room {
   cosyFloor: boolean
   /** warm evenings (T-0240): fairy lights above the case, candles on the tea tray, a warm glow; on by default */
   eveningGlow: boolean
+  /**
+   * The extras she pinned (T-0287, D-0174): always in the room, whatever the season. Left out: none. Kept on
+   * this device under a key of their own (useRoom), so an older version of the app can't wipe them.
+   */
+  pins?: RoomExtra[]
   /**
    * Night mode for the pages (D-0085): `auto` follows **the phone's own dark setting**,
    * so the app matches everything else on it, and the other two hold it. Kept on this
@@ -272,6 +278,8 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
   for (const d of SHOP_DECOR) if (owned.includes(d.kind) && !seen.has(d.kind)) prepend.push({ kind: d.kind, on: true })
   decor.unshift(...prepend)
   const town = cleanTown(r.weatherTown)
+  // something switched off has no pin
+  const pins = cleanPins(r.pins).filter((k) => r[k] !== false)
   return {
     wood: isKey(WOODS, r.wood) ? r.wood : DEFAULT_ROOM.wood,
     wallpaper: isKey(WALLPAPERS, r.wallpaper) ? r.wallpaper : DEFAULT_ROOM.wallpaper,
@@ -307,6 +315,7 @@ export function cleanRoom(raw: unknown, owned: readonly ShopDecorKind[] = []): R
     cosyFloor: r.cosyFloor !== false,
     // warm evenings (T-0240): an older saved room has them on
     eveningGlow: r.eveningGlow !== false,
+    ...(pins.length > 0 && { pins }),
     // a room saved before night mode existed follows the clock, like a new one (D-0085)
     night: r.night === 'on' || r.night === 'off' ? r.night : 'auto',
     // a room saved before the fonts has the first one; a colour theme saved before D-0149 is ignored

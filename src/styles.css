@@ -6524,7 +6524,8 @@ button.alphabet-letter:focus-visible {
   right: 1rem;
   bottom: calc(1rem + 4 * (var(--tap) + var(--space-1)));
   width: min(22rem, calc(100vw - 2rem));
-  max-height: 70vh;
+  /* never past the top of a low window, so its × stays in view */
+  max-height: min(70vh, calc(100vh - 2rem - 4 * (var(--tap) + var(--space-1))));
   border-radius: var(--radius-card);
 }
 @media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
@@ -12144,8 +12145,135 @@ body:has(input:focus, textarea:focus, select:focus) .quick-fab {
   display: grid;
   min-width: 0;
 }
-.room-extra > .room-toggle {
+/* the switch and, at the right, the pin of an extra that takes turns (T-0287) */
+.room-extra-row {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 48px;
+}
+.room-extra-row > .room-toggle {
+  flex: 1;
+  min-width: 0;
+}
+.room-when {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+.room-turns {
+  margin: 0;
+}
+.room-pins {
+  scroll-margin-top: var(--space-2);
+}
+.room-pins:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+/* the one-time note that the room takes turns: under the header, between the round buttons */
+.room-turns-note {
+  position: fixed;
+  z-index: 6;
+  top: calc(var(--header-h, 0px) + 0.75rem);
+  left: 0;
+  right: 0;
+  width: min(26rem, calc(100vw - 2rem));
+  margin-inline: auto;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+}
+/* a phone, upright or sideways: between the round buttons' columns */
+@media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
+  .room-turns-note {
+    top: calc(var(--header-h, 0px) + var(--space-2));
+    left: 1rem;
+    right: calc(var(--tap) + 2rem);
+    width: auto;
+    max-width: 26rem;
+    max-height: calc(100vh - var(--header-h, 0px) - var(--bottom-bar-h, 0px) - var(--tap) - 2.25rem);
+    overflow-y: auto;
+    margin-inline: 0;
+    padding: var(--space-2) var(--space-3);
+  }
+}
+@media (pointer: coarse) and (max-height: 500px) {
+  .room-turns-note {
+    /* sideways there is no room between the header and the bar: it stands on the bar */
+    top: auto;
+    bottom: calc(var(--bottom-bar-h, 0px) + var(--space-1));
+    left: calc(var(--tap) + 2rem);
+    max-height: calc(100vh - var(--bottom-bar-h, 0px) - 1rem);
+    margin-inline: auto;
+  }
+}
+/* the smallest phones: above the 📖 button too */
+@media (max-width: 359px) {
+  .room-turns-note {
+    top: calc(var(--header-h, 0px) + var(--space-1));
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--fs-small);
+    line-height: 1.35;
+  }
+  .room-turns-note .room-turns-actions {
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+    margin-top: var(--space-1);
+  }
+  .room-turns-note .btn {
+    padding-inline: var(--space-2);
+    font-size: var(--fs-small);
+    white-space: nowrap;
+  }
+}
+.room-turns-note.empty-note {
+  visibility: hidden;
+}
+.room-turns-note p {
+  margin: 0;
+}
+.room-turns-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.room-pin {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.room-pin svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.room-pin[aria-pressed='true'] {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.room-pin[aria-pressed='true'] .room-pin-head {
+  fill: currentColor;
+}
+.room-pin:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .room-setting {
   display: grid;
@@ -18483,6 +18611,8 @@ html[data-season='winter'] {
 .tidy-play-line,
 .tidy-said {
   margin: 0;
+  /* clear of a phone's bar with tabs when Packing brings it into view */
+  scroll-margin-bottom: 7rem;
   min-height: 1.2em;
 }
 

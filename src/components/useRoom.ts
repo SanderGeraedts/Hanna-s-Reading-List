@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_ROOM, cleanRoom, isNightNow } from '#/lib/room'
 import type { Room } from '#/lib/room'
 import type { ShopDecorKind } from '#/lib/shelfLayout'
@@ -10,8 +10,59 @@ import { candleOn } from '#/lib/paperLook'
 import { candlePreview } from '#/lib/devPreview'
 import { lampShare } from '#/lib/daylight'
 import { mixHex } from '#/lib/mixHex'
+import { dutchSeason } from '#/lib/roomSeason'
 
 const NONE: readonly ShopDecorKind[] = []
+
+/**
+ * Her pins (T-0287) have a key of their own: a version of the app from before them writes the whole room
+ * without the fields it doesn't know, and would wipe them from the room's own key.
+ */
+export const PINS_KEY = 'hannas-reading-list:room-pins'
+
+/** What a key holds; null when it is empty, unreadable, or storage is blocked. */
+function readKey(key: string): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null')
+  } catch {
+    return null
+  }
+}
+
+/** The room as this device has it now; null when nothing is saved. Each key by itself: one that can't be read never costs her the other. */
+function savedRoom(owned: readonly ShopDecorKind[]): Room | null {
+  const [room, pins] = [readKey(KEY), readKey(PINS_KEY)]
+  return room === null && !pins ? null : cleanRoom({ ...(room as object | null), pins }, owned)
+}
+
+/** `next` as a change to what is saved: only what she changed since `shown`, so another tab's settings stay. */
+export function mergeRoom(saved: Room, shown: Room, next: Room): Room {
+  const out: Record<string, unknown> = { ...saved }
+  for (const key of new Set([...Object.keys(shown), ...Object.keys(next)]) as Set<keyof Room>) {
+    if (JSON.stringify(shown[key]) === JSON.stringify(next[key])) continue
+    if (next[key] === undefined) delete out[key]
+    else out[key] = next[key]
+  }
+  return out as unknown as Room
+}
+
+/**
+ * The season the room is in (T-0287): looked at when she opens the app or comes back to it, never while
+ * she is looking, so nothing in the room swaps under her eyes.
+ */
+export function useOpenedSeason() {
+  const [season, setSeason] = useState(() => dutchSeason(new Date()))
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState !== 'visible') return
+      const now = dutchSeason(new Date())
+      setSeason((was) => (was.since === now.since ? was : now))
+    }
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
+  }, [])
+  return season
+}
 
 /**
  * Her room (Make the room yours), remembered on this device. The wallpaper
@@ -22,20 +73,25 @@ const NONE: readonly ShopDecorKind[] = []
  * it shows stays per device. Reset switches them on again and keeps them.
  */
 export function useRoom(owned: readonly ShopDecorKind[] = NONE) {
-  const read = () => {
-    try {
-      return cleanRoom(JSON.parse(localStorage.getItem(KEY) ?? 'null'), owned)
-    } catch {
-      return cleanRoom(DEFAULT_ROOM, owned)
-    }
-  }
-  const [room, setState] = useState<Room>(read)
+  const [room, setState] = useState<Room>(() => savedRoom(owned) ?? cleanRoom(DEFAULT_ROOM, owned))
   const ownedKey = owned.join(',')
   // a purchase seen for the first time (here or synced from another device): it joins the room
   useEffect(() => {
     setState((prev) => cleanRoom(prev, owned))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ownedKey])
+  const ownedRef = useRef(owned)
+  ownedRef.current = owned
+  // the room changed in another tab or window: shown here too
+  useEffect(() => {
+    const changed = (e: StorageEvent) => {
+      if (e.key !== KEY && e.key !== PINS_KEY) return
+      const saved = savedRoom(ownedRef.current)
+      if (saved) setState(saved)
+    }
+    window.addEventListener('storage', changed)
+    return () => window.removeEventListener('storage', changed)
+  }, [])
   useEffect(() => {
     document.documentElement.dataset.wallpaper = room.wallpaper
   }, [room.wallpaper])
@@ -106,10 +162,14 @@ export function useRoom(owned: readonly ShopDecorKind[] = NONE) {
     document.head.appendChild(link)
   }, [room.font])
   const setRoom = (raw: Room) => {
-    const next = cleanRoom(raw, owned)
+    const saved = savedRoom(owned)
+    const next = cleanRoom(saved ? mergeRoom(saved, room, cleanRoom(raw, owned)) : raw, owned)
     setState(next)
     try {
-      localStorage.setItem(KEY, JSON.stringify(next))
+      const { pins, ...rest } = next
+      localStorage.setItem(KEY, JSON.stringify(rest))
+      if (pins) localStorage.setItem(PINS_KEY, JSON.stringify(pins))
+      else localStorage.removeItem(PINS_KEY)
     } catch {
       /* storage blocked: it still holds for this visit */
     }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { CASE } from '#/lib/bookcase'
 import { SHELF, crownHeight } from '#/lib/shelfLayout'
@@ -10,6 +10,8 @@ import { WINDOW, weatherWindowSpot } from './CosyExtras'
 import { LEMON_TOP_ROOM, needlePieces } from './RoomExtras'
 import { mergePainted, softBox, star as starShape, turned } from './soft'
 import type { Piece, V3 } from './soft'
+import { TAP_SECONDS, flareAt } from '#/lib/roomTaps'
+import { useRoomTap } from './RoomTaps'
 
 export type { Piece, V3 }
 
@@ -462,8 +464,18 @@ export function ChristmasRoom(props: ChristmasRoomProps) {
     [],
   )
   useEffect(() => () => Object.values(m).forEach((x) => x.dispose()), [m])
+  // a tap: the lights and the baubles glint (T-0287)
+  const all = useRef<THREE.Group>(null)
+  useRoomTap('christmas', {
+    object: all,
+    seconds: TAP_SECONDS.sway,
+    move: (k) => {
+      m.glow.color.setScalar(1 + 0.7 * flareAt(k))
+      m.solid.color.setScalar(1 + 0.25 * flareAt(k))
+    },
+  })
   return (
-    <group>
+    <group ref={all}>
       {g.solid && <mesh geometry={g.solid} material={m.solid} castShadow receiveShadow />}
       {g.glow && <mesh geometry={g.glow} material={m.glow} />}
     </group>

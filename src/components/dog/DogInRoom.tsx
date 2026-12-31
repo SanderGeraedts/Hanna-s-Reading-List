@@ -10,7 +10,7 @@ import { SCARF } from '#/lib/dog/routes'
 import type { Trick } from '#/lib/dog/friendship'
 import { buildDog } from './dogModel'
 import type { DogFrame, DogPose, DogQuality } from './dogModel'
-import { ENVELOPE_AT, buildBall, buildBasket, buildBiscuit, buildBowl, buildBrush, buildCarriedBook, buildToys, buildTub, onEnvelope } from './dogProps'
+import { ENVELOPE_AT, TUB_FLOOR, buildBall, buildBasket, buildBiscuit, buildBowl, buildBrush, buildCarriedBook, buildToys, buildTub, onEnvelope } from './dogProps'
 import { useDog } from './DogContext'
 import type { DogPlay } from './DogContext'
 import { PARTY_CHEER_EVENT, PARTY_ENDED } from '../creatures/useShelfPet'
@@ -47,15 +47,20 @@ type Act =
   | { kind: 'logged'; at: number }
   | { kind: 'book'; at: number }
   | { kind: 'arrive'; at: number }
+  | { kind: 'look'; at: number }
   | { kind: 'perk'; at: number }
   | { kind: 'cheer'; big: boolean; at: number }
   | { kind: 'pet'; at: number; roll: boolean }
   | { kind: 'care'; action: 'wash' | 'brush' | 'biscuit' | 'fetch'; at: number }
 
+/** how long after her look a second tap is a trick, in seconds */
+const TRICK_AFTER = 4
+
 type DistOmit<T> = T extends unknown ? Omit<T, 'at'> : never
 type ActIn = DistOmit<Act>
 
-const DUR: Record<Act['kind'], number> = { trick: 2.4, logged: 4, book: 4.5, arrive: 4, perk: 2.6, cheer: 3, pet: 2.2, care: 3.6 }
+/** how long each act lasts, in seconds */
+export const DUR: Record<Act['kind'], number> = { trick: 2.4, logged: 4, book: 4.5, arrive: 4, look: 2, perk: 2.6, cheer: 3, pet: 2.2, care: 3.6 }
 
 /** A trick as a pose (Design §5.4 names; Play dead is Hanna's choice, 29 Nov). */
 function trickFrame(trick: Trick, k: number, t: number): DogFrame {
@@ -86,6 +91,16 @@ function trickFrame(trick: Trick, k: number, t: number): DogFrame {
       return { pose: 'stand', to: 'bow', mix: ease, wag: 0.9, t }
   }
 }
+
+/** A tap: up into a sit, ears up, she looks at you with her head to one side, wags, and goes back to the books (T-0287). */
+export function lookFrame(k: number, t: number, from: DogPose): DogFrame {
+  const up = Math.min(1, k * 7, (1 - k) * 6)
+  // one side first, then the other
+  const side = Math.min(1, Math.max(0, (k - 0.5) * 8))
+  return { pose: from, to: from === 'sit' ? undefined : 'sit', mix: up, earsUp: up, lookYaw: 0.1 * up, lookPitch: -0.13 * up, headTilt: (0.7 - 1.1 * side) * up, mouth: side > 0.5 && up > 0.6 ? 'open' : 'closed', wag: k > 0.4 ? up : 0, wagT: t, t }
+}
+/** the same with reduced motion: one still look */
+const STILL_LOOK: DogFrame = { pose: 'sit', earsUp: 1, lookYaw: 0.1, lookPitch: -0.13, wag: 0, breathe: 0 }
 
 function useReduced() {
   const r = useRef(false)
@@ -211,6 +226,9 @@ export function dogMove(a: ActIn, k: number, t: number, p: DogPlace): { target: 
     case 'perk':
       frame = still ? wagging : trip(out, k, { pose: 'stand', earsUp: 1, wag: 1, wagT: t, t, lookPitch: Math.abs(Math.sin(k * 12)) * 0.2 }, 0.15)
       break
+    case 'look':
+      frame = still ? STILL_LOOK : lookFrame(k, t, idle.pose)
+      break
     case 'arrive':
       if (still) break
       if (k < 0.5) {
@@ -247,8 +265,27 @@ export function dogMove(a: ActIn, k: number, t: number, p: DogPlace): { target: 
   }
   // on her back or stretched out in her basket she is longest: a little forward, off the wall and the lamp's pole
   if (p.tubAtBasket && !atOche && target === rest && (a.kind === 'pet' || (a.kind === 'trick' && (a.trick === 'rollOver' || a.trick === 'peekaboo')))) target = rest.clone().add(ROOMY)
+  // on a phone the case stands right behind her basket: on her back or side there a little further still
+  if (at.roll && p.tubAtBasket && target.distanceTo(rest) < 0.05 && a.kind === 'trick' && (a.trick === 'rollOver' || a.trick === 'playDead')) target = rest.clone().add(new THREE.Vector3(at.roll[0], 0, at.roll[1]))
   return { target, facing, frame }
 }
+
+/**
+ * One frame's step towards where she should be: moves `pos` and gives back how she is turned and what she does.
+ * An act over, she trots the last bit home and turns on her feet, and only then lies down: lying down at once she
+ * slid home on her tummy, her hips swinging through the lamp's pole (T-0314). `was`: her pose the frame before; when
+ * she already lies or sits she turns as she is, so she never gets up for it.
+ */
+export function dogStep(pos: THREE.Vector3, turn: number, to: { target: THREE.Vector3; facing: number; frame: DogFrame }, acting: boolean, was: DogPose, dt: number, t: number): { turn: number; frame: DogFrame } {
+  const far = pos.distanceTo(to.target) > 0.02
+  const turning = Math.abs(to.facing - turn) > 0.12 && (was === 'trot' || was === 'stand')
+  pos.lerp(to.target, 1 - Math.exp(-dt * 10))
+  const frame: DogFrame = acting || !(far || turning) ? to.frame : { pose: far ? 'trot' : 'stand', t, wag: 0.6, wagT: t }
+  return { turn: turn + (to.facing - turn) * (1 - Math.exp(-dt * 8)), frame }
+}
+
+/** Lying awake or sitting she presses this far into the soft cushion, whose edge under her paws is lower than its middle. */
+const PRESS: Partial<Record<DogPose, number>> = { lie: 0.008, sit: 0.014 }
 
 /**
  * How she is set down in a frame: her size, the shift that centres her over the cushion and her height.
@@ -267,9 +304,12 @@ export function settle(lows: Record<string, Support>, f: DogFrame, turn: number,
     size,
     x: -(at('x') * c + at('z') * n) * share,
     z: -(-at('x') * n + at('z') * c) * share,
-    y: liftFor(at('low'), bedY + 0.004) * share + Math.max(0, -at('low')) * (1 - share),
+    y: (liftFor(at('low'), bedY + 0.004) - ((PRESS[f.pose] ?? 0) * (1 - k) + (f.to ? (PRESS[f.to] ?? 0) * k : 0))) * share + Math.max(0, -at('low')) * (1 - share),
   }
 }
+
+/** What she stands on in the basket's place: its cushion, or the tub's floor while she is washed there, so her legs are in the water (T-0314). */
+export const bedIn = (cushion: number, inTub: boolean): number => (inTub ? TUB_FLOOR * TUB_AT_BASKET - 0.004 : cushion)
 
 export function DogInRoom({
   books,
@@ -339,8 +379,10 @@ export function DogInRoom({
   // by the shoe or the oche she steps out in front of them, as before
   const out = useMemo(() => rest.clone().add(new THREE.Vector3(...(rest === home ? [at.out[0], 0, at.out[1]] : [AROUND.out[0], 0, AROUND.out[1]]))), [rest, home, at])
 
-  // in the evening her pillow and tea tray lie where she would step out (beside the alcove only)
-  const inside = builtIn && !!bedtime
+  // in the evening her pillow and tea tray lie where she would step out (beside the alcove and on a phone)
+  const inside = (builtIn || portrait) && !!bedtime
+  // then, and always beside the alcove, the tub stands in the basket's place while she is washed
+  const tubAtBasket = builtIn || inside
 
   const rig = useMemo(() => buildDog(quality), [quality])
   // each pose's lowest point, so she rests on the cushion or the floor, never in it
@@ -446,6 +488,19 @@ export function DogInRoom({
     start({ kind: 'trick', trick })
   }
 
+  // a tap: she looks at you (T-0287); tapped again right after it, while she still has an eye on you, she does a
+  // trick, as a tap always did. A tap while she is busy starts nothing new
+  const looked = useRef(-Infinity)
+  const tapped = () => {
+    if (act.current) return
+    if (clock.current - looked.current < TRICK_AFTER) {
+      looked.current = -Infinity
+      return doTrick()
+    }
+    looked.current = clock.current + DUR.look
+    start({ kind: 'look' })
+  }
+
   // the panel and the app ask her to do things
   const latestDog = useRef(dog)
   latestDog.current = dog
@@ -543,7 +598,7 @@ export function DogInRoom({
       if (!p || e.pointerId !== p.id) return
       press.current = null
       dogGrab.active = false
-      if (!p.stroking && pressKind(Math.hypot(e.clientX - p.x, e.clientY - p.y), performance.now() - p.t, e.pointerType !== 'mouse') === 'tap') doTrick()
+      if (!p.stroking && pressKind(Math.hypot(e.clientX - p.x, e.clientY - p.y), performance.now() - p.t, e.pointerType !== 'mouse') === 'tap') tapped()
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
@@ -608,6 +663,7 @@ export function DogInRoom({
   }, [camera, size])
   const floor = useRef<THREE.Group>(null)
   const pos = useMemo(() => rest.clone(), [rest])
+  const was = useRef<DogPose>('sleep')
   const tmp = useMemo(() => new THREE.Vector3(), [])
 
   useFrame((_, dtRaw) => {
@@ -660,7 +716,7 @@ export function DogInRoom({
     frame = idle
     props.tub.visible = props.brush.visible = props.biscuit.visible = false
     if (a) {
-      const move = dogMove(a, k, t, { rest, home, out, at, still, inside, idle, tubAtBasket: builtIn, atOche, hasBook: !!nextBook.current })
+      const move = dogMove(a, k, t, { rest, home, out, at, still, inside, idle, tubAtBasket, atOche, hasBook: !!nextBook.current })
       ;({ target, facing, frame } = move)
       if (a.kind === 'book') {
         const b = nextBook.current
@@ -686,26 +742,30 @@ export function DogInRoom({
         } else props.tub.visible = k < 0.7
       }
     }
-    // beside the computer's alcove the tub stands in the basket's place while she is washed
-    basket.root.visible = !(builtIn && props.tub.visible)
+    const inTub = tubAtBasket && props.tub.visible
+    // on a phone the tub stands before the basket, whose rim would come up through the water
+    basket.root.visible = !props.tub.visible
     // move and turn smoothly towards where she should be
-    pos.lerp(target, 1 - Math.exp(-dt * 10))
+    const step = dogStep(pos, g.rotation.y, { target, facing, frame }, !!a, was.current, dt, t)
+    frame = step.frame
+    was.current = frame.pose
     g.position.copy(pos)
     // in her basket she rests on its cushion; on the floor, on the floor
     const inBasket = Math.max(0, 1 - pos.distanceTo(home) / 0.15)
     // the cushion's top: a hair above the bed point, so her paws press into it a little, never float
     const settleY = (f: DogFrame, basketShare: number) => {
-      const p = settle(lows, f, g.rotation.y, basketShare, basket.bed.y)
+      const p = settle(lows, f, g.rotation.y, basketShare, bedIn(basket.bed.y, inTub))
       g.scale.setScalar(p.size)
       g.position.x += p.x
       g.position.z += p.z
       return p.y
     }
     g.position.y = settleY(frame, inBasket)
-    g.rotation.y += (facing - g.rotation.y) * (1 - Math.exp(-dt * 8))
+    g.rotation.y = step.turn
     if (still) {
-      // reduce motion: she stays where she is (no breathing either); only the tail wags
-      frame = { ...idle, wag: frame.wag, wagT: t, breathe: 0 }
+      // reduce motion: she stays where she is (no breathing either); only the tail wags;
+      // in the tub she stands, as lying she would lie on the water
+      frame = a?.kind === 'look' ? { ...frame } : { ...(inTub ? { pose: 'stand' } : idle), wag: frame.wag, wagT: t, breathe: 0 }
       g.position.copy(rest)
       g.rotation.y = atOche ? OCHE_FACING : 0.35
       g.position.y = settleY(frame, atOche ? 0 : 1)
@@ -752,7 +812,7 @@ export function DogInRoom({
     <group ref={floor}>
       <group position={home} rotation={[0, BASKET_TURN, 0]}>
         <primitive object={basket.root} onClick={onBasket} />
-        <primitive object={props.tub} position={[at.tub[0], 0, at.tub[1]]} scale={builtIn ? TUB_AT_BASKET : 1} />
+        <primitive object={props.tub} position={tubAtBasket ? [0, 0, 0] : [at.tub[0], 0, at.tub[1]]} scale={tubAtBasket ? TUB_AT_BASKET : 1} />
       </group>
       <primitive object={props.bowl} position={[home.x + at.bowl[0], 0, home.z + at.bowl[1]]} rotation={[0, BASKET_TURN, 0]} />
       <primitive object={props.biscuit} position={[home.x + at.bowl[0], 0.03, home.z + at.bowl[1]]} />
@@ -815,6 +875,8 @@ export interface BasketProps {
   tub: readonly [number, number]
   /** where she stands to eat her biscuit */
   biscuit: readonly [number, number]
+  /** how far she moves from the basket's middle to roll over in it, where the case is close behind */
+  roll?: readonly [number, number]
   /** where she lays down the book she brings */
   book: readonly [number, number]
 }
@@ -826,6 +888,7 @@ export const PHONE_PROPS: BasketProps = {
   bowl: [0.32 * Math.cos(0.35) + 0.12 * Math.sin(0.35), -0.32 * Math.sin(0.35) + 0.12 * Math.cos(0.35)],
   toys: [0.42, 0.06],
   envelope: [ENVELOPE_AT[0], ENVELOPE_AT[2]],
+  roll: [0, 0.07],
 }
 /**
  * On a computer, with the basket beside the case (Hanna, 30 Nov): the bowl and, right of it, the

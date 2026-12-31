@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { SHELF, crownHeight } from '#/lib/shelfLayout'
 import { CASE_BACK, MANTEL_TOP, WALL_FIRE, wallFront } from '#/lib/roomWall'
@@ -9,6 +9,8 @@ import type { LemonStage } from '#/lib/lemonTree'
 import { LemonTreeModel } from './LemonTree'
 import { BRASS, ball, brass, cyl, dice, leaf, mergePainted, sheet, star, tube, turned } from './soft'
 import type { Piece } from './soft'
+import { TAP_SECONDS, swayAt } from '#/lib/roomTaps'
+import { useRoomTap } from './RoomTaps'
 
 /**
  * The cosy room extras (D-0045): a reading corner, a plant that grows with her
@@ -38,6 +40,9 @@ export const lampShadeGlow = (lamps: number, glow: boolean, quiet = 0) => {
 
 /** the shade's radii and height, before lampScale */
 export const LAMP_SHADE = { top: 0.08, bottom: 0.13, h: 0.18 } as const
+
+/** the shade's middle above the lamp's foot, before lampScale */
+export const LAMP_SHADE_Y = 1.18
 
 /** the turned brass foot and pole, and the little knob on top */
 export const lampPoleGeometry = (): THREE.BufferGeometry =>
@@ -76,7 +81,10 @@ export function lampShadeGeometry(): THREE.BufferGeometry {
   return mergePainted(list)
 }
 
-function ReadingLamp({ lamps, glow = false, quiet = 0 }: { lamps: number; glow?: boolean; quiet?: number }) {
+/** the shade hangs from here, before lampScale */
+const SHADE_TOP = LAMP_SHADE_Y + LAMP_SHADE.h / 2
+
+function ReadingLamp({ lamps, glow = false, quiet = 0, onTap }: { /** how far it is lit, her own switch in it (lampLit) */ lamps: number; glow?: boolean; quiet?: number; /** a tap switches it (T-0287) */ onTap?: () => void }) {
   const g = useMemo(() => ({ pole: lampPoleGeometry(), shade: lampShadeGeometry() }), [])
   useEffect(() => () => Object.values(g).forEach((x) => x.dispose()), [g])
 
@@ -97,10 +105,15 @@ function ReadingLamp({ lamps, glow = false, quiet = 0 }: { lamps: number; glow?:
   // the shade glows in the evening; the glow itself costs no light
   m.shade.emissiveIntensity = lampShadeGlow(lamps, glow, quiet)
 
+  const all = useRef<THREE.Group>(null)
+  const shade = useRef<THREE.Group>(null)
+  useRoomTap('lamp', { object: all, seconds: TAP_SECONDS.lamp, move: (k) => void (shade.current && (shade.current.rotation.z = 0.11 * swayAt(k))), change: onTap && { at: 0.35, now: onTap } })
   return (
-    <group>
+    <group ref={all}>
       <mesh castShadow receiveShadow geometry={g.pole} material={m.pole} />
-      <mesh geometry={g.shade} material={m.shade} />
+      <group ref={shade} position={[0, SHADE_TOP, 0]}>
+        <mesh geometry={g.shade} material={m.shade} position={[0, -SHADE_TOP, 0]} />
+      </group>
     </group>
   )
 }
@@ -118,8 +131,6 @@ export const lampScale = (builtIn: boolean): number => (builtIn ? 0.8 : 0.88)
  * softer and stands further out in the room: 12 cm from the wall it would wash out the alcove's edge.
  */
 export const lampLight = (builtIn: boolean): { intensity: number; out: number } => (builtIn ? { intensity: 0.3, out: 0.3 } : { intensity: 0.6, out: 0.15 })
-/** the shade's middle above the lamp's foot, before lampScale */
-export const LAMP_SHADE_Y = 1.18
 /** the lamp disc's radius on the floor, as drawn */
 export const lampFoot = (builtIn: boolean): number => 0.1 * lampScale(builtIn)
 
@@ -324,7 +335,10 @@ function SeasonDecor({ season, room, phoneSide }: { season: Season; room: Room; 
   // leaves and petals are seen from both sides
   const m = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), [])
   useEffect(() => () => m.dispose(), [m])
-  return <mesh castShadow receiveShadow geometry={g} material={m} />
+  // a tap: a small sway (T-0287)
+  const all = useRef<THREE.Mesh>(null)
+  useRoomTap('season', { object: all, seconds: TAP_SECONDS.sway, move: (k) => void (all.current && (all.current.rotation.z = 0.05 * swayAt(k))) })
+  return <mesh ref={all} castShadow receiveShadow geometry={g} material={m} />
 }
 
 // ---------------------------------------------------------------------------
@@ -338,6 +352,8 @@ export function RoomExtras({
   room,
   caseWidth,
   lamps,
+  lampOn = lamps,
+  onLamp,
   quiet = 0,
   tree,
   season,
@@ -357,6 +373,10 @@ export function RoomExtras({
   caseWidth: number
   /** how far the lamp is on, 0 to 1: not by day, and never with Day & night off (roomMoment) */
   lamps: number
+  /** how far the floor lamp is lit with her own switch in it (T-0287); left out: as the evening has it */
+  lampOn?: number
+  /** a tap on the lamp switches it */
+  onLamp?: () => void
   /** how much of the quiet night there is, 0 to 1 (D-0168): the lamp goes low */
   quiet?: number
   /** the lemon tree (D-0131): its stage, its lemons and what a tap on it does */
@@ -375,9 +395,10 @@ export function RoomExtras({
           Hanna 30 Nov; the basket stands where it stood) */}
       {room.readingCorner && corner && (
         <group position={LAMP_AT(side, front, builtIn)} scale={lampScale(builtIn)}>
-          <ReadingLamp lamps={lamps} glow={room.eveningGlow} quiet={quiet} />
-          {/* on a computer the lamp lights its corner at night; never on a phone */}
-          {lampLightOn({ night: lamps > 0, readingCorner: true, lite }) && <pointLight position={[0, 1.14, lampLight(builtIn).out]} intensity={lamps * lampLight(builtIn).intensity * (1 - 0.6 * quiet)} distance={2.2} decay={2} color="#ffe3bd" />}
+          <ReadingLamp onTap={onLamp} lamps={lampOn} glow={room.eveningGlow} quiet={quiet} />
+          {/* on a computer the lamp lights its corner at night; never on a phone. Out by her tap it stays built, at
+              0: a light that comes or goes would make every material again */}
+          {lampLightOn({ night: lamps > 0, readingCorner: true, lite }) && <pointLight position={[0, 1.14, lampLight(builtIn).out]} intensity={lampOn * lampLight(builtIn).intensity * (1 - 0.6 * quiet)} distance={2.2} decay={2} color="#ffe3bd" />}
         </group>
       )}
       {/* the lemon tree in the plant's pot (D-0131); in December plantAt moves it aside for the Christmas tree */}

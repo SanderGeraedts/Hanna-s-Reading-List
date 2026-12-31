@@ -5,11 +5,12 @@ import { troubleLine } from '#/lib/trouble'
 
 // stands in for the 3D scene: it fails the way three.js does when the browser
 // can't start WebGL, or hands out its "context lost" callback
-const scene = vi.hoisted(() => ({ fail: true, renders: 0, lost: null as null | (() => void) }))
+const scene = vi.hoisted(() => ({ fail: true, renders: 0, lost: null as null | (() => void), drew: undefined as undefined | (() => void) }))
 vi.mock('./BookshelfScene', () => ({
   BookshelfScene: (props: BookshelfSceneProps) => {
     scene.renders++
     scene.lost = props.onContextLost ?? null
+    scene.drew = props.onDrawn
     if (scene.fail) throw new Error('THREE.WebGLRenderer: Error creating WebGL context.')
     return <canvas data-testid="shelf" />
   },
@@ -42,6 +43,20 @@ describe('the bookshelf when the 3D drawing fails (#181)', () => {
     expect(note.textContent).toContain(troubleLine('shelf-not-drawn').safe)
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
     expect(screen.queryByTestId('shelf')).toBeNull()
+  })
+
+  it('says the room is drawn only once it is, and not without 3D (T-0287: the note about the seasons waits for it)', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const onDrawn = vi.fn()
+    render(<SafeBookshelf {...props} onDrawn={onDrawn} />)
+    expect(onDrawn.mock.calls).toEqual([[false]])
+    scene.fail = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(onDrawn).toHaveBeenCalledTimes(1)
+    act(() => scene.drew?.())
+    expect(onDrawn).toHaveBeenLastCalledWith(true)
+    act(() => scene.lost?.())
+    expect(onDrawn).toHaveBeenLastCalledWith(false)
   })
 
   it('draws the shelf again with "Try again"', () => {

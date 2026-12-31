@@ -42,11 +42,18 @@ describe('fireplace', () => {
 })
 
 describe('mug', () => {
-  it('15 January 20:00 → hot chocolate, steaming', () => expect(mugState(dutch(2027, 1, 15, 20))).toEqual({ drink: 'chocolate', steam: true }))
-  it('15 January 10:00 → tea, no steam', () => expect(mugState(dutch(2027, 1, 15, 10))).toEqual({ drink: 'tea', steam: false }))
+  it('15 January 20:00 → hot chocolate, steaming', () => expect(mugState(dutch(2027, 1, 15, 20))).toEqual({ drink: 'chocolate', steam: 1 }))
+  it('15 January 10:00 → tea, no steam', () => expect(mugState(dutch(2027, 1, 15, 10))).toEqual({ drink: 'tea', steam: 0 }))
   it('15 July: tea, steaming from when it is dark (D-0168)', () => {
-    expect(mugState(dutch(2026, 7, 15, 20))).toEqual({ drink: 'tea', steam: false })
-    expect(mugState(dutch(2026, 7, 15, 23))).toEqual({ drink: 'tea', steam: true })
+    expect(mugState(dutch(2026, 7, 15, 20))).toEqual({ drink: 'tea', steam: 0 })
+    expect(mugState(dutch(2026, 7, 15, 23))).toEqual({ drink: 'tea', steam: 1 })
+  })
+  it('the steam comes gently, never in one step (T-0314)', () => {
+    for (const [y, m, d] of [[2026, 7, 15], [2026, 10, 14], [2027, 1, 15]] as const) {
+      const steam = Array.from({ length: 24 * 60 }, (_, i) => mugState(dutch(y, m, d, 0, i)).steam)
+      expect(Math.max(...steam.slice(1).map((s, i) => Math.abs(s - steam[i])))).toBeLessThan(0.15)
+      expect(steam.some((s) => s > 0.3 && s < 0.7)).toBe(true)
+    }
   })
 
   it('the current book is the most recently started book she is reading', () => {

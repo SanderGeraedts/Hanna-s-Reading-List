@@ -36,7 +36,7 @@ describe('the 🎨 panel: four new switches among the cosy extras', () => {
     const group = screen.getByRole('group', { name: 'Your room' })
     const labels = within(group)
       .getAllByRole('checkbox')
-      .map((b) => b.closest('label')?.textContent)
+      .map((b) => b.getAttribute('aria-label'))
     expect(labels).toEqual(['Reading corner', 'Day & night', 'Lemon tree', 'Seasonal decorations', 'Weather window', 'Mug', 'Gallery wall', 'Fireplace', 'Rug, blanket & tea', 'Fairy lights & candles', 'Library ladder & reading pile'])
     expect((within(group).getAllByRole('checkbox') as HTMLInputElement[]).every((b) => b.checked)).toBe(true)
   })

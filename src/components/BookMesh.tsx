@@ -734,7 +734,7 @@ export function BookMesh(props: BookMeshProps) {
   }
 
   return (
-    <group ref={group} position={[slot.x, slot.y, slot.z]} quaternion={[rest.x, rest.y, rest.z, rest.w]}>
+    <group ref={group} userData={{ bookId: book.id }} position={[slot.x, slot.y, slot.z]} quaternion={[rest.x, rest.y, rest.z, rest.w]}>
       {/* on the shelf two draws (paper and spine) instead of six or more; out, every side with its picture */}
       {parts.block && <mesh {...part} material={materials.block} geometry={parts.block} />}
       {parts.shelfBlock && <mesh {...part} material={materials.shelf} geometry={parts.shelfBlock} />}

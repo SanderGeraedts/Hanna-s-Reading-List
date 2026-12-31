@@ -1,10 +1,12 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { localDay } from '#/lib/library'
 import { vaseToday } from '#/lib/garden/dailyTask'
 import { useCreaturesApi } from '../creatures/CreaturesContext'
 import { ball, leaf, mergePainted, tube, turned } from '../soft'
 import type { Piece } from '../soft'
+import { TAP_SECONDS, swayAt } from '#/lib/roomTaps'
+import { useRoomTap } from '../RoomTaps'
 
 /**
  * The flower she picked in the garden today (handover TODO LIST part 2, item 10a), in a little
@@ -54,5 +56,8 @@ function Vase({ holly }: { holly: boolean }) {
   useEffect(() => () => geometry.dispose(), [geometry])
   const material = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide }), [])
   useEffect(() => () => material.dispose(), [material])
-  return <mesh geometry={geometry} material={material} raycast={() => null} />
+  // a tap: a small sway (T-0287)
+  const all = useRef<THREE.Mesh>(null)
+  useRoomTap('vase', { object: all, seconds: TAP_SECONDS.sway, move: (k) => void (all.current && (all.current.rotation.z = 0.05 * swayAt(k))) })
+  return <mesh ref={all} geometry={geometry} material={material} raycast={() => null} />
 }

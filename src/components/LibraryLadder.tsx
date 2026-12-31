@@ -9,6 +9,8 @@ import { CASE } from '#/lib/bookcase'
 import { SHELF } from '#/lib/shelfLayout'
 import { LADDER, TRAY, besideWood, holdLadder, ladderDragX, ladderOutAt, ladderShape, ladderStep, newLadderMind, stepLadder, trayHeight } from '#/lib/libraryLadder'
 import type { LadderSight, Spot } from '#/lib/libraryLadder'
+import { TAP_SECONDS, swayAt } from '#/lib/roomTaps'
+import { useRoomTap } from './RoomTaps'
 
 /**
  * While she holds the ladder to move it, the scene's wall drag and swipe leave the view alone
@@ -40,6 +42,8 @@ export interface LadderAsks extends Pick<LadderSight, 'open' | 'under' | 'spotOf
 }
 
 const BRASS = '#c9a24a'
+/** a tap on its wood sways it a little (T-0287); her drag moves it as before */
+const TAPPED = { roomTap: 'ladder' }
 const nothing = () => null
 const stop = (e: ThreeEvent<PointerEvent | MouseEvent>) => e.stopPropagation()
 
@@ -317,18 +321,22 @@ export function LibraryLadder({
   })
 
   const hookZ = front + LADDER.railOut
+  // it rolls a finger's breadth along its rail and back, with the books on its tray
+  const rolls = useRef<THREE.Group>(null)
+  useRoomTap('ladder', { object: rolls, seconds: TAP_SECONDS.sway, move: (k) => void (rolls.current && (rolls.current.position.x = 0.012 * swayAt(k))) })
   return (
     <group>
       <mesh geometry={parts.rail} material={brassMat} position={[0, shape.top, hookZ]} raycast={nothing} />
+      <group ref={rolls}>
       <group ref={ladder}>
         <group position={[0, shape.top, hookZ]} rotation={[-shape.angle, 0, 0]}>
-          <mesh ref={woodMesh} geometry={parts.wood} material={woodMat} castShadow {...handle} />
+          <mesh ref={woodMesh} userData={TAPPED} geometry={parts.wood} material={woodMat} castShadow {...handle} />
           <mesh geometry={parts.hooks} material={brassMat} raycast={nothing} />
           <mesh geometry={parts.hit} visible={false} {...margin} />
         </group>
         {tray && (
           <group ref={trayGroup}>
-            <mesh ref={boardMesh} geometry={parts.trayBase} material={woodMat} position={[0, TRAY.h * 0.2, 0]} castShadow {...handle} />
+            <mesh ref={boardMesh} userData={TAPPED} geometry={parts.trayBase} material={woodMat} position={[0, TRAY.h * 0.2, 0]} castShadow {...handle} />
             <mesh geometry={parts.trayBrass} material={brassMat} raycast={nothing} />
             <mesh geometry={parts.trayHit} visible={false} {...margin} />
             {/* the books keep their own taps; a press on one goes no further, to the books behind it */}
@@ -343,6 +351,7 @@ export function LibraryLadder({
             </group>
           </group>
         )}
+      </group>
       </group>
     </group>
   )

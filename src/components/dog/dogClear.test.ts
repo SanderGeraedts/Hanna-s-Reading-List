@@ -5,15 +5,15 @@ import type { Trick } from '#/lib/dog/friendship'
 import { CASE } from '#/lib/bookcase'
 import { wallFront } from '#/lib/roomWall'
 import { SHELF } from '#/lib/shelfLayout'
-import { BEDTIME_SPOTS_BUILT_IN, pillowPieces, trayPieces } from '../BedtimeCorner'
+import { BEDTIME_SPOTS_BUILT_IN, BEDTIME_SPOTS_PHONE, pillowPieces, trayPieces } from '../BedtimeCorner'
 import { mergePainted } from '../CosyExtras'
 import { LAMP_AT, LAMP_SHADE, LAMP_SHADE_Y, lampFoot, lampScale } from '../RoomExtras'
-import { BASKET_TURN, BUILT_IN_PROPS, TUB_AT_BASKET, basketHome, dogMove, settle } from './DogInRoom'
+import { BASKET_BACK_PHONE, BASKET_TURN, BUILT_IN_PROPS, DUR, PHONE_PROPS, PHONE_SCALE, TUB_AT_BASKET, basketHome, bedIn, dogMove, dogStep, settle } from './DogInRoom'
 import type { DogPlace } from './DogInRoom'
 import { supportByPose } from './dogGround'
 import { buildDog } from './dogModel'
-import type { DogFrame } from './dogModel'
-import { buildBasket, buildTub } from './dogProps'
+import type { DogFrame, DogPose } from './dogModel'
+import { TUB_FLOOR, buildBasket, buildTub } from './dogProps'
 
 /**
  * Beside the computer's alcove (D-0166) her dog has little floor: everything she does, by day and in
@@ -125,3 +125,130 @@ for (const width of [1.11, 1.26])
       }
     })
   })
+
+/** Her frames one after another as the room plays them, so what lies between two poses is seen too (T-0314). */
+describe('on her way home beside the alcove, by day', () => {
+  const side = 0.6
+  const home = new THREE.Vector3(...basketHome(side, FRONT, true))
+  const [lx, , lz] = LAMP_AT(side, FRONT, true)
+  const out = home.clone().add(new THREE.Vector3(BUILT_IN_PROPS.out[0], 0, BUILT_IN_PROPS.out[1]))
+  const low = buildDog('low')
+  let skin: THREE.SkinnedMesh | null = null
+  low.root.traverse((o) => void (o instanceof THREE.SkinnedMesh && !skin && (skin = o)))
+  const mesh = skin as unknown as THREE.SkinnedMesh
+
+  const play = (a: Act, idle: DogFrame, dt: number) => {
+    const pos = home.clone()
+    let turn = 0.35
+    let was: DogPose = idle.pose
+    let near = Infinity
+    let back = Infinity
+    const poses: DogPose[] = []
+    for (let t = 0; t < DUR[a.kind] + 1.5; t += dt) {
+      const k = t / DUR[a.kind]
+      const to = k <= 1 ? dogMove(a, k, t, { rest: home, home, out, at: BUILT_IN_PROPS, still: false, inside: false, idle, tubAtBasket: true, atOche: false, hasBook: true }) : { target: home, facing: 0.35, frame: idle }
+      const step = dogStep(pos, turn, to, k <= 1, was, dt, t)
+      const s = settle(lows, step.frame, turn, Math.max(0, 1 - pos.distanceTo(home) / 0.15), bed)
+      turn = step.turn
+      was = step.frame.pose
+      if (k > 1) poses.push(was)
+      low.apply({ ...step.frame, t, wagT: t })
+      low.root.position.set(pos.x + s.x, s.y, pos.z + s.z)
+      low.root.rotation.set(0, turn, 0)
+      low.root.scale.setScalar(s.size)
+      low.root.updateMatrixWorld(true)
+      mesh.skeleton.update()
+      const v = new THREE.Vector3()
+      for (let i = 0; i < mesh.geometry.attributes.position.count; i += 2) {
+        mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld)
+        near = Math.min(near, Math.hypot(v.x - lx, v.z - lz))
+        back = Math.min(back, v.z)
+      }
+    }
+    return { near, back, poses }
+  }
+
+  it.each(ACTS.map((a) => [`${a.kind} ${'trick' in a ? a.trick : 'action' in a ? a.action : ''}`, a] as const))('%s: never through the lamp’s pole or the wall', (_name, a) => {
+    // the pole is 8 mm thick to each side, its little ring 12
+    for (const idle of IDLES) for (const dt of [1 / 30, 0.1]) {
+      const { near, back } = play(a, idle, dt)
+      expect(near, idle.pose).toBeGreaterThan(0.012)
+      expect(back, idle.pose).toBeGreaterThan(WALL)
+    }
+  })
+
+  it('she lies down once she is home, and logging pages never makes her get up from her sleep', () => {
+    const { poses } = play({ kind: 'trick', trick: 'sit' }, { pose: 'sleep' }, 1 / 30)
+    expect(poses[0]).not.toBe('sleep')
+    expect(poses.at(-1)).toBe('sleep')
+    expect(new Set(play({ kind: 'logged' }, { pose: 'sleep' }, 1 / 30).poses)).toEqual(new Set(['sleep']))
+  })
+})
+
+describe('her dog on an upright phone in the evening (T-0314)', () => {
+  // everything in the basket's own space, which is drawn smaller as a whole
+  const home = new THREE.Vector3()
+  const at = PHONE_PROPS
+  const [px, pz] = BEDTIME_SPOTS_PHONE.pillow
+  const boxOf = (pieces: Parameters<typeof mergePainted>[0]) => new THREE.Box3().setFromObject(new THREE.Mesh(mergePainted(pieces)))
+  const tray = boxOf(trayPieces(BEDTIME_SPOTS_PHONE.tray, true))
+  const read = boxOf(pillowPieces(BEDTIME_SPOTS_PHONE.pillow, '#345').slice(1))
+  const caseAt = -BASKET_BACK_PHONE / PHONE_SCALE
+  const inThing = (v: THREE.Vector3) => {
+    // the plinth low down; higher up the tip of her tail may wave before the books, a finger's breadth over the edge
+    if (v.z < (v.y < SHELF.base / PHONE_SCALE ? caseAt + CASE.plinth.out / PHONE_SCALE : caseAt - 0.025)) return 'the case'
+    if (tray.containsPoint(v)) return 'the tray'
+    if (((v.x - px) / 0.13) ** 2 + ((v.y - 0.045) / 0.045) ** 2 + ((v.z - pz) / 0.095) ** 2 < 1) return 'the pillow'
+    return read.containsPoint(v) ? 'the sleep read' : null
+  }
+  it.each(ACTS.map((a) => [`${a.kind} ${'trick' in a ? a.trick : 'action' in a ? a.action : ''}`, a] as const))('%s, clear of the pillow, its book, the tray and the case', (name, a) => {
+    const place: DogPlace = { rest: home, home, out: new THREE.Vector3(at.out[0], 0, at.out[1]), at, still: false, inside: true, idle: IDLES[0], tubAtBasket: true, atOche: false, hasBook: true }
+    for (let k = 0.02; k < 1; k += 0.06) {
+      const m = dogMove(a, k, k * 3, place)
+      const hit = felt(m.frame, m.target, m.facing, home).map(inThing).find(Boolean)
+      expect(hit, `${name} at ${k.toFixed(2)}`).toBeUndefined()
+    }
+  })
+  it('the tub in the basket’s place stands clear of them too', () => {
+    const p = buildTub('low').geometry.attributes.position
+    const m = new THREE.Matrix4().makeRotationY(BASKET_TURN).scale(new THREE.Vector3().setScalar(TUB_AT_BASKET))
+    for (let i = 0; i < p.count; i++) expect(inThing(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m))).toBe(null)
+  })
+})
+
+describe('her bath in the basket’s place (T-0314)', () => {
+  it('she stands on the tub’s floor, her paws under the water and inside the tub', () => {
+    const f: DogFrame = { pose: 'stand', wag: 0.6 }
+    const s = settle(lows, f, 0.35, 1, bedIn(bed, true))
+    rig.apply(f)
+    rig.root.position.set(s.x, s.y, s.z)
+    rig.root.rotation.set(0, 0.35, 0)
+    rig.root.scale.setScalar(s.size)
+    rig.root.updateMatrixWorld(true)
+    const floor = TUB_FLOOR * TUB_AT_BASKET
+    const water = 0.085 * TUB_AT_BASKET
+    let lowest = Infinity
+    rig.root.traverse((o) => {
+      if (!(o instanceof THREE.SkinnedMesh)) return
+      o.skeleton.update()
+      const v = new THREE.Vector3()
+      for (let i = 0; i < o.geometry.attributes.position.count; i++) {
+        o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld)
+        lowest = Math.min(lowest, v.y)
+        if (v.y > water) continue
+        // in the tub's own frame: inside its wall
+        v.applyAxisAngle(new THREE.Vector3(0, 1, 0), -BASKET_TURN).divideScalar(TUB_AT_BASKET)
+        expect((v.x / 0.21) ** 2 + (v.z / 0.33) ** 2).toBeLessThan(0.95 ** 2)
+      }
+    })
+    rig.root.scale.setScalar(1)
+    expect(lowest).toBeGreaterThanOrEqual(floor)
+    expect(lowest).toBeLessThan(water - 0.03)
+    expect(bedIn(bed, false)).toBe(bed)
+  })
+})
+
+it('sitting up in her basket she presses into the cushion, so her paws touch it (T-0287)', () => {
+  const y = (pose: 'sit' | 'stand') => settle(lows, { pose }, 0.35, 1, bed).y + lows[pose].low * settle(lows, { pose }, 0.35, 1, bed).size
+  expect(y('stand') - y('sit')).toBeCloseTo(0.014, 5)
+})

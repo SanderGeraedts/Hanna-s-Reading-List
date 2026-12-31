@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react'
+import type { RefObject } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useFrame } from '@react-three/fiber'
@@ -11,6 +12,8 @@ import type { RoomDecorId } from '#/lib/creatures/shop'
 import { ShelfPet } from './creatures/ShelfPet'
 import type { ShelfPetShows } from './creatures/ShelfPet'
 import { CassetteCorner } from './podcasts/CassetteCorner'
+import { TAP_SECONDS, flareAt, swayAt, toyAt } from '#/lib/roomTaps'
+import { useRoomTap } from './RoomTaps'
 
 /** What creature (if any) is on the shelf right now; read by the shelf-pet slot. */
 export const ShelfPetContext = createContext<ShelfPetShows | null>(null)
@@ -55,10 +58,31 @@ const PLACEMENT: Record<DecorKind, { z: number; rotY: number }> = {
   'snow-globe': { z: FRONT_Z, rotY: 0.2 },
 }
 
+/** The animals: a tap makes them tip their head, hop and tip it the other way; the rest sway a little (T-0287). */
+const TOYS: ReadonlySet<DecorKind> = new Set(['shelf-pet', 'koala', 'cat', 'dragon-plush'])
+/** how far the sleeping cat's head already leans */
+const CAT_LEAN = -0.25
+
 /** Eases decorations to a new spot when books push them along. */
 function Placed({ slot }: { slot: DecorSlot }) {
   const group = useRef<THREE.Group>(null)
   const { z, rotY } = PLACEMENT[slot.kind]
+  const toy = useRef<THREE.Group>(null)
+  const head = useRef<THREE.Group>(null)
+  useRoomTap(`decor:${slot.kind}`, {
+    object: toy,
+    seconds: TOYS.has(slot.kind) ? TAP_SECONDS.toy : TAP_SECONDS.sway,
+    move: (k) => {
+      const g = toy.current
+      if (!g) return
+      if (!TOYS.has(slot.kind)) return void (g.rotation.z = 0.05 * swayAt(k))
+      const { tip, hop } = toyAt(k)
+      g.position.y = hop
+      if (head.current) head.current.rotation.z = (slot.kind === 'cat' ? CAT_LEAN : 0) + tip
+      // one piece from head to foot: it tips as a whole
+      else g.rotation.z = tip * 0.6
+    },
+  })
   useFrame((_, dt) => {
     const g = group.current
     if (!g) return
@@ -68,17 +92,19 @@ function Placed({ slot }: { slot: DecorSlot }) {
   })
   return (
     <group ref={group} position={[slot.x, slot.floorY, z]} rotation={[0, rotY, 0]}>
+      <group ref={toy}>
       {slot.kind === 'shelf-pet' && <ShelfPetSlot />}
       {slot.kind === 'cassette' && <CassetteSlot />}
-      {slot.kind === 'koala' && <Koala />}
+      {slot.kind === 'koala' && <Koala head={head} />}
       {slot.kind === 'succulent' && <Succulent />}
       {slot.kind === 'frame' && <PictureFrame />}
       {slot.kind === 'candle' && <Candle />}
       {slot.kind === 'vase' && <PampasVase />}
-      {slot.kind === 'cat' && <SleepingCat />}
+      {slot.kind === 'cat' && <SleepingCat head={head} />}
       {slot.kind === 'mug' && <TeaMug />}
       {slot.kind === 'ivy' && <TrailingIvy />}
       {(slot.kind === 'dragon-plush' || slot.kind === 'pennant' || slot.kind === 'egg-display' || slot.kind === 'snow-globe') && <ShopDecor id={slot.kind} />}
+      </group>
     </group>
   )
 }
@@ -112,7 +138,7 @@ function Part(props: React.ComponentProps<'mesh'>) {
 // Koala plushie
 // ---------------------------------------------------------------------------
 
-function Koala() {
+function Koala({ head }: { head: RefObject<THREE.Group | null> }) {
   const m = useMemo(
     () => ({
       fur: new THREE.MeshStandardMaterial({ color: '#9196a0', roughness: 1 }),
@@ -158,7 +184,7 @@ function Koala() {
         </Part>
       ))}
       {/* head */}
-      <group position={[0, 0.172, 0.008]}>
+      <group ref={head} position={[0, 0.172, 0.008]}>
         <Part material={m.fur} scale={[1.08, 0.98, 0.95]}>
           <sphereGeometry args={[0.064, 32, 24]} />
         </Part>
@@ -445,7 +471,7 @@ function PampasVase() {
 // A grey cat curled up asleep, breathing slowly
 // ---------------------------------------------------------------------------
 
-function SleepingCat() {
+function SleepingCat({ head }: { head: RefObject<THREE.Group | null> }) {
   const body = useRef<THREE.Group>(null)
   const m = useMemo(
     () => ({
@@ -476,7 +502,7 @@ function SleepingCat() {
         </Part>
       </group>
       {/* the head, tucked in at the front left, eyes closed */}
-      <group position={[-0.042, 0.04, 0.035]} rotation={[0.1, 0.5, -0.25]}>
+      <group ref={head} position={[-0.042, 0.04, 0.035]} rotation={[0.1, 0.5, CAT_LEAN]}>
         <Part material={m.fur} scale={[1, 0.82, 0.9]}>
           <sphereGeometry args={[0.032, 22, 16]} />
         </Part>
@@ -762,8 +788,11 @@ export function FairyLights({ width, post, top, lamps = 0 }: { width: number; po
     if (bulbMesh.instanceColor) bulbMesh.instanceColor.needsUpdate = true
   })
 
+  // a tap: the bulbs glint (T-0287)
+  const string = useRef<THREE.Group>(null)
+  useRoomTap('fairy-lights', { object: string, seconds: TAP_SECONDS.sway, move: (k) => void m.bulb.color.setScalar(1 + 0.9 * flareAt(k)) })
   return (
-    <group>
+    <group ref={string}>
       <mesh geometry={wire} material={m.wire} />
       <primitive object={bulbMesh} />
     </group>

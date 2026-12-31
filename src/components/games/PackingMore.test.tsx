@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Book } from '#/lib/library'
 import type { Holiday } from '#/lib/holidayStore'
-import { PACK_PROGRESS_KEY, booksOfMonth, fillerCount, makeBox, markOf, packedMonths, progressKey, readPack } from '#/lib/packing'
-import type { BoxPuzzle } from '#/lib/packing'
+import { PACK_PROGRESS_KEY, booksOfMonth, fillerCount, fits, hintFor, makeBox, markOf, packedMonths, progressKey, readPack } from '#/lib/packing'
+import type { BoxPuzzle, Spot } from '#/lib/packing'
 import { PackingGame } from './PackingGame'
 
 /** More Packing on screen (Hanna, 9 Dec 2026, T-0182): Cosy or Tricky, the star, the tapes, the suitcase. */
@@ -79,6 +79,32 @@ describe('Cosy or Tricky (T-0182)', () => {
     expect(screen.getByText('Packed!')).toBeTruthy()
     expect(saved()).toEqual(['2026-11'])
     expect(markOf(saved(), '2026-11')).toEqual({})
+  })
+
+  it('Hint says so when nothing left fits anywhere, and still shows a spot when there is one (T-0314)', () => {
+    const box = makeBox(booksOfMonth(books, '2026-11'), '2026-11')
+    // every thing at the first spot it fits, the small ones first, until the rest has no room
+    const placed: Record<string, Spot> = {}
+    for (const p of [...box.pieces].sort((a, b) => a.w * a.h - b.w * b.h)) {
+      for (let i = 0; i < box.w * box.h && !placed[p.id]; i++) for (const r of [false, true]) {
+        const spot = { x: i % box.w, y: Math.floor(i / box.w), r }
+        if (!placed[p.id] && fits(box, placed, p.id, spot)) placed[p.id] = spot
+      }
+    }
+    expect(hintFor(box, placed)).toBeNull()
+    const left = box.pieces.find((p) => !placed[p.id])!
+    localStorage.setItem(PACK_PROGRESS_KEY, JSON.stringify({ [progressKey('2026-11', false)]: placed }))
+    render(<Game books={books} />)
+    fireEvent.click(screen.getByRole('button', { name: /Carry on November 2026/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Hint/ }))
+    expect(screen.getByRole('status').textContent).toBe(`No room left for ${left.label}. Take something out and pack it another way.`)
+    cleanup()
+    localStorage.removeItem(PACK_PROGRESS_KEY)
+    render(<Game books={books} />)
+    fireEvent.click(screen.getByRole('button', { name: /Pack it November 2026/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Cosy/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Hint/ }))
+    expect(screen.getByRole('status').textContent).toMatch(/the glowing outline shows where/)
   })
 
   it('a halfway Tricky box carries on as Tricky, without asking again', () => {

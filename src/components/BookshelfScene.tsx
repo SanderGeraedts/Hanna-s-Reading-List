@@ -18,6 +18,7 @@ import { rowMiddleY, rowsToFill, shelfScrollY, viewStart } from '#/lib/tallCase'
 import { LibraryLadder, ladderGrab } from './LibraryLadder'
 import type { LadderAsks } from './LibraryLadder'
 import { DROP_HALF, LADDER, bookSpot, ladderShows, ladderTarget, trayOrder } from '#/lib/libraryLadder'
+import type { Spot } from '#/lib/libraryLadder'
 import { usePhoneRoom } from './usePhoneRoom'
 import type { PointerInput } from './cameraAim'
 import {
@@ -83,7 +84,7 @@ import { ReadingStack } from './ReadingStack'
 import { cameraLift, shelfNudges, stackCameraOffset, stackScrollY, stackSpan } from '#/lib/shelfNudges'
 import { DEFAULT_ROOM, drawnDecor } from '#/lib/room'
 import { ABOVE_CASE, CosyExtras } from './CosyExtras'
-import { FIRE_BELOW_C, currentBook, fireLit, mugSpot, mugState, wreathShelfSpot } from '#/lib/cosyRoom'
+import { FIRE_BELOW_C, MUG, currentBook, fireLit, mugSpot, mugState, wreathShelfSpot } from '#/lib/cosyRoom'
 import { shinesIn, windowView } from '#/lib/weather'
 import { lookSeason, windowSeason } from '#/lib/seasonLook'
 import { christmasDays, christmasRoom, christmasYear, litCandles, openDoors, roomDecorations, windowSnow } from '#/lib/christmas'
@@ -96,7 +97,10 @@ import { Bookends, SlimCases } from './ShelfLife'
 import { ShelfTreasures } from './ShelfTreasures'
 import type { TreasurePlace } from '#/lib/shelfTreasures'
 import type { ShelfArrangeMode } from './ShelfTreasures'
-import { ChristmasRoom, cabinetInFireplaceSpot } from './ChristmasRoom'
+import { ChristmasRoom, WREATH_ROOM, cabinetInFireplaceSpot, wreathTopX } from './ChristmasRoom'
+import { RoomTaps } from './RoomTaps'
+import { lampLit, lampTap } from '#/lib/roomTaps'
+import type { LampSwitch } from '#/lib/roomTaps'
 import { CelebrationRoom, peeksAtFire, shoeSpot, standingPieces } from './CelebrationRoom'
 import { ShelfPepernoten } from './ShelfPepernoten'
 import { sintPreviewRead } from './SintCorner'
@@ -201,6 +205,8 @@ export interface BookshelfSceneProps {
   paused?: boolean
   /** the browser dropped the 3D drawing (WebGL context lost), e.g. when a phone runs out of memory */
   onContextLost?: () => void
+  /** called once, when the first picture of the room has been drawn */
+  onDrawn?: () => void
   /** zoomed in: whether the shelf can move sideways and whether it is at an end; called when that changes */
   onPan?: (edges: PanEdges) => void
   /** the scene puts a function here that moves the shelf one ‹ › step to the left (-1) or right (1) */
@@ -365,11 +371,21 @@ export function BookshelfScene(props: BookshelfSceneProps) {
       <color attach="background" args={['#2a1f18']} />
       <fog attach="fog" args={['#2a1f18', 6, 14]} />
       <ContextLoss onLost={props.onContextLost} />
+      {props.onDrawn && <FirstPicture onDrawn={props.onDrawn} />}
       <Scene {...props} lite={lite} clock={clock} moment={moment} />
     </Canvas>
     <EveningGlow look={roomLook(moment)} phone={lite} />
     </>
   )
+}
+
+/** Says once that the room is drawn: at the second frame, so the first one is on the screen. */
+function FirstPicture({ onDrawn }: { onDrawn: () => void }) {
+  const frames = useRef(0)
+  useFrame(() => {
+    if (frames.current < 2 && ++frames.current === 2) onDrawn()
+  })
+  return null
 }
 
 /** Tells the page when the browser drops the 3D drawing, so it can say so instead of showing an empty room. */
@@ -475,6 +491,8 @@ function Scene({
     setDrag(d)
   }, [])
   const pending = useRef<{ id: string; x: number; y: number; t: number; touch: boolean } | null>(null)
+  /** two fingers are, or were, on the screen: until both are off, neither is a press on a book */
+  const pinching = useRef(false)
   const dragPoint = useRef(new THREE.Vector3())
   const gl = useThree((s) => s.gl)
 
@@ -636,6 +654,13 @@ function Scene({
   const lamps = moment?.lamps ?? 0
   const night = lamps > 0
   const quiet = moment?.night ?? 0
+  // the floor lamp's own switch (T-0287): only her tap changes it, it is not saved, and the evening gliding on
+  // or off never lights a lamp she put out. One she lit by day follows the evening again once that has come
+  const [lampSwitch, setLampSwitch] = useState<LampSwitch>(null)
+  const lampOn = lampLit(lampSwitch, lamps)
+  useEffect(() => {
+    if (lamps === 1) setLampSwitch((s) => (s === 'on' ? null : s))
+  }, [lamps])
   const look = useMemo(() => roomLook(moment), [moment])
   const hour = moment?.part ?? roomMoment(clock).part
   // bedtime (the tray and pillow, her dog asleep) keeps its own clock: from 19:00 to 07:00 (D-0168)
@@ -739,7 +764,11 @@ function Scene({
   const lemonTop = room.plant && xmas && portrait ? lemonDecemberSpot(caseLayout.caseWidth, caseLayout.caseHeight, true).at[0] : null
   // the Now-reading stack's edges on the crown: the mug and the Christmas pieces keep clear of it (T-0153)
   const stackEdges = useMemo(() => (crownStack.length > 0 ? stackSpan(caseLayout.innerWidth, stackDims) : null), [crownStack.length, caseLayout.innerWidth, stackDims])
-  const mugSpotAt = useMemo(() => (room.mug ? mugSpot(caseLayout, reading, stackEdges, builtIn) : null), [room.mug, caseLayout, reading, stackEdges, builtIn])
+  const mugSpotAt = useMemo(() => {
+    const at = room.mug ? mugSpot(caseLayout, reading, stackEdges, builtIn) : null
+    // a phone's shelves without room for the mug have none for the Advent wreath either: right of it on the case then
+    return at && portrait && candles !== null && at.y >= caseLayout.caseHeight ? { ...at, x: Math.max(at.x, wreathTopX({ caseWidth: caseLayout.caseWidth }) + WREATH_ROOM + MUG.reach / 2) } : at
+  }, [room.mug, caseLayout, reading, stackEdges, builtIn, portrait, candles])
   // the trophy cabinet in the fireplace's place (a darts day, or her fireplace off): the Advent wreath
   // stands on it and the stockings are put away, darts day or not (Hanna, 30 November)
   const cabinetAtFire = cabinetInFireplaceSpot({ dartsCorner: !!darts?.room, portrait, fireplace: !!room.fireplace })
@@ -773,17 +802,17 @@ function Scene({
   const wallHole = useMemo(() => (builtIn && room.fireplace ? fireHole(caseLayout.caseWidth) : null), [builtIn, room.fireplace, caseLayout.caseWidth])
   // the light on wall and floor (D-0168), worked out as text first: it is only rebuilt when it really changes
   const beams = room.weatherWindow && shinesIn(view, room.weatherTown) ? sunBeams(moment) : null
-  const lit = (h: Halo): Halo => ({ ...h, strength: shareOf(h.strength, lamps) })
+  const lit = (h: Halo, share = lamps): Halo => ({ ...h, strength: shareOf(h.strength, share) })
   const patchKey = JSON.stringify(drawnPatches([
     ...(beams ? sunPatches({ beams, caseWidth: caseLayout.caseWidth, caseTop: crownTop, builtIn, portrait, darkWall: room.wallpaper === 'midnight' }) : []),
-    ...(glowLit ? halos({ caseWidth: caseLayout.caseWidth, caseHeight: caseLayout.caseHeight, candles: candleFlames, builtIn, quiet }).map(lit) : []),
-    ...(night && lampShade ? [lit(lampPatch(lampShade, builtIn, quiet))] : []),
+    ...(glowLit ? halos({ caseWidth: caseLayout.caseWidth, caseHeight: caseLayout.caseHeight, candles: candleFlames, builtIn, quiet }).map((h) => lit(h)) : []),
+    ...(lampOn > 0 && lampShade ? [lit(lampPatch(lampShade, builtIn, quiet), lampOn)] : []),
     ...(night && fire && !portrait ? [lit(firePatch(caseLayout.caseWidth, builtIn, quiet))] : []),
   ]))
   const patches = useMemo(() => JSON.parse(patchKey) as Halo[], [patchKey])
   const soft = lamps * (1 - 0.58 * quiet)
   const wallGlowKey = JSON.stringify([
-    ...(night && lampShade ? [{ x: lampShade[0], y: lampShade[1], w: 0.62, h: 0.62, strength: 0.9 * soft }] : []),
+    ...(night && lampOn > 0 && lampShade ? [{ x: lampShade[0], y: lampShade[1], w: 0.62, h: 0.62, strength: 0.9 * soft }] : []),
     ...(night && fire && !portrait ? [{ x: caseLayout.caseWidth / 2 + (builtIn ? WALL_FIRE.x : 0.34), y: 0.8, w: 0.5, h: 0.55, strength: 0.6 * soft }] : []),
     ...(glowLit && portrait ? [{ x: 0, y: crownTop + 0.06, w: 0.62, h: 0.3, strength: 0.5 * soft }] : []),
     ...(beams && beams.afternoon > 0 && !portrait ? [{ x: -caseLayout.caseWidth / 2 - 0.62, y: 0.75, w: 0.6, h: 0.6, strength: 0.45 * beams.afternoon }] : []),
@@ -1082,7 +1111,7 @@ function Scene({
     (e: ThreeEvent<PointerEvent>, id: string) => {
       // a tap while new books are still falling lands them all at once (BOOKS B)
       dropSkip.current = true
-      if (selectedId || e.button !== 0) return
+      if (selectedId || e.button !== 0 || pinching.current) return
       // arranging treasures: a book is only where the picked treasure goes (on letting go)
       if (arrangeRef.current) {
         e.stopPropagation()
@@ -1173,6 +1202,12 @@ function Scene({
     const dims = caseLayout.dims.get(id)
     return slot && dims ? bookSpot(slot, dims) : null
   }
+  /** the books on their way back, with their places: a quick second tap there opens the book again (T-0287) */
+  const booksAway = () =>
+    [...flyingHome].flatMap((id): Array<[string, Spot]> => {
+      const spot = spotOf(id)
+      return spot ? [[id, spot]] : []
+    })
   const ladderAsks = useRef<LadderAsks>(null!)
   if (!ladderOn) wantNow.current = null
   ladderAsks.current = {
@@ -1299,7 +1334,8 @@ function Scene({
       }
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (touches.size === 2) {
-        // a second finger: a pinch, not a swipe or moving a book
+        // a second finger: a pinch, not a swipe or moving a book; the book under it hears of it after this
+        pinching.current = true
         pinch = { dist: gap(), zoom: zoomRef.current }
         swipe = null
         pending.current = null
@@ -1307,6 +1343,7 @@ function Scene({
         setHovered(null)
         return
       }
+      pinching.current = touches.size > 1
       swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), scrolling: false }
     }
     const move = (e: PointerEvent) => {
@@ -1402,6 +1439,8 @@ function Scene({
           room={room}
           caseWidth={caseLayout.caseWidth}
           lamps={lamps}
+          lampOn={lampOn}
+          onLamp={() => setLampSwitch((s) => lampTap(s, lamps))}
           quiet={quiet}
           season={season}
           lite={lite}
@@ -1569,7 +1608,8 @@ function Scene({
       {layout.treasures && <ShelfTreasures items={layout.treasures} arrange={arrange} />}
       {pepernoten.length > 0 && sint && <ShelfPepernoten list={pepernoten} books={ordered} layout={layout} rows={pepernootRows} hidden={pepernootHidden} lite={lite} onCollect={(i) => sint.onCollect(sintDay, i)} />}
       {layout.companions && layout.companions.length > 0 && <SlimCases items={layout.companions} books={byId} onOpen={selectedId || drag || arrange ? null : onSelect} />}
-        <FairyLights width={caseLayout.innerWidth} post={caseLayout.post} top={caseLayout.caseHeight} lamps={lamps} />
+        {/* the string in the case goes with the other fairy lights and the candles (T-0287) */}
+        {room.eveningGlow && <FairyLights width={caseLayout.innerWidth} post={caseLayout.post} top={caseLayout.caseHeight} lamps={lamps} />}
       </StillDecorations.Provider>
 
       {crownStack.length > 0 && (
@@ -1667,6 +1707,8 @@ function Scene({
         )
       })}
 
+      {/* everything answers a tap a little, and books always win it (T-0287) */}
+      <RoomTaps on={!selectedId && !paused && !drag && !arrange} reduced={reducedMotion} away={booksAway} onOpen={onSelect} />
       <Backdrop active={!!selectedId} cameraBase={cameraBase} placement={placement} onClose={() => onSelect(null)} />
     </DartsLookContext.Provider>
   )
