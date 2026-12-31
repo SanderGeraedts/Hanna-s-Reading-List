@@ -709,6 +709,13 @@ function sitBase(S: Setter, both: Both, hip: number) {
  * tucked forward along her sides, so her round tummy rests on the floor.
  */
 export const LIE_TUCK = { arm: 0.5, fore: -0.8, paw: 0.3, turn: -1.3 }
+/** Lying awake: what each leg turns further (about x and z), so hips, chest and all four paws come down together (T-0314). */
+const LIE_EASE: ReadonlyArray<readonly [BoneName, number, number]> = [
+  ['thighL', 0.21, -0.05], ['shinL', -0.16, -0.15], ['metaL', -0.2, 0], ['footL', -0.03, 0.13],
+  ['thighR', -0.14, 0.28], ['shinR', -0.16, 0.02], ['metaR', -0.1, 0.04], ['footR', 0.1, -0.18],
+  ['armL', 0, 0.27], ['foreL', 0.22, -0.04], ['pawL', 0.1, 0.11],
+  ['armR', 0, 0.18], ['foreR', 0.27, 0.22], ['pawR', -0.15, 0],
+]
 
 function lieBase(S: Setter, both: Both) {
   both('arm', -1.3)
@@ -819,6 +826,9 @@ function poseInto(out: Float32Array, pose: DogPose, t: number, paw: PawVariant) 
       S('root', 0, LIE_TUCK.turn, 0)
       S('neck', 0, -LIE_TUCK.turn * 0.6, 0)
       S('head', 0, -LIE_TUCK.turn * 0.4, 0)
+      // (T-0314) legs eased out until her tummy and front paws lie on the cushion too: one hind foot pointed
+      // down and held all of her 5 cm above it
+      for (const [bone, x, z] of LIE_EASE) S(bone, x, 0, z)
       break
     case 'peekaboo':
       // her stubby legs can't reach her eyes, so she pulls her floppy ears over them, her chin

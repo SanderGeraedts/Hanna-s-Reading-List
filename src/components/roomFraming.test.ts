@@ -116,13 +116,15 @@ describe('the room in view on a computer (Hanna, 30 November)', () => {
   })
 
   it('her basket, the December lemon tree, bowl, toys, envelope and suitcase are fully in view, right of the 📖 button', () => {
-    for (const [caseWidth, caseHeight] of CASES)
+    // the pieces hang on the case's width only: built once for each case, not for every window
+    for (const [caseWidth, caseHeight] of CASES) {
+      const pieces = roomPieces(caseWidth).map(({ name, box }) => ({ name, points: corners(box) }))
       for (const [w, h] of SIZES)
         for (const headerShare of HEADERS)
           for (const stack of STACKS) {
             const { cam } = cameraFor(caseWidth, caseHeight, w, h, headerShare, stack)
-            for (const piece of roomPieces(caseWidth))
-              for (const c of corners(piece.box)) {
+            for (const piece of pieces)
+              for (const c of piece.points) {
                 const p = px(c, cam, w, h)
                 const at = `${piece.name}, case ${caseWidth}×${caseHeight}, ${w}×${h}, header ${headerShare}, stack ${stack}`
                 expect(p.x, `left of ${at}`).toBeGreaterThanOrEqual(QUICK_CLEAR_PX - 0.5)
@@ -132,6 +134,7 @@ describe('the room in view on a computer (Hanna, 30 November)', () => {
                 expect(p.y, `top of ${at}`).toBeGreaterThanOrEqual(headerShare * h)
               }
           }
+    }
   })
 
   it('the case’s sides are always in view; scrolled up, its top and the stack sit below the header; at the floor, its foot shows', () => {

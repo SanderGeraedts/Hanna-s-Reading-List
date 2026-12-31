@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { LemonStage } from '#/lib/lemonTree'
 import { ball, dice, leaf, mergePainted, tube, turned } from './soft'
 import type { Piece } from './soft'
+import { TAP_SECONDS, swayAt } from '#/lib/roomTaps'
+import { useRoomTap } from './RoomTaps'
 
 /**
  * The lemon tree in the book room (D-0131): real leaves, blossom and lemons in the plant's terracotta
@@ -135,8 +137,13 @@ export function LemonTreeModel({ stage, lemons, onTap, lite }: { stage: LemonSta
   useEffect(() => {
     m.emissive.set(hover && !lite ? '#1b2618' : '#000000')
   }, [hover, lite, m])
+  // a tap also sways it a little (T-0287)
+  const all = useRef<THREE.Group>(null)
+  useRoomTap('plant', { object: all, seconds: TAP_SECONDS.sway, move: (k) => void (all.current && (all.current.rotation.z = 0.05 * swayAt(k))) })
   return (
     <group
+      ref={all}
+      userData={{ roomTap: 'plant' }}
       onClick={
         onTap &&
         ((e: { stopPropagation: () => void; delta: number }) => {

@@ -4,6 +4,8 @@ import { useFrame } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { TreasureSlot } from '#/lib/shelfLayout'
 import { treasureFelt, treasureGeometry } from './treasureModels'
+import { TAP_SECONDS, swayAt } from '#/lib/roomTaps'
+import { useRoomTap } from './RoomTaps'
 
 /**
  * Shelf treasures and holiday keepsakes on the shelf (shelfTreasures, shelfArrange): little felt
@@ -53,9 +55,12 @@ function PlacedTreasure({ slot, arrange }: { slot: TreasureSlot; arrange: ShelfA
         arrange.onPick(picked ? null : slot.key)
       }
     : undefined
+  // a tap: a small sway on its plinth (T-0287)
+  const toy = useRef<THREE.Mesh>(null)
+  useRoomTap(`treasure:${slot.key}`, { object: toy, seconds: TAP_SECONDS.sway, move: (k) => void (toy.current && (toy.current.rotation.z = 0.09 * swayAt(k))) })
   return (
     <group ref={group} position={[slot.x, slot.floorY, slot.z]} onPointerDown={down}>
-      <mesh geometry={treasureGeometry(slot.kind)} material={treasureFelt(picked)} castShadow name={`treasure:${slot.kind}`} />
+      <mesh ref={toy} geometry={treasureGeometry(slot.kind)} material={treasureFelt(picked)} castShadow name={`treasure:${slot.kind}`} />
     </group>
   )
 }

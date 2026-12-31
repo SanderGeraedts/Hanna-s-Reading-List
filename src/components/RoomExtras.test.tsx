@@ -54,7 +54,7 @@ describe('the Your room group in the panel', () => {
     const group = screen.getByRole('group', { name: 'Your room' })
     const boxes = within(group).getAllByRole('checkbox') as HTMLInputElement[]
     // first, before the cosy book room's four (T-0144, RoomPanel.cosy.test.tsx)
-    expect(boxes.slice(0, 4).map((b) => b.closest('label')?.textContent)).toEqual(LABELS)
+    expect(boxes.slice(0, 4).map((b) => b.getAttribute('aria-label'))).toEqual(LABELS)
     expect(boxes.every((b) => b.checked)).toBe(true)
     expect(ROOM_EXTRAS.slice(0, 4).map((e) => e.label)).toEqual(LABELS)
   })

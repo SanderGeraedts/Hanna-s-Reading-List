@@ -553,6 +553,7 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
   // every thing in this box, the other way round too, so turning one shows it at once
   useGamePicturesSoon(box.pieces.flatMap((p) => (p.kind === 'book' ? [bookFile(p.w, p.h), bookFile(p.h, p.w)] : PACK_SHAPES[p.kind].map(([w, h]) => packFile(p.kind as FillerKind, w, h)))))
   const boxRef = useRef<SVGGElement>(null)
+  const saidRef = useRef<HTMLParagraphElement>(null)
   const pieceRefs = useRef(new Map<string, SVGGElement>())
   const justDragged = useRef(false)
   const narrow = useNarrow()
@@ -758,7 +759,14 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
 
   const showHint = () => {
     const h = hintFor(box, placed)
-    if (!h) return
+    if (!h) {
+      if (!out.length) return
+      setSaid(`No room left for ${out[0].label}. Take something out and pack it another way${canClose ? ', or close the lid' : ''}.`)
+      // nothing glows in the box this time, and on a phone the words are under it: bring them into view
+      const reduce = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      requestAnimationFrame(() => saidRef.current?.scrollIntoView?.({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }))
+      return
+    }
     setHint(h)
     setTurned((t) => ({ ...t, [h.id]: h.spot.r }))
     setSaid(`Try ${pieceOf(h.id).label}: the glowing outline shows where.`)
@@ -921,7 +929,7 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
           </g>
         )}
       </svg>
-      <p className="small-text tidy-said" role="status" aria-live="polite">
+      <p ref={saidRef} className="small-text tidy-said" role="status" aria-live="polite">
         {said}
       </p>
       {done && (

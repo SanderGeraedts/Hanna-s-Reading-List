@@ -1,6 +1,6 @@
 import { AlbumLink } from './albums/openAlbum'
 import { useEffect, useRef, useState } from 'react'
-import { DialogFoot, SidePanel } from './Dialog'
+import { DialogFoot, SidePanel, useAsk } from './Dialog'
 import { RecolourBooks } from './RecolourBooks'
 import type { RecolourPatch } from './RecolourBooks'
 import {
@@ -26,7 +26,9 @@ import { ChristmasCollection } from './ChristmasCollection'
 import { splitTreasures } from '#/lib/shelfTreasures'
 import type { Treasure } from '#/lib/shelfTreasures'
 import { lemonTree } from '#/lib/lemonTree'
-import { usePhoneRoom } from './usePhoneRoom'
+import { usePhoneRoom, useUpright } from './usePhoneRoom'
+import { canPin, dutchSeason, extraLine, isPinned, pinExtra, seasonRoom, tickExtra } from '#/lib/roomSeason'
+import type { Season } from '#/lib/garden/seasons'
 
 // in its own file, so the page loads it without the panel (T-0271)
 export { useRoom } from './useRoom'
@@ -38,6 +40,7 @@ export { useRoom } from './useRoom'
  */
 export function RoomPanel({
   room,
+  season = dutchSeason(new Date()).season,
   onRoom,
   onClose,
   weather = null,
@@ -46,7 +49,10 @@ export function RoomPanel({
   treasures,
   onRecolour,
   onSettings,
+  atPins,
 }: {
+  /** opened from the one-time note: the pins in view at once (T-0287) */
+  atPins?: boolean
   /** "⚙️ Settings ›" under the title: the Settings page (T-0274) */
   onSettings?: () => void
   /** "Redo colours from covers" (BOOKS A): her press gives these patches to save; without it, no button */
@@ -56,6 +62,8 @@ export function RoomPanel({
   /** her shelf treasures (shelfTreasures) and her dog's friendship points, for the Shelf treasures collection */
   treasures?: { all: readonly Treasure[]; dogPoints?: number; shelf?: readonly Treasure[]; onArrange?: () => void }
   room: Room
+  /** the season the room shows (T-0287); left out: today's */
+  season?: Season
   onRoom: (room: Room) => void
   onClose: () => void
   /** her town's weather as the window has it (useWeather), for the town line */
@@ -65,6 +73,19 @@ export function RoomPanel({
   const [xmasOpen, setXmasOpen] = useState(false)
   // on a phone there is no ladder and no reading pile, so no switches for them; her saved ticks stay (D-0160)
   const phone = usePhoneRoom()
+  // the old mug decoration hides only while the cosy one is really here
+  const drawn = seasonRoom(room, season, phone)
+  const screen = { phone, upright: useUpright() }
+  const pins = useRef<HTMLDivElement>(null)
+  const toPins = () => {
+    pins.current?.scrollIntoView({ block: 'start' })
+    pins.current?.focus({ preventScroll: true })
+  }
+  useEffect(() => {
+    if (atPins) toPins()
+  }, [atPins])
+  const [ask, question] = useAsk()
+  const reset = () => onRoom(resetDecorating(room))
   return (
     // no dark backdrop: she sees the shelf change behind the panel
     <SidePanel title="Your room" emoji="🎨" onClose={onClose} className="room-sheet">
@@ -73,6 +94,13 @@ export function RoomPanel({
           Font, night mode, sounds and more: <span aria-hidden>⚙️</span> Settings ›
         </button>
       )}
+      {/* up here, so she sees it as the panel opens; the pins themselves are under Your room */}
+      <p className="small-text room-turns">
+        A few at a time, others with each season. Pin what should always stay.{' '}
+        <button type="button" className="link-btn small-text" onClick={toPins}>
+          Choose what stays ›
+        </button>
+      </p>
 
       <div className="room-row" role="group" aria-label="Wood">
         <span className="muted small-text">Wood</span>
@@ -122,14 +150,30 @@ export function RoomPanel({
       </div>
 
       {/* the cosy room extras (D-0045): one group, so the decorations below stay reachable on a phone */}
-      <div className="room-row" role="group" aria-label="Your room">
+      <div ref={pins} tabIndex={-1} className="room-row room-pins" role="group" aria-label="Your room">
         <span className="muted small-text">Your room</span>
         {ROOM_EXTRAS.filter(({ key }) => !(phone && key === 'ladder')).map(({ key, label }) => (
           <div key={key} className="room-extra">
-            <label className="room-toggle">
-              <input type="checkbox" checked={room[key]} onChange={() => onRoom({ ...room, [key]: !room[key] })} />
-              <span>{label}</span>
-            </label>
+            <div className="room-extra-row">
+              <label className="room-toggle">
+                <input type="checkbox" aria-label={label} aria-describedby={`room-when-${key}`} checked={room[key]} onChange={() => onRoom(tickExtra(room, key))} />
+                <span>
+                  {label}
+                  {/* whether it is here now, or when it comes back (T-0287) */}
+                  <small id={`room-when-${key}`} className="room-when">
+                    {extraLine(room, key, season, screen)}
+                  </small>
+                </span>
+              </label>
+              {canPin(key) && (
+                <button type="button" className="room-pin" aria-pressed={isPinned(room, key)} aria-label={`Pin ${label}, always in the room`} title={isPinned(room, key) ? 'Pinned: always in the room' : 'Pin: always in the room'} onClick={() => onRoom(pinExtra(room, key))}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path className="room-pin-head" d="M9 3h6l-1 6 4 4v2H6v-2l4-4z" />
+                    <path d="M12 15v6" />
+                  </svg>
+                </button>
+              )}
+            </div>
             {/* a setting shows only while its switch is on, so the panel stays short (T-0144 Design) */}
             {key === 'weatherWindow' && room.weatherWindow && <TownField room={room} onRoom={onRoom} weather={weather} failed={weatherFailed} />}
             {key === 'mug' && room.mug && <MugColours room={room} onRoom={onRoom} />}
@@ -166,7 +210,7 @@ export function RoomPanel({
             <li key={d.kind} className={d.on ? '' : 'off'}>
               <label className="room-toggle">
                 <input type="checkbox" checked={d.on} onChange={() => onRoom(toggleDecor(room, d.kind))} />
-                <span>{decorLabel(room, d.kind)}</span>
+                <span>{decorLabel(drawn, d.kind)}</span>
               </label>
               <span className="room-move">
                 <button className="btn icon small" aria-label={`Move ${DECOR_NAMES[d.kind]} up`} disabled={i === 0} onClick={() => onRoom(moveDecor(room, d.kind, -1))}>
@@ -187,8 +231,9 @@ export function RoomPanel({
       </div>
 
       {xmasOpen && books && <ChristmasCollection books={books} onClose={() => setXmasOpen(false)} />}
+      {question}
       <DialogFoot>
-        <button className="btn" onClick={() => onRoom(resetDecorating(room))}>
+        <button className="btn" onClick={() => (room.pins?.length ? ask({ title: 'Reset your room? Your pins go too.', yes: 'Reset', onYes: reset }) : reset())}>
           Reset
         </button>
         <button className="btn primary" onClick={onClose}>

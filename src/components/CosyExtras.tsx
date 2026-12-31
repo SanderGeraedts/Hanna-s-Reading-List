@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { crownHeight } from '#/lib/shelfLayout'
 import { CASE_BACK, WALL_FIRE, ceilingAt, wallFront } from '#/lib/roomWall'
@@ -18,6 +19,8 @@ import { GalleryWall } from './GalleryWall'
 import { BRASS, ball, cushion, cyl, disc, heart, mergePainted, moulding, rod, sheet, softBox, tube, turned } from './soft'
 import type { Piece, V3 } from './soft'
 import { mergeWooden, woodenMaterial } from './woodPaint'
+import { TAP_SECONDS, flareAt, sparkAt, swayAt } from '#/lib/roomTaps'
+import { useRoomTap } from './RoomTaps'
 
 export { mergePainted }
 export type { Piece }
@@ -302,10 +305,11 @@ export function frameGeometry(dims: WindowDims = WINDOW): THREE.BufferGeometry {
   const wide = (small ? 0.056 : 0.07) * Math.min(sx, 1.25)
   const folds = 4.5
   const deep = new THREE.Color(CURTAIN.deep)
+  const curtains: Piece[] = []
   for (const s of [-1, 1]) {
     const outer = s * (W / 2 + wide * 0.62)
     const waist = (y: number) => 1 - 0.6 * Math.exp(-(((y - tie) / (long * 0.42)) ** 2) * 4)
-    pieces.push({
+    curtains.push({
       geometry: sheet(small ? 18 : 27, small ? 5 : 12, (u, v) => {
         const y = top - long * (1 - v)
         const k = waist(y)
@@ -317,9 +321,33 @@ export function frameGeometry(dims: WindowDims = WINDOW): THREE.BufferGeometry {
       // deeper in the folds and round the tie
       shade: (c, _x, y, z) => c.lerp(deep, Math.min(0.85, Math.max(0, 0.36 - ((z - 0.03) / 0.0075) * 0.42 + 0.22 * Math.exp(-(((y - tie) / long) ** 2) * 160)))).multiplyScalar(1 - (0.06 * (top - y)) / long),
     })
-    pieces.push({ geometry: new THREE.TorusGeometry(wide * 0.27, 0.0042, small ? 3 : 5, small ? 8 : 12), color: CURTAIN.tie, position: [outer - s * wide * 0.27, tie, 0.031], rotation: [Math.PI / 2, 0, s * -0.1], scale: [1, 0.55, 1] })
+    curtains.push({ geometry: new THREE.TorusGeometry(wide * 0.27, 0.0042, small ? 3 : 5, small ? 8 : 12), color: CURTAIN.tie, position: [outer - s * wide * 0.27, tie, 0.031], rotation: [Math.PI / 2, 0, s * -0.1], scale: [1, 0.55, 1] })
   }
-  return mergePainted(pieces)
+  // the curtains come last, so a tap can swing them (swingCurtains)
+  const parts = [mergePainted(pieces), mergePainted(curtains)]
+  const g = mergeGeometries(parts, false)
+  g.userData.curtains = { from: parts[0].getAttribute('position').count, top, long } satisfies Curtains
+  parts.forEach((p) => p.dispose())
+  return g
+}
+
+/** Which corners of the window's mesh are the curtains, the height they hang from and how long they are. */
+interface Curtains {
+  from: number
+  top: number
+  long: number
+}
+
+/** The curtains swung out by `k` (-1 to 1; 0: hanging still, exactly `rest`): more the lower they come. */
+export function swingCurtains(g: THREE.BufferGeometry, rest: ArrayLike<number>, k: number) {
+  const { from, top, long } = g.userData.curtains as Curtains
+  const p = g.getAttribute('position')
+  for (let i = from; i < p.count; i++) {
+    const [x, y, z] = [rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]]
+    const h = Math.max(0, (top - y) / long) ** 1.4 * long
+    p.setXYZ(i, x + k * 0.085 * h, y + Math.abs(k) * 0.02 * h, z + Math.abs(k) * 0.05 * h)
+  }
+  p.needsUpdate = true
 }
 const ROD_DARK = new THREE.Color('#8a6030')
 const ROD_LIGHT = new THREE.Color('#f3d9a0')
@@ -405,8 +433,12 @@ function WeatherWindow({
     if (still || (view.sky !== 'rain' && !flakes && !season?.falling)) return
     glassMat.userData.time.value += Math.min(dt, 0.05) * (view.sky === 'rain' ? 0.05 : 0.018)
   })
+  // a tap: the curtains swing out and back (T-0287)
+  const all = useRef<THREE.Group>(null)
+  const hanging = useMemo(() => Float32Array.from(frame.getAttribute('position').array), [frame])
+  useRoomTap('curtain', { object: all, seconds: TAP_SECONDS.curtain, move: (k) => swingCurtains(frame, hanging, swayAt(k)) })
   return (
-    <group>
+    <group ref={all}>
       <mesh geometry={glass} material={glassMat} position={[0, 0, -0.004]} />
       <mesh geometry={frame} material={frameMat} castShadow />
     </group>
@@ -526,7 +558,7 @@ export function steamGeometry(base: number = MUG.height): THREE.BufferGeometry {
   )
 }
 
-function Mug({ colour, drink, steam, still }: { colour: string; drink: Drink; steam: boolean; still: boolean }) {
+function Mug({ colour, drink, steam, still }: { colour: string; drink: Drink; steam: number; still: boolean }) {
   const g = useMemo(() => mugGeometry(colour, drink), [colour, drink])
   useEffect(() => () => g.dispose(), [g])
   const s = useMemo(() => steamGeometry(), [])
@@ -541,20 +573,34 @@ function Mug({ colour, drink, steam, still }: { colour: string; drink: Drink; st
   )
   useEffect(() => () => Object.values(m).forEach((x) => x.dispose()), [m])
   const wisps = useRef<THREE.Mesh>(null)
+  // a tap: a puff of steam, also from a cup that has gone cold (T-0287)
+  const all = useRef<THREE.Group>(null)
+  const puff = useRef(0)
+  const rise = (k: number) => {
+    const w = wisps.current
+    puff.current = flareAt(k)
+    if (!w) return
+    w.visible = steam > 0 || puff.current > 0
+    w.scale.set(1 + 0.9 * puff.current, 1 + 0.8 * puff.current, 1)
+    // it grows from the rim, not from the cup's foot
+    w.position.y = -0.8 * puff.current * MUG.height
+    m.steam.opacity = Math.max(STEAM_OPACITY * steam, 0.95 * puff.current)
+  }
+  useRoomTap('mug', { object: all, seconds: TAP_SECONDS.mug, move: rise })
   // steam drifts up and sways on a computer; on a phone it is still
   useFrame(({ clock }) => {
     const w = wisps.current
     if (!w || still) return
     const t = clock.elapsedTime
-    w.position.y = (t * 0.01) % 0.012
+    w.position.y = ((t * 0.01) % 0.012) - 0.8 * puff.current * MUG.height
     w.position.x = Math.sin(t * 0.9) * 0.002
-    m.steam.opacity = STEAM_OPACITY - 0.1 + 0.1 * Math.sin(t * 1.3)
+    m.steam.opacity = Math.max((STEAM_OPACITY - 0.1 + 0.1 * Math.sin(t * 1.3)) * steam, 0.95 * puff.current)
   })
   return (
-    <group>
+    <group ref={all}>
       {/* scenery: no name, and a tap goes through to the book behind it */}
       <mesh geometry={g} material={m.mug} castShadow raycast={() => null} />
-      {steam && <mesh ref={wisps} geometry={s} material={m.steam} raycast={() => null} />}
+      <mesh ref={wisps} visible={steam > 0} geometry={s} material={m.steam} material-opacity={STEAM_OPACITY * steam} raycast={() => null} />
     </group>
   )
 }
@@ -728,6 +774,42 @@ export function flameGeometry(low = false): THREE.BufferGeometry {
   return mergePainted(list)
 }
 
+const SPARKS = 11
+
+/** A few sparks over the fire: one draw while they fly, none at rest. */
+function useSparks() {
+  const mesh = useMemo(() => {
+    const m = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0034, 6, 5), new THREE.MeshBasicMaterial({ toneMapped: false }), SPARKS)
+    m.visible = false
+    m.frustumCulled = false
+    m.raycast = () => null
+    for (let i = 0; i < SPARKS; i++) m.setColorAt(i, new THREE.Color(i % 3 ? '#ffc25a' : '#fff0b0'))
+    return m
+  }, [])
+  useEffect(
+    () => () => {
+      mesh.geometry.dispose()
+      ;(mesh.material as THREE.Material).dispose()
+      mesh.dispose()
+    },
+    [mesh],
+  )
+  const o = useMemo(() => new THREE.Object3D(), [])
+  const fly = (k: number) => {
+    mesh.visible = k > 0 && k < 1
+    if (!mesh.visible) return
+    for (let i = 0; i < SPARKS; i++) {
+      const { up, size } = sparkAt(k, i)
+      o.position.set((((i * 0.37) % 1) - 0.5) * 0.14 + Math.sin(up * 5 + i) * 0.008, up * (0.09 + 0.05 * ((i * 0.61) % 1)), 0)
+      o.scale.setScalar(size * (1 - (i % 3) * 0.2))
+      o.updateMatrix()
+      mesh.setMatrixAt(i, o.matrix)
+    }
+    mesh.instanceMatrix.needsUpdate = true
+  }
+  return { mesh, fly }
+}
+
 function Fireplace({ wood, lit, up, low, still, light, inWall }: { wood: Wood; lit: boolean; /** how far it burns: it flares up as it gets dark */ up: number; /** the quiet night: a few small flames */ low: boolean; still: boolean; light: boolean; inWall: boolean }) {
   const g = useMemo(() => (inWall ? wallFireplaceGeometry() : fireplaceGeometry()), [inWall])
   useEffect(() => () => g.dispose(), [g])
@@ -742,18 +824,41 @@ function Fireplace({ wood, lit, up, low, still, light, inWall }: { wood: Wood; l
   const glow = useRef<THREE.PointLight>(null)
   const power = (low ? 0.22 : 0.5) * up
   const tall = 0.4 + 0.6 * up
+  const wide = inWall ? 0.83 : 1
+  // a tap: it flares up and a few sparks fly; from cold logs only the sparks (T-0287)
+  const hearth = useRef<THREE.Mesh>(null)
+  const flare = useRef(0)
+  const sparks = useSparks()
+  const burn = (k: number) => {
+    const f = flare.current
+    if (flames.current) flames.current.scale.set(wide * (1 + 0.08 * f), tall * k * (1 + 0.32 * f), 1 + 0.08 * f)
+    if (glow.current) glow.current.intensity = power * k * (1 + 0.9 * f)
+  }
+  useRoomTap('fire', {
+    object: hearth,
+    seconds: TAP_SECONDS.fire,
+    move: (k) => {
+      flare.current = flareAt(k)
+      sparks.fly(k)
+      if (still) burn(1)
+    },
+    // no movement: only brighter for a moment
+    still: (k) => {
+      flame.color.setScalar(1 + 0.45 * flareAt(k))
+      if (glow.current) glow.current.intensity = power * (1 + 0.9 * flareAt(k))
+    },
+  })
   // the fire flickers on a computer; on a phone it is a still glowing fire
   useFrame(({ clock }) => {
     if (still) return
     const t = clock.elapsedTime
-    const k = 1 + 0.08 * Math.sin(t * 9) + 0.05 * Math.sin(t * 15.7)
-    if (flames.current) flames.current.scale.y = tall * k
-    if (glow.current) glow.current.intensity = power * k
+    burn(1 + 0.08 * Math.sin(t * 9) + 0.05 * Math.sin(t * 15.7))
   })
   return (
     <group>
-      <mesh geometry={g} material={stone} castShadow receiveShadow />
-      {lit && <mesh ref={flames} geometry={f} material={flame} position={[0, 0, inWall ? -0.06 : 0]} scale={[inWall ? 0.83 : 1, tall, 1]} />}
+      <mesh ref={hearth} geometry={g} material={stone} castShadow receiveShadow />
+      <primitive object={sparks.mesh} position={[0, 0.14 * (lit ? 1 : 0.6), inWall ? -0.03 : 0.03]} />
+      {lit && <mesh ref={flames} geometry={f} material={flame} position={[0, 0, inWall ? -0.06 : 0]} scale={[wide, tall, 1]} />}
       {/* one small warm light on a computer; never on a phone (D-0111 §5) */}
       {lit && light && <pointLight ref={glow} position={[0, 0.16, inWall ? 0.265 : 0.18]} intensity={power} distance={1.6} decay={2} color="#ffd3a0" />}
     </group>
@@ -814,7 +919,8 @@ export function CosyExtras({
   fire: boolean
   /** how far it burns, 0 to 1 */
   fireUp: number
-  mug: { drink: Drink; steam: boolean }
+  /** steam: how much of it there is, 0 to 1 */
+  mug: { drink: Drink; steam: number }
   mugAt: MugSpot | null
   /** the gallery wall (T-0239): her best-rated covers, her dog's felt colours (null: not met yet), what a tap opens */
   gallery: { covers: readonly Book[]; dog: readonly [string, string, string] | null; onOpen: ((id: string) => void) | null; dartsNoFire: boolean }

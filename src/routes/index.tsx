@@ -88,7 +88,10 @@ import { WishCard } from '#/components/WishCard'
 import { BlindDateCard } from '#/components/BlindDateCard'
 import { acceptPatch } from '#/lib/blindDate'
 import { PileTournament } from '#/components/PileTournament'
-import { useRoom } from '#/components/useRoom'
+import { useOpenedSeason, useRoom } from '#/components/useRoom'
+import { isHere } from '#/lib/roomSeason'
+import { turnsUntold } from '#/lib/roomTurns'
+const RoomTurnsNote = lazy(() => import('#/components/RoomTurnsNote').then((m) => ({ default: m.RoomTurnsNote })))
 const RoomPanel = lazy(() => import('#/components/RoomPanel').then((m) => ({ default: m.RoomPanel })))
 import { useWeather } from '#/components/useWeather'
 import { windowView } from '#/lib/weather'
@@ -1049,6 +1052,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   // weeks after the holiday; and her own arrangement (Arrange treasures), synced in the extras
   const keepsakesFound = useMemo(() => celebrationTreasures(books, christmasDays(books), holidayToday, sintSettings), [books, holidayToday, sintSettings])
   const bookIdSet = useMemo(() => new Set(books.map((b) => b.id)), [books])
+  // a few extras at a time, others each season (T-0287)
+  const roomSeason = useOpenedSeason()
   const arranged = useMemo(
     () => arrangeShelf(allShelfTreasures(treasures, keepsakesFound), treatExtras.arrange, holidayToday, bookIdSet),
     [treasures, keepsakesFound, treatExtras.arrange, holidayToday, bookIdSet],
@@ -1117,6 +1122,15 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   const dartsLook =
     !!dartsGame && dartsLookOn({ switchOn: dartsState.darts.l === 1, now: dartsNow, isDartsDay: (d) => dartsDaySet.has(d), christmasOn, tournament: dartsTournament })
   const [roomOpen, setRoomOpen] = useState(false)
+  // the room takes turns with the seasons: told once, at the first opening (T-0287)
+  const [tellTurns, setTellTurns] = useState(turnsUntold)
+  const [atPins, setAtPins] = useState(false)
+  /** the 3D room is on the screen: without it there is nothing to tell */
+  const [roomDrawn, setRoomDrawn] = useState(false)
+  useEffect(() => {
+    if (roomOpen) setTellTurns(false)
+    else setAtPins(false)
+  }, [roomOpen])
   /** 🎨 was opened with "Decorate your room" on ⚙️ Settings: its title gets the focus (T-0274) */
   // the lemon tree in the plant's pot (D-0131): it grows with every month her pile shrank, from
   // all her books (not the filtered shelf); a tap says how far it is
@@ -1745,7 +1759,9 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             topInset={headerPx}
             paused={offShelf}
             room={room}
+            season={roomSeason.season}
             onRoom={setRoom}
+            onDrawn={setRoomDrawn}
             onPan={setPan}
             panControl={panControl}
             onFloor={setFloor}
@@ -1890,7 +1906,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           </button>
         )}
         {/* the lemon tree from the keyboard (D-0131): seen when it has focus */}
-        {!offShelf && !selected && room.plant && (
+        {!offShelf && !selected && isHere(room, 'plant', roomSeason.season) && (
           <button type="button" className="room-thing-button" onClick={tapLemon}>
             Lemon tree
           </button>
@@ -1914,6 +1930,19 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             })
           }
         />
+        {tellTurns && roomDrawn && loaded && !offShelf && !selected && !roomOpen && !arranging && (
+          <Suspense fallback={null}>
+            <RoomTurnsNote
+              room={room}
+              season={roomSeason.season}
+              onPins={() => {
+                setAtPins(true)
+                setRoomOpen(true)
+              }}
+              onClose={() => setTellTurns(false)}
+            />
+          </Suspense>
+        )}
         {roomOpen && !offShelf && (
           <Suspense fallback={null}>
           <RoomPanel
@@ -1928,6 +1957,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
               },
             }}
             room={room}
+            season={roomSeason.season}
+            atPins={atPins}
             onRoom={setRoom}
             onClose={() => setRoomOpen(false)}
             // her own press only (D-0027): every book's colours from its cover, or back again

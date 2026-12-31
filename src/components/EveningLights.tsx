@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -7,6 +7,8 @@ import { NICHE, WALL_FIRE, ceilingAt, wallFront } from '#/lib/roomWall'
 import { mixHex } from '#/lib/mixHex'
 import { ball, mergePainted, turned } from './soft'
 import type { Piece } from './soft'
+import { TAP_SECONDS, flareAt } from '#/lib/roomTaps'
+import { useRoomTap } from './RoomTaps'
 
 /**
  * Warm evenings (T-0240 Design): a string of fairy lights on the wall above the case, candles on
@@ -394,9 +396,12 @@ export function EveningLights({
   const candleKey = candles.map((c) => c.map((v) => v.toFixed(3)).join(',')).join(';')
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const spots = useMemo(() => candles, [candleKey])
+  // a tap: the lights glint (T-0287)
+  const string = useRef<THREE.Mesh>(null)
+  useRoomTap('fairy-wall', { object: string, seconds: TAP_SECONDS.sway, move: (k) => void wireMat.color.setScalar(1 + 0.7 * flareAt(k)) })
   return (
     <group name="evening-lights">
-      <mesh geometry={wire} material={wireMat} raycast={() => null} />
+      <mesh ref={string} geometry={wire} material={wireMat} raycast={() => null} />
       {lit > 0 && spots.length > 0 && <Flames spots={spots} still={still} up={lit} />}
     </group>
   )

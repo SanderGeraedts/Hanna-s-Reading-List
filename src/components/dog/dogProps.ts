@@ -331,13 +331,15 @@ export function buildCarriedBook(colour: string): THREE.Mesh {
   return mesh
 }
 
+/** How high the tub's floor is, inside. */
+export const TUB_FLOOR = 0.02
 /** A baby-blue oval tub with water and suds, big enough for her to stand in (0.66 × 0.42 m). */
 export function buildTub(quality: DogQuality): THREE.Mesh {
   const seg = quality === 'low' ? 20 : 32
   const RX = 0.21
   const RZ = 0.33
   const wall = part(
-    new THREE.LatheGeometry(pts([[0.001, 0.004], [0.84, 0], [0.9, 0.012], [0.98, 0.14], [1.0, 0.155], [0.975, 0.165], [0.94, 0.155], [0.86, 0.025], [0.001, 0.02]]), seg),
+    new THREE.LatheGeometry(pts([[0.001, 0.004], [0.84, 0], [0.9, 0.012], [0.98, 0.14], [1.0, 0.155], [0.975, 0.165], [0.94, 0.155], [0.86, 0.025], [0.001, TUB_FLOOR]]), seg),
     BABY_BLUE,
     undefined,
     undefined,

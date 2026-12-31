@@ -46,11 +46,19 @@ export const usePhoneAtOnce = () => useSyncExternalStore(watchPhone, () => !!pho
 /** Reduce motion is on: nothing idles, hops or bobs; the crack is a fade. */
 export const useReducedMotion = () => useMedia('(prefers-reduced-motion: reduce)')
 
-/** Whether this browser can draw 3D at all; without it the den card is left out (Design §5). */
+let has3d = false
+/**
+ * Whether this browser can draw 3D at all; without it the den card is left out (Design §5). A yes is remembered
+ * and the test canvas given back: every moving toy asks, and at 16 of them a browser takes the oldest away (T-0314).
+ */
 export function webglAvailable(): boolean {
+  if (has3d) return true
   try {
     const c = document.createElement('canvas')
-    return !!(c.getContext('webgl2') || c.getContext('webgl'))
+    const gl = c.getContext('webgl2') || c.getContext('webgl')
+    has3d = !!gl
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    return has3d
   } catch {
     return false
   }

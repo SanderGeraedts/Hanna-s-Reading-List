@@ -1,4 +1,4 @@
-import { Component, useCallback, useRef, useState } from 'react'
+import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 import { BookshelfScene } from './BookshelfScene'
 import type { BookshelfSceneProps } from './BookshelfScene'
@@ -7,6 +7,9 @@ import { troubleLine } from '#/lib/trouble'
 import type { ShelfFailure } from '#/lib/shelfDiagnosis'
 import { DEFAULT_ROOM } from '#/lib/room'
 import type { Room } from '#/lib/room'
+import { seasonRoom } from '#/lib/roomSeason'
+import type { Season } from '#/lib/garden/seasons'
+import { usePhoneRoom } from './usePhoneRoom'
 
 /**
  * The 3D bookshelf, with a way out when the browser can't draw it (#181):
@@ -15,7 +18,18 @@ import type { Room } from '#/lib/room'
  * room (or an empty page) she gets a note and "Try again", which draws the
  * shelf from scratch.
  */
-export function SafeBookshelf({ onRoom, ...props }: BookshelfSceneProps & { onRoom?: (room: Room) => void }) {
+export function SafeBookshelf({
+  onRoom,
+  season,
+  onDrawn,
+  ...props
+}: Omit<BookshelfSceneProps, 'onDrawn'> & {
+  onRoom?: (room: Room) => void
+  /** true once the room is really on the screen, false when it can't be drawn (T-0287) */
+  onDrawn?: (drawn: boolean) => void
+  /** the room's season (T-0287): the extras that wait for theirs aren't drawn; `room` stays as she saved it */
+  season?: Season
+}) {
   // why it failed, as one line for the note's Details; null while it works
   const [failed, setFailed] = useState<string | null>(null)
   // a new key draws the shelf from scratch: a new canvas and WebGL context
@@ -28,6 +42,14 @@ export function SafeBookshelf({ onRoom, ...props }: BookshelfSceneProps & { onRo
   )
   const lost = useCallback(() => fail({ kind: 'lost', afterSeconds: (Date.now() - started.current) / 1000 }), [fail])
   const error = useCallback((e: unknown) => fail({ kind: 'error', message: e instanceof Error ? e.message : String(e) }), [fail])
+  const phone = usePhoneRoom()
+  const drawn = useMemo(() => (props.room && season ? seasonRoom(props.room, season, phone) : props.room), [props.room, season, phone])
+  const told = useRef(onDrawn)
+  told.current = onDrawn
+  const drew = useCallback(() => told.current?.(true), [])
+  useEffect(() => {
+    if (failed !== null) told.current?.(false)
+  }, [failed])
   if (failed !== null) {
     const retry = () => {
       setFailed(null)
@@ -53,7 +75,7 @@ export function SafeBookshelf({ onRoom, ...props }: BookshelfSceneProps & { onRo
   }
   return (
     <SceneBoundary key={attempt} onError={error}>
-      <BookshelfScene {...props} onContextLost={lost} />
+      <BookshelfScene {...props} room={drawn} onContextLost={lost} onDrawn={drew} />
     </SceneBoundary>
   )
 }
