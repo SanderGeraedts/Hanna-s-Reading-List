@@ -103,6 +103,13 @@ describe('the first load (T-0271)', () => {
     expect(heavy).toEqual([])
   })
 
+  it('paints the aquarium, the village and the bookshop without three.js: only their moving toys load it, later (T-0277, D-0170)', () => {
+    const { files, heavy } = reach('components/AquariumPage.tsx', 'components/VillagePage.tsx', 'components/VillageCard.tsx', 'components/bookshop/BookshopShop.tsx', 'components/games/BookPostArt.tsx')
+    expect(files).toBeGreaterThan(40)
+    expect(heavy).toEqual([])
+    expect(staticImports(src('components/toys/toyStage.ts'))).toContain('three')
+  })
+
   it('shows the Night page and its share picture without three.js: only the moving sheep load it, later (T-0276, D-0153)', () => {
     const { files, heavy } = reach('components/night/NightPage.tsx')
     expect(files).toBeGreaterThan(40)

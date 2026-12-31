@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { SHOP_PIECES, shopInfo, shopkeeperOf } from '#/lib/shops'
 import type { ShopKind, ShopPalette, ShopPieceId } from '#/lib/shops'
-import { FeltFilter, VillagerFigure } from './VillagerArt'
+import { VillagerFigure } from './VillagerArt'
 
 const LINE = 'rgba(92, 72, 104, 0.55)'
 const STONE = '#d9cfc4'
@@ -11,11 +11,11 @@ const GLOW = '#ffe7a3'
 /**
  * A village shop (Hanna, 10 December 2026, T-0187), drawn flat and pastel like the cottages: its
  * pieces go up one finished book at a time (foundation, walls, door, big window, awning, sign,
- * window display, lamp, flower boxes) and at the tenth its felt shopkeeper stands in the doorway.
+ * window display, lamp, flower boxes) and at the tenth its shopkeeper stands in the doorway, or beside
+ * the door when the lane draws them there (`outside`).
  * The next piece shows as a faint dashed outline; a new one can pop in once (`popPiece`).
  */
 export function ShopArt({
-  uid,
   kind,
   round,
   palette,
@@ -26,9 +26,8 @@ export function ShopArt({
   snow,
   lit,
   wave,
+  outside,
 }: {
-  /** unique on the page, for the felt filter */
-  uid: string
   kind: ShopKind
   round: number
   palette: ShopPalette
@@ -41,9 +40,10 @@ export function ShopArt({
   lit?: boolean
   /** the shopkeeper waves (a shop just opened) */
   wave?: boolean
+  /** the shopkeeper is drawn somewhere else, by whoever shows this */
+  outside?: boolean
 }) {
   const info = shopInfo(kind)
-  const filter = `felt-${uid}`
   const draw: Record<ShopPieceId, ReactNode> = {
     foundation: <rect x={8} y={80} width={84} height={8} rx={2} fill={STONE} stroke={LINE} />,
     walls: (
@@ -113,16 +113,14 @@ export function ShopArt({
     ),
     keeper: (
       <g transform="translate(57.5 60) scale(0.26)">
-        <VillagerFigure villager={shopkeeperOf(kind, round)} filter={filter} wave={wave} />
+        <VillagerFigure villager={shopkeeperOf(kind, round)} wave={wave} plain={pieces < 10} />
       </g>
     ),
   }
   return (
     <svg className="shop-art" viewBox="0 0 100 92" width={size} height={(size * 92) / 100} aria-hidden="true">
-      <defs>
-        <FeltFilter id={filter} />
-      </defs>
       {SHOP_PIECES.map(({ id }, i) => {
+        if (id === 'keeper' && outside) return null
         if (i < pieces)
           return (
             <g key={id} className={`ck-piece shop-${id}${i === popPiece ? ' ck-pop' : ''}`}>

@@ -10154,6 +10154,7 @@ button.today-item:hover {
    shop, and the whole shop behind "Open ›". One block at the very end of
    the file, so no rule above it is disturbed. */
 .shop-stage {
+  position: relative;
   border-radius: var(--radius-small);
   overflow: hidden;
   background: #d9c9ae;
@@ -10261,10 +10262,8 @@ button.today-item:hover {
   border-top: 1px solid var(--border);
   padding-top: var(--space-2);
 }
-/* the shop comes alive (T-0123): customers walk in at the door, browse, pay at the till and
-   leave with a book; the cat wanders the counter, the dog wags, tea steams, the lights twinkle.
+/* the shop comes alive (T-0123): the customers walk about as toys (ShopStage.ts); the cat wanders the counter, the dog wags, tea steams, the lights twinkle.
    All of it stops with reduce motion, and the dashboard block never moves at all. */
-.shop-customer,
 .shop-cat,
 .shop-dog,
 .shop-tail,
@@ -10273,76 +10272,6 @@ button.today-item:hover {
 .shop-bell,
 .shop-steam {
   transform-box: fill-box;
-}
-.shop-customer[class*='walk-'] {
-  animation: shop-walk 32s linear infinite;
-  opacity: 0;
-}
-.shop-customer.walk-1 {
-  animation-delay: -8s;
-}
-.shop-customer.walk-2 {
-  animation-delay: -16s;
-}
-.shop-customer.walk-3 {
-  animation-delay: -24s;
-}
-.shop-customer[class*='walk-'] .shop-carry {
-  animation: shop-carry 32s linear infinite;
-  animation-delay: inherit;
-}
-.shop-customer.walk-1 .shop-carry {
-  animation-delay: -8s;
-}
-.shop-customer.walk-2 .shop-carry {
-  animation-delay: -16s;
-}
-.shop-customer.walk-3 .shop-carry {
-  animation-delay: -24s;
-}
-/* from the door (x 134) to the shelves, a browse, to the till (x 26), and out again */
-@keyframes shop-walk {
-  0% {
-    transform: translateX(0);
-    opacity: 0;
-  }
-  4% {
-    opacity: 1;
-  }
-  18% {
-    transform: translateX(-50px);
-  }
-  30% {
-    transform: translateX(-44px);
-  }
-  42% {
-    transform: translateX(-56px);
-  }
-  58% {
-    transform: translateX(-106px);
-  }
-  66% {
-    transform: translateX(-106px);
-  }
-  92% {
-    transform: translateX(0);
-    opacity: 1;
-  }
-  97%,
-  100% {
-    transform: translateX(0);
-    opacity: 0;
-  }
-}
-@keyframes shop-carry {
-  0%,
-  63% {
-    opacity: 0;
-  }
-  64%,
-  100% {
-    opacity: 1;
-  }
 }
 .shop-cat {
   animation: shop-cat-wander 24s ease-in-out infinite;
@@ -10634,9 +10563,6 @@ button.today-item:hover {
 @media (prefers-reduced-motion: reduce) {
   .shop-svg * {
     animation: none !important;
-  }
-  .shop-customer[class*='walk-'] {
-    opacity: 1;
   }
 }
 @media (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
@@ -15330,6 +15256,23 @@ button.dog-tile:hover {
   height: 52px;
   object-fit: contain;
 }
+/* a villager comes out bigger: the picture's own room lies over the bubble's edge */
+.vp-villager {
+  width: 58px;
+  height: 58px;
+}
+.vp-villager .villager-art {
+  margin: -8px 0 -14px;
+}
+/* who lives there, beside the door (T-0277) */
+.vp-neighbour {
+  position: absolute;
+  left: calc(50% - 2px);
+  bottom: -10px;
+  width: 56px;
+  height: 60px;
+  pointer-events: none;
+}
 .vp-animal {
   font-size: var(--fs-page);
   line-height: 1;
@@ -15564,6 +15507,38 @@ button.dog-tile:hover {
 .villager-art {
   flex: 0 0 auto;
   display: block;
+  position: relative;
+}
+/* the picture of a round toy; its plain drawing stands in the same box until it is in (T-0277, D-0170) */
+.toy {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.toy > img,
+.toy > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* the canvas of the toys that move lies over their pictures and takes no taps */
+.toys-moving {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.toys-moving canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.villager-art .toys-moving {
+  inset: -10%;
+}
+.toy-waving[data-moving] .toy {
+  visibility: hidden;
 }
 .village-bubble-body {
   min-width: 0;
@@ -20412,9 +20387,6 @@ button.past-bracket-btn:hover {
 
 /* ---- 🐠 the Aquarium page (T-0177) ---- */
 /* one drawn pastel tank per reading year, a fish per finished book */
-.aq-defs {
-  position: absolute;
-}
 .aq-page {
   display: grid;
   gap: var(--space-3);
@@ -20433,10 +20405,14 @@ button.past-bracket-btn:hover {
   position: relative;
   height: var(--aq-h, 240px);
   overflow: hidden;
+  /* a fish at the edge must not make the tank scroll inside itself */
+  overflow: clip;
   border-radius: var(--radius-card);
   border: 4px solid #cfe7ee;
   background: linear-gradient(180deg, #d9f3f4 0%, #bfe8ec 45%, #a9dbe3 100%);
   --aq-fish-w: 52px;
+  /* a fish's picture beside its button, which stays as it is (T-0277) */
+  --aq-toy: calc(128% * var(--aq-many, 1));
 }
 /* soft light rays from the surface (T-0185), slowly brightening and fading */
 .aq-ray {
@@ -20473,6 +20449,15 @@ button.past-bracket-btn:hover {
   bottom: 0;
   width: 100%;
   height: 34px;
+  pointer-events: none;
+}
+.aq-sand > img {
+  position: absolute;
+  left: 0;
+  bottom: -16px;
+  height: auto;
+  min-width: 900px;
+  max-width: none;
 }
 .aq-decor {
   position: absolute;
@@ -20486,26 +20471,40 @@ button.past-bracket-btn:hover {
   transform-origin: 50% 100%;
   animation: aq-sway 5s ease-in-out var(--aq-pd, 0s) infinite alternate;
 }
-.aq-plant-svg {
-  display: block;
+/* what stands in the tank: each box is as big as its picture, the plain drawing on its bottom */
+.aq-plant > .toy,
+.aq-nplant > .toy {
+  aspect-ratio: 0.9 / 1.5;
+}
+.aq-decor .toy,
+.aq-nplant .toy {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: auto;
+}
+.aq-plant .toy > svg,
+.aq-nplant .toy > svg {
   width: auto;
 }
 .aq-chest {
   position: absolute;
   left: 4%;
   bottom: 10px;
+  width: 104px;
+}
+.aq-chest .toy > svg {
   width: 52px;
+  height: auto;
 }
 .aq-castle {
   position: absolute;
-  right: 3%;
+  right: calc(6% - 22px);
   bottom: 12px;
-  width: 62px;
+  width: 84px;
 }
-.aq-chest svg,
-.aq-castle svg {
-  display: block;
-  width: 100%;
+.aq-castle .toy > svg {
+  width: 62px;
   height: auto;
 }
 .aq-ambient {
@@ -20573,33 +20572,38 @@ button.past-bracket-btn:hover {
 .aq-shell {
   position: absolute;
   bottom: 5px;
-  width: 22px;
+  width: 44px;
   transform: translateX(-50%);
 }
 .aq-star {
   position: absolute;
-  width: 26px;
+  width: 48px;
 }
 .aq-star-left {
   left: 2px;
   rotate: -12deg;
 }
 .aq-star-right {
-  right: 2px;
+  right: -14px;
   rotate: 14deg;
 }
 .aq-diver {
   position: absolute;
   left: 16%;
   bottom: 22px;
-  width: 34px;
+  width: 76px;
   animation: aq-bob 4s ease-in-out infinite alternate;
 }
-.aq-shell svg,
-.aq-star svg,
-.aq-diver svg {
-  display: block;
-  width: 100%;
+.aq-shell .toy > svg {
+  width: 22px;
+  height: auto;
+}
+.aq-star .toy > svg {
+  width: 26px;
+  height: auto;
+}
+.aq-diver .toy > svg {
+  width: 34px;
   height: auto;
 }
 .aq-diver-bubbles {
@@ -20667,6 +20671,15 @@ button.past-bracket-btn:hover {
 .aq-fish.sleepy .aq-paddle {
   animation: aq-doze 4s ease-in-out var(--aq-delay, 0s) infinite;
 }
+/* a very full tank (`FULL`, T-0277): the fish swim, but no longer rock and twinkle one by one */
+.aq-full .aq-paddle,
+.aq-full .aq-fish.sleepy .aq-paddle,
+.aq-full .aq-glint {
+  animation: none;
+}
+.aq-full .aq-glint {
+  opacity: 0.85;
+}
 .aq-body {
   display: block;
 }
@@ -20683,82 +20696,59 @@ button.past-bracket-btn:hover {
 .aq-glint-3 {
   animation-delay: 1.6s;
 }
-.aq-fish.golden .aq-svg {
-  filter: drop-shadow(0 0 3px rgba(255, 226, 140, 0.9));
-}
-.aq-svg {
+.aq-art {
+  position: relative;
   display: block;
-  width: 100%;
+  aspect-ratio: 68 / 48;
+}
+.aq-art > .toy,
+.aq-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--aq-toy, 150%);
   height: auto;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+.aq-art > .toy > .aq-svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(10000% / 150);
+  height: auto;
+  transform: translate(-50%, -50%);
   overflow: visible;
 }
-.aq-wiggle .aq-svg {
+/* the soft light round a night creature; `HALO` in toyTile.ts is the same */
+.aq-halo {
+  border-radius: 50%;
+  opacity: 0.35;
+}
+.aq-night .aq-halo,
+.mu-night-fish .aq-halo {
+  opacity: 0.8;
+}
+.aq-glints {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* the fish that swim as toys lie over the pictures, their taps and labels stay with the buttons */
+.aq-toys {
+  z-index: 1;
+}
+.aq-toy-spot {
+  z-index: 1;
+}
+.aq-toy-spot .toy,
+.aq-toy-spot .aq-halo {
+  visibility: hidden;
+}
+.aq-wiggle .aq-art {
   animation: aq-wiggle 0.6s ease-in-out 2;
-}
-/* the felt fish's thin felt fins wave (T-0224): the tail from its base, the others gently */
-.aq-fin {
-  transform-box: fill-box;
-  animation: aq-fin 1.6s ease-in-out var(--aq-delay, 0s) infinite alternate;
-}
-.aq-tail {
-  transform-origin: 100% 50%;
-  animation-name: aq-tail;
-}
-.aq-flow {
-  animation-duration: 2.4s;
-}
-.aq-dorsal {
-  transform-origin: 50% 100%;
-}
-.aq-anal,
-.aq-pec {
-  transform-origin: 0% 0%;
-}
-.aq-tentacles {
-  transform-origin: 50% 0%;
-  animation-name: aq-drift;
-  animation-duration: 3s;
-}
-.aq-wings {
-  transform-box: fill-box;
-  transform-origin: 30% 50%;
-  animation: aq-flap 3.2s ease-in-out var(--aq-delay, 0s) infinite alternate;
-}
-@keyframes aq-fin {
-  to {
-    transform: rotate(-7deg) scale(0.94);
-  }
-}
-@keyframes aq-tail {
-  to {
-    transform: scaleY(0.82) skewY(6deg);
-  }
-}
-@keyframes aq-drift {
-  to {
-    transform: skewX(8deg) scaleY(1.06);
-  }
-}
-@keyframes aq-flap {
-  to {
-    transform: scaleY(0.84);
-  }
-}
-/* night creatures (sleep reads) glow softly by day and brighter in the evening */
-.aq-fish.sleepy .aq-svg {
-  filter: drop-shadow(0 0 3px var(--aq-glow, #efe4ff));
-}
-.aq-lure-light,
-.aq-photo {
-  animation: aq-twinkle 2.6s ease-in-out var(--aq-delay, 0s) infinite alternate;
-}
-@keyframes aq-twinkle {
-  from {
-    opacity: 0.55;
-  }
-  to {
-    opacity: 1;
-  }
 }
 /* the evening (T-0224): a dusk over the water; night creatures and glowing plants above it */
 .aq-dusk {
@@ -20790,22 +20780,20 @@ button.past-bracket-btn:hover {
   opacity: 0.75;
   animation: aq-sway 6s ease-in-out var(--aq-pd, 0s) infinite alternate;
 }
-.aq-nplant-svg {
-  display: block;
-  width: auto;
+.aq-nplant-toy {
   filter: drop-shadow(0 0 3px rgba(190, 240, 225, 0.8));
 }
 .aq-night .aq-nplant {
   opacity: 1;
 }
-.aq-night .aq-nplant-svg {
+.aq-night .aq-nplant-toy {
   filter: drop-shadow(0 0 6px rgba(190, 240, 225, 0.95));
 }
 .aq-night .aq-glow-spot {
   z-index: 3;
 }
-.aq-night .aq-fish.sleepy .aq-svg {
-  filter: drop-shadow(0 0 7px var(--aq-glow, #efe4ff)) drop-shadow(0 0 2px var(--aq-glow, #efe4ff));
+.aq-night .aq-toys {
+  z-index: 3;
 }
 .aq-night .aq-fish-spot.active {
   z-index: 4;
@@ -20993,6 +20981,11 @@ button.past-bracket-btn:hover {
   .aq-tank {
     height: var(--aq-h-wide, 280px);
     --aq-fish-w: 62px;
+    --aq-toy: calc(150% * var(--aq-many-wide, 1));
+  }
+  .aq-castle {
+    right: calc(4.5% - 54px);
+    width: 116px;
   }
 }
 /* a tank scrolled off screen rests: its animations pause (the page's script stops its swimming too) */
@@ -21006,15 +20999,11 @@ button.past-bracket-btn:hover {
   .aq-paddle,
   .aq-fish.sleepy .aq-paddle,
   .aq-plant,
-  .aq-wiggle .aq-svg,
+  .aq-wiggle .aq-art,
   .aq-ray,
   .aq-diver,
   .aq-glint,
-  .aq-fin,
-  .aq-wings,
-  .aq-nplant,
-  .aq-lure-light,
-  .aq-photo {
+  .aq-nplant {
     animation: none;
   }
   .aq-dusk {
@@ -21418,12 +21407,9 @@ button.past-bracket-btn:hover {
 .mu-night-fish {
   display: block;
   width: 5.2rem;
-  filter: drop-shadow(0 0 6px rgba(205, 230, 255, 0.55));
 }
-.mu-night-fish .aq-svg {
-  display: block;
-  width: 100%;
-  height: auto;
+.mu-night-fish .aq-art {
+  --aq-toy: 128%;
 }
 .mu-night-name {
   padding: var(--space-1) var(--space-1);

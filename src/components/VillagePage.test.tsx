@@ -186,7 +186,7 @@ describe('the village shops (T-0187)', () => {
     localStorage.setItem('shops.seen', '9,0')
     render(<VillagePage books={reads(10, '2026-05', 'a')} today={TODAY} clock={DAY} />)
     expect(document.querySelector('[data-stop="s0"] .vp-hello')).not.toBeNull()
-    expect(document.querySelector('[data-stop="s0"] .shop-keeper .ck-wave')).not.toBeNull()
+    expect(document.querySelector('[data-stop="s0"] .vp-hello .toy-waving')).not.toBeNull()
   })
 
   it('shows the shop in progress on the dashboard strip', () => {

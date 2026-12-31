@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { shopStripLine, shops as shopsOf } from '#/lib/shops'
 import { ShopArt } from './ShopArt'
 import { treeGifts, villageGifts } from '#/lib/tree/choiceTree'
@@ -55,7 +55,6 @@ export function VillageCard({
   const newest = v.done.at(-1)
   // this year's shop in progress (T-0187)
   const shop = useMemo(() => shopsOf(books, today, villageGifts(treeGifts(tree, books, today))).current, [books, today, tree])
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   // a festival week in the village (T-0175)
   const fest = festivalOn(today)
   const festRead = useMemo(() => (fest ? festivalReadDays(fest, readDays(books), today) : 0), [fest, books, today])
@@ -83,7 +82,7 @@ export function VillageCard({
         </div>
       </div>
       <div className="village-strip-plot village-strip-shop">
-        <ShopArt uid={uid} kind={shop.kind} round={shop.round} palette={shop.palette} pieces={shop.pieces} ghostNext size={40} />
+        <ShopArt kind={shop.kind} round={shop.round} palette={shop.palette} pieces={shop.pieces} ghostNext size={40} />
         <p className="small-text village-strip-line">{shopStripLine(shop)}</p>
       </div>
       {fest && <p className="small-text village-strip-festival">{festivalStripLine(fest, festRead)}</p>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SWIM, chasing, swimStep, swimmersOf } from './aquariumSwim'
+import { SWIM, chasing, settle, swimStep, swimmersOf, toyScale } from './aquariumSwim'
 import type { Flake, SwimOptions } from './aquariumSwim'
 import type { FishKind } from './aquarium'
 
@@ -141,5 +141,44 @@ describe('the fish swim calmly across the tank (T-0185)', () => {
     // far right and low: out of reach for the first second
     expect(swimStep(sw, [{ id: 1, x: 94, y: 65 }], 1 / 30, 0)).toEqual([])
     expect(sw[0].dir).toBe(-1)
+  })
+})
+
+describe('round fish are bigger: they keep apart (T-0277)', () => {
+  /** A tank of `n` as the page lays it out, run for a minute and a half; the share of fish lying on top of another. */
+  const crowd = (n: number, aspect: number, wide: number) => {
+    const all = Array.from({ length: n }, (_, i) => ({ ...fish(`f${i}`, { x: 10 + ((i * 37) % 80), y: 14 + ((i * 23) % 52), left: i % 2 === 0, speed: 5 + (i % 4) }), delay: -i * 1.3, size: 1 }))
+    const sw = swimmersOf(all)
+    settle(sw, aspect, wide)
+    let over = 0
+    let looks = 0
+    let jump = 0
+    for (let i = 0; i < 90 * 30; i++) {
+      const before = sw.map((s) => [s.x, s.y])
+      swimStep(sw, [], 1 / 30, i / 30, aspect, { wide })
+      sw.forEach((s, k) => (jump = Math.max(jump, Math.hypot((s.x - before[k][0]) * aspect, s.y - before[k][1]))))
+      if (i % 30) continue
+      for (const s of sw) {
+        looks++
+        if (sw.some((o) => o !== s && Math.hypot((o.x - s.x) * aspect, o.y - s.y) < wide * 0.25)) over++
+      }
+    }
+    return { over: over / looks, jump }
+  }
+
+  it('one, 44 and 120 fish hardly ever lie on top of each other, and nobody darts', () => {
+    // the tank's height and a fish's width in it, as measured in the app
+    for (const [n, aspect, wide] of [[1, 3, 24], [44, 2.2, 13], [120, 1.6, 8]] as const) {
+      const { over, jump } = crowd(n, aspect, wide)
+      expect(over, `${n} fish`).toBeLessThan(0.04)
+      expect(jump, `${n} fish`).toBeLessThan(2)
+    }
+  })
+
+  it('is smaller in a full tank, never less than seven tenths', () => {
+    expect(toyScale(1, true)).toBe(1)
+    expect(toyScale(44, true)).toBe(1)
+    expect(toyScale(120, true)).toBeGreaterThanOrEqual(0.7)
+    expect(toyScale(400, false)).toBe(0.7)
   })
 })

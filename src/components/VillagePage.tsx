@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 import { ROUND } from './Dialog'
 import { PageBack } from './PageBack'
@@ -39,6 +39,7 @@ import { MiniCottage } from './CottageArt'
 import { MiniBuilding } from './BuildingArt'
 import { MiniTreehouse, TreehouseArt } from './podcasts/TreehouseArt'
 import { VillagerArt } from './VillagerArt'
+import { WavingVillager } from './toys/WavingVillager'
 import { cottageResident } from './VillageAlbum'
 import { FestivalPanel } from './FestivalScene'
 import { festivalOn, festivalReadDays, previewFestivalDays, readDays, stagesUp, stallsOf } from '#/lib/festivals'
@@ -342,7 +343,6 @@ export function VillagePage({ books, record, treehouse, podcasts, onNote, canNot
                               })
                         }
                         popPiece={stop.kind === 'shop' && !stop.shop.done ? shopPopped?.piece : undefined}
-                        wave={stop.key === openedKey}
                         season={season}
                         snow={snow}
                         lit={lit}
@@ -408,13 +408,10 @@ function Stop({
   lit,
   xmas,
   popPiece,
-  wave,
 }: {
   stop: LaneStop
   /** a shop in progress: its newest piece pops in once */
   popPiece?: number
-  /** a shop that just opened: its shopkeeper waves */
-  wave?: boolean
   side: 'left' | 'right'
   /** where it stands in the row as drawn, so its hello bubble stays inside the scene */
   edge: 'left' | 'middle' | 'right'
@@ -429,8 +426,8 @@ function Stop({
   lit: boolean
   xmas: boolean
 }) {
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const name = stopName(stop)
+  const neighbour = villagerAt(stop)
   const label = [
     name,
     stop.day ? `finished ${longDay(stop.day)}` : '',
@@ -476,7 +473,6 @@ function Stop({
         <span className="vp-art">
           {stop.kind === 'shop' ? (
             <ShopArt
-              uid={`${uid}${stop.key}`}
               kind={stop.shop.kind}
               round={stop.shop.round}
               palette={stop.shop.palette}
@@ -486,7 +482,7 @@ function Stop({
               size={86}
               snow={snow}
               lit={lit}
-              wave={wave}
+              outside={stop.shop.done}
             />
           ) : stop.kind === 'treehouse' ? (
             <MiniTreehouse animal={stop.tree.animal.emoji} snow={snow} />
@@ -494,6 +490,12 @@ function Stop({
             <MiniBuilding kind={stop.cottage.surprise.kind} palette={stop.cottage.palette} size={86} snow={snow} lit={lit} />
           ) : (
             <MiniCottage palette={stop.cottage.palette} size={74} snow={snow} lit={lit} />
+          )}
+          {/* who lives there stands beside the door, and comes out for the hello */}
+          {neighbour && !active && (
+            <span className="vp-neighbour">
+              <VillagerArt villager={neighbour} size={56} />
+            </span>
           )}
         </span>
         {gifts.length > 0 && (
@@ -509,9 +511,12 @@ function Stop({
   )
 }
 
-/** Who pops out: a cottage's creature, a surprise building's felt villager, a treehouse's forest animal. */
+/** Who runs a finished shop or lives in a surprise building; nobody of the village's in the rest. */
+const villagerAt = (stop: LaneStop) =>
+  stop.kind === 'shop' && stop.shop.done ? shopkeeperOf(stop.shop.kind, stop.shop.round) : stop.kind === 'building' && stop.cottage.surprise ? villagerOf(stop.cottage.surprise.kind, stop.cottage.surprise.round) : undefined
+
+/** Who pops out: a cottage's creature, a surprise building's villager, a treehouse's forest animal. */
 function Resident({ stop, pets }: { stop: LaneStop; pets: readonly Pet[] }) {
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   if (stop.kind === 'signpost') return null
   if (stop.kind === 'treehouse')
     return (
@@ -519,24 +524,15 @@ function Resident({ stop, pets }: { stop: LaneStop; pets: readonly Pet[] }) {
         {stop.tree.animal.emoji}
       </span>
     )
-  if (stop.kind === 'shop') {
-    const keeper = shopkeeperOf(stop.shop.kind, stop.shop.round)
+  const villager = villagerAt(stop)
+  if (villager)
     return (
-      <span className="vp-face" role="img" aria-label={keeper.name}>
-        <VillagerArt villager={keeper} uid={uid} size={52} wave />
+      <span className="vp-face vp-villager" role="img" aria-label={villager.name}>
+        <WavingVillager villager={villager} />
       </span>
     )
-  }
-  const c = stop.cottage
-  if (c.surprise) {
-    const info = villagerOf(c.surprise.kind, c.surprise.round)
-    return (
-      <span className="vp-face" role="img" aria-label={info.name}>
-        <VillagerArt villager={info} uid={uid} size={52} wave />
-      </span>
-    )
-  }
-  const who = cottageResident(c, pets)
+  if (stop.kind === 'shop') return null
+  const who = cottageResident(stop.cottage, pets)
   return who?.src ? (
     <img className="vp-face" src={who.src} alt={who.name} width={52} height={52} />
   ) : (
