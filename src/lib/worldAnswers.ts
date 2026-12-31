@@ -1,6 +1,7 @@
 import type { Book } from './library'
 import { village } from './cottage'
 import { reactionsOf } from './reactions'
+import { sadWords } from './sadWords'
 import { seededText, villagerOf } from './surprise'
 import { shopkeeperOf, shops } from './shops'
 import { treeGifts, villageGifts } from './tree/choiceTree'
@@ -112,6 +113,7 @@ const HEAVY_KNOWN = new Set([
   'the island of sea women', 'the travelling cat chronicles', 'the traveling cat chronicles', 'reisverslag van een kat', 'satoru und das geheimnis des glücks',
   'if cats disappeared from the world', 'als katten van de wereld verdwenen', 'wenn alle katzen von der welt verschwänden', 'sea prayer', 'am abend vor dem meer',
   'the island of missing trees', 'het eiland van de verdwenen bomen', 'das flüstern der feigenbäume', 'shutter island', 'the winter soldier', 'migrations', 'zugvögel',
+  'goodbye mog', 'goodbye, mog', 'pax', 'watership down', 'waterschapsheuvel', 'unten am fluss',
   'the old man and the sea', 'de oude man en de zee', 'der alte mann und das meer', 'the sea', 'the island', 'winter garden', 'the bear',
 ])
 
@@ -123,9 +125,10 @@ const LIGHT_GENRE =
   /\bchildren|picture books?\b|\bhumou?r|\bcomed(y|ies)\b|romcom|\bfunny\b|fairy ?tales?\b|\bco[sz]y\b|feel-?good|kinderboek|prentenboek|sprookje|grappig|komisch|gezellig|kinderb(uch|üch)|bilderb(uch|üch)|märchen|lustig|gemütlich/
 const LIGHT_TITLE = list('cosy,cozy,fairy tale,fairy tales,fairytale,gezellig,gezellige,knus,knusse,sprookje,sprookjes,gemütlich,gemütliche,gemütlicher,märchen')
 const NOT_LIGHT = /\bdark|\bblack (humou?r|comedy)|\bnoir\b|zwarte humor|schwarzer humor|düster|duister|satir/
+/** With a sad word in what the book is about (`sadWords.ts`) it gets the gentle line too. */
 export function light(book: Book): boolean {
   const genres = (book.genres ?? []).join(' | ').toLowerCase()
-  return !NOT_LIGHT.test(genres) && (LIGHT_GENRE.test(genres) || placeOf(wordsOf(book.title), LIGHT_TITLE) >= 0)
+  return !NOT_LIGHT.test(genres) && !sadWords(book.description ?? '') && (LIGHT_GENRE.test(genres) || placeOf(wordsOf(book.title), LIGHT_TITLE) >= 0)
 }
 
 /** Is this one too sad or too heavy for a jolly line? */

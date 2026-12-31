@@ -77,7 +77,8 @@ export function ToyDog({ colours }: { colours: readonly string[] }) {
 
 /** "+N" (Hanna, 4 December 2026): a little wooden board hung on the fence's rails; the number is real text. */
 export function MoreSign({ more, x, y, phone, share }: { more: number; x: number; y: number; phone: boolean; share: boolean }) {
-  const fs = phone ? 7 : 8.5
+  // the tall share picture is far wider than a phone's scene, and seen as small: a bigger board
+  const fs = phone ? (share ? 13 : 7) : 8.5
   const text = `+${more}`
   const h = fs * 1.45
   // as wide as it was made, and wider only for a longer number

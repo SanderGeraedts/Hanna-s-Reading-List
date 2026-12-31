@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Sheep } from '../garden/sheep'
-import { JUMP, MOVERS, flockSpots, moversOf, nightHill, placeFlock } from './flockSpots'
+import { INSTRUMENT_ART } from '../music/instrumentArt'
+import { NIGHT_INSTRUMENTS } from '../music/nightStage'
+import { JUMP, MOVERS, flockSpots, instrumentSpots, moversOf, nightHill, placeFlock } from './flockSpots'
 
 /** The flock's places on the night hill (T-0276 Design §5). */
 
@@ -21,6 +23,35 @@ const cases = [
   ...PAGES.flatMap(([name, size]) => SQUARES.map((squares) => ({ name, most: 31, hill: nightHill({ ...size, squares }), squares }))),
   ...SHARES.flatMap(([name, size, most]) => SQUARES.map((squares) => ({ name, most, hill: nightHill({ ...size, squares }), squares }))),
 ]
+
+describe('the night instruments on their stage (T-0315)', () => {
+  const wide = Math.max(...NIGHT_INSTRUMENTS.map((i) => INSTRUMENT_ART.night[i.id].box[2]))
+  it.each([PAGES[0], ['the tall picture', SHARES[1][1]] as const])('on %s none stands in front of the next in its row, all inside the shell', (_, size) => {
+    const hill = nightHill({ ...size, squares: 11 })
+    for (const n of upTo(12)) {
+      const spots = instrumentSpots(hill, n)
+      expect(spots).toHaveLength(n)
+      spots.forEach((s, i) => {
+        const next = spots[i + 1]
+        if (next?.y === s.y) expect(next.x - s.x, `${n}: ${i}`).toBeGreaterThan(wide * s.scale * 0.92)
+        expect(Math.abs(s.x - hill.stage.x)).toBeLessThanOrEqual(hill.stage.w / 2)
+      })
+    }
+  })
+  it('up to eight, and on a computer, they stand where they always did', () => {
+    const [phone, computer] = PAGES.map(([, size]) => nightHill({ ...size, squares: 11 }))
+    const of = (h: typeof phone, n: number) => instrumentSpots(h, n).map((s) => [Math.round(s.x - h.stage.x), Math.round(s.y - h.stage.y), s.scale])
+    expect(of(phone, 6)).toEqual([[-31, -10, 0.68], [31, -10, 0.68], [-45, 2, 0.85], [-15, 2, 0.85], [15, 2, 0.85], [45, 2, 0.85]])
+    expect(of(computer, 8).slice(0, 3)).toEqual([[-58, -10, 1], [58, -10, 1], [-84, 2, 1.25]])
+  })
+  it('the shell is whole in every picture', () => {
+    for (const [, size] of [...PAGES, ...SHARES].filter(([name]) => name !== 'the phone')) {
+      const { stage, W } = nightHill({ ...size, squares: 11 })
+      // its rim reaches 7% past the stage
+      expect(stage.x + (stage.w / 2) * 1.07).toBeLessThanOrEqual(W)
+    }
+  })
+})
 
 describe('the flock on the night hill', () => {
   it.each(cases)('finds everybody a place on $name with $squares squares, clear of the dog, the stage and the fence', ({ hill, most }) => {

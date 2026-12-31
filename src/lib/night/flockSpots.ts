@@ -25,7 +25,8 @@ export function nightHill({ w: W, h: H, skyPart = 0.54, foot = 10, squares }: Hi
   // the fence a quarter in, the night stage on the right
   const fence = { x: W * (phone ? 0.24 : 0.22), y: 0, scale: phone ? 1.35 : 1.5 }
   fence.y = ground(fence.x) + 30
-  const stage = { x: W * (phone ? 0.8 : 0.82), y: 0, w: phone ? 112 : 210 }
+  // (in the square picture a little further in, so its shell is whole)
+  const stage = { x: phone ? W * 0.8 : Math.min(W * 0.82, W - 118), y: 0, w: phone ? 112 : 210 }
   stage.y = ground(stage.x) + (phone ? 52 : 46)
   // the patchwork quilt lying on the grass at the front left (Hanna, 4 December 2026): drawn flat,
   // then laid down in perspective (squashed and leaning); in January just an empty blanket edge
@@ -44,6 +45,23 @@ export function nightHill({ w: W, h: H, skyPart = 0.54, foot = 10, squares }: Hi
   return { W, H, phone, skyPart, foot, top, ground, fence, stage, quilt }
 }
 export type NightHill = ReturnType<typeof nightHill>
+
+/**
+ * Where the night instruments stand, the back ones first: up to four (six on a computer) in front, the others a little
+ * smaller behind them. On a phone no more than four of those fit beside each other: from the ninth on both rows are
+ * smaller, with as many in front as behind.
+ */
+export function instrumentSpots({ W, phone, stage }: NightHill, n: number): { x: number; y: number; scale: number }[] {
+  const many = phone && n > 8
+  const front = many ? Math.ceil(n / 2) : Math.min(n, phone ? 4 : 6)
+  const row = (count: number, span: number, dy: number, scale: number) =>
+    Array.from({ length: count }, (_, k) => {
+      // a narrow scene cuts the shell off: the last instrument still stands in it whole
+      return { x: Math.min(stage.x + (count === 1 ? 0 : (k / (count - 1) - 0.5) * stage.w * span), W - 15 * scale), y: stage.y + dy, scale }
+    })
+  const [large, small] = many ? [0.66, 0.56] : phone ? [0.85, 0.68] : [1.25, 1]
+  return [...row(n - front, many ? 0.68 : 0.55, many ? -11 : -10, small), ...row(front, 0.8, 2, large)]
+}
 
 /** The jump runs from this far left of the fence to this far right of it, and this high. */
 export const JUMP = { from: -50, to: 40, up: 26 } as const

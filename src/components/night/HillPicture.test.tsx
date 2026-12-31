@@ -104,4 +104,12 @@ describe('the hill of the Night scene', () => {
     expect(wide(7)).toBe(wide(12))
     expect(wide(1234)).toBeGreaterThan(8.5 * 0.6 * 5)
   })
+
+  it('is large enough to read in the tall share picture (T-0315), and as it was on a phone', async () => {
+    const { MoreSign } = await import('./HillPicture')
+    const size = (phone: boolean, share: boolean) => Number(render(<svg><MoreSign more={16} x={0} y={0} phone={phone} share={share} /></svg>).container.querySelector('text')!.getAttribute('font-size'))
+    // the picture is 540 wide and shown about 390 px wide
+    expect((size(true, true) * 390) / 540).toBeGreaterThan(9)
+    expect([size(true, false), size(false, false), size(false, true)]).toEqual([7, 8.5, 8.5])
+  })
 })

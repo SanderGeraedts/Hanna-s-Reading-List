@@ -11,7 +11,7 @@ import { groundFile } from '#/lib/gameArt/names'
 import { GARDEN_VIEWS, UNIT, backToFront, crowdSize, freeSpot, fromLawn, grabBox, lawnPoint, onGrass } from '#/lib/gameArt/lawn'
 import type { GardenView } from '#/lib/gameArt/lawn'
 import { AreaBackdrop, EmptyLine, GardenThing, middleAbove, thingFile } from './GardenArt'
-import { AreaRow, GrowCard, areaSaid, boxAround, cardSpot, hangSpot, lower, plural } from './GardenAreas'
+import { AreaRow, GrowCard, areaSaid, boxAround, cardSpot, hangSpot, lowSpot, lower, plural, roomInSight } from './GardenAreas'
 import { useSecondTap } from '../useSecondTap'
 import { useStillTouch } from './useStillTouch'
 import type { WalledPlay } from './useWalledGarden'
@@ -250,14 +250,16 @@ export function GardenGame({ books, days, garden, onChange, walled, volume }: Pr
 
   /** The question, before anything grows. `feet`: where the first one hangs meanwhile. */
   const askFor = (from: Sel, onto: Thing, letGo: { px: number; py: number }) => {
-    const dot = (svgRef.current?.getBoundingClientRect().width ?? 0) / (wide * UNIT)
+    const picture = svgRef.current?.getBoundingClientRect()
+    const dot = (picture?.width ?? 0) / (wide * UNIT)
     const twin = lawnPoint(view, onto.x, onto.y)
     const own = from.kind === 'thing' && placed.find((t) => t.id === from.id)
     const feet = hangSpot(view, onto.code, letGo, twin, own ? lawnPoint(view, own.x, own.y) : letGo, much)
     const around = boxAround(view, onto.code, [feet, twin], much)
+    const room = roomInSight()
     setSelected(null)
     setSaid('')
-    setAsk({ from, onto: onto.id, code: onto.code, feet, spot: cardSpot(view, around, dot) })
+    setAsk({ from, onto: onto.id, code: onto.code, feet, spot: cardSpot(view, around, dot) ?? lowSpot(view, around, dot, room.to - room.from, (picture?.left ?? 0) - 8) })
   }
   const askNearest = (t: Thing) => {
     const twin = twinIn(t.code, t.id).sort((p, q) => Math.hypot(p.x - t.x, p.y - t.y) - Math.hypot(q.x - t.x, q.y - t.y))[0]
@@ -490,7 +492,7 @@ export function GardenGame({ books, days, garden, onChange, walled, volume }: Pr
           <g
             key={p.id}
             data-placed={p.id}
-            className={`wg-placed${lifted ? ' wg-lifted' : ''}${picked === p ? ' wg-picked' : ''}`}
+            className={`wg-placed${lifted ? ' wg-lifted' : ''}${picked === p ? ' wg-picked' : ''}${ask?.onto === p.id ? ' wg-asked' : ''}`}
             transform={`translate(${px} ${py})`}
             role="button"
             tabIndex={0}

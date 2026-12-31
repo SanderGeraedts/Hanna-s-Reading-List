@@ -18614,6 +18614,8 @@ html[data-season='winter'] {
   position: absolute;
   z-index: 6;
   width: 322px;
+  /* on the narrowest phone: 8 px free on both sides (T-0315) */
+  max-width: calc(100vw - 16px);
   margin: 0;
 }
 .wg-ask .side-panel {

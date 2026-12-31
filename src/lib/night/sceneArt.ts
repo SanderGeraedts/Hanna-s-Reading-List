@@ -1,7 +1,7 @@
 // Written by scripts/render-night.mjs (`pnpm run render:night`). Don't edit it by hand.
 
 /** Changes with every new render: the pictures are kept for good on her device, so a new one needs a new address. */
-export const NIGHT_ART = 'cf239a3440'
+export const NIGHT_ART = '7d4fbf4f06'
 
 type Tones = [middle: string, darkest: string, lightest: string]
 export interface HillArt {
@@ -52,10 +52,10 @@ export const SCENE_ART: { hills: Record<string, HillArt>; blankets: Tones[]; siz
     },
     "square": {
       "tones": {
-        "winter": ["#7d87c2", "#7782bf", "#868dc4"],
+        "winter": ["#7d87c2", "#7782bf", "#878ec4"],
         "spring": ["#538869", "#487d5e", "#83aa8a"],
         "summer": ["#306857", "#285c4e", "#5b9271"],
-        "autumn": ["#896a4b", "#80583a", "#a88557"]
+        "autumn": ["#896b4b", "#805a3b", "#a88557"]
       },
       "at": {
         "size": [540, 540],
@@ -63,9 +63,9 @@ export const SCENE_ART: { hills: Record<string, HillArt>; blankets: Tones[]; siz
         "top": 324.00000000000006,
         "edge": [352.00000000000006, 334.00000000000006, 352.00000000000006],
         "fence": [118.8, 370.5263681845236, 1.5],
-        "stage": [442.79999999999995, 388.3551176903781, 210],
+        "stage": [422, 386.5910425868233, 210],
         "fenceBox": [93.2, 336.4, 51.1, 38.4],
-        "shellBox": [330.7, 264.8, 224.3, 141.6]
+        "shellBox": [309.9, 263, 224.3, 141.6]
       }
     },
     "tall": {
