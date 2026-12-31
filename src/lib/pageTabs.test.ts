@@ -210,6 +210,7 @@ describe('pages with tabs at the top (15 Dec 2026)', () => {
   })
   it('Series, Stats and Albums are tabs of My books, which a pinned old tab becomes', () => {
     expect(tabOf('stats')).toBe('books')
+    expect(tabOf('about')).toBe('books')
     expect(openHub('books')).toBe('series')
     expect(cleanTabs(['shelf', 'albums', 'series', 'stats', 'darts'])).toEqual(['shelf', 'books', 'darts'])
   })

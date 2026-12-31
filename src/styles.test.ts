@@ -164,3 +164,10 @@ describe('Packing on a computer (T-0296 review)', () => {
     expect(prop(rule('.pk-svg'), 'justify-self')).toBe('center')
   })
 })
+
+describe('the five tabs of My books (T-0294)', () => {
+  it('show only their names up to 540 px, where a finger’s bigger tabs with emoji would stick out of the pill', () => {
+    expect(css).toMatch(/@media \(max-width: 540px\) \{\n  \.hub-tabs-books \.hub-emoji \{\n    display: none;/)
+    expect(css).toMatch(/@media \(max-width: 350px\) \{\n  \.hub-tabs-books \.tab \{\n    padding-inline: 0\.35rem;/)
+  })
+})

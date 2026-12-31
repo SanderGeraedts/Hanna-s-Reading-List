@@ -97,6 +97,7 @@ import {
 } from '#/lib/dashboardLayout'
 import type { ArrowKey, BlockId, Columns, SectionId } from '#/lib/dashboardLayout'
 import { ReadingTodayCard } from './ReadingTodayCard'
+import { slowOn } from '#/lib/slowBooksStore'
 import { DayStrip, useDayPart } from './DayStrip'
 import { foldedAway, loadUses, noteShown, noteUsed, saveUses } from '#/lib/blockFold'
 import { useDartsFrom } from './darts/useDarts'
@@ -580,7 +581,7 @@ export function Dashboard({
   const gardenLine = waitingLine(gardenSeen.plants, gardenSeen.unlocked, gardenSeen.scenery)
   const gardenWaiting = gardenLine && onOpenGarden ? { line: gardenLine, onVisit: onOpenGarden } : undefined
   // her challenges without the extras entry; the extras feed Treat yourself's lines (T-0139)
-  const [ownChallenges, , extrasNotSent, treatExtras, saveTreatExtras, , , updateExtras, extrasHeard] = useOwnChallenges(accountId)
+  const [ownChallenges, , extrasNotSent, treatExtras, saveTreatExtras, , , updateExtras, extrasHeard, extrasKnown] = useOwnChallenges(accountId)
   // a new personal record (1 Dec 2026): a gold line in Waiting for you until she says Nice; what
   // this device last showed is kept on this device only
   const records = useMemo(() => marksOf(personalRecords(books, new Date(), kept)), [books, kept])
@@ -858,6 +859,8 @@ export function Dashboard({
         onOpenDarts={onOpenDarts}
         onOpenBracket={onOpenBracket}
         onOpenOrchestra={onOpenOrchestra}
+        // "Still in the mood for this one?" (T-0294), once her switches are known
+        askStill={loaded && extrasKnown !== 'waiting' && slowOn(treatExtras.slow, 'q')}
       />
     ),
     yourweek: (

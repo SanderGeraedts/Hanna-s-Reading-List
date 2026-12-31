@@ -22,7 +22,9 @@ import { tidyTitle } from '#/lib/titles'
 import { POSES, poseLabel, poseOf, posePatch } from '#/lib/pose'
 import type { BookPose } from '#/lib/pose'
 import type { SeriesInfo } from '#/lib/series'
+import { sleepReadIds } from '#/lib/sleepSeries'
 import type { SeriesChoice } from '#/lib/sleepSeries'
+import { slowHint as slowHintText } from '#/lib/aboutMe'
 import { StarRating } from './StarRating'
 import { ROUND, useAsk, useSidePanel } from './Dialog'
 import { Cover } from './common'
@@ -128,6 +130,8 @@ interface Props {
   next?: { offer: NextOffer; onStart: () => void; onAddWish: () => void }
   /** Up next (upNext.ts), for a book on her pile: whether it is in it, and the button's action */
   upNext?: { on: boolean; onToggle: () => void }
+  /** the hint before a slow kind of book (T-0294); left out when she turned it off */
+  slowHint?: { groups: ReturnType<typeof seriesGroups>; onAbout: () => void }
   /** the Someday shelf (D-0133), for an unread want-to-read book: which side it is on, whether the pile is full (D-0138), and the move */
   someday?: { on: boolean; full?: boolean; onMove: () => void; onSleep?: () => void }
   /**
@@ -324,8 +328,12 @@ export function BookPanel({
   focusStart = false,
   next,
   upNext,
+  slowHint,
   someday,
 }: Props) {
+  // only for a book she hasn't started; the shelf's own series groups are reused (they are the slow part)
+  const slowGroups = book.status === 'want' && !book.wish ? slowHint?.groups : undefined
+  const slowText = useMemo(() => (slowGroups ? slowHintText(book, shelf, sleepReadIds(shelf, slowGroups)) : null), [book, shelf, slowGroups])
   /** Not now / OK on the next-book offer: only closes it, nothing is remembered */
   const [nextClosed, setNextClosed] = useState(false)
   const sheet = useSheet(onSheet, headerPx)
@@ -699,6 +707,18 @@ export function BookPanel({
           ))}
         </select>
       </label>
+      {slowText && slowHint && (
+        <div className="slow-hint">
+          <span aria-hidden>🫖</span>
+          <p>
+            <strong>One to take slowly</strong>
+          </p>
+          <p className="small-text">{slowText}</p>
+          <button type="button" className="link-btn small-text" onClick={slowHint.onAbout}>
+            See About me
+          </button>
+        </div>
+      )}
       {newEgg && <p className="small-text new-series-egg">🥚 New series egg!</p>}
       {upNext && book.status === 'want' && !book.wish && !someday?.on && (
         <button type="button" className={`btn small up-next-toggle${upNext.on ? ' active' : ''}`} aria-pressed={upNext.on} onClick={upNext.onToggle}>

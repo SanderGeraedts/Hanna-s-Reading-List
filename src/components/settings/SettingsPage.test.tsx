@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { OwnChallenge } from '#/lib/ownChallenges'
 import type { Extras } from '#/lib/extras'
+import { setSlow } from '#/lib/slowBooksStore'
 
 /** ⚙️ Settings (T-0274), with her account's list on a pretend server that can be slow or away. */
 
@@ -56,6 +57,8 @@ function App({ accountId = ME as string | null, section }: { accountId?: string 
         dartsLook={darts.game ? { note: null } : null}
         holiday={extras.holiday}
         onHoliday={(change) => updateExtras((now) => ({ ...now, holiday: change(now.holiday) }))}
+        slow={extras.slow}
+        onSlow={(which, on) => updateExtras((now) => ({ ...now, slow: setSlow(now.slow, which, on) }))}
         known={known}
         account={accountId ? { email: 'reader@example.com', sync: 'saved', onSignOut: async () => {} } : undefined}
         section={section}
@@ -97,6 +100,33 @@ describe('what the page holds', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
     openFold('Prediction brackets')
     expect(screen.getByRole('checkbox', { name: /World Championship/ })).toBeTruthy()
+  })
+
+  it('Slow books: both on at first, each off by itself, kept in her account (T-0294)', async () => {
+    render(<App />)
+    const hint = (await screen.findByRole('checkbox', { name: 'A hint before a slow kind of book' })) as HTMLInputElement
+    const question = screen.getByRole('checkbox', { name: 'A question when a book lies still' }) as HTMLInputElement
+    expect([hint.checked, question.checked]).toEqual([true, true])
+    fireEvent.click(question)
+    expect([hint.checked, question.checked]).toEqual([true, false])
+    await waitFor(() => expect(onServer().slow).toEqual({ q: 0, u: expect.any(Number) }))
+    fireEvent.click(question)
+    fireEvent.click(hint)
+    await waitFor(() => expect(onServer().slow).toEqual({ h: 0, u: expect.any(Number) }))
+  })
+
+  it('an app from before the switches saves without them: this device puts them back', async () => {
+    const { unmount } = render(<App />)
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'A question when a book lies still' }))
+    await waitFor(() => expect(onServer().slow?.q).toBe(0))
+    unmount()
+    // the older app: every key it knows, without `slow`
+    const { slow: _, ...older } = onServer()
+    server.list = [extrasEntry(older, 2026)]
+    render(<App />)
+    await waitFor(() => expect(onServer().slow?.q).toBe(0))
+    expect(onServer().darts?.n).toBe('Queen')
+    expect((await screen.findByRole('checkbox', { name: 'A question when a book lies still' }) as HTMLInputElement).checked).toBe(false)
   })
 
   it('signed out: no Account group, and everything is "On this device"', () => {
@@ -215,7 +245,7 @@ describe('nothing she saved is lost', () => {
     render(<App section="darts" />)
     expect(screen.queryByLabelText('Nickname')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Set holiday' })).toBeNull()
-    expect(screen.getAllByText('One moment…')).toHaveLength(3)
+    expect(screen.getAllByText('One moment…')).toHaveLength(4)
     await act(async () => server.answer!())
     expect(nick().value).toBe('Queen')
     expect((screen.getByLabelText("Opponent's name") as HTMLInputElement).value).toBe('Wormy')
@@ -232,7 +262,7 @@ describe('nothing she saved is lost', () => {
   it('her data out of reach on a device that never had it: no empty fields to save from', async () => {
     server.mode = 'fail'
     render(<App />)
-    await waitFor(() => expect(screen.getAllByText("Couldn't load this. Reload the app when you're online.")).toHaveLength(3))
+    await waitFor(() => expect(screen.getAllByText("Couldn't load this. Reload the app when you're online.")).toHaveLength(4))
     expect(screen.queryByLabelText('Nickname')).toBeNull()
     expect(server.saves).toEqual([])
   })

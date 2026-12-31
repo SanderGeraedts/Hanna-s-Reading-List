@@ -162,7 +162,7 @@ describe('pages with tabs at the top (15 Dec 2026)', () => {
     )
     expect(pages().getByRole('button', { name: 'My books' }).className).toContain('active')
     const tabs = within(screen.getByRole('tablist', { name: 'My books' }))
-    expect(tabs.getAllByRole('tab').map((t) => t.textContent)).toEqual(['🗂️ Series', '📈 Stats', '🖼️ Albums', '✍️ Authors'])
+    expect(tabs.getAllByRole('tab').map((t) => t.textContent)).toEqual(['🗂️ Series', '📈 Stats', '🪞 About me', '🖼️ Albums', '✍️ Authors'])
     fireEvent.click(tabs.getByRole('tab', { name: '🖼️ Albums' }))
     expect(onView).toHaveBeenCalledWith('albums')
   })

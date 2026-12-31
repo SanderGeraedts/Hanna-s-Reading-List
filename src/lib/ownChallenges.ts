@@ -1,3 +1,4 @@
+import type { SlowBooks } from './slowBooksStore'
 import type { Book, BookFormat } from './library'
 import { FORMAT_LABELS, formatsOf, timesRead } from './library'
 import { authorKey, pubYear } from './bingo'
@@ -176,6 +177,8 @@ export interface OwnChallenge {
   sdMonth?: SdMonth
   /** only on the extras entry: her seat in the orchestra (T-0281, D-0150) */
   seat?: string
+  /** only on the extras entry: the switches of Slow books (T-0294) */
+  slow?: SlowBooks
 }
 
 export const RULE_LABELS: Record<RuleKind, string> = {

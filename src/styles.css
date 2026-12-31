@@ -28973,3 +28973,151 @@ button.past-bracket-btn:hover {
     transition: none !important;
   }
 }
+
+/* ---- 🪞 About me (T-0294): kinds of books, this year next to last year, the hint and the question ---- */
+.about-page .dash-card {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+.about-page .dash-card :is(h2, h3, p) {
+  margin: 0;
+}
+.about-two,
+.about-years {
+  display: grid;
+  gap: var(--gap-cards);
+  grid-template-columns: minmax(0, 1fr);
+}
+.about-lead {
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
+  font-size: var(--fs-section);
+  line-height: 1.35;
+  color: var(--title);
+  overflow-wrap: anywhere;
+}
+.about-page .hbars li {
+  grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr) 2.2rem;
+}
+.about-years .hbars li {
+  grid-template-columns: 3rem minmax(0, 1fr) 2.2rem;
+}
+.about-label {
+  display: grid;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.about-covers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: end;
+}
+.about-years h3 {
+  font-size: var(--fs-large);
+}
+.about-years .hbars {
+  margin-top: var(--space-2);
+}
+.about-soon {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.about-soon li {
+  display: grid;
+  grid-template-columns: 1.6rem 1fr;
+  gap: 6px;
+}
+.about-page > .about-foot {
+  margin: 0;
+  text-align: center;
+  color: var(--header-ink);
+}
+.dashboard .about-foot .link-btn {
+  color: var(--header-ink);
+  text-decoration: underline;
+}
+@media (min-width: 760px) {
+  .about-two:has(> :nth-child(2)),
+  .about-years {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .about-lead {
+    font-size: var(--fs-title);
+  }
+}
+.slow-hint,
+.still-ask {
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: var(--radius-picture);
+  background: var(--pastel-lilac-soft);
+  color: var(--text);
+}
+.slow-hint {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+  margin-bottom: var(--space-3);
+}
+.slow-hint > :not(span) {
+  grid-column: 2;
+  margin: 0;
+}
+.slow-hint > span {
+  font-size: var(--fs-section);
+  line-height: 1.3;
+}
+.slow-hint .link-btn {
+  justify-self: start;
+}
+.reading-row.lies-still {
+  flex-wrap: wrap;
+}
+.still-ask {
+  flex: 1 0 100%;
+  display: grid;
+  gap: 10px;
+}
+.still-ask p {
+  margin: 0;
+}
+.still-ask-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.still-said:empty {
+  display: none;
+}
+@media (pointer: coarse) {
+  .still-ask .btn,
+  .slow-hint .link-btn {
+    min-height: var(--tap);
+  }
+  /* in the middle of a line: only the part you can tap is a finger high */
+  .about-foot .link-btn {
+    position: relative;
+  }
+  .about-foot .link-btn::after {
+    content: '';
+    position: absolute;
+    inset: calc((100% - var(--tap)) / 2) 0;
+  }
+}
+/* five tabs fit on a phone without their emoji; with a finger's bigger tabs they need 540 px */
+@media (max-width: 540px) {
+  .hub-tabs-books .hub-emoji {
+    display: none;
+  }
+}
+/* and on the smallest phones with a little less room beside the names */
+@media (max-width: 350px) {
+  .hub-tabs-books .tab {
+    padding-inline: 0.35rem;
+  }
+}

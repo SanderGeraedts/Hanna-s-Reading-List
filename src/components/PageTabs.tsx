@@ -4,7 +4,7 @@ import { requestBookshop } from './bookshop/bookshopRequest'
 import { DEFAULT_TABS, HUBS, MAX_TABS, addNightOnce, addTab, defaultTabs, moveTab, readTabs, removeTab, subOf, subscribeTabs, tabOf, underMore, writeTabs } from '#/lib/pageTabs'
 import type { TabId } from '#/lib/pageTabs'
 
-export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'lookback' | 'year' | 'books' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'sweets' | 'macarons' | 'worlds' | 'treats' | 'settings'
+export type View = 'shelf' | 'dashboard' | 'series' | 'stats' | 'challenges' | 'calendar' | 'creatures' | 'garden' | 'village' | 'aquarium' | 'veg' | 'tree' | 'night' | 'darts' | 'albums' | 'games' | 'bracket' | 'popup' | 'lookback' | 'year' | 'books' | 'valley' | 'azplan' | 'nook' | 'passport' | 'authors' | 'about' | 'sweets' | 'macarons' | 'worlds' | 'treats' | 'settings'
 
 export const VIEWS = [
   { view: 'shelf', icon: '📚', label: 'Bookshelf' },
@@ -106,10 +106,12 @@ export function HubTabs({ view: page, onView }: { view: string; onView: (view: V
   // (Darts has its own tab row inside the page: Bracket / Season / Players / More, T-0245)
   if (!hub) return null
   return (
-    <div className="tabs hub-tabs" role="tablist" aria-label={tabInfo(hub.id as TabId).label}>
+    <div className={`tabs hub-tabs hub-tabs-${hub.id}`} role="tablist" aria-label={tabInfo(hub.id as TabId).label}>
       {hub.subs.map((x) => (
         <button key={x.view} type="button" role="tab" className={x.view === view ? 'tab active' : 'tab'} aria-selected={x.view === view} onClick={() => onView(x.view as View)}>
-          {x.label}
+          {/* five tabs with their emoji don't fit on a phone: My books shows only the names there (T-0294) */}
+          <span className="hub-emoji">{x.label.slice(0, x.label.indexOf(' ') + 1)}</span>
+          {x.label.slice(x.label.indexOf(' ') + 1)}
         </button>
       ))}
     </div>
