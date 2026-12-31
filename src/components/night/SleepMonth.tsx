@@ -6,7 +6,7 @@ import type { ShelfSpot } from '#/lib/sleepMonth'
 import { Cover } from '../common'
 import { useSleepMonth } from '../useSleepMonth'
 import { BLANKETS } from '#/lib/night/blankets'
-import { useCame } from './HillPicture'
+import { useCame } from '../Piece'
 import { blanketSrc, plankSrc, sleepMoonSrc } from '#/lib/night/scenePictures'
 
 const stars = (r: number | undefined) => (r ? `${'★'.repeat(Math.floor(r))}${r % 1 ? '½' : ''}` : '')

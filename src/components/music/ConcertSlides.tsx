@@ -4,7 +4,9 @@ import { concertStage, fitName, INSTRUMENT_BOX, orchestraWords } from '#/lib/mus
 import { OBOE_CHAIR } from '#/lib/music/seat'
 import { practiceDaysLine } from '#/lib/practice'
 import { ShareButton } from '../ShareButton'
-import { ConcertInstrument, Ribbon, ribbonAt } from './ConcertInstruments'
+import { useNear } from '../useNear'
+import { orchestraPicture } from '#/lib/music/instrumentPictures'
+import { InstrumentPiece, Ribbon, ribbonAt, ribbonSize } from './ConcertInstruments'
 
 /**
  * The year's concert and its programme (T-0156 Design B4, B5), in the wrap-up story and on the
@@ -20,8 +22,12 @@ const WOOD_LIP = '#c8925c'
 const GRASS = '#2e4a3e'
 const GRASS_LIP = '#3f6352'
 
+/** The page's own scroll box; the window for the wrap-up story, which lies over the page and which that box never sees. */
+const scrollBox = (el: Element) => (el.closest('.story-backdrop') ? null : el.closest('.dashboard'))
+
 /** `onHer`: a tap on her own instrument in the drawing (T-0281), a shortcut for the pointer only. */
 export function ConcertSlide({ music, playing = false, onHer }: { music: YearMusic; playing?: boolean; onHer?: () => void }) {
+  const { at, near } = useNear('500px 0px', scrollBox)
   const days = practiceDaysLine(music.practiceDays)
   if (music.bandstand === null && music.musicians.length === 0) return null
   const stage = concertStage(music.musicians, music.her)
@@ -35,7 +41,7 @@ export function ConcertSlide({ music, playing = false, onHer }: { music: YearMus
   const scallop = (W - 8) / 12
   const herH = her ? INSTRUMENT_BOX[her.instrument].h * her.scale : 0
   return (
-    <div className={`concert-slide${playing ? ' playing' : ''}`}>
+    <div ref={at} className={`concert-slide${playing ? ' playing' : ''}`}>
       {/* with a tap the box is the drawing's own shape, so her place in it is a plain percentage */}
       <div className={onHer && 'concert-tappable'} style={onHer && { aspectRatio: `${W} / ${H}`, maxWidth: `calc(46vh * ${W / H})` }}>
       <svg className="concert-scene" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${concertName(music)}. ${orchestraWords(music.musicians, music.her)}`}>
@@ -78,13 +84,16 @@ export function ConcertSlide({ music, playing = false, onHer }: { music: YearMus
         {stage.places.map((p, i) => {
           const box = INSTRUMENT_BOX[p.instrument]
           const [rx, ry] = ribbonAt[p.instrument]
+          const picture = orchestraPicture(p.instrument)
+          const [from, to] = picture.foot
           return (
             <g key={p.id} data-instrument={p.instrument} data-place={p.id} transform={`translate(${p.x} ${p.y})`}>
+              <ellipse cx={((from + to) / 2) * p.scale} cy={0} rx={((to - from) / 2 + 2.5) * p.scale} ry={2.4 * p.scale} fill="#120c22" opacity={0.3} />
               <g className="concert-instrument" style={{ animationDelay: `${(i % 5) * 0.45}s` }}>
                 <g transform={`scale(${p.scale})`}>
-                  <ConcertInstrument instrument={p.instrument} />
+                  <InstrumentPiece picture={picture} wanted={near} />
                   <g transform={`translate(${rx} ${ry})`}>
-                    <Ribbon colour={p.colour} size={p.her ? 0.75 : 0.68} />
+                    <Ribbon colour={p.colour} size={ribbonSize(p.instrument, p.her)} />
                   </g>
                   {p.her && (
                     <text className="concert-star" x={0} y={-box.h - 4} fontSize={14} textAnchor="middle" fill="#f7d774" stroke="#8a6414" strokeWidth={0.6}>

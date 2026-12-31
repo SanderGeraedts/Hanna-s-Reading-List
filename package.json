@@ -17,6 +17,7 @@
     "render:garden": "node scripts/render-garden.mjs",
     "render:nook": "node scripts/render-nook.mjs",
     "render:night": "node scripts/render-night.mjs",
+    "render:instruments": "node scripts/render-instruments.mjs",
     "render:sweets": "node scripts/render-sweets.mjs",
     "render:games": "node scripts/render-games.mjs",
     "render:toys": "node scripts/render-toys.mjs",

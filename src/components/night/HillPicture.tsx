@@ -1,37 +1,13 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import type { Season } from '#/lib/garden/seasons'
 import type { NightHill } from '#/lib/night/flockSpots'
-import { SIGN, dogPicture, fetchPicture, groundColour, hillFrom, hillSrc, isThere, layoutOf, signSrc, starSrc } from '#/lib/night/scenePictures'
+import { SIGN, dogPicture, groundColour, hillFrom, hillSrc, layoutOf, signSrc, starSrc } from '#/lib/night/scenePictures'
+import { Piece, useCame } from '../Piece'
 
 /**
  * The rendered pieces of the 🌙 Night scene (T-0304, D-0167). In the hidden share copy (`share`) a picture's
  * address stands in `data-src`: nothing is fetched for it until she taps Share (`nightShare.ts`).
  */
-
-interface PieceProps {
-  src: string
-  share: boolean
-  x: number
-  y: number
-  width: number
-  height: number
-  className?: string
-  opacity?: number
-  stretch?: boolean
-}
-
-/** Whether a picture has come; asked for from the moment it is `wanted`. */
-export function useCame(src: string, wanted = true) {
-  const watch = useCallback((tell: () => void) => (wanted ? fetchPicture(src, tell) : () => {}), [src, wanted])
-  return useSyncExternalStore(watch, () => wanted && isThere(src), () => false)
-}
-
-/** One picture in the drawing, from the moment it is there. */
-export function Piece({ src, share, stretch, ...place }: PieceProps) {
-  const came = useCame(src, !share)
-  if (!came && !share) return null
-  return <image {...(share ? { 'data-src': src } : { href: src })} {...(stretch && { preserveAspectRatio: 'none' })} {...place} />
-}
 
 /**
  * A star she earned: a puffy golden one, `a` wide, or a round one of `size` until its picture is there. The
