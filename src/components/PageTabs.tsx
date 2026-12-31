@@ -83,14 +83,20 @@ interface NavProps {
   onBookshop: () => void
   /** A red dot on the Darts tab: a prediction bracket has something to fill in (Hanna, 6 and 15 Dec 2026). */
   dartsDue?: number
+  /** A gold dot on Worlds: something small to see in one of them (T-0295). Not Darts' red one: nothing waits for her. */
+  worldsDot?: boolean
 }
 
+/** What the gold dot says. */
+const SMALL = ', something small to see'
+
 /** A tab's icon, with the small red dot when something waits. */
-function DotIcon({ icon, dot }: { icon: string; dot: boolean }) {
+function DotIcon({ icon, dot, gold = false }: { icon: string; dot: boolean; gold?: boolean }) {
   return (
     <span aria-hidden className="bracket-tab-icon">
       {icon}
       {dot && <span className="bracket-due-dot" />}
+      {gold && <span className="gold-dot" />}
     </span>
   )
 }
@@ -99,7 +105,7 @@ function DotIcon({ icon, dot }: { icon: string; dot: boolean }) {
  * The tabs at the top of a page that holds several (Hanna, 15 Dec 2026): My year, My books and
  * so on. Nothing for any other page. The same look as the tabs in the add-a-book sheet.
  */
-export function HubTabs({ view: page, onView }: { view: string; onView: (view: View) => void }) {
+export function HubTabs({ view: page, onView, goldAt = null }: { view: string; onView: (view: View) => void; /** the tab with something small to see (T-0295) */ goldAt?: string | null }) {
   // a page of a tab (the Pop-up book in Look back) shows that tab as selected
   const view = subOf(page)
   const hub = HUBS.find((h) => h.subs.some((x) => x.view === view))
@@ -110,8 +116,12 @@ export function HubTabs({ view: page, onView }: { view: string; onView: (view: V
       {hub.subs.map((x) => (
         <button key={x.view} type="button" role="tab" className={x.view === view ? 'tab active' : 'tab'} aria-selected={x.view === view} onClick={() => onView(x.view as View)}>
           {/* five tabs with their emoji don't fit on a phone: My books shows only the names there (T-0294) */}
-          <span className="hub-emoji">{x.label.slice(0, x.label.indexOf(' ') + 1)}</span>
+          <span className="hub-emoji">
+            {x.label.slice(0, x.label.indexOf(' ') + 1)}
+            {goldAt === x.view && <span className="gold-dot" />}
+          </span>
           {x.label.slice(x.label.indexOf(' ') + 1)}
+          {goldAt === x.view && <span className="visually-hidden">{SMALL}</span>}
         </button>
       ))}
     </div>
@@ -136,7 +146,7 @@ function useCloseOutside(open: boolean, close: () => void, inside: React.RefObje
 }
 
 /** What More holds: the pages that aren't tabs, the Bookshop in its place, ✏️ Pick my tabs and ⚙️ Settings (T-0274). */
-function MoreMenu({ view, tabs, className, go, onBookshop, onPick }: { view: View; tabs: TabId[]; className: string; go: (to: View) => void; onBookshop: () => void; onPick: () => void }) {
+function MoreMenu({ view, tabs, worldsDot, className, go, onBookshop, onPick }: { view: View; tabs: TabId[]; worldsDot: boolean; className: string; go: (to: View) => void; onBookshop: () => void; onPick: () => void }) {
   return (
     <div className={className} role="menu" aria-label="More pages">
       {underMore(tabs).map((id) => {
@@ -149,7 +159,8 @@ function MoreMenu({ view, tabs, className, go, onBookshop, onPick }: { view: Vie
             aria-current={id === tabOf(view) ? 'page' : undefined}
             onClick={() => (id === 'bookshop' ? onBookshop() : go(id))}
           >
-            <span aria-hidden>{t.icon}</span> {t.label}
+            <DotIcon icon={t.icon} dot={false} gold={id === 'worlds' && worldsDot} /> {t.label}
+            {id === 'worlds' && worldsDot && <span className="visually-hidden">{SMALL}</span>}
           </button>
         )
       })}
@@ -167,7 +178,7 @@ function MoreMenu({ view, tabs, className, go, onBookshop, onPick }: { view: Vie
 const moreButton = () => [...document.querySelectorAll<HTMLElement>('nav[aria-label="Pages"] [aria-haspopup="menu"]')].find((b) => b.offsetParent) ?? null
 
 /** The More button, its menu and the Pick my tabs sheet, shared by the tabs at the top and the phone's bar. */
-function useMore(view: View, tabs: TabId[], onView: (view: View) => void, onBookshop: () => void, className: string) {
+function useMore(view: View, tabs: TabId[], onView: (view: View) => void, onBookshop: () => void, className: string, worldsDot: boolean) {
   const [open, setOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const close = () => setOpen(false)
@@ -175,6 +186,7 @@ function useMore(view: View, tabs: TabId[], onView: (view: View) => void, onBook
     <MoreMenu
       view={view}
       tabs={tabs}
+      worldsDot={worldsDot}
       className={className}
       go={(to) => {
         setOpen(false)
@@ -199,10 +211,10 @@ function useMore(view: View, tabs: TabId[], onView: (view: View) => void, onBook
  * The pages at the top on a computer (hidden on a phone, where the page bar does this): her five
  * tabs, one click each, and ⋯ More for the rest (Hanna, 3 Dec 2026).
  */
-export function PageTabs({ view, onView, onBookshop, dartsDue = 0 }: NavProps) {
+export function PageTabs({ view, onView, onBookshop, dartsDue = 0, worldsDot = false }: NavProps) {
   const [tabs] = useMyTabs()
   const wrap = useRef<HTMLDivElement>(null)
-  const more = useMore(view, tabs, onView, onBookshop, 'page-more')
+  const more = useMore(view, tabs, onView, onBookshop, 'page-more', worldsDot)
   useCloseOutside(more.open, more.close, wrap)
   return (
     <nav className="page-tabs" aria-label="Pages">
@@ -210,17 +222,18 @@ export function PageTabs({ view, onView, onBookshop, dartsDue = 0 }: NavProps) {
         const t = tabInfo(id)
         const current = id === tabOf(view)
         const dot = id === 'darts' && dartsDue > 0
+        const gold = id === 'worlds' && worldsDot
         return (
           <button
             key={id}
             type="button"
             className={current ? 'page-tab active' : 'page-tab'}
             aria-current={current ? 'page' : undefined}
-            aria-label={dot ? `${t.label}: something to fill in` : t.label}
+            aria-label={dot ? `${t.label}: something to fill in` : gold ? t.label + SMALL : t.label}
             title={t.label}
             onClick={() => (id === 'bookshop' ? onBookshop() : onView(id))}
           >
-            <DotIcon icon={t.icon} dot={dot} />
+            <DotIcon icon={t.icon} dot={dot} gold={gold} />
             <span className="page-tab-label">{t.label}</span>
           </button>
         )
@@ -249,9 +262,9 @@ export function PageTabs({ view, onView, onBookshop, dartsDue = 0 }: NavProps) {
  * The phone's page bar (T-0121): her five tabs in reach of her thumb, and More for the rest. On a
  * computer the tabs at the top do this; this bar is only shown on a phone.
  */
-export function BottomBar({ view, onView, onBookshop, dartsDue = 0 }: NavProps) {
+export function BottomBar({ view, onView, onBookshop, dartsDue = 0, worldsDot = false }: NavProps) {
   const [tabs] = useMyTabs()
-  const more = useMore(view, tabs, onView, onBookshop, 'bottom-more')
+  const more = useMore(view, tabs, onView, onBookshop, 'bottom-more', worldsDot)
   return (
     <>
       {more.open && <div className="bottom-more-backdrop" onClick={more.close} />}
@@ -261,20 +274,21 @@ export function BottomBar({ view, onView, onBookshop, dartsDue = 0 }: NavProps) 
           const t = tabInfo(id)
           const current = id === tabOf(view)
           const dot = id === 'darts' && dartsDue > 0
+          const gold = id === 'worlds' && worldsDot
           return (
             <button
               key={id}
               type="button"
               className={current ? 'bottom-tab active' : 'bottom-tab'}
               aria-current={current ? 'page' : undefined}
-              aria-label={dot ? `${t.short}: something to fill in` : undefined}
+              aria-label={dot ? `${t.short}: something to fill in` : gold ? t.short + SMALL : undefined}
               onClick={() => {
                 more.close()
                 if (id === 'bookshop') onBookshop()
                 else onView(id)
               }}
             >
-              <DotIcon icon={t.icon} dot={dot} />
+              <DotIcon icon={t.icon} dot={dot} gold={gold} />
               <span className="bottom-tab-label">{t.short}</span>
             </button>
           )

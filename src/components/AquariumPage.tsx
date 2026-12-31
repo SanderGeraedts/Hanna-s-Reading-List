@@ -4,13 +4,16 @@ import { PageBack } from './PageBack'
 import type { Book } from '#/lib/library'
 import { FISH_NAMES, aquariumTanks, tankEvening, tankHeight, tankLine } from '#/lib/aquarium'
 import type { Fish, Tank } from '#/lib/aquarium'
-import { settle, swimStep, swimmersOf, toyScale } from '#/lib/aquariumSwim'
-import type { Flake, Swimmer } from '#/lib/aquariumSwim'
+import { bookPlace, bookSize, lookersOf, lookersTop, postOf, settle, stayClear, swimStep, swimmersOf, toyScale } from '#/lib/aquariumSwim'
+import type { BookPlace, Flake, Swimmer } from '#/lib/aquariumSwim'
 import { fishSrc, toySrc } from '#/lib/toys/pictures'
 import { FishArt, NightPlant } from './AquariumFish'
 import { useKeptDays } from './KeptDaysContext'
 import { MovingToys } from './toys/MovingToys'
 import { ToyPicture } from './toys/ToyPicture'
+import { AnswerButton, OpenBook } from './AnswerScene'
+import { useAnswerHere } from './useWorldAnswer'
+import { sandWords } from '#/lib/worldAnswers'
 import { useAllGoals } from './useYearGoal'
 
 interface Props {
@@ -45,6 +48,8 @@ export function AquariumPage({ books, accountId = null, goals: givenGoals, onSho
   const total = tanks.reduce((n, t) => n + t.fish.length, 0)
   const evening = useEvening()
   const page = useRef<HTMLDivElement>(null)
+  // the book she just finished lies open on the sand (T-0295): in the first tank she sees
+  const answer = useAnswerHere('aquarium')
   const front = useFrontTank(page, tanks.map((t) => t.year).join())
 
   return (
@@ -61,17 +66,17 @@ export function AquariumPage({ books, accountId = null, goals: givenGoals, onSho
         </p>
         {tanks.length === 0 ? (
           <section className="dash-card aq-empty">
-            <TankScene tank={{ year: year ?? new Date().getFullYear(), fish: [], months: [], chest: false }} evening={evening} />
+            <TankScene tank={{ year: year ?? new Date().getFullYear(), fish: [], months: [], chest: false }} evening={evening} book={answer} />
             <p className="aq-empty-line">{year === null ? 'Your aquarium is still empty. Finish a book and its fish swims in.' : `Nothing yet in ${year}`}</p>
           </section>
         ) : (
-          tanks.map((t) => (
+          tanks.map((t, i) => (
             <section key={t.year} className="dash-card" aria-labelledby={`aq-year-${t.year}`}>
               <h2 id={`aq-year-${t.year}`}>
                 {t.year}
               </h2>
               <p className="muted small-text">{tankLine(t)}</p>
-              <TankScene tank={t} evening={evening} front={front === t.year} onShowBook={onShowBook} />
+              <TankScene tank={t} evening={evening} front={front === t.year} onShowBook={onShowBook} book={i === 0 ? answer : null} />
             </section>
           ))
         )}
@@ -137,6 +142,8 @@ function useSwimming(
   nightRef: React.RefObject<boolean>,
   plants: readonly number[],
   swimmersRef: React.RefObject<Swimmer[]>,
+  /** the fish that look at her book on the sand; none without a book */
+  lookers: readonly string[] | null,
 ) {
   const eatenRef = useRef(onEaten)
   eatenRef.current = onEaten
@@ -146,6 +153,7 @@ function useSwimming(
   const plantsRef = useRef(plants)
   plantsRef.current = plants
   const shoal = fish.map((f) => `${f.key}:${f.x}:${f.y}:${f.school ?? ''}`).join('|')
+  const looks = lookers?.join('|') ?? null
   useEffect(() => {
     const fish = fishRef.current
     const tank = tankRef.current
@@ -157,12 +165,20 @@ function useSwimming(
     let w = 0
     let h = 0
     let wide = 0
+    let book: BookPlace | undefined
     const resize = () => {
       w = tank.clientWidth
       h = tank.clientHeight
       // a picture is half as wide again as the fish in it
       const picture = spots[0]?.querySelector<HTMLElement>('.toy')?.offsetWidth ?? 0
       wide = h > 0 ? ((picture / 1.5 / fish[0].size) * 100) / h : 0
+      if (looks === null || !(w > 0 && h > 0)) return
+      book = bookPlace(w, h)
+      tank.style.setProperty('--aq-book', String(bookSize(w)))
+      looks.split('|').forEach((key, i) => {
+        const s = swimmers.find((x) => x.key === key)
+        if (s) s.post = postOf(i, w, h)
+      })
     }
     resize()
     const place = () =>
@@ -178,11 +194,24 @@ function useSwimming(
         }
       })
     const facing: number[] = swimmers.map(() => 0)
-    if (wide > 0) {
-      settle(swimmers, w / h, wide)
-      place()
+    const begin = () => {
+      for (const s of swimmers) if (s.post) Object.assign(s, s.post)
+      if (wide > 0) settle(swimmers, w / h, wide)
+      if (book) stayClear(swimmers, book)
+      if (wide > 0 || book) place()
     }
-    if (reducedMotion() || typeof IntersectionObserver === 'undefined' || typeof requestAnimationFrame === 'undefined') return
+    begin()
+    const still = reducedMotion()
+    if (still && looks !== null) {
+      // the phone turned: they stay before the book
+      const again = () => {
+        resize()
+        begin()
+      }
+      window.addEventListener('resize', again)
+      return () => window.removeEventListener('resize', again)
+    }
+    if (still || typeof IntersectionObserver === 'undefined' || typeof requestAnimationFrame === 'undefined') return
     window.addEventListener('resize', resize)
     let raf = 0
     let last = 0
@@ -190,7 +219,7 @@ function useSwimming(
       const dt = last ? (ts - last) / 1000 : 0
       last = ts
       swimmers.forEach((s) => (s.hold = s.key === holdRef.current))
-      const eaten = swimStep(swimmers, flakesRef.current ?? [], dt, ts / 1000, h > 0 ? w / h : 2, { night: !!nightRef.current, plants: plantsRef.current, wide })
+      const eaten = swimStep(swimmers, flakesRef.current ?? [], dt, ts / 1000, h > 0 ? w / h : 2, { night: !!nightRef.current, plants: plantsRef.current, wide, book })
       if (eaten.length > 0) eatenRef.current(eaten)
       place()
       raf = requestAnimationFrame(frame)
@@ -211,11 +240,11 @@ function useSwimming(
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', resize)
     }
-  }, [tankRef, shoal, flakesRef, holdRef, nightRef, swimmersRef])
+  }, [tankRef, shoal, looks, flakesRef, holdRef, nightRef, swimmersRef])
 }
 
 /** One tank: the water, sand and decorations, her fish swimming in it, and the food she sprinkles. */
-function TankScene({ tank, evening = false, front = false, onShowBook }: { tank: Tank; evening?: boolean; front?: boolean; onShowBook?: (id: string) => void }) {
+function TankScene({ tank, evening = false, front = false, onShowBook, book = null }: { tank: Tank; evening?: boolean; front?: boolean; onShowBook?: (id: string) => void; book?: ReturnType<typeof useAnswerHere> }) {
   const [active, setActive] = useState<string | null>(null)
   // a fresh number on every tap, so the wiggle and the bubbles start again
   const [taps, setTaps] = useState(0)
@@ -235,10 +264,14 @@ function TankScene({ tank, evening = false, front = false, onShowBook }: { tank:
   const plants = tank.months
   const plantXs = useMemo(() => plants.map((_, i) => plantAt(i, plants.length)), [plants])
   const swimmersRef = useRef<Swimmer[]>([])
-  useSwimming(tankRef, tank.fish, flakesRef, holdRef, eat, nightRef, plantXs, swimmersRef)
+  const bookId = book?.answer.bookId
+  const lookers = useMemo(() => (bookId === undefined ? null : lookersOf(tank.fish, bookId, evening).map((f) => f.key)), [tank.fish, bookId, evening])
+  useSwimming(tankRef, tank.fish, flakesRef, holdRef, eat, nightRef, plantXs, swimmersRef, lookers)
   // the toys: the day's fish by day, the night creatures in the evening
   const [moving, setMoving] = useState(false)
-  const cast = front ? tank.fish.filter((f) => f.sleepy === evening && fishSrc(f.kind, f)).slice(-TOYS) : []
+  // the newest five, or first the ones that look at her book
+  const able = front ? tank.fish.filter((f) => f.sleepy === evening && fishSrc(f.kind, f)) : []
+  const cast = lookers ? [...able.filter((f) => !lookers.includes(f.key)), ...able.filter((f) => lookers.includes(f.key))].slice(-TOYS) : able.slice(-TOYS)
   const castKey = cast.map((f) => f.key).join('|')
   const tapsRef = useRef(taps)
   tapsRef.current = taps
@@ -247,7 +280,7 @@ function TankScene({ tank, evening = false, front = false, onShowBook }: { tank:
   useEffect(() => () => timers.current.forEach((t) => clearTimeout(t)), [])
 
   const feed = (e: MouseEvent<HTMLDivElement>) => {
-    if ((e.target as Element).closest('.aq-fish')) return
+    if ((e.target as Element).closest('.aq-fish, .aq-answer')) return
     // a finger just beside a small fish means that fish
     const near = nearestFish(e.currentTarget, e.clientX, e.clientY)
     if (near) return near.click()
@@ -278,7 +311,7 @@ function TankScene({ tank, evening = false, front = false, onShowBook }: { tank:
   const nightPlants = tank.nightMonths ?? []
   return (
     // a tap on the water feeds the fish; the fish themselves are the buttons
-    <div className={`aq-tank${evening ? ' aq-night' : ''}${tank.fish.length > FULL ? ' aq-full' : ''}`} style={style} data-year={tank.year} ref={tankRef} onClick={feed}>
+    <div className={`aq-tank${evening ? ' aq-night' : ''}${tank.fish.length > FULL ? ' aq-full' : ''}`} style={style} data-year={tank.year} data-answers ref={tankRef} onClick={feed}>
       <span className="aq-ray aq-ray-1" aria-hidden="true" />
       <span className="aq-ray aq-ray-2" aria-hidden="true" />
       <span className="aq-ray aq-ray-3" aria-hidden="true" />
@@ -340,6 +373,11 @@ function TankScene({ tank, evening = false, front = false, onShowBook }: { tank:
           </span>
         ))}
       </div>
+      {book && (
+        <AnswerButton key={book.answer.key} seen={book.seen} answer={{ ...book.answer, words: sandWords(book.answer, lookers?.length ?? 0, evening) }} className="aq-answer" style={{ '--aq-say': `${lookersTop(lookers?.length ?? 0)}px` } as CSSProperties}>
+          <OpenBook where="sand" colour={book.answer.colour} />
+        </AnswerButton>
+      )}
       <div className="aq-food" aria-hidden="true">
         {flakes.map((f) => (
           <span key={f.id} className="aq-flake" style={{ left: `${f.x}%`, top: `${f.y}%`, '--aq-fr': `${(f.id * 47) % 90}deg` } as CSSProperties} />
@@ -370,6 +408,7 @@ function TankScene({ tank, evening = false, front = false, onShowBook }: { tank:
             fish={f}
             evening={evening}
             toy={moving && cast.includes(f)}
+            looks={!!lookers?.includes(f.key)}
             active={active === f.key}
             taps={taps}
             canOpen={!!onShowBook}
@@ -433,6 +472,7 @@ function FishButton({
   fish,
   evening,
   toy,
+  looks,
   active,
   taps,
   canOpen,
@@ -442,6 +482,8 @@ function FishButton({
   evening: boolean
   /** it swims as a toy now: its picture makes room */
   toy: boolean
+  /** it looks at her book on the sand: awake, its nose down */
+  looks: boolean
   active: boolean
   taps: number
   canOpen: boolean
@@ -457,7 +499,7 @@ function FishButton({
   const edge = fish.x < 22 ? ' aq-label-left' : fish.x > 78 ? ' aq-label-right' : ''
   const what = `${fish.golden ? 'golden ' : ''}${fish.sleepy ? 'glowing ' : ''}${name}`
   return (
-    <li className={`aq-fish-spot${active ? ' active' : ''}${fish.sleepy ? ' aq-glow-spot' : ''}${toy ? ' aq-toy-spot' : ''}`} style={style} data-key={fish.key} data-school={fish.school}>
+    <li className={`aq-fish-spot${active ? ' active' : ''}${fish.sleepy ? ' aq-glow-spot' : ''}${toy ? ' aq-toy-spot' : ''}${looks ? ' aq-looks' : ''}`} style={style} data-key={fish.key} data-school={fish.school}>
       <button
         type="button"
         className={`aq-fish${fish.sleepy ? ' sleepy' : ''}${fish.golden ? ' golden' : ''}${fish.left ? ' to-left' : ''}`}
@@ -470,7 +512,7 @@ function FishButton({
         <span className="aq-swim">
           <span className="aq-paddle">
             <span key={active ? taps : 'still'} className={`aq-body${active ? ' aq-wiggle' : ''}`}>
-              <FishArt kind={fish.kind} body={fish.body} fin={fish.fin} accent={fish.accent} golden={fish.golden} resting={evening && !fish.sleepy && !active} halo={haloOf(fish)} />
+              <FishArt kind={fish.kind} body={fish.body} fin={fish.fin} accent={fish.accent} golden={fish.golden} resting={evening && !fish.sleepy && !active && !looks} halo={haloOf(fish)} />
             </span>
           </span>
         </span>

@@ -6,9 +6,11 @@ import type { OnTheBed, OnTheHook } from '#/lib/blanket/finishes'
 import { bedName } from '#/lib/blanket/words'
 import type { Corner, NookLook } from '#/lib/nook'
 import { PIECES, SPOTS, SPOT_COUNT, pieceSlug } from '#/lib/nook'
-import { BED, freePlace, ownIn, ownPlace, pieceLower } from '#/lib/nook/pictures'
+import { BED, freePlace, guestTap, ownIn, ownPlace, pieceLower } from '#/lib/nook/pictures'
 import type { LayoutId } from '#/lib/nook/pictures'
 import { BasketButtons, BedBlanket, WoolBasket } from '../blanket/BedLayers'
+import { AnswerButton } from '../AnswerScene'
+import type { useAnswerHere } from '../useWorldAnswer'
 import { RoomPictures, inPlace } from './RoomPictures'
 
 /** The width of a place; not known yet in the very first pass, before anything is on the screen. */
@@ -72,6 +74,8 @@ export interface NookRoomProps {
   colours?: readonly string[]
   /** Her dog's name when she lies on the blanket ('' without one). */
   dog?: string | null
+  /** The book she just finished lies open on the bed, the cat beside it (T-0295). */
+  guest?: ReturnType<typeof useAnswerHere>
   popped?: number | null
   small?: boolean
   /** She is placing: every free spot shows. */
@@ -87,7 +91,7 @@ export interface NookRoomProps {
 }
 
 /** The reading nook's room with everything in it, and its places to tap (T-0278, D-0162). */
-export function NookRoom({ corner, layout, look, label, bed, hook, colours, dog = null, popped, small, arranging = false, placing = null, onReady, onSpot, onOpen, onBasket, onBook }: NookRoomProps) {
+export function NookRoom({ corner, layout, look, label, bed, hook, colours, dog = null, guest = null, popped, small, arranging = false, placing = null, onReady, onSpot, onOpen, onBasket, onBook }: NookRoomProps) {
   const ref = useRef<HTMLDivElement>(null)
   const width = useWidth(ref) ?? 0
   const still = useStill(ref)
@@ -104,6 +108,7 @@ export function NookRoom({ corner, layout, look, label, bed, hook, colours, dog 
       season={look.season}
       colours={colours}
       dogOnBed={dog !== null}
+      guest={guest?.answer.colour}
       popped={popped}
       small={small}
       onFailed={setFailed}
@@ -123,13 +128,14 @@ export function NookRoom({ corner, layout, look, label, bed, hook, colours, dog 
     )
   return (
     <>
-      <div ref={ref} className={cls} role={onSpot ? 'group' : undefined} aria-label={onSpot ? label : undefined}>
+      <div ref={ref} className={cls} data-answers role={onSpot ? 'group' : undefined} aria-label={onSpot ? label : undefined}>
         <div className="nook-room-pictures" role={onSpot ? undefined : 'img'} aria-label={onSpot ? undefined : label} aria-hidden={onSpot ? true : undefined}>
           {pictures}
           {arranging && <div className="nook-room-dim" />}
         </div>
         {onSpot && Array.from({ length: SPOT_COUNT }, (_, spot) => <Spot key={spot} spot={spot} corner={corner} layout={layout} arranging={arranging} placing={placing === spot} named={failed} onSpot={onSpot} />)}
         {onOpen && <button type="button" className="nook-tap nook-bed-tap" style={inPlace(BED[layout])} onClick={onOpen} disabled={arranging} aria-label={bedName(bed, dog)} />}
+        {guest && <AnswerButton key={guest.answer.key} {...guest} className={`nook-answer${dog === null ? '' : ' with-dog'}`} style={inPlace(guestTap(layout, dog !== null))} disabled={arranging} />}
         {hook && <BasketButtons hook={hook} waiting={bed.waiting} layout={shape} k={k || 1 / 3} disabled={arranging} onBasket={onBasket} onBook={onBook} />}
       </div>
       {failed && <p className="nook-room-sorry">The pictures didn't load, so your nook is plain for now.</p>}

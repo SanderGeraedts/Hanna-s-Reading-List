@@ -29400,3 +29400,179 @@ button.past-bracket-btn:hover {
     padding-inline: 0.35rem;
   }
 }
+
+/* ---- her worlds answer a book (T-0295): the gold dot, and the scene that is one button with its words above it ---- */
+/* gold with a dark edge, not the red dot of Darts: nothing waits for her */
+.hub-emoji {
+  position: relative;
+}
+.gold-dot {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  box-sizing: border-box;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid #4a3a5e;
+  border-radius: 50%;
+  background: #f0b93f;
+}
+/* clear of the name beside it */
+.hub-emoji .gold-dot {
+  right: -1px;
+}
+.valley-gold-dot {
+  fill: #f0b93f;
+  stroke: #4a3a5e;
+  stroke-width: 1.6;
+}
+.answer {
+  position: absolute;
+}
+.answer-button {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-picture);
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.answer-button:focus-visible {
+  outline: 3px solid #2d2038;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #fffaf0;
+}
+.answer-toy {
+  position: relative;
+}
+.answer-toy > i {
+  position: absolute;
+  inset: 0;
+}
+.answer-words {
+  position: absolute;
+  z-index: 9;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  box-sizing: border-box;
+  width: 214px;
+  padding: 10px 14px;
+  transform: translateX(-50%);
+  /* under the header and the tabs, over the phone's bar */
+  scroll-margin: 11rem 0 6rem;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  color: var(--text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+/* the village: who reads stands bigger before the door, a neighbour beside it */
+.vp-spot {
+  position: relative;
+  display: block;
+}
+.vp-reads {
+  z-index: 4;
+}
+.vp-answer {
+  left: calc(50% - 10px);
+  bottom: -14px;
+  width: 104px;
+  height: 91px;
+}
+.answer-reader {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 84px;
+  height: 91px;
+}
+.answer-listener {
+  position: absolute;
+  left: 58px;
+  bottom: -2px;
+  width: 62px;
+}
+.vp-night .answer-button > * {
+  filter: brightness(0.86);
+}
+/* the aquarium: on the sand; its words over the fish that look at it */
+.aq-tank {
+  /* how big the book and its lookers are; the page's script says it again by the tank's own width */
+  --aq-book: 0.62;
+}
+@media (min-width: 700px) {
+  .aq-tank {
+    --aq-book: 1;
+  }
+}
+.aq-answer {
+  /* before the glowing plants */
+  z-index: 3;
+  /* a layer of its own: the swaying plants under it must not draw its cover anew every frame */
+  will-change: transform;
+  bottom: 0;
+  left: 50%;
+  width: calc(168px * var(--aq-book));
+  height: calc(130px * var(--aq-book));
+  margin-left: calc(-84px * var(--aq-book));
+}
+.aq-answer .answer-words {
+  bottom: calc(var(--aq-say) * var(--aq-book));
+}
+@media (min-width: 700px) {
+  .aq-answer .answer-words {
+    width: 260px;
+  }
+}
+/* no fish swims over its words */
+.aq-answer:has(.answer-words) {
+  z-index: 5;
+}
+/* the list lies over the whole tank: only the fish in it are tapped, the book under it too */
+.aq-fishes {
+  pointer-events: none;
+}
+.aq-fish-spot {
+  pointer-events: auto;
+}
+.aq-night .aq-answer .answer-toy {
+  filter: brightness(0.62) saturate(0.85);
+}
+/* who looks at it swims before the glowing plants as well */
+.aq-looks,
+.aq-tank:has(.aq-answer) .aq-toys {
+  z-index: 3;
+}
+.aq-looks .aq-body {
+  transform: rotate(14deg);
+}
+/* the reading nook: over the bed's own place to tap, under the basket's */
+.nook-answer {
+  z-index: 7;
+}
+/* clear of her dog's ears */
+.nook-answer.with-dog .answer-words {
+  bottom: calc(100% + 34px);
+}
+.nook-guest {
+  position: absolute;
+}
+.nook-room-light.evening .nook-guest {
+  filter: brightness(0.74) sepia(0.28) saturate(1.15);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .answer-words {
+    animation: vp-pop 0.28s ease-out;
+  }
+}

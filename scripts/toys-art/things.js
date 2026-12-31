@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { G, V, bead, felt, glow, kit, mix, satin } from '/src/components/toys/toyKit.ts'
 import { buildDog } from '/src/components/dog/dogModel.ts'
-const { add, ball, tube, shape, eyes, turned } = kit('still')
+const { add, ball, tube, shape, block, eyes, turned } = kit('still')
 const PINK = '#f0afbf'
 const EAR = turned([[0.001, 1], [0.13, 0.965], [0.27, 0.8], [0.46, 0.45], [0.58, 0.1], [0.5, -0.12], [0.001, -0.2]], 40)
 
@@ -67,6 +67,18 @@ export function napCat() {
   const h = G([0.27, 0.2, 0.16], [0.1, 0.25, -0.25]); g.add(h); ball(h, c, [0, 0, 0], [0.2, 0.17, 0.165])
   for (const s of [-1, 1]) { add(h, EAR, felt(c), [s * 0.115, 0.11, 0], [0.12, 0.13, 0.06], [0, 0, -s * 0.3]); add(h, EAR, felt(PINK), [s * 0.115, 0.12, 0.022], [0.075, 0.085, 0.035], [0, 0, -s * 0.3]); ball(h, '#d8c3ac', [s * 0.036, -0.05, 0.135], [0.046, 0.036, 0.04]) }
   eyes(h, 0.082, 0.005, 0.138, 0.034, true); ball(h, satin('#e08aa2'), [0, -0.025, 0.178], [0.02, 0.014, 0.014])
+  return g
+}
+/** her book lying open (T-0295), its cover's colour round the pages */
+export function openBook(c) {
+  const g = G()
+  add(g, block(0.2), satin(c), [0, 0.02, 0], [0.4, 0.02, 0.27]).name = 'cover'
+  for (const s of [-1, 1]) {
+    const page = shape((v) => [v.x * 0.185, Math.max(-0.02, v.y * 0.045) + 0.05 * Math.cos((v.x * s + 1) * 0.9), Math.sign(v.z) * Math.abs(v.z) ** 0.3 * 0.24], 20)
+    add(g, page, felt('#fbf3e2'), [s * 0.19, 0.045, 0])
+    for (let i = 0; i < 5; i++) tube(g, '#c9b79c', [[s * 0.08, 0.142, -0.14 + i * 0.07], [s * 0.18, 0.13, -0.14 + i * 0.07], [s * 0.29, 0.105, -0.14 + i * 0.07]], 0.006, { seg: 8, sides: 5 })
+  }
+  tube(g, '#d96a75', [[0, 0.12, -0.2], [0.01, 0.13, 0.1], [0.03, 0.06, 0.32]], 0.013)
   return g
 }
 /** the shop's own dog, asleep in a round: the cat's shape with a longer nose and hanging ears */

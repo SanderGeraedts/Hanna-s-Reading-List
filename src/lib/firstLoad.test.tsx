@@ -110,6 +110,27 @@ describe('the first load (T-0271)', () => {
     expect(staticImports(src('components/toys/toyStage.ts'))).toContain('three')
   })
 
+  it('works out what her worlds answer without three.js and without its pictures (T-0295, D-0175)', () => {
+    // the page itself loads the hook for the gold dot; the scenes come with their world
+    expect(page).toContain('#/components/useWorldAnswer')
+    expect(page).not.toContain('#/components/AnswerScene')
+    const { heavy } = reach('components/useWorldAnswer.ts', 'components/AnswerScene.tsx')
+    expect(heavy).toEqual([])
+    const known = new Set<string>()
+    const walk = (file: string) => {
+      for (const to of staticImports(src(file))) {
+        const path = to.startsWith('#/') ? to.slice(2) : to.startsWith('.') ? join(dirname(file), to).replace(/\\/g, '/') : null
+        const found = path && ['.ts', '.tsx'].map((end) => path + end).find((p) => existsSync(join(process.cwd(), 'src', p)))
+        if (found && !known.has(found)) {
+          known.add(found)
+          walk(found)
+        }
+      }
+    }
+    walk('components/useWorldAnswer.ts')
+    expect([...known].filter((f) => /toys\/|VillagerArt|AnswerScene|lib\/worldAnswers\.ts|lib\/shops/.test(f))).toEqual([])
+  })
+
   it('shows the Night page and its share picture without three.js: only the moving sheep load it, later (T-0276, D-0153)', () => {
     const { files, heavy } = reach('components/night/NightPage.tsx')
     expect(files).toBeGreaterThan(40)

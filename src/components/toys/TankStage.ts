@@ -30,6 +30,8 @@ export interface TankNow {
 /** How long a turn at the glass takes, in seconds. */
 const TURN = 0.8
 const WIGGLE = 1.2
+/** As `.aq-looks` in styles.css, in radians. */
+const LOOKS_DOWN = 0.24
 
 /**
  * The fish nearest the front of one tank, swimming as toys (T-0277): they go exactly where the page's
@@ -77,7 +79,8 @@ export function tankStage(at: StageAt, cast: readonly TankFish[], evening: boole
         if (dt > 0 && !Number.isNaN(f.x)) {
           const ease = 1 - Math.exp(-dt / 0.4)
           f.fast += (Math.hypot(x - f.x, y - f.y) / dt / f.w - f.fast) * ease
-          f.lean += (Math.max(-0.3, Math.min(0.3, ((y - f.y) / dt / f.w) * 0.9)) - f.lean) * ease
+          // one that looks at her book on the sand has its nose down
+          f.lean += ((s.post ? LOOKS_DOWN : Math.max(-0.3, Math.min(0.3, ((y - f.y) / dt / f.w) * 0.9))) - f.lean) * ease
         }
         f.x = x
         f.y = y

@@ -71,6 +71,7 @@ const SCENES: Array<[RegExp, string]> = [
   [/^:is\(\.bracket-tv \.dash-card, \.bracket-bar\)$|^\.bracket-double-count$/, 'scene: the green TV board of the bracket, the same by day and at night (pairs in look.test.ts)'],
   [/^\.bracket-(?:xmas|lights)/, 'scene: the snow and the fairy lights of the Worlds at Christmas'],
   [/^\.tcard(?!s)|^\.tcards, |^\.tcards-(?:turn|envelope|flap|page)|tcard-glow/, 'scene: her trading cards of felt, their pack, and the oat pages of the album'],
+  [/^\.(?:valley-)?gold-dot$|^\.answer-button:focus/, 'scene: the gold dot of her worlds, the same gold in every look (T-0295), and a focus ring that shows on any picture'],
   [/^\.(?:bb-|bp-|gn-)/, 'scene: the special editions and the postcards of her albums, printed on their own paper'],
 ]
 

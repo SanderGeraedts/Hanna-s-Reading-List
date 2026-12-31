@@ -55,6 +55,21 @@ export const OWN: Partial<Record<SpotId, { slug: string; name: string; many?: tr
 }
 export const ownIn = (spot: number) => OWN[SPOTS[spot].id]
 
+/** Her own book and the cat on the daybed (T-0295): no picture of the room's, `NookGuest` draws them. */
+export const GUEST = 'guest'
+/** Where they lie, in the room's px: the book, the cat, and the cat while her dog lies there too. */
+const GUEST_AT: Record<LayoutId, Record<'book' | 'cat' | 'catWithDog', readonly number[]>> = {
+  wide: { book: [694, 824, 156, 88], cat: [816, 716, 345, 230], catWithDog: [806, 806, 210, 140] },
+  tall: { book: [334, 984, 172, 97], cat: [446, 890, 300, 200], catWithDog: [462, 972, 190, 127] },
+}
+export const guestPlace = (layout: LayoutId, what: 'book' | 'cat', dog: boolean): Place => share(layout, GUEST_AT[layout][what === 'cat' && dog ? 'catWithDog' : what])
+/** What she taps: the book and the cat together. */
+export function guestTap(layout: LayoutId, dog: boolean): Place {
+  const [b, c] = [guestPlace(layout, 'book', dog), guestPlace(layout, 'cat', dog)]
+  const [x, y] = [Math.min(b[0], c[0]), Math.min(b[1], c[1])]
+  return [x, y, Math.max(b[0] + b[2], c[0] + c[2]) - x, Math.max(b[1] + b[3], c[1] + c[3]) - y]
+}
+
 /** Back to front; blanket, dog and basket lie between them. */
 const BEHIND: readonly SpotId[] = ['picture', 'hanging', 'shelf', 'sill', 'ceiling', 'lamp', 'table']
 const BEFORE: readonly SpotId[] = ['rug', 'blanket', 'floor']
@@ -66,7 +81,7 @@ export interface Layer {
   slug: string
 }
 /** The pictures of a corner in three heaps: behind the blanket, on it and before the bed, and the chair before all. */
-export function layersOf(c: Corner, dog: boolean): { behind: Layer[]; before: Layer[]; front: Layer[] } {
+export function layersOf(c: Corner, dog: boolean, guest = false): { behind: Layer[]; before: Layer[]; front: Layer[] } {
   const of = (ids: readonly SpotId[]): Layer[] =>
     ids.flatMap((id) => {
       const spot = SPOTS.findIndex((s) => s.id === id)
@@ -74,7 +89,12 @@ export function layersOf(c: Corner, dog: boolean): { behind: Layer[]; before: La
       const slug = piece === null ? OWN[id]?.slug : pieceSlug(piece)
       return slug ? [{ spot, slug }] : []
     })
-  return { behind: of(BEHIND), before: [...of(['cushion']), { slug: 'open-book' }, ...(dog ? [{ slug: 'her-dog' }] : []), ...of(BEFORE)], front: of(['chair']) }
+  return {
+    behind: of(BEHIND),
+    // the book she just finished takes the place of the room's own (T-0295)
+    before: [...of(['cushion']), { slug: guest ? GUEST : 'open-book' }, ...(dog ? [{ slug: 'her-dog' }] : []), ...of(BEFORE)],
+    front: of(['chair']),
+  }
 }
 
 /** Where a free spot is tapped and outlined while she is placing (§9 of docs/task-notes/T-0278.md). */

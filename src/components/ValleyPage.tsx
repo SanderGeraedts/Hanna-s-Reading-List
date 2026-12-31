@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { Book } from '#/lib/library'
 import { localDay } from '#/lib/library'
@@ -29,6 +29,7 @@ import { useKeptDays } from './KeptDaysContext'
 import { ROUND } from './Dialog'
 import { useAllGoals } from './useYearGoal'
 import { Bloom, ChoiceTreeFelt, Creature, DenFelt, FISH, Felt, Fish, Foreground, GardenPlot, House, Knot, Lane, Landscape, MeadowKnots, PondFelt, Tag, ValleyFelt, lifted } from './ValleyArt'
+import { WorldAnswerContext } from './useWorldAnswer'
 import { useCreatures } from './creatures/CreaturesContext'
 import { useReducedMotion } from './creatures/pose'
 
@@ -134,6 +135,10 @@ export function ValleyPage({ books, accountId = null, treehouse, tree, today = l
   const still = reduce || hidden
   const out = useMemo(() => wanderers(c.pets, c.pet?.id), [c.pets, c.pet?.id])
 
+  // something small to see in one of its parts (T-0295): the gold dot of the tabs, on that part's name
+  const { waiting } = useContext(WorldAnswerContext)
+  const small = (part: ValleyPart) => (waiting === part ? ', something small to see' : '')
+
   const felt = `valley-felt-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 
   // opens centred on the village, or where she left it; a dot under the scene says which part is in view
@@ -190,7 +195,7 @@ export function ValleyPage({ books, accountId = null, treehouse, tree, today = l
           <Foreground f={felt} />
 
           {/* the pond: this year's tank */}
-          <Hit label={pondName} onPress={() => open('aquarium')} className="valley-pond">
+          <Hit label={pondName + small('aquarium')} onPress={() => open('aquarium')} className="valley-pond">
             <PondFelt f={felt} quiet={fish > 0} />
             {fish === 0 ? (
               <>
@@ -209,11 +214,11 @@ export function ValleyPage({ books, accountId = null, treehouse, tree, today = l
               </Felt>
             )}
             <rect x="30" y="400" width="260" height="140" fill="transparent" />
-            <Tag x={160} y={556} text={fish === 0 ? `Nothing yet in ${shown}` : 'Pond'} />
+            <Tag x={160} y={556} text={fish === 0 ? `Nothing yet in ${shown}` : 'Pond'} dot={waiting === 'aquarium'} />
           </Hit>
 
           {/* the village: this year's street, the back row and the front row each a felt layer */}
-          <Hit label={`Village, ${shown}, ${houses.length} ${houses.length === 1 ? 'building' : 'buildings'}`} onPress={() => open('village')} className="valley-village">
+          <Hit label={`Village, ${shown}, ${houses.length} ${houses.length === 1 ? 'building' : 'buildings'}${small('village')}`} onPress={() => open('village')} className="valley-village">
             <Felt f={felt}>
               {houses.slice(0, 4).map((h, i) => (
                 <House key={h.key} stop={h} x={SLOTS[i][0]} y={SLOTS[i][1]} smoke={i === 0 || i === 2} />
@@ -227,7 +232,7 @@ export function ValleyPage({ books, accountId = null, treehouse, tree, today = l
               </Felt>
             )}
             <rect x="398" y="285" width="252" height="170" fill="transparent" />
-            <Tag x={505} y={452} text="Village" />
+            <Tag x={505} y={452} text="Village" dot={waiting === 'village'} />
           </Hit>
 
           {/* the garden plot, with its stepping stones to the lane */}

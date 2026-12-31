@@ -37,6 +37,8 @@ export interface Swimmer {
   size: number
   /** how it drifts aside for the ones close by, in % of the tank's height per second */
   aside: { x: number; y: number }
+  /** her book lies open on the sand (T-0295): from here it looks at it */
+  post?: { x: number; y: number; dir: 1 | -1 }
   /** where it sleeps in the evening, once that is settled */
   bed?: { x: number; y: number }
 }
@@ -60,6 +62,15 @@ export interface SwimOptions {
   plants?: readonly number[]
   /** a fish of size 1 as wide as it is drawn, in % of the tank's height: they keep apart by it */
   wide?: number
+  /** where her book lies on the sand: the ones that don't look at it stay clear of it */
+  book?: BookPlace
+}
+
+/** The water that is kept free for the open book, in % of the tank: its middle, half its width and its top. */
+export interface BookPlace {
+  x: number
+  half: number
+  top: number
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
@@ -141,7 +152,7 @@ export function swimStep(swimmers: Swimmer[], flakes: readonly Flake[], dt: numb
   dt = clamp(dt, 0, 0.1)
   const night = !!opts.night
   const eaten = new Set<number>()
-  if (opts.wide && night !== swimmers.some((s) => s.bed)) makeBeds(swimmers, aspect, opts.wide, night ? opts.plants : undefined, night)
+  if (opts.wide && night !== swimmers.some((s) => s.bed)) makeBeds(swimmers, aspect, opts.wide, night ? opts.plants : undefined, night, opts.book)
   swimmers.forEach((s, i) => {
     if (s.hold) return
     // night creatures keep near the sand by day and have the whole tank at night
@@ -166,6 +177,13 @@ export function swimStep(swimmers: Swimmer[], flakes: readonly Flake[], dt: numb
         s.x = clamp(s.x, SWIM.left, SWIM.right)
         return
       }
+    }
+    // her book lies open: it stays before it and looks
+    if (s.post) {
+      const left = towards(s, s.post.x, s.post.y, s.speed * aspect * 1.2, dt, aspect, 12)
+      if (left < 2) s.dir = s.post.dir
+      if (left < 1) s.y += Math.sin(t * 0.7 + s.phase) * 0.02
+      return
     }
     // the evening: a day fish rests by its nearest plant, just above the sand, bobbing a little
     if (!s.sleepy && night) {
@@ -207,8 +225,55 @@ export function swimStep(swimmers: Swimmer[], flakes: readonly Flake[], dt: numb
     const want = clamp(home + Math.sin(t * 0.05 + s.phase * 2) * wander + Math.sin(t * 0.5 + s.phase) * 1.5, top, bottom)
     s.y += clamp(want - s.y, -4 * dt, 4 * dt)
   })
+  if (opts.book && flakes.length === 0) stayClear(swimmers, opts.book, 8 * dt)
   if (opts.wide) apart(swimmers, dt, aspect, opts.wide, night)
   return [...eaten]
+}
+
+/** The book lies free on the sand: whoever comes before it goes on to its nearer side, `by` at a time, and turns away. */
+export function stayClear(swimmers: Swimmer[], { x, half, top }: BookPlace, by = Infinity) {
+  for (const s of swimmers) {
+    const off = s.x - x
+    if (s.hold || s.post || s.y < top || Math.abs(off) >= half) continue
+    const side = off < 0 ? -1 : 1
+    s.x += side * Math.min(by, half - Math.abs(off))
+    s.dir = side
+  }
+}
+
+/**
+ * Five fish look at her book on the sand (T-0295): where each stays, in px from the book's middle and from the
+ * tank's floor, on a computer; on a phone everything is smaller.
+ */
+const POSTS = [[4, 123], [-140, 65], [150, 73], [-92, 155], [98, 160]] as const
+export const LOOKERS = POSTS.length
+const PHONE_SIZE = 0.62
+export const bookSize = (tankWidth: number) => (tankWidth < 600 ? PHONE_SIZE : 1)
+/** Where looker `i` stays in a tank of this size, in % of it. */
+export function postOf(i: number, w: number, h: number): NonNullable<Swimmer['post']> {
+  const [x, up] = POSTS[i]
+  const k = bookSize(w)
+  return { x: 50 + ((x * k) / w) * 100, y: 100 - ((up * k) / h) * 100, dir: x < 0 ? 1 : -1 }
+}
+/** How far above the floor `n` of them reach, in px on a computer. */
+export const lookersTop = (n: number) => Math.max(116, ...POSTS.slice(0, n).map(([, up]) => up + 44))
+/** The water round the book and its lookers, so they don't get lost in a full tank. */
+export const bookPlace = (w: number, h: number): BookPlace => ({ x: 50, half: Math.min(30, ((200 * bookSize(w)) / w) * 100), top: 100 - ((210 * bookSize(w)) / h) * 100 })
+
+/**
+ * Who comes to look: her book's own fish first, then the newest of every kind; in the evening the night
+ * creatures before the ones that would sleep. The same ones every visit.
+ */
+export function lookersOf<T extends Pick<Fish, 'key' | 'kind' | 'sleepy' | 'bookId'>>(fish: readonly T[], bookId: string, evening: boolean): T[] {
+  const kinds = new Set<string>()
+  const rank = new Map(
+    [...fish].reverse().map((f, i): [string, number] => {
+      const again = kinds.has(f.kind)
+      kinds.add(f.kind)
+      return [f.key, (f.bookId === bookId ? 0 : 1e6) + (f.sleepy === evening ? 0 : 1e5) + (again ? 1e4 : 0) + i]
+    }),
+  )
+  return [...fish].sort((a, b) => rank.get(a.key)! - rank.get(b.key)!).slice(0, LOOKERS)
 }
 
 /** How near two fish may come, in widths of a fish: a tail may pass over a tail. */
@@ -254,19 +319,20 @@ function apart(swimmers: Swimmer[], dt: number, aspect: number, wide: number, ni
     const much = Math.min(1, ASIDE / Math.max(1e-6, Math.hypot(x, y)))
     s.aside.x += (x * much - s.aside.x) * quick
     s.aside.y += (y * much - s.aside.y) * quick
-    if (s.hold) return
+    if (s.hold || s.post) return
     s.x = clamp(s.x + (s.aside.x * dt) / aspect, SWIM.left, SWIM.right)
     s.y = clamp(s.y + s.aside.y * dt, highest(s, night), lowest(s, night) + (s.sleepy || night ? 0 : 6))
   })
 }
 
 /** The evening begins: everyone's place to sleep, beside each other and not in one heap; or it is over. */
-function makeBeds(swimmers: Swimmer[], aspect: number, wide: number, plants: readonly number[] | undefined, night: boolean) {
+function makeBeds(swimmers: Swimmer[], aspect: number, wide: number, plants: readonly number[] | undefined, night: boolean, book?: BookPlace) {
   for (const s of swimmers) s.bed = undefined
   if (!night) return
   const beds = swimmers.filter((s) => !s.sleepy).map((s) => ({ of: s, ...s, ...bedOf(s, plants), aside: { x: 0, y: 0 } }))
   // asleep they lie closer together, low by the plants
   settle(beds, aspect, wide * 0.72, true)
+  if (book) stayClear(beds, book)
   for (const b of beds) b.of.bed = { x: b.x, y: b.y }
 }
 

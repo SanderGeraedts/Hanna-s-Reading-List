@@ -131,6 +131,7 @@ import { canKeepApp, keepAppOnThisDevice } from '#/lib/offline'
 import { troubleFromSync, troubleSentence } from '#/lib/trouble'
 import { askText, keepWishEvent, keptWishes, wishToAsk } from '#/lib/wishFulfilled'
 import { useShelfPet } from '#/components/creatures/useShelfPet'
+import { WorldAnswerContext, useWorldAnswer } from '#/components/useWorldAnswer'
 import { BottomBar, HubTabs, PageTabs, openBookshop } from '#/components/PageTabs'
 import { openHub, rememberSub } from '#/lib/pageTabs'
 import { requestDartsMore } from '#/components/darts/moreRequest'
@@ -1149,6 +1150,8 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
   // the shelf, the dashboard (#59) or the Challenges page
   const search = Route.useSearch()
   const view: View = search.view ?? 'shelf'
+  // now and then one of her worlds answers a book she finished (T-0295, D-0175): the gold dot, and the scene there
+  const worlds = useWorldAnswer({ books, tree: treatExtras.tree, ready: loaded && books.length > 0, accountId: account?.id ?? null, view })
   // a red dot the morning after a match day, until the winners are in (Hanna, 6 Dec 2026)
   const bracketDue = bracketWindow && bracketWindow.code !== PC ? (bracketOf(predict, bracketWindow) ? winnersToEnter(bracketOf(predict, bracketWindow)!, dartsState.today).n + picksForTomorrow(bracketOf(predict, bracketWindow)!, dartsState.today) : 0) : 0
   // Calendar/Challenges (My year) reopen on the tab she used last (T-0232)
@@ -1599,7 +1602,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           {/* how full the pile is, on the pile bookcase (D-0138) */}
           {shelfView.bookcase === 'want' && <PileMeter books={books} className="header-pile-meter" />}
           {/* on a phone the brand's children sit in the header's grid: the tabs get a row of their own (#181) */}
-          <PageTabs view={view} onView={showView} onBookshop={openBookshop(showView)} dartsDue={bracketDue} />
+          <PageTabs view={view} onView={showView} onBookshop={openBookshop(showView)} dartsDue={bracketDue} worldsDot={worlds.waiting !== null} />
         </div>
         <div className="toolbar">
           <SearchBox
@@ -2002,9 +2005,10 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           />
           </PageWhileLoading>
         )}
-        <HubTabs view={view} onView={showView} />
+        <HubTabs view={view} onView={showView} goldAt={worlds.waiting === 'nook' ? 'nook' : worlds.waiting && 'valley'} />
         {/* the valley's parts: "← Valley" goes back to it, in the same year (T-0231, 17 Dec 2026) */}
         <PageBackContext value={pageBack}>
+        <WorldAnswerContext value={worlds}>
         {/* one page at a time */}
         {/* the village, the pond, her creatures, the garden and the Choice tree on one felt page (T-0231, 17 Dec 2026) */}
         {view === 'valley' && (
@@ -2358,6 +2362,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
             />
           </PageWhileLoading>
         )}
+        </WorldAnswerContext>
         </PageBackContext>
       </main>
 
@@ -2471,6 +2476,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
           onView={showView}
           onBookshop={openBookshop(showView)}
           dartsDue={bracketDue}
+          worldsDot={worlds.waiting !== null}
         />
       )}
 
