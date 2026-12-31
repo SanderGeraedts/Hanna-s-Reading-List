@@ -6,6 +6,7 @@ import { LAMP_GLOW, lampShadeGlow } from './RoomExtras'
 import { isNight } from '#/lib/roomExtras'
 import { CANDLES, CANDLE_BASE, FLAME, WALL_LIGHTS, candleCount, eveningLook, drawnPatches, flameSpots, flicker, firePatch, haloGeometry, halos, lampPatch, shareOf, sunPatches, wallLightsGeometry, wallLightsPath } from './EveningLights'
 import { roomMoment, sunBeams } from '#/lib/roomMoment'
+import { dutch, dutchHour } from '#/lib/dutchTime.fixture'
 
 /**
  * Warm evenings (T-0240 Design): the fairy lights on the wall above the case, the candles on the
@@ -247,15 +248,15 @@ describe('the switch (T-0240 review): off means gone, on by day means there and 
 describe('the patches as they are drawn (T-0286 recheck)', () => {
   /** each patch's brightness on the screen, 0 to 255: the renderer writes sRGB and the patch is added to that */
   const onScreen = (now: Date, portrait: boolean) => {
-    const list = drawnPatches(sunPatches({ beams: sunBeams(roomMoment(now)), caseWidth: 1.68, caseTop: 2, builtIn: !portrait, portrait }))
+    const list = drawnPatches(sunPatches({ beams: sunBeams(roomMoment(now, dutchHour(now))), caseWidth: 1.68, caseTop: 2, builtIn: !portrait, portrait }))
     return new Map(list.map((h) => [h.at.join(), new THREE.Color(h.colour).multiplyScalar(h.strength).convertLinearToSRGB().toArray().map((v) => v * 255)]))
   }
   it.each([false, true])('sun and moon come and go without a visible step, all year (phone: %s)', (portrait) => {
     let [glide, end] = [0, 0]
     for (let day = 0; day < 365; day += 5) {
-      let was = onScreen(new Date(2026, 0, 1 + day), portrait)
+      let was = onScreen(dutch(2026, 1, 1 + day), portrait)
       for (let m = 1; m < 24 * 60; m++) {
-        const now = onScreen(new Date(2026, 0, 1 + day, 0, m), portrait)
+        const now = onScreen(dutch(2026, 1, 1 + day, 0, m), portrait)
         for (const k of new Set([...was.keys(), ...now.keys()])) {
           const [a, b] = [was.get(k), now.get(k)]
           const step = Math.max(...[0, 1, 2].map((i) => Math.abs((a?.[i] ?? 0) - (b?.[i] ?? 0))))

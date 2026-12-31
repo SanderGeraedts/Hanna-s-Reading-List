@@ -5,7 +5,8 @@ import type { Weather } from './weather'
 /** The weather window (T-0144, D-0111 §2). */
 
 const town = { name: 'Utrecht', country: 'Netherlands', lat: 52.09, lon: 5.12 }
-const at = (d: string) => new Date(d)
+// winter dates on the Dutch clock, on a machine in any time zone: dark is the Dutch sun's (daylight.ts)
+const at = (d: string) => new Date(`${d}+01:00`)
 
 describe('sun and moon through the window (D-0168)', () => {
   const now = at('2026-12-31T10:00')

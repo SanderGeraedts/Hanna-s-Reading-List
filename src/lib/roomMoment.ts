@@ -45,10 +45,10 @@ const SUNSET = -0.833
 const SUN_FULL = SUNSET + 6.5
 const MOON_GONE = SUNSET - 6
 
-export function roomMoment(now: Date): RoomMoment {
+/** `h` is what her own clock says, in hours: the quiet night goes by that, everything else by the Dutch sun. */
+export function roomMoment(now: Date, h = now.getHours() + now.getMinutes() / 60): RoomMoment {
   const dark = isDark(now)
   const day = dayShare(now)
-  const h = now.getHours() + now.getMinutes() / 60
   const evening = dark ? 1 : 1 - ease(SUNSET, DUSK_FROM, sunHeight(now))
   const night = h >= 12 ? ease(QUIET.from - QUIET.glide, QUIET.from + QUIET.glide, h) : 1 - ease(QUIET.until - QUIET.glide, QUIET.until + QUIET.glide, h)
   const moon = (h >= 12 ? ease(QUIET.from - QUIET.glide, QUIET.from + 3 * QUIET.glide, h) : 1 - ease(QUIET.until - 3 * QUIET.glide, QUIET.until + QUIET.glide, h)) * (1 - ease(MOON_GONE, SUNSET, sunHeight(now)))

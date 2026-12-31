@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { LOOKS, QUIET, keyLightPosition, linearRgb, roomLook, roomMoment, spineLight, spineLightFactor, sunBeams } from './roomMoment'
+import { LOOKS, QUIET, keyLightPosition, linearRgb, roomLook, roomMoment as momentAt, spineLight, spineLightFactor, sunBeams } from './roomMoment'
 import { mixHex } from './mixHex'
 import type { RoomLook } from './roomMoment'
 import { isDark } from './daylight'
+import { dutch, dutchHour } from './dutchTime.fixture'
 import { PALETTE } from './cover'
 import { EVENING_LIGHT, contrastInLight, spineColours } from '#/components/textures'
 
 /** The room's light through the real day (T-0286, D-0168), and what a spine keeps of it (T-0140). */
 
-const at = (month: number, day: number, hour: number, minute = 0) => new Date(2026, month - 1, day, hour, minute)
+const at = (month: number, day: number, hour: number, minute = 0) => dutch(2026, month, day, hour, minute)
+/** the room on a device in the Netherlands, whatever this machine's own time zone is */
+const roomMoment = (d: Date) => momentAt(d, dutchHour(d))
 // the spine palette, and the deep red, brown, dark green and navy of her evening screenshot
 const SPINES = [...PALETTE, '#7a2e2e', '#8a5a2b', '#2f5d46', '#1d2a44']
 const lookAt = (d: Date) => roomLook(roomMoment(d))
@@ -66,6 +69,25 @@ describe('the light glides', () => {
     }
     expect(worst).toBeLessThan(0.13)
   }, 60_000)
+  it('nor on a device in another time zone, where the sun stays the Dutch one and the quiet night goes by her clock (D-0168)', () => {
+    const day = Date.UTC(2026, 2, 21)
+    for (const zone of [-11, -5, 0, 5.5, 9, 13]) {
+      const abroad = (i: number) => momentAt(new Date(day + i * 60_000), (i / 60 + zone + 24) % 24)
+      const numbers = (i: number) => {
+        const l = roomLook(abroad(i))
+        return [l.sky.power, l.key.power, l.key.x / 4, l.viewer.power, ...l.dusk.map((g) => g[3]), ...Object.values(sunBeams(abroad(i)))]
+      }
+      let was = numbers(0)
+      for (let i = 1; i < 24 * 60; i++) {
+        const now = numbers(i)
+        expect(Math.max(...now.map((v, k) => Math.abs(v - was[k]))), `zone ${zone}, minute ${i}`).toBeLessThan(0.13)
+        expect(abroad(i).dark).toBe(isDark(new Date(day + i * 60_000)))
+        was = now
+      }
+      expect(abroad((23 - zone) * 60).night).toBe(1)
+      expect(abroad((12 - zone) * 60).night).toBe(0)
+    }
+  })
   it('comes from the left in the morning, from the right late in the day, lower than at noon', () => {
     const [morning, noon, late] = [lookAt(at(10, 14, 8, 30)), lookAt(at(10, 14, 13, 15)), lookAt(at(10, 14, 17, 30))]
     expect(morning.key.x).toBeLessThan(0)
@@ -90,7 +112,7 @@ describe('the lamps at dusk (T-0286 review)', () => {
   it('are on before the books are at their dimmest, and all there when the daylight is gone', () => {
     for (const month of [1, 3, 6, 9, 12])
       for (let i = 0; i < 24 * 60; i++) {
-        const m = roomMoment(new Date(2026, month - 1, 20, 0, i))
+        const m = roomMoment(at(month, 20, 0, i))
         if (!m.lamps) expect(m.evening).toBeLessThan(0.75)
         if (m.dark) expect(m.lamps).toBe(1)
         if (m.evening === 0) expect(m.lamps).toBe(0)
@@ -116,7 +138,7 @@ describe('every spine keeps its light (T-0140)', () => {
       const look = roomLook(m)
       for (const bg of SPINES)
         for (const lite of [true, false])
-          for (const shadowed of [true, false]) expect(spineLightFactor(look, lite, shadowed, bg), `${d.toString().slice(4, 21)} ${bg} lite ${lite} shadow ${shadowed}`).toBeGreaterThanOrEqual(least)
+          for (const shadowed of [true, false]) expect(spineLightFactor(look, lite, shadowed, bg), `${d.toISOString().slice(5, 16)} ${bg} lite ${lite} shadow ${shadowed}`).toBeGreaterThanOrEqual(least)
     }
   })
   it('keeps the evening an evening: at most 85 % of the day in the key light on a phone', () => {
