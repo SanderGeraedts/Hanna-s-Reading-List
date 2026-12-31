@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { crownHeight } from '#/lib/shelfLayout'
 import { CASE_BACK, WALL_FIRE, ceilingAt, wallFront } from '#/lib/roomWall'
 import { MUG_COLOURS } from '#/lib/room'
@@ -12,7 +12,15 @@ import { MUG } from '#/lib/cosyRoom'
 import { tallWindow } from '#/lib/tallCase'
 import type { WindowSeason } from '#/lib/seasonLook'
 import type { Book } from '#/lib/library'
+import type { DayPart } from '#/lib/roomMoment'
+import { mixHex } from '#/lib/mixHex'
 import { GalleryWall } from './GalleryWall'
+import { BRASS, ball, cushion, cyl, disc, heart, mergePainted, moulding, rod, sheet, softBox, tube, turned } from './soft'
+import type { Piece, V3 } from './soft'
+import { mergeWooden, woodenMaterial } from './woodPaint'
+
+export { mergePainted }
+export type { Piece }
 
 /**
  * The cosy book room (D-0111, T-0144 Design): a weather window above the bookcase, a mug by
@@ -26,59 +34,8 @@ import { GalleryWall } from './GalleryWall'
  * phone or with reduced motion (`still`), and nothing here adds a light on a phone.
  */
 
-type V3 = [number, number, number]
-
-export interface Piece {
-  geometry: THREE.BufferGeometry
-  color: string
-  position?: V3
-  rotation?: V3
-  scale?: V3
-  /** falls down the glass (rain, snow) on a computer */
-  fall?: boolean
-}
-
-/** Many little shapes as one geometry with a colour per vertex, so a whole piece is one draw. */
-export function mergePainted(pieces: Piece[], withFall = false): THREE.BufferGeometry {
-  const parts = pieces.map(({ geometry, color, position, rotation, scale, fall }) => {
-    const g = geometry.index ? geometry.toNonIndexed() : geometry.clone()
-    geometry.dispose()
-    g.applyMatrix4(
-      new THREE.Matrix4().compose(
-        new THREE.Vector3(...(position ?? [0, 0, 0])),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rotation ?? [0, 0, 0]))),
-        new THREE.Vector3(...(scale ?? [1, 1, 1])),
-      ),
-    )
-    g.deleteAttribute('uv')
-    const n = g.getAttribute('position').count
-    const c = new THREE.Color(color)
-    const colors = new Float32Array(n * 3)
-    for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b], i * 3)
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-    if (withFall) {
-      // x: whether it falls; y: the height of its centre, so every vertex of a drop wraps together
-      g.computeBoundingBox()
-      const cy = (g.boundingBox!.min.y + g.boundingBox!.max.y) / 2
-      const drop = new Float32Array(n * 2)
-      for (let i = 0; i < n; i++) drop.set([fall ? 1 : 0, cy], i * 2)
-      g.setAttribute('drop', new THREE.BufferAttribute(drop, 2))
-    }
-    return g
-  })
-  const merged = mergeGeometries(parts, false)
-  for (const g of parts) g.dispose()
-  if (!merged) throw new Error('CosyExtras: pieces that cannot be merged')
-  merged.computeVertexNormals()
-  return merged
-}
-
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d)
-const cyl = (r: number, h: number, seg = 12, open = false) => new THREE.CylinderGeometry(r, r, h, seg, 1, open)
-const disc = (r: number, seg = 14) => new THREE.CircleGeometry(r, seg)
 const plane = (w: number, h: number) => new THREE.PlaneGeometry(w, h)
-const ball = (r: number, seg = 8) => new THREE.SphereGeometry(r, seg, Math.max(4, seg - 2))
-
 
 // ---------------------------------------------------------------------------
 // The weather window
@@ -133,18 +90,34 @@ export function framesSpot(caseWidth: number, caseHeight: number, windowBesideCa
   return [Math.min(side * 0.5, side - 0.3), caseHeight + crownHeight(builtIn) + WINDOW.sillGap + 0.17 / 2 + 0.02]
 }
 
-const CREAM = '#f5efe6'
-const LILAC = '#c9b1ea'
+const CREAM = '#f6f0e5'
+/** the curtains: lilac, a deeper lilac in their folds, and their cream ties */
+const CURTAIN = { colour: '#d3c1ef', deep: '#9f86cc', tie: '#f3e6cd' }
 
-/** The glass's colours: top and bottom of the sky, by weather, day and night (T-0144 Design). */
-function skyColours(view: WindowView): [string, string] {
-  const { sky, night } = view
-  if (sky === 'clear') return night ? ['#2b2550', '#3a3366'] : ['#bfe0f5', '#e8f4fb']
-  if (sky === 'cloudy') return night ? ['#3a3550', '#45405c'] : ['#d9d4e3', '#e6e2ee']
-  if (sky === 'rain') return night ? ['#2e3346', '#3b4256'] : ['#a9b4c6', '#bcc5d4']
-  if (sky === 'snow') return night ? ['#323648', '#3d4256'] : ['#e6e9f0', '#f1f3f7']
-  return night ? ['#cfcbd6', '#d8d4de'] : ['#e9e6ee', '#f1eef4']
+/** A clear sky by the hour, from its top down, and the two hills under it (D-0168). */
+const CLEAR_SKY: Record<DayPart, { sky: [string, string, string]; hills: [string, string] }> = {
+  morning: { sky: ['#8fc0e8', '#d5e6ee', '#fde3cf'], hills: ['#c9c89a', '#a9ad68'] },
+  afternoon: { sky: ['#8fb3dc', '#f3d9b4', '#ffc27c'], hills: ['#d3b069', '#b08d46'] },
+  evening: { sky: ['#1c235f', '#3b3b86', '#7d5796'], hills: ['#38407f', '#252c66'] },
+  night: { sky: ['#090f38', '#141c58', '#2b3a86'], hills: ['#1b2560', '#121a49'] },
 }
+
+/** The glass's colours by weather, day and night (T-0144 Design): the sky from its top down, and the hills. */
+function skyColours(view: WindowView, part: DayPart): { sky: string[]; hills: string[] } {
+  const { sky, night } = view
+  if (sky === 'clear') return CLEAR_SKY[part]
+  const [top, bottom] =
+    sky === 'cloudy' ? (night ? ['#3a3550', '#45405c'] : ['#d9d4e3', '#e6e2ee'])
+    : sky === 'rain' ? (night ? ['#2e3346', '#3b4256'] : ['#a9b4c6', '#bcc5d4'])
+    : sky === 'snow' ? (night ? ['#323648', '#3d4256'] : ['#e6e9f0', '#f1f3f7'])
+    : night ? ['#cfcbd6', '#d8d4de'] : ['#e9e6ee', '#f1eef4']
+  // the hills lose their colour in the weather, and lie white in the snow
+  const hills = CLEAR_SKY[night ? 'night' : 'morning'].hills.map((h, i) => (sky === 'snow' ? (night ? ['#4a5068', '#5a607a'] : ['#dfe4ee', '#ffffff'])[i] : mixHex(h, bottom, sky === 'fog' ? 0.75 : 0.5)))
+  return { sky: [top, mixHex(top, bottom, 0.5), bottom], hills }
+}
+
+/** a hill at the foot of the glass: `height` by the share across it */
+const hill = (w: number, h: number, height: (u: number) => number, z: number) => sheet(14, 1, (u, v) => [(u - 0.5) * w, -h / 2 + v * height(u - 0.5), z])
 
 /** A little pseudo-random sequence, so the stars and drops stand in the same place every time. */
 const scatter = (n: number, seed: number) =>
@@ -196,41 +169,65 @@ export function seasonPieces(season: WindowSeason, at: (u: number, v: number, z?
   return pieces
 }
 
-function glassGeometry(
+export function glassGeometry(
   view: WindowView,
   flakes = view.sky === 'snow',
   sillSnow = view.sky === 'snow',
   dims: WindowDims = WINDOW,
   stars?: readonly WindowStar[],
   season?: WindowSeason,
+  hour?: DayPart,
+  /** 0 by day to 1 at sunset: the sky takes the evening's colours, the sun sinks and moon and stars come (T-0286) */
+  dusk = 0,
+  /** how much of the evening's sky is the quiet night's, 0 to 1 */
+  quiet = hour === 'night' ? 1 : 0,
 ): THREE.BufferGeometry {
+  const part = view.night ? 'evening' : hour === 'afternoon' ? 'afternoon' : 'morning'
   const { glassW: W, glassH: H } = dims
   // a taller window gets as many drops and flakes for its size as the small one
   const more = Math.min(6, Math.max(1, (W * H) / (WINDOW.glassW * WINDOW.glassH)))
-  const [top, bottom] = skyColours(view)
-  // the sky: a plane, its top and bottom halves painted separately for a soft gradient
+  const near = skyColours(view, part)
+  const [evening, night] = [skyColours({ ...view, night: true }, 'evening'), skyColours({ ...view, night: true }, 'night')]
+  const late = { sky: evening.sky.map((c, i) => mixHex(c, night.sky[i], quiet)), hills: evening.hills.map((c, i) => mixHex(c, night.hills[i], quiet)) }
+  const there = view.night ? 1 : dusk
+  const [sky, hills] = [near.sky.map((c, i) => mixHex(c, late.sky[i], there)), near.hills.map((c, i) => mixHex(c, late.hills[i], there))]
+  // what belongs to the day fades into the sky with it, and moon and stars come out of it in the second half
+  const fade = (c: string) => (view.night ? c : mixHex(c, sky[1], Math.min(1, dusk * 1.5)))
+  const dawns = !view.night && dusk > 0.5
+  const come = (c: string) => (view.night ? c : mixHex(mixHex(sky[0], sky[1], 0.35), c, dusk * 2 - 1))
+  const [top, middle, bottom] = sky.map((c) => new THREE.Color(c))
+  const hh = Math.min(0.2 * H, 0.075)
   const pieces: Piece[] = [
-    { geometry: plane(W, H / 2), color: top, position: [0, H / 4, 0] },
-    { geometry: plane(W, H / 2), color: bottom, position: [0, -H / 4, 0] },
+    // the sky, softly from one colour to the next, and two hills
+    { geometry: sheet(1, 8, (u, v) => [(u - 0.5) * W, (v - 0.5) * H, 0]), color: sky[0], shade: (c, _x, y) => (y > 0 ? c.lerpColors(middle, top, (y / H) * 2) : c.lerpColors(bottom, middle, (y / H) * 2 + 1)) },
+    { geometry: hill(W, H, (u) => hh * (1 + 0.35 * Math.cos(u * 5 + 1.6)), 0.0004), color: hills[0] },
+    { geometry: hill(W, H, (u) => hh * (0.55 - 0.3 * Math.sin(u * 5 + 0.4)), 0.0006), color: hills[1] },
   ]
   const at = (u: number, v: number, z = 0.001): V3 => [(u - 0.5) * W * 0.9, (v - 0.5) * H * 0.9, z]
   // the season's sun and fireflies, behind the clouds (drawn first)
-  if (season) pieces.push(...seasonPieces({ ...season, falling: null }, at))
+  if (season) pieces.push(...seasonPieces({ ...season, falling: null }, at).map((p) => ({ ...p, color: fade(p.color) })))
   if (view.sky === 'clear' && !view.night && !season?.sun) {
-    // a pale butter-yellow sun in the top corner
-    pieces.push({ geometry: disc(0.022), color: '#ffe9a8', position: at(0.78, 0.84) })
+    // the sun with its soft ring, lower and golden in the afternoon, and two small clouds
+    const low = part === 'afternoon'
+    const y = (low ? 0.4 : 0.66) * (1 - dusk) - 0.02 * dusk
+    pieces.push({ geometry: disc(0.026, 20), color: fade(low ? '#ffe0a0' : '#fff1cf'), position: at(0.74, y, 0.0002) }, { geometry: disc(0.018, 20), color: fade(low ? '#fff3cf' : '#fffbe9'), position: at(0.74, y, 0.0003) })
+    for (const [u, v, s] of [[0.3, 0.86, 1], [0.7, 0.9, 0.7]] as const)
+      for (const [dx, dy, r] of [[-0.022, 0, 0.011], [-0.006, 0.006, 0.016], [0.012, 0.003, 0.013], [0.026, -0.001, 0.009]] as const) {
+        const [cx, cy, cz] = at(u, v, 0.0008)
+        pieces.push({ geometry: disc(r * s, 12), color: fade(low ? '#fff0dc' : '#ffffff'), position: [cx + dx * s, cy + dy * s, cz], scale: [1.15, 0.8, 1] })
+      }
   }
   // her own star sky on a clear or cloudy night, behind the clouds (drawn first)
-  const ownSky = view.night && !!stars?.length && (view.sky === 'clear' || view.sky === 'cloudy')
-  if (ownSky) pieces.push(...windowStarPieces(stars!, at))
-  if (view.night && (view.sky === 'clear')) {
+  const ownSky = (view.night || dawns) && !!stars?.length && (view.sky === 'clear' || view.sky === 'cloudy')
+  if (ownSky) pieces.push(...windowStarPieces(stars!, at).map((p) => ({ ...p, color: come(p.color) })))
+  if ((view.night || dawns) && view.sky === 'clear') {
     // a few small stars (her own star sky instead, once she has one) and a thin crescent moon
-    if (!ownSky) for (const [u, v] of scatter(9, 3)) pieces.push({ geometry: disc(0.0028, 5), color: '#ffffff', position: at(u * 0.9 + 0.05, 0.35 + v * 0.6) })
-    pieces.push({ geometry: disc(0.016), color: '#fbf3d5', position: at(0.24, 0.82) })
-    pieces.push({ geometry: disc(0.014), color: skyColours(view)[0], position: at(0.27, 0.835, 0.0015) })
+    if (!ownSky) for (const [u, v] of scatter(9, 3)) pieces.push({ geometry: disc(0.0028, 5), color: come('#ffffff'), position: at(u * 0.9 + 0.05, 0.35 + v * 0.6) })
+    pieces.push({ geometry: disc(0.016, 20), color: come('#fbf3d5'), position: at(0.24, 0.82) })
+    pieces.push({ geometry: disc(0.014, 20), color: mixHex(sky[0], sky[1], 0.3), position: at(0.27, 0.835, 0.0015) })
   }
   if (view.sky === 'cloudy' || view.sky === 'rain' || view.sky === 'snow') {
-    const cloud = view.night ? '#5d5872' : view.sky === 'cloudy' ? '#ffffff' : '#d7dce6'
+    const cloud = view.night ? '#5d5872' : mixHex(view.sky === 'cloudy' ? '#ffffff' : '#d7dce6', '#5d5872', dusk)
     for (const [cx, cy, s] of [
       [0.3, 0.78, 1],
       [0.7, 0.64, 0.8],
@@ -245,7 +242,7 @@ function glassGeometry(
   }
   if (view.sky === 'rain') {
     // drops and streaks running down the glass, catching a little light at night
-    const drop = view.night ? '#8b97b3' : '#eef3fa'
+    const drop = view.night ? '#8b97b3' : mixHex('#eef3fa', '#8b97b3', dusk)
     for (const [u, v] of scatter(Math.round(16 * more), 7)) {
       const long = u > 0.55
       pieces.push({ geometry: plane(0.0022, long ? 0.02 : 0.008), color: drop, position: at(u * 0.94 + 0.03, v * 0.86 + 0.07, 0.002), fall: true })
@@ -267,49 +264,65 @@ function glassGeometry(
   if (season?.falling) pieces.push(...seasonPieces({ ...season, sun: false, fireflies: false }, at, more, flakes))
   if (view.sky === 'fog') {
     // milky bands over the pale glass
-    for (const v of [0.3, 0.55, 0.8]) pieces.push({ geometry: plane(W, 0.022), color: view.night ? '#dcd8e2' : '#f7f5f9', position: at(0.5, v) })
+    for (const v of [0.3, 0.55, 0.8]) pieces.push({ geometry: plane(W, 0.022), color: view.night ? '#dcd8e2' : mixHex('#f7f5f9', '#dcd8e2', dusk), position: at(0.5, v) })
   }
   return mergePainted(pieces, true)
 }
 
-function frameGeometry(view: WindowView, sillSnow = view.sky === 'snow', dims: WindowDims = WINDOW): THREE.BufferGeometry {
+/**
+ * The frame, the brass rod and the folded curtains, tied back at both sides. Drawn unlit, so its light
+ * and shade are painted. On a taller, wider window the curtains grow with it.
+ */
+export function frameGeometry(dims: WindowDims = WINDOW): THREE.BufferGeometry {
   const { w: W, h: H, glassW, glassH } = dims
+  // the small window is the phone's: fewer corners there, it is always in view
+  const small = H < 0.4
   const bar = (W - glassW) / 2
-  const d = 0.02
+  const edge = new THREE.Color(CREAM).multiplyScalar(0.8)
   const pieces: Piece[] = [
-    // the cream-white wooden frame
-    { geometry: box(W, bar, d), color: CREAM, position: [0, H / 2 - bar / 2, 0] },
-    { geometry: box(W, bar, d), color: CREAM, position: [0, -H / 2 + bar / 2, 0] },
-    { geometry: box(bar, glassH, d), color: CREAM, position: [-W / 2 + bar / 2, 0, 0] },
-    { geometry: box(bar, glassH, d), color: CREAM, position: [W / 2 - bar / 2, 0, 0] },
-    { geometry: box(0.01, glassH, d * 0.7), color: CREAM, position: [0, 0, 0] },
-    // a narrow sill
-    { geometry: box(W + 0.04, 0.014, 0.05), color: CREAM, position: [0, -H / 2 - 0.007, 0.015] },
-    // the curtain rod
-    { geometry: cyl(0.005, W + 0.1, 8), color: CREAM, position: [0, H / 2 + 0.018, 0.02], rotation: [0, 0, Math.PI / 2] },
+    { geometry: moulding(W, H, [[0, -0.01], [0, 0.006], [0.004, 0.01], [bar - 0.005, 0.01], [bar - 0.001, 0.006], [bar, -0.004]], 0.006), color: CREAM, shade: (c, x, y, z) => (z < 0.008 && Math.max(Math.abs(x) - glassW / 2, Math.abs(y) - glassH / 2) < 0.002 ? edge : z < 0.008 ? 0.88 : c) },
+    { geometry: rod(0.0045, glassH, small ? 4 : 6), color: CREAM, rotation: [0, 0, Math.PI / 2], shade: (_c, _x, y) => (y < -0.001 ? 0.86 : 1) },
+    // the sill, its front edge a little darker than its top, and a board under it
+    { geometry: softBox(W + 0.05, 0.014, 0.052, 0.005), color: CREAM, position: [0, -H / 2 - 0.007, 0.016], shade: (_c, _x, _y, _z, ny) => (ny > 0.5 ? 1.02 : ny < -0.5 ? 0.78 : 0.95) },
+    { geometry: softBox(W + 0.02, 0.012, 0.02, 0.004), color: CREAM, position: [0, -H / 2 - 0.02, 0.004], shade: () => 0.86 },
   ]
   // the cross bar: one on the small window; on the tall one (tallWindow) a bar between every two panes
-  if (!dims.panes) pieces.push({ geometry: box(glassW, 0.01, d * 0.7), color: CREAM, position: [0, 0.02, 0] })
-  else for (let i = 1; i < dims.panes; i++) pieces.push({ geometry: box(glassW, 0.01, d * 0.7), color: CREAM, position: [0, -glassH / 2 + (glassH * i) / dims.panes, 0] })
-  // lilac curtains, tied back at both sides; on a taller, wider window they grow with it (the small
-  // window's sizes times its own)
+  const bars = dims.panes ? Array.from({ length: dims.panes - 1 }, (_, i) => -glassH / 2 + (glassH * (i + 1)) / dims.panes!) : [0.02]
+  for (const y of bars) pieces.push({ geometry: rod(0.0045, glassW, small ? 4 : 6), color: CREAM, position: [0, y, 0], shade: (_c, _x, py) => (py < -0.001 ? 0.84 : 1) })
   const sx = W / WINDOW.w
-  const sy = H / WINDOW.h
-  // how far the upper curtains reach over the frame
-  const upTop = Math.min(0.015 * sy, dims.curtainTop ?? Infinity)
+  // the rod with a knob at each end; its middle at most this far over the frame, the knobs a finger above it
+  const rodY = H / 2 + Math.min(0.022, (dims.curtainTop ?? Infinity) - 0.012)
+  const half = W / 2 + 0.05 * sx - 0.004
+  const brassLight = (c: THREE.Color, y: number, r: number) => c.lerpColors(ROD_DARK, ROD_LIGHT, Math.min(1, Math.max(0, 0.5 + (y / r) * 0.55)))
+  pieces.push({ geometry: rod(0.0048, half * 2, small ? 6 : 8), color: BRASS, position: [0, rodY, 0.03], shade: (c, _x, y) => brassLight(c, y, 0.0048) })
+  for (const s of [-1, 1]) pieces.push({ geometry: ball(0.0092, small ? 7 : 10, small ? 5 : 8), color: BRASS, position: [s * half, rodY, 0.03], shade: (c, _x, y) => brassLight(c, y, 0.0092) })
+  const top = rodY - 0.003
+  const long = top + H / 2 + (small ? 0.012 : 0.05)
+  const tie = top - long * (small ? 0.6 : 0.62)
+  const wide = (small ? 0.056 : 0.07) * Math.min(sx, 1.25)
+  const folds = 4.5
+  const deep = new THREE.Color(CURTAIN.deep)
   for (const s of [-1, 1]) {
-    const x = s * (W / 2 + 0.012 * sx)
-    pieces.push(
-      { geometry: box(0.05 * sx, upTop + 0.105 * sy, 0.012), color: LILAC, position: [x, H / 2 + (upTop - 0.105 * sy) / 2, 0.024] },
-      { geometry: box(0.026 * sx, 0.05 * sy, 0.014), color: LILAC, position: [x + s * 0.008 * sx, H / 2 - 0.13 * sy, 0.024] },
-      { geometry: box(0.046 * sx, 0.12 * sy, 0.012), color: LILAC, position: [x + s * 0.004 * sx, -H / 2 + 0.07 * sy, 0.024], rotation: [0, 0, s * 0.06] },
-      { geometry: box(0.03 * sx, 0.008 * Math.min(sy, 2), 0.018), color: CREAM, position: [x + s * 0.008 * sx, H / 2 - 0.13 * sy, 0.026] },
-    )
+    const outer = s * (W / 2 + wide * 0.62)
+    const waist = (y: number) => 1 - 0.6 * Math.exp(-(((y - tie) / (long * 0.42)) ** 2) * 4)
+    pieces.push({
+      geometry: sheet(small ? 18 : 27, small ? 5 : 12, (u, v) => {
+        const y = top - long * (1 - v)
+        const k = waist(y)
+        const across = s > 0 ? 1 - u : u
+        const wave = Math.sin(across * 2 * Math.PI * folds + (1 - v) * 0.6)
+        return [outer - s * across * wide * 1.25 * k, y, 0.03 + wave * 0.0075 * (1 - 0.45 * v) * Math.min(1, 0.45 + k * 0.6)]
+      }),
+      color: CURTAIN.colour,
+      // deeper in the folds and round the tie
+      shade: (c, _x, y, z) => c.lerp(deep, Math.min(0.85, Math.max(0, 0.36 - ((z - 0.03) / 0.0075) * 0.42 + 0.22 * Math.exp(-(((y - tie) / long) ** 2) * 160)))).multiplyScalar(1 - (0.06 * (top - y)) / long),
+    })
+    pieces.push({ geometry: new THREE.TorusGeometry(wide * 0.27, 0.0042, small ? 3 : 5, small ? 8 : 12), color: CURTAIN.tie, position: [outer - s * wide * 0.27, tie, 0.031], rotation: [Math.PI / 2, 0, s * -0.1], scale: [1, 0.55, 1] })
   }
-  // the sill's snow is drawn with the glass (glassGeometry), which is never dimmed, so it stays white at night
-  void sillSnow
   return mergePainted(pieces)
 }
+const ROD_DARK = new THREE.Color('#8a6030')
+const ROD_LIGHT = new THREE.Color('#f3d9a0')
 
 /** The glass's material: unlit (it shows a picture of the sky, it adds no light), rain falling on a computer. */
 function useGlassMaterial(glassH: number = WINDOW.glassH) {
@@ -337,15 +350,16 @@ function useGlassMaterial(glassH: number = WINDOW.glassH) {
 
 /**
  * The frame and curtains are drawn unlit in their own colours, so the warm room light can't turn
- * the lilac dusty rose or the cream tan (T-0144 review); in the evening they are dimmed with the
- * room instead, like everything else.
+ * the lilac dusty rose or the cream tan (T-0144 review); `tint` (roomMoment's looks) dims them in the
+ * evening with the room instead, like everything else.
  */
-export const windowTint = (night: boolean) => (night ? '#8f8a9c' : '#ffffff')
-
 function WeatherWindow({
   view,
   still,
-  night,
+  tint,
+  hour,
+  dusk,
+  quiet,
   snow,
   dims = WINDOW,
   stars,
@@ -353,7 +367,13 @@ function WeatherWindow({
 }: {
   view: WindowView
   still: boolean
-  night: boolean
+  tint: string
+  /** the part of the day, for a clear sky's colours */
+  hour: DayPart
+  /** how far the evening has come (roomMoment's lamps) */
+  dusk: number
+  /** how much of the evening is the quiet night, 0 to 1 */
+  quiet: number
   snow?: { sill: boolean; flakes: boolean }
   dims?: WindowDims
   stars?: readonly WindowStar[]
@@ -365,13 +385,13 @@ function WeatherWindow({
   const flakes = snow?.flakes ?? view.sky === 'snow'
   const dimsKey = `${dims.w}|${dims.h}|${dims.panes ?? 0}|${dims.curtainTop ?? ''}`
   const starsKey = (stars ?? []).map((s) => (s.lit ? 1 : 0)).join('') + (stars?.length ? `|${stars[0].u.toFixed(3)}` : '')
-  const frame = useMemo(() => frameGeometry(view, sill, dims), [view.sky, sill, dimsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const frame = useMemo(() => frameGeometry(dims), [dimsKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const seasonKey = season ? `${season.falling}|${season.sun}|${season.fireflies}|${season.colours.join()}` : ''
-  const glass = useMemo(() => glassGeometry(view, flakes, sill, dims, stars, season), [view.sky, view.night, flakes, sill, dimsKey, starsKey, seasonKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const glass = useMemo(() => glassGeometry(view, flakes, sill, dims, stars, season, hour, dusk, quiet), [view.sky, view.night, hour, dusk, quiet, flakes, sill, dimsKey, starsKey, seasonKey]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => frame.dispose(), [frame])
   useEffect(() => () => glass.dispose(), [glass])
   const frameMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), [])
-  frameMat.color.set(windowTint(night))
+  frameMat.color.set(tint)
   const glassMat = useGlassMaterial(dims.glassH)
   useEffect(
     () => () => {
@@ -402,13 +422,13 @@ export const CANDLE = { r: 0.009, h: 0.034, dish: 0.016 }
 
 function candleGeometry(): THREE.BufferGeometry {
   return mergePainted([
-    { geometry: cyl(CANDLE.dish, 0.004, 14), color: '#c9a24a', position: [0, 0.002, 0] },
-    { geometry: cyl(CANDLE.r, CANDLE.h, 12), color: '#f3ead7', position: [0, 0.004 + CANDLE.h / 2, 0] },
-    { geometry: cyl(0.0012, 0.006, 5), color: '#3a2f28', position: [0, 0.004 + CANDLE.h + 0.003, 0] },
+    { geometry: turned([[0.009, 0], [CANDLE.dish, 0.003], [CANDLE.dish, 0.0045], [0.011, 0.003]], 14), color: '#c9a24a' },
+    { geometry: turned([[CANDLE.r, 0.003], [CANDLE.r, 0.002 + CANDLE.h], [CANDLE.r - 0.0015, 0.004 + CANDLE.h], [0.0001, 0.002 + CANDLE.h]], 12), color: '#f3ead7', shade: (_c, x) => 0.94 + x * 7 },
+    { geometry: cyl(0.0012, 0.0012, 0.006, 5), color: '#3a2f28', position: [0, 0.004 + CANDLE.h + 0.003, 0] },
   ])
 }
 
-export function StreakCandle({ lit, night, still, onTap, lite }: { lit: boolean; night: boolean; still: boolean; onTap?: () => void; lite: boolean }) {
+export function StreakCandle({ lit, tint, still, onTap, lite }: { lit: boolean; tint: string; still: boolean; onTap?: () => void; lite: boolean }) {
   const body = useMemo(candleGeometry, [])
   const flame = useMemo(() => {
     const g = new THREE.SphereGeometry(0.0045, 8, 6)
@@ -417,7 +437,7 @@ export function StreakCandle({ lit, night, still, onTap, lite }: { lit: boolean;
   }, [])
   const glow = useMemo(() => disc(0.03, 16), [])
   const bodyMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), [])
-  bodyMat.color.set(windowTint(night && !lit))
+  bodyMat.color.set(lit ? '#ffffff' : tint)
   const flameMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffcf6b', toneMapped: false }), [])
   const glowMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false }), [])
   useEffect(
@@ -471,44 +491,39 @@ export function StreakCandle({ lit, night, still, onTap, lite }: { lit: boolean;
 // ---------------------------------------------------------------------------
 
 /** How solid the steam is: soft, but seen against a cream spine at 21:00. */
-export const STEAM_OPACITY = 0.8
+export const STEAM_OPACITY = 0.7
 
 const DRINK: Record<Drink, string> = { tea: '#9a5b2e', chocolate: '#4a2a1a' }
 
 function mugGeometry(colour: string, drink: Drink): THREE.BufferGeometry {
   const { radius: r, height: h } = MUG
   const pieces: Piece[] = [
-    // an open cup (drawn from both sides, so the inside shows) with a bottom
-    { geometry: cyl(r, h, 16, true), color: colour, position: [0, h / 2, 0] },
-    { geometry: disc(r, 16), color: colour, position: [0, 0.001, 0], rotation: [-Math.PI / 2, 0, 0] },
-    { geometry: disc(r * 0.94, 16), color: DRINK[drink], position: [0, h - 0.008, 0], rotation: [-Math.PI / 2, 0, 0] },
+    // a round cup with a rolled lip, its inside down to the drink
+    { geometry: turned([[0.0001, 0], [r - 0.006, 0], [r - 0.001, 0.003], [r, 0.009], [r, h - 0.003], [r - 0.0015, h], [r - 0.004, h - 0.001], [r - 0.0045, h - 0.01]], 26), color: colour, shade: (_c, _x, y) => 0.92 + 1.6 * y },
+    { geometry: disc(r - 0.004, 20), color: DRINK[drink], position: [0, h - 0.008, 0], rotation: [-Math.PI / 2, 0, 0] },
     // the handle, to the side
-    { geometry: new THREE.TorusGeometry(0.014, 0.0045, 6, 12, Math.PI), color: colour, position: [r, h / 2, 0], rotation: [0, 0, -Math.PI / 2] },
+    { geometry: tube([[r - 0.001, h * 0.8, 0], [r + 0.014, h * 0.78, 0], [r + 0.019, h * 0.5, 0], [r + 0.012, h * 0.24, 0], [r - 0.001, h * 0.2, 0]], 0.0042, 12, 7), color: colour },
     // a small white heart on the side facing her
-    { geometry: disc(0.0058, 10), color: '#ffffff', position: [-0.0042, h * 0.56, r + 0.0008] },
-    { geometry: disc(0.0058, 10), color: '#ffffff', position: [0.0042, h * 0.56, r + 0.0008] },
-    // and its point: a triangle pointing down
-    { geometry: new THREE.CircleGeometry(0.0098, 3, -Math.PI / 2), color: '#ffffff', position: [0, h * 0.56 - 0.0026, r + 0.0009] },
+    { geometry: heart(0.019, r + 0.0009), color: '#fffaf4', position: [0, h * 0.55, 0] },
   ]
   // hot chocolate gets one tiny pink marshmallow
-  if (drink === 'chocolate') pieces.push({ geometry: box(0.008, 0.006, 0.008), color: '#f6c1d1', position: [0.008, h - 0.006, -0.004], rotation: [0, 0.5, 0] })
+  if (drink === 'chocolate') pieces.push({ geometry: cushion(0.01, 0.007, 0.01, 10, 6), color: '#f6c1d1', position: [0.008, h - 0.006, -0.004], rotation: [0, 0.5, 0] })
   return mergePainted(pieces)
 }
 
 /** The mug's steam, rising from `base` (the cup's rim); the cosy floor's tea reuses it (T-0239). */
 export function steamGeometry(base: number = MUG.height): THREE.BufferGeometry {
-  const pieces: Piece[] = []
-  for (const [x, phase] of [
-    [-0.01, 0],
-    [0.004, 1.7],
-    [0.014, 3.1],
-  ] as const) {
-    for (let i = 0; i < 5; i++) {
-      const y = base + 0.014 + i * 0.015
-      pieces.push({ geometry: ball(0.0075 - i * 0.0009, 8), color: '#ffffff', position: [x + Math.sin(phase + i * 1.2) * 0.006, y, 0.004], scale: [1, 1.5, 0.7] })
-    }
-  }
-  return mergePainted(pieces)
+  // three wisps: thin round ribbons that sway more the higher they come
+  return mergePainted(
+    ([[-0.009, 0, 0.062], [0.003, 1.7, 0.078], [0.013, 3.1, 0.055]] as const).map(([x, phase, tall]) => ({
+      geometry: sheet(6, 12, (u, v) => {
+        const a = u * 2 * Math.PI
+        const r = 0.0058 * Math.sin(Math.PI * Math.min(0.999, v * 0.93 + 0.05)) ** 0.8
+        return [x + Math.sin(phase + v * 7) * 0.006 * v + Math.sin(a) * r, base + 0.004 + v * tall, 0.004 + Math.cos(a) * r * 0.5]
+      }),
+      color: '#fffaf2',
+    })),
+  )
 }
 
 function Mug({ colour, drink, steam, still }: { colour: string; drink: Drink; steam: boolean; still: boolean }) {
@@ -518,7 +533,7 @@ function Mug({ colour, drink, steam, still }: { colour: string; drink: Drink; st
   useEffect(() => () => s.dispose(), [s])
   const m = useMemo(
     () => ({
-      mug: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: THREE.DoubleSide }),
+      mug: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, side: THREE.DoubleSide }),
       // unlit and fairly full, so the wisps read even against a cream spine at night (T-0144 review)
       steam: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: STEAM_OPACITY, depthWrite: false, toneMapped: false }),
     }),
@@ -548,101 +563,199 @@ function Mug({ colour, drink, steam, still }: { colour: string; drink: Drink; st
 // The fireplace
 // ---------------------------------------------------------------------------
 
-/** The mantel in her chosen wood (the 🎨 swatches' colours). */
-const WOOD_COLOUR: Record<Wood, string> = { walnut: '#6b4630', honey: '#bda283', whitewash: '#e6e0d6', ebony: '#2a211c', cherry: '#8a4a32' }
+/** A fireplace's sizes in metres: its front face at `z` 0, the firebox `deep` behind it. */
+interface Hearth {
+  w: number
+  h: number
+  /** the arched opening */
+  openW: number
+  openH: number
+  deep: number
+  mantel: { w: number; h: number; from: number; to: number }
+  hearth: { w: number; out: number }
+  /** how far the stone goes back from the face: all of the free-standing one, a flat face in the wall */
+  back: number
+}
+
+const STONE = '#e9dfd2'
+const STONES = ['#dccbb8', '#e6d7c5', '#d6c3ae', '#e2d2c0']
+const BRICKS = ['#5a382b', '#4f3026', '#633e30']
+
+/** A cream stone fireplace with an arched opening, a brick firebox, logs with bark and a mantel in her case's wood. */
+function hearthPieces(o: Hearth): { stone: Piece[]; mantel: Piece[] } {
+  const { w, h, openW, openH, deep, mantel, hearth, back } = o
+  const R = openW / 2
+  const spring = openH - R
+  const jamb = w / 2 - R
+  // the arch, from its left foot over the top to its right foot
+  const arch = 14
+  const round = (u: number): [number, number] => {
+    const i = u * (arch + 2)
+    if (i < 1) return [-R, i * spring]
+    if (i > arch + 1) return [R, (arch + 2 - i) * spring]
+    const a = Math.PI * (1 - (i - 1) / arch)
+    return [Math.cos(a) * R, spring + Math.sin(a) * R]
+  }
+  /** where the face ends, straight out from there: the side, the top, or the corner nearest to it */
+  const edge = (u: number): [number, number] => {
+    const [x, y] = round(u)
+    const s = Math.sign(x)
+    if (y <= spring + 1e-6) return [s * (w / 2), y]
+    const a = Math.atan2(y - spring, Math.abs(x))
+    const corner = Math.atan2(h - spring, w / 2)
+    if (Math.abs(a - corner) <= Math.PI / arch / 2) return [s * (w / 2), h]
+    return a < corner ? [s * (w / 2), spring + (w / 2) * Math.tan(a)] : [(h - spring) / Math.tan(a) * s, h]
+  }
+  const soot = new THREE.Color('#2a1c16')
+  const wall = new THREE.Color('#4a2e23')
+  const out: Piece[] = [
+    // the face: from the arch out to its square edge, a little darker round the opening
+    {
+      geometry: sheet(arch + 2, 2, (u, v) => {
+        const [x, y] = round(u)
+        const k = v === 0 ? 0 : v === 0.5 ? 0.35 : 1
+        const [ex, ey] = edge(u)
+        return [x + (ex - x) * k, y + (ey - y) * k, 0]
+      }),
+      color: STONE,
+      shade: (_c, x, y) => (y < spring ? Math.abs(x) - R : Math.hypot(x, y - spring) - R) < 0.004 ? 0.82 : 0.98,
+    },
+    // its sides and top
+    ...[-1, 1].map((s): Piece => ({ geometry: new THREE.PlaneGeometry(back, h), color: STONE, position: [(s * w) / 2, h / 2, -back / 2], rotation: [0, (s * Math.PI) / 2, 0], shade: () => 0.92 })),
+    { geometry: new THREE.PlaneGeometry(w, back), color: STONE, position: [0, h, -back / 2], rotation: [-Math.PI / 2, 0, 0] },
+    // inside the arch, darker to the back
+    { geometry: sheet(arch + 2, 2, (u, v) => [...round(1 - u), -v * deep] as V3), color: '#6a4a3a', shade: (c, _x, _y, z) => c.lerpColors(wall, soot, Math.min(1, -z / deep)) },
+    { geometry: sheet(arch + 2, 1, (u, v) => [round(u)[0], round(u)[1] * v, -deep]), color: '#1f1410' },
+    { geometry: new THREE.PlaneGeometry(openW, deep), color: '#33241d', position: [0, 0.006, -deep / 2], rotation: [-Math.PI / 2, 0, 0] },
+    { geometry: softBox(hearth.w, 0.02, hearth.out, 0.008), color: '#dccdbb', position: [0, 0.01, hearth.out / 2] },
+  ]
+  // bricks at the back of the firebox, inside the arch
+  for (let row = 0; row * 0.028 < openH - 0.02; row++)
+    for (let k = -2; k <= 2; k++) {
+      const x = k * 0.056 + (row % 2 ? 0.028 : 0)
+      const y = 0.018 + row * 0.028
+      const reach = y < spring ? R : Math.sqrt(Math.max(0, R * R - (y + 0.012 - spring) ** 2))
+      const [l, r] = [Math.max(x - 0.026, -reach), Math.min(x + 0.026, reach)]
+      if (r - l > 0.01) out.push({ geometry: new THREE.PlaneGeometry(r - l, 0.024), color: BRICKS[(row + k + 9) % 3], position: [(l + r) / 2, y, -deep + 0.002] })
+    }
+  // stones round the arch and down its sides
+  const band = Math.min(0.036, jamb * 0.52)
+  for (let i = 0; i < 9; i++) {
+    const a = (Math.PI * (i + 0.5)) / 9
+    out.push({ geometry: softBox(0.341 * (R + band / 2), band * 1.1, 0.016, 0.007), color: STONES[i % 3], position: [Math.cos(a) * (R + band / 2 + 0.002), spring + Math.sin(a) * (R + band / 2 + 0.002), 0.004], rotation: [0, 0, a - Math.PI / 2] })
+  }
+  const down = Math.round(spring / 0.042)
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < down; i++) out.push({ geometry: softBox(band, spring / down - 0.002, 0.016, 0.007), color: STONES[(i + (s > 0 ? 1 : 0)) % 4], position: [s * (R + band / 2 + 0.002), (i + 0.5) * (spring / down), 0.004] })
+    // a rounded pilaster with a foot and a head
+    const pw = Math.min(0.044, jamb - band - 0.006)
+    const x = s * (w / 2 - pw / 2)
+    out.push(
+      { geometry: softBox(pw, 0.05, 0.02, 0.007), color: '#f1e8dc', position: [x, 0.045, 0.005] },
+      { geometry: softBox(pw * 0.76, h - 0.13, 0.016, 0.008), color: '#f1e8dc', position: [x, h / 2, 0.004] },
+      { geometry: softBox(pw, 0.035, 0.022, 0.008), color: '#f1e8dc', position: [x, h - 0.05, 0.006] },
+    )
+  }
+  out.push({ geometry: softBox(w - 0.11, 0.05, 0.012, 0.006), color: '#f4ecdf', position: [0, h - 0.05, 0.002] })
+  // the mantel in her case's own wood with round edges, a smaller board under it
+  const d = mantel.to - mantel.from
+  const board: Piece[] = [
+    { geometry: new RoundedBoxGeometry(mantel.w, mantel.h, d, 3, Math.min(0.013, mantel.h * 0.45)), color: '#ffffff', position: [0, h + mantel.h / 2, mantel.from + d / 2] },
+    { geometry: new RoundedBoxGeometry(mantel.w - 0.03, 0.018, d * 0.84, 2, 0.008), color: '#e8e0da', position: [0, h - 0.008, mantel.from + d * 0.42] },
+  ]
+  return { stone: out, mantel: board }
+}
+
+/** Three logs with bark and pale cut ends, crosswise on each other; from the firebox's middle. */
+function logPieces(width: number, z: number): Piece[] {
+  const log = (r: number, len: number, at: V3, turn: number): Piece[] => {
+    const rotation: V3 = [0, turn, 0.04]
+    return [
+      {
+        geometry: sheet(11, 4, (u, v) => {
+          const a = u * 2 * Math.PI
+          const k = r * (1 + 0.07 * Math.sin(a * 5 + v * 5) + 0.04 * Math.sin(a * 9))
+          return [(v - 0.5) * len, Math.cos(a) * k, Math.sin(a) * k]
+        }),
+        color: '#6d4830',
+        position: at,
+        rotation,
+        shade: (_c, x, y, q) => 0.8 + 0.35 * Math.sin(Math.atan2(q, y) * 4 + x * 40) ** 2,
+      },
+      ...[-1, 1].map((s): Piece => ({ geometry: disc(r * 0.98, 10).rotateY((s * Math.PI) / 2).translate((s * len) / 2, 0, 0), color: '#d9ae7c', position: at, rotation })),
+    ]
+  }
+  return [...log(0.019, width * 0.8, [-0.005, 0.029, z + 0.022], 0.12), ...log(0.017, width * 0.76, [0.01, 0.028, z - 0.02], -0.1), ...log(0.016, width * 0.7, [0, 0.058, z + 0.003], -0.32)]
+}
 
 /**
  * The computer's fireplace, let into the wall (D-0166): a flat face, a mantel to stand things on, and the
  * fire behind the wall's front, in the hole roomWallGeometry leaves. From its middle on the floor, z 0 at the wall.
  */
-export function wallFireplaceGeometry(wood: Wood): THREE.BufferGeometry {
+export function wallFireplaceGeometry(): THREE.BufferGeometry {
   const { w, h, face, openW, openH, deep, mantel, hearth } = WALL_FIRE
-  const stone = '#efe6dc'
-  const soot = '#231a16'
-  const jamb = (w - openW) / 2
-  const d = face + 0.01
-  const z = face / 2 - 0.005
-  return mergePainted([
-    ...[-1, 1].map((s): Piece => ({ geometry: box(jamb, h, d), color: stone, position: [s * (w / 2 - jamb / 2), h / 2, z] })),
-    { geometry: box(openW, h - openH, d), color: stone, position: [0, openH + (h - openH) / 2, z] },
-    // the firebox behind the wall
-    { geometry: box(openW + 0.02, openH + 0.01, 0.01), color: soot, position: [0, openH / 2, -deep] },
-    ...[-1, 1].map((s): Piece => ({ geometry: box(0.01, openH + 0.01, deep), color: '#3a2c25', position: [s * (openW / 2 + 0.005), openH / 2, -deep / 2] })),
-    { geometry: box(openW + 0.02, 0.01, deep), color: soot, position: [0, openH + 0.005, -deep / 2] },
-    { geometry: box(openW, 0.01, deep + face), color: '#2d221d', position: [0, 0.005, (face - deep) / 2] },
-    // the hearthstone, the mantel and its two brackets
-    { geometry: box(hearth.w, 0.02, hearth.out), color: '#e2d6c8', position: [0, 0.01, face + hearth.out / 2] },
-    { geometry: box(mantel.w, mantel.h, mantel.out), color: WOOD_COLOUR[wood], position: [0, h + mantel.h / 2, mantel.out / 2] },
-    ...[-1, 1].map((s): Piece => ({ geometry: box(0.025, 0.06, 0.07), color: WOOD_COLOUR[wood], position: [s * (w / 2 - 0.03), h - 0.03, 0.05] })),
-    { geometry: cyl(0.02, openW * 0.8, 8), color: '#6b4630', position: [0, 0.03, -0.055], rotation: [0, 0.15, Math.PI / 2] },
-    { geometry: cyl(0.017, openW * 0.7, 8), color: '#5a3a26', position: [0.01, 0.062, -0.07], rotation: [0, -0.3, Math.PI / 2] },
-  ])
+  const { stone, mantel: board } = hearthPieces({ w, h, openW, openH, deep: deep + face, back: face, mantel: { w: mantel.w, h: mantel.h, from: -face, to: mantel.out - face }, hearth })
+  const g = mergeWooden([...stone, ...logPieces(openW, -0.06 - face)], { mantel: board })
+  return g.translate(0, 0, face)
 }
 
 const FIRE = { w: 0.48, h: 0.5, d: 0.16, openW: 0.24, openH: 0.24 }
 
-function fireplaceGeometry(wood: Wood): THREE.BufferGeometry {
+export function fireplaceGeometry(): THREE.BufferGeometry {
   const { w, h, d, openW, openH } = FIRE
-  const stone = '#efe6dc'
-  const jamb = (w - openW) / 2
-  return mergePainted([
-    // pale cream stone round a dark opening
-    { geometry: box(jamb, h, d), color: stone, position: [-w / 2 + jamb / 2, h / 2, 0] },
-    { geometry: box(jamb, h, d), color: stone, position: [w / 2 - jamb / 2, h / 2, 0] },
-    { geometry: box(openW, h - openH, d), color: stone, position: [0, openH + (h - openH) / 2, 0] },
-    { geometry: box(openW, openH, 0.01), color: '#231a16', position: [0, openH / 2, -d / 2 + 0.01] },
-    { geometry: box(openW, 0.01, d), color: '#2d221d', position: [0, 0.005, 0] },
-    // a low hearth in front
-    { geometry: box(w + 0.06, 0.02, 0.08), color: '#e2d6c8', position: [0, 0.01, d / 2 + 0.04] },
-    // the wooden mantel
-    { geometry: box(w + 0.06, 0.03, d + 0.05), color: WOOD_COLOUR[wood], position: [0, h + 0.015, 0.02] },
-    // logs
-    { geometry: cyl(0.022, openW * 0.8, 8), color: '#6b4630', position: [0, 0.03, 0.01], rotation: [0, 0.15, Math.PI / 2] },
-    { geometry: cyl(0.019, openW * 0.7, 8), color: '#5a3a26', position: [0.01, 0.065, -0.01], rotation: [0, -0.3, Math.PI / 2] },
-  ])
+  const { stone, mantel } = hearthPieces({ w, h, openW, openH, deep: d - 0.01, back: d, mantel: { w: w + 0.06, h: 0.03, from: -d - 0.005, to: 0.045 }, hearth: { w: w + 0.06, out: 0.08 } })
+  return mergeWooden([...stone, ...logPieces(openW, -d / 2)], { mantel }).translate(0, 0, d / 2)
 }
 
-function flameGeometry(): THREE.BufferGeometry {
-  const cone = (r: number, h: number) => new THREE.ConeGeometry(r, h, 7)
-  return mergePainted([
-    { geometry: cone(0.035, 0.12), color: '#ff8a2a', position: [-0.03, 0.12, 0] },
-    { geometry: cone(0.04, 0.15), color: '#ffa53a', position: [0.01, 0.135, 0.005] },
-    { geometry: cone(0.03, 0.1), color: '#ff7a24', position: [0.05, 0.11, -0.005] },
-    { geometry: cone(0.02, 0.08), color: '#ffd36a', position: [-0.005, 0.11, 0.02] },
-    { geometry: cone(0.016, 0.06), color: '#ffe08a', position: [0.03, 0.1, 0.02] },
-  ])
-}
-
-function Fireplace({ wood, lit, still, light, inWall }: { wood: Wood; lit: boolean; still: boolean; light: boolean; inWall: boolean }) {
-  const g = useMemo(() => (inWall ? wallFireplaceGeometry(wood) : fireplaceGeometry(wood)), [wood, inWall])
-  useEffect(() => () => g.dispose(), [g])
-  const f = useMemo(flameGeometry, [])
-  useEffect(() => () => f.dispose(), [f])
-  const m = useMemo(
-    () => ({
-      stone: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
-      // the flames glow by themselves: no light needed to see them
-      flame: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+/** The fire: soft tongues, pale at the heart, and glowing coals; `low` in the quiet night (D-0168). */
+export function flameGeometry(low = false): THREE.BufferGeometry {
+  const OUTER = ['#ffc65a', '#ff9a35', '#ee6a22'].map((c) => new THREE.Color(c))
+  const INNER = ['#fff0b8', '#ffd873', '#ffb045'].map((c) => new THREE.Color(c))
+  const tongue = (x: number, z: number, h: number, r: number, lean: number, [foot, middle, tip]: THREE.Color[]): Piece => ({
+    geometry: sheet(9, 9, (u, v) => {
+      const a = u * 2 * Math.PI
+      const k = Math.max(0.0003, r * Math.sin(Math.PI * v ** 0.62) ** 0.9 * (1 - v * 0.25))
+      return [Math.sin(a) * k + Math.sin(v * 3.4 + lean * 3) * h * 0.09 * v + lean * h * 0.2 * v * v, v * h, Math.cos(a) * k * 0.6]
     }),
-    [],
-  )
-  useEffect(() => () => Object.values(m).forEach((x) => x.dispose()), [m])
+    color: '#ffffff',
+    position: [x, 0.06, z],
+    shade: (c, _x, y) => (y / h < 0.45 ? c.lerpColors(foot, middle, y / h / 0.45) : c.lerpColors(middle, tip, (y / h - 0.45) / 0.55)),
+  })
+  const list = low
+    ? [tongue(-0.03, 0.005, 0.045, 0.014, -0.2, OUTER), tongue(0.022, 0.01, 0.055, 0.016, 0.2, OUTER), tongue(-0.028, 0.018, 0.026, 0.008, 0, INNER), tongue(0.022, 0.022, 0.032, 0.009, 0.1, INNER)]
+    : [tongue(-0.05, -0.005, 0.105, 0.024, -0.5, OUTER), tongue(-0.008, -0.008, 0.155, 0.034, 0.15, OUTER), tongue(0.045, -0.004, 0.12, 0.026, 0.5, OUTER), tongue(-0.034, 0.012, 0.07, 0.016, -0.2, INNER), tongue(0.004, 0.014, 0.105, 0.02, 0.1, INNER), tongue(0.036, 0.013, 0.066, 0.014, 0.3, INNER)]
+  for (let i = 0; i < 12; i++) list.push({ geometry: ball(0.0045 + 0.0006 * ((i * 7) % 5), 5, 4), color: i % 3 ? '#ff8a3a' : '#ffc56b', position: [-0.07 + i * 0.0126, 0.05 + 0.004 * Math.sin(i * 2.1), 0.012 + 0.012 * Math.cos(i * 1.7)] })
+  return mergePainted(list)
+}
+
+function Fireplace({ wood, lit, up, low, still, light, inWall }: { wood: Wood; lit: boolean; /** how far it burns: it flares up as it gets dark */ up: number; /** the quiet night: a few small flames */ low: boolean; still: boolean; light: boolean; inWall: boolean }) {
+  const g = useMemo(() => (inWall ? wallFireplaceGeometry() : fireplaceGeometry()), [inWall])
+  useEffect(() => () => g.dispose(), [g])
+  const f = useMemo(() => flameGeometry(low), [low])
+  useEffect(() => () => f.dispose(), [f])
+  const stone = useMemo(() => woodenMaterial(wood), [wood])
+  useEffect(() => () => stone.dispose(), [stone])
+  // the flames glow by themselves: no light needed to see them
+  const flame = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), [])
+  useEffect(() => () => flame.dispose(), [flame])
   const flames = useRef<THREE.Mesh>(null)
   const glow = useRef<THREE.PointLight>(null)
+  const power = (low ? 0.22 : 0.5) * up
+  const tall = 0.4 + 0.6 * up
   // the fire flickers on a computer; on a phone it is a still glowing fire
   useFrame(({ clock }) => {
     if (still) return
     const t = clock.elapsedTime
     const k = 1 + 0.08 * Math.sin(t * 9) + 0.05 * Math.sin(t * 15.7)
-    if (flames.current) flames.current.scale.y = k
-    if (glow.current) glow.current.intensity = 0.5 * k
+    if (flames.current) flames.current.scale.y = tall * k
+    if (glow.current) glow.current.intensity = power * k
   })
   return (
     <group>
-      <mesh geometry={g} material={m.stone} castShadow receiveShadow />
-      {lit && <mesh ref={flames} geometry={f} material={m.flame} position={[0, 0, inWall ? -0.06 : 0]} scale={[inWall ? 0.83 : 1, 1, 1]} />}
+      <mesh geometry={g} material={stone} castShadow receiveShadow />
+      {lit && <mesh ref={flames} geometry={f} material={flame} position={[0, 0, inWall ? -0.06 : 0]} scale={[inWall ? 0.83 : 1, tall, 1]} />}
       {/* one small warm light on a computer; never on a phone (D-0111 §5) */}
-      {lit && light && <pointLight ref={glow} position={[0, 0.16, inWall ? 0.265 : 0.18]} intensity={0.5} distance={1.6} decay={2} color="#ffb070" />}
+      {lit && light && <pointLight ref={glow} position={[0, 0.16, inWall ? 0.265 : 0.18]} intensity={power} distance={1.6} decay={2} color="#ffd3a0" />}
     </group>
   )
 }
@@ -659,8 +772,12 @@ export function CosyExtras({
   caseWidth,
   caseHeight,
   view,
-  night,
+  hour,
+  dusk,
+  quiet,
+  tint,
   fire,
+  fireUp,
   mug,
   mugAt,
   gallery,
@@ -686,9 +803,17 @@ export function CosyExtras({
   caseWidth: number
   caseHeight: number
   view: WindowView
-  /** the room's own evening (Day & night), for dimming the window's frame and curtains */
-  night: boolean
+  /** the part of the day (roomMoment): the clear sky's colours, and at night the low fire */
+  hour: DayPart
+  /** how far the evening has come, 0 to 1 (roomMoment's lamps) */
+  dusk: number
+  /** how much of the evening is the quiet night, 0 to 1 */
+  quiet: number
+  /** the colour that dims the window's frame and curtains with the room */
+  tint: string
   fire: boolean
+  /** how far it burns, 0 to 1 */
+  fireUp: number
   mug: { drink: Drink; steam: boolean }
   mugAt: MugSpot | null
   /** the gallery wall (T-0239): her best-rated covers, her dog's felt colours (null: not met yet), what a tap opens */
@@ -720,11 +845,11 @@ export function CosyExtras({
     <>
       {room.weatherWindow && (
         <group position={[win.x, win.sill + winDims.h / 2, WALL_Z + 0.012]}>
-          <WeatherWindow view={view} still={still} night={night} snow={snow} dims={winDims} stars={stars} season={season} />
+          <WeatherWindow view={view} still={still} tint={tint} hour={hour} dusk={dusk} quiet={quiet} snow={snow} dims={winDims} stars={stars} season={season} />
           {candle && (
             // on the sill's right-hand end, in front of the frame
             <group position={[winDims.w / 2 - 0.03, -winDims.h / 2, 0.026]}>
-              <StreakCandle lit={candle.lit} night={night} still={still} onTap={candle.onTap} lite={lite} />
+              <StreakCandle lit={candle.lit} tint={tint} still={still} onTap={candle.onTap} lite={lite} />
             </group>
           )}
         </group>
@@ -744,7 +869,7 @@ export function CosyExtras({
       {/* not in frame on an upright phone (like the reading corner): its glow shows instead */}
       {room.fireplace && !portrait && (
         <group position={builtIn ? [side + WALL_FIRE.x, 0, WALL_Z] : [side + 0.1 + FIRE.w / 2, 0, CASE_BACK + FIRE.d / 2 + 0.005]}>
-          <Fireplace inWall={builtIn} wood={room.wood} lit={fire} still={still} light={!lite} />
+          <Fireplace inWall={builtIn} wood={room.wood} lit={fire} up={fireUp} low={hour === 'night'} still={still} light={!lite} />
         </group>
       )}
     </>

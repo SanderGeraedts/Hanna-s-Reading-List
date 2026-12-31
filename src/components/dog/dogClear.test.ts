@@ -71,7 +71,8 @@ for (const width of [1.11, 1.26])
     const [lx, , lz] = LAMP_AT(side, FRONT, true)
     const tray = new THREE.Box3().setFromObject(new THREE.Mesh(mergePainted(trayPieces(BEDTIME_SPOTS_BUILT_IN.tray, true)))).translate(home)
     const [px, pz] = [home.x + BEDTIME_SPOTS_BUILT_IN.pillow[0], home.z + BEDTIME_SPOTS_BUILT_IN.pillow[1]]
-    const sleepRead = new THREE.Box3().setFromObject(new THREE.Mesh(mergePainted(pillowPieces(BEDTIME_SPOTS_BUILT_IN.pillow, '#345').slice(3)))).translate(home)
+    const sleepRead = new THREE.Box3().setFromObject(new THREE.Mesh(mergePainted(pillowPieces(BEDTIME_SPOTS_BUILT_IN.pillow, '#345').slice(1)))).translate(home)
+    it('checks the whole sleep read on the pillow, not only its ribbon', () => expect(sleepRead.max.x - sleepRead.min.x).toBeGreaterThan(0.12))
     const place = (inside: boolean, still = false): DogPlace => ({ rest: home, home, out: home.clone().add(new THREE.Vector3(at.out[0], 0, at.out[1])), at, still, inside, idle: IDLES[0], tubAtBasket: true, atOche: false, hasBook: true })
     /** what she stands in, or null */
     const inThing = (v: THREE.Vector3, evening: boolean): string | null => {

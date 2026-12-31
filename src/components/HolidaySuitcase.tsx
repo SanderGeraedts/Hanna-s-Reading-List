@@ -1,4 +1,8 @@
+import { useEffect, useMemo } from 'react'
+import * as THREE from 'three'
 import { useHoliday } from './StreakContext'
+import { BRASS, brass, cyl, disc, mergePainted, softBox, tube } from './soft'
+import type { Piece } from './soft'
 
 /** The suitcase's size: width, height (with the handle), depth. */
 export const SUITCASE = { w: 0.2, h: 0.15, d: 0.07, handle: 0.027 }
@@ -24,50 +28,39 @@ export function suitcaseSpot(caseWidth: number, front: number): { x: number; z: 
 
 /**
  * Holiday mode (30 November 2026): a small pastel suitcase on the floor in front of the case
- * while a holiday is on. A handful of boxes, no textures, nothing to tap: it only says "holiday".
+ * while a holiday is on. One painted geometry, nothing to tap: it only says "holiday".
  */
+export function suitcaseGeometry(): THREE.BufferGeometry {
+  const { w, h, d } = SUITCASE
+  const y = h / 2 + 0.008
+  return mergePainted([
+    { geometry: softBox(w, h, d, 0.016), color: '#f4a9a0', position: [0, y, 0] },
+    // two leather straps with a buckle, the handle, a sun sticker and little wheels
+    ...[-w / 4, w / 4].flatMap((x): Piece[] => [
+      { geometry: softBox(0.014, h + 0.004, d + 0.004, 0.0165), color: '#8a6440', position: [x, y, 0] },
+      { geometry: softBox(0.018, 0.014, 0.004, 0.0015), color: BRASS, position: [x, h * 0.62, d / 2 + 0.002], shade: brass },
+    ]),
+    { geometry: tube([[-0.032, h + 0.004, 0], [-0.029, h + 0.02, 0], [0, h + 0.024, 0], [0.029, h + 0.02, 0], [0.032, h + 0.004, 0]], 0.0045, 12, 6), color: '#5a4a3a' },
+    { geometry: disc(0.018, 18), color: '#f6d56b', position: [-w / 2 + 0.03, h * 0.72, d / 2 + 0.0006] },
+    ...[-w / 2 + 0.025, w / 2 - 0.025].map((x): Piece => ({ geometry: cyl(0.008, 0.008, d * 0.7, 10).rotateX(Math.PI / 2), color: '#3d3530', position: [x, 0.008, 0] })),
+  ])
+}
+
+function Suitcase() {
+  const geometry = useMemo(suitcaseGeometry, [])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  const material = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65 }), [])
+  useEffect(() => () => material.dispose(), [material])
+  return <mesh geometry={geometry} material={material} castShadow />
+}
+
 export function HolidaySuitcase({ caseWidth, front }: { caseWidth: number; front: number }) {
   const { on } = useHoliday()
   if (!on) return null
-  const { w, h, d } = SUITCASE
   const spot = suitcaseSpot(caseWidth, front)
   return (
     <group name="holiday-suitcase" position={[spot.x, 0, spot.z]} rotation={[0, spot.turn, 0]}>
-      {/* the case, on its side wheels */}
-      <mesh position={[0, h / 2 + 0.008, 0]} castShadow>
-        <boxGeometry args={[w, h, d]} />
-        <meshStandardMaterial color="#f4a9a0" roughness={0.6} />
-      </mesh>
-      {/* two straps */}
-      {[-w / 4, w / 4].map((x) => (
-        <mesh key={x} position={[x, h / 2 + 0.008, 0]}>
-          <boxGeometry args={[0.014, h + 0.002, d + 0.002]} />
-          <meshStandardMaterial color="#8a6440" roughness={0.7} />
-        </mesh>
-      ))}
-      {/* the handle on top */}
-      <mesh position={[0, h + 0.022, 0]}>
-        <boxGeometry args={[0.07, 0.01, 0.012]} />
-        <meshStandardMaterial color="#5a4a3a" roughness={0.6} />
-      </mesh>
-      {[-0.03, 0.03].map((x) => (
-        <mesh key={x} position={[x, h + 0.013, 0]}>
-          <boxGeometry args={[0.008, 0.018, 0.01]} />
-          <meshStandardMaterial color="#5a4a3a" roughness={0.6} />
-        </mesh>
-      ))}
-      {/* a sun sticker */}
-      <mesh position={[-w / 2 + 0.035, h * 0.7, d / 2 + 0.002]}>
-        <circleGeometry args={[0.018, 16]} />
-        <meshStandardMaterial color="#f6d56b" roughness={0.5} />
-      </mesh>
-      {/* little wheels */}
-      {[-w / 2 + 0.02, w / 2 - 0.02].map((x) => (
-        <mesh key={x} position={[x, 0.008, 0]}>
-          <boxGeometry args={[0.016, 0.016, d * 0.7]} />
-          <meshStandardMaterial color="#3d3530" roughness={0.8} />
-        </mesh>
-      ))}
+      <Suitcase />
     </group>
   )
 }

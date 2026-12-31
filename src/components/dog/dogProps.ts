@@ -6,6 +6,9 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { DogQuality } from './dogModel'
+import { ball, cushion, cyl, mergePainted, sheet } from '../soft'
+import type { Piece } from '../soft'
+import { WEAVE_BANDS, WEAVE_TURNS, weaveTextures } from './wicker'
 
 /** Draw calls and triangles of what is visible, counted like `renderer.info`. */
 export function dogDrawCost(root: THREE.Object3D, shadows: boolean): { calls: number; triangles: number } {
@@ -34,8 +37,7 @@ const MINT = '#a6dfc4'
 const BABY_BLUE = '#a8cbf2'
 const PINK = '#f4b6cf'
 const BUTTER = '#f2dc8e'
-const WICKER = '#e3c99a'
-const WICKER_DARK = '#cfae78'
+const WICKER_DARK = '#a97c41'
 const GOLD = '#e2b53c'
 
 type Shade = string | ((x: number, y: number, z: number, i: number) => string | THREE.Color)
@@ -89,64 +91,69 @@ export interface BasketRig {
 
 /** Oval woven basket, about 0.50 × 0.38 m, the rim 0.12 m high and lower at the front (+z). */
 export function buildBasket(quality: DogQuality): BasketRig {
-  const seg = quality === 'low' ? 22 : 36
+  const low = quality === 'low'
   const RX = 0.25
   const RZ = 0.19
-  // wall: up the outside, over a rounded rim, down the inside to the floor
-  const wall = new THREE.LatheGeometry(
-    pts([[0.001, 0.004], [0.85, 0.0], [0.93, 0.012], [0.975, 0.06], [1.0, 0.105], [0.985, 0.12], [0.94, 0.118], [0.915, 0.1], [0.88, 0.03], [0.001, 0.024]]),
-    seg,
-  )
-  const dark = new THREE.Color(WICKER_DARK)
-  const light = new THREE.Color(WICKER)
-  const tmp = new THREE.Color()
-  const rows = 10
-  part(wall, (_x, _y, _z, i) => {
-    // a weave: alternate shades, shifted on every row
-    const row = i % rows
-    const col = Math.floor(i / rows)
-    return tmp.copy((row + col) % 2 === 0 ? light : dark)
-  })
-  {
-    // oval, and the rim dips at the front so she can step in
-    const p = wall.attributes.position
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i)
-      const z = p.getZ(i)
-      const y = p.getY(i)
-      const front = Math.max(0, z / Math.hypot(x, z || 1e-6))
-      const dip = 1 - 0.4 * front ** 3 * Math.min(1, y / 0.05)
-      p.setXYZ(i, x * RX, y > 0.03 ? y * dip : y, z * RZ)
-    }
-    wall.computeVertexNormals()
+  /** oval, and the rim dips at the front so she can step in */
+  const round = (a: number, k: number, y: number): [number, number, number] => {
+    const front = Math.max(0, Math.sin(a))
+    return [Math.cos(a) * RX * k, y > 0.03 ? y * (1 - 0.4 * front ** 3 * Math.min(1, y / 0.05)) : y, Math.sin(a) * RZ * k]
   }
-  const cushion = part(new THREE.SphereGeometry(1, seg, quality === 'low' ? 8 : 12), LILAC, [0, 0.045, 0], undefined, [RX * 0.88, 0.032, RZ * 0.86])
-  // the folded lilac leash over the rim at her right, with a small gold clasp
-  const tube = quality === 'low' ? 5 : 8
-  const arc = quality === 'low' ? 8 : 14
-  const leash: THREE.BufferGeometry[] = []
-  for (const dz of [-0.022, 0, 0.022]) {
-    leash.push(part(new THREE.TorusGeometry(0.028, 0.0065, tube, arc, Math.PI), LILAC, [-RX * 0.955, 0.1, -0.02 + dz], [0, 0, 0]))
-  }
-  leash.push(part(new THREE.CylinderGeometry(0.007, 0.007, 0.03, 6), GOLD, [-RX * 0.955 - 0.028, 0.085, 0.002]))
-  const base = [wall, cushion, ...leash]
-  // the gold paw-print tag on the front of the rim: last in the index, so it can be left out
-  const tz = RZ * 0.985
-  const ty = 0.05
-  const disc = (r: number, x: number, y: number, z: number, shade: string) =>
-    part(new THREE.CylinderGeometry(r, r, 0.004, quality === 'low' ? 8 : 14), shade, [x, y, z], [Math.PI / 2 - 0.25, 0, 0])
-  const tagParts = [
-    disc(0.021, 0, ty, tz, GOLD),
-    disc(0.0075, 0, ty - 0.004, tz + 0.003, '#a8791c'),
-    disc(0.0038, -0.0085, ty + 0.005, tz + 0.003, '#a8791c'),
-    disc(0.0038, 0, ty + 0.0095, tz + 0.002, '#a8791c'),
-    disc(0.0038, 0.0085, ty + 0.005, tz + 0.003, '#a8791c'),
+  // three smooth bands with the drawn weave on them (wicker.ts): the outside, the round rim and the inside
+  const { coils, rim, plain } = WEAVE_BANDS
+  const seg = low ? 28 : 60
+  const RIM = { k: 0.962, y: 0.108, r: 0.0125 }
+  const rimAt = (t: number): [number, number] => [RIM.k + (Math.cos(t) * RIM.r) / 0.22, RIM.y + Math.sin(t) * RIM.r]
+  const tall = 0.104
+  const steps = low ? 6 : 10
+  const bands: Array<{ profile: Array<[number, number]>; v: (i: number, y: number) => number }> = [
+    { profile: [[0.885, 0], [0.945, 0.04], [0.975, 0.075], [0.985, tall]], v: (_i, y) => coils[0] + (coils[1] - coils[0]) * Math.min(1, y / tall) },
+    { profile: Array.from({ length: steps + 1 }, (_, i) => rimAt(-0.9 + ((Math.PI + 1.8) * i) / steps)), v: (i) => rim[0] + ((rim[1] - rim[0]) * i) / steps },
+    { profile: [[0.93, tall], [0.915, 0.07], [0.88, 0.03]], v: (_i, y) => coils[0] + (coils[1] - coils[0]) * Math.min(1, y / tall) },
   ]
-  const baseGeo = join(base)
+  const weave: number[] = []
+  const base: Piece[] = [
+    ...bands.map(({ profile, v }): Piece => {
+      const rows = profile.length - 1
+      for (let i = 0; i <= rows; i++) for (let j = 0; j <= seg; j++) weave.push((j / seg) * WEAVE_TURNS, v(i, profile[i][1]))
+      return {
+        geometry: sheet(seg, rows, (a, i) => {
+          const [k, y] = profile[Math.round(i * rows)]
+          return round(-a * 2 * Math.PI, k, y)
+        }),
+        color: '#ffffff',
+        shade: (_c, _x, y) => 0.9 + y * 1.5,
+      }
+    }),
+    // a flat floor under a puffy cushion with a button
+    { geometry: new THREE.CircleGeometry(1, low ? 16 : 24), color: WICKER_DARK, position: [0, 0.006, 0], rotation: [-Math.PI / 2, 0, 0], scale: [RX * 0.9, RZ * 0.9, 1] },
+    { geometry: cushion(RX * 1.78, 0.064, RZ * 1.74, low ? 12 : 32, low ? 5 : 12, 2.3), color: '#cdbce9', position: [0, 0.045, 0], shade: (_c, x, y, z) => 0.92 + 2.2 * y + 0.03 * Math.sin(x * 320) * Math.sin(z * 270) },
+    { geometry: ball(0.009, 8, 5), color: '#a88fd2', position: [0, 0.076, 0], scale: [1, 0.35, 1] },
+  ]
+  // the folded lilac leash over the rim at her right, with a small gold clasp
+  for (const dz of [-0.022, 0, 0.022]) base.push({ geometry: new THREE.TorusGeometry(0.028, 0.0065, low ? 5 : 8, low ? 6 : 14, Math.PI), color: LILAC, position: [-RX * 0.955, 0.1, -0.02 + dz] })
+  base.push({ geometry: cyl(0.007, 0.007, 0.03, 8), color: GOLD, position: [-RX * 0.955 - 0.028, 0.085, 0.002] })
+  // the gold paw-print tag on the front of the rim: last in the index, so it can be left out
+  const tz = RZ * 1.0 + 0.004
+  const ty = 0.05
+  const disc = (r: number, x: number, y: number, z: number, color: string): Piece => ({ geometry: ball(r, low ? 7 : 14, low ? 3 : 8), color, position: [x, y, z], scale: [1, 1, 0.24], rotation: [-0.25, 0, 0] })
+  const tagParts = [
+    disc(0.0215, 0, ty, tz, GOLD),
+    disc(0.0078, 0, ty - 0.005, tz + 0.005, '#96691a'),
+    disc(0.0042, -0.0095, ty + 0.005, tz + 0.004, '#96691a'),
+    disc(0.0042, 0, ty + 0.0105, tz + 0.003, '#96691a'),
+    disc(0.0042, 0.0095, ty + 0.005, tz + 0.004, '#96691a'),
+  ]
+  const baseGeo = mergePainted(base)
   const baseCount = baseGeo.index ? baseGeo.index.count : 0
-  const geo = join([baseGeo, join(tagParts)])
+  const geo = join([baseGeo, mergePainted(tagParts)])
+  // the woven bands come first; everything else lies on the picture's plain band
+  const uv = new Float32Array(geo.attributes.position.count * 2)
+  for (let i = 1; i < uv.length; i += 2) uv[i] = plain
+  uv.set(weave)
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   const fullCount = geo.index ? geo.index.count : 0
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })
+  const material = new THREE.MeshStandardMaterial({ ...weaveTextures(low), vertexColors: true, roughness: 0.9 })
   const mesh = new THREE.Mesh(geo, material)
   mesh.name = 'dog-basket'
   mesh.castShadow = true

@@ -7,8 +7,8 @@ import type { Wallpaper } from '#/lib/room'
 import { coverAtSize } from '#/lib/cover'
 import { GALLERY_DESK, GALLERY_PHONE, galleryPictures } from '#/lib/gallery'
 import type { DogPose, GalleryFrame, GalleryPicture } from '#/lib/gallery'
-import { mergePainted } from './CosyExtras'
-import type { Piece } from './CosyExtras'
+import { mergePainted, moulding } from './soft'
+import type { Piece } from './soft'
 import { RUG_COLOURS } from './CosyFloor'
 
 /**
@@ -44,10 +44,8 @@ export function frameGeometry(frames: readonly GalleryFrame[], wallpaper: Wallpa
     const rot: V3 = [0, 0, f.tilt]
     const m = MOULDING
     pieces.push(
-      { geometry: new THREE.BoxGeometry(f.w, m, m), color: colour, position: placed(f, 0, f.h / 2 - m / 2, 0), rotation: rot },
-      { geometry: new THREE.BoxGeometry(f.w, m, m), color: colour, position: placed(f, 0, -f.h / 2 + m / 2, 0), rotation: rot },
-      { geometry: new THREE.BoxGeometry(m, f.h - 2 * m, m), color: colour, position: placed(f, -f.w / 2 + m / 2, 0, 0), rotation: rot },
-      { geometry: new THREE.BoxGeometry(m, f.h - 2 * m, m), color: colour, position: placed(f, f.w / 2 - m / 2, 0, 0), rotation: rot },
+      // a rounded moulding: out from the wall, over its back and down to the mat
+      { geometry: moulding(f.w, f.h, [[0, -m / 2], [0, m * 0.2], [m * 0.2, m * 0.45], [m * 0.55, m * 0.5], [m * 0.85, m * 0.25], [m, -m / 2]], 0.006), color: colour, position: placed(f, 0, 0, 0), rotation: rot, shade: (_c, _x, _y, z) => (z < m * 0.22 ? 0.85 : 1) },
       { geometry: new THREE.PlaneGeometry(f.w - 2 * m, f.h - 2 * m), color: MAT_COLOUR, position: placed(f, 0, 0, -m / 2 + 0.002), rotation: rot },
     )
   })

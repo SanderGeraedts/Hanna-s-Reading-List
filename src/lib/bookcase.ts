@@ -35,7 +35,7 @@ const between = (lo: number, hi: number, t: number) => lo + (hi - lo) * Math.min
 
 /** The glow's colour, and how strong it is by day and in the evening (times the wood's own strength). */
 export const GLOW = { colour: '#ffe0b8', day: 0.55, night: 0.7 } as const
-export const glowLevel = (night: boolean) => (night ? GLOW.night : GLOW.day)
+export const glowLevel = (lamps: number) => GLOW.day + (GLOW.night - GLOW.day) * lamps
 
 /**
  * Along a half, `u` from 0 to 1: the strip runs from side to side, so its light is as strong everywhere

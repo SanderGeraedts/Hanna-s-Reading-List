@@ -2,50 +2,28 @@ import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { LemonStage } from '#/lib/lemonTree'
+import { ball, dice, leaf, mergePainted, tube, turned } from './soft'
+import type { Piece } from './soft'
 
 /**
- * The lemon tree in the book room (D-0131): in the plant's terracotta pot, low-poly, at most five
- * draws (pot, trunk, leaves, blossom, lemons), each merged into one geometry so a leaf or a lemon
- * costs nothing extra. It grows from a sprout to a little tree with lemons; at scale 1 it stays
- * under half a metre, like the plant it replaces, so it fits on the mantel under the dartboard.
+ * The lemon tree in the book room (D-0131): real leaves, blossom and lemons in the plant's terracotta
+ * pot, all painted into one mesh, so one draw (T-0286, D-0168). It grows from a sprout to a little
+ * tree with lemons; at scale 1 it stays under half a metre, like the plant it replaces, so it fits
+ * on the mantel under the dartboard.
  */
 
-type V3 = [number, number, number]
-interface Piece {
-  geometry: THREE.BufferGeometry
-  position?: V3
-  rotation?: V3
-  scale?: V3
-}
-
-function merge(pieces: Piece[]): THREE.BufferGeometry | null {
-  if (!pieces.length) return null
-  const parts = pieces.map(({ geometry, position, rotation, scale }) => {
-    const g = geometry.index ? geometry.toNonIndexed() : geometry.clone()
-    g.applyMatrix4(
-      new THREE.Matrix4().compose(
-        new THREE.Vector3(...(position ?? [0, 0, 0])),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rotation ?? [0, 0, 0]))),
-        new THREE.Vector3(...(scale ?? [1, 1, 1])),
-      ),
-    )
-    g.deleteAttribute('uv')
-    return g
-  })
-  return mergeGeometries(parts, false)
-}
-
 const POT_TOP = 0.12
-/** how the leaves sit at each stage: a stem with leaves while small, then a round faceted crown */
-const SHAPE: Record<LemonStage, { trunk: number; crown: { n: number; r: number; spread: number } | null; leaves: number; stem: number }> = {
-  sprout: { trunk: 0, crown: null, leaves: 2, stem: 0.05 },
-  seedling: { trunk: 0, crown: null, leaves: 4, stem: 0.11 },
-  'little-bush': { trunk: 0, crown: { n: 3, r: 0.045, spread: 0.035 }, leaves: 0, stem: 0.04 },
-  bush: { trunk: 0, crown: { n: 5, r: 0.06, spread: 0.05 }, leaves: 0, stem: 0.05 },
-  'young-tree': { trunk: 0.14, crown: { n: 5, r: 0.065, spread: 0.055 }, leaves: 0, stem: 0 },
-  blossom: { trunk: 0.16, crown: { n: 7, r: 0.075, spread: 0.065 }, leaves: 0, stem: 0 },
-  lemons: { trunk: 0.16, crown: { n: 7, r: 0.075, spread: 0.065 }, leaves: 0, stem: 0 },
+/** at each stage: how high the bare stem is, its crown's radius and how many leaves it has (fewer on a phone) */
+const SHAPE: Record<LemonStage, { stem: number; crown: number; leaves: number }> = {
+  sprout: { stem: 0.05, crown: 0, leaves: 3 },
+  seedling: { stem: 0.1, crown: 0, leaves: 7 },
+  'little-bush': { stem: 0.02, crown: 0.075, leaves: 70 },
+  bush: { stem: 0.025, crown: 0.095, leaves: 105 },
+  'young-tree': { stem: 0.12, crown: 0.098, leaves: 120 },
+  blossom: { stem: 0.13, crown: 0.112, leaves: 145 },
+  lemons: { stem: 0.13, crown: 0.112, leaves: 145 },
 }
+const GREENS = ['#5f9a55', '#78b06a', '#4c8449', '#8cbf76']
 
 export interface LemonTreeGeometry {
   pot: THREE.BufferGeometry
@@ -55,68 +33,107 @@ export interface LemonTreeGeometry {
   lemons: THREE.BufferGeometry | null
 }
 
-/** The tree's pieces at a stage; `lemons` only counts on the full tree. Exported for its test. */
-export function lemonTreeGeometry(stage: LemonStage, lemons = 0): LemonTreeGeometry {
-  const s = SHAPE[stage]
-  const pot = merge([
-    { geometry: new THREE.CylinderGeometry(0.08, 0.055, 0.11, 10), position: [0, 0.055, 0] },
-    { geometry: new THREE.CylinderGeometry(0.084, 0.084, 0.018, 10), position: [0, 0.112, 0] },
-  ])!
-  const trunk = s.trunk ? merge([{ geometry: new THREE.CylinderGeometry(0.008, 0.013, s.trunk, 6), position: [0, POT_TOP + s.trunk / 2, 0] }]) : null
+/** The tree's parts at a stage; `lemons` only counts on the full tree; `lite`: a phone, with fewer leaves. */
+export function lemonTreeGeometry(stage: LemonStage, lemons = 0, lite = false): LemonTreeGeometry {
+  const { stem, crown, leaves: count } = SHAPE[stage]
+  const roll = dice(5)
+  const pot = mergePainted([
+    {
+      geometry: turned([[0.05, 0], [0.056, 0.006], [0.066, 0.05], [0.0735, 0.09], [0.083, 0.094], [0.0855, 0.1], [0.0855, 0.113], [0.083, POT_TOP], [0.076, POT_TOP], [0.071, 0.106], [0.001, 0.109]], lite ? 12 : 22),
+      color: '#c9754f',
+      shade: (c, x, y, z) => (Math.hypot(x, z) < 0.0715 && y > 0.105 ? c.set('#4d3324') : 0.9 + 0.9 * y),
+    },
+  ])
+  const crownY = POT_TOP + stem + crown * 0.88
+  const trunk = crown
+    ? mergePainted([
+        { geometry: tube([[0, 0.1, 0], [0.004, POT_TOP + stem * 0.4, 0.002], [-0.004, POT_TOP + stem * 0.8, 0], [0.002, crownY, 0]], 0.0085, 7, 6), color: '#8a6748', shade: (_c, x, y) => 0.9 + 0.18 * Math.sin(y * 160 + x * 300) },
+      ])
+    : null
   const leafPieces: Piece[] = []
-  if (s.stem) leafPieces.push({ geometry: new THREE.CylinderGeometry(0.005, 0.006, s.stem, 5), position: [0, POT_TOP + s.stem / 2, 0] })
-  // the small stages: leaves fanning out of the stem, two to a tier
-  for (let i = 0; i < s.leaves; i++) {
-    const a = i * 2.4
-    const up = POT_TOP + s.stem * (i < 2 ? 0.95 : 0.6)
-    leafPieces.push({
-      geometry: new THREE.OctahedronGeometry(0.026, 0),
-      position: [Math.cos(a) * 0.024, up, Math.sin(a) * 0.024],
-      scale: [1.6, 0.35, 0.8],
-      rotation: [0, -a, 0.4],
-    })
+  if (!crown) {
+    // a green stem, its leaves in turns up it
+    leafPieces.push({ geometry: tube([[0, 0.1, 0], [0.003, POT_TOP + stem * 0.5, 0], [0, POT_TOP + stem, 0]], 0.004, 5, 5), color: '#7fae62' })
+    for (let i = 0; i < count; i++) {
+      const up = count > 3 ? 1 - Math.floor(i / 2) * 0.28 : 1
+      leafPieces.push({ geometry: leaf(0.05, 0.026), color: GREENS[(i + 1) % 4], position: [0, POT_TOP + stem * up, 0], rotation: [0, i * 2.4, 0.45] })
+    }
+  } else {
+    // a dark heart, and leaves all round it, each turned a little its own way
+    leafPieces.push({ geometry: ball(crown * 0.8, 9, 7), color: '#477a43', position: [0, crownY, 0], scale: [1.03, 0.9, 1] })
+    const n = Math.round(count * (lite ? 0.46 : 1))
+    const big = lite ? 1.4 : 1
+    for (let i = 0; i < n; i++) {
+      const y = 1 - (2 * (i + 0.5)) / n
+      const a = i * 2.39996
+      const r = Math.sqrt(1 - y * y)
+      const k = crown * (0.66 + roll() * 0.16)
+      leafPieces.push({
+        geometry: leaf((0.036 + roll() * 0.012) * big, 0.021 * big),
+        color: GREENS[i % 4],
+        position: [Math.cos(a) * r * k, crownY + y * 0.92 * k, Math.sin(a) * r * k],
+        rotation: [roll() * 0.8 - 0.4, -a + roll() * 0.9 - 0.45, y * 0.9 - 0.2 + roll() * 0.5],
+        shade: () => 0.9 + 0.14 * y,
+      })
+    }
   }
-  // the crown: a few faceted balls round a middle, the way a low-poly tree is drawn
-  const crownY = POT_TOP + s.trunk + s.stem + (s.crown ? s.crown.r * 0.9 : 0)
-  const around = (i: number, reach: number, lift = 0): V3 => {
-    const a = i * 2.4
-    return [Math.cos(a) * reach, crownY + lift + ((i % 3) - 1) * 0.018, Math.sin(a) * reach]
+  const leaves = mergePainted(leafPieces)
+  /** a place on the crown's outside, spread evenly and kept off its very top and foot */
+  const on = (i: number, n: number, k: number): [number, number, number] => {
+    const y = 0.62 - (1.1 * (i + 0.5)) / n
+    const a = i * 2.39996 + 1.2
+    const r = Math.sqrt(1 - y * y)
+    return [Math.cos(a) * r * k, crownY + y * 0.92 * k, Math.sin(a) * r * k]
   }
-  if (s.crown) {
-    const { n, r, spread } = s.crown
-    leafPieces.push({ geometry: new THREE.IcosahedronGeometry(r * 1.05, 0), position: [0, crownY + r * 0.35, 0] })
-    for (let i = 0; i < n; i++) leafPieces.push({ geometry: new THREE.IcosahedronGeometry(r, 0), position: around(i, spread), rotation: [i, i * 0.7, 0] })
-  }
-  const leaves = merge(leafPieces)!
-  const outer = s.crown ? s.crown.spread + s.crown.r * 0.85 : 0
-  const blossom =
-    stage === 'blossom' || stage === 'lemons'
-      ? merge(Array.from({ length: stage === 'blossom' ? 9 : 4 }, (_, i) => ({ geometry: new THREE.OctahedronGeometry(0.011, 0), position: around(i + 0.5, outer, 0.03) })))
-      : null
+  const flowers = stage === 'blossom' ? 9 : stage === 'lemons' ? 4 : 0
+  const blossom = flowers
+    ? mergePainted(
+        Array.from({ length: flowers }, (_, i) => {
+          const at = on(i + 0.5, flowers, crown * 1.02)
+          const a = Math.atan2(at[0], at[2])
+          return [
+            ...Array.from({ length: 5 }, (_, j): Piece => {
+              const t = j * 1.257
+              return { geometry: ball(0.0058, lite ? 4 : 5, lite ? 2 : 3), color: '#fffaf0', scale: [1, 1, 0.5], rotation: [0, a, 0], position: [at[0] + Math.sin(t) * 0.0066 * Math.cos(a), at[1] + Math.cos(t) * 0.0066, at[2] - Math.sin(t) * 0.0066 * Math.sin(a)] }
+            }),
+            { geometry: ball(0.0038, lite ? 4 : 5, lite ? 2 : 3), color: '#f1c64b', position: [at[0] + Math.sin(a) * 0.003, at[1], at[2] + Math.cos(a) * 0.003] } as Piece,
+          ]
+        }).flat(),
+      )
+    : null
+  const pale = new THREE.Color('#fbe890')
   const fruit =
     stage === 'lemons' && lemons > 0
-      ? merge(Array.from({ length: lemons }, (_, i) => ({ geometry: new THREE.IcosahedronGeometry(0.017, 0), position: around(i * 1.3 + 0.2, outer * 0.95, -0.02), scale: [1, 1.3, 1] as V3 })))
+      ? mergePainted(
+          Array.from({ length: lemons }, (_, i): Piece => ({
+            geometry: lite ? turned([[0.0005, -0.0235], [0.011, -0.0145], [0.0158, 0], [0.011, 0.0145], [0.0005, 0.0215]], 6) : turned([[0.0005, -0.0235], [0.004, -0.0215], [0.012, -0.014], [0.0158, 0], [0.012, 0.014], [0.004, 0.0205], [0.0005, 0.0215]], 10),
+            color: '#f3cf45',
+            position: on(i, lemons, crown * 0.98),
+            shade: (c, _x, _y, _z, ny) => (ny > 0 ? c.lerp(pale, ny * 0.4) : 1 + ny * 0.18),
+          })),
+        )
       : null
   return { pot, trunk, leaves, blossom, lemons: fruit }
 }
 
+/** The whole tree as one geometry: one draw. */
+export function lemonTreeMesh(stage: LemonStage, lemons = 0, lite = false): THREE.BufferGeometry {
+  const parts = Object.values(lemonTreeGeometry(stage, lemons, lite)).filter((g): g is THREE.BufferGeometry => !!g)
+  const all = mergeGeometries(parts, false)
+  for (const g of parts) g.dispose()
+  if (!all) throw new Error('LemonTree: parts that cannot be merged')
+  return all
+}
+
 export function LemonTreeModel({ stage, lemons, onTap, lite }: { stage: LemonStage; lemons: number; onTap?: () => void; lite: boolean }) {
-  const g = useMemo(() => lemonTreeGeometry(stage, lemons), [stage, lemons])
-  useEffect(() => () => Object.values(g).forEach((x) => x?.dispose()), [g])
-  const m = useMemo(
-    () => ({
-      pot: new THREE.MeshStandardMaterial({ color: '#c8724c', roughness: 0.9 }),
-      trunk: new THREE.MeshStandardMaterial({ color: '#7a5a3c', roughness: 0.9 }),
-      leaf: new THREE.MeshStandardMaterial({ color: '#5f9a5c', roughness: 0.8, flatShading: true }),
-      blossom: new THREE.MeshStandardMaterial({ color: '#fffaf0', roughness: 0.7 }),
-      lemon: new THREE.MeshStandardMaterial({ color: '#f4d03f', roughness: 0.6, flatShading: true }),
-    }),
-    [],
-  )
-  useEffect(() => () => Object.values(m).forEach((x) => x.dispose()), [m])
+  const g = useMemo(() => lemonTreeMesh(stage, lemons, lite), [stage, lemons, lite])
+  useEffect(() => () => g.dispose(), [g])
+  // the leaves are seen from both sides
+  const m = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), [])
+  useEffect(() => () => m.dispose(), [m])
   const [hover, setHover] = useState(false)
   useEffect(() => {
-    m.leaf.emissive.set(hover && !lite ? '#24331f' : '#000000')
+    m.emissive.set(hover && !lite ? '#1b2618' : '#000000')
   }, [hover, lite, m])
   return (
     <group
@@ -138,11 +155,7 @@ export function LemonTreeModel({ stage, lemons, onTap, lite }: { stage: LemonSta
         document.body.style.cursor = ''
       }}
     >
-      <mesh castShadow receiveShadow geometry={g.pot} material={m.pot} />
-      {g.trunk && <mesh castShadow geometry={g.trunk} material={m.trunk} />}
-      <mesh castShadow receiveShadow geometry={g.leaves} material={m.leaf} />
-      {g.blossom && <mesh geometry={g.blossom} material={m.blossom} />}
-      {g.lemons && <mesh castShadow geometry={g.lemons} material={m.lemon} />}
+      <mesh castShadow receiveShadow geometry={g} material={m} />
     </group>
   )
 }

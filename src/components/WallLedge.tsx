@@ -2,18 +2,16 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { LEDGE } from '#/lib/roomWall'
 import type { LedgePlan } from '#/lib/roomWall'
-import { mergePainted } from './CosyExtras'
-import type { Piece } from './CosyExtras'
+import { BRASS, brass, grain, mergePainted, plank, tube } from './soft'
+import type { Piece } from './soft'
 
-const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d)
-
-/** The little boards (roomWall's LEDGE) as one geometry, from the wall's front at z 0; in the album shelf's wood. */
+/** The little boards (roomWall's LEDGE) as one geometry, from the wall's front at z 0; in the album shelf's wood and brass. */
 export function ledgeGeometry({ boards, tops }: Pick<LedgePlan, 'boards' | 'tops'>): THREE.BufferGeometry {
   const { w, d, board } = LEDGE
   return mergePainted(
     boards.flatMap((b): Piece[] => [
-      { geometry: box(w, board, d), color: '#d3a67f', position: [0, tops[b] - board / 2, d / 2] },
-      ...[-1, 1].map((s): Piece => ({ geometry: box(0.018, 0.05, 0.05), color: '#c19070', position: [s * (w / 2 - 0.05), tops[b] - board - 0.025, 0.025] })),
+      { geometry: plank(w, board, d, 0.007, 10), color: '#c58f60', position: [0, tops[b] - board / 2, d / 2], shade: grain },
+      ...[-1, 1].map((s): Piece => ({ geometry: tube([[0, -0.05, 0.006], [0, -0.032, 0.01], [0, -0.01, 0.03], [0, -0.005, 0.07]], 0.005, 7, 6), color: BRASS, position: [s * (w / 2 - 0.05), tops[b] - board, 0], shade: brass })),
     ]),
   )
 }

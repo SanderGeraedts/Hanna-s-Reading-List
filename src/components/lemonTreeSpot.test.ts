@@ -7,7 +7,8 @@ import { LEMON_DECEMBER_FLOOR_SCALE, LEMON_DECEMBER_TOP_SCALE, LEMON_TOP_ROOM, l
 import { TREE_REACH, WREATH_ROOM, christmasPieces, fireOpeningLeft, treeSpot, wreathTopX } from './ChristmasRoom'
 import { SHOE_PLAIN } from './CelebrationRoom'
 import { weatherWindowSpot } from './CosyExtras'
-import { lemonTreeGeometry } from './LemonTree'
+import { lemonTreeGeometry, lemonTreeMesh } from './LemonTree'
+import { trianglesOf } from './soft'
 
 /**
  * The lemon tree (D-0131): its model, and where it stands in December (Hanna, 2 December 2026:
@@ -34,13 +35,10 @@ describe('the lemon tree model', () => {
     for (const { stage } of LEMON_STEPS) expect(box(stage).max.y, stage).toBeLessThan(0.5)
   })
 
-  it('is light on a phone: at most five draws and a few hundred triangles, lemons and all', () => {
+  it('is light on a phone: one draw and at most 2,100 triangles, lemons and all', () => {
     for (const { stage } of LEMON_STEPS) {
-      const g = lemonTreeGeometry(stage, 12)
-      const parts = Object.values(g).filter(Boolean) as THREE.BufferGeometry[]
-      expect(parts.length).toBeLessThanOrEqual(5)
-      const triangles = parts.reduce((n, p) => n + p.attributes.position.count / 3, 0)
-      expect(triangles, stage).toBeLessThan(1200)
+      expect(trianglesOf(lemonTreeMesh(stage, 12, true)), stage).toBeLessThan(2100)
+      expect(trianglesOf(lemonTreeMesh(stage, 12, false)), stage).toBeLessThan(4400)
     }
   })
 

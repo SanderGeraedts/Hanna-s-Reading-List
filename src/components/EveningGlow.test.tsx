@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { EveningGlow } from './EveningGlow'
+import { LOOKS } from '#/lib/roomMoment'
 import { BULB_DAY, BULB_NIGHT } from './Decorations'
 
 const css = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8')
@@ -14,8 +15,8 @@ const rule = (selector: string) => {
 
 describe('the evening glow over the room (T-0140)', () => {
   it('lies over the room only in the evening', () => {
-    expect(render(<EveningGlow night={false} />).container.innerHTML).toBe('')
-    const { container } = render(<EveningGlow night />)
+    expect(render(<EveningGlow look={LOOKS.noon} />).container.innerHTML).toBe('')
+    const { container } = render(<EveningGlow look={LOOKS.evening} />)
     expect(container.querySelectorAll('.evening-dusk, .evening-tint')).toHaveLength(2)
     for (const el of container.children) expect(el.getAttribute('aria-hidden')).toBe('true')
   })

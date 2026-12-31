@@ -19,8 +19,8 @@ const base: ChristmasRoomProps = {
   portrait: false,
 }
 /** glowing pieces that are tiny gems: the lit bulbs */
-const bulbs = (p: ReturnType<typeof christmasPieces>) => p.glow.filter((x) => x.geometry.type === 'IcosahedronGeometry').length
-const star = (p: ReturnType<typeof christmasPieces>) => p.glow.some((x) => x.geometry.type === 'OctahedronGeometry')
+const bulbs = (p: ReturnType<typeof christmasPieces>) => p.glow.filter((x) => x.geometry.type === 'SphereGeometry').length
+const star = (p: ReturnType<typeof christmasPieces>) => p.glow.some((x) => !['SphereGeometry', 'LatheGeometry'].includes(x.geometry.type))
 
 describe('the Christmas room', () => {
   it('on 10 December has 10 lit bulbs and no lit star', () => {
@@ -34,7 +34,7 @@ describe('the Christmas room', () => {
     expect(star(p)).toBe(true)
   })
   it('lights one wreath flame per lit candle, and has two window candle flames', () => {
-    const flames = (candles: number) => christmasPieces({ ...base, candles }).glow.filter((x) => x.geometry.type === 'ConeGeometry').length
+    const flames = (candles: number) => christmasPieces({ ...base, candles }).glow.filter((x) => x.geometry.type === 'LatheGeometry').length
     expect(flames(1)).toBe(1 + 2)
     expect(flames(4)).toBe(4 + 2)
   })
@@ -48,7 +48,7 @@ describe('the Christmas room', () => {
 describe('the Christmas room after the review', () => {
   it('on an upright phone the tree stands on top of the case, with its bulbs and star', () => {
     const p = christmasPieces({ ...base, portrait: true, doorsOpen: 24, decorations: BATCH_2026.decorations })
-    const lit = p.glow.filter((x) => x.geometry.type === 'IcosahedronGeometry')
+    const lit = p.glow.filter((x) => x.geometry.type === 'SphereGeometry')
     expect(lit).toHaveLength(24)
     for (const b of lit) expect(b.position![1]).toBeGreaterThan(base.caseHeight)
     expect(star(p)).toBe(true)
@@ -63,7 +63,7 @@ describe('the Christmas room after the review', () => {
   })
   it('both stockings hang right of the tree on the mantel', () => {
     const p = christmasPieces(base)
-    const stockings = p.solid.filter((x) => x.color === '#ffffff' && x.geometry.type === 'BoxGeometry' && x.position![1] > 0.3 && x.position![1] < 0.5)
+    const stockings = p.solid.filter((x) => x.color === '#ffffff' && x.geometry.type !== 'IcosahedronGeometry' && x.position![1] > 0.3 && x.position![1] < 0.5)
     expect(stockings.length).toBeGreaterThanOrEqual(2)
     for (const s of stockings) expect(s.position![0]).toBeGreaterThan(base.caseWidth / 2 + 0.1 + 0.11)
   })
@@ -107,7 +107,7 @@ describe("Hanna's local test, 29 November (T-0153)", () => {
   it('an unlit bulb is a soft pastel bauble, never grey', async () => {
     const { UNLIT_BAUBLES } = await import('./ChristmasRoom')
     const p = christmasPieces({ ...base, doorsOpen: 0 })
-    const unlit = p.solid.filter((x) => x.geometry.type === 'IcosahedronGeometry' && UNLIT_BAUBLES.includes(x.color as string))
+    const unlit = p.solid.filter((x) => x.geometry.type === 'SphereGeometry' && UNLIT_BAUBLES.includes(x.color as string))
     expect(unlit).toHaveLength(24)
     expect(new Set(unlit.map((x) => x.color)).size).toBeGreaterThan(1)
     for (const c of UNLIT_BAUBLES) {
@@ -123,7 +123,7 @@ describe("Hanna's local test, 29 November (T-0153)", () => {
 
 describe("the Advent wreath's place (Hanna's local test, 29 November, T-0153)", () => {
   const ring = (p: ReturnType<typeof christmasPieces>) => p.solid.find((x) => x.geometry.type === 'TorusGeometry')!.position!
-  const flames = (p: ReturnType<typeof christmasPieces>) => p.glow.filter((x) => x.geometry.type === 'ConeGeometry')
+  const flames = (p: ReturnType<typeof christmasPieces>) => p.glow.filter((x) => x.geometry.type === 'LatheGeometry')
   it('on a computer with the fireplace it lies on the mantel, clear of the tree, all four candles at four widths, lit per Sunday', async () => {
     const { treeSpot, TREE_REACH } = await import('./ChristmasRoom')
     const p = christmasPieces({ ...base, candles: 3 })
@@ -166,7 +166,7 @@ describe("the weather window and the frames (Hanna's local test, 29 November, T-
     expect(framesSpot(base.caseWidth, base.caseHeight, false)).toEqual([-side - 0.42, 1.34])
   })
   it('the window candles stand on the window wherever it hangs', () => {
-    const glowX = (corner: boolean) => christmasPieces({ ...base, corner }).glow.filter((x) => x.geometry.type === 'ConeGeometry').map((x) => x.position![0])
+    const glowX = (corner: boolean) => christmasPieces({ ...base, corner }).glow.filter((x) => x.geometry.type === 'LatheGeometry').map((x) => x.position![0])
     const side = base.caseWidth / 2
     for (const x of glowX(true)) expect(x).toBeLessThan(-side - 0.3)
     for (const x of glowX(false)) expect(x).toBeGreaterThan(0)
@@ -206,7 +206,7 @@ describe("all four Advent candles seen from the room's camera (Hanna's local tes
   })
   it('one more lit each Advent Sunday, from the left', () => {
     for (const n of [1, 2, 3, 4]) {
-      const flames = christmasPieces({ ...base, christmas: false, candles: n }).glow.filter((x) => x.geometry.type === 'ConeGeometry' && x.position![1] > 0.5 && x.position![1] < 0.7)
+      const flames = christmasPieces({ ...base, christmas: false, candles: n }).glow.filter((x) => x.geometry.type === 'LatheGeometry' && x.position![1] > 0.5 && x.position![1] < 0.7)
       expect(flames).toHaveLength(n)
     }
   })

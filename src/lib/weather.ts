@@ -1,4 +1,4 @@
-import { isNight } from './roomExtras'
+import { isDark } from './daylight'
 import type { WeatherTown } from './room'
 
 /**
@@ -60,15 +60,21 @@ export interface WindowView {
 
 /**
  * The window's view. With no town, no weather (not fetched yet, or the fetch failed) or
- * weather older than three hours it is the app's own clock: a clear sky by day, stars at
- * night (D-0045 §3). Otherwise her town's weather, with Open-Meteo's own day or night.
+ * weather older than three hours it is the app's own day: a clear sky by day, stars from
+ * when it really is dark (D-0168). Otherwise her town's weather, with Open-Meteo's own day or night.
  */
 export function windowView(o: { town?: WeatherTown; weather: Weather | null; now: Date }): WindowView {
   const w = o.weather
   const age = w ? o.now.getTime() - w.at : Infinity
-  if (!o.town || !w || !(age >= -60_000 && age <= STALE_AFTER_MS)) return { sky: 'clear', night: isNight(o.now), live: false }
+  if (!o.town || !w || !(age >= -60_000 && age <= STALE_AFTER_MS)) return { sky: 'clear', night: isDark(o.now), live: false }
   return { sky: w.sky, night: !w.day, live: true, tempC: w.tempC }
 }
+
+/**
+ * Whether sun and moon shine in through the window (D-0168): under a clear sky in her town, or with no town
+ * picked, which counts as clear. A town whose weather isn't known just now counts as not clear.
+ */
+export const shinesIn = (view: WindowView, town?: WeatherTown): boolean => view.sky === 'clear' && (view.live || !town)
 
 /** "Utrecht, Netherlands" */
 export const townLabel = (t: WeatherTown) => (t.country ? `${t.name}, ${t.country}` : t.name)

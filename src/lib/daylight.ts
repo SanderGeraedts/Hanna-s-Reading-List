@@ -18,8 +18,8 @@ const RAD = Math.PI / 180
 const sin = (deg: number) => Math.sin(deg * RAD)
 const cos = (deg: number) => Math.cos(deg * RAD)
 
-/** How high the sun stands at this moment, in degrees; below the horizon it is negative. */
-export function sunHeight(now: Date): number {
+/** Where the sun stands: its declination, and how far it is past the south (−180 to 180 degrees; morning is negative). */
+function sunAt(now: Date): { declination: number; hour: number } {
   // days since noon on 1 January 2000, world time
   const d = (now.getTime() - Date.UTC(2000, 0, 1, 12)) / 86_400_000
   const anomaly = 357.529 + 0.98560028 * d
@@ -27,11 +27,30 @@ export function sunHeight(now: Date): number {
   const declination = Math.asin(sin(TILT) * sin(longitude)) / RAD
   const ascension = Math.atan2(cos(TILT) * sin(longitude), cos(longitude)) / RAD
   const hour = 280.46062 + 360.98564737 * d + LON - ascension
+  return { declination, hour: ((((hour + 180) % 360) + 360) % 360) - 180 }
+}
+
+/** How high the sun stands at this moment, in degrees; below the horizon it is negative. */
+export function sunHeight(now: Date): number {
+  const { declination, hour } = sunAt(now)
   return Math.asin(sin(LAT) * sin(declination) + cos(LAT) * cos(declination) * cos(hour)) / RAD
+}
+
+/** How far the day is along: 0 at sunrise, 0.5 with the sun in the south, 1 at sunset; before and after it stays 0 or 1. */
+export function dayShare(now: Date): number {
+  const { declination, hour } = sunAt(now)
+  const half = Math.acos((sin(HORIZON) - sin(LAT) * sin(declination)) / (cos(LAT) * cos(declination))) / RAD
+  return Math.min(1, Math.max(0, (hour + half) / (2 * half)))
 }
 
 /** From sunset to sunrise: about 16:30 to 8:50 in late December, about 22:05 to 5:20 in late June. */
 export const isDark = (now: Date): boolean => sunHeight(now) < HORIZON
+
+/** How far the sun sinks in the last ten minutes or so before sunset, in degrees (9 to 11 minutes over the year). */
+const LAMPS_COME = 1.3
+
+/** How far the lights are on: 0 by day, coming on over the last ten minutes before sunset, 1 while it is dark, and out again after sunrise (T-0286 review). */
+export const lampShare = (now: Date): number => Math.min(1, Math.max(0, 1 - (sunHeight(now) - HORIZON) / LAMPS_COME))
 
 /**
  * `isDark` for this moment as an expression for the script in <head> (firstLook.ts), which runs before

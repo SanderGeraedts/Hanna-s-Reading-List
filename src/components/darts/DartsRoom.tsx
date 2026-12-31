@@ -6,6 +6,11 @@ import type { Board } from '#/lib/darts/board'
 import { BOARD_COLOURS } from './Board'
 import { DART_EDGE, DART_INK } from '#/lib/darts/dartColours'
 import { boardDarts } from '#/lib/darts/boardDarts'
+import type { Wood } from '#/lib/room'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { softBox } from '../soft'
+import type { Piece } from '../soft'
+import { mergeWooden, woodenMaterial } from '../woodPaint'
 
 /**
  * The book room's darts pieces (T-0151 *Design* §2): a wall dartboard that
@@ -230,6 +235,30 @@ export const dartsAt = (builtIn: boolean): { x: number; xByFire: number } => (bu
 export const SIGN_H = 0.05
 export const SCORE_H = 0.17
 
+/** The top of each of the cabinet's three shelves, from the floor. */
+export const cabinetShelfTop = (row: number): number => 0.41 - row * 0.18
+
+/** The cabinet in her case's wood: an open front with round edges, a back, three shelves, a moulding on top and a foot (T-0286 review). */
+export function cabinetGeometry(): THREE.BufferGeometry {
+  const { w, h, d } = CABINET
+  const side = 0.026
+  const top = 0.03
+  const inner = w - 2 * side
+  const foot = cabinetShelfTop(2)
+  const flat: Piece[] = [
+    { geometry: new RoundedBoxGeometry(w + 0.02, top, d + 0.016, 3, 0.012), color: '#ffffff', position: [0, h - top / 2, 0] },
+    { geometry: softBox(inner, 0.03, 0.018, 0.006), color: '#f4ece6', position: [0, h - top - 0.014, d / 2 - 0.012] },
+    ...[0, 1].map((row): Piece => ({ geometry: softBox(inner, 0.016, d - 0.02, 0.005), color: '#ffffff', position: [0, cabinetShelfTop(row) - 0.008, -0.002] })),
+    // the lowest shelf lies on a closed foot with a round skirting
+    { geometry: new RoundedBoxGeometry(w + 0.016, foot, d + 0.012, 2, 0.01), color: '#ece2db', position: [0, foot / 2, 0] },
+  ]
+  const upright: Piece[] = [
+    { geometry: new THREE.PlaneGeometry(inner + 0.004, h - top - foot), color: '#a89c94', position: [0, (h - top + foot) / 2, -d / 2 + 0.012] },
+    ...[-1, 1].map((s): Piece => ({ geometry: softBox(side, h - top - foot + 0.01, d, 0.009), color: '#f6f0ec', position: [(s * (w - side)) / 2, (h - top + foot) / 2, 0] })),
+  ]
+  return mergeWooden([], { along: flat, up: upright })
+}
+
 /** The top of the trophy cabinet when it stands in the fireplace's place: for the Advent wreath. */
 export function cabinetTop(caseWidth: number, lite: boolean, builtIn = false): [number, number, number] {
   const scale = lite ? 0.8 : 1
@@ -382,8 +411,8 @@ export function DartsRoom({
   dart: string
   trophies: readonly RoomTrophy[]
   caseWidth: number
-  /** her chosen wood colour */
-  wood: string
+  /** her case's wood */
+  wood: Wood
   lite: boolean
   onBoard: () => void
   /** a trophy, or null for a tap on the empty cabinet */
@@ -399,11 +428,15 @@ export function DartsRoom({
   const W = 0.36
   const H = 0.62
   const D = 0.16
+  const cabinet = useMemo(() => cabinetGeometry(), [])
+  useEffect(() => () => cabinet.dispose(), [cabinet])
+  const cabinetWood = useMemo(() => woodenMaterial(wood), [wood])
+  useEffect(() => () => cabinetWood.dispose(), [cabinetWood])
   const cups = useMemo(() => {
     const out: Array<{ t: RoomTrophy; x: number; y: number }> = []
     shelves.forEach((s, row) => {
       const n = s.shown.length
-      s.shown.forEach((t, i) => out.push({ t, x: -W / 2 + ((i + 1) * W) / (n + 1), y: H - 0.2 - row * 0.19 }))
+      s.shown.forEach((t, i) => out.push({ t, x: -W / 2 + ((i + 1) * W) / (n + 1), y: cabinetShelfTop(row) + (t.shelf === 'tournament' ? 0.045 : 0.03) }))
     })
     return out
   }, [shelves]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -431,19 +464,18 @@ export function DartsRoom({
       {/* beside the fireplace when it is on (it stands right of the case too), so the cabinet never hides in it */}
       <group position={[side + (fireplace ? at.xByFire : at.x), 0, wallZ + D / 2 + 0.02]} scale={scale}>
         <mesh
-          position={[0, H / 2, 0]}
+          geometry={cabinet}
+          material={cabinetWood}
           onClick={(e) => {
             e.stopPropagation()
             if (e.delta < 5 && trophies.length === 0) onTrophy(null)
           }}
         >
-          <boxGeometry args={[W, H, D]} />
-          <meshStandardMaterial color={wood} roughness={0.7} />
         </mesh>
         {cups.map(({ t, x, y }) => (
           <mesh
             key={t.id}
-            position={[x, y, D / 2 + 0.005]}
+            position={[x, y, D / 2 - 0.045]}
             onClick={(e) => {
               e.stopPropagation()
               if (e.delta < 5) onTrophy(t)
@@ -454,8 +486,8 @@ export function DartsRoom({
             <meshStandardMaterial color={t.shelf === 'bookworm' ? '#b5e3d0' : '#e9c46a'} metalness={0.5} roughness={0.35} />
           </mesh>
         ))}
-        <mesh position={[0, H / 2, D / 2 + 0.03]} renderOrder={2}>
-          <planeGeometry args={[W - 0.02, H - 0.04]} />
+        <mesh position={[0, (H - 0.03 + cabinetShelfTop(2)) / 2, D / 2 - 0.004]} renderOrder={2}>
+          <planeGeometry args={[W - 0.052, H - 0.03 - cabinetShelfTop(2)]} />
           <meshStandardMaterial color="#ffffff" transparent opacity={0.12} roughness={0.1} depthWrite={false} />
         </mesh>
       </group>

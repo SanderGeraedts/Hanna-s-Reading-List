@@ -1,6 +1,5 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CASE } from '#/lib/bookcase'
 import { SHELF, crownHeight } from '#/lib/shelfLayout'
 import { WALL_FIRE, mantelAt, wallFront } from '#/lib/roomWall'
@@ -8,7 +7,11 @@ import type { LedgePlan } from '#/lib/roomWall'
 import type { ChristmasDecoration, DecorShape } from '#/lib/christmasBatches'
 import { DOORS } from '#/lib/christmas'
 import { WINDOW, weatherWindowSpot } from './CosyExtras'
-import { LEMON_TOP_ROOM } from './RoomExtras'
+import { LEMON_TOP_ROOM, needlePieces } from './RoomExtras'
+import { mergePainted, softBox, star as starShape, turned } from './soft'
+import type { Piece, V3 } from './soft'
+
+export type { Piece, V3 }
 
 /**
  * The Christmas room (D-0113 §3–5, T-0146 Design): a fir with one pastel bulb per open door and
@@ -20,48 +23,19 @@ import { LEMON_TOP_ROOM } from './RoomExtras'
  * doors are open, nothing adds a light, nothing is a picture and nothing moves.
  */
 
-export type V3 = [number, number, number]
+/** The pieces as one painted geometry, or nothing. */
+export const paint = (pieces: Piece[]): THREE.BufferGeometry | null => (pieces.length ? mergePainted(pieces) : null)
 
-export interface Piece {
-  geometry: THREE.BufferGeometry
-  color: string
-  position?: V3
-  rotation?: V3
-  scale?: V3
-}
-
-export function paint(pieces: Piece[]): THREE.BufferGeometry | null {
-  if (!pieces.length) return null
-  const parts = pieces.map(({ geometry, color, position, rotation, scale }) => {
-    const g = geometry.index ? geometry.toNonIndexed() : geometry.clone()
-    geometry.dispose()
-    g.applyMatrix4(
-      new THREE.Matrix4().compose(
-        new THREE.Vector3(...(position ?? [0, 0, 0])),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rotation ?? [0, 0, 0]))),
-        new THREE.Vector3(...(scale ?? [1, 1, 1])),
-      ),
-    )
-    g.deleteAttribute('uv')
-    const n = g.getAttribute('position').count
-    const c = new THREE.Color(color)
-    const colors = new Float32Array(n * 3)
-    for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b], i * 3)
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-    return g
-  })
-  const merged = mergeGeometries(parts, false)
-  for (const g of parts) g.dispose()
-  if (!merged) throw new Error('ChristmasRoom: pieces that cannot be merged')
-  merged.computeVertexNormals()
-  return merged
-}
-
-// low-poly shapes: the room is seen from a distance, and the phone's budget is +0.4 MB of geometry
-const gem = (r: number) => new THREE.IcosahedronGeometry(r, 0)
-const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d)
-const cyl = (r: number, h: number, seg = 7) => new THREE.CylinderGeometry(r, r, h, seg)
-const cone = (r: number, h: number, seg = 7) => new THREE.ConeGeometry(r, h, seg)
+// round to the light in as few triangles as it takes: the phone's budget is +0.4 MB of geometry
+const gem = (r: number) => new THREE.IcosahedronGeometry(r, 1)
+/** a bulb or bauble of a centimetre: round enough at its size, there are some fifty of them */
+const bead = (r: number) => new THREE.SphereGeometry(r, 6, 4)
+const box = (w: number, h: number, d: number) => softBox(w, h, d, Math.min(w, h, d) * 0.22)
+const cyl = (r: number, h: number, seg = 12) => new THREE.CylinderGeometry(r, r, h, Math.max(8, seg))
+const cone = (r: number, h: number, seg = 12) => new THREE.ConeGeometry(r, h, seg <= 4 ? seg : 12)
+/** a candle's flame: round below, to a point above */
+const flame = (r: number, h: number) =>
+  new THREE.LatheGeometry([[0, -0.5], [0.8, -0.3], [1, -0.1], [0.55, 0.2], [0, 0.5]].map(([x, y]) => new THREE.Vector2(x * r, y * h)), 6)
 
 const add = (out: Piece[], at: V3, list: Piece[], k = 1) => {
   for (const p of list) {
@@ -70,7 +44,6 @@ const add = (out: Piece[], at: V3, list: Piece[], k = 1) => {
   }
 }
 
-const GREEN = '#4f7a55'
 const DARK_GREEN = '#3f6b46'
 const WHITE = '#ffffff'
 const GOLD = '#d9b45a'
@@ -88,11 +61,11 @@ function decorationPieces(shape: DecorShape, c: string): Piece[] {
         { geometry: cyl(0.1, 0.12, 5), color: GOLD, position: [0, 0.9, 0] },
       ]
     case 'star':
-      return [{ geometry: new THREE.OctahedronGeometry(0.45, 0), color: c, position: [0, 0.5, 0], scale: [1, 1, 0.35] }]
+      return [{ geometry: starShape(0.5, 0.14), color: c, position: [0, 0.5, 0] }]
     case 'cane':
       return [
         { geometry: cyl(0.08, 0.8, 5), color: c, position: [0, 0.4, 0] },
-        { geometry: new THREE.TorusGeometry(0.16, 0.08, 4, 6, Math.PI), color: c, position: [0.16, 0.8, 0] },
+        { geometry: new THREE.TorusGeometry(0.16, 0.08, 7, 10, Math.PI), color: c, position: [0.16, 0.8, 0] },
       ]
     case 'bell':
       return [
@@ -111,8 +84,11 @@ function decorationPieces(shape: DecorShape, c: string): Piece[] {
       ]
     case 'stocking':
       return [
-        { geometry: box(0.3, 0.6, 0.1), color: c, position: [0, 0.5, 0] },
-        { geometry: box(0.45, 0.22, 0.1), color: c, position: [0.08, 0.15, 0] },
+        // a knitted leg over a round heel, and a toe
+        { geometry: cyl(0.14, 0.66), color: c, position: [0, 0.5, 0], scale: [1, 1, 0.5] },
+        { geometry: gem(0.15), color: c, position: [0.01, 0.17, 0], scale: [1, 1, 0.5] },
+        { geometry: gem(0.13), color: c, position: [0.14, 0.13, 0], scale: [1.35, 0.9, 0.55] },
+        { geometry: gem(0.1), color: WHITE, position: [0.26, 0.125, 0], scale: [0.85, 1, 0.62] },
         { geometry: box(0.36, 0.16, 0.12), color: WHITE, position: [0, 0.86, 0] },
       ]
     case 'pinecone':
@@ -138,7 +114,7 @@ function decorationPieces(shape: DecorShape, c: string): Piece[] {
     case 'candle':
       return [
         { geometry: cyl(0.18, 0.75), color: c, position: [0, 0.38, 0] },
-        { geometry: cone(0.08, 0.2, 5), color: BUTTER_FLAME, position: [0, 0.88, 0] },
+        { geometry: flame(0.08, 0.2), color: BUTTER_FLAME, position: [0, 0.88, 0] },
       ]
     case 'snowman':
       return [
@@ -334,10 +310,10 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
   if (p.candles !== null) {
     const at: V3 = wreathAt
     const R = 0.062
-    solid.push({ geometry: new THREE.TorusGeometry(R, 0.018, 4, 12), color: DARK_GREEN, position: [at[0], at[1] + 0.02, at[2]], rotation: [Math.PI / 2, 0, 0] })
+    solid.push({ geometry: new THREE.TorusGeometry(R, 0.018, 7, 24), color: DARK_GREEN, position: [at[0], at[1] + 0.02, at[2]], rotation: [Math.PI / 2, 0, 0] })
     for (let i = 0; i < 5; i++) {
       const a = i * 1.26 + 0.3
-      solid.push({ geometry: gem(0.009), color: BULB_COLOURS[i % 2 ? 1 : 0], position: [at[0] + Math.cos(a) * R, at[1] + 0.035, at[2] + Math.sin(a) * R] })
+      solid.push({ geometry: bead(0.009), color: BULB_COLOURS[i % 2 ? 1 : 0], position: [at[0] + Math.cos(a) * R, at[1] + 0.035, at[2] + Math.sin(a) * R] })
     }
     // the four candles stand along the ring's front arc, evenly across, so from the room's camera
     // (on the mantel seen from the left, on a phone shelf from either side) each one and its flame
@@ -349,7 +325,7 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
       const x = at[0] + c * R
       const z = at[2] + Math.sqrt(1 - c * c) * R
       solid.push({ geometry: cyl(0.011, 0.06, 7), color: colours[i], position: [x, at[1] + 0.06, z] })
-      if (i < p.candles!) glow.push({ geometry: cone(0.009, 0.03, 6), color: BUTTER_FLAME, position: [x, at[1] + 0.105, z] })
+      if (i < p.candles!) glow.push({ geometry: flame(0.009, 0.03), color: BUTTER_FLAME, position: [x, at[1] + 0.105, z] })
       else solid.push({ geometry: box(0.003, 0.01, 0.003), color: '#2b2433', position: [x, at[1] + 0.095, z] })
     })
   }
@@ -361,12 +337,10 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
   // (at the very right end and towards the front, so it stands beside the window, not in front of it)
   const { k, x: tx, y: ty, z: tz } = treeSpot(p.caseWidth, p.caseHeight, p.portrait, p.builtIn)
   add(solid, [tx, ty, tz], [
-    { geometry: new THREE.CylinderGeometry(0.075, 0.055, 0.1, 8), color: '#f5ecd9', position: [0, 0.05, 0] },
-    { geometry: cyl(0.02, 0.08, 6), color: '#6b4630', position: [0, 0.13, 0] },
-    { geometry: cone(0.11, 0.3, 9), color: DARK_GREEN, position: [0, 0.3, 0] },
-    { geometry: cone(0.092, 0.26, 9), color: GREEN, position: [0, 0.46, 0] },
-    { geometry: cone(0.07, 0.22, 9), color: DARK_GREEN, position: [0, 0.61, 0] },
-    { geometry: cone(0.045, 0.18, 9), color: GREEN, position: [0, 0.74, 0] },
+    { geometry: turned([[0.052, 0], [0.056, 0.004], [0.072, 0.088], [0.077, 0.092], [0.077, 0.1], [0.07, 0.101], [0.001, 0.094]], 18), color: '#f5ecd9', shade: (_c, _x, y) => 0.9 + y },
+    { geometry: cyl(0.017, 0.1, 8), color: '#6b4630', position: [0, 0.13, 0] },
+    // on a phone the little tree is far off: fewer, bigger tufts
+    ...needlePieces(p.portrait ? { tufts: 170, foot: 0.165, tall: 0.665, reach: TREE_REACH, size: 2.3 } : { tufts: 520, foot: 0.165, tall: 0.665, reach: TREE_REACH, size: 1.9 }),
   ], k)
   const lights = Math.max(0, Math.min(DOORS, p.doorsOpen))
   // 24 bulbs wound round the tree, bottom to top; one lit per open door (bigger on the little tree, to be seen)
@@ -376,10 +350,10 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
     const a = i * 2.2
     const r = 0.105 - 0.075 * u
     const pos: V3 = [tx + Math.cos(a) * r * k, ty + (0.2 + u * 0.6) * k, tz + Math.sin(a) * r * k]
-    if (i < lights) glow.push({ geometry: gem(bulb * k), color: BULB_COLOURS[i % BULB_COLOURS.length], position: pos })
-    else solid.push({ geometry: gem(bulb * 0.9 * k), color: UNLIT_BAUBLES[i % UNLIT_BAUBLES.length], position: pos })
+    if (i < lights) glow.push({ geometry: bead(bulb * k), color: BULB_COLOURS[i % BULB_COLOURS.length], position: pos })
+    else solid.push({ geometry: bead(bulb * 0.9 * k), color: UNLIT_BAUBLES[i % UNLIT_BAUBLES.length], position: pos })
   }
-  const star: Piece = { geometry: new THREE.OctahedronGeometry((p.portrait ? 0.05 : 0.03) * k, 0), color: lights >= DOORS ? '#ffe28a' : GOLD, position: [tx, ty + 0.86 * k, tz], scale: [1, 1, 0.4] }
+  const star: Piece = { geometry: starShape((p.portrait ? 0.05 : 0.032) * k), color: lights >= DOORS ? '#ffe28a' : GOLD, position: [tx, ty + 0.86 * k, tz] }
   ;(lights >= DOORS ? glow : solid).push(star)
 
   // ---- the decorations: hanging ones on the tree, standing ones on top of the case
@@ -432,10 +406,11 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
     pts.push(new THREE.Vector3(x, gy - dip, gz))
   }
   const curve = new THREE.CatmullRomCurve3(pts)
-  solid.push({ geometry: new THREE.TubeGeometry(curve, 48, 0.015, 5, false), color: '#5e8f5f' })
+  // green twigs wound round a string: darker in its hollows
+  solid.push({ geometry: new THREE.TubeGeometry(curve, p.portrait ? 56 : 90, 0.015, p.portrait ? 6 : 7, false), color: '#5e8f5f', shade: (_c, x, y, z) => 0.86 + 0.22 * Math.sin(x * 190 + Math.atan2(z - gz, y - gy) * 2) })
   for (let i = 1; i < swags * 2; i++) {
     const pnt = curve.getPoint(i / (swags * 2))
-    solid.push({ geometry: gem(0.011), color: BULB_COLOURS[i % BULB_COLOURS.length], position: [pnt.x, pnt.y - 0.014, pnt.z + 0.006] })
+    solid.push({ geometry: bead(0.011), color: BULB_COLOURS[i % BULB_COLOURS.length], position: [pnt.x, pnt.y - 0.014, pnt.z + 0.006] })
   }
 
   // ---- stockings: from the mantel, or from two pegs on the wall right of the case; none upright
@@ -459,7 +434,7 @@ export function christmasPieces(p: ChristmasRoomProps): { solid: Piece[]; glow: 
     const sillY = win.sill
     for (const dx of [-0.06, 0.06]) {
       solid.push({ geometry: cyl(0.008, 0.03, 6), color: '#f5ecd9', position: [wx + dx, sillY + 0.015, WALL_Z + 0.04] })
-      glow.push({ geometry: cone(0.005, 0.014, 5), color: BUTTER_FLAME, position: [wx + dx, sillY + 0.038, WALL_Z + 0.04] })
+      glow.push({ geometry: flame(0.005, 0.014), color: BUTTER_FLAME, position: [wx + dx, sillY + 0.038, WALL_Z + 0.04] })
     }
   }
   return { solid, glow }

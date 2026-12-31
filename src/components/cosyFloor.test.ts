@@ -117,7 +117,7 @@ for (const side of [0.45, 0.55, 0.6, 0.7, 0.8, 0.9, 1.1, 1.4]) {
     it("stands clear of every season's pieces, the Christmas tree, the lemon tree on the floor and the suitcase", () => {
       for (const season of ['pumpkins', 'tree', 'flowers', 'sunflowers'] as const) {
         const g = seasonGeometry(season)
-        expect(clear([...floorPoints(g.body, side - 0.16, front + 0.3), ...floorPoints(g.trim, side - 0.16, front + 0.3)])).toBe(true)
+        expect(clear(floorPoints(g, side - 0.16, front + 0.3))).toBe(true)
       }
       const t = treeSpot(caseWidth, 2, false)
       expect(gapTo([t.x, t.z])).toBeGreaterThan(TREE_REACH * t.k + COSY_GAP)
@@ -235,7 +235,7 @@ describe("the season's piece by the case's foot (T-0285, tester)", () => {
   it.each([['on an upright phone', false], ['on a computer', true]] as const)('stands clear of the plinth and the shelves %s', (_, corner) => {
     for (const season of ['pumpkins', 'tree', 'flowers', 'sunflowers'] as const) {
       const g = seasonGeometry(season)
-      for (const part of [g.body, g.trim]) {
+      for (const part of [g]) {
         const p = part.attributes.position
         const [low, high]: [number[], number[]] = [[], []]
         for (let i = 0; i < (p?.count ?? 0); i++) (p.getY(i) <= SHELF.base ? low : high).push(seasonSpot(0.35, 0.15, corner)[2] + p.getZ(i) - 0.15)

@@ -3,16 +3,17 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { crownHeight } from '#/lib/shelfLayout'
-import { NICHE, ceilingAt, wallFront } from '#/lib/roomWall'
-import { mergePainted } from './CosyExtras'
-import type { Piece } from './CosyExtras'
+import { NICHE, WALL_FIRE, ceilingAt, wallFront } from '#/lib/roomWall'
+import { mixHex } from '#/lib/mixHex'
+import { ball, mergePainted, turned } from './soft'
+import type { Piece } from './soft'
 
 /**
  * Warm evenings (T-0240 Design): a string of fairy lights on the wall above the case, candles on
  * the cosy floor's tea tray, and soft glow patches round the lights, the candles and the floor
  * lamp. No real light per bulb or candle: the wire and bulbs are one painted mesh (1 draw, also by
  * day, unlit), the flames one instanced mesh (1 draw, evening only) and every glow patch one more
- * (1 draw, evening only): +3 in the evening. The candles' wax and wicks are part of the cosy
+ * (1 draw; by day it holds the sunlight through the window instead, D-0168): +3 in the evening. The candles' wax and wicks are part of the cosy
  * floor's own mesh (CosyFloor), so they cost nothing. Flames flicker only on a computer without
  * reduced motion (`still`), lit either way.
  */
@@ -70,8 +71,9 @@ export function wallLightsPath(caseWidth: number, caseHeight: number, builtIn = 
   return { points, pins, pinY }
 }
 
-/** The wire and its bulbs as one painted geometry: bulbs pale cream by day, warm amber when `lit`. */
-export function wallLightsGeometry(caseWidth: number, caseHeight: number, lit: boolean, builtIn = false): THREE.BufferGeometry {
+/** The wire and its bulbs as one painted geometry: bulbs pale cream by day, warm amber when `lit` (0 to 1). */
+export function wallLightsGeometry(caseWidth: number, caseHeight: number, lit: number, builtIn = false): THREE.BufferGeometry {
+  const bulb = mixHex(WALL_LIGHTS.bulbDay, WALL_LIGHTS.bulbLit, lit)
   const L = WALL_LIGHTS
   const { points } = wallLightsPath(caseWidth, caseHeight, builtIn)
   const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.1)
@@ -80,7 +82,7 @@ export function wallLightsGeometry(caseWidth: number, caseHeight: number, lit: b
   const n = Math.max(2, Math.round(length / L.bulbEvery))
   for (let i = 0; i <= n; i++) {
     const p = curve.getPointAt(i / n)
-    pieces.push({ geometry: new THREE.SphereGeometry(L.bulbR, 6, 4), color: lit ? L.bulbLit : L.bulbDay, position: [p.x, p.y - L.bulbR, p.z + 0.002] })
+    pieces.push({ geometry: new THREE.SphereGeometry(L.bulbR, 6, 4), color: bulb, position: [p.x, p.y - L.bulbR, p.z + 0.002] })
   }
   return mergePainted(pieces)
 }
@@ -143,12 +145,15 @@ export function candlePieces(count: number, list: readonly Candle[] = CANDLES, b
   for (const c of list.slice(0, count)) {
     const top = base + c.h
     out.push(
-      { geometry: new THREE.CylinderGeometry(c.r, c.r, c.h - 0.004, 16), color: WAX, position: [c.x, base + (c.h - 0.004) / 2, c.z] },
-      // the slightly melted top: a soft rim and a sunken pool
-      { geometry: new THREE.CylinderGeometry(c.r * 0.97, c.r, 0.004, 16), color: '#f1e6d0', position: [c.x, top - 0.002, c.z] },
-      { geometry: new THREE.CylinderGeometry(c.r * 0.78, c.r * 0.78, 0.002, 14), color: '#eadcc0', position: [c.x, top - 0.001, c.z] },
+      // round wax with a soft rim and a sunken pool, a little darker at its foot
+      {
+        geometry: turned([[c.r, 0], [c.r, c.h * 0.5], [c.r, c.h - 0.004], [c.r * 0.95, c.h - 0.001], [c.r * 0.88, c.h], [c.r * 0.76, c.h - 0.002], [0.0005, c.h - 0.003]], 16),
+        color: WAX,
+        position: [c.x, base, c.z],
+        shade: (_c, _x, y) => 0.9 + 0.1 * (y / c.h),
+      },
       // a drip down the side towards her
-      { geometry: new THREE.BoxGeometry(0.006, Math.min(0.014, c.h * 0.3), 0.003), color: '#f1e6d0', position: [c.x - c.r * 0.3, top - 0.009, c.z + c.r * 0.97] },
+      { geometry: ball(0.0036, 6, 5), color: '#f1e6d0', position: [c.x - c.r * 0.3, top - 0.009, c.z + c.r * 0.93], scale: [1, Math.min(2.2, c.h * 40), 0.7] },
       { geometry: new THREE.CylinderGeometry(0.0011, 0.0011, WICK_H, 5), color: '#1b1612', position: [c.x, top + WICK_H / 2 - 0.001, c.z] },
     )
   }
@@ -183,7 +188,7 @@ function teardrop(): THREE.BufferGeometry {
   return new THREE.LatheGeometry(pts, 8)
 }
 
-function Flames({ spots, still }: { spots: V3[]; still: boolean }) {
+function Flames({ spots, still, up }: { spots: V3[]; still: boolean; up: number }) {
   const geometry = useMemo(() => teardrop(), [])
   useEffect(() => () => geometry.dispose(), [geometry])
   const material = useMemo(() => new THREE.MeshBasicMaterial({ color: FLAME.core, toneMapped: false }), [])
@@ -197,12 +202,13 @@ function Flames({ spots, still }: { spots: V3[]; still: boolean }) {
   }, [geometry, material, spots.length])
   useEffect(() => () => mesh.dispose(), [mesh])
   const o =useMemo(() => new THREE.Object3D(), [])
+  const tall = 0.4 + 0.6 * up
   const place = (t: number | null) => {
     spots.forEach((s, i) => {
       const f = t === null ? { scale: 1, sway: 0 } : flicker(t, i)
       o.position.set(...s)
       o.rotation.set(0, 0, f.sway)
-      o.scale.set(1, f.scale, 1)
+      o.scale.set(tall, f.scale * tall, tall)
       o.updateMatrix()
       mesh.setMatrixAt(i, o.matrix)
     })
@@ -220,7 +226,7 @@ function Flames({ spots, still }: { spots: V3[]; still: boolean }) {
 // The glow patches
 // ---------------------------------------------------------------------------
 
-/** One soft round patch: its middle, its size, which way it faces, how strong. */
+/** One soft patch: its middle, its size, which way it faces, how strong. */
 export interface Halo {
   at: V3
   w: number
@@ -228,31 +234,90 @@ export interface Halo {
   /** 'wall' faces her, 'floor' faces up */
   facing: 'wall' | 'floor'
   strength: number
+  /** its light; left out, the evening's warm one */
+  colour?: string
+  /** the light of a window's panes instead of a round one, leaning `lean` sideways and `rise` upwards over its size */
+  panes?: { lean: number; rise: number }
 }
 
-const HALO_COLOUR = '#ffb866'
+const HALO_COLOUR = '#ffbe78'
 
-/** The patches: a band behind each span of the fairy lights, a round one under each candle, a bigger one behind the lamp. */
-export function halos(o: { caseWidth: number; caseHeight: number; candles: V3[]; lamp: V3 | null; builtIn?: boolean }): Halo[] {
+// a patch is added to a picture that is already sRGB, so a small strength shows far more than its number: 0.02 is 38 of 255
+const seen = (strength: number) => (strength <= 0.0031308 ? strength * 12.92 : 1.055 * strength ** (1 / 2.4) - 0.055)
+const strengthFor = (bright: number) => (bright <= 0.04045 ? bright / 12.92 : ((bright + 0.055) / 1.055) ** 2.4)
+
+/** A patch's strength while it comes or goes: `share` (0 to 1) of the brightness she sees, so it ends as softly as it glides. */
+export const shareOf = (strength: number, share: number): number => strengthFor(seen(strength) * share)
+
+/** The patches as they are drawn: in steps too small to see (2 of 255), so they are not built again for less, and without those that are out. */
+export const drawnPatches = (list: readonly Halo[]): Halo[] =>
+  list.map((h) => ({ ...h, strength: strengthFor(Math.round(seen(h.strength) * 128) / 128) })).filter((h) => h.strength > 0)
+
+/** The patches: a band behind each span of the fairy lights, a round one under each candle. */
+export function halos(o: { caseWidth: number; caseHeight: number; candles: V3[]; builtIn?: boolean; quiet?: number }): Halo[] {
   const { pins, pinY } = wallLightsPath(o.caseWidth, o.caseHeight, o.builtIn)
   const wall = wallFront(!!o.builtIn)
+  // in the quiet night all of it is lower
+  const k = 1 - 0.5 * (o.quiet ?? 0)
   const out: Halo[] = []
   for (let i = 0; i + 1 < pins.length; i++)
-    out.push({ at: [(pins[i] + pins[i + 1]) / 2, pinY - WALL_LIGHTS.sag / 2, wall + 0.004], w: (pins[i + 1] - pins[i]) * 1.25, h: 0.12, facing: 'wall', strength: 0.55 })
-  for (const c of o.candles) out.push({ at: [c[0], 0.0075, c[2]], w: 0.36, h: 0.36, facing: 'floor', strength: 0.5 })
-  // (softer beside the computer's alcove, whose edge it would wash out: T-0285 review)
-  if (o.lamp) out.push({ at: [o.lamp[0], o.lamp[1], wall + 0.003], w: 0.7, h: 0.7, facing: 'wall', strength: o.builtIn ? 0.15 : 0.35 })
+    out.push({ at: [(pins[i] + pins[i + 1]) / 2, pinY - WALL_LIGHTS.sag / 2, wall + 0.004], w: (pins[i + 1] - pins[i]) * 1.25, h: 0.14, facing: 'wall', strength: 0.36 * k })
+  for (const c of o.candles) out.push({ at: [c[0], 0.0085, c[2]], w: 0.36, h: 0.36, facing: 'floor', strength: 0.3 * k })
   return out
+}
+
+/** The lamp's own light on the wall behind it (softer beside the computer's alcove, whose edge it would wash out: T-0285 review). */
+export const lampPatch = (lamp: V3, builtIn: boolean, quiet: number): Halo => ({ at: [lamp[0], lamp[1], wallFront(builtIn) + 0.003], w: 0.8, h: 0.8, facing: 'wall', strength: (builtIn ? 0.18 : 0.24) * (1 - 0.5 * quiet), colour: '#ffc48c' })
+
+/** The fire's own light on the floor before it. */
+export const firePatch = (caseWidth: number, builtIn: boolean, quiet: number): Halo => ({
+  at: [caseWidth / 2 + (builtIn ? WALL_FIRE.x : 0.34), 0.0085, wallFront(builtIn) + (builtIn ? 0.24 : 0.36)],
+  w: 0.62,
+  h: 0.44,
+  facing: 'floor',
+  strength: 0.2 - 0.08 * quiet,
+  colour: '#ffb870',
+})
+
+/**
+ * Sunlight through the window (D-0168): in the morning its panes on the floor and the rug, late in the day
+ * one golden patch on the wall left of the case, and a little moonlight in the quiet night. On an upright
+ * phone, where floor and side wall are out of view, only the morning's, on the wall over the case.
+ * They lie on wall and floor only, never on a spine. On midnight blue (`darkWall`) the golden
+ * patch is paler: orange light on nearly black is brown.
+ */
+export function sunPatches(o: { beams: { morning: number; afternoon: number; moon: number }; caseWidth: number; caseTop: number; builtIn: boolean; portrait: boolean; darkWall?: boolean }): Halo[] {
+  const { morning, afternoon, moon } = o.beams
+  const wall = wallFront(o.builtIn) + 0.002
+  const left = -o.caseWidth / 2
+  const all: Halo[] = o.portrait
+    ? [{ at: [-0.21, o.caseTop + 0.155, wall], w: 0.26, h: 0.28, facing: 'wall', strength: shareOf(0.2, morning), colour: '#ffeccb', panes: { lean: 0.04, rise: 0.03 } }]
+    : [
+        { at: [left - 0.32, 0.0085, wall + 0.36], w: 0.54, h: 0.6, facing: 'floor', strength: shareOf(0.34, morning), colour: '#ffedcc', panes: { lean: -0.3, rise: 0 } },
+        { at: [0.06, 0.0085, 0.8], w: 0.46, h: 0.42, facing: 'floor', strength: shareOf(0.06, morning), colour: '#ffe6bd', panes: { lean: -0.21, rise: 0 } },
+        { at: [left - 0.74, 0.61, wall], w: 0.62, h: 0.62, facing: 'wall', strength: shareOf(o.darkWall ? 0.34 : 0.26, afternoon), colour: o.darkWall ? '#ffe3b8' : '#ffc06a', panes: { lean: 0.04, rise: 0.16 } },
+        { at: [-0.4, 0.0085, 0.62], w: 1.1, h: 0.5, facing: 'floor', strength: shareOf(0.12, afternoon), colour: '#ffb860' },
+        { at: [left - 0.45, 0.0085, wall + 0.36], w: 0.5, h: 0.6, facing: 'floor', strength: shareOf(0.16, moon), colour: '#a9b8f5', panes: { lean: -0.2, rise: 0 } },
+        { at: [left - 0.72, 0.6, wall], w: 0.38, h: 0.5, facing: 'wall', strength: shareOf(0.08, moon), colour: '#a9b8f5', panes: { lean: 0.04, rise: 0.1 } },
+      ]
+  return all.filter((h) => h.strength > 0)
 }
 
 /** All patches as one geometry (positions, the picture's places, a colour per patch for its strength). */
 export function haloGeometry(list: readonly Halo[]): THREE.BufferGeometry {
-  const base = new THREE.Color(HALO_COLOUR)
   const parts = list.map((h) => {
     const g = new THREE.PlaneGeometry(h.w, h.h)
+    const p = g.getAttribute('position')
+    const uv = g.getAttribute('uv')
+    for (let i = 0; i < p.count; i++) {
+      const [x, y] = [p.getX(i), p.getY(i)]
+      if (h.panes) p.setXY(i, x + (y / h.h) * h.panes.lean, y + (x / h.w) * h.panes.rise)
+      // the picture's left half is round, its right half the panes
+      uv.setX(i, uv.getX(i) * 0.5 + (h.panes ? 0.5 : 0))
+    }
     if (h.facing === 'floor') g.rotateX(-Math.PI / 2)
     g.translate(...h.at)
-    const c = base.clone().multiplyScalar(h.strength)
+    const c = new THREE.Color(h.colour ?? HALO_COLOUR).multiplyScalar(h.strength)
     const n = g.getAttribute('position').count
     const colours = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) colours.set([c.r, c.g, c.b], i * 3)
@@ -265,35 +330,39 @@ export function haloGeometry(list: readonly Halo[]): THREE.BufferGeometry {
   return merged
 }
 
-/** The soft round picture every patch shares: white, fading out from the middle. */
-function useHaloTexture(): THREE.Texture | null {
-  return useMemo(() => {
-    if (typeof document === 'undefined') return null
-    const c = document.createElement('canvas')
-    c.width = c.height = 64
-    const ctx = c.getContext('2d')
-    if (!ctx) return null
-    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
-    g.addColorStop(0, 'rgba(255,255,255,1)')
-    g.addColorStop(0.35, 'rgba(255,255,255,0.55)')
-    g.addColorStop(1, 'rgba(255,255,255,0)')
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, 64, 64)
-    return new THREE.CanvasTexture(c)
-  }, [])
+/** The one small picture every patch shares: a soft round light on the left, a window's six soft panes on the right. */
+function lightPicture(): THREE.Texture | null {
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 128
+  const ctx = c.getContext('2d')
+  if (!ctx) return null
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 63)
+  for (const [t, a] of [[0, 1], [0.2, 0.78], [0.45, 0.36], [0.7, 0.11], [1, 0]]) g.addColorStop(t, `rgba(255,255,255,${a})`)
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 128, 128)
+  // the panes are drawn outside the picture; only their soft shadows fall into it
+  ctx.fillStyle = '#fff'
+  ctx.shadowColor = '#fff'
+  ctx.shadowBlur = 9
+  ctx.shadowOffsetX = 1000
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) ctx.fillRect(128 + 16 + i * 51 - 1000, 10 + j * 38, 45, 32)
+  return new THREE.CanvasTexture(c)
 }
 
-function Glow({ list }: { list: Halo[] }) {
-  const geometry = useMemo(() => haloGeometry(list), [list])
+/** Every patch of light in the room, as one see-through mesh. */
+export function RoomGlow({ patches }: { patches: readonly Halo[] }) {
+  const geometry = useMemo(() => haloGeometry(patches), [patches])
   useEffect(() => () => geometry.dispose(), [geometry])
-  const tex = useHaloTexture()
+  const tex = useMemo(lightPicture, [])
   useEffect(() => () => tex?.dispose(), [tex])
   const material = useMemo(
     () => new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
     [tex],
   )
   useEffect(() => () => material.dispose(), [material])
-  return <mesh geometry={geometry} material={material} raycast={() => null} renderOrder={2} />
+  return <mesh name="room-glow" geometry={geometry} material={material} raycast={() => null} renderOrder={2} />
 }
 
 // ---------------------------------------------------------------------------
@@ -305,37 +374,30 @@ export function EveningLights({
   lit,
   still,
   candles,
-  lamp,
 }: {
   caseWidth: number
   caseHeight: number
   /** the computer's built-in case, with its higher crown (D-0161) */
   builtIn: boolean
-  /** the evening, with Fairy lights & candles on: bulbs lit, flames burning, the glow on */
-  lit: boolean
+  /** the evening, with Fairy lights & candles on: how far the bulbs are lit and the flames burn, 0 to 1 */
+  lit: number
   /** a phone or reduced motion: the flames burn without flickering */
   still: boolean
   /** each candle flame's foot (world), none when there is no tray in view */
   candles: V3[]
-  /** the floor lamp shade's middle (world), when the lamp stands in view */
-  lamp: V3 | null
 }) {
   const wire = useMemo(() => wallLightsGeometry(caseWidth, caseHeight, lit, builtIn), [caseWidth, caseHeight, lit, builtIn])
   useEffect(() => () => wire.dispose(), [wire])
   // not tone-mapped when lit, so the bulbs read as lights
-  const wireMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: !lit }), [lit])
+  const wireMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: !(lit > 0) }), [lit > 0])
   useEffect(() => () => wireMat.dispose(), [wireMat])
   const candleKey = candles.map((c) => c.map((v) => v.toFixed(3)).join(',')).join(';')
-  const lampKey = lamp?.map((v) => v.toFixed(3)).join(',') ?? ''
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const list = useMemo(() => halos({ caseWidth, caseHeight, candles, lamp, builtIn }), [caseWidth, caseHeight, builtIn, candleKey, lampKey])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const spots = useMemo(() => candles, [candleKey])
   return (
     <group name="evening-lights">
       <mesh geometry={wire} material={wireMat} raycast={() => null} />
-      {lit && spots.length > 0 && <Flames spots={spots} still={still} />}
-      {lit && <Glow list={list} />}
+      {lit > 0 && spots.length > 0 && <Flames spots={spots} still={still} up={lit} />}
     </group>
   )
 }

@@ -1,5 +1,5 @@
 import type { Book } from './library'
-import { isNight } from './roomExtras'
+import { isDark, lampShare } from './daylight'
 import type { WindowView } from './weather'
 import { DECOR, SHELF, SHOP_DECOR, crownHeight, footprint, rowFloorY } from './shelfLayout'
 import { BOOKEND } from './shelfLife'
@@ -25,11 +25,11 @@ const fireMonth = (now: Date) => {
 }
 
 /**
- * Whether the fire burns: on September–February evenings (19:00–07:00), or at any hour when
+ * Whether the fire burns: on September–February evenings, from just before dark to daylight (D-0168), or at any hour when
  * the weather window is on and shows her town's fresh weather below 8 °C.
  */
 export function fireLit(o: { now: Date; weatherWindow: boolean; view: WindowView }): boolean {
-  if (isNight(o.now) && fireMonth(o.now)) return true
+  if (lampShare(o.now) > 0 && fireMonth(o.now)) return true
   return o.weatherWindow && o.view.live && o.view.tempC !== undefined && o.view.tempC < FIRE_BELOW_C
 }
 
@@ -39,9 +39,9 @@ export function fireLit(o: { now: Date; weatherWindow: boolean; view: WindowView
 
 export type Drink = 'tea' | 'chocolate'
 
-/** Tea by day; hot chocolate on winter evenings (December–February); steam every evening. */
+/** Tea by day; hot chocolate on winter evenings (December–February); steam every evening, from when it is dark. */
 export function mugState(now: Date): { drink: Drink; steam: boolean } {
-  const night = isNight(now)
+  const night = isDark(now)
   const m = now.getMonth() + 1
   const winter = m === 12 || m <= 2
   return { drink: night && winter ? 'chocolate' : 'tea', steam: night }

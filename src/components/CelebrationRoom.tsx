@@ -5,13 +5,14 @@ import { CASE_BACK, MANTEL_TOP, WALL_FIRE, wallFront, wallSky } from '#/lib/room
 import type { LedgePlan } from '#/lib/roomWall'
 import type { RoomTouch } from '#/lib/celebrations'
 import { WREATH_ROOM, paint, treeSpot, wreathPlaceOf, wreathTopX } from './ChristmasRoom'
-import { LEMON_TOP_ROOM } from './RoomExtras'
+import { LEMON_TOP_ROOM, pumpkin } from './RoomExtras'
+import { softBox } from './soft'
 import type { Piece, V3 } from './ChristmasRoom'
 
 /**
  * The celebration days in the book room (Hanna, 29 November 2026): one or two small things per
  * celebration, on top of the case, along the front of its crown, in the air above it or (the
- * Sinterklaas shoe) by the fireplace. Built like the Christmas room: low-poly shapes painted
+ * Sinterklaas shoe) by the fireplace. Built like the Christmas room: soft shapes painted
  * with vertex colours, merged into two geometries (one lit, one that glows by its colour alone),
  * so a celebration adds at most 2 draw calls, no light, no picture and nothing that moves.
  */
@@ -68,11 +69,11 @@ const PHONE_ROOM = 0.055
 /** Half the mug's width on top of the case, with a little air. */
 const MUG_HALF = 0.05
 
-const gem = (r: number) => new THREE.IcosahedronGeometry(r, 0)
-const ball = (r: number) => new THREE.SphereGeometry(r, 8, 6)
-const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d)
-const cyl = (r: number, h: number, seg = 8) => new THREE.CylinderGeometry(r, r, h, seg)
-const cone = (r: number, h: number, seg = 7) => new THREE.ConeGeometry(r, h, seg)
+const gem = (r: number) => new THREE.IcosahedronGeometry(r, 1)
+const ball = (r: number) => new THREE.SphereGeometry(r, 12, 8)
+const box = (w: number, h: number, d: number) => softBox(w, h, d, Math.min(w, h, d) * 0.22)
+const cyl = (r: number, h: number, seg = 14) => new THREE.CylinderGeometry(r, r, h, Math.max(8, seg))
+const cone = (r: number, h: number, seg = 12) => new THREE.ConeGeometry(r, h, seg <= 4 ? seg : 12)
 
 const PASTELS = ['#c9b1ea', '#f6c1d1', '#bfe8d4', '#bcd9f2', '#ffe9a8']
 const RAINBOW = ['#e86a6a', '#f2a65a', '#f5d76e', '#7cc47f', '#6fa8dc', '#a98bd9']
@@ -334,7 +335,7 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
       solid.push({ geometry: cone(0.012, 0.025, 6), color: c, position: [at[0] + dx, at[1] + 0.13, at[2]], rotation: [Math.PI, 0, 0] })
     })
     const b = spot()
-    solid.push({ geometry: new THREE.CylinderGeometry(0.045, 0.035, 0.03, 10), color: '#c9a36b', position: [b[0], b[1] + 0.015, b[2]] })
+    solid.push({ geometry: new THREE.CylinderGeometry(0.045, 0.035, 0.03, 20), color: '#c9a36b', position: [b[0], b[1] + 0.015, b[2]] })
     PASTELS.forEach((c, i) => solid.push({ geometry: ball(0.012), color: c, position: [b[0] + Math.cos(i * 1.3) * 0.022, b[1] + 0.035, b[2] + Math.sin(i * 1.3) * 0.018], scale: [1, 1.3, 1] }))
   }
 
@@ -342,7 +343,7 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
   end()
   if (t.has('kings-day')) {
     const at = spot()
-    solid.push({ geometry: new THREE.CylinderGeometry(0.035, 0.035, 0.025, 10, 1, true), color: '#f28c28', position: [at[0], at[1] + 0.0125, at[2]] })
+    solid.push({ geometry: new THREE.CylinderGeometry(0.035, 0.035, 0.025, 20, 1, true), color: '#f28c28', position: [at[0], at[1] + 0.0125, at[2]] })
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2
       solid.push({ geometry: cone(0.009, 0.025, 4), color: '#ffb347', position: [at[0] + Math.cos(a) * 0.033, at[1] + 0.037, at[2] + Math.sin(a) * 0.033] })
@@ -417,8 +418,7 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
       [0, 0.03],
       [0.05, 0.022],
     ].forEach(([dx, r]) => {
-      solid.push({ geometry: ball(r), color: '#f28c28', position: [at[0] + dx, at[1] + r * 0.85, at[2]], scale: [1.2, 0.85, 1.2] })
-      solid.push({ geometry: cyl(0.004, 0.012, 5), color: '#5e8f5f', position: [at[0] + dx, at[1] + r * 1.7 + 0.004, at[2]] })
+      for (const piece of pumpkin(r * 1.15, 0, 0, '#f28c28', dx * 9)) solid.push({ ...piece, position: [at[0] + dx + piece.position![0], at[1] + piece.position![1], at[2] + piece.position![2]] })
       for (const ex of [-0.35, 0.35]) glow.push({ geometry: gem(r * 0.18), color: FLAME, position: [at[0] + dx + ex * r, at[1] + r * 0.95, at[2] + r * 1.05] })
     })
     end()
@@ -446,7 +446,7 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
   end()
   if (t.has('sint-letter')) {
     const at = spot()
-    solid.push({ geometry: new THREE.CylinderGeometry(0.04, 0.026, 0.022, 12), color: '#f6c1d1', position: [at[0], at[1] + 0.011, at[2]] })
+    solid.push({ geometry: new THREE.CylinderGeometry(0.04, 0.026, 0.022, 20), color: '#f6c1d1', position: [at[0], at[1] + 0.011, at[2]] })
     // a small heap: a ring of pepernoten and a few on top
     for (let i = 0; i < 9; i++) {
       const a = i * 0.7
@@ -501,7 +501,7 @@ export function celebrationPieces(p: CelebrationRoomProps): { solid: Piece[]; gl
   end()
   if (t.has('oliebollen')) {
     const at = spot()
-    solid.push({ geometry: new THREE.CylinderGeometry(0.045, 0.03, 0.025, 12), color: '#bcd9f2', position: [at[0], at[1] + 0.0125, at[2]] })
+    solid.push({ geometry: new THREE.CylinderGeometry(0.045, 0.03, 0.025, 20), color: '#bcd9f2', position: [at[0], at[1] + 0.0125, at[2]] })
     for (let i = 0; i < 5; i++) {
       const a = i * 1.25
       const pos: V3 = [at[0] + Math.cos(a) * 0.018 * (i ? 1 : 0), at[1] + 0.035 + (i ? 0 : 0.012), at[2] + Math.sin(a) * 0.016 * (i ? 1 : 0)]

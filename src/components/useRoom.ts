@@ -8,6 +8,8 @@ import { localDay } from '#/lib/library'
 import { lookSeason } from '#/lib/seasonLook'
 import { candleOn } from '#/lib/paperLook'
 import { candlePreview } from '#/lib/devPreview'
+import { lampShare } from '#/lib/daylight'
+import { mixHex } from '#/lib/mixHex'
 
 const NONE: readonly ShopDecorKind[] = []
 
@@ -69,7 +71,17 @@ export function useRoom(owned: readonly ShopDecorKind[] = NONE) {
     const set = () => {
       const lit = candleOn(new Date(), night, preview)
       document.documentElement.dataset.candle = lit ? 'on' : 'off'
-      setBarColour(barColour(night, room.wallpaper === 'midnight', lit))
+      const midnight = room.wallpaper === 'midnight'
+      // the shelf's header glides there in the last ten minutes before sunset, with the lamps (T-0286 review)
+      const dusk = lit || preview ? 0 : lampShare(new Date())
+      if (dusk > 0) {
+        document.documentElement.dataset.dusk = 'on'
+        document.documentElement.style.setProperty('--dusk', dusk.toFixed(2))
+      } else {
+        delete document.documentElement.dataset.dusk
+        document.documentElement.style.removeProperty('--dusk')
+      }
+      setBarColour(mixHex(barColour(night, midnight, lit), barColour(night, midnight, true), dusk))
     }
     set()
     const t = setInterval(set, 60_000)

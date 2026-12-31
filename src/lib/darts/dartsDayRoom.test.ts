@@ -98,7 +98,7 @@ describe('the darts-day layout', () => {
     const p = christmasPieces({ caseWidth: 1.68, caseHeight: 1.5, christmas: false, doorsOpen: 0, decorations: [], candles: 2, weatherWindow: true, ...scene(false, false) })
     const top = cabinetTop(1.68, false)
     expect(p.solid.find((x) => x.geometry.type === 'TorusGeometry')!.position![0]).toBeCloseTo(top[0], 5)
-    const stockings = p.solid.filter((x) => x.color === '#ffffff' && x.geometry.type === 'BoxGeometry' && x.position![1] > 0.3 && x.position![1] < 0.7)
+    const stockings = p.solid.filter((x) => x.color === '#ffffff' && x.geometry.type !== 'IcosahedronGeometry' && x.position![1] > 0.3 && x.position![1] < 0.7)
     expect(stockings).toHaveLength(0)
     // her fireplace on and no darts day: the fireplace stays, the cabinet beside it, the wreath on the mantel
     expect(wreathPlaceOf(scene(true, false))).toBe('mantel')
@@ -129,10 +129,10 @@ describe('the darts-day layout', () => {
     expect(ring[1]).toBeCloseTo(top[1] + 0.02, 5)
     const candles = p.solid.filter((x) => x.geometry.type === 'CylinderGeometry' && ['#b592e6', '#f293b5'].includes(x.color as string))
     expect(new Set(candles.map((c) => c.position![0].toFixed(3))).size).toBe(4)
-    const lit = p.glow.filter((x) => x.geometry.type === 'ConeGeometry' && Math.abs(x.position![1] - (top[1] + 0.105)) < 0.01)
+    const lit = p.glow.filter((x) => x.geometry.type === 'LatheGeometry' && Math.abs(x.position![1] - (top[1] + 0.105)) < 0.01)
     expect(lit).toHaveLength(2)
-    // the stockings (small boxes hanging on the wall right of the case) are gone
-    const stockings = (q: ReturnType<typeof christmasPieces>) => q.solid.filter((x) => x.color === '#ffffff' && x.geometry.type === 'BoxGeometry' && x.position![1] > 0.3 && x.position![1] < 0.7).length
+    // the stockings (their white cuffs, hanging on the wall right of the case) are gone
+    const stockings = (q: ReturnType<typeof christmasPieces>) => q.solid.filter((x) => x.color === '#ffffff' && x.geometry.type !== 'IcosahedronGeometry' && x.position![1] > 0.3 && x.position![1] < 0.7).length
     expect(stockings(p)).toBe(0)
     expect(stockings(christmasPieces({ ...base, fireplace: true }))).toBeGreaterThan(0)
     // on a phone the cabinet isn't drawn: the wreath keeps its shelf spot

@@ -9,8 +9,8 @@ import { SHELF, rowFloorY } from '#/lib/shelfLayout'
 
 describe('the warm shelf light', () => {
   it('is stronger in the evening, and a gentle lift by day', () => {
-    expect(shelfLightLevel(true)).toBeGreaterThan(shelfLightLevel(false))
-    expect(shelfLightLevel(false)).toBeGreaterThan(0)
+    expect(shelfLightLevel(1)).toBeGreaterThan(shelfLightLevel(0))
+    expect(shelfLightLevel(0)).toBeGreaterThan(0)
     // a lift, not a floodlight: it must leave the room's own light the main light
     expect(SHELF_LIGHT.night).toBeLessThanOrEqual(0.25)
   })

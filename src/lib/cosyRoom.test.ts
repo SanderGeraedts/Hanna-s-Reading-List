@@ -4,6 +4,7 @@ import { windowView } from './weather'
 import type { Weather } from './weather'
 import { DECOR, computeLayout, fitShelf, footprint } from './shelfLayout'
 import type { Book } from './library'
+import { dutch } from './dutchTime.fixture'
 
 /** The cosy book room (T-0144, D-0111 §3–§5). */
 
@@ -21,26 +22,32 @@ describe('fireplace', () => {
     return fireLit({ now, weatherWindow: o.window ?? true, view })
   }
 
-  it('20 November 20:00 → lit', () => expect(lit(local(2026, 11, 20, 20))).toBe(true))
-  it('20 July 20:00 → unlit', () => expect(lit(local(2026, 7, 20, 20))).toBe(false))
-  it('20 July 14:00 with the window on, a town and 5 °C → lit', () => expect(lit(local(2026, 7, 20, 14), { town: true, tempC: 5 })).toBe(true))
-  it('the same with the window off → unlit', () => expect(lit(local(2026, 7, 20, 14), { window: false, town: true, tempC: 5 })).toBe(false))
-  it('20 January 10:00, 12 °C → unlit', () => expect(lit(local(2026, 1, 20, 10), { town: true, tempC: 12 })).toBe(false))
-  it('07:00 counts as day', () => {
-    expect(lit(local(2026, 11, 20, 7))).toBe(false)
-    expect(lit(new Date(2026, 10, 20, 6, 59))).toBe(true)
+  it('20 November 20:00 → lit', () => expect(lit(dutch(2026, 11, 20, 20))).toBe(true))
+  it('20 July 20:00 → unlit', () => expect(lit(dutch(2026, 7, 20, 20))).toBe(false))
+  it('20 July 14:00 with the window on, a town and 5 °C → lit', () => expect(lit(dutch(2026, 7, 20, 14), { town: true, tempC: 5 })).toBe(true))
+  it('the same with the window off → unlit', () => expect(lit(dutch(2026, 7, 20, 14), { window: false, town: true, tempC: 5 })).toBe(false))
+  it('20 January 10:00, 12 °C → unlit', () => expect(lit(dutch(2026, 1, 20, 10), { town: true, tempC: 12 })).toBe(false))
+  it('it burns until it is light, not until a fixed hour (D-0168)', () => {
+    expect(lit(dutch(2026, 11, 20, 7))).toBe(true)
+    expect(lit(dutch(2026, 11, 20, 9))).toBe(false)
+    expect(lit(dutch(2026, 9, 5, 19))).toBe(false)
+    expect(lit(dutch(2026, 9, 5, 21))).toBe(true)
+    expect(lit(dutch(2026, 12, 20, 17))).toBe(true)
   })
   it('a cold town without fresh weather lights nothing by day', () => {
-    const now = local(2026, 7, 20, 14)
+    const now = dutch(2026, 7, 20, 14)
     const stale = { ...weather(now, 2), at: now.getTime() - 4 * 3600_000 }
     expect(fireLit({ now, weatherWindow: true, view: windowView({ town, weather: stale, now }) })).toBe(false)
   })
 })
 
 describe('mug', () => {
-  it('15 January 20:00 → hot chocolate, steaming', () => expect(mugState(local(2027, 1, 15, 20))).toEqual({ drink: 'chocolate', steam: true }))
-  it('15 January 10:00 → tea, no steam', () => expect(mugState(local(2027, 1, 15, 10))).toEqual({ drink: 'tea', steam: false }))
-  it('15 July 20:00 → tea, steaming', () => expect(mugState(local(2026, 7, 15, 20))).toEqual({ drink: 'tea', steam: true }))
+  it('15 January 20:00 → hot chocolate, steaming', () => expect(mugState(dutch(2027, 1, 15, 20))).toEqual({ drink: 'chocolate', steam: true }))
+  it('15 January 10:00 → tea, no steam', () => expect(mugState(dutch(2027, 1, 15, 10))).toEqual({ drink: 'tea', steam: false }))
+  it('15 July: tea, steaming from when it is dark (D-0168)', () => {
+    expect(mugState(dutch(2026, 7, 15, 20))).toEqual({ drink: 'tea', steam: false })
+    expect(mugState(dutch(2026, 7, 15, 23))).toEqual({ drink: 'tea', steam: true })
+  })
 
   it('the current book is the most recently started book she is reading', () => {
     const books = [
