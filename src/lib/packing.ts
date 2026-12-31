@@ -120,8 +120,8 @@ interface Column {
   parts: { piece: Piece; x: number; y: number }[]
 }
 
-type FillerKind = Exclude<PieceKind, 'book'>
-const FILLER: Record<FillerKind, { label: string; colour: string }> = {
+export type FillerKind = Exclude<PieceKind, 'book'>
+export const FILLER: Record<FillerKind, { label: string; colour: string }> = {
   mug: { label: 'a mug of tea', colour: '#f4b6cf' },
   bookmark: { label: 'a bookmark', colour: '#c8b1ee' },
   candle: { label: 'a candle', colour: '#fbe3a1' },

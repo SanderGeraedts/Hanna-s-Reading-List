@@ -18677,7 +18677,14 @@ html[data-season='winter'] {
   cursor: grab;
   touch-action: none;
 }
-.wg-placed:focus-visible {
+.wg-placed image {
+  pointer-events: none;
+}
+.wg-grab {
+  fill: transparent;
+}
+/* the browser puts a hard box of its own round a pressed <g>, also without a keyboard */
+.wg-placed:focus {
   outline: none;
 }
 .wg-placed:focus-visible > g {
@@ -20310,7 +20317,8 @@ button.past-bracket-btn:hover {
   stroke: rgba(150, 110, 70, 0.25);
   stroke-width: 1;
 }
-.pk-box:focus-visible {
+/* never the browser's own box round a pressed <g>: the keyboard has its purple one */
+.pk-box:focus {
   outline: none;
 }
 .pk-cursor {
@@ -20337,7 +20345,7 @@ button.past-bracket-btn:hover {
   touch-action: none;
   transition: transform 0.35s cubic-bezier(0.3, 1.3, 0.5, 1);
 }
-.pk-piece:focus-visible {
+.pk-piece:focus {
   outline: none;
 }
 .pk-grab {

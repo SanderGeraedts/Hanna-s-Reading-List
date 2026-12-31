@@ -39,7 +39,7 @@ self.addEventListener('activate', (event) =>
 
 /** Files whose name says what is in them: safe to keep for ever. */
 const isBuiltFile = (url) =>
-  url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/creatures/') || url.pathname.startsWith('/garden/') || url.pathname.startsWith('/nook/') || url.pathname.startsWith('/blanket/') || url.pathname.startsWith('/night/') || url.pathname.startsWith('/sweets/') || url.pathname.startsWith('/toys/')
+  url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/creatures/') || url.pathname.startsWith('/garden/') || url.pathname.startsWith('/nook/') || url.pathname.startsWith('/blanket/') || url.pathname.startsWith('/night/') || url.pathname.startsWith('/sweets/') || url.pathname.startsWith('/games/') || url.pathname.startsWith('/toys/')
 
 /** Her shelf, her account, the reminder: never from a cache. */
 const isLiveData = (url) => url.pathname.startsWith('/_serverFn/') || url.pathname.startsWith('/api/')

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { LAWN } from '#/components/games/GardenArt'
+import { EMPTY_PAPER } from '#/components/games/GardenArt'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -379,8 +379,8 @@ describe('Games stay readable (Hanna, 5 Dec 2026)', () => {
   it('what waits on a game card has the tile’s own colour, whose letters look.test.ts measures on a card', () => {
     expect(rule('.games-waits')).toContain('color: var(--tint)')
   })
-  it('the empty garden line is dark green on the lawn', () => {
-    expect(contrast(colourOf('.wg-empty-text', 'fill'), parse(LAWN))).toBeGreaterThanOrEqual(4.5)
+  it('the empty garden line is dark green on its paper', () => {
+    expect(contrast(colourOf('.wg-empty-text', 'fill'), parse(EMPTY_PAPER))).toBeGreaterThanOrEqual(4.5)
   })
   it('box labels are dark ink on cream paper', () => {
     expect(contrast(colourOf('.pk-label', 'color'), parse('#fffaf0'))).toBeGreaterThanOrEqual(4.5)

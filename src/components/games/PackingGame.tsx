@@ -1,5 +1,5 @@
 import { AtticArt } from './AtticArt'
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import type { Book } from '#/lib/library'
 import type { Holiday } from '#/lib/holidayStore'
@@ -29,11 +29,13 @@ import {
   suitcaseLabel,
   writePackProgress,
 } from '#/lib/packing'
-import type { BoxMark, BoxPuzzle, Piece, Spot, Tape } from '#/lib/packing'
+import type { BoxMark, BoxPuzzle, FillerKind, Piece, Spot, Tape } from '#/lib/packing'
 import { suitcaseBooks, suitcaseWaiting } from '#/lib/packingHoliday'
 import { playChime, playPop } from './gameSound'
 import { useSecondTap } from '../useSecondTap'
-import { PlushFelt, THREAD, THREAD_DARK, stitch } from '../PlushFelt'
+import { useStillTouch } from './useStillTouch'
+import { CARDBOARD, PACK_SHAPES, SUITCASE, bookFile, packFile } from '#/lib/gameArt/names'
+import { useBookPicture, useGamePicture, useGamePicturesSoon } from '#/lib/gameArt/pictures'
 
 interface Props {
   /** the way back and the title of Packing: above the attic; in a month the month is the title */
@@ -366,164 +368,130 @@ function trayLayout(pieces: readonly Piece[], turned: Record<string, boolean>, w
 }
 
 /**
- * A thing to pack, as a little felt toy (T-0230 round 2, Hanna 24 Dec 2026): its shapes under the
- * box's one felt filter (`felt`), a running stitch inside the bigger pieces, and the signs that
- * help fitting (the fragile glass, "this way up") crisp on top. Each piece keeps a darker felt
- * edge, so where it ends stays easy to see. The box, tape and twine stay cardboard and paper.
+ * A thing to pack: the picture of a round 3D toy that fills its cells (T-0280, D-0172; Hanna, 31 December 2026: "Pic
+ * look goed"), a book in its own colours. Lying and standing are pictures of their own, so the light always comes from
+ * above. A plain drawing stands there until the picture is in, and stays when it can't come. The signs that help
+ * fitting (the fragile glass, "this way up") are drawn crisp on top of either.
  */
-export function PieceArt({ piece, w, h, felt }: { piece: Piece; w: number; h: number; felt?: string }) {
-  const W = w * C
-  const H = h * C
-  const { body, marks } = pieceParts(piece, W, H)
+export function PieceArt({ piece, w, h }: { piece: Piece; w: number; h: number }) {
   return (
     <g>
-      <g filter={felt ? `url(#${felt})` : undefined}>{body}</g>
-      {marks}
+      {piece.kind === 'book' ? <PackedBook piece={piece} w={w} h={h} /> : <PackedThing piece={piece} file={packFile(piece.kind, w, h)} w={w} h={h} />}
+      {piece.fragile && <FragileMark x={w * C - 13} />}
+      {/* on the globe's wooden base, above its gold line */}
+      {piece.upright && <path className="pk-upright" d={`M${(w * C) / 2} ${h * C - 7.8} v-3.5 m-2.1 2.1 l2.1 -2.1 l2.1 2.1`} fill="none" stroke="#fffaf0" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round" />}
+    </g>
+  )
+}
+function PackedBook({ piece, w, h }: { piece: Piece; w: number; h: number }) {
+  return <Toy src={useBookPicture(w, h, piece.colour, piece.accent)} piece={piece} w={w} h={h} />
+}
+function PackedThing({ piece, file, w, h }: { piece: Piece; file: string; w: number; h: number }) {
+  return <Toy src={useGamePicture(file)} piece={piece} w={w} h={h} />
+}
+function Toy({ src, piece, w, h }: { src: string | null; piece: Piece; w: number; h: number }) {
+  return (
+    <g data-toy={src ? 'picture' : 'plain'} filter="url(#pk-lift)">
+      {src ? <image href={src} width={w * C} height={h * C} preserveAspectRatio="none" /> : plainPiece(piece, w * C, h * C)}
     </g>
   )
 }
 
 const EDGE = 'rgba(60,40,60,0.45)'
-const sewn = (dark = false) => stitch(dark ? THREAD_DARK : THREAD, 0.8, '1.6 1.3', dark ? 0.6 : 0.8)
 
-function pieceParts(piece: Piece, W: number, H: number): { body: ReactNode; marks?: ReactNode } {
+/** The plain drawing: each with a darker edge, so where it ends is easy to see. */
+function plainPiece(piece: Piece, W: number, H: number): ReactNode {
   const flat = W >= H
-  if (piece.kind === 'book') {
-    return {
-      body: (
-        <g>
+  switch (piece.kind) {
+    case 'book':
+      return (
+        <>
           <rect x={1} y={1} width={W - 2} height={H - 2} rx={3} fill={piece.colour} stroke={EDGE} strokeWidth={1.5} />
-          {flat ? (
-            <rect x={W - 9} y={3} width={6} height={H - 6} rx={1} fill="#fffaf0" opacity={0.85} />
-          ) : (
-            <rect x={3} y={H - 9} width={W - 6} height={6} rx={1} fill="#fffaf0" opacity={0.85} />
-          )}
+          {flat ? <rect x={W - 9} y={3} width={6} height={H - 6} rx={1} fill="#fffaf0" opacity={0.85} /> : <rect x={3} y={H - 9} width={W - 6} height={6} rx={1} fill="#fffaf0" opacity={0.85} />}
           {piece.accent && (flat ? <rect x={10} y={2} width={4} height={H - 4} fill={piece.accent} /> : <rect x={2} y={10} width={W - 4} height={4} fill={piece.accent} />)}
-          <rect x={4.5} y={4.5} width={W - 9} height={H - 9} rx={1.5} {...sewn()} />
-        </g>
-      ),
-    }
-  }
-  if (piece.kind === 'mug') {
-    return {
-      body: (
-        <g>
+        </>
+      )
+    case 'mug':
+      return (
+        <>
           <path d={`M${W - 12} ${14} q10 0 10 ${(H - 20) / 2} t-10 ${(H - 20) / 2}`} fill="none" stroke={piece.colour} strokeWidth={4} />
           <rect x={6} y={8} width={W - 18} height={H - 12} rx={5} fill={piece.colour} stroke={EDGE} />
-          <rect x={9} y={11} width={W - 24} height={H - 18} rx={3} {...sewn(true)} />
-        </g>
-      ),
-      marks: <path d={`M${W / 2 - 6} 6 q-3 -3 0 -5 M${W / 2} 6 q-3 -3 0 -5`} stroke="rgba(120,100,110,0.5)" fill="none" />,
-    }
-  }
-  if (piece.kind === 'teacup') {
-    // a teacup on its saucer, with the fragile glass on its side
-    return {
-      body: (
-        <g>
+          <path d={`M${W / 2 - 6} 6 q-3 -3 0 -5 M${W / 2} 6 q-3 -3 0 -5`} stroke="rgba(120,100,110,0.5)" fill="none" />
+        </>
+      )
+    case 'teacup':
+      return (
+        <>
           <ellipse cx={W / 2} cy={H - 7} rx={W / 2 - 3} ry={4} fill="#fffaf0" stroke={EDGE} />
           <path d={`M${W - 14} ${H / 2 - 1} q7 0 5 6 q-2 4 -6 3`} fill="none" stroke={piece.colour} strokeWidth={3} />
           <path d={`M8 ${H / 2 - 4} h${W - 22} q0 ${H / 2 - 4} -${(W - 22) / 2} ${H / 2 - 4} q-${(W - 22) / 2} 0 -${(W - 22) / 2} -${H / 2 - 4} z`} fill={piece.colour} stroke={EDGE} />
-          <path d={`M11 ${H / 2 - 1.5} h${W - 28}`} {...sewn(true)} />
-        </g>
-      ),
-      marks: <FragileMark x={4} y={3} />,
-    }
-  }
-  if (piece.kind === 'globe') {
-    // a snow globe standing on its base, an arrow for "this way up"
-    return {
-      body: (
-        <g>
+        </>
+      )
+    case 'globe':
+      return (
+        <>
           <circle cx={W / 2} cy={H / 2 - 3} r={W / 2 - 2} fill={piece.colour} stroke={EDGE} />
-          <circle cx={W / 2} cy={H / 2 - 3} r={W / 2 - 5} {...sewn()} />
           <path d={`M${W / 2 - 4} ${H / 2 + 2} l4 -6 l4 6 z`} fill="#86a88a" />
-          <rect x={3} y={H / 2 + W / 2 - 4} width={W - 6} height={7} rx={2} fill="#a87a5a" stroke={EDGE} />
-        </g>
-      ),
-      marks: (
-        <g>
           <circle cx={W / 2 - 3} cy={H / 2 - 6} r={1.4} fill="#fff" />
           <circle cx={W / 2 + 3} cy={H / 2 - 1} r={1.2} fill="#fff" />
-          <path d={`M${W / 2} ${H - 3} v-8 M${W / 2 - 3} ${H - 8} l3 -3 l3 3`} stroke="#8a3f5c" strokeWidth={1.6} fill="none" />
-          <FragileMark x={W - 9} y={2} />
-        </g>
-      ),
-    }
-  }
-  if (piece.kind === 'hat') {
-    return {
-      body: (
-        <g>
+          <rect x={3} y={H / 2 + W / 2 - 4} width={W - 6} height={12} rx={2} fill="#a87a5a" stroke={EDGE} />
+        </>
+      )
+    case 'hat':
+      return (
+        <>
           <ellipse cx={W / 2} cy={H * 0.62} rx={W / 2 - 2} ry={H * 0.18} fill={piece.colour} stroke={EDGE} />
           <path d={`M${W * 0.28} ${H * 0.6} q0 -${H * 0.42} ${W * 0.22} -${H * 0.42} q${W * 0.22} 0 ${W * 0.22} ${H * 0.42} z`} fill={piece.colour} stroke={EDGE} />
           <rect x={W * 0.28} y={H * 0.48} width={W * 0.44} height={4} fill="#d98fa0" />
-          <ellipse cx={W / 2} cy={H * 0.64} rx={W / 2 - 6} ry={H * 0.1} {...sewn(true)} />
+        </>
+      )
+    case 'sunglasses': {
+      // two lenses on a bridge, along the long side
+      const L = flat ? W : H
+      return (
+        <g fill="#46506a" stroke={piece.colour} strokeWidth={2}>
+          {[L * 0.3, L * 0.7].map((c) => (flat ? <ellipse key={c} cx={c} cy={H / 2} rx={L * 0.17} ry={H / 2 - 3} /> : <ellipse key={c} cx={W / 2} cy={c} rx={W / 2 - 3} ry={L * 0.17} />))}
+          <path d={flat ? `M${L * 0.47} ${H / 2} h${L * 0.06}` : `M${W / 2} ${L * 0.47} v${L * 0.06}`} />
         </g>
-      ),
+      )
     }
-  }
-  if (piece.kind === 'sunglasses') {
-    // two lenses on a bridge, along the long side
-    const L = flat ? W : H
-    const lens = (c: number) => (flat ? <ellipse cx={c} cy={H / 2} rx={L * 0.17} ry={H / 2 - 3} fill="#46506a" stroke={piece.colour} strokeWidth={2} /> : <ellipse cx={W / 2} cy={c} rx={W / 2 - 3} ry={L * 0.17} fill="#46506a" stroke={piece.colour} strokeWidth={2} />)
-    return {
-      body: (
-        <g>
-          {lens(L * 0.3)}
-          {lens(L * 0.7)}
-          {flat ? <path d={`M${L * 0.47} ${H / 2} h${L * 0.06}`} stroke={piece.colour} strokeWidth={2} /> : <path d={`M${W / 2} ${L * 0.47} v${L * 0.06}`} stroke={piece.colour} strokeWidth={2} />}
-        </g>
-      ),
-    }
-  }
-  if (piece.kind === 'passport') {
-    return {
-      body: (
-        <g>
+    case 'passport':
+      return (
+        <>
           <rect x={3} y={3} width={W - 6} height={H - 6} rx={2} fill={piece.colour} stroke="rgba(30,30,60,0.5)" />
-          <rect x={6} y={6} width={W - 12} height={H - 12} rx={1} {...sewn()} />
           <circle cx={W / 2} cy={H / 2} r={Math.min(W, H) / 2 - 8} fill="none" stroke="#e0c070" strokeWidth={1.5} />
-        </g>
-      ),
-    }
+        </>
+      )
+    case 'candle':
+      return flat ? (
+        <>
+          <rect x={4} y={5} width={W - 14} height={H - 10} rx={3} fill={piece.colour} stroke="#d8bd78" />
+          <path d={`M${W - 8} 12 q2 -5 7 0 q-5 5 -7 0`} fill="#f2a06b" />
+        </>
+      ) : (
+        <>
+          <rect x={5} y={10} width={W - 10} height={H - 14} rx={3} fill={piece.colour} stroke="#d8bd78" />
+          <path d={`M${W / 2} 9 q-4 -4 0 -8 q4 4 0 8`} fill="#f2a06b" />
+        </>
+      )
+    case 'bookmark':
+      return (
+        <>
+          {flat ? <rect x={4} y={H / 2 - 5} width={W - 14} height={10} rx={2} fill={piece.colour} stroke={EDGE} strokeWidth={0.8} /> : <rect x={W / 2 - 5} y={10} width={10} height={H - 14} rx={2} fill={piece.colour} stroke={EDGE} strokeWidth={0.8} />}
+          <path d={flat ? `M${W - 10} ${H / 2} l7 -4 v8 z` : `M${W / 2} 10 l-4 -7 h8 z`} fill="#9b6fd6" />
+        </>
+      )
   }
-  if (piece.kind === 'candle') {
-    return flat
-      ? {
-          body: <rect x={10} y={5} width={W - 14} height={H - 10} rx={3} fill={piece.colour} stroke="#d8bd78" />,
-          marks: <path d="M8 12 q-6 0 -6 0 q2 -5 6 0" fill="#f2a06b" />,
-        }
-      : {
-          body: <rect x={5} y={10} width={W - 10} height={H - 14} rx={3} fill={piece.colour} stroke="#d8bd78" />,
-          marks: <path d={`M${W / 2} 9 q-4 -4 0 -8 q4 4 0 8`} fill="#f2a06b" />,
-        }
-  }
-  // bookmark
-  return W > H
-    ? {
-        body: (
-          <g>
-            <rect x={4} y={H / 2 - 5} width={W - 8} height={10} rx={2} fill={piece.colour} stroke={EDGE} strokeWidth={0.8} />
-            <path d={`M${W - 4} ${H / 2} l6 -4 v8 z`} fill="#9b6fd6" />
-            <path d={`M7 ${H / 2} H${W - 7}`} {...sewn()} />
-          </g>
-        ),
-      }
-    : {
-        body: (
-          <g>
-            <rect x={W / 2 - 5} y={4} width={10} height={H - 8} rx={2} fill={piece.colour} stroke={EDGE} strokeWidth={0.8} />
-            <path d={`M${W / 2} ${H - 4} l-4 6 h8 z`} fill="#9b6fd6" />
-            <path d={`M${W / 2} 7 V${H - 7}`} {...sewn()} />
-          </g>
-        ),
-      }
 }
 
-/** The little "fragile" glass on a fragile thing. */
-function FragileMark({ x, y }: { x: number; y: number }) {
-  return <path d={`M${x} ${y} h6 q0 4 -3 5 v3 h2 M${x + 3} ${y + 8} h-2 M${x} ${y} q0 4 3 5`} fill="none" stroke="#c0446a" strokeWidth={1.3} />
+/** The little "fragile" glass on a fragile thing, on a paper tag in its corner. */
+function FragileMark({ x }: { x: number }) {
+  return (
+    <g className="pk-fragile" transform={`translate(${x} 0)`}>
+      <rect width={13} height={13} rx={3.5} fill="#fffaf0" stroke="#c0446a" strokeWidth={0.7} />
+      <path d="M4 2.5 h5 q0 3.6 -2.5 4.4 v3.2 M4 2.5 q0 3.6 2.5 4.4 M4.6 10.4 h3.8" fill="none" stroke="#c0446a" strokeWidth={1.2} strokeLinecap="round" />
+    </g>
+  )
 }
 
 /** A tape band down the middle of a closed lid or box. */
@@ -581,8 +549,9 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
   const [said, setSaid] = useState('')
   const [done, setDone] = useState<null | { star: boolean }>(null)
   const svgRef = useRef<SVGSVGElement>(null)
-  // the box's one felt filter for the things to pack (T-0230 round 2)
-  const felt = `pk-felt-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  useStillTouch(svgRef, '.pk-svg:not(.pk-done) .pk-piece')
+  // every thing in this box, the other way round too, so turning one shows it at once
+  useGamePicturesSoon(box.pieces.flatMap((p) => (p.kind === 'book' ? [bookFile(p.w, p.h), bookFile(p.h, p.w)] : PACK_SHAPES[p.kind].map(([w, h]) => packFile(p.kind as FillerKind, w, h)))))
   const boxRef = useRef<SVGGElement>(null)
   const pieceRefs = useRef(new Map<string, SVGGElement>())
   const justDragged = useRef(false)
@@ -716,6 +685,8 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
     setDrag(null)
     if (!d.moved) return
     justDragged.current = true
+    // no click comes after a drag with a finger: forget it soon, or the next tap would do nothing
+    setTimeout(() => (justDragged.current = false), 0)
     const fx = (d.x - boxX) / C
     const fy = (d.y - boxY) / C
     const r = !!turned[p.id]
@@ -796,7 +767,7 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
   const hintPiece = hint ? pieceOf(hint.id) : null
   const hintSize = hintPiece && hint ? sizeOf(hintPiece, hint.spot.r) : null
   const sel = selected ? pieceOf(selected) : null
-  const crate = box.suitcase ? '#6fa8a0' : '#d9a873'
+  const crate = box.suitcase ? SUITCASE : CARDBOARD
   const lidMarks = `${box.tricky ? ' 🪢' : ''}${done?.star ? ' ⭐' : ''}`
   const labelW = Math.min(box.w * C + 8, Math.max(120, (label.length + lidMarks.length) * 7.2 + 16))
   // a holiday's name on a small suitcase was cut off at both ends: its letters get smaller instead (T-0296)
@@ -845,7 +816,19 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
       </p>
       <svg ref={svgRef} className={`pk-svg${done ? ' pk-done' : ''}`} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`The ${box.suitcase ? 'suitcase' : 'box'} for ${label}`}>
         <defs>
-          <PlushFelt id={felt} shadow={0.36} />
+          {/* the shadow under a toy, and the box: lighter from above, its inside a little darker at the top */}
+          <filter id="pk-lift" x="-20%" y="-20%" width="140%" height="150%">
+            <feDropShadow dx="0" dy="1.2" stdDeviation="1.1" floodColor="#50301e" floodOpacity="0.32" />
+          </filter>
+          <linearGradient id="pk-crate" x2="0" y2="1">
+            <stop stopColor={box.suitcase ? '#84bab2' : '#e6bd8d'} />
+            <stop offset="1" stopColor={box.suitcase ? '#619990' : '#cf9f6e'} />
+          </linearGradient>
+          <linearGradient id="pk-inside" x2="0" y2="1">
+            <stop stopColor={box.suitcase ? '#e2cfb4' : '#e3c194'} />
+            <stop offset="0.16" stopColor={box.suitcase ? '#f4e4cd' : '#f3dcb8'} />
+            <stop offset="1" stopColor={box.suitcase ? '#f9eddb' : '#f7e5c8'} />
+          </linearGradient>
           <pattern id="pk-dots" width="8" height="8" patternUnits="userSpaceOnUse">
             <rect width="8" height="8" fill="#f7c6d8" />
             <circle cx="4" cy="4" r="1.6" fill="#fffaf0" />
@@ -860,7 +843,7 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
             <rect x="4" y="4" width="4" height="4" fill="#efe6fb" />
           </pattern>
         </defs>
-        <rect x={boxX - 8} y={boxY - 8} width={box.w * C + 16} height={box.h * C + 16} rx={box.suitcase ? 10 : 4} fill={crate} />
+        <rect x={boxX - 8} y={boxY - 8} width={box.w * C + 16} height={box.h * C + 16} rx={box.suitcase ? 13 : 9} fill="url(#pk-crate)" filter="url(#pk-lift)" />
         <g
           ref={boxRef}
           className="pk-box"
@@ -870,7 +853,7 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
           onClick={onBoxClick}
           onKeyDown={onBoxKey}
         >
-          <rect x={boxX} y={boxY} width={box.w * C} height={box.h * C} fill={box.suitcase ? '#f6e7d2' : '#f3dcb8'} />
+          <rect x={boxX} y={boxY} width={box.w * C} height={box.h * C} rx={3} fill="url(#pk-inside)" />
           {Array.from({ length: box.w - 1 }, (_, i) => (
             <path key={`v${i}`} d={`M${boxX + (i + 1) * C} ${boxY} V${boxY + box.h * C}`} className="pk-gridline" />
           ))}
@@ -879,7 +862,7 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
           ))}
           {/* Tricky: the crate's odd shape and dividers, in the crate's own wood, and the lamp's corner */}
           {[...blocked].map((cell) =>
-            lampCells.has(cell) ? null : <rect key={`k${cell}`} className="pk-blocked" x={boxX + (cell % box.w) * C} y={boxY + Math.floor(cell / box.w) * C} width={C} height={C} fill={crate} />,
+            lampCells.has(cell) ? null : <Divider key={`k${cell}`} file={box.suitcase ? 'pack-divider-case' : 'pack-divider'} x={boxX + (cell % box.w) * C} y={boxY + Math.floor(cell / box.w) * C} colour={crate} />,
           )}
           {box.lamp && <LampArt x={boxX + box.lamp.x * C} y={boxY + box.lamp.y * C} />}
           <rect className="pk-cursor" x={boxX + cursor.x * C + 2} y={boxY + cursor.y * C + 2} width={C - 4} height={C - 4} rx={3} />
@@ -918,7 +901,7 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
               onKeyDown={(e) => onPieceKey(p.id, e)}
             >
               <rect className="pk-grab" x={-2} y={-2} width={w * C + 4} height={h * C + 4} rx={5} />
-              <PieceArt piece={p} w={w} h={h} felt={felt} />
+              <PieceArt piece={p} w={w} h={h} />
             </g>
           )
         })}
@@ -959,9 +942,17 @@ export function PackBox({ box, title, label, volume, onBack, backText, onPacked,
   )
 }
 
+/** One closed cell of a Tricky box: a cushion of cardboard, or of the suitcase's green. */
+function Divider({ file, x, y, colour }: { file: string; x: number; y: number; colour: string }) {
+  const src = useGamePicture(file)
+  return src ? <image className="pk-blocked" href={src} x={x} y={y} width={C} height={C} /> : <rect className="pk-blocked" x={x} y={y} width={C} height={C} fill={colour} />
+}
+
 /** Tricky's lamp in the box's corner (2 by 2 cells). */
 function LampArt({ x, y }: { x: number; y: number }) {
   const S = 2 * C
+  const src = useGamePicture('pack-lamp')
+  if (src) return <image className="pk-lamp" href={src} x={x} y={y} width={S} height={S} filter="url(#pk-lift)" />
   return (
     <g className="pk-lamp" aria-hidden>
       <rect x={x} y={y} width={S} height={S} fill="#efe2cc" />
