@@ -1,5 +1,6 @@
-import { Fragment, useId } from 'react'
-import { ShopFelt } from './ShopFelt'
+import { Fragment } from 'react'
+import { SHOP_ANIMALS, SHOP_DOGS, toySrc } from '#/lib/toys/pictures'
+import { ToyInDrawing } from '../toys/ToyPicture'
 import { mixedHash } from '#/lib/creatures/hash'
 import type { Bookshop, Line } from '#/lib/bookshop/shop'
 import type { UpgradeId } from '#/lib/bookshop/numbers'
@@ -8,36 +9,24 @@ import type { ShopDecoration } from '#/lib/bookshop/season'
 import { catSpot, dogVisits, shopEventOn, shopGrowth, staffPickCards } from '#/lib/bookshop/extras'
 
 const BEAD = '#2e2422'
-const felted = (felt?: string) => (felt ? `url(#${felt})` : undefined)
-/** A running stitch at the shop's tiny scale. */
-const tinyStitch = (colour: string, opacity = 0.75) => ({
-  fill: 'none',
-  stroke: colour,
-  strokeWidth: 0.22,
-  strokeDasharray: '0.45 0.35',
-  strokeLinecap: 'round' as const,
-  opacity,
-})
 
 /**
  * The shop cat, curled up asleep at (x, y) (the bottom of her), with a little "z" while things move.
- * A felt toy (T-0230 round 2): her felt under the shop's felt filter, a running stitch round her back
- * and her sleeping eye stitched on top.
+ * The picture of a round toy (T-0277), over her plain drawing.
  */
-function NappingCat({ x, y, still, felt }: { x: number; y: number; still: boolean; felt?: string }) {
+function NappingCat({ x, y, still }: { x: number; y: number; still: boolean }) {
   const fur = '#5e4a3c'
   return (
     <g className="shop-nap">
-      <g filter={felted(felt)}>
+      <ToyInDrawing src={toySrc('cat-nap')} x={x - 6.6} y={y - 6.55} w={13.2} h={8.8}>
         <ellipse cx={x} cy={y - 1.5} rx={3.4} ry={1.7} fill={fur} />
         <circle cx={x + 2.6} cy={y - 1.9} r={1.45} fill={fur} />
         <path d={`M${x + 1.7} ${y - 2.9} L${x + 2} ${y - 4.1} L${x + 2.7} ${y - 3.2} Z`} fill={fur} />
         <path d={`M${x + 3} ${y - 3.2} L${x + 3.6} ${y - 4.1} L${x + 3.8} ${y - 2.9} Z`} fill={fur} />
         <path d={`M${x - 3.2} ${y - 1} Q${x - 1} ${y + 0.4} ${x + 1.6} ${y - 0.4}`} stroke={fur} strokeWidth={0.8} fill="none" strokeLinecap="round" />
-        <path d={`M${x - 2.6} ${y - 2} Q${x - 0.4} ${y - 3.3} ${x + 1.4} ${y - 2.2}`} {...tinyStitch('#fbf5ea', 0.6)} />
-      </g>
-      <path d={`M${x + 2.1} ${y - 1.9} q0.4 0.3 0.8 0`} stroke="#ecdcb0" strokeWidth={0.28} fill="none" strokeLinecap="round" />
-      <circle cx={x + 3.3} cy={y - 1.3} r={0.3} fill="#e8a0b4" opacity={0.7} />
+        <path d={`M${x + 2.1} ${y - 1.9} q0.4 0.3 0.8 0`} stroke="#ecdcb0" strokeWidth={0.28} fill="none" strokeLinecap="round" />
+        <circle cx={x + 3.3} cy={y - 1.3} r={0.3} fill="#e8a0b4" opacity={0.7} />
+      </ToyInDrawing>
       {!still && (
         <text className="shop-zz" x={x + 4.2} y={y - 4.6} fontSize={2} fill="#6b5a44" fontFamily="Georgia, serif">
           z
@@ -49,36 +38,37 @@ function NappingCat({ x, y, still, felt }: { x: number; y: number; still: boolea
 
 /**
  * Her dog, visiting: a white-gold retriever lying by the door with her lilac collar. Never named.
- * A felt toy (T-0230 round 2): felt under the shop's felt filter, a running stitch along her back,
- * bead eyes and nose on top.
+ * The dog of her book room as a picture (T-0277), over a plain drawing.
  */
-function VisitingDog({ still, felt }: { still: boolean; felt?: string }) {
+function VisitingDog({ still }: { still: boolean }) {
   const coat = '#efe2cb'
   const gold = '#dcc396'
   return (
     <g className="shop-visit-dog">
-      <ellipse cx={136} cy={66.4} rx={6.4} ry={0.9} fill="#000" opacity={0.12} />
-      <g filter={felted(felt)}>
+      <ToyInDrawing src={toySrc('dog-visit')} {...SHOP_DOGS.visit}>
+        <g transform={`translate(${SHOP_DOGS.visit.x} ${SHOP_DOGS.visit.y}) scale(${SHOP_DOGS.visit.w / 16}) translate(-128.5 -55.9)`}>
+        <ellipse cx={136} cy={66.4} rx={6.4} ry={0.9} fill="#000" opacity={0.12} />
         <path className={still ? undefined : 'shop-wag'} d="M130.2 63.4 Q128 62.6 128.4 61" stroke={gold} strokeWidth={1.1} fill="none" strokeLinecap="round" />
         <ellipse cx={135.5} cy={64} rx={5.6} ry={2.3} fill={coat} />
         <ellipse cx={140.2} cy={65.6} rx={2.2} ry={0.8} fill={coat} />
         <circle cx={141.2} cy={62.2} r={2.1} fill={coat} />
         <ellipse cx={143} cy={62.9} rx={1.2} ry={0.9} fill={coat} />
         <ellipse cx={140.2} cy={62.6} rx={0.8} ry={1.7} fill={gold} />
-        <path d="M131.4 63.2 Q135.5 61.2 139.4 63" {...tinyStitch('#9a7c5c', 0.6)} />
-      </g>
-      <path d="M139.6 63.6 Q140.6 64.6 142 63.9" stroke="#b9a3e0" strokeWidth={0.6} fill="none" />
-      <circle cx={144} cy={62.7} r={0.38} fill={BEAD} />
-      <circle cx={141.8} cy={61.6} r={0.32} fill={BEAD} />
-      <circle cx={141.7} cy={61.5} r={0.1} fill="#ffffff" opacity={0.85} />
+        <path d="M139.6 63.6 Q140.6 64.6 142 63.9" stroke="#b9a3e0" strokeWidth={0.6} fill="none" />
+        <circle cx={144} cy={62.7} r={0.38} fill={BEAD} />
+        <circle cx={141.8} cy={61.6} r={0.32} fill={BEAD} />
+        <circle cx={141.7} cy={61.5} r={0.1} fill="#ffffff" opacity={0.85} />
+        </g>
+      </ToyInDrawing>
     </g>
   )
 }
 
 /**
  * The bookshop, drawn flat (T-0113, D-0084 §7; made cosier in T-0123, D-0091): one inline SVG of
- * plain shapes, no WebGL, no images, nothing to fetch. The same drawing is the dashboard block
- * (`compact`: still, fewer spines) and the shop itself.
+ * plain shapes. The same drawing is the dashboard block (`compact`: still, fewer spines) and the shop
+ * itself. Only who lives in it is a picture of a round toy (T-0277, D-0170): the customers, the cat
+ * and the dogs, each over a plain drawing of its own.
  *
  * Everything in it is true of her shop: the spines are the copies on her shelves in her books'
  * own colours, her best sellers wear a ribbon, her staff picks stand face-out in the window,
@@ -106,7 +96,6 @@ const C = {
   woodLight: '#8d6340',
   rug: '#8a4f4f',
   rugEdge: '#b9846a',
-  skin: '#c89f7c',
   leaf: '#5d8a58',
   leafDark: '#476e44',
   pot: '#b5643f',
@@ -223,45 +212,44 @@ function WindowView({ weather, night, reduce }: { weather: GardenWeather; night:
   )
 }
 
+/** Where a customer's picture lies when it stands with its feet at (x, foot), `tall` units high with the air round it. */
+const standing = (x: number, foot: number, tall: number) => ({ x: x - (tall * 1.3) / 1.4 / 2, y: foot - tall * 0.915, w: (tall * 1.3) / 1.4, h: tall })
+
 /**
- * One customer: walks in through the door, browses, pays at the till and leaves with a book. A
- * little felt doll (T-0230 round 2): felt coat and head under the shop's felt filter, a running
- * stitch down the coat, bead eyes and a pink cheek on top.
+ * One customer: an animal in a knitted coat, the picture of a round toy (T-0277, D-0170). While the shop
+ * is still it stands here; in the open shop the same toys walk about (`toys/ShopStage.ts`). Its plain
+ * drawing is a little figure in the same coat.
  */
-function Customer({ i, still, sitting, felt }: { i: number; still: boolean; sitting?: boolean; felt?: string }) {
-  const coat = ['#5c6f8a', '#7a6a8c', '#6d7f69', '#8a6f5c'][i % 4]
-  if (sitting)
-    // a night owl in the reading chair, reading
-    return (
-      <g>
-        <g filter={felted(felt)}>
-          <circle cx={63} cy={47.5} r={2.6} fill={C.skin} />
-          <path d="M60 51 Q63 49 66 51 L66 56 L60 56 Z" fill={coat} />
-        </g>
-        <circle cx={62.1} cy={47.6} r={0.3} fill={BEAD} />
-        <circle cx={63.9} cy={47.6} r={0.3} fill={BEAD} />
-        <rect x={61} y={51} width={4} height={2.6} rx={0.3} fill="#b85a3a" />
-      </g>
-    )
-  // still: standing by the shelves, spread out a little
-  const x = still ? 80 + i * 9 : 134
+function Customer({ i, sitting }: { i: number; sitting?: boolean }) {
+  const { coat, at, tall } = SHOP_ANIMALS[i % 4]
+  const [x, foot] = sitting ? [63.4, 57.4] : at
+  const size = sitting ? 17 : tall
   return (
-    <g className={still ? 'shop-customer still' : `shop-customer walk-${i % 4}`} transform={still ? undefined : `translate(0 0)`}>
-      <g transform={`translate(${x} 0)`}>
-        <ellipse cx={0} cy={FLOOR_Y + 4.4} rx={3.2} ry={0.9} fill="#000" opacity={0.15} />
-        <g filter={felted(felt)}>
-          <path d={`M-3 ${FLOOR_Y + 4} L-3 ${FLOOR_Y - 5} Q0 ${FLOOR_Y - 8} 3 ${FLOOR_Y - 5} L3 ${FLOOR_Y + 4} Z`} fill={coat} />
-          <circle cx={0} cy={FLOOR_Y - 9.5} r={3} fill={C.skin} />
-          <path d={`M0 ${FLOOR_Y - 5.6} V${FLOOR_Y + 3.4}`} {...tinyStitch('#fbf5ea', 0.6)} />
+    // a night owl sits in the reading chair, reading
+    <g className={sitting ? 'shop-customer sitting' : 'shop-customer'}>
+      <ToyInDrawing src={toySrc(sitting ? 'customer-sitting' : `customer-${i % 4}`)} {...standing(x, foot, size)}>
+        <g transform={`translate(${x} ${foot}) scale(${size / 21})`}>
+          {!sitting && <ellipse cx={0} cy={0} rx={4} ry={1} fill="#000" opacity={0.15} />}
+          <path d="M-3.6 0 L-3.6 -6 Q0 -10 3.6 -6 L3.6 0 Z" fill={coat} />
+          <circle cx={0} cy={-11} r={4} fill="#c89f7c" />
+          <circle cx={-1.4} cy={-11.2} r={0.5} fill={BEAD} />
+          <circle cx={1.4} cy={-11.2} r={0.5} fill={BEAD} />
+          {(sitting || i % 4 > 1) && <rect x={-1.8} y={-5} width={3.6} height={2.8} rx={0.3} fill="#b85a3a" />}
         </g>
-        <circle cx={-1} cy={FLOOR_Y - 9.7} r={0.32} fill={BEAD} />
-        <circle cx={1} cy={FLOOR_Y - 9.7} r={0.32} fill={BEAD} />
-        <circle cx={1.7} cy={FLOOR_Y - 8.7} r={0.45} fill="#e8a0b4" opacity={0.6} />
-        {/* the book she just bought, from the till to the door */}
-        {!still && <rect className="shop-carry" x={2.2} y={FLOOR_Y - 3} width={2.6} height={3.4} rx={0.3} fill="#b85a3a" />}
-      </g>
+      </ToyInDrawing>
     </g>
   )
+}
+
+/**
+ * The customers in the shop now: a few of those it draws, never a crowd (a shop event day brings a few
+ * more); one or two night owls in the evening, the first in the reading chair when there is one.
+ */
+export function customersIn(shop: Bookshop, night: boolean): { sitting: boolean; walking: number[] } {
+  const busy = shopEventOn(shop.today) ? 1.5 : 1
+  const drawn = shop.stock > 0 ? Math.max(1, Math.min(4, Math.round((shop.trading.customers * busy) / 5))) : 0
+  const sitting = night && drawn > 0 && shop.owned.has('chair')
+  return { sitting, walking: Array.from({ length: night ? Math.min(drawn, 2) : drawn }, (_, i) => i).slice(sitting ? 1 : 0) }
 }
 
 export interface ShopFlatProps {
@@ -276,15 +264,15 @@ export interface ShopFlatProps {
   weather?: GardenWeather
   /** what the shop is dressed for today */
   decorations?: readonly ShopDecoration[]
+  /** the customers walk about as toys over the drawing: their pictures make room */
+  walking?: boolean
   /** a tap on a shelf: 0 the top one, 1 the second */
   onShelf?: (shelf: 0 | 1) => void
 }
 
-export function ShopFlat({ shop, compact, reduce, night = false, weather = 'cloud', decorations = [], onShelf }: ShopFlatProps) {
+export function ShopFlat({ shop, compact, reduce, night = false, weather = 'cloud', decorations = [], walking, onShelf }: ShopFlatProps) {
   // the shop cat lives in the shop from the start (Hanna, 2 December 2026); buying her is no longer needed
   const has = (id: UpgradeId) => id === 'cat' || shop.owned.has(id)
-  // the one felt filter for the shop's felt toys (T-0230 round 2)
-  const felt = `shop-felt-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const dressed = (d: ShopDecoration) => decorations.includes(d)
   const still = !!compact || !!reduce
   const slots = (compact ? 16 : 26) * (has('shelf') ? 2 : 1)
@@ -292,11 +280,7 @@ export function ShopFlat({ shop, compact, reduce, night = false, weather = 'clou
   const upper = spines.slice(0, Math.ceil(spines.length / (has('shelf') ? 2 : 1)))
   const lower = has('shelf') ? spines.slice(upper.length) : []
   const ribbons = new Set(shop.bestsellers.map((l) => l.id))
-  // a few of the customers the shop draws, never a crowd; one or two night owls in the evening
-  // (a shop event day brings a few more)
-  const busy = shopEventOn(shop.today) ? 1.5 : 1
-  const drawn = shop.stock > 0 ? Math.max(1, Math.min(4, Math.round((shop.trading.customers * busy) / 5))) : 0
-  const customers = night ? Math.min(drawn, 2) : drawn
+  const customers = customersIn(shop, night)
   const glow = night ? 0.5 : 0.18
   // the extras (Hanna, 29 November): all worked out from the shop and the day, nothing saved
   const nap = catSpot(shop.today)
@@ -307,9 +291,6 @@ export function ShopFlat({ shop, compact, reduce, night = false, weather = 'clou
 
   return (
     <svg className="shop-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
-      <defs>
-        <ShopFelt id={felt} />
-      </defs>
       {/* the room: striped wallpaper, a wooden floor with planks and a rug */}
       <rect x={0} y={0} width={W} height={H} rx={1} fill={night ? C.wallNight : C.wall} />
       {!night && Array.from({ length: 15 }, (_, i) => <rect key={i} x={i * 10 + 4} y={0} width={3} height={FLOOR_Y} fill={C.wallStripe} />)}
@@ -618,17 +599,19 @@ export function ShopFlat({ shop, compact, reduce, night = false, weather = 'clou
       )}
 
       {/* the shop cat naps on the stacks most days, sometimes on top of the shelves */}
-      {has('cat') && nap === 'stacks' && <NappingCat x={48.6} y={FLOOR_Y - 4.8} still={still} felt={felt} />}
-      {has('cat') && nap === 'shelf' && <NappingCat x={76} y={15} still={still} felt={felt} />}
+      {has('cat') && nap === 'stacks' && <NappingCat x={48.6} y={FLOOR_Y - 4.8} still={still} />}
+      {has('cat') && nap === 'shelf' && <NappingCat x={76} y={15} still={still} />}
       {/* or on the counter: she stretches, wanders a little and settles again */}
       {has('cat') && nap === 'counter' && (
         <g className={still ? undefined : 'shop-cat'}>
-          <ellipse cx={28} cy={43.4} rx={4.6} ry={2.4} fill="#5b4636" />
-          <circle cx={31.6} cy={41.8} r={2.2} fill="#5b4636" />
-          <path d="M30.2 40.3 L30.8 38.4 L31.9 39.9 Z" fill="#5b4636" />
-          <path d="M32.6 40 L33.6 38.3 L34 40.3 Z" fill="#5b4636" />
-          <path className={still ? undefined : 'shop-tail'} d="M23.6 43.2 Q21.2 42 22.4 40" stroke="#5b4636" strokeWidth={1} fill="none" strokeLinecap="round" />
-          <circle cx={32.6} cy={41.6} r={0.42} fill="#e8d7a8" />
+          <ToyInDrawing src={toySrc('cat-nap')} x={22} y={39.2} w={13.2} h={8.8}>
+            <ellipse cx={28} cy={43.4} rx={4.6} ry={2.4} fill="#5b4636" />
+            <circle cx={31.6} cy={41.8} r={2.2} fill="#5b4636" />
+            <path d="M30.2 40.3 L30.8 38.4 L31.9 39.9 Z" fill="#5b4636" />
+            <path d="M32.6 40 L33.6 38.3 L34 40.3 Z" fill="#5b4636" />
+            <path className={still ? undefined : 'shop-tail'} d="M23.6 43.2 Q21.2 42 22.4 40" stroke="#5b4636" strokeWidth={1} fill="none" strokeLinecap="round" />
+            <circle cx={32.6} cy={41.6} r={0.42} fill="#e8d7a8" />
+          </ToyInDrawing>
         </g>
       )}
 
@@ -689,20 +672,21 @@ export function ShopFlat({ shop, compact, reduce, night = false, weather = 'clou
       {/* the shop dog, asleep on the rug */}
       {has('dog') && (
         <g className={still ? undefined : 'shop-dog'}>
-          <ellipse cx={80} cy={70} rx={6} ry={2.4} fill="#c08a52" />
-          <circle cx={85.6} cy={68.8} r={2.2} fill="#c08a52" />
-          <ellipse cx={86.6} cy={67.6} rx={1} ry={1.8} fill="#8a5a32" />
-          <path className={still ? undefined : 'shop-wag'} d="M74 69.6 Q72 68 72.6 66.6" stroke="#c08a52" strokeWidth={1} fill="none" strokeLinecap="round" />
+          <ToyInDrawing src={toySrc('dog-nap')} {...SHOP_DOGS.nap}>
+            <ellipse cx={80} cy={70} rx={6} ry={2.4} fill="#c08a52" />
+            <circle cx={85.6} cy={68.8} r={2.2} fill="#c08a52" />
+            <ellipse cx={86.6} cy={67.6} rx={1} ry={1.8} fill="#8a5a32" />
+            <path className={still ? undefined : 'shop-wag'} d="M74 69.6 Q72 68 72.6 66.6" stroke="#c08a52" strokeWidth={1} fill="none" strokeLinecap="round" />
+          </ToyInDrawing>
         </g>
       )}
 
       {/* her dog, visiting today: lying by the door like a shop dog */}
-      {dogHere && <VisitingDog still={still} felt={felt} />}
+      {dogHere && <VisitingDog still={still} />}
 
       {/* the customers the shop draws; in the evening a night owl reads in the chair */}
-      {Array.from({ length: customers }, (_, i) =>
-        night && i === 0 && has('chair') ? <Customer key={i} i={i} still sitting felt={felt} /> : <Customer key={i} i={i} still={still} felt={felt} />,
-      )}
+      {customers.sitting && <Customer i={0} sitting />}
+      {!walking && customers.walking.map((i) => <Customer key={i} i={i} />)}
 
       {/* the evening: the room comes down, the lamps stay warm */}
       {night && <rect x={0} y={0} width={W} height={H} fill="#141d2e" opacity={0.22} rx={1} pointerEvents="none" />}

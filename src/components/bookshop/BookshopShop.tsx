@@ -10,7 +10,8 @@ import { dogVisits, staffPickCards } from '#/lib/bookshop/extras'
 import { Cover } from '../common'
 import { Dialog } from '../Dialog'
 import { useSecondTap } from '../useSecondTap'
-import { ShopFlat } from './ShopFlat'
+import { MovingToys } from '../toys/MovingToys'
+import { ShopFlat, customersIn } from './ShopFlat'
 import { useShopScene } from './useShopScene'
 
 /**
@@ -49,6 +50,8 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
   const [looked, setLooked] = useState<Line | null>(null)
   const [older, setOlder] = useState(false)
   const scene = useShopScene(shop)
+  const [walking, setWalking] = useState(false)
+  const customers = customersIn(shop, scene.night).walking
   // what she takes out, picks or buys goes from under her finger, and the next one stands there (T-0296)
   const secondTap = useSecondTap()
 
@@ -88,7 +91,10 @@ export function BookshopShop({ shop, away, onBuy, onClose }: BookshopShopProps) 
   return (
     <Dialog title="Your bookshop" size="wide" accent={GAME_ACCENT.bookshop} onClose={onClose} className="bookshop-dialog">
       <div className="shop-stage big">
-        <ShopFlat shop={shop} night={scene.night} weather={scene.weather} decorations={scene.decorations} onShelf={(s) => (setZoom(s), setLooked(null))} />
+        <ShopFlat shop={shop} night={scene.night} weather={scene.weather} decorations={scene.decorations} walking={walking} onShelf={(s) => (setZoom(s), setLooked(null))} />
+        {customers.length > 0 && (
+          <MovingToys of={`${customers.join()}|${scene.night}`} onMoving={setWalking} start={(at) => import('../toys/ShopStage').then((m) => m.shopStage(at, customers, scene.night))} />
+        )}
       </div>
 
       {zoom !== null && (

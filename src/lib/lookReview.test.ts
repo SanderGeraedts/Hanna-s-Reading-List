@@ -87,7 +87,7 @@ describe('the tabs above a page can be pressed (29 December 2026)', () => {
     for (const f of ['VillagePage', 'AquariumPage', 'CreaturesPage', 'GardenPage', 'tree/ChoiceTreePage', 'veg/VegPatchPage']) {
       const source = readFileSync(join(process.cwd(), 'src', 'components', `${f}.tsx`), 'utf8')
       // before the page's title, inside its column
-      expect(source, f).toMatch(/className="dashboard">\s*<div className="[\w-]+">[\s\S]*?<PageBack \/>\s*<(?:header|Head)/)
+      expect(source, f).toMatch(/className="dashboard">\s*<div className="[\w-]+"[^>]*>[\s\S]*?<PageBack \/>\s*<(?:header|Head)/)
     }
   })
 })

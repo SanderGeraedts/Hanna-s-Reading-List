@@ -90,14 +90,13 @@ export function SuggestionBubble({
 
 /** A new villager is welcomed once on this device (on the strip or the page, whichever she sees first). */
 export function VillagerWelcome({ villagers, where = 'above your village' }: { villagers: readonly Villager[]; where?: string }) {
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const [welcomed, setWelcomed] = useState<number | undefined>(Number.MAX_SAFE_INTEGER)
   useEffect(() => setWelcomed(readWelcomed()), [])
   const hello = toWelcome(villagers, welcomed)
   if (!hello) return null
   return (
     <div className="village-welcome" role="status">
-      <VillagerArt villager={hello.info} uid={`${uid}w`} wave />
+      <VillagerArt villager={hello.info} wave />
       <div>
         <p className="village-welcome-title">{openedLine(hello.info)}</p>
         <p className="small-text">

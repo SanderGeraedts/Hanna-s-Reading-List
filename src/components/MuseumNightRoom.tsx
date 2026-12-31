@@ -8,9 +8,9 @@ import { PlushFelt, THREAD, THREAD_DARK, stitch } from './PlushFelt'
 /**
  * The museum's Night room (Hanna, 14 December 2026, T-0225): one cosy glass display case on a
  * navy felt wall. Its top shelf holds a bedside lamp with a warm glow, a plump pillow and a cup of
- * tea; below rest the night creatures of her sleep reads, the same felt creatures that glow in her
- * aquarium (T-0224). Felt like the Veg patch (the shared `PlushFelt` filter); the lamp's glow is
- * still and the creatures don't move, so reduced motion changes nothing.
+ * tea; below rest the night creatures of her sleep reads, the same round toys that glow in her
+ * aquarium (T-0277). The case is felt like the Veg patch (the shared `PlushFelt` filter); the lamp's
+ * glow is still and the creatures don't move, so reduced motion changes nothing.
  */
 export function NightRoom({ creatures }: { creatures: readonly NightCreature[] }) {
   const felt = `mu-night-felt-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
@@ -35,7 +35,7 @@ export function NightRoom({ creatures }: { creatures: readonly NightCreature[] }
           {creatures.map((c) => (
             <li key={c.bookId} className="mu-night-creature" title={c.title}>
               <span className="mu-night-fish">
-                <FishArt kind={c.kind} body={c.body} fin={c.fin} accent={c.accent} felt={felt} />
+                <FishArt kind={c.kind} body={c.body} fin={c.fin} accent={c.accent} halo="rgba(205, 230, 255, 0.75)" />
               </span>
               <span className="small-text mu-night-name">
                 <span className="visually-hidden">{FISH_NAMES[c.kind]} for </span>

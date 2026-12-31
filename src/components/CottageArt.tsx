@@ -3,7 +3,7 @@ import { piecesOf, showsComingSoon } from '#/lib/cottage'
 import type { BuilderMood, CottagePalette, PieceId } from '#/lib/cottage'
 import type { BuildingKind, VillagerInfo } from '#/lib/surprise'
 import { BuildingPieces, ComingSoonSign, Keepsakes } from './BuildingArt'
-import { FeltFilter, VillagerFigure } from './VillagerArt'
+import { VillagerFigure } from './VillagerArt'
 
 /**
  * The cottage builder's drawing (Hanna, 4 December 2026): a flat, pastel storybook plot in one
@@ -87,7 +87,6 @@ export function CottageArt({ uid, palette, pieces, ghostNext, popPiece, resident
       aria-hidden="true"
     >
       <defs>
-        {villager && <FeltFilter id={`felt-${uid}`} />}
         <pattern id={tiles} patternUnits="userSpaceOnUse" width={10} height={8}>
           {p.tiles === 'scallop' ? (
             <path d="M0 8 a5 5 0 0 1 10 0" className="ck-tile-line" />
@@ -253,7 +252,7 @@ export function CottageArt({ uid, palette, pieces, ghostNext, popPiece, resident
           <path d="M101 130 V113 a9 9 0 0 1 18 0 V130 Z" className="ck-room" stroke={LINE} />
           <path d="M119 130 V108 L126 111 V132 Z" fill={p.door} stroke={LINE} />
           <svg x={86} y={95} width={48} height={48} viewBox="0 0 100 100">
-            <VillagerFigure villager={villager} filter={`felt-${uid}`} wave={wave} />
+            <VillagerFigure villager={villager} wave={wave} />
           </svg>
         </g>
       )}

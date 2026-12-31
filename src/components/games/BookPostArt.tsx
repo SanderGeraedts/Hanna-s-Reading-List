@@ -8,7 +8,7 @@ import { VillagerFigure } from '../VillagerArt'
 
 /**
  * Book post's drawings (Hanna, 5 December 2026, T-0168): our own flat pastel art, like Packing
- * and the felt villagers. The village post office, the parcels with their papers, ribbons, stamps
+ * and the villagers. The village post office, the parcels with their papers, ribbons, stamps
  * and wax seals, the 16 post friends and the postcard fronts. Every drawing is decoration
  * (aria-hidden): what it shows is always said in words next to it.
  */
@@ -871,9 +871,9 @@ export function FriendFigure({ animal }: { animal: string }) {
   )
 }
 
-/** Whoever sent it: a post friend or a felt villager. */
-export function SenderFigure({ sender, filter }: { sender: Pick<Sender, 'animal' | 'villager'>; filter?: string }) {
-  if (sender.villager) return <VillagerFigure villager={sender.villager} filter={filter} />
+/** Whoever sent it: a post friend or a villager. */
+export function SenderFigure({ sender }: { sender: Pick<Sender, 'animal' | 'villager'> }) {
+  if (sender.villager) return <VillagerFigure villager={sender.villager} />
   return <FriendFigure animal={sender.animal} />
 }
 

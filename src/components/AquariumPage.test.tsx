@@ -164,17 +164,7 @@ describe('the 🐠 Aquarium, round 2 (T-0185)', () => {
     expect(fish.querySelectorAll('.aq-glint').length).toBeGreaterThan(0)
   })
 
-  it('draws the fish in felt: one felt filter on the page, stitched seams on every fish', () => {
-    render(<AquariumPage books={[read('a', '2026-03-01'), read('b', '2026-03-02', { genres: ['Romance'] })]} goals={{}} />)
-    const filters = document.querySelectorAll('filter')
-    expect(filters).toHaveLength(1)
-    for (const fish of document.querySelectorAll('.aq-fish')) {
-      expect(fish.querySelector('g[filter]')?.getAttribute('filter')).toBe(`url(#${filters[0].id})`)
-      expect(fish.querySelector('[stroke-dasharray]')).not.toBeNull()
-    }
-  })
-
-  it('draws detailed felt fish (T-0224): fins of their own, bead eyes, a series as a school, glowing plants for sleep-read months', () => {
+  it('has bead eyes on every plain fish (T-0277: what stands there until the toys are in), a series as a school, glowing plants for sleep-read months', () => {
     const books = [
       read('m1', '2026-01-04', { series: 'Moonlight', seriesIndex: 1 }),
       read('m2', '2026-03-04', { series: 'Moonlight', seriesIndex: 2 }),
@@ -185,7 +175,6 @@ describe('the 🐠 Aquarium, round 2 (T-0185)', () => {
     render(<AquariumPage books={books} goals={{}} />)
     vi.useRealTimers()
     for (const fish of document.querySelectorAll('.aq-fish')) {
-      expect(fish.querySelector('.aq-fin')).not.toBeNull()
       expect(fish.querySelector('.aq-bead')).not.toBeNull()
     }
     const schools = [...document.querySelectorAll<HTMLElement>('.aq-fish-spot[data-school]')].map((s) => s.dataset.school)

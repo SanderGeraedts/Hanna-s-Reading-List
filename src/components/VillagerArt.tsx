@@ -1,81 +1,26 @@
+import type { ReactNode } from 'react'
 import type { VillagerInfo } from '#/lib/surprise'
+import { villagerSrc } from '#/lib/toys/pictures'
+import { coloursOf } from '#/lib/toys/villagerColours'
+import { ToyInDrawing, ToyPicture } from './toys/ToyPicture'
 
 /**
- * A villager (Hanna, 5 December 2026): a soft felt animal drawn in SVG, in a 100 × 100 box with
- * its feet at the bottom. The felt look is one light filter (a little fuzz on the edges and a
- * speckle) and stitched seams; a cousin from a later round wears other colours.
+ * A villager (Hanna, 5 December 2026): one of ten soft animals in a 100 × 100 box with its feet at the
+ * bottom. What she sees is the picture of a round 3D toy (T-0277, D-0170); the flat drawing here stands
+ * until that is in, and in the next piece's faint outline. A cousin from a later round wears other
+ * colours.
  */
 
-interface Felt {
-  main: string
-  belly: string
-  dark: string
-}
+type Who = Pick<VillagerInfo, 'animal' | 'round'>
 
-const FELT: Record<string, Felt[]> = {
-  owl: [
-    { main: '#c9a27e', belly: '#f3e3c8', dark: '#9c7656' },
-    { main: '#b8a9d6', belly: '#efe8fa', dark: '#8e7fb4' },
-    { main: '#9fc3b4', belly: '#e6f3ed', dark: '#6f9a88' },
-  ],
-  hedgehog: [
-    { main: '#f0d9bd', belly: '#fbefdf', dark: '#9c7a5b' },
-    { main: '#f3d6d6', belly: '#fdf0f0', dark: '#a8757a' },
-    { main: '#e8e0c4', belly: '#f8f4e6', dark: '#8a7f5a' },
-  ],
-  mouse: [
-    { main: '#cfc9d6', belly: '#f2eff5', dark: '#9a92a6' },
-    { main: '#e3cdb4', belly: '#f8eee2', dark: '#a98c6c' },
-    { main: '#c3d3e3', belly: '#eef4fa', dark: '#8299b0' },
-  ],
-  seal: [
-    { main: '#aebfce', belly: '#e3ebf2', dark: '#7a8fa3' },
-    { main: '#c8bfb4', belly: '#f1ece6', dark: '#958a7d' },
-    { main: '#b9c9bd', belly: '#e9f1eb', dark: '#859a8a' },
-  ],
-  rabbit: [
-    { main: '#f4ebe1', belly: '#fffaf4', dark: '#c4ad97' },
-    { main: '#e7d3bd', belly: '#faf1e6', dark: '#b39577' },
-    { main: '#dcd6ec', belly: '#f6f3fc', dark: '#a49cc4' },
-  ],
-  badger: [
-    { main: '#9e98a3', belly: '#e9e6ec', dark: '#5f5966' },
-    { main: '#a8a08f', belly: '#efebe2', dark: '#6b6455' },
-    { main: '#97a3a8', belly: '#e6ecee', dark: '#5a666b' },
-  ],
-  // the shopkeepers (T-0187)
-  bear: [
-    { main: '#c49a74', belly: '#f2dfc8', dark: '#8f6a4c' },
-    { main: '#d9b99a', belly: '#f8ecdd', dark: '#a3825f' },
-    { main: '#b9a3c9', belly: '#efe7f6', dark: '#8a76a0' },
-  ],
-  cat: [
-    { main: '#e9c9a8', belly: '#fbf1e6', dark: '#b08a66' },
-    { main: '#c9c4d0', belly: '#f3f1f6', dark: '#8f899a' },
-    { main: '#f0d0c4', belly: '#fcf1ec', dark: '#b98a7c' },
-  ],
-  fox: [
-    { main: '#eaa376', belly: '#fbefe4', dark: '#b86f47' },
-    { main: '#e7b58c', belly: '#fcf3ea', dark: '#ad7a50' },
-    { main: '#d9a0a0', belly: '#fbeeee', dark: '#a66a6a' },
-  ],
-  squirrel: [
-    { main: '#d2946c', belly: '#f6e4d2', dark: '#9c6544' },
-    { main: '#c7a487', belly: '#f4e9de', dark: '#937259' },
-    { main: '#b7a8a0', belly: '#f0ebe8', dark: '#857670' },
-  ],
-}
+/** Where the toy's picture lies over the drawing's box: its feet on the same floor. */
+const TOY = { x: -7, y: -13.6, w: 114, h: 123 }
+
 
 const PINK = '#f4b8c6'
 const EYE = '#4a3b52'
-const STITCH = 'rgba(255, 255, 255, 0.75)'
 
-export const feltOf = (v: Pick<VillagerInfo, 'animal' | 'round'>): Felt => {
-  const list = FELT[v.animal] ?? FELT.mouse
-  return list[v.round % list.length]
-}
-
-/** The felt filter, once per drawing (`id` must be unique on the page). */
+/** The felt filter of the Choice tree's drawing (`id` must be unique on the page). */
 export function FeltFilter({ id }: { id: string }) {
   return (
     <filter id={id} x="-8%" y="-8%" width="116%" height="116%">
@@ -91,13 +36,22 @@ export function FeltFilter({ id }: { id: string }) {
   )
 }
 
-/** The villager's figure (an SVG group in a 100 × 100 box); `filter` is the id of a FeltFilter. */
-export function VillagerFigure({ villager, filter, wave }: { villager: Pick<VillagerInfo, 'animal' | 'round'>; filter?: string; wave?: boolean }) {
-  const f = feltOf(villager)
+/** The villager's figure (an SVG group in a 100 × 100 box); `plain` keeps to the drawing. */
+export function VillagerFigure({ villager, wave, plain }: { villager: Who; wave?: boolean; plain?: boolean }) {
+  if (plain) return <PlainVillager villager={villager} wave={wave} />
+  return (
+    <ToyInDrawing src={villagerSrc(villager.animal, villager.round, wave)} {...TOY}>
+      <PlainVillager villager={villager} wave={wave} />
+    </ToyInDrawing>
+  )
+}
+
+function PlainVillager({ villager, wave }: { villager: Who; wave?: boolean }) {
+  const f = coloursOf(villager.animal, villager.round)
   const a = villager.animal
   return (
     <g className={`villager villager-${a}${wave ? ' ck-wave' : ''}`}>
-      <g filter={filter ? `url(#${filter})` : undefined}>
+      <g>
         {/* behind the body: ears, spikes, tail */}
         {a === 'hedgehog' && (
           <path
@@ -196,9 +150,6 @@ export function VillagerFigure({ villager, filter, wave }: { villager: Pick<Vill
           </>
         )}
       </g>
-      {/* stitched seams: the felt look */}
-      <ellipse cx={50} cy={80} rx={11.5} ry={12.5} fill="none" stroke={STITCH} strokeWidth={1} strokeDasharray="2.2 1.8" />
-      <circle cx={50} cy={a === 'seal' ? 44 : 42} r={a === 'owl' ? 19 : 17} fill="none" stroke={STITCH} strokeWidth={1} strokeDasharray="2.2 1.8" opacity={0.7} />
       {/* the face */}
       <circle cx={42} cy={a === 'seal' ? 42 : 41} r={2.9} fill={EYE} />
       <circle cx={58} cy={a === 'seal' ? 42 : 41} r={2.9} fill={EYE} />
@@ -229,38 +180,48 @@ export function VillagerFigure({ villager, filter, wave }: { villager: Pick<Vill
   )
 }
 
-/** A villager on their own, as a small picture (the welcome card). */
-export function VillagerArt({ villager, uid, size = 72, wave }: { villager: Pick<VillagerInfo, 'animal' | 'round'>; uid: string; size?: number; wave?: boolean }) {
-  const filter = `felt-${uid}`
+/**
+ * A villager on their own, as wide as `size` (the welcome card, the hello). `children` lies over the
+ * picture: the toy that moves in it.
+ */
+export function VillagerArt({ villager, size = 84, wave, children }: { villager: Who; size?: number; wave?: boolean; children?: ReactNode }) {
   return (
-    <svg className="villager-art" viewBox="0 0 100 100" width={size} height={size} aria-hidden="true">
-      <defs>
-        <FeltFilter id={filter} />
-      </defs>
-      <VillagerFigure villager={villager} filter={filter} wave={wave} />
-    </svg>
+    <span className={`villager-art villager-${villager.animal}`} style={{ width: size, height: Math.round((size * 14) / 13) }} aria-hidden="true">
+      <ToyPicture
+        src={villagerSrc(villager.animal, villager.round, wave)}
+        plain={
+          <svg viewBox={`${TOY.x} ${TOY.y} ${TOY.w} ${TOY.h}`}>
+            <PlainVillager villager={villager} wave={wave} />
+          </svg>
+        }
+      />
+      {children}
+    </span>
   )
 }
 
-/** A villager peeking out of their doorway, head and shoulders (the suggestion bubble). */
-export function VillagerPeek({ villager, uid, door, size = 64 }: { villager: Pick<VillagerInfo, 'animal' | 'round'>; uid: string; door: string; size?: number }) {
-  const filter = `felt-${uid}`
+/** A villager looking round their open door (the suggestion bubble). */
+export function VillagerPeek({ villager, uid, door, size = 72 }: { villager: Who; uid: string; door: string; size?: number }) {
   const clip = `peek-${uid}`
   return (
-    <svg className="villager-peek" viewBox="0 0 100 76" width={size} height={(size * 76) / 100} aria-hidden="true">
+    <svg className="villager-peek" viewBox="0 0 100 100" width={size} height={size} aria-hidden="true">
       <defs>
-        <FeltFilter id={filter} />
         <clipPath id={clip}>
-          <path d="M18 76 V30 a32 32 0 0 1 64 0 V76 Z" />
+          <path d="M-10 -10 H82 V97 H-10 Z" />
         </clipPath>
       </defs>
-      <path d="M14 76 V30 a36 36 0 0 1 72 0 V76 Z" fill={door} />
-      <path d="M18 76 V30 a32 32 0 0 1 64 0 V76 Z" fill="#f7e3c4" />
+      <path d="M10 98 V40 a38 38 0 0 1 76 0 V98 Z" fill={door} />
+      <path d="M15 98 V40 a33 33 0 0 1 66 0 V98 Z" fill="#f7e3c4" />
+      <path d="M15 98 V92 H81 V98 Z" fill="#e4c79d" />
       <g clipPath={`url(#${clip})`}>
-        <g transform="translate(0 14)">
-          <VillagerFigure villager={villager} filter={filter} />
+        <g transform="translate(3 9) rotate(-7 50 97) scale(0.92)">
+          <VillagerFigure villager={villager} />
         </g>
       </g>
+      {/* the door stands open: they look round it */}
+      <path d="M66 12 Q82 18 86 34 V98 L66 92 Z" fill={door} />
+      <path d="M66 12 Q82 18 86 34 V98 L66 92 Z" fill="rgba(60, 40, 70, 0.14)" />
+      <circle cx={71} cy={62} r={2.4} fill="#ffe7a3" />
     </svg>
   )
 }
