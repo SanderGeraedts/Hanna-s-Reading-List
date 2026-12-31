@@ -10834,8 +10834,9 @@ button.today-item:hover {
 }
 
 /* the round 📖 button steps aside while she fills in a form or types (T-0131): it covered
-   "Sleep reads don't count" and the buttons of the new-challenge form on a phone */
+   "Sleep reads don't count" and the buttons of the new-challenge form on a phone; and "Keep both" in the walled garden (T-0301) */
 body:has(.own-challenge-form) .quick-fab,
+body:has(.wg-ask) .quick-fab,
 body:has(input:focus, textarea:focus, select:focus) .quick-fab {
   display: none;
 }
@@ -18600,6 +18601,74 @@ html[data-season='winter'] {
   gap: var(--space-2);
   justify-items: start;
 }
+/* with areas (T-0301): the picture with the question beside two things, and the row of areas under it */
+.wg-scene {
+  position: relative;
+  width: 100%;
+}
+.wg-ask {
+  max-width: 322px;
+  margin-top: var(--space-2);
+}
+.wg-ask-beside {
+  position: absolute;
+  z-index: 6;
+  width: 322px;
+  margin: 0;
+}
+.wg-ask .side-panel {
+  border-radius: var(--radius-card);
+}
+.wg-ask .dialog-head {
+  padding: var(--space-2) var(--space-2) 0 var(--space-3);
+}
+.wg-ask .dialog-head h2 {
+  padding: calc((var(--tap) - 1.25 * var(--fs-large)) / 2) 0;
+  font-size: var(--fs-large);
+}
+.wg-ask .dialog-body {
+  grid-template-columns: 5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+}
+.wg-ask .dialog-foot {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-top: 0;
+}
+.wg-ask-art {
+  width: 5rem;
+  height: 5rem;
+  overflow: visible;
+}
+.wg-area-row {
+  display: grid;
+  gap: var(--space-1);
+}
+.wg-area-row p {
+  margin: 0;
+  color: var(--header-ink);
+}
+.wg-areas {
+  align-items: center;
+}
+.wg-area-text {
+  color: var(--header-muted);
+}
+.wg-arrow {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: var(--fs-title);
+  line-height: 1;
+}
+/* the phone has a swipe over the ground instead */
+@media (max-width: 599px) {
+  .wg-arrow {
+    display: none;
+  }
+}
 .wg-said {
   margin: 0;
   min-height: 1.2em;
@@ -18667,6 +18736,35 @@ html[data-season='winter'] {
   display: block;
   user-select: none;
   -webkit-user-select: none;
+  /* a swipe to the side goes to the next area; up and down the page scrolls as always */
+  touch-action: pan-y pinch-zoom;
+}
+/* a new area slides in from its side */
+.wg-comes {
+  animation: wg-comes 350ms ease-out;
+}
+.wg-goes {
+  animation: wg-goes 350ms ease-out both;
+  pointer-events: none;
+}
+@keyframes wg-comes {
+  from {
+    transform: translateX(var(--wg-way));
+  }
+}
+@keyframes wg-goes {
+  to {
+    transform: translateX(var(--wg-way));
+  }
+}
+/* picked up, or hanging over its twin */
+.wg-picked > g,
+.wg-hangs > g {
+  translate: 0 -7px;
+  filter: drop-shadow(0 6px 4px color-mix(in srgb, var(--text) 40%, transparent));
+}
+.wg-hangs {
+  pointer-events: none;
 }
 .wg-planting {
   cursor: pointer;
@@ -18731,8 +18829,12 @@ html[data-season='winter'] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wg-wander {
+  .wg-wander,
+  .wg-comes {
     animation: none;
+  }
+  .wg-goes {
+    display: none;
   }
 }
 

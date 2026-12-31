@@ -221,6 +221,8 @@ interface DashboardProps extends Props {
   onOpenNight?: () => void
   /** opens 🎲 Games ("Something is waiting in Games", Hanna 5 Dec 2026) */
   onOpenGames?: () => void
+  /** packets opened in the walled garden with areas (useWalledGarden's openedIn) */
+  packetsOpened?: number | null
   /** opens the 🥕 Veg patch (its "you cooked every recipe" line, T-0189) */
   onOpenVeg?: () => void
   /** "Visit the village →" on the Village strip and the Treehouse block's line: the 🏡 Village page (T-0173) */
@@ -306,6 +308,7 @@ export function Dashboard({
   soundVolume = DEFAULT_VOLUME,
   onOpenNight,
   onOpenGames,
+  packetsOpened,
   onOpenVeg,
   onOpenVillage,
   onOpenStats,
@@ -680,7 +683,7 @@ export function Dashboard({
   const musicWaiting = useMusicWaiting(books, today, soundVolume)
   // something waiting in 🎲 Games (Hanna, 5 December 2026): one quiet line. Bookbinding's and Book
   // post's dashboard lines went with those games (24 Dec 2026)
-  const tidyLine = gamesWaitingLine(books, readingDays(books, kept), { garden: treatExtras.garden, pack: treatExtras.pack }, today, onOpenGames)
+  const tidyLine = gamesWaitingLine(books, readingDays(books, kept), { garden: treatExtras.garden, pack: treatExtras.pack, opened: packetsOpened }, today, onOpenGames)
   // Packing's attic is full (Hanna, 5 Dec 2026): a line until she taps Got it
   // the New Year goal card (T-0174): from 1 January, once her saved goals have been read
   const freshYear = extrasHeard ? freshStartYear(treatExtras.goals, today) : null

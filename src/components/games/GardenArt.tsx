@@ -2,9 +2,10 @@ import type { ReactNode } from 'react'
 import { WALLED_SIZES } from '#/lib/gameArt/gameArt'
 import { GARDEN_VIEWS, UNIT, downAt, grabBox, lawnPoint } from '#/lib/gameArt/lawn'
 import type { GardenView } from '#/lib/gameArt/lawn'
-import { gardenFile } from '#/lib/gameArt/names'
+import { GROUNDS, groundFile } from '#/lib/gameArt/names'
 import { useGamePicture } from '#/lib/gameArt/pictures'
 import type { Code } from '#/lib/walledGarden'
+import type { AreaId } from '#/lib/walledAreas'
 
 /**
  * The walled garden's things (Hanna, 5 December 2026): pictures of round 3D toys (T-0280, D-0172; Hanna, 31 December
@@ -225,6 +226,65 @@ function body(code: Code): ReactNode {
           <path d="M-4 16 V10 A4 4 0 0 1 4 10 V16 Z" fill="#76583d" />
         </g>
       )
+    // what two of them grow into (T-0301)
+    case 'b2':
+      return (
+        <g>
+          <path d="M-13 18 V8 M13 18 V8" stroke={TRUNK} strokeWidth={3} />
+          <rect x={-16} y={-8} width={32} height={20} rx={2} fill="#cdb08e" />
+          <path d="M-20 -7 L-15 -19 H15 L20 -7 Z" fill={APPLE} />
+          <path d="M-7 10 V5 Q-7 -5 0 -5 Q7 -5 7 5 V10 Z" fill="#dcb874" />
+          <circle cy={7} r={2} fill="#76583d" />
+        </g>
+      )
+    case 'e3':
+      return (
+        <g>
+          <path d="M-13 18 V8 M9 18 V8" stroke={TRUNK} strokeWidth={3} />
+          <rect x={-16} y={-8} width={28} height={20} rx={2} fill="#e8b7a4" />
+          <path d="M-20 -7 L-15 -19 H11 L16 -7 Z" fill="#8fb3a6" />
+          <path d="M-6 12 V2 A4 4 0 0 1 2 2 V12 Z" fill="#76583d" />
+          <ellipse cx={15} cy={13} rx={6} ry={5} fill={CREAM} stroke={CREAM_D} />
+          <circle cx={19} cy={7} r={3} fill={CREAM} stroke={CREAM_D} />
+        </g>
+      )
+    case 's5':
+      return (
+        <g>
+          <ellipse cy={8} rx={20} ry={11} fill={STONE} stroke={STONE_D} />
+          <ellipse cy={8} rx={16} ry={8} fill={WATER} />
+          <path d="M0 6 V-10 M0 -10 Q-6 -16 -8 -5 M0 -10 Q6 -16 8 -5" fill="none" stroke="#dbe7ee" strokeWidth={2} strokeLinecap="round" />
+          {[-8, 7].map((x) => (
+            <g key={x}>
+              <ellipse cx={x} cy={9} rx={4.5} ry={3} fill={CREAM} />
+              <circle cx={x + 3} cy={6} r={2.2} fill={CREAM} />
+              <path d={`M${x + 5} 6 l3 0.6 l-3 0.8 Z`} fill={BEAK} />
+            </g>
+          ))}
+        </g>
+      )
+    case 't5':
+      return (
+        <g>
+          <rect x={-3} y={0} width={6} height={18} fill={TRUNK} />
+          <circle cx={0} cy={-11} r={11} fill={CROWN} />
+          <circle cx={-10} cy={-6} r={7} fill={CROWN} />
+          <circle cx={10} cy={-6} r={7} fill={CROWN} />
+          <rect x={-8} y={-5} width={16} height={10} rx={1} fill="#cdb08e" />
+          <path d="M-10 -5 L0 -12 L10 -5 Z" fill={APPLE} />
+          <path d="M-12 5 H12 M6 18 V5 M10 18 V5 M6 9 H10 M6 13 H10" stroke="#8b6b50" strokeWidth={1.6} />
+        </g>
+      )
+    case 'f6':
+      return (
+        <g>
+          <path d="M-17 18 V-10 M17 18 V-10 M-21 -10 H21 M-21 -14 H21" stroke="#e9dcc4" strokeWidth={3} />
+          <path d="M-8 12 H8 M-7 12 V17 M7 12 V17" stroke={TRUNK} strokeWidth={2.5} />
+          {[[-17, 10], [-17, 0], [-15, -11], [-7, -13], [1, -12], [9, -13], [16, -11], [17, 0], [17, 10]].map(([fx, fy], i) => (
+            <Flower key={i} x={fx} y={fy} s={0.55} c={i % 2 ? '#f3c4c4' : PETAL} />
+          ))}
+        </g>
+      )
     default:
       return null
   }
@@ -243,8 +303,8 @@ export const thingFile = (code: Code) => `walled-${code}`
 /** A plain drawing in the garden: this much larger than on the board, its feet this far under its middle. */
 const PLAIN = { scale: 1.5, feet: 17 }
 
-/** On the board: `size` is the square its picture fits in, round 0,0. In the garden (`view`) every thing has its own size and stands with its feet at 0,0. */
-export function GardenThing({ code, size = 38, view }: { code: Code; size?: number; view?: GardenView }) {
+/** On the board: `size` is the square its picture fits in, round 0,0. In the garden (`view`) every thing has its own size and stands with its feet at 0,0; `much` is how large when it is crowded there. */
+export function GardenThing({ code, size = 38, view, much = 1 }: { code: Code; size?: number; view?: GardenView; much?: number }) {
   const own = Object.hasOwn(WALLED_SIZES, code) ? WALLED_SIZES[code] : null
   const src = useGamePicture(own && thingFile(code))
   if (!own) return null
@@ -255,10 +315,10 @@ export function GardenThing({ code, size = 38, view }: { code: Code; size?: numb
     </>
   )
   if (!view) return <g data-toy={src ? 'picture' : 'plain'}>{src ? <image href={src} x={-size / 2} y={-size / 2} width={size} height={size} /> : plain}</g>
-  const { scale } = GARDEN_VIEWS[view]
+  const scale = GARDEN_VIEWS[view].scale * much
   const [w, h] = [own[0] * UNIT * scale, own[1] * UNIT * scale]
   const top = -own[2] * h
-  const grab = grabBox(view, code)
+  const grab = grabBox(view, code, much)
   return (
     <g data-toy={src ? 'picture' : 'plain'}>
       {src ? <image href={src} x={-w / 2} y={top} width={w} height={h} /> : <g transform={`scale(${PLAIN.scale * scale}) translate(0 ${-PLAIN.feet})`}>{plain}</g>}
@@ -267,31 +327,52 @@ export function GardenThing({ code, size = 38, view }: { code: Code; size?: numb
   )
 }
 /** How far a placed thing's middle is above its feet: what she drops lands where she holds it. */
-export const middleAbove = (view: GardenView, code: Code) => (WALLED_SIZES[code] ? (WALLED_SIZES[code][2] - 0.5) * WALLED_SIZES[code][1] * UNIT * GARDEN_VIEWS[view].scale : 0)
+export const middleAbove = (view: GardenView, code: Code, much = 1) => (WALLED_SIZES[code] ? (WALLED_SIZES[code][2] - 0.5) * WALLED_SIZES[code][1] * UNIT * GARDEN_VIEWS[view].scale * much : 0)
 
 /** The line in an empty garden stands on paper: over the lawn and the paths it would be hard to read. */
 export const EMPTY_PAPER = '#fbf3e4'
-export function EmptyLine({ view, children }: { view: GardenView; children: string }) {
+export function EmptyLine({ view, lines }: { view: GardenView; lines: readonly string[] }) {
   const { px, py } = lawnPoint(view, 50, 50)
   return (
     <g>
-      <rect x={px - 118} y={py - 17} width={236} height={28} rx={14} fill={EMPTY_PAPER} />
-      <text x={px} y={py + 1.5} textAnchor="middle" className="wg-empty-text">
-        {children}
-      </text>
+      <rect x={px - (lines.length > 1 ? 134 : 118)} y={py - 17} width={lines.length > 1 ? 268 : 236} height={10 + 18 * lines.length} rx={14} fill={EMPTY_PAPER} />
+      {lines.map((line, i) => (
+        <text key={line} x={px} y={py + 1.5 + i * 18} textAnchor="middle" className="wg-empty-text">
+          {line}
+        </text>
+      ))}
+    </g>
+  )
+}
+
+/** The three areas outside the wall (T-0301) plainly: sky, hills, lawn, and what makes each its own. */
+function PlainArea({ area, view }: { area: AreaId; view: GardenView }) {
+  const { w, h, d } = GARDEN_VIEWS[view]
+  const [W, H] = [w * UNIT, h * UNIT]
+  const foot = downAt(view, -d / 2)
+  const mid = downAt(view, 0.05)
+  return (
+    <g className="wg-ground" data-ground="plain">
+      <rect width={W} height={H} fill="#e2efdc" />
+      <rect y={foot - 40} width={W} height={42} fill="#cfe0b6" />
+      <rect y={foot} width={W} height={H - foot} fill={area === 'm' ? '#bcd59a' : '#b5d29b'} />
+      {area === 'o' && <path d={`M0 ${foot + 22} H${W} M0 ${foot + 32} H${W}`} stroke="#cdb08e" strokeWidth={4} />}
+      {area === 'p' && <ellipse cx={W / 2} cy={mid} rx={W * 0.31} ry={d * 0.24 * UNIT * 0.53} fill={WATER} stroke="#e8d9b6" strokeWidth={14} />}
+      {area === 'm' && <path d={`M${W * 0.4} ${foot} Q${W * 0.25} ${mid} ${W * 0.6} ${mid + 40} T${W * 0.55} ${H}`} fill="none" stroke="#ead9b4" strokeWidth={34} />}
     </g>
   )
 }
 
 /**
  * The garden behind its wall (Hanna, 31 December 2026: "Pic look goed"): a brick wall with a green door, two paths and the
- * place where they cross. The same plainly, with the ground in the same places, until the picture is in or when it can't come.
+ * place where they cross; and the other three areas (T-0301). The same plainly, with the ground in the same places, until the picture is in or when it can't come.
  */
-export function WalledBackdrop({ view }: { view: GardenView }) {
-  const src = useGamePicture(gardenFile(view))
+export function AreaBackdrop({ view, area }: { view: GardenView; area: AreaId }) {
+  const src = useGamePicture(groundFile(area, view))
   const { w, h, d } = GARDEN_VIEWS[view]
   const [W, H] = [w * UNIT, h * UNIT]
-  if (src) return <image className="wg-ground" data-ground="picture" href={src} width={W} height={H} />
+  if (src) return <image className="wg-ground" data-ground="picture" data-area={GROUNDS[area]} href={src} width={W} height={H} />
+  if (area !== 'w') return <PlainArea area={area} view={view} />
   const at = (z: number) => downAt(view, z)
   const foot = at(-d / 2)
   const wall = 50

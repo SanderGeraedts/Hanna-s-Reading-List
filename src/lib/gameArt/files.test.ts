@@ -3,15 +3,17 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Book } from '../library'
 import { makeBox } from '../packing'
+import { AREAS, GROWN_CODES } from '../walledAreas'
 import { CHAINS } from '../walledGarden'
 import { WALLED_SIZES } from './gameArt'
-import { PACK_SHAPES, bookFile, gameJobs, gardenFile, packFile } from './names'
+import { PACK_SHAPES, bookFile, gameJobs, groundFile, packFile } from './names'
 
 /** The files of the games' pictures (T-0280, D-0172): all there, and light enough. */
 
 const folder = join(process.cwd(), 'public', 'games')
 const kB = (f: string) => statSync(join(folder, `${f}.webp`)).size / 1000
-const codes = CHAINS.flatMap((c) => c.levels.map((_, i) => `${c.id}${i}`))
+const small = CHAINS.flatMap((c) => c.levels.map((_, i) => `${c.id}${i}`))
+const codes = [...small, ...GROWN_CODES]
 
 describe('the pictures of the games', () => {
   it('every one has its file, and no file is left over', () => {
@@ -42,9 +44,11 @@ describe('the pictures of the games', () => {
     expect(most).toBeLessThanOrEqual(125)
   })
 
-  it('all of the garden’s things are at most 160 kB, its ground 60 kB', () => {
-    for (const v of ['wide', 'tall'] as const) expect(kB(gardenFile(v))).toBeLessThanOrEqual(60)
-    expect(codes.reduce((sum, c) => sum + kB(`walled-${c}`), 0)).toBeLessThanOrEqual(160)
+  it('all of the garden’s things are at most 160 kB, what they grow into 110 kB more, an area’s ground 60 kB', () => {
+    for (const { id } of AREAS) for (const v of ['wide', 'tall'] as const) expect(kB(groundFile(id, v))).toBeLessThanOrEqual(60)
+    const all = (list: readonly string[]) => list.reduce((sum, c) => sum + kB(`walled-${c}`), 0)
+    expect(all(small)).toBeLessThanOrEqual(160)
+    expect(all(GROWN_CODES)).toBeLessThanOrEqual(110)
   })
 
   it('works without a signal: the offline worker keeps the folder', () => {

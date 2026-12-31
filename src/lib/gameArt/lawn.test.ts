@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { movePlaced, readPlaced, spotFor } from '../walledGarden'
 import type { Garden } from '../walledGarden'
 import { WALLED_SIZES } from './gameArt'
-import { GARDEN_VIEWS, UNIT, backToFront, downAt, freeSpot, fromLawn, grabBox, lawnPoint } from './lawn'
+import { GARDEN_VIEWS, UNIT, backToFront, downAt, freeSpot, fromLawn, grabBox, lawnPoint, onGrass } from './lawn'
 import type { GardenView } from './lawn'
 
 /** The walled garden's new picture leaves what is saved as it is (T-0280, D-0172). */
@@ -98,6 +98,29 @@ describe('a spot for a new thing', () => {
     const s = freeSpot([{ code: 's4', x: 50, y: 58 }], 'b1', { x: 50, y: 50 })
     expect(Math.hypot(s.x - 50, s.y - 50)).toBeGreaterThan(5)
     expect(Math.hypot(s.x - 50, s.y - 50)).toBeLessThan(50)
+  })
+
+  it('at the pond: the water, its sand and the edge are not grass, the corners are, on both pictures', () => {
+    for (const code of [...codes, 'b2', 'e3', 's5', 't5', 'f6']) {
+      for (const [x, y] of [[50, 50], [62, 58], [30, 60], [70, 40], [50, 20], [50, 85]]) expect(onGrass(code, { x, y }), `${code} ${x},${y}`).toBe(false)
+      for (const [x, y] of [[0, 0], [100, 0], [0, 100], [100, 100]]) expect(onGrass(code, { x, y }), `${code} ${x},${y}`).toBe(true)
+    }
+  })
+
+  it('at the pond the first ones stand on the grass, none over another; with the grass taken the water will do', () => {
+    for (let first = 0; first < codes.length; first++) {
+      const things: Thing[] = []
+      let wet = 0
+      for (let n = 0; n < 24; n++) {
+        const code = codes[(first + n * (first % 2 ? 1 : 2)) % 5]
+        const s = freeSpot(things, code, spotFor(n), 1, (p) => onGrass(code, p))
+        if (!onGrass(code, s)) wet++
+        things.push({ code, ...s })
+        if (n < 4) expect(wet, JSON.stringify(things)).toBe(0)
+        if (n < 4) for (const view of views) expect(Math.min(...reach(view, things))).toBeGreaterThanOrEqual(0.95)
+      }
+      expect(wet).toBeGreaterThan(0)
+    }
   })
 
   it('finds the best there is in a very full garden, as a whole number on the lawn', () => {
