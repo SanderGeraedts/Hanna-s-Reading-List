@@ -580,6 +580,22 @@ describe('the dashboard block', () => {
     )
     expect(container.querySelector('.garden-block')).toBeNull()
   })
+
+  it('is watched for its picture from the first plant on, also when the page was open before (T-0282)', () => {
+    const watched: Element[] = []
+    vi.stubGlobal('IntersectionObserver', class { observe(el: Element) { watched.push(el) } disconnect() {} })
+    const page = (books: Book[]) => (
+      <CreaturesProvider accountId={null}>
+        <Block books={books} />
+      </CreaturesProvider>
+    )
+    const { container, rerender, unmount } = render(page([book({ status: 'reading' })]))
+    expect(watched).toEqual([])
+    rerender(page([finished('2026-03-02', { title: 'A book' })]))
+    expect(watched).toEqual([container.querySelector('.garden-block-stage')])
+    unmount()
+    vi.unstubAllGlobals()
+  })
 })
 
 describe('the stepping-stone path (T-0135)', () => {

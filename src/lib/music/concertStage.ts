@@ -1,6 +1,7 @@
 import type { Musician } from '../garden/music'
 import { FAMILY_OF, FAMILY_TINT, HER_TINT, INSTRUMENT_NAMES } from './instruments'
 import type { Family, Instrument } from './instruments'
+import { roomOf } from './instrumentPictures'
 import { OBOE_CHAIR, oboeChair } from './seat'
 import type { HerInstrument } from './seat'
 
@@ -11,22 +12,8 @@ import type { HerInstrument } from './seat'
  * little bigger, with a star; when she plays the clarinet the oboe stands right of her (T-0281). Only arithmetic: `ConcertSlide` draws from it.
  */
 
-/** Each instrument's drawing, in units of 100 = a woodwind's height: its width and how far it reaches above the floor. */
-export const INSTRUMENT_BOX: Record<Instrument, { w: number; h: number }> = {
-  oboe: { w: 30, h: 100 },
-  clarinet: { w: 32, h: 100 },
-  bassoon: { w: 44, h: 114 },
-  flute: { w: 96, h: 62 },
-  violin: { w: 54, h: 100 },
-  cello: { w: 46, h: 106 },
-  doubleBass: { w: 56, h: 118 },
-  harp: { w: 62, h: 106 },
-  trumpet: { w: 86, h: 66 },
-  frenchHorn: { w: 76, h: 80 },
-  tuba: { w: 58, h: 102 },
-  glockenspiel: { w: 78, h: 72 },
-  timpani: { w: 74, h: 74 },
-}
+/** Each instrument's room, in units of 100 = a woodwind's height as it was drawn before: its width and how far it reaches above the floor. */
+export const INSTRUMENT_BOX = Object.fromEntries((Object.keys(INSTRUMENT_NAMES) as Instrument[]).map((i) => [i, roomOf(i)])) as Record<Instrument, { w: number; h: number }>
 
 /** The stage is this wide, in the drawing's own units. */
 export const STAGE_W = 440

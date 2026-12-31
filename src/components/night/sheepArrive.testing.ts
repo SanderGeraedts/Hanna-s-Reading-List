@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import { fetchPicture } from '#/lib/night/scenePictures'
+import { fetchPicture } from '#/lib/pictureThere'
 import { NIGHT_POSES, SHEEP_KINDS, nightSheep } from '../sheep/sheepStillPaths'
 
 /** For tests: every sheep's picture has come, and only those. A test browser loads no pictures by itself. */

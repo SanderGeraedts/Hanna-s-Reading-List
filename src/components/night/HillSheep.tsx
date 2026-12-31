@@ -3,7 +3,7 @@ import type { SheepKind } from '#/lib/garden/sheep'
 import type { FlockPose, PlacedSheep } from '#/lib/night/flockSpots'
 import type { SharePicture } from '#/lib/night/nightShare'
 import { SHEEP_TILE, nightSheep } from '../sheep/sheepStillPaths'
-import { Piece } from './HillPicture'
+import { Piece } from '../Piece'
 
 /**
  * A toy sheep on the 🌙 Night page's hill (T-0276 Design §5 and §7): its moonlit picture, standing at

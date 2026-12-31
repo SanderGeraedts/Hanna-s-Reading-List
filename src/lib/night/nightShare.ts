@@ -112,7 +112,7 @@ export async function sharePieces(svg: SVGSVGElement): Promise<Map<string, strin
   return got
 }
 
-/** The scene with those pictures in it. Without its picture the hill keeps the plain fence and stage, and a star its round one. */
+/** The scene with those pictures in it. Without its picture the hill keeps the plain fence and stage, and a star its round one, an instrument its plain shape. */
 export function withPieces(svg: SVGSVGElement, pieces: ReadonlyMap<string, string>): SVGSVGElement {
   const copy = svg.cloneNode(true) as SVGSVGElement
   for (const image of copy.querySelectorAll('image[data-src]')) {
@@ -125,7 +125,7 @@ export function withPieces(svg: SVGSVGElement, pieces: ReadonlyMap<string, strin
     image.setAttribute('href', data)
     if (image.matches('.night-hill-picture')) copy.querySelector('.night-plain-places')?.remove()
     const round = image.previousElementSibling
-    if (round?.matches('.night-star-plain')) round.remove()
+    if (round?.matches('.night-star-plain, .instrument-plain')) round.remove()
   }
   return copy
 }

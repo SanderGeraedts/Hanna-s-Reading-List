@@ -9,13 +9,14 @@ import { FIGURES } from '#/lib/stars/figures'
 import type { LitConstellation } from '#/lib/stars/starSky'
 import { moonPath } from '#/lib/night/moon'
 import type { MoonPhase } from '#/lib/night/moon'
-import { NightInstrumentIcon } from '../music/NightStage'
+import { NightHalo, NightInstrumentIcon } from '../music/NightStage'
 import type { Season } from '#/lib/garden/seasons'
 import type { Quilt } from '#/lib/night/quilt'
 import type { NightHill, PlacedSheep } from '#/lib/night/flockSpots'
 import { lieAfter } from '#/lib/night/flockMoves'
 import { MOON_FILL, cloudSrc, moonSrc } from '#/lib/night/scenePictures'
-import { GoldenStar, HillPicture, MoreSign, Piece, ToyDog } from './HillPicture'
+import { Piece } from '../Piece'
+import { GoldenStar, HillPicture, MoreSign, ToyDog } from './HillPicture'
 import { LiveQuilt, QuiltOnGrass, QuiltTufts } from './QuiltOnGrass'
 import { SheepPicture, SheepShadow, SheepShadowFill, SheepTap } from './HillSheep'
 
@@ -27,7 +28,7 @@ import { SheepPicture, SheepShadow, SheepShadowFill, SheepTap } from './HillShee
  *   phase; a few puffy clouds drifting slowly low in the sky, under the constellations, never over one;
  * - the HILL: in the season she looks at, one picture with its trees, the fence the newest sheep jumps and the
  *   orchestra shell; on it this month's flock ('+N' when there are too many), her dog on the quilt watching,
- *   and the night instruments, always glowing and swaying.
+ *   and the night instruments (pictures of 3D models since T-0282, D-0171), always glowing and swaying.
  *
  * With reduce motion nothing moves. Every constellation, sheep and instrument is a button.
  *
@@ -254,14 +255,15 @@ export function NightScene({ hill, season, constellations, moon, sheep, more, ju
           const count = inBack ? back : front
           const k = inBack ? i : i - back
           const span = stageW * (inBack ? 0.55 : 0.8)
-          const x = stageX + (count === 1 ? 0 : (k / (count - 1) - 0.5) * span)
-          const y = stageY + (inBack ? -10 : 2)
           const s = (phone ? 0.85 : 1.25) * (inBack ? 0.8 : 1)
+          // a narrow scene cuts the shell off: the last instrument still stands in it whole
+          const x = Math.min(stageX + (count === 1 ? 0 : (k / (count - 1) - 0.5) * span), W - 15 * s)
+          const y = stageY + (inBack ? -10 : 2)
           return (
             <g key={`${inst.id}-${i}`} transform={`translate(${x} ${y}) scale(${s})`} data-night-instrument={inst.id} {...named(inst.name)} {...tap(() => onPick({ kind: 'instrument', index: i }))}>
               <g className="night-stage-instrument" style={{ animationDelay: `${(i % 4) * 0.6}s` }}>
-                <ellipse className="night-stage-halo" cx={0} cy={-11} rx={14} ry={15} fill={inst.tint} opacity={0.25} />
-                <NightInstrumentIcon id={inst.id} tint={inst.tint} felt />
+                <NightHalo tint={inst.tint} />
+                <NightInstrumentIcon id={inst.id} share={share} />
               </g>
             </g>
           )

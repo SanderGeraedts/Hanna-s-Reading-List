@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy } from 'react'
 import type { Garden } from '#/lib/garden/garden'
 import { startYear, yearOf } from '#/lib/garden/garden'
 import { countLine, gardenSentence, nextLine, seasonChip } from '#/lib/garden/words'
@@ -6,22 +6,9 @@ import { weatherChip } from '#/lib/garden/weather'
 import { useSeen } from './garden/useSeen'
 import { newsLine } from '#/lib/garden/seen'
 import { OpenLink } from './OpenLink'
+import { useNear } from './useNear'
 
 const GardenCorner = lazy(() => import('./garden/GardenCorner'))
-
-/** True from the moment it is near the screen (or at once where the browser can't tell). */
-function useNear(ref: React.RefObject<HTMLElement | null>) {
-  const [near, setNear] = useState(false)
-  useEffect(() => {
-    const el = ref.current
-    if (!el || near) return
-    if (typeof IntersectionObserver === 'undefined') return setNear(true)
-    const watch = new IntersectionObserver((seen) => seen.some((s) => s.isIntersecting) && setNear(true), { rootMargin: '300px' })
-    watch.observe(el)
-    return () => watch.disconnect()
-  }, [ref, near])
-  return near
-}
 
 /**
  * The dashboard block "Valley garden" (T-0065; its name since T-0274): this season's corner of the garden
@@ -31,8 +18,7 @@ function useNear(ref: React.RefObject<HTMLElement | null>) {
  */
 
 export function GardenCard({ garden, onOpen }: { garden: Garden; onOpen?: () => void }) {
-  const stage = useRef<HTMLDivElement>(null)
-  const near = useNear(stage)
+  const { at, near } = useNear('300px')
   const news = newsLine(useSeen(garden, false).plants)
   // the block is a glance at the plants (T-0135 Design §8): a year with only a path has nothing for it to show
   const planted = { ...garden, years: garden.years.filter((y) => y.plants.length > 0) }
@@ -44,7 +30,7 @@ export function GardenCard({ garden, onOpen }: { garden: Garden; onOpen?: () => 
         <h2 id="garden-title">Valley garden</h2>
         <OpenLink onOpen={onOpen} label="Valley garden" />
       </div>
-      <div ref={stage} className={`garden-block-stage ${garden.season}`}>
+      <div ref={at} className={`garden-block-stage ${garden.season}`}>
         {/* the block shows the day's own weather and scenery, and never follows a look (D-0071 §6, D-0083 §1) */}
         {near && (
           <Suspense fallback={null}>

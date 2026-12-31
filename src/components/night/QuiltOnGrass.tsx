@@ -4,7 +4,7 @@ import type { Season } from '#/lib/garden/seasons'
 import type { NightHill } from '#/lib/night/flockSpots'
 import type { Quilt } from '#/lib/night/quilt'
 import { tuftSrc } from '#/lib/night/scenePictures'
-import { Piece } from './HillPicture'
+import { Piece } from '../Piece'
 import { PlainQuilt, quiltOutline, tuftSpots } from './QuiltDrawing'
 import { deviceScale, useQuiltYarn } from './useQuiltYarn'
 
