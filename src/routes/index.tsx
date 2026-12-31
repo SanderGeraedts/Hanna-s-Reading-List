@@ -2071,7 +2071,7 @@ function Shelf({ account, offline, onSignOut, onExpired }: ShelfProps) {
         {/* 🪞 which books she takes slowly, and how she is changing (T-0294) */}
         {view === 'about' && (
           <PageWhileLoading>
-            <AboutMePage books={books} groups={groups} slow={treatExtras.slow} onShowBook={showBook} onSettings={() => openSettings('reminders')} />
+            <AboutMePage books={books} groups={groups} slow={treatExtras.slow} onShowBook={showBook} onOpenHere={select} onUpdate={updateBook} panelOpen={!!selected} onSettings={() => openSettings('reminders')} />
           </PageWhileLoading>
         )}
         {view === 'stats' && (

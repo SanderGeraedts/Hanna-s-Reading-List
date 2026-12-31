@@ -29443,6 +29443,65 @@ button.past-bracket-btn:hover {
   grid-template-columns: 1.6rem 1fr;
   gap: 6px;
 }
+.about-missing {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.about-missing li > button {
+  width: 100%;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-picture);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.about-missing:focus {
+  outline: none;
+}
+.about-missing li > button:hover {
+  background: var(--pastel-lilac-soft);
+}
+.about-missing li > button > :last-child {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.about-list {
+  display: grid;
+  gap: var(--space-3);
+}
+.about-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1) var(--space-2);
+}
+/* on a phone the button has its own line, so it stays under her finger when the words change */
+@media (max-width: 540px) {
+  .about-suggest > span {
+    flex: 1 0 100%;
+  }
+}
+.about-list > .link-btn {
+  justify-self: start;
+}
+.about-fold summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: var(--tap);
+  align-content: center;
+}
 .about-page > .about-foot {
   margin: 0;
   text-align: center;
