@@ -34,7 +34,8 @@ export function albumYearCounts(
   // a garden grows only in a year she finished books in
   if (books.some((b) => (b.finished ?? []).some(inYear))) put('garden', yearAlbum(books, null, year, today).length, 4)
   put('bingo', bingoAlbum(books, today, opts.swaps).filter((c) => c.year === year).length)
-  put('stars', starSky(books, today).finished.filter((l) => inYear(l.doneOn)).length, CONSTELLATIONS.length)
+  // by the sky's year, like the story's own sky slide: December's belong to the next year's winter (D-0176)
+  put('stars', starSky(books, today).finished.filter((l) => l.year === year).length, CONSTELLATIONS.length)
   const rare = new Set(allSheep(books, today).filter((s) => s.kind !== 'white' && inYear(s.day)).map((s) => s.kind))
   put('sheep', rare.size, RARE_SHEEP.length)
   const quilt = quiltAlbum(books, today).find((q) => q.year === year && q.sheep > 0)
