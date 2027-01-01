@@ -1,6 +1,6 @@
 import type { Book } from '../library'
 import { localDay } from '../library'
-import { SEASONS, seasonOf } from '../garden/seasons'
+import { SEASONS, seasonOf, seasonSpan } from '../garden/seasons'
 import type { Season } from '../garden/seasons'
 import { sleepNightDays } from '../sleepNights'
 import { sleepReadIds } from '../sleepSeries'
@@ -15,8 +15,9 @@ import type { Constellation, SkyRegion } from './constellations'
  *   finished that day: `sleepNightDays`). Each night lights the next star of a real constellation.
  * - **By season**: the night's meteorological season (the garden's) picks the sky: that season's
  *   constellations, easiest (fewest stars) first.
- * - **A new year starts a fresh sky.** December's winter goes on where January and February's
- *   winter of the same year stopped.
+ * - **Every season starts a fresh sky, and one winter is one sky** (Hanna, 1 January 2027, D-0176):
+ *   December goes on into January and February. A winter's `year` is the year it ends in, so
+ *   Winter 2026–27 is in 2027, the same year as its season story and its place in the year story.
  * - **A season finished early** (part 15): every `BONUS_EVERY`th sleep-read night after that brings
  *   a bonus sky thing: a planet, a shooting star, the Milky Way, the moon, and after those more
  *   shooting stars. A finished season sky earns its badge.
@@ -50,7 +51,7 @@ export interface LitConstellation {
   nights: string[]
   /** the night its last star was lit */
   doneOn?: string
-  /** the year whose sky it is in (the southern sky: the year it was finished in) */
+  /** the year whose sky it is in, `skyYear` (the southern sky: the year it was finished in) */
   year: number
 }
 
@@ -86,6 +87,9 @@ export interface StarSky {
   seasonDone: Partial<Record<Season, string>>
 }
 
+/** The year a night's sky belongs to: the year its season ends in, so December is in the next year's winter. */
+export const skyYear = (night: string): number => Number((seasonSpan(night)?.to ?? night).slice(0, 4))
+
 const lit = (c: Constellation, year: number): LitConstellation => ({ c, nights: [], year })
 
 function emptySeason(year: number, season: Season): SeasonSky {
@@ -119,7 +123,7 @@ export function starSky(books: readonly Book[], today = localDay()): StarSky {
   for (const night of nights) {
     const season = seasonOf(night)
     if (!season) continue
-    const year = Number(night.slice(0, 4))
+    const year = skyYear(night)
     if (!years.has(year)) years.set(year, emptyYear(year))
     const sky = years.get(year)!.seasons[season]
     const star = lightNext(sky.constellations, night, year)
@@ -162,10 +166,10 @@ export interface SkyNow {
   total: number
 }
 
-/** Tonight's sky: the season of `today` in this year, and the constellation filling now. */
+/** Tonight's sky: the season `today` is in, and the constellation filling now. */
 export function skyNow(sky: StarSky, today = localDay()): SkyNow {
   const season = seasonOf(today) ?? 'winter'
-  const s = seasonSky(sky, Number(today.slice(0, 4)), season)
+  const s = seasonSky(sky, skyYear(today), season)
   const filling = s.constellations.find((l) => !l.doneOn)
   return { season, sky: s, ...(filling && { filling }), lit: filling?.nights.length ?? 0, total: filling?.c.stars.length ?? 0 }
 }
@@ -206,8 +210,8 @@ export function finishedLastNight(sky: StarSky, today = localDay()): LitConstell
 const SEASON_STARTS: Record<string, Season> = { '03-01': 'winter', '06-01': 'spring', '09-01': 'summer', '12-01': 'autumn' }
 
 /**
- * "Your <season> sky" (part 14): on the first day of a new season, the season just ended, in this
- * year's sky. Null on any other day, or when it had no stars at all.
+ * "Your <season> sky" (part 14): on the first day of a new season, the season just ended (it ended
+ * yesterday, so its sky is this year's). Null on any other day, or when it had no stars at all.
  */
 export function seasonJustEnded(sky: StarSky, today = localDay()): SeasonSky | null {
   const season = SEASON_STARTS[today.slice(5)]
@@ -219,7 +223,7 @@ export function seasonJustEnded(sky: StarSky, today = localDay()): SeasonSky | n
 /** How many stars a season sky has lit. */
 export const litStars = (s: SeasonSky) => s.constellations.reduce((n, l) => n + l.nights.length, 0)
 
-/** The four season skies of a year for the year story (part 14), each as it stood at its end. */
+/** The four season skies that ended in a year, for the year story (part 14): its winter began the December before. */
 export function yearSkies(sky: StarSky, year: number): SeasonSky[] {
   return (['winter', 'spring', 'summer', 'autumn'] as const).map((s) => seasonSky(sky, year, s))
 }

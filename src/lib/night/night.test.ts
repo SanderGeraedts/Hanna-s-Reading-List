@@ -34,39 +34,39 @@ const sleepy = (days: string[], over: Partial<Book> = {}): Book => ({
 })
 
 describe('the season switch', () => {
-  it('goes from the season of the first sleep-read night to today’s, a year’s winter after its autumn', () => {
+  it('goes from the season of the first sleep-read night to today’s, the new winter after autumn', () => {
     const books = [sleepy(['2026-07-10', '2026-10-02', '2026-12-01'])]
     const steps = seasonSteps(books, '2026-12-04')
-    expect(steps.map(stepLabel)).toEqual(['Summer 2026', 'Autumn 2026', 'Winter 2026'])
+    expect(steps.map(stepLabel)).toEqual(['Summer 2026', 'Autumn 2026', 'Winter 2026–27'])
     expect(viewDay(steps[0], '2026-12-04')).toBe('2026-08-31')
     expect(viewDay(steps[2], '2026-12-04')).toBe('2026-12-04')
   })
 
-  it('in February, the winter of the year before comes just before Now', () => {
+  it('over New Year stays in the same winter (D-0176)', () => {
     const steps = seasonSteps([sleepy(['2025-11-20'])], '2026-02-10')
-    expect(steps.map(stepLabel)).toEqual(['Autumn 2025', 'Winter 2025', 'Winter 2026'])
+    expect(steps.map(stepLabel)).toEqual(['Autumn 2025', 'Winter 2025–26'])
   })
 
-  it('goes back from December to the spring after a first night in January or February (T-0310)', () => {
+  it('goes back from December to the winter of a first night in January or February (T-0310)', () => {
     const steps = seasonSteps([sleepy(['2026-02-10', '2026-04-02'])], '2026-12-30')
-    expect(steps.map(stepLabel)).toEqual(['Spring 2026', 'Summer 2026', 'Autumn 2026', 'Winter 2026'])
+    expect(steps.map(stepLabel)).toEqual(['Winter 2025–26', 'Spring 2026', 'Summer 2026', 'Autumn 2026', 'Winter 2026–27'])
   })
 
   it('has the winter she started in before spring, as it stood at the end of February (T-0310)', () => {
     for (const first of ['2026-01-05', '2026-02-10', '2026-02-28']) {
       const steps = seasonSteps([sleepy([first, '2026-04-02'])], '2026-05-10')
-      expect(steps.map(stepLabel)).toEqual(['Winter 2026', 'Spring 2026'])
+      expect(steps.map(stepLabel)).toEqual(['Winter 2025–26', 'Spring 2026'])
       expect(viewDay(steps[0], '2026-05-10')).toBe('2026-02-28')
     }
     expect(viewDay({ year: 2028, season: 'winter' }, '2028-07-01')).toBe('2028-02-29')
     // Now is always the last one, also for who listened long before
-    expect(seasonSteps([sleepy(['2025-11-20'])], '2026-10-10').map(stepLabel)).toEqual(['Autumn 2025', 'Winter 2025', 'Winter 2026', 'Spring 2026', 'Summer 2026', 'Autumn 2026'])
+    expect(seasonSteps([sleepy(['2025-11-20'])], '2026-10-10').map(stepLabel)).toEqual(['Autumn 2025', 'Winter 2025–26', 'Spring 2026', 'Summer 2026', 'Autumn 2026'])
     // a first night in spring has no winter before it
     expect(seasonSteps([sleepy(['2026-04-02'])], '2026-07-10').map(stepLabel)).toEqual(['Spring 2026', 'Summer 2026'])
   })
 
   it('is only Now without any sleep-read nights', () => {
-    expect(seasonSteps([], '2026-12-04').map(stepLabel)).toEqual(['Winter 2026'])
+    expect(seasonSteps([], '2026-12-04').map(stepLabel)).toEqual(['Winter 2026–27'])
   })
 })
 

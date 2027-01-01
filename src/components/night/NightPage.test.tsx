@@ -68,14 +68,14 @@ describe('the Night page', () => {
     const books = [sleepy('a', [...nights('2026-07-01', 3), ...nights('2026-12-01', 4)], { title: 'Bedtime Fox 2', progress: 0.4 })]
     render(<NightPage books={books} today={TODAY} />)
     expect(screen.getByText('Tonight: Bedtime Fox 2 · Auriga 2 of 5 · 7 sheep this year')).toBeTruthy()
-    expect(screen.getByText('Winter 2026')).toBeTruthy()
+    expect(screen.getByText('Winter 2026–27')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'The season before' }))
     expect(screen.getByText('Autumn 2026')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'The season before' }))
     expect(screen.getByText('Summer 2026')).toBeTruthy()
     expect(screen.getByText(/Summer 2026 · 3 stars · 3 sheep by its end/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Now' }))
-    expect(screen.getByText('Winter 2026')).toBeTruthy()
+    expect(screen.getByText('Winter 2026–27')).toBeTruthy()
   })
 
   it('opens a card for a constellation, with its story, its stars and its sleep reads', () => {

@@ -1,15 +1,14 @@
 import type { Book } from '../library'
-import { SEASON_LABEL } from '../garden/seasons'
 import { yearFlock } from '../garden/sheep'
 import { skyNow, starSky } from '../stars/starSky'
 import { shareBlob } from '../shareImage'
 import { SHARE_HILL } from './sceneSizes'
 import type { SeasonStep } from './night'
-import { viewDay } from './night'
+import { stepLabel, viewDay } from './night'
 
 /**
  * 📤 Share sky (Night page, Hanna, 4 December 2026): a picture of the night scene for friends,
- * square (1080×1080) or tall (1080×1920), with ONE line under it: "Winter sky 2026 · 4
+ * square (1080×1080) or tall (1080×1920), with ONE line under it: "Winter sky 2026–27 · 4
  * constellations · 42 sheep". Drawn on her phone from the scene itself and shared with the
  * phone's own share menu (or downloaded): nothing goes through a server, and only on her tap.
  *
@@ -29,9 +28,9 @@ export const SHARE_SIZE: Record<ShareShape, { w: number; h: number }> = {
 export const SHARE_SCENE: Record<ShareShape, { w: number; h: number }> = SHARE_HILL
 
 export interface NightShareSpec {
-  /** "Winter sky 2026" */
+  /** "Winter sky 2026–27" */
   title: string
-  /** "Winter sky 2026 · 4 constellations · 42 sheep" */
+  /** "Winter sky 2026–27 · 4 constellations · 42 sheep" */
   line: string
 }
 
@@ -42,8 +41,8 @@ export function nightShareSpec(books: readonly Book[], step: SeasonStep, today: 
   const day = viewDay(step, today)
   const now = skyNow(starSky(books, day), day)
   const finished = now.sky.constellations.filter((l) => l.doneOn).length
-  const sheep = yearFlock(books, step.year, day).sheep.length
-  const title = `${SEASON_LABEL[step.season]} sky ${step.year}`
+  const sheep = yearFlock(books, Number(day.slice(0, 4)), day).sheep.length
+  const title = stepLabel(step).replace(' ', ' sky ')
   return { title, line: `${title} · ${count(finished, 'constellation', 'constellations')} · ${count(sheep, 'sheep', 'sheep')}` }
 }
 
