@@ -572,7 +572,7 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
     ] as const)
       add(`sleep-hours-${n}`, icon, name, `Listen to sleep reads for ${n} hours`, reachedOn(sleepHours, n), n)
     add('sleep-series', '🧸', 'Goodnight, series', 'Finish a whole sleep series', once(sleepSeries.filter((s) => s.books.length > 1 && seriesListens(s) >= 1).map((s) => seriesListenedOn(s, 1))))
-    // a whole season's star sky (TODO LIST part 15): every constellation of that season lit in one year
+    // a whole season's star sky (TODO LIST part 15): every constellation of one season lit
     const sky = starSky(books, today)
     for (const [season, icon] of [
       ['winter', '❄️'],
@@ -582,7 +582,7 @@ export function badges(books: Book[], today = localDay(), options: BadgeOptions 
     ] as const) {
       const on = sky.seasonDone[season]
       const name = `${season[0].toUpperCase()}${season.slice(1)} sky complete`
-      add(`sky-${season}`, icon, name, `Light every ${season} constellation in one year`, on ? { earned: true, on } : { earned: false })
+      add(`sky-${season}`, icon, name, `Light every ${season} constellation in one ${season}`, on ? { earned: true, on } : { earned: false })
     }
   }
 

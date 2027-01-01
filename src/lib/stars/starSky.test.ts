@@ -147,23 +147,39 @@ describe('one star per sleep-read night', () => {
     expect(sky.years[0].seasons.summer.constellations[0].nights).toEqual(['2026-07-10'])
   })
 
-  it('picks the sky by the night’s season, December going on with the year’s winter', () => {
+  it('picks the sky by the night’s season, December starting a new winter', () => {
     const books = [sleepBook(['2026-02-27', '2026-02-28', '2026-03-01', '2026-06-01', '2026-09-01', '2026-12-01'])]
     const sky = starSky(books, '2026-12-31')
     const y = sky.years[0].seasons
     expect(y.winter.constellations[0].nights).toEqual(['2026-02-27', '2026-02-28'])
-    expect(y.winter.constellations[1].nights).toEqual(['2026-12-01'])
+    expect(y.winter.constellations[1].nights).toEqual([])
+    expect(sky.years[1].seasons.winter.constellations[0].nights).toEqual(['2026-12-01'])
     expect(y.spring.constellations[0].nights).toEqual(['2026-03-01'])
     expect(y.summer.constellations[0].nights).toEqual(['2026-06-01'])
     expect(y.autumn.constellations[0].nights).toEqual(['2026-09-01'])
   })
 
-  it('starts a fresh sky in a new year', () => {
+  it('keeps one winter in one sky over New Year (D-0176)', () => {
     const books = [sleepBook(['2026-12-30', '2026-12-31', '2027-01-01'])]
     const sky = starSky(books, '2027-01-02')
-    expect(sky.years.map((y) => y.year)).toEqual([2026, 2027])
-    expect(sky.years[1].seasons.winter.constellations[0].nights).toEqual(['2027-01-01'])
-    expect(sky.years[1].seasons.winter.constellations[0].doneOn).toBeUndefined()
+    expect(sky.years.map((y) => y.year)).toEqual([2027])
+    const [first, second] = sky.years[0].seasons.winter.constellations
+    expect(first.nights).toEqual(['2026-12-30', '2026-12-31'])
+    expect(second.nights).toEqual(['2027-01-01'])
+    // the same sky on New Year's Eve, on New Year's Day and as "Your winter sky" on 1 March
+    expect(litStars(skyNow(starSky(books, '2026-12-31'), '2026-12-31').sky)).toBe(2)
+    expect(litStars(skyNow(starSky(books, '2027-01-01'), '2027-01-01').sky)).toBe(3)
+    expect(litStars(seasonJustEnded(starSky(books, '2027-03-01'), '2027-03-01')!)).toBe(3)
+    expect(yearSkies(sky, 2027).map(litStars)).toEqual([3, 0, 0, 0])
+  })
+
+  it('can finish a whole winter sky from December to February, leap years too, and starts fresh the next December', () => {
+    const books = [sleepBook([...nightsFrom('2026-12-01', starsIn('winter')), '2027-12-01', '2028-02-29'])]
+    const sky = starSky(books, '2028-03-01')
+    expect(sky.years.map((y) => y.year)).toEqual([2027, 2028])
+    expect(sky.years[0].seasons.winter.completedOn).toBe(addDays('2026-12-01', starsIn('winter') - 1))
+    expect(sky.seasonDone.winter).toBeDefined()
+    expect(sky.years[1].seasons.winter.constellations[0].nights).toEqual(['2027-12-01', '2028-02-29'])
   })
 
   it('is the same on every device: the order of her books changes nothing', () => {

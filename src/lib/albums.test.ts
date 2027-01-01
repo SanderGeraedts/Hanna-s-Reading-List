@@ -134,4 +134,11 @@ describe('the year story shelf', () => {
     expect(albumYearCounts(books, 2026, '2026-12-05').souvenirs).toEqual({ have: 1 })
     expect(albumYearCounts(books, 2024, '2026-12-05')).toEqual({})
   })
+
+  it('count a constellation in the year of its sky, so two winters in one calendar year never count it twice (D-0176)', () => {
+    const nights = ['2026-02-27', '2026-02-28', '2026-12-29', '2026-12-30', '2026-12-31']
+    const sleep = { id: 's', title: 'Sleep', authors: [], color: '#335', status: 'reading', addedAt: 1, sleepRead: true, readingLog: Object.fromEntries(nights.map((d) => [d, 0.1])) } as Book
+    expect(albumYearCounts([sleep], 2026, '2027-01-01').stars?.have).toBe(1)
+    expect(albumYearCounts([sleep], 2027, '2027-01-01').stars?.have).toBe(1)
+  })
 })

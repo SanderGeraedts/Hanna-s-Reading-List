@@ -1,13 +1,14 @@
 import type { Book } from '../library'
 import { localDay } from '../library'
 import { addDays } from '../creatures/days'
-import { SEASON_LABEL, seasonOf } from '../garden/seasons'
+import { seasonOf, seasonSpanLabel, seasonSpanOf } from '../garden/seasons'
 import type { Season } from '../garden/seasons'
 import { RARE_SHEEP, allSheep, yearFlock } from '../garden/sheep'
 import { nightStage } from '../music/nightStage'
 import { sleepNightDays } from '../sleepNights'
 import { sleepReadIds } from '../sleepSeries'
 import { seriesGroups } from '../series'
+import { skyYear } from '../stars/starSky'
 import type { SkyNow, StarSky } from '../stars/starSky'
 
 /**
@@ -24,59 +25,43 @@ import type { SkyNow, StarSky } from '../stars/starSky'
 // ---- the season switch -------------------------------------------------------------------------
 
 export interface SeasonStep {
+  /** the year it ends in, as in her star sky (D-0176): Winter 2026–27 is 2027 */
   year: number
   season: Season
 }
 
-/** A season's first and last day in a year. A year's winter is January, February and December. */
-const BOUNDS: Record<Season, [string, string]> = {
-  winter: ['01-01', '12-31'],
-  spring: ['03-01', '05-31'],
-  summer: ['06-01', '08-31'],
-  autumn: ['09-01', '11-30'],
-}
+const spanOf = (s: SeasonStep) => seasonSpanOf(s.season, s.season === 'winter' ? s.year - 1 : s.year)
 
-export const seasonStart = (s: SeasonStep) => `${s.year}-${BOUNDS[s.season][0]}`
-export const seasonEnd = (s: SeasonStep) => `${s.year}-${BOUNDS[s.season][1]}`
-
-/**
- * A season's last day so far. From March to November this year's winter is the January and February
- * behind her: it lies before spring, and only goes on in December.
- */
-const lastDay = (s: SeasonStep, today: string) =>
-  s.season === 'winter' && s.year === Number(today.slice(0, 4)) && stepOf(today).season !== 'winter' ? addDays(`${s.year}-03-01`, -1) : seasonEnd(s)
+export const seasonStart = (s: SeasonStep) => spanOf(s).from
+export const seasonEnd = (s: SeasonStep) => spanOf(s).to
 
 /** The day a season is shown as: its last day, or today while it is still going on. */
-export const viewDay = (s: SeasonStep, today: string) => (lastDay(s, today) < today ? lastDay(s, today) : today)
+export const viewDay = (s: SeasonStep, today: string) => (seasonEnd(s) < today ? seasonEnd(s) : today)
 
-export const stepLabel = (s: SeasonStep) => `${SEASON_LABEL[s.season]} ${s.year}`
+/** "Autumn 2026", "Winter 2026–27" */
+export const stepLabel = (s: SeasonStep) => seasonSpanLabel(spanOf(s))
 
 export const sameStep = (a: SeasonStep, b: SeasonStep) => a.year === b.year && a.season === b.season
 
 /** The season of today: "Now". */
-export const stepOf = (day: string): SeasonStep => ({ year: Number(day.slice(0, 4)), season: seasonOf(day) ?? 'winter' })
+export const stepOf = (day: string): SeasonStep => ({ year: skyYear(day), season: seasonOf(day) ?? 'winter' })
 
 /**
  * The seasons the switch goes through, oldest first: from the season of her first sleep-read
- * night to the season of today (always there, last). Ordered by their last day, so a year's
- * winter (which ends in December) comes after its autumn, and this year's before its spring until then.
+ * night to the season of today (always there, last).
  */
 export function seasonSteps(books: readonly Book[], today = localDay()): SeasonStep[] {
   const now = stepOf(today)
   const first = sleepNightDays(books).find((d) => d <= today)
   if (!first) return [now]
   const out: SeasonStep[] = []
-  const firstYear = Number(first.slice(0, 4))
-  for (let year = firstYear; year <= now.year; year++) {
-    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+  for (let year = stepOf(first).year; year <= now.year; year++) {
+    for (const season of ['winter', 'spring', 'summer', 'autumn'] as const) {
       const step = { year, season }
-      if (seasonStart(step) > today) continue
-      if (lastDay(step, today) < first) continue
-      out.push(step)
+      if (seasonStart(step) <= today && seasonEnd(step) >= first) out.push(step)
     }
   }
-  if (!out.some((s) => sameStep(s, now))) out.push(now)
-  return out.sort((a, b) => lastDay(a, today).localeCompare(lastDay(b, today)))
+  return out
 }
 
 // ---- tonight's listening ----------------------------------------------------------------------

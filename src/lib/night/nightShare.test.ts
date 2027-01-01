@@ -20,8 +20,8 @@ describe('📤 Share sky (Night page, 4 Dec 2026)', () => {
   it('says the season, its finished constellations and the sheep, from numbers only', () => {
     // 5 winter nights: Canis Minor (2 stars) finished, Auriga filling
     const books = [sleepy('Bedtime Fox and the Very Private Title', nights('2026-12-01', 5))]
-    const spec = nightShareSpec(books, { year: 2026, season: 'winter' }, '2026-12-05')
-    expect(spec).toEqual({ title: 'Winter sky 2026', line: 'Winter sky 2026 · 1 constellation · 5 sheep' })
+    const spec = nightShareSpec(books, { year: 2027, season: 'winter' }, '2026-12-05')
+    expect(spec).toEqual({ title: 'Winter sky 2026–27', line: 'Winter sky 2026–27 · 1 constellation · 5 sheep' })
   })
 
   it('never puts a book title, an author or anyone’s name in the words', () => {
@@ -79,7 +79,7 @@ describe('the sheep in the share picture (T-0276)', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => cb(new Blob(['x'])))
     return { asked, done }
   }
-  const spec = { title: 'Winter sky 2026', line: 'the line' }
+  const spec = { title: 'Winter sky 2026–27', line: 'the line' }
   const at = { x: 10, y: 20, size: 50 }
   const flock = [
     { src: '/a.webp', ...at, flip: false },

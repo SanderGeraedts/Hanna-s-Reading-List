@@ -106,7 +106,7 @@ describe('the match page', () => {
       'Lucky dart',
       'Stats',
       'Trophies',
-      `Dartboard ${new Date().getFullYear()}`,
+      `Dartboard ${TODAY.slice(0, 4)}`,
       'Around the clock',
       'Checkout of the day',
       'This week',
