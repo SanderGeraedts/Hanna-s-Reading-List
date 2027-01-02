@@ -2,12 +2,12 @@
 id: Q-006
 title: "May Hanna's films and series get their own place on the server, next to her books?"
 description: "Hanna wants the films and series she watches in the app (T-0318); they need one additive database change, and nothing is built until Sander agrees."
-status: Open
+status: Resolved
 raised_on: 2027-01-02
 raised_by: architect
-issue: ""
-blocks: [T-0318]
-resolved_by: []
+issue: "https://github.com/SanderGeraedts/Hanna-s-Reading-List/pull/432"
+blocks: []
+resolved_by: [D-0177]
 tags: [films, storage, needs-sander]
 ---
 
@@ -35,4 +35,5 @@ that will be asked separately.
 
 # Answer
 
-Open.
+Resolved on 2027-01-02: **option 1.** Sander answered "LGTM" on pull request #432 (2 January 2027). The form: two collections, one for the titles and one
+for her own covers, behind one hook. Recorded in [D-0177](D-0177-films-and-series-are-kept-per-title-in-their-own-collections.md).
