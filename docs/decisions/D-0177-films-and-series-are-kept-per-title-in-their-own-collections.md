@@ -98,6 +98,20 @@ two or three years); a PocketBase file field (its `/api/files/` address isn't pa
 - A replaced cover stays stored. Removed titles stay stored too, so they can come back.
 - Nothing like `library_versions`: a wrong save can only be undone from a snapshot.
 
+# Corrections while building the server part
+
+Developer, 2 January 2027, before this decision was merged. Where these differ from the points above, these hold.
+
+1. **The answer is read after the transaction, not in it** (point 5). Merging and raising `rev` stay in one transaction. A long answer, or a call that only reads, then never makes a save of her books wait.
+   Nothing is missed: every title has a `rev` of its own, and a later change always gets a higher one.
+2. **An `after` above everything the server has counts as 0.** Otherwise a device gets nothing any more after Sander puts back a snapshot. So the app takes the highest `rev` *of the last answer* as its next `after`, also when that is lower.
+   If others have already saved past the device's old number, the server can't tell; so the app starts at 0 again after every sign-in.
+3. **`refused` holds keys**, and also a wrong key and a title of which no detail is usable. 900 kB is counted in bytes, not letters. Of a title with some wrong details only those are dropped, without a word: the app must not keep resending them.
+4. **Picture keys** are 64 characters of lower-case hex. Saving answers `{ key }`, reading `{ key, data }` with `data: null` when there is none, so a 404 only ever means "a server without this yet". A picture that can't be kept is a 400.
+   A JPEG is known by its first bytes too, so a PNG that says it is a JPEG is refused.
+5. **Covers are larger than estimated:** 24 real pictures through `shrinkImage` gave 32 to 88 kB for posters and upright photos, 72 to 129 kB for photos on their side (42,000 to 171,000 characters). A wide or very busy picture can pass 200,000,
+   so the app must shrink again, or lower the quality, until it fits. The most there can be stays 1.2 GB.
+
 # Guidance for agents
 
 - Nothing in `src/server/watch*.ts` or the hook may name `libraries` or `books`, except in the route's address. Prove it with a test.

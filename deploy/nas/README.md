@@ -2,7 +2,7 @@
 
 This sets up sign-in and shelf syncing for Hanna's Reading List. It runs three containers on the NAS:
 
-- **PocketBase** stores the accounts, each person's shelf, and their remembered Storytel login (encrypted by the app; PocketBase never sees it in plain text).
+- **PocketBase** stores the accounts, each person's shelf, their films and series, and their remembered Storytel login (encrypted by the app; PocketBase never sees it in plain text).
 - **Tailscale** gives PocketBase an HTTPS address on the internet through **Funnel**. Nothing is opened on your router and your home IP stays private.
 - **Watchtower** keeps PocketBase up to date with `main`. It checks GitHub's container registry every 5 minutes and restarts PocketBase when there's a new image. It's not allowed to touch any other container.
 
@@ -28,7 +28,7 @@ Every record is limited to its owner by PocketBase's rules. Only the email addre
 | --- | --- |
 | `compose.yaml` | Pasted into TrueNAS when you install the app (step 3) |
 | `serve.json` | `<dataset>/serve.json` on the NAS |
-| `pb_hooks/*.pb.js` | Nowhere by hand. Built into the image; `signup.pb.js` checks new accounts against `SIGNUP_EMAILS`, `nightly.pb.js` serves the nightly Storytel sync, `favourites.pb.js` stars and unstars dashboard favourites in one transaction. |
+| `pb_hooks/*.pb.js` | Nowhere by hand. Built into the image; `signup.pb.js` checks new accounts against `SIGNUP_EMAILS`, `nightly.pb.js` serves the nightly Storytel sync, `favourites.pb.js` stars and unstars dashboard favourites in one transaction, `watch.pb.js` saves and reads films and series (see below). |
 | `pb_migrations/*.js` | Nowhere by hand. This is the database schema. It's built into the PocketBase image, and PocketBase applies it on start-up. |
 | `Dockerfile` | Built by GitHub Actions (`.github/workflows/backend.yml`) into `ghcr.io/sandergeraedts/reading-list-pocketbase` |
 
@@ -192,6 +192,20 @@ If a device has changes it hasn't sent yet at 23:00, the sync leaves that shelf 
 **Two devices at once:** each change sends the whole shelf, and the server merges it into its copy: books are only removed when a device removed them on purpose, and when two devices changed the same book, the later edit wins. A device picks up changes from others whenever the page comes back into view.
 
 **Size limit:** uploaded covers are stored inside the shelf. If a shelf grows past about 5 MB, which is a lot of uploaded covers, it stops syncing and the account menu says so.
+
+## Films and series
+
+Films and series (D-0177) are kept apart from the shelf, in two collections that only `pb_hooks/watch.pb.js` reads and writes:
+
+| Collection | What it holds | Limit per person |
+| --- | --- | --- |
+| `watch_titles` | One record per film or series, with every detail and its own time stamp | 5,000 titles of at most 900 kB |
+| `watch_pictures` | The covers someone added, one small JPEG per record | 6,000 pictures of at most 200,000 characters (1.2 GB at the very most) |
+
+- All API rules are closed, so the collections answer 403 to everybody but the admin. The app uses `POST /api/collections/libraries/watch` and `.../watch/picture`. Those are under a path `serve.json` already passes on, so that file doesn't change.
+- Nothing is ever deleted: a removed title is marked as removed, and a replaced cover stays.
+- There is no history like `library_versions`. To undo a wrong save, use a backup or snapshot.
+- Undoing the migration (`migrate down`) deletes both collections with everything in them. To go back, pin an older image instead (see *Rolling back*); the collections can stay.
 
 ## Backups
 

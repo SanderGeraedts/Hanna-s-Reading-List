@@ -153,6 +153,61 @@ jobs:
           curl -fsS "http://127.0.0.1:8090/api/collections/libraries/records/$lib" -H "authorization: $utoken" \
             | jq -e '.books == [{"id":"a","title":"A"}]' >/dev/null || { echo "::error::the favourites route changed the books"; exit 1; }
 
+          # films and series (D-0177, pb_hooks/watch.pb.js): collections of their own, apart from the shelf
+          for c in watch_titles watch_pictures; do
+            echo "$names" | grep -qx "$c" || { echo "::error::collection $c is missing"; docker logs pb; exit 1; }
+            # closed to everybody, the owner too
+            for t in "" "$utoken"; do
+              for m in GET POST; do
+                status=$(curl -s -o /dev/null -w '%{http_code}' -X "$m" "http://127.0.0.1:8090/api/collections/$c/records" \
+                  -H "authorization: $t" -H 'content-type: application/json' -d '{}')
+                [ "$status" = 403 ] || { echo "::error::$c open to a $m ($status)"; exit 1; }
+              done
+            done
+          done
+          shelf() { curl -fsS "http://127.0.0.1:8090/api/collections/libraries/records/$lib" -H "authorization: $utoken"; }
+          shelf_before=$(shelf)
+          watch() { curl -s -X POST http://127.0.0.1:8090/api/collections/libraries/watch -H 'content-type: application/json' "$@"; }
+          [ "$(watch -o /dev/null -w '%{http_code}' -d '{}')" = 401 ] || { echo "::error::watch route open while signed out"; exit 1; }
+          # ten episodes ticked at the same moment: none may be lost
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            watch -o /dev/null -w '%{http_code}' -H "authorization: $utoken" \
+              -d "{\"after\":0,\"titles\":[{\"key\":\"series:tm1\",\"data\":{\"e1.1x$i\":\"00000000b 1\"}}]}" > "/tmp/watch-$i" &
+          done
+          wait
+          for f in /tmp/watch-*; do
+            [ "$(cat "$f")" = 200 ] || { echo "::error::a watch save failed ($f: $(cat "$f"))"; docker logs pb; exit 1; }
+          done
+          watch -H "authorization: $utoken" -d '{"after":0}' | jq -e '.titles | length == 1 and (.[0].data | length) == 10' >/dev/null \
+            || { echo "::error::ticks lost when saved at the same moment"; docker logs pb; exit 1; }
+          # an older stamp never wins
+          watch -H "authorization: $utoken" -d '{"after":0,"titles":[{"key":"series:tm1","data":{"e1.1x1":"00000000a old"}}]}' \
+            | jq -e '.titles[0].data["e1.1x1"] == "00000000b 1"' >/dev/null || { echo "::error::an older stamp won"; exit 1; }
+          # another person sees nothing of it
+          watch -H "authorization: $otoken" -d '{"after":0}' | jq -e '.titles == []' >/dev/null \
+            || { echo "::error::another user can read someone's titles"; exit 1; }
+          # a picture comes back as sent; one over the limit, or not a JPEG, is refused
+          picture() { curl -s -X POST http://127.0.0.1:8090/api/collections/libraries/watch/picture \
+            -H 'content-type: application/json' "$@"; }
+          key=$(printf 'a%.0s' $(seq 64)); big=$(printf 'b%.0s' $(seq 64))
+          [ "$(picture -o /dev/null -w '%{http_code}' -d "{\"key\":\"$key\"}")" = 401 ] \
+            || { echo "::error::picture route open while signed out"; exit 1; }
+          [ "$(picture -o /dev/null -w '%{http_code}' -H "authorization: $utoken" \
+            -d "{\"key\":\"$key\",\"data\":\"data:image/jpeg;base64,/9j/AAAA\"}")" = 200 ] \
+            || { echo "::error::a picture was not saved"; docker logs pb; exit 1; }
+          picture -H "authorization: $utoken" -d "{\"key\":\"$key\"}" | jq -e '.data == "data:image/jpeg;base64,/9j/AAAA"' >/dev/null \
+            || { echo "::error::a picture did not come back as sent"; exit 1; }
+          picture -H "authorization: $otoken" -d "{\"key\":\"$key\"}" | jq -e '.data == null' >/dev/null \
+            || { echo "::error::another user can read someone's picture"; exit 1; }
+          { printf '{"key":"%s","data":"data:image/jpeg;base64,/9j/' "$big"; head -c 200000 /dev/zero | tr '\0' A; printf '"}'; } > /tmp/big-picture.json
+          [ "$(picture -o /dev/null -w '%{http_code}' -H "authorization: $utoken" -d @/tmp/big-picture.json)" = 400 ] \
+            || { echo "::error::a picture over the limit was not refused"; exit 1; }
+          [ "$(picture -o /dev/null -w '%{http_code}' -H "authorization: $utoken" \
+            -d "{\"key\":\"$big\",\"data\":\"data:image/png;base64,iVBORw0KGgoA\"}")" = 400 ] \
+            || { echo "::error::a picture that is not a JPEG was not refused"; exit 1; }
+          # the shelf is exactly what it was, `updated` too
+          [ "$(shelf)" = "$shelf_before" ] || { echo "::error::the watch routes changed the shelf"; exit 1; }
+
       - name: Stop the check container
         if: always()
         run: docker rm -f pb || true
