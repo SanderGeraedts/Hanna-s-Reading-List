@@ -38,7 +38,7 @@ with the form left to the architect. What went wrong before decides the form:
    | `t`, `y`, `len`, `c` | title, year, length in minutes (optional), cover (`own:<picture key>`), as she set them |
    | `c.<season>` | cover she gave one season, as `c` |
    | `a`, `m`, `x` | day added, her note, `1` when removed |
-   | `r<n>.s`, `r<n>.b`, `r<n>.d`, `r<n>.q` | per round: status (`want`, `watching`, `watched`, `stopped`), day begun, day finished or stopped, stars |
+   | `r<n>.s`, `r<n>.b`, `r<n>.d`, `r<n>.q` | per round: status (`want`, `watching`, `paused`, `watched`, `stopped`), day begun, day finished or stopped, stars |
    | `e<n>.<season>x<episode>` | an episode in that round: a day, `1` = seen without a date, empty = unticked |
    | `l.<season>` | number of episodes in a season she typed in herself |
    | `i.t`, `i.y`, `i.len`, `i.c`, `i.c.<season>`, `i.u`, `i.s`, `i.l.<season>` | looked up, never typed: title, year, minutes per episode, poster link, poster link per season, page to link to, `running` or `ended`, episodes per season |
